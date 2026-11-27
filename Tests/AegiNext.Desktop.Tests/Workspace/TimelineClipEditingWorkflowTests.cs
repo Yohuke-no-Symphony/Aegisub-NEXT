@@ -204,7 +204,7 @@ public sealed class TimelineClipEditingWorkflowTests
     }
 
     [Fact]
-    public async Task SaveAndSaveAsRetainClipboardButReopeningTheSameProjectClearsIt()
+    public async Task SaveSaveAsAndDuplicateOpenRetainClipboardButSwitchingProjectsClearsIt()
     {
         var document = CreateDocument();
         await using var context = new WorkspaceSessionTestContext(document);
@@ -213,7 +213,8 @@ public sealed class TimelineClipEditingWorkflowTests
         var ids = document.Layers.Select(layer => layer.Id).ToArray();
         session.SelectLayer(ids[0], ids);
         await session.CopyTimelineClipsAsync(ids[0], ids);
-        context.Dialogs.SavePath = Path.Combine(context.DirectoryPath, "saved.aeginext");
+        var originalPath = Path.Combine(context.DirectoryPath, "saved.aeginext");
+        context.Dialogs.SavePath = originalPath;
 
         await session.ExecuteCommandAsync(WorkbenchCommand.SAVE_PROJECT);
         Assert.Null(session.LastError);
@@ -225,7 +226,10 @@ public sealed class TimelineClipEditingWorkflowTests
 
         var reopened = await session.OpenProjectAsync(context.Dialogs.SavePath);
 
-        Assert.Equal(ProjectOpenStatus.OPENED, reopened.Status);
+        Assert.Equal(ProjectOpenStatus.ALREADY_OPEN, reopened.Status);
+        Assert.True(session.CanPasteTimelineClips);
+        var switched = await session.OpenProjectAsync(originalPath);
+        Assert.Equal(ProjectOpenStatus.OPENED, switched.Status);
         Assert.Equal(document.Id, session.DocumentSnapshot.Id);
         Assert.False(session.CanPasteTimelineClips);
         await session.PasteTimelineClipsAsync(new(10));

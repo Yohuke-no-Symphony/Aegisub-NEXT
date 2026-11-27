@@ -84,6 +84,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal event EventHandler? ErrorChanged;
     internal event Action<PersonalLibraryKind, Exception>? LibraryOperationFailed;
     internal WorkbenchPreferencesStore PreferencesStore { get; }
+    internal AegiNext.Desktop.Automation.McpDesktopAutomation? McpAutomation { get; set; }
     internal PersonalLibraryPaths LibraryPaths { get; }
     internal EffectLibraryRepository EffectLibrary { get; }
     internal EffectLibraryTransferService EffectLibraryTransfer { get; }

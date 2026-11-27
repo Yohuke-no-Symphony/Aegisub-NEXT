@@ -189,6 +189,18 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     internal ICommand GetCommand(WorkbenchCommand command) => ViewModel.GetCommand(command);
     internal Task OpenMediaAsync(string path, bool updateProject) => Session.OpenMediaAsync(path, updateProject);
 
+    internal async Task<bool> CloseProjectFromMcpAsync(int unsavedChoice, CancellationToken cancellationToken)
+    {
+        if (closing || closeCompleted || disposeTask is not null)
+        {
+            return false;
+        }
+        closing = true;
+        closeOperation = CompleteCloseAsync(unsavedChoice, cancellationToken);
+        await closeOperation;
+        return closeCompleted;
+    }
+
     /// <inheritdoc />
     protected override void OnClosing(WindowClosingEventArgs e)
     {
@@ -204,7 +216,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         base.OnClosing(e);
     }
 
-    private async Task CompleteCloseAsync()
+    private async Task CompleteCloseAsync(int? unsavedChoice = null, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -219,7 +231,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                     return;
                 }
             }
-            if (!await Session.RequestCloseAsync(layouts.FlushAsync))
+            if (!await Session.RequestCloseAsync(layouts.FlushAsync, unsavedChoice, cancellationToken))
             {
                 closing = false;
                 IsApplicationExitRequested = false;
@@ -231,9 +243,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         catch (Exception error)
         {
-            Session.ShowError(error);
             closing = false;
             IsApplicationExitRequested = false;
+            if (unsavedChoice is not null)
+            {
+                throw;
+            }
+            Session.ShowError(error);
         }
     }
 

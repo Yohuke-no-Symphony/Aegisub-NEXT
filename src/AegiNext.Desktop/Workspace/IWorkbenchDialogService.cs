@@ -26,6 +26,8 @@ internal interface IWorkbenchDialogService
         Func<ProjectCreationRequest, CancellationToken, Task<ProjectOpenResult>> create,
         CancellationToken cancellationToken = default) => Task.FromResult(false);
     Task<int> ConfirmUnsavedAsync();
+    Task<ProjectOpenMode> ChooseProjectOpenModeAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(ProjectOpenMode.CURRENT);
     Task<bool> ConfirmUnavailableMediaAsync(string mediaPath, string reason, CancellationToken cancellationToken);
     Task<bool> ConfirmSubtitleConversionAsync(SubtitleConversionReview review, CancellationToken cancellationToken = default)
         => Task.FromResult(false);

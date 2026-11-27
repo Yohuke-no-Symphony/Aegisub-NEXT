@@ -108,6 +108,69 @@ public sealed class ProjectOpenWorkflowTests
     }
 
     [Fact]
+    public async Task DuplicatePickerOpenActivatesOwnerBeforeWindowChoiceAndPreservesUnsavedWork()
+    {
+        await using var context = new WorkspaceSessionTestContext();
+        await context.InitializeAsync();
+        var path = Path.Combine(context.DirectoryPath, "active.aeginext");
+        await ProjectStore.SaveAsync(new() { Name = "Current" }, path);
+        Assert.Equal(ProjectOpenStatus.OPENED, (await context.Session.OpenProjectAsync(path)).Status);
+        context.Editor.Apply("Unsaved", document => document with { Width = 1280 });
+        var edited = context.Editor.Snapshot;
+        var id = context.Session.McpProjectId;
+        string? activated = null;
+        context.Session.ActivateOpenProjectAsync = (requested, _) =>
+        {
+            activated = requested;
+            return Task.FromResult(true);
+        };
+        context.Dialogs.OpenPath = path;
+
+        await context.Session.ExecuteCommandAsync(WorkbenchCommand.OPEN_PROJECT);
+
+        Assert.Equal(path, activated);
+        Assert.Equal(0, context.Dialogs.OpenModeRequests);
+        Assert.Equal(0, context.Dialogs.ConfirmationRequests);
+        Assert.Equal(id, context.Session.McpProjectId);
+        Assert.Same(edited, context.Editor.Snapshot);
+        Assert.True(context.Editor.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task CancellingTheWindowChoiceKeepsCurrentSessionAndSaveAsOnlyChangesItsPath()
+    {
+        await using var context = new WorkspaceSessionTestContext();
+        await context.InitializeAsync();
+        var first = Path.Combine(context.DirectoryPath, "first.aeginext");
+        var second = Path.Combine(context.DirectoryPath, "second.aeginext");
+        var relocated = Path.Combine(context.DirectoryPath, "relocated.aeginext");
+        await ProjectStore.SaveAsync(new() { Name = "First" }, first);
+        await ProjectStore.SaveAsync(new() { Name = "Second" }, second);
+        Assert.Equal(ProjectOpenStatus.OPENED, (await context.Session.OpenProjectAsync(first)).Status);
+        var firstId = Assert.IsType<Guid>(context.Session.McpProjectId);
+        context.Dialogs.OpenPath = second;
+        context.Dialogs.OpenMode = ProjectOpenMode.CANCEL;
+
+        await context.Session.ExecuteCommandAsync(WorkbenchCommand.OPEN_PROJECT);
+
+        Assert.Equal(1, context.Dialogs.OpenModeRequests);
+        Assert.Equal(first, context.Session.ProjectPath);
+        Assert.Equal(firstId, context.Session.McpProjectId);
+        Assert.True(await context.Session.SaveProjectFromMcpAsync(relocated, false, CancellationToken.None));
+        Assert.Equal(firstId, context.Session.McpProjectId);
+        Assert.Equal(relocated, context.Session.ProjectPath);
+        using var released = Assert.IsType<ProjectFileLease>(context.Session.TryAcquireProjectFile(first));
+        Assert.Null(context.Session.TryAcquireProjectFile(relocated));
+
+        context.Dialogs.OpenMode = ProjectOpenMode.CURRENT;
+        await context.Session.ExecuteCommandAsync(WorkbenchCommand.OPEN_PROJECT);
+
+        Assert.Equal(second, context.Session.ProjectPath);
+        Assert.NotEqual(firstId, context.Session.McpProjectId);
+        using var releasedAfterSwitch = Assert.IsType<ProjectFileLease>(context.Session.TryAcquireProjectFile(relocated));
+    }
+
+    [Fact]
     public async Task DecliningUnavailableMediaCancelsBeforeCommitAndRestoresThePreviousProjectPreview()
     {
         using var original = new TemporaryWorkbenchDirectory();

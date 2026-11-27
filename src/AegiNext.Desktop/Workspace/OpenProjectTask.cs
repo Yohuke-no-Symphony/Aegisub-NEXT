@@ -3,7 +3,7 @@ using AegiNext.Application.Tasks;
 namespace AegiNext.Desktop.Workspace;
 
 internal sealed class OpenProjectTask(WorkbenchSession session, ProjectWorkflowCoordinator coordinator,
-    string path) : ProjectWorkflowTask<ProjectOpenResult>(session)
+    string path, ProjectFileLease reservation, bool? openWithoutMedia) : ProjectWorkflowTask<ProjectOpenResult>(session)
 {
     private readonly long inputRevision = session.TaskInputRevision;
     private readonly AegiNext.Core.Projects.ProjectDocument captured = session.Editor.Snapshot;
@@ -18,7 +18,7 @@ internal sealed class OpenProjectTask(WorkbenchSession session, ProjectWorkflowC
         {
             throw new OperationCanceledException("The project input changed before the operation started.", context.CancellationToken);
         }
-        var result = await coordinator.OpenProjectCoreAsync(path, context);
+        var result = await coordinator.OpenProjectCoreAsync(path, reservation, openWithoutMedia, context);
         Outcome = result;
         if (result.Status == ProjectOpenStatus.FAILED)
         {

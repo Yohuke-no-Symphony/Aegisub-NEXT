@@ -67,8 +67,19 @@ public static class ProjectCreationService
     }
 
     /// <summary>创建主工程与 backup 目录；取消或冲突不覆盖已有目录并清理暂存内容。</summary>
-    public static async Task<CreatedProject> CreateAsync(ProjectCreationRequest request,
+    public static Task<CreatedProject> CreateAsync(ProjectCreationRequest request,
+        CancellationToken cancellationToken = default) => CreateCoreAsync(request, null, cancellationToken);
+
+    /// <summary>Enter the caller's commit stage immediately before the new directory is published.</summary>
+    public static Task<CreatedProject> CreateAsync(ProjectCreationRequest request, Action beforeCommit,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(beforeCommit);
+        return CreateCoreAsync(request, beforeCommit, cancellationToken);
+    }
+
+    private static async Task<CreatedProject> CreateCoreAsync(ProjectCreationRequest request, Action? beforeCommit,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Validate(request);
@@ -85,6 +96,7 @@ public static class ProjectCreationService
             await ProjectStore.CreateAsync(document, Path.Combine(temporary, request.Name + ".aeginext"),
                 cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
+            beforeCommit?.Invoke();
             Directory.Move(temporary, directory);
             return new(path, document);
         }

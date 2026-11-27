@@ -1,3 +1,4 @@
+using AegiNext.Application;
 using AegiNext.Desktop.EffectLibrary;
 using System.Windows.Input;
 using AegiNext.Desktop.I18n;
@@ -19,7 +20,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Startup;
 
-internal sealed class DesktopStartupCoordinator : IAsyncDisposable
+internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
 {
     private readonly Action<Window> setMainWindow;
     private readonly Action shutdown;
@@ -83,6 +84,7 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
         this.context.ErrorChanged += OnApplicationError;
         Localization.LanguageChanged += OnLanguageChanged;
         WelcomeWindow.Closing += OnWelcomeClosing;
+        WelcomeWindow.Activated += OnWelcomeActivated;
         WelcomeWindow.Deactivated += OnDeactivated;
         WelcomeWindow.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         WelcomeWindow.AddHandler(InputElement.KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
@@ -105,12 +107,20 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
         return icon;
     }
 
-    internal void Start()
+    internal void Start(ProjectWindowStartRequest? request = null)
     {
         setMainWindow(WelcomeWindow);
         WelcomeWindow.Show();
         updates.SetOwner(WelcomeWindow);
         automaticUpdateCheck ??= CheckForUpdatesAfterInitializationAsync();
+        if (desktopLifetime is not null)
+        {
+            StartMcpAutomation();
+        }
+        if (request is not null)
+        {
+            _ = OpenStartupProjectAsync(request);
+        }
     }
 
     private async Task CheckForUpdatesAfterInitializationAsync()
@@ -128,22 +138,27 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
         }
     }
 
-    private Task BeginOpen(bool create, string? path)
+    private Task<ProjectOpenResult> BeginOpen(bool create, string? path, ProjectCreationRequest? creation = null,
+        ProjectOpenOptions? options = null, CancellationToken cancellationToken = default)
     {
-        if (closing || MainWindow is not null || WelcomeWindow.ViewModel.IsBusy ||
+        if (closing || cancellationToken.IsCancellationRequested || MainWindow is not null || WelcomeWindow.ViewModel.IsBusy ||
             WelcomeWindow.OwnedWindows.Any(window => window.IsVisible && window is not (UpdateCheckWindow or EffectLibraryWindow)))
         {
-            return Task.CompletedTask;
+            return Task.FromResult(new ProjectOpenResult(ProjectOpenStatus.CANCELLED));
         }
         WelcomeWindow.ViewModel.IsBusy = true;
         WelcomeWindow.ViewModel.Error = null;
         updates.BeginOwnerTransition();
-        operation = PrepareAsync(create, path);
-        return operation;
+        var preparation = PrepareAsync(create, path, creation, options, cancellationToken);
+        operation = preparation;
+        return preparation;
     }
 
-    private async Task PrepareAsync(bool create, string? path)
+    private async Task<ProjectOpenResult> PrepareAsync(bool create, string? path, ProjectCreationRequest? creation,
+        ProjectOpenOptions? options, CancellationToken cancellationToken)
     {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cancellation.Token);
+        var cancellationTokenForOpen = lifetime.Token;
         WorkbenchSession? candidate = null;
         MainWindow? pendingWindow = null;
         try
@@ -154,22 +169,27 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
                 await library.CloseCompletion;
                 if (library.IsVisible)
                 {
-                    return;
+                    return new(ProjectOpenStatus.CANCELLED);
                 }
                 await effectLibrary.TransferCompletion;
                 await effectLibrary.DisposalCompletion;
                 await effectLibrary.DeletionCompletion;
             }
             ProjectOpenResult? result = null;
-            if (create)
+            if (creation is not null)
+            {
+                candidate = CreateOpeningSession();
+                result = await candidate.CreateProjectFromMcpAsync(creation, 0, cancellationTokenForOpen);
+            }
+            else if (create)
             {
                 var created = await dialogs.ShowNewProjectAsync(context.Preferences.Projects.WorkspaceRoot,
                     async (request, token) =>
                     {
-                        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellation.Token);
+                        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellationTokenForOpen);
                         await context.Initialization;
                         linked.Token.ThrowIfCancellationRequested();
-                        WorkbenchSession? trial = sessionFactory(dialogs, context);
+                        WorkbenchSession? trial = CreateOpeningSession();
                         try
                         {
                             var attempt = await trial.CreateProjectFromDialogAsync(request, linked.Token);
@@ -192,10 +212,10 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
                                 await trial.DisposeAsync();
                             }
                         }
-                    }, cancellation.Token);
+                    }, cancellationTokenForOpen);
                 if (!created || candidate is null || result is null)
                 {
-                    return;
+                    return new(ProjectOpenStatus.CANCELLED);
                 }
             }
             else
@@ -205,19 +225,21 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
                     path = await dialogs.OpenFileAsync("OpenProject", "Projects", ["*.aeginext"]);
                     if (path is null)
                     {
-                        return;
+                        return new(ProjectOpenStatus.CANCELLED);
                     }
                 }
-                cancellation.Token.ThrowIfCancellationRequested();
+                cancellationTokenForOpen.ThrowIfCancellationRequested();
                 await context.Initialization;
-                cancellation.Token.ThrowIfCancellationRequested();
-                candidate = sessionFactory(dialogs, context);
-                result = await candidate.OpenProjectAsync(path, cancellation.Token);
+                cancellationTokenForOpen.ThrowIfCancellationRequested();
+                candidate = CreateOpeningSession();
+                result = options is { } supplied
+                    ? await candidate.OpenProjectFromMcpAsync(path, supplied, cancellationTokenForOpen)
+                    : await candidate.OpenProjectAsync(path, cancellationTokenForOpen);
             }
             if (result.Status != ProjectOpenStatus.OPENED)
             {
                 WelcomeWindow.ViewModel.Error = result.Error?.Message;
-                return;
+                return result;
             }
             foreach (var diagnostic in result.Diagnostics)
             {
@@ -234,9 +256,12 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
             candidate = null;
             pendingWindow = null;
             WelcomeWindow.Hide();
+            ProjectSessionChanged?.Invoke(this, EventArgs.Empty);
+            return result;
         }
         catch (OperationCanceledException)
         {
+            return new(ProjectOpenStatus.CANCELLED);
         }
         catch (Exception error)
         {
@@ -246,6 +271,7 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
                     ? Localization.Format("Workbench.NewProjectActivationFailed", createdPath, error.Message)
                     : error.Message;
             }
+            return new(ProjectOpenStatus.FAILED, error);
         }
         finally
         {
@@ -380,6 +406,8 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
         }
     }
 
+    private void OnWelcomeActivated(object? sender, EventArgs e) => context.RecentProjects.RefreshFromStorage();
+
     private void OnMainWindowClosed(object? sender, EventArgs e)
     {
         if (sender is not MainWindow window || !ReferenceEquals(window, MainWindow))
@@ -390,6 +418,7 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
         window.Closed -= OnMainWindowClosed;
         updates.ReleaseOwner(window);
         MainWindow = null;
+        ProjectSessionChanged?.Invoke(this, EventArgs.Empty);
         if (window.IsApplicationExitRequested)
         {
             _ = RequestShutdownAsync();
@@ -478,6 +507,7 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
 
     private async Task DisposeCoreAsync()
     {
+        await DisposeMcpAutomationAsync();
         updates.Dispose();
         await context.Updates.DisposeAsync();
         if (automaticUpdateCheck is { } updateCheck)
@@ -512,6 +542,7 @@ internal sealed class DesktopStartupCoordinator : IAsyncDisposable
             MainWindow = null;
         }
         WelcomeWindow.Closing -= OnWelcomeClosing;
+        WelcomeWindow.Activated -= OnWelcomeActivated;
         WelcomeWindow.Deactivated -= OnDeactivated;
         WelcomeWindow.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
         WelcomeWindow.RemoveHandler(InputElement.KeyUpEvent, OnKeyUp);

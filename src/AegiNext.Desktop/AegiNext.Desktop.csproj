@@ -19,6 +19,7 @@
     <ProjectReference Include="../AegiNext.Rendering/AegiNext.Rendering.csproj" />
     <ProjectReference Include="../AegiNext.Application/AegiNext.Application.csproj" />
     <ProjectReference Include="../AegiNext.SubtitleFormats/AegiNext.SubtitleFormats.csproj" />
+    <ProjectReference Include="../AegiNext.Mcp.Protocol/AegiNext.Mcp.Protocol.csproj" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
@@ -29,6 +30,8 @@
     <PackageReference Include="Dock.Avalonia" />
     <PackageReference Include="Dock.Model.Mvvm" />
     <PackageReference Include="Dock.Avalonia.Themes.Fluent" />
+    <PackageReference Include="Tomlyn" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/AppIcon.ico" />

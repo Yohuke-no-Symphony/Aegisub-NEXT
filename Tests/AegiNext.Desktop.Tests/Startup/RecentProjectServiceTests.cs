@@ -72,6 +72,29 @@ public sealed class RecentProjectServiceTests
     }
 
     [Fact]
+    public async Task SeparateInstancesApplyChangesToTheLatestDiskHistory()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        await using var first = new RecentProjectService(directory.Path);
+        await using var second = new RecentProjectService(directory.Path);
+        var a = Path.Combine(directory.Path, "a.aeginext");
+        var b = Path.Combine(directory.Path, "b.aeginext");
+        var c = Path.Combine(directory.Path, "c.aeginext");
+
+        await Task.WhenAll(first.RecordAsync(a), second.RecordAsync(b));
+        second.RefreshFromStorage();
+        await second.SetPinnedAsync(b, true);
+        await first.RecordAsync(c);
+        await second.RemoveAsync(a);
+        first.RefreshFromStorage();
+
+        Assert.Equal(new[] { b, c }, first.Entries.Select(entry => entry.Path));
+        Assert.True(first.Entries[0].IsPinned);
+        await using var reopened = new RecentProjectService(directory.Path);
+        Assert.Equal(first.Entries, reopened.Entries);
+    }
+
+    [Fact]
     public async Task LoadingSortsUtcTimestampsNormalizesDuplicatesAndKeepsMissingProjects()
     {
         using var directory = new TemporaryWorkbenchDirectory();

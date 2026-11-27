@@ -224,6 +224,17 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return dialog.ShowDialog<int>(ownerProvider());
     }
 
+    public async Task<ProjectOpenMode> ChooseProjectOpenModeAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var dialog = new ProjectOpenModeDialog();
+        registerWindow?.Invoke(dialog);
+        var answer = dialog.ShowDialog<ProjectOpenMode>(ownerProvider());
+        using var registration = cancellationToken.Register(() =>
+            Dispatcher.UIThread.Post(() => dialog.Close(ProjectOpenMode.CANCEL)));
+        return await answer;
+    }
+
     /// <summary>确认是否在媒体不可用时继续打开项目；取消请求会关闭确认窗口。</summary>
     public async Task<bool> ConfirmUnavailableMediaAsync(string mediaPath, string reason, CancellationToken cancellationToken)
     {

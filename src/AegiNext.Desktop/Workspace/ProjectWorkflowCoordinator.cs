@@ -7,6 +7,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controllers;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Startup;
 using AegiNext.Rendering.SubtitleFormats;
 using AegiNext.SubtitleFormats;
 
@@ -30,6 +31,19 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
 
         var result = await dialogs.ConfirmUnsavedAsync();
         return result == 2 || result == 1 && await SaveProjectAsync(false);
+    }
+
+    private async Task<bool> ResolveUnsavedFromMcpAsync(int choice, CancellationToken cancellationToken)
+    {
+        if (session.HasProjectDrafts)
+        {
+            return false;
+        }
+        if (!session.HasUnsavedChanges)
+        {
+            return true;
+        }
+        return choice == 2 || choice == 1 && await SaveProjectFromMcpAsync(null, false, cancellationToken);
     }
 
     internal async Task NewProjectAsync()
@@ -82,14 +96,32 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         return SubmitProjectCreationAsync(null, request, ownsCancellation: true, operationCancellation);
     }
 
+    internal async Task<ProjectOpenResult> CreateProjectFromMcpAsync(ProjectCreationRequest request,
+        int unsavedChoice, CancellationToken cancellationToken)
+    {
+        var revision = session.TaskInputRevision;
+        ProjectCreationService.Validate(request);
+        if (session.IsProjectBusy || session.IsProjectClosingRequested ||
+            !await ResolveUnsavedFromMcpAsync(unsavedChoice, cancellationToken) || revision != session.TaskInputRevision)
+        {
+            return new(ProjectOpenStatus.CANCELLED);
+        }
+        return await SubmitProjectCreationAsync(null, request, ownsCancellation: true, cancellationToken,
+            expectedInputRevision: revision);
+    }
+
     private async Task<ProjectOpenResult> SubmitProjectCreationAsync(string? path, ProjectCreationRequest? request,
-        bool ownsCancellation, CancellationToken cancellationToken)
+        bool ownsCancellation, CancellationToken cancellationToken, long? expectedInputRevision = null)
     {
         if (session.IsProjectBusy || session.IsClosing || cancellationToken.IsCancellationRequested)
         {
             return new(ProjectOpenStatus.CANCELLED);
         }
         await using var pause = await session.Persistence.PauseAsync();
+        if (expectedInputRevision is { } revision && revision != session.TaskInputRevision)
+        {
+            return new(ProjectOpenStatus.CANCELLED);
+        }
         var task = new CreateProjectTask(session, this, path ?? ProjectCreationService.GetProjectPath(request!), request);
         var handle = session.ApplicationContext.Tasks.Submit(task);
         if (ownsCancellation)
@@ -134,10 +166,16 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         var previousPreview = session.Controller.Snapshot;
         var previewChanged = false;
         var committed = false;
+        ProjectFileLease? reservation = null;
         using var editLease = context.AcquireEditLease();
         try
         {
-            path = Path.GetFullPath(path);
+            path = ProjectFileLease.ResolveProjectFilePath(path);
+            reservation = session.TryAcquireProjectFile(path);
+            if (reservation is null)
+            {
+                return new(ProjectOpenStatus.FAILED, new IOException(Localization.Get("Workbench.ProjectAlreadyOpen")));
+            }
             var directory = Path.GetDirectoryName(path)!;
             if (request is not null)
             {
@@ -152,18 +190,17 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             }
 
             ProjectDocument document;
+            void EnterCommit() => context.EnterCommit(() => !session.IsClosing);
             if (request is not null)
             {
-                var created = await ProjectCreationService.CreateAsync(request, cancellationToken);
-                path = created.Path;
+                var created = await ProjectCreationService.CreateAsync(request, EnterCommit, cancellationToken);
                 document = created.Document;
             }
             else
             {
                 document = ProjectCreationService.CreateDocument(Path.GetFileNameWithoutExtension(path));
-                await ProjectStore.CreateAsync(document, path, cancellationToken);
+                await ProjectStore.CreateAsync(document, path, EnterCommit, cancellationToken);
             }
-            context.EnterCommit(() => !session.IsClosing);
             session.SetProjectLocation(path, directory);
             session.ClearTimelineClipboard();
             session.ResetSelection();
@@ -172,6 +209,8 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             session.ActivateProjectPersistence();
             unavailableMediaBinding = null;
             committed = true;
+            session.AcceptProjectFile(reservation, replaceProject: true);
+            reservation = null;
             await session.ApplicationContext.RecentProjects.RecordAsync(path);
             var diagnostics = new List<Exception>();
             try
@@ -208,7 +247,10 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 ? new(ProjectOpenStatus.CANCELLED)
                 : new(ProjectOpenStatus.FAILED, error);
         }
-
+        finally
+        {
+            reservation?.Dispose();
+        }
     }
 
     internal async Task OpenProjectAsync()
@@ -225,7 +267,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             return;
         }
 
-        var result = await OpenProjectAsync(path);
+        var result = await OpenProjectAsync(path, session.ProjectOperationsToken, chooseWindow: session.ProjectPath is not null);
         if (result.Error is { } error)
         {
             session.ShowError(error);
@@ -238,26 +280,87 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
     }
 
     internal async Task<ProjectOpenResult> OpenProjectAsync(string path,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, ProjectOpenOptions? options = null, bool chooseWindow = false)
     {
         if (session.IsProjectBusy || session.IsClosing || cancellationToken.IsCancellationRequested)
         {
             return new(ProjectOpenStatus.CANCELLED);
         }
 
-        await using var pause = await session.Persistence.PauseAsync();
+        ProjectFileLease? reservation = null;
+        var revision = session.TaskInputRevision;
         try
         {
-            path = Path.GetFullPath(path);
+            path = ProjectFileLease.ResolveProjectFilePath(path);
             if (ProjectBackupStore.IsBackupPath(path))
             {
                 return new(ProjectOpenStatus.FAILED, new InvalidDataException(Localization.Get("Workbench.BackupRestoreRequired")));
             }
-            if (!await ConfirmDiscardOrSaveAsync() || session.IsProjectBusy || session.IsClosing ||
-                cancellationToken.IsCancellationRequested)
+            if (session.OwnsProjectFile(path))
+            {
+                if (session.ActivateOpenProjectAsync is { } activate)
+                {
+                    await activate(path, cancellationToken);
+                }
+                return new(ProjectOpenStatus.ALREADY_OPEN);
+            }
+
+            reservation = session.TryAcquireProjectFile(path);
+            if (reservation is null)
+            {
+                if (session.ActivateOpenProjectAsync is { } activate && await activate(path, cancellationToken))
+                {
+                    return new(ProjectOpenStatus.ALREADY_OPEN);
+                }
+                reservation = session.TryAcquireProjectFile(path);
+                if (reservation is null)
+                {
+                    return new(ProjectOpenStatus.FAILED, new IOException(Localization.Get("Workbench.ProjectAlreadyOpen")));
+                }
+            }
+
+            if (chooseWindow)
+            {
+                var mode = await dialogs.ChooseProjectOpenModeAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (mode == ProjectOpenMode.NEW)
+                {
+                    reservation.Dispose();
+                    reservation = null;
+                    ProjectWindowLauncher.Open(path);
+                    return new(ProjectOpenStatus.CANCELLED);
+                }
+                if (mode == ProjectOpenMode.CANCEL)
+                {
+                    return new(ProjectOpenStatus.CANCELLED);
+                }
+            }
+
+            await using var pause = await session.Persistence.PauseAsync();
+            if (options is not null && revision != session.TaskInputRevision)
             {
                 return new(ProjectOpenStatus.CANCELLED);
             }
+            var proceed = options is { } supplied
+                ? await ResolveUnsavedFromMcpAsync(supplied.UnsavedChoice, cancellationToken)
+                : await ConfirmDiscardOrSaveAsync();
+            if (!proceed || session.IsProjectBusy || session.IsProjectClosingRequested || cancellationToken.IsCancellationRequested ||
+                options is not null && revision != session.TaskInputRevision)
+            {
+                return new(ProjectOpenStatus.CANCELLED);
+            }
+            var resumeAnalysis = session.CancelKoumoriProjectAnalysis();
+            var task = new OpenProjectTask(session, this, path, reservation, options?.OpenWithoutMedia);
+            var handle = session.ApplicationContext.Tasks.Submit(task);
+            using var cancel = cancellationToken.Register(() => handle.RequestCancel());
+            var recovery = resumeAnalysis ? session.ObserveKoumoriProjectOpenAsync(handle) : Task.CompletedTask;
+            var result = await AwaitProjectResultAsync(handle, CancellationToken.None, () => task.Outcome);
+            if (result.Status == ProjectOpenStatus.OPENED)
+            {
+                reservation = null;
+            }
+            await recovery;
+            return options is null && cancellationToken.IsCancellationRequested ? new(ProjectOpenStatus.CANCELLED) : result;
         }
         catch (OperationCanceledException)
         {
@@ -267,20 +370,14 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         {
             return new(ProjectOpenStatus.FAILED, error);
         }
-
-        var resumeAnalysis = session.CancelKoumoriProjectAnalysis();
-        var task = new OpenProjectTask(session, this, path);
-        var handle = session.ApplicationContext.Tasks.Submit(task);
-        var recovery = resumeAnalysis ? session.ObserveKoumoriProjectOpenAsync(handle) : Task.CompletedTask;
-        var result = await AwaitProjectResultAsync(handle, cancellationToken, () => task.Outcome);
-        if (handle.Completion.IsCompleted)
+        finally
         {
-            await recovery;
+            reservation?.Dispose();
         }
-        return result;
     }
 
-    internal async Task<ProjectOpenResult> OpenProjectCoreAsync(string path, AegiTaskExecutionContext context)
+    internal async Task<ProjectOpenResult> OpenProjectCoreAsync(string path, ProjectFileLease reservation,
+        bool? openWithoutMedia, AegiTaskExecutionContext context)
     {
         var cancellationToken = context.CancellationToken;
         if (session.IsProjectBusy || session.IsClosing || cancellationToken.IsCancellationRequested)
@@ -336,10 +433,14 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 {
                     unavailableMediaError = error;
                     var reference = mediaPath ?? asset.ExternalPath ?? asset.RelativePath;
-                    var proceed = await dialogs.ConfirmUnavailableMediaAsync(reference, error.Message, cancellationToken);
+                    var proceed = openWithoutMedia ?? await dialogs.ConfirmUnavailableMediaAsync(reference, error.Message, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!proceed || session.IsClosing)
                     {
+                        if (openWithoutMedia == false)
+                        {
+                            throw;
+                        }
                         throw new OperationCanceledException();
                     }
 
@@ -371,6 +472,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             session.Editor.Reset(document);
             session.ActivateProjectPersistence();
             committed = true;
+            session.AcceptProjectFile(reservation, replaceProject: true);
             await session.ApplicationContext.RecentProjects.RecordAsync(path);
             var diagnostics = new List<Exception>();
             if (mediaPath is not null)
@@ -581,11 +683,81 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             snapshot, session.ProjectDirectory)).Completion;
     }
 
-    internal async Task<bool> SaveProjectCoreAsync(string destination, ProjectDocument snapshot,
-        ProjectDocument persistenceSnapshot, string sourceDirectory, AegiTaskExecutionContext context, bool finalization = false)
+    internal async Task<bool> SaveProjectFromMcpAsync(string? destination, bool overwrite,
+        CancellationToken cancellationToken)
     {
-        destination = Path.GetFullPath(destination);
+        var revision = session.TaskInputRevision;
+        if (session.IsProjectBusy || session.IsProjectClosingRequested || session.HasProjectDrafts)
+        {
+            return false;
+        }
+        var path = destination ?? session.ProjectPath;
+        if (path is null)
+        {
+            return false;
+        }
+        await using var pause = await session.Persistence.PauseAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (session.IsProjectBusy || session.IsProjectClosingRequested || session.HasProjectDrafts ||
+            revision != session.TaskInputRevision)
+        {
+            return false;
+        }
+        var captured = session.Editor.Snapshot;
+        var snapshot = WithCurrentPlaybackOrigin(session.CreatePersistenceSnapshot(captured));
+        var handle = session.ApplicationContext.Tasks.Submit(new SaveProjectTask(session, this, path, captured,
+            snapshot, session.ProjectDirectory, overwrite: overwrite || session.OwnsProjectFile(path),
+            expectedInputRevision: revision));
+        using var registration = cancellationToken.Register(() => handle.RequestCancel());
+        return await handle.Completion;
+    }
+
+    internal async Task<bool> SaveProjectCoreAsync(string destination, ProjectDocument snapshot,
+        ProjectDocument persistenceSnapshot, string sourceDirectory, AegiTaskExecutionContext context, bool finalization = false,
+        bool overwrite = true, long? expectedInputRevision = null)
+    {
+        if (expectedInputRevision is { } revision && (session.TaskInputRevision != revision || session.HasProjectDrafts))
+        {
+            return false;
+        }
+        destination = ProjectFileLease.ResolveProjectFilePath(destination);
+        if (session.OwnsProjectFile(destination) && session.ProjectPath is { } existingPath)
+        {
+            destination = existingPath;
+        }
         var locationChanged = !WorkbenchSession.PathsEqual(destination, session.ProjectPath);
+        var reservation = locationChanged ? session.TryAcquireProjectFile(destination) : null;
+        try
+        {
+            if (locationChanged && reservation is null)
+            {
+                throw new IOException(Localization.Get("Workbench.ProjectAlreadyOpen"));
+            }
+            var result = await CommitProjectSaveAsync(destination, snapshot, persistenceSnapshot, sourceDirectory, context,
+                finalization, overwrite, reservation, expectedInputRevision);
+            if (result)
+            {
+                reservation = null;
+            }
+            return result;
+        }
+        finally
+        {
+            if (reservation is not null && !session.OwnsProjectFile(reservation))
+            {
+                reservation.Dispose();
+            }
+        }
+    }
+
+    private async Task<bool> CommitProjectSaveAsync(string destination, ProjectDocument snapshot,
+        ProjectDocument persistenceSnapshot, string sourceDirectory, AegiTaskExecutionContext context, bool finalization,
+        bool overwrite, ProjectFileLease? reservation, long? expectedInputRevision)
+    {
+        if (!overwrite && File.Exists(destination))
+        {
+            throw new IOException(Localization.Get("Workbench.ProjectFileAlreadyExists"));
+        }
         var directory = Path.GetDirectoryName(destination)!;
         var sameDirectory = WorkbenchSession.PathsEqual(directory, sourceDirectory);
         using var relocationLease = sameDirectory ? null : context.AcquireEditLease();
@@ -607,9 +779,18 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         {
             await currentResources.CommitAsync(context.CancellationToken);
         }
-        await ProjectStore.SaveAsync(prepared, destination, () => context.EnterCommit(() =>
+        void EnterCommit() => context.EnterCommit(() =>
             (finalization || !session.IsClosing) && session.ProjectDirectory == sourceDirectory &&
-            (sameDirectory || ReferenceEquals(expectedCurrent, session.Editor.Snapshot))), context.CancellationToken);
+            (sameDirectory || ReferenceEquals(expectedCurrent, session.Editor.Snapshot)) &&
+            (expectedInputRevision is null || expectedInputRevision == session.TaskInputRevision && !session.HasProjectDrafts));
+        if (overwrite)
+        {
+            await ProjectStore.SaveAsync(prepared, destination, EnterCommit, context.CancellationToken);
+        }
+        else
+        {
+            await ProjectStore.CreateAsync(prepared, destination, EnterCommit, context.CancellationToken);
+        }
         savedResources?.Accept();
         currentResources?.Accept();
         session.SetProjectLocation(destination, directory);
@@ -622,9 +803,10 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         {
             session.AcceptRelocatedProjectSave(expectedCurrent, relocatedCurrent, snapshot, prepared);
         }
-        if (locationChanged)
+        if (reservation is not null)
         {
             session.ActivateProjectPersistence();
+            session.AcceptProjectFile(reservation, replaceProject: false);
         }
         await session.Persistence.RecordManualSaveAsync(prepared);
         session.LogInfo("Project", Localization.Get("Workbench.Saved"), destination);

@@ -3,6 +3,7 @@ using AegiNext.Application.Tasks;
 using System.Text.Json.Serialization;
 using System.Collections.ObjectModel;
 using System.Runtime.ExceptionServices;
+using AegiNext.Desktop.Workspace;
 
 namespace AegiNext.Desktop.Startup;
 
@@ -22,6 +23,7 @@ internal sealed class RecentProjectService : IAsyncDisposable
     private readonly Lock stateGate = new();
     private readonly SemaphoreSlim writeGate = new(1, 1);
     private ReadOnlyCollection<RecentProjectEntry> entries = Array.AsReadOnly<RecentProjectEntry>([]);
+    private readonly List<Func<ReadOnlyCollection<RecentProjectEntry>, ReadOnlyCollection<RecentProjectEntry>>> pending = [];
     private readonly AegiTaskService tasks;
     private readonly bool ownsTasks;
     private Task? disposeTask;
@@ -62,13 +64,41 @@ internal sealed class RecentProjectService : IAsyncDisposable
         return Task.Run(Load);
     }
 
-    private Task QueueWrite(IReadOnlyList<RecentProjectEntry> snapshot)
+    internal void RefreshFromStorage()
+    {
+        try
+        {
+            bool changed;
+            lock (stateGate)
+            {
+                if (disposing || pending.Count != 0)
+                {
+                    return;
+                }
+                var latest = ReadStorage();
+                changed = !entries.SequenceEqual(latest);
+                entries = latest;
+            }
+            SetError(null);
+            if (changed)
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException
+                                      or ArgumentException or NotSupportedException)
+        {
+            SetError(error);
+        }
+    }
+
+    private Task QueueWrite()
     {
         if (AegiTaskExecutionContext.Current is { } parent)
         {
-            return parent.RunStageAsync("Tasks.RecentProjectsSave", _ => PersistAsync(snapshot), [Resource]);
+            return parent.RunStageAsync("Tasks.RecentProjectsSave", _ => PersistAsync(), [Resource]);
         }
-        return ObserveWriteAsync(tasks.Submit(new RecentProjectsWriteTask(this, snapshot)).Completion);
+        return ObserveWriteAsync(tasks.Submit(new RecentProjectsWriteTask(this)).Completion);
     }
 
     private static async Task ObserveWriteAsync(Task pending)
@@ -80,65 +110,61 @@ internal sealed class RecentProjectService : IAsyncDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
-        IReadOnlyList<RecentProjectEntry> snapshot;
-        lock (stateGate)
+        var usedAt = DateTimeOffset.UtcNow;
+        return ChangeAsync(current =>
         {
-            ObjectDisposedException.ThrowIf(disposing, this);
-            var existing = entries.FirstOrDefault(entry => pathComparer.Equals(entry.Path, fullPath));
+            var existing = current.FirstOrDefault(entry => pathComparer.Equals(entry.Path, fullPath));
             var value = new RecentProjectEntry(fullPath, Path.GetFileNameWithoutExtension(fullPath),
-                DateTimeOffset.UtcNow, existing?.IsPinned ?? false);
-            entries = NormalizeEntries(entries.Where(entry => !pathComparer.Equals(entry.Path, fullPath)).Prepend(value));
-            snapshot = entries;
-        }
-
-        Changed?.Invoke(this, EventArgs.Empty);
-        return QueueWrite(snapshot);
+                usedAt, existing?.IsPinned ?? false);
+            return NormalizeEntries(current.Where(entry => !pathComparer.Equals(entry.Path, fullPath)).Prepend(value));
+        });
     }
 
     internal Task SetPinnedAsync(string path, bool isPinned)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
-        IReadOnlyList<RecentProjectEntry> snapshot;
-        lock (stateGate)
+        return ChangeAsync(current =>
         {
-            ObjectDisposedException.ThrowIf(disposing, this);
-            var existing = entries.FirstOrDefault(entry => pathComparer.Equals(entry.Path, fullPath));
+            var existing = current.FirstOrDefault(entry => pathComparer.Equals(entry.Path, fullPath));
             if (existing is null || existing.IsPinned == isPinned)
             {
-                return Task.CompletedTask;
+                return current;
             }
-
-            entries = NormalizeEntries(entries.Select(entry => pathComparer.Equals(entry.Path, fullPath)
+            return NormalizeEntries(current.Select(entry => pathComparer.Equals(entry.Path, fullPath)
                 ? entry with { IsPinned = isPinned }
                 : entry));
-            snapshot = entries;
-        }
-
-        Changed?.Invoke(this, EventArgs.Empty);
-        return QueueWrite(snapshot);
+        });
     }
 
     internal Task RemoveAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var fullPath = Path.GetFullPath(path);
-        IReadOnlyList<RecentProjectEntry> snapshot;
+        return ChangeAsync(current =>
+        {
+            var remaining = current.Where(entry => !pathComparer.Equals(entry.Path, fullPath)).ToArray();
+            return remaining.Length == current.Count ? current : Array.AsReadOnly(remaining);
+        });
+    }
+
+    private Task ChangeAsync(Func<ReadOnlyCollection<RecentProjectEntry>, ReadOnlyCollection<RecentProjectEntry>> apply)
+    {
         lock (stateGate)
         {
             ObjectDisposedException.ThrowIf(disposing, this);
-            var remaining = entries.Where(entry => !pathComparer.Equals(entry.Path, fullPath)).ToArray();
-            if (remaining.Length == entries.Count)
+            var updated = apply(entries);
+            if (ReferenceEquals(entries, updated))
             {
                 return Task.CompletedTask;
             }
 
-            entries = Array.AsReadOnly(remaining);
-            snapshot = entries;
+            entries = updated;
+            pending.Add(apply);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
-        return QueueWrite(snapshot);
+        return QueueWrite();
     }
 
     /// <inheritdoc />
@@ -156,35 +182,10 @@ internal sealed class RecentProjectService : IAsyncDisposable
     {
         try
         {
-            if (!File.Exists(storagePath) && !Directory.Exists(storagePath))
-            {
-                return;
-            }
-
-            if (new FileInfo(storagePath).Length > MAX_FILE_BYTES)
-            {
-                throw new InvalidDataException("最近项目记录文件过大。");
-            }
-
-            var loaded = JsonSerializer.Deserialize<RecentProjectEntry[]>(File.ReadAllBytes(storagePath), jsonOptions)
-                         ?? throw new InvalidDataException("最近项目记录为空。");
-            var normalized = new List<RecentProjectEntry>(loaded.Length);
-            foreach (var entry in loaded)
-            {
-                if (entry is null || string.IsNullOrWhiteSpace(entry.Path) ||
-                    string.IsNullOrWhiteSpace(entry.Name) || entry.LastUsedUtc == default)
-                {
-                    throw new InvalidDataException("最近项目记录无效。");
-                }
-
-                var fullPath = Path.GetFullPath(entry.Path);
-                normalized.Add(new(fullPath, Path.GetFileNameWithoutExtension(fullPath),
-                    entry.LastUsedUtc.ToUniversalTime(), entry.IsPinned));
-            }
-
+            var loaded = ReadStorage();
             lock (stateGate)
             {
-                entries = NormalizeEntries(normalized);
+                entries = loaded;
             }
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException
@@ -192,6 +193,36 @@ internal sealed class RecentProjectService : IAsyncDisposable
         {
             LastError = error;
         }
+    }
+
+    private ReadOnlyCollection<RecentProjectEntry> ReadStorage()
+    {
+        if (!File.Exists(storagePath) && !Directory.Exists(storagePath))
+        {
+            return Array.AsReadOnly<RecentProjectEntry>([]);
+        }
+
+        if (new FileInfo(storagePath).Length > MAX_FILE_BYTES)
+        {
+            throw new InvalidDataException("最近项目记录文件过大。");
+        }
+
+        var loaded = JsonSerializer.Deserialize<RecentProjectEntry[]>(File.ReadAllBytes(storagePath), jsonOptions)
+                     ?? throw new InvalidDataException("最近项目记录为空。");
+        var normalized = new List<RecentProjectEntry>(loaded.Length);
+        foreach (var entry in loaded)
+        {
+            if (entry is null || string.IsNullOrWhiteSpace(entry.Path) ||
+                string.IsNullOrWhiteSpace(entry.Name) || entry.LastUsedUtc == default)
+            {
+                throw new InvalidDataException("最近项目记录无效。");
+            }
+
+            var fullPath = Path.GetFullPath(entry.Path);
+            normalized.Add(new(fullPath, Path.GetFileNameWithoutExtension(fullPath),
+                entry.LastUsedUtc.ToUniversalTime(), entry.IsPinned));
+        }
+        return NormalizeEntries(normalized);
     }
 
     private static ReadOnlyCollection<RecentProjectEntry> NormalizeEntries(IEnumerable<RecentProjectEntry> values)
@@ -202,17 +233,28 @@ internal sealed class RecentProjectService : IAsyncDisposable
             .Concat(ordered.Where(entry => !entry.IsPinned).Take(MAX_RECENT_ENTRIES)).ToArray());
     }
 
-    internal async Task PersistAsync(IReadOnlyList<RecentProjectEntry> snapshot)
+    internal async Task PersistAsync()
     {
         await writeGate.WaitAsync();
         Exception? failure = null;
+        var changed = false;
         var temporary = storagePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
+            Func<ReadOnlyCollection<RecentProjectEntry>, ReadOnlyCollection<RecentProjectEntry>>[] batch;
+            lock (stateGate)
+            {
+                batch = [.. pending];
+            }
+            if (batch.Length == 0)
+            {
+                return;
+            }
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(storagePath)!);
-                var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, jsonOptions);
+                using var storageLease = await AcquireStorageLeaseAsync();
+                var latest = batch.Aggregate(ReadStorageForWrite(), (current, apply) => apply(current));
+                var bytes = JsonSerializer.SerializeToUtf8Bytes(latest, jsonOptions);
                 if (bytes.Length > MAX_FILE_BYTES)
                 {
                     throw new InvalidDataException("最近项目记录文件过大。");
@@ -220,6 +262,13 @@ internal sealed class RecentProjectService : IAsyncDisposable
 
                 await File.WriteAllBytesAsync(temporary, bytes);
                 File.Move(temporary, storagePath, true);
+                lock (stateGate)
+                {
+                    pending.RemoveRange(0, batch.Length);
+                    var updated = pending.Aggregate(latest, (current, apply) => apply(current));
+                    changed = !entries.SequenceEqual(updated);
+                    entries = updated;
+                }
             }
             finally
             {
@@ -227,7 +276,7 @@ internal sealed class RecentProjectService : IAsyncDisposable
             }
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException
-                                          or NotSupportedException)
+                                          or ArgumentException or NotSupportedException)
         {
             failure = error;
         }
@@ -237,9 +286,46 @@ internal sealed class RecentProjectService : IAsyncDisposable
         }
 
         SetError(failure);
+        if (changed)
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
         if (failure is not null)
         {
             ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+
+    private ReadOnlyCollection<RecentProjectEntry> ReadStorageForWrite()
+    {
+        try
+        {
+            return ReadStorage();
+        }
+        catch (Exception error) when (error is InvalidDataException or JsonException or ArgumentException)
+        {
+            return Array.AsReadOnly<RecentProjectEntry>([]);
+        }
+    }
+
+    private async Task<ProjectFileLease> AcquireStorageLeaseAsync()
+    {
+        var directory = Path.GetDirectoryName(storagePath)!;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try
+        {
+            while (true)
+            {
+                if (ProjectFileLease.TryAcquire(directory, storagePath) is { } lease)
+                {
+                    return lease;
+                }
+                await Task.Delay(25, timeout.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw new IOException("最近项目记录正由另一个实例更新。");
         }
     }
 

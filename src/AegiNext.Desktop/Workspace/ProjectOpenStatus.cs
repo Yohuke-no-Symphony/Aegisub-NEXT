@@ -4,5 +4,6 @@ internal enum ProjectOpenStatus
 {
     OPENED,
     CANCELLED,
-    FAILED
+    FAILED,
+    ALREADY_OPEN
 }

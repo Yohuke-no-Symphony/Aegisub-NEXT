@@ -2,7 +2,7 @@ using AegiNext.Application.Tasks;
 
 namespace AegiNext.Desktop.Startup;
 
-internal sealed class RecentProjectsWriteTask(RecentProjectService owner, IReadOnlyList<RecentProjectEntry> snapshot) : AegiTask
+internal sealed class RecentProjectsWriteTask(RecentProjectService owner) : AegiTask
 {
     public override string Name => "Tasks.RecentProjectsSave";
     public override bool CanCancel => false;
@@ -12,6 +12,6 @@ internal sealed class RecentProjectsWriteTask(RecentProjectService owner, IReadO
     protected override Task ExecuteAsync(AegiTaskExecutionContext context)
     {
         context.EnterCommit();
-        return owner.PersistAsync(snapshot);
+        return owner.PersistAsync();
     }
 }

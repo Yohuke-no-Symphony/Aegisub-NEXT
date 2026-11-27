@@ -3,12 +3,15 @@
   <PropertyGroup>
     <AegiNextWorkerProject Condition="'$(AegiNextWorkerProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.ExportWorker/AegiNext.ExportWorker.csproj'))</AegiNextWorkerProject>
     <AegiNextCliProject Condition="'$(AegiNextCliProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.Cli/AegiNext.Cli.csproj'))</AegiNextCliProject>
+    <AegiNextMcpProject Condition="'$(AegiNextMcpProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.Mcp/AegiNext.Mcp.csproj'))</AegiNextMcpProject>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(AegiNextWorkerProject)" ReferenceOutputAssembly="false" Private="false" />
     <_AegiNextCompanionProject Include="$(AegiNextWorkerProject)" />
     <ProjectReference Include="$(AegiNextCliProject)" ReferenceOutputAssembly="false" Private="false" Condition="'$(AssemblyName)' == 'aegi-next'" />
     <_AegiNextCompanionProject Include="$(AegiNextCliProject)" Condition="'$(AssemblyName)' == 'aegi-next'" />
+    <ProjectReference Include="$(AegiNextMcpProject)" ReferenceOutputAssembly="false" Private="false" Condition="'$(AssemblyName)' == 'aegi-next'" />
+    <_AegiNextCompanionProject Include="$(AegiNextMcpProject)" Condition="'$(AssemblyName)' == 'aegi-next'" />
   </ItemGroup>
   <UsingTask TaskName="AegiNextMergeCompanionFiles" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>

@@ -77,7 +77,8 @@ public class App : Avalonia.Application
         {
             await context.Initialization;
             var startup = new DesktopStartupCoordinator(desktop, context);
-            startup.Start();
+            var request = ProjectWindowStartRequest.Parse(desktop.Args ?? []);
+            startup.Start(request);
         }
         catch (Exception error)
         {

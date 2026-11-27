@@ -482,23 +482,26 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         await documentChangeTask;
     }
 
-    internal Task<bool> RequestCloseAsync(Func<Task>? beforeDispose = null)
+    internal Task<bool> RequestCloseAsync(Func<Task>? beforeDispose = null, int? unsavedChoice = null,
+        CancellationToken cancellationToken = default)
     {
         if (closing || closeRequested)
         {
             return Task.FromResult(false);
         }
-        closeOperation = RequestCloseCoreAsync(beforeDispose);
+        closeOperation = RequestCloseCoreAsync(beforeDispose, unsavedChoice, cancellationToken);
         return closeOperation;
     }
 
-    private async Task<bool> RequestCloseCoreAsync(Func<Task>? beforeDispose)
+    private async Task<bool> RequestCloseCoreAsync(Func<Task>? beforeDispose, int? unsavedChoice,
+        CancellationToken cancellationToken)
     {
         closeRequested = true;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var prompted = HasUnsavedChanges;
-            var choice = prompted ? await dialogs.ConfirmUnsavedAsync() : 2;
+            var choice = prompted ? unsavedChoice ?? await dialogs.ConfirmUnsavedAsync() : 2;
             if (choice == 0)
             {
                 return false;
@@ -506,6 +509,10 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
             string? destination = projectPath;
             if (choice == 1 && destination is null)
             {
+                if (unsavedChoice is not null)
+                {
+                    return false;
+                }
                 destination = await dialogs.SaveFileAsync("Save", "Projects", ["*.aeginext"], ".aeginext", ProjectDisplayName + ".aeginext");
                 if (destination is null)
                 {
@@ -532,9 +539,10 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
                 await Task.WhenAll(timingProcessingCompletion, audioCalibrationCompletion, documentChangeTask,
                     analysis.Completion, export.Completion, styles.Completion, effectScripts.Completion)
                     .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!prompted && HasUnsavedChanges)
                 {
-                    choice = await dialogs.ConfirmUnsavedAsync();
+                    choice = unsavedChoice ?? await dialogs.ConfirmUnsavedAsync();
                     if (choice == 0)
                     {
                         RestoreAfterCancelledClose();
@@ -627,6 +635,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         await timingProcessingCompletion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         await audioCalibrationCompletion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         await persistence.DisposeAsync();
+        ReleaseProjectFile();
         applicationContext.PreferencesChanged -= OnApplicationPreferencesChanged;
         UnsubscribeMaskPreferences();
         UnsubscribeSubtitleListPreferences();

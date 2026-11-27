@@ -71,6 +71,10 @@ internal static partial class WindowsNativeMethods
     internal static partial int IsWindowVisible(nint window);
 
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool AllowSetForegroundWindow(uint processId);
+
+    [LibraryImport("user32.dll")]
     internal static partial int IsIconic(nint window);
 
     [LibraryImport("user32.dll")]

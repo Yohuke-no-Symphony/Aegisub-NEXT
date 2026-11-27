@@ -10,6 +10,8 @@
       "src\\AegiNext.Application\\AegiNext.Application.csproj",
       "src\\AegiNext.SubtitleFormats\\AegiNext.SubtitleFormats.csproj",
       "src\\AegiNext.Cli\\AegiNext.Cli.csproj",
+      "src\\AegiNext.Mcp\\AegiNext.Mcp.csproj",
+      "src\\AegiNext.Mcp.Protocol\\AegiNext.Mcp.Protocol.csproj",
       "src\\AegiNext.ExportWorker\\AegiNext.ExportWorker.csproj",
       "src\\AegiNext.Export\\AegiNext.Export.csproj"
     ]

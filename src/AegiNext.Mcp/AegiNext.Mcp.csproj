@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>aegn-mcp</AssemblyName>
+    <IsPublishable>true</IsPublishable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+    <ProjectReference Include="../AegiNext.Mcp.Protocol/AegiNext.Mcp.Protocol.csproj" />
+  </ItemGroup>
+  <Import Project="../../scripts/build/AegiNext.CompanionFiles.targets" />
+</Project>

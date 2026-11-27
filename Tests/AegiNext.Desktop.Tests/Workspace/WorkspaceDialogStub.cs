@@ -37,6 +37,8 @@ internal sealed class WorkspaceDialogStub : IWorkbenchDialogService
     internal int SaveRequests { get; private set; }
     internal string? SuggestedSaveName { get; private set; }
     internal int ConfirmationRequests { get; private set; }
+    internal ProjectOpenMode OpenMode { get; set; } = ProjectOpenMode.CURRENT;
+    internal int OpenModeRequests { get; private set; }
     internal bool ConversionChoice { get; set; }
     internal IReadOnlyList<string> ConversionDiagnostics { get; private set; } = [];
     internal SubtitleConversionReview? ConversionReview { get; private set; }
@@ -131,6 +133,13 @@ internal sealed class WorkspaceDialogStub : IWorkbenchDialogService
     {
         ConfirmationRequests++;
         return Task.FromResult(UnsavedChoice);
+    }
+
+    public Task<ProjectOpenMode> ChooseProjectOpenModeAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        OpenModeRequests++;
+        return Task.FromResult(OpenMode);
     }
 
     public Task<bool> ConfirmUnavailableMediaAsync(string mediaPath, string reason, CancellationToken cancellationToken)
