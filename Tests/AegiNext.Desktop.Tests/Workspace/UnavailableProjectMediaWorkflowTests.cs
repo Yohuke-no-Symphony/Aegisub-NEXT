@@ -222,6 +222,7 @@ public sealed class UnavailableProjectMediaWorkflowTests
         Assert.Null(context.Session.ProjectPath);
         Assert.Empty(context.Session.ApplicationContext.RecentProjects.Entries);
         Assert.True(context.Session.IsProjectBusy);
+        Assert.Null(context.Session.TryAcquireProjectFile(path));
 
         context.Dialogs.PendingMediaConfirmation.SetResult(true);
         await context.Session.WaitForProjectIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));

@@ -352,15 +352,17 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             var resumeAnalysis = session.CancelKoumoriProjectAnalysis();
             var task = new OpenProjectTask(session, this, path, reservation, options?.OpenWithoutMedia);
             var handle = session.ApplicationContext.Tasks.Submit(task);
-            using var cancel = cancellationToken.Register(() => handle.RequestCancel());
             var recovery = resumeAnalysis ? session.ObserveKoumoriProjectOpenAsync(handle) : Task.CompletedTask;
-            var result = await AwaitProjectResultAsync(handle, CancellationToken.None, () => task.Outcome);
-            if (result.Status == ProjectOpenStatus.OPENED)
+            var completion = CompleteOpenAsync(handle, task, reservation, recovery);
+            reservation = null;
+            if (options is not null)
             {
-                reservation = null;
+                using var cancel = cancellationToken.Register(() => handle.RequestCancel());
+                return await completion;
             }
-            await recovery;
-            return options is null && cancellationToken.IsCancellationRequested ? new(ProjectOpenStatus.CANCELLED) : result;
+            var result = await completion.WaitAsync(cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
         }
         catch (OperationCanceledException)
         {
@@ -373,6 +375,32 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         finally
         {
             reservation?.Dispose();
+        }
+    }
+
+    private async Task<ProjectOpenResult> CompleteOpenAsync(AegiTaskHandle<ProjectOpenResult> handle,
+        OpenProjectTask task, ProjectFileLease reservation, Task recovery)
+    {
+        try
+        {
+            var result = await AwaitProjectResultAsync(handle, CancellationToken.None, () => task.Outcome);
+            await recovery;
+            return result;
+        }
+        catch (Exception error)
+        {
+            if (task.Outcome is { Status: ProjectOpenStatus.OPENED } committed)
+            {
+                return new(ProjectOpenStatus.OPENED, diagnostics: [.. committed.Diagnostics, error]);
+            }
+            return new(ProjectOpenStatus.FAILED, error);
+        }
+        finally
+        {
+            if (!session.OwnsProjectFile(reservation))
+            {
+                reservation.Dispose();
+            }
         }
     }
 
