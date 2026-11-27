@@ -9,6 +9,7 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'AegiNext.Audio.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Export.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Version.ps1')
+. (Join-Path $PSScriptRoot '../publish/AegiNext.Whisper.ps1')
 
 function Get-AegiNextHost
 {
@@ -707,7 +708,7 @@ function Invoke-AegiNextBuild
 
     $RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
     $hostInfo = Get-AegiNextHost
-    $null = Get-AegiNextRuntimeIdentifier -HostInfo $hostInfo -RuntimeIdentifier $RuntimeIdentifier
+    $rid = Get-AegiNextRuntimeIdentifier -HostInfo $hostInfo -RuntimeIdentifier $RuntimeIdentifier
     $environmentArguments = @{ RepositoryRoot = $RepositoryRoot; Target = $Target; HostInfo = $hostInfo; WithMediaTools = $WithMediaTools; FfmpegRoot = $FfmpegRoot; SdlRoot = $SdlRoot; RuntimeDependencyDirectory = $RuntimeDependencyDirectory; RunTests = $RunTests; TestProjects = $TestProjects }
     $report = Get-AegiNextEnvironment @environmentArguments
     if ($InstallDependencies -and !@($report.Checks | Where-Object Status -EQ 'Unsupported').Count)
@@ -748,6 +749,13 @@ function Invoke-AegiNextBuild
     }
     if ($null -ne $BuildVersion) { $planArguments.BuildVersion = $BuildVersion }
     $plan = @(Get-AegiNextBuildPlan @planArguments)
+    if ($Target -eq 'Workbench' -and $Configuration -eq 'Debug')
+    {
+        $nativeOutput = Join-Path $RepositoryRoot "artifacts/native/$rid/$Configuration"
+        $null = Add-AegiNextWhisperRuntime -RepositoryRoot $RepositoryRoot -Payload $nativeOutput -RuntimeIdentifier $rid `
+            -NativePrefixes $report.NativePrefixes -Jobs $Jobs -Development
+    }
+
     foreach ($step in $plan)
     {
         Write-Information -InformationAction Continue -MessageData "[$($step.Label)]"

@@ -31,6 +31,29 @@ Describe 'Workbench and Application selection' {
         $plan[-1].Arguments | Should -Contain '--no-restore'
     }
 
+    It 'prepares the Whisper runtime before the managed Debug workbench build' {
+        InModuleScope AegiNext.Build -Parameters @{ Repository = $TestDrive } {
+            param($Repository)
+            Mock Get-AegiNextHost { [pscustomobject]@{ Platform = 'MacOS'; Architecture = 'Arm64'; ProcessArchitecture = 'Arm64' } }
+            Mock Get-AegiNextEnvironment { [pscustomobject]@{ Ready = $true; Checks = @(); NativePrefixes = @{} } }
+            Mock Get-AegiNextBuildPlan {
+                [pscustomobject]@{ Label = 'Build managed'; FilePath = 'dotnet'; WorkingDirectory = $RepositoryRoot; Arguments = @(); Environment = @{} }
+            }
+            Mock Add-AegiNextWhisperRuntime {
+                New-Item -ItemType Directory -Path (Join-Path $Payload 'tools') -Force | Out-Null
+                New-Item -ItemType File -Path (Join-Path $Payload 'tools/whisper-cli') | Out-Null
+            }
+            Mock Invoke-AegiNextCommand {
+                Test-Path -LiteralPath (Join-Path $WorkingDirectory 'artifacts/native/osx-arm64/Debug/tools/whisper-cli') | Should -BeTrue
+                [pscustomobject]@{ ExitCode = 0; Output = '' }
+            }
+
+            Invoke-AegiNextBuild -RepositoryRoot $Repository -Target Workbench -Configuration Debug -BuildVersion @{} | Should -Be 0
+            Should -Invoke Add-AegiNextWhisperRuntime -Times 1 -Exactly -ParameterFilter { $RuntimeIdentifier -eq 'osx-arm64' -and $Development }
+            Should -Invoke Invoke-AegiNextCommand -Times 1 -Exactly -ParameterFilter { $FilePath -eq 'dotnet' }
+        }
+    }
+
     It 'does not silently degrade Workbench to a managed-only build on Linux' {
         $hostInfo = [pscustomobject]@{ Platform = 'Linux'; Architecture = 'X64'; ProcessArchitecture = 'X64' }
         { Get-AegiNextBuildPlan -RepositoryRoot $repository -Target Workbench -HostInfo $hostInfo } | Should -Throw '*deferred*'

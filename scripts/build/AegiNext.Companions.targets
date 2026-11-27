@@ -94,6 +94,9 @@
     <ItemGroup Condition="Exists('$(_AegiNextDebugMediaToolsDirectory)/ffmpeg') And Exists('$(_AegiNextDebugMediaToolsDirectory)/ffprobe')">
       <_AegiNextDebugMediaTool Include="$(_AegiNextDebugMediaToolsDirectory)/ffmpeg;$(_AegiNextDebugMediaToolsDirectory)/ffprobe" />
     </ItemGroup>
+    <ItemGroup Condition="'$(AssemblyName)' == 'aegi-next' And Exists('$(_AegiNextDebugMediaToolsDirectory)/whisper-cli')">
+      <_AegiNextDebugMediaTool Include="$(_AegiNextDebugMediaToolsDirectory)/whisper-cli" />
+    </ItemGroup>
     <Copy SourceFiles="@(_AegiNextDebugMediaTool)" DestinationFolder="$(OutDir)tools"
           UseSymboliclinksIfPossible="true" ErrorIfLinkFails="true">
       <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />

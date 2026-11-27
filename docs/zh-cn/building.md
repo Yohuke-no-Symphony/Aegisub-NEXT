@@ -60,12 +60,14 @@ pwsh -NoProfile -File ./build-debug-native.ps1 -RuntimeIdentifier win-x64
 
 随后以 Debug 运行 `AegiNext.Desktop`。普通 dotnet/Rider 构建只准备已有的原生产物。macOS 的原生 Debug 构建暂存所选 SDK 的 `ffmpeg` 和 `ffprobe`，随后桌面应用和 CLI 的托管 Debug 构建会在各自的 `tools/` 输出目录创建工具链接。链接保留了 SDK 的动态库布局，调试时可直接使用同一套工具。Debug 和 Release 各自使用对应的原生产物，重建后请停止旧进程。压制错误 ANX1001/ANX1002 表示原生契约元数据缺失或过期，请重建对应 Workbench。
 
+Workbench 的 Debug 构建也会准备 MCP 转录所需的锁定版本 CPU `whisper-cli`。首次构建可能需要下载源码，后续构建会重用校验通过的程序，并将它放入桌面应用的 `tools/` 目录。在 MCP 设置中安装或选择模型。
+
 ## 构建选项
 
 | 目标 / 参数 | 用途 |
 |---|---|
 | `Managed`，默认 | 构建托管项目并复制已有原生产物 |
-| `Workbench` | Decoder → Audio → Export → Managed |
+| `Workbench` | Decoder → Audio → Export → Managed，Debug 同时准备 Whisper 运行时 |
 | `Decoder`、`Audio`、`Export` | 单独构建对应原生模块 |
 | `Native`、`All` | 可选 macOS HDR 诊断；All 加 Managed，不含 Workbench |
 | `-FfmpegRoot`、`-SdlRoot` | 显式共享 SDK 路径 |

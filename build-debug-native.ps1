@@ -1,10 +1,10 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-Builds Debug media native libraries and the matching managed workbench.
+Builds Debug media native libraries, the Whisper runtime, and the matching managed workbench.
 .DESCRIPTION
-Runs build.ps1 with Workbench / Debug so Decoder, Audio and Export are built before
-the managed build copies their libraries into the application output directory.
+Runs build.ps1 with Workbench / Debug to prepare Whisper and build Decoder, Audio and
+Export before the managed build stages the native dependencies in the application output.
 .EXAMPLE
 pwsh -NoProfile -File ./build-debug-native.ps1
 .EXAMPLE

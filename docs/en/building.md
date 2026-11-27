@@ -60,12 +60,14 @@ pwsh -NoProfile -File ./build-debug-native.ps1 -RuntimeIdentifier win-x64
 
 Then run `AegiNext.Desktop` in Debug. Ordinary dotnet/Rider builds use existing native output. On macOS, the native Debug build stages `ffmpeg` and `ffprobe` from the selected SDK. The desktop and CLI Debug builds link them into their `tools/` output directories, preserving the SDK's dynamic library layout. Stop the old process after rebuilding. Debug and Release each use their own native output. For export errors ANX1001/ANX1002, rebuild the matching Workbench to refresh the native contract metadata.
 
+The Debug Workbench build also prepares the locked CPU version of `whisper-cli` for MCP transcription. The first build may need to download the source. Later builds reuse the verified executable and stage it in the desktop `tools/` directory. Install or select the model in MCP settings.
+
 ## Build options
 
 | Target / option | Purpose |
 |---|---|
 | `Managed`, default | Build managed projects and copy existing native output |
-| `Workbench` | Decoder → Audio → Export → Managed |
+| `Workbench` | Decoder → Audio → Export → Managed, with Whisper runtime preparation in Debug |
 | `Decoder`, `Audio`, `Export` | Build one independent native component |
 | `Native`, `All` | Optional macOS HDR diagnostic; All adds Managed, not Workbench |
 | `-FfmpegRoot`, `-SdlRoot` | Explicit shared SDK locations |
