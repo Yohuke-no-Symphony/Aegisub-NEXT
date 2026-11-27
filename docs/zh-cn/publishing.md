@@ -94,7 +94,7 @@ scoop install nsis
 
 Spectre 的固定版本上游许可证和包声明保存在 `scripts/publish/licenses/`；升级 `Directory.Packages.props` 中的包版本时一同更新。
 
-发布包还包含自包含的 `aegn-mcp`（含 ASP.NET Core 运行时）及 CPU 版 `tools/whisper-cli`。发布清单 schema 3 记录这两个程序和转写程序的许可证。桌面应用启动时拉起 MCP 后台进程，Whisper 模型由用户在 MCP 设置中按需安装。
+发布包还包含自包含的 `aegn-mcp`（含 ASP.NET Core 运行时）和 CPU 版 `tools/whisper-cli`。Apple 芯片 Mac 包内附 `tools/whisper-cli-metal`，Windows x64 包内附 `tools/whisper-cli-vulkan.exe`。构建 Windows 加速程序需要 Visual Studio 2022 x64 C++ 工具链和 LunarG x64 Vulkan SDK 1.4.350.0。自定义 SDK 安装位置时，设置 `VULKAN_SDK`。加速程序运行时使用用户显卡驱动提供的 Vulkan 运行时。发布清单 schema 3 记录程序、版本和文件哈希。桌面应用启动时拉起 MCP 后台进程，Whisper 模型由用户在 MCP 设置中按需安装。
 
 `publish.ps1` 和 `release.ps1` 自动检查仓库根目录的 `models/koumori/`。目录不存在或仅含 README 时跳过；存在 `manifest.json` 时，按 schema 1/2/3 校验运行文件及 SHA-256，并只复制清单、其引用的 ONNX 文件、前端/解码配置，以及 schema 2/3 的编码器原始许可证。checkpoint、README 和训练资料不进入发布包。目录已有 ONNX 或前端配置却缺少清单，或清单无效、引用文件缺失、摘要不符时，发布失败。
 

@@ -307,6 +307,21 @@ function Test-AegiNextPublishedPackage
             {
                 throw 'Schema 3 requires the Whisper runtime and its bundled license and version metadata.'
             }
+            $accelerator = Get-AegiNextWhisperAccelerator $manifest.RuntimeIdentifier
+            $acceleratorMetadata = $manifest.Whisper.PSObject.Properties['Accelerator']
+            $actualAccelerator = if ($acceleratorMetadata) { $acceleratorMetadata.Value }
+            if ($actualAccelerator -or ($accelerator -and $expected.Contains((Join-Path $payload $accelerator.RelativePath))))
+            {
+                if (!$accelerator -or !$actualAccelerator -or $actualAccelerator.Backend -cne $accelerator.Backend -or
+                    $actualAccelerator.RelativePath -cne $accelerator.RelativePath -or
+                    !$expected.Contains((Join-Path $payload $accelerator.RelativePath)) -or $accelerator.RelativePath -cnotin $manifest.Tools -or
+                    @($manifest.ToolVersions | Where-Object {
+                        $_.Name -ceq "whisper-cli-$($accelerator.Backend)" -and $_.Path -ceq $accelerator.RelativePath -and $_.Version -ceq $manifest.Whisper.Version
+                    }).Count -ne 1)
+                {
+                    throw 'The accelerated Whisper runtime does not match its package metadata.'
+                }
+            }
         }
     }
     return [pscustomobject]@{ RuntimeIdentifier = $manifest.RuntimeIdentifier; ProductVersion = $manifest.ProductVersion; FileCount = $expected.Count; HashesVerified = $true; LocalizationVerified = $true; LanguageIDs = @($languages.LanguageID) }
@@ -392,6 +407,8 @@ function Invoke-AegiNextPublish
     }
     $toolSuffix = if ($hostInfo.Platform -eq 'Windows') { '.exe' } else { '' }
     $whisper = Add-AegiNextWhisperRuntime -RepositoryRoot $RepositoryRoot -Payload $payload -RuntimeIdentifier $rid -NativePrefixes $report.NativePrefixes -Jobs $Jobs
+    $whisperToolPaths = @($whisper.RelativePath)
+    if ($whisper.Accelerator) { $whisperToolPaths += $whisper.Accelerator.RelativePath }
     $sourceIdentity = Get-AegiNextSourceIdentity $RepositoryRoot
     $entryPoints = @('aegi-next', 'aegn-exporter', 'aegnc', 'aegn-mcp')
     $manifest = [ordered]@{
@@ -408,7 +425,7 @@ function Invoke-AegiNextPublish
         GitSha = $buildVersion.GitSha
         WorkingTreeDirty = $sourceIdentity.WorkingTreeDirty
         GitMetadataStatus = $sourceIdentity.Status
-        Tools = @("tools/ffmpeg$toolSuffix", "tools/ffprobe$toolSuffix", $whisper.RelativePath)
+        Tools = @("tools/ffmpeg$toolSuffix", "tools/ffprobe$toolSuffix") + $whisperToolPaths
         ToolVersions = @()
         Whisper = $whisper
         RuntimeFrameworks = @(Get-AegiNextPublishedRuntimeFramework -Payload $payload -EntryPoints $entryPoints)
@@ -485,7 +502,7 @@ function Invoke-AegiNextPublish
     {
         $app = Split-Path (Split-Path $payload)
         Write-Information -InformationAction Continue -MessageData '[publish] Signing and verifying the macOS app...'
-        foreach ($entry in @('aegnc', 'aegn-mcp', $whisper.RelativePath))
+        foreach ($entry in @('aegnc', 'aegn-mcp') + $whisperToolPaths)
         {
             $entryPath = Join-Path $payload $entry
             $null = Invoke-AegiNextPublishCommand '/usr/bin/codesign' @('--force', '--sign', $SigningIdentity, $entryPath) $RepositoryRoot -StreamOutput
@@ -501,12 +518,15 @@ function Invoke-AegiNextPublish
     }
     Write-Information -InformationAction Continue -MessageData '[publish] Checking packaged FFmpeg and FFprobe versions...'
     $manifest.ToolVersions = @(Get-AegiNextPublishedToolVersion $payload $rid)
-    Test-AegiNextWhisperRuntime -Payload $payload -RelativePath $whisper.RelativePath -Version $whisper.Version
-    $manifest.ToolVersions += [pscustomobject]@{
-        Name = 'whisper-cli'
-        Path = $whisper.RelativePath
-        Version = $whisper.Version
-        VersionLine = "whisper.cpp version: $($whisper.Version)"
+    foreach ($relativePath in $whisperToolPaths)
+    {
+        Test-AegiNextWhisperRuntime -Payload $payload -RelativePath $relativePath -Version $whisper.Version
+        $manifest.ToolVersions += [pscustomobject]@{
+            Name = [IO.Path]::GetFileNameWithoutExtension($relativePath)
+            Path = $relativePath
+            Version = $whisper.Version
+            VersionLine = "whisper.cpp version: $($whisper.Version)"
+        }
     }
     Write-Information -InformationAction Continue -MessageData '[publish] Checking packaged CLI help, version and subtitle conversion...'
     Test-AegiNextPublishedCli -Payload $payload -RuntimeIdentifier $rid -ProductVersion $versionText

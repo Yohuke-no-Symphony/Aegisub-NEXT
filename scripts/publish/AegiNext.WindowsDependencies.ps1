@@ -27,6 +27,7 @@ function Copy-AegiNextWindowsDependencyClosure
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $records = [Collections.Generic.List[object]]::new()
     $sources = @{}
+    $vulkanTool = Join-Path $Payload (Get-AegiNextWhisperAccelerator 'win-x64').RelativePath
     foreach ($file in Get-ChildItem -LiteralPath $Payload -File -Recurse)
     {
         $kind = Get-AegiNextBinaryKind $file.FullName
@@ -42,6 +43,7 @@ function Copy-AegiNextWindowsDependencyClosure
         foreach ($name in $dependencies)
         {
             if ($name -match '^(api-ms-win-|ext-ms-win-)') { continue }
+            if ($name -ieq 'vulkan-1.dll' -and $binary -ieq $vulkanTool) { continue }
             $systemNames = @('kernel32.dll', 'kernelbase.dll', 'ntdll.dll', 'advapi32.dll', 'bcrypt.dll', 'bcryptprimitives.dll', 'crypt32.dll',
                 'cryptbase.dll', 'cryptsp.dll', 'ncrypt.dll', 'user32.dll', 'gdi32.dll', 'gdi32full.dll', 'fontsub.dll', 'dwmapi.dll', 'dwrite.dll', 'd2d1.dll', 'd3d11.dll', 'd3d12.dll',
                 'dxgi.dll', 'msvcrt.dll', 'ucrtbase.dll', 'ole32.dll', 'oleaut32.dll', 'combase.dll', 'comctl32.dll', 'shell32.dll', 'shlwapi.dll',

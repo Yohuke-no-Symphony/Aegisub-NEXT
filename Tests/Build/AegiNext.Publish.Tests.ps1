@@ -199,8 +199,10 @@ Describe 'Platform publishing boundaries' {
             Mock Test-AegiNextWhisperRuntime {}
             Mock Add-AegiNextWhisperRuntime {
                 Set-Content -LiteralPath (Join-Path $Payload 'tools/whisper-cli.exe') -Value 'fixture Whisper tool'
+                $accelerator = Get-AegiNextWhisperAccelerator 'win-x64'
+                Set-Content -LiteralPath (Join-Path $Payload $accelerator.RelativePath) -Value 'fixture Vulkan tool'
                 Set-Content -LiteralPath (Join-Path $Payload 'LICENSE-whisper.cpp.txt') -Value 'fixture Whisper license'
-                [pscustomobject]@{ RelativePath = 'tools/whisper-cli.exe'; Version = '1.9.6' }
+                [pscustomobject]@{ RelativePath = 'tools/whisper-cli.exe'; Version = '1.9.6'; Accelerator = $accelerator }
             }
             Mock Invoke-AegiNextPublishCommand {
                 param($FilePath, $Arguments)
@@ -370,12 +372,15 @@ Describe 'Platform publishing boundaries' {
                 $manifest.PSObject.Properties.Name | Should -Not -Contain 'Koumori'
                 Test-Path -LiteralPath $publishedModels | Should -BeFalse
             }
-            $manifest.ToolVersions.Count | Should -Be 3
+            $manifest.ToolVersions.Count | Should -Be 4
             $manifest.ToolVersions[0].VersionLine | Should -Be 'ffmpeg version 9.0.2 fixture'
             $manifest.ToolVersions[1].VersionLine | Should -Be 'ffprobe version 9.0.2 fixture'
             $manifest.SchemaVersion | Should -Be 3
             $manifest.ToolVersions[2].Path | Should -Be 'tools/whisper-cli.exe'
             $manifest.Whisper.Version | Should -Be '1.9.6'
+            $manifest.Whisper.Accelerator.Backend | Should -Be 'vulkan'
+            $manifest.ToolVersions[3].Path | Should -Be 'tools/whisper-cli-vulkan.exe'
+            Should -Invoke Test-AegiNextWhisperRuntime -Times 1 -Exactly -ParameterFilter { $RelativePath -eq 'tools/whisper-cli-vulkan.exe' }
             @($manifest.Licenses | Where-Object { [IO.Path]::GetFullPath($_.PackageRoot) -eq $mcpLicenses }).Count | Should -Be 4
             $manifest.MsvcRuntime.Version | Should -Be '14.51.36247.0'
             @($manifest.Licenses | Where-Object File -like '*NOTICE-Microsoft-Visual-Cpp-Runtime.txt').Count | Should -Be 1
@@ -395,6 +400,12 @@ Describe 'Platform publishing boundaries' {
                 Should -Invoke New-AegiNextWindowsInstaller -Times 1 -Exactly
                 @($manifest.Files | Where-Object Path -eq "AegiNext-$ExpectedVersion-win-x64-setup.exe").Count | Should -Be 1
                 $installer = Join-Path $Fixture "published command fixture/AegiNext-$ExpectedVersion-win-x64-setup.exe"
+                $manifestFile = Join-Path (Split-Path $installer) 'package-manifest.json'
+                $originalManifest = Get-Content -LiteralPath $manifestFile -Raw
+                $manifest.Whisper.Accelerator.Backend = 'metal'
+                $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestFile -Encoding utf8NoBOM
+                { Test-AegiNextPublishedPackage (Split-Path $installer) } | Should -Throw '*accelerated Whisper runtime*'
+                Set-Content -LiteralPath $manifestFile -Value $originalManifest -NoNewline -Encoding utf8NoBOM
                 Add-Content -LiteralPath $installer -Value 'tampered'
                 { Test-AegiNextPublishedPackage (Split-Path $installer) } | Should -Throw '*hash mismatch*'
             }
@@ -782,7 +793,12 @@ Describe 'macOS app icon and disk image publishing' {
             Mock Add-AegiNextWhisperRuntime {
                 Set-Content -LiteralPath (Join-Path $Payload 'tools/whisper-cli') -Value 'fixture Whisper tool'
                 Set-Content -LiteralPath (Join-Path $Payload 'LICENSE-whisper.cpp.txt') -Value 'fixture Whisper license'
-                [pscustomobject]@{ RelativePath = 'tools/whisper-cli'; Version = '1.9.6' }
+                $accelerator = Get-AegiNextWhisperAccelerator $script:macPublishRuntimeIdentifier
+                if ($accelerator)
+                {
+                    Set-Content -LiteralPath (Join-Path $Payload $accelerator.RelativePath) -Value 'fixture Metal tool'
+                }
+                [pscustomobject]@{ RelativePath = 'tools/whisper-cli'; Version = '1.9.6'; Accelerator = $accelerator }
             }
             Mock Copy-AegiNextMacDependencyClosure { [pscustomobject]@{ Dependencies = @(); MinimumOSVersion = '14.0'; PackageRoots = @() } }
             Mock Invoke-AegiNextPublishCommand {
@@ -823,6 +839,7 @@ Describe 'macOS app icon and disk image publishing' {
                         'aegnc' { 'cli' }
                         'aegn-mcp' { 'mcp' }
                         'whisper-cli' { 'whisper' }
+                        'whisper-cli-metal' { 'metal' }
                     }
                     if ($companion)
                     {
@@ -848,7 +865,9 @@ Describe 'macOS app icon and disk image publishing' {
                 $PublishDirectory | Should -Be $output
                 $ProductVersion | Should -Be $Snapshot.ProductVersion
                 $RuntimeIdentifier | Should -Be $script:macPublishRuntimeIdentifier
-                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify|sign|verify'
+                $expectedSignatures = 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify'
+                if ($RuntimeIdentifier -eq 'osx-arm64') { $expectedSignatures += '|metal-sign|metal-verify' }
+                ($script:macPublishStages -join '|') | Should -Be "$expectedSignatures|sign|verify"
                 Test-Path -LiteralPath (Join-Path $output 'package-manifest.json') | Should -BeFalse
                 Test-Path -LiteralPath (Join-Path $AppDirectory 'Contents/MacOS/models/koumori/snap-model.onnx') -PathType Leaf | Should -BeTrue
                 $script:macPublishStages.Add('dmg')
@@ -896,6 +915,18 @@ Describe 'macOS app icon and disk image publishing' {
             $paths | Should -Contain 'AegiNext.app/Contents/Resources/AppIcon.icns'
             $paths | Should -Contain 'AegiNext.app/Contents/MacOS/aegn-mcp'
             $paths | Should -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli'
+            $expectedSignatures = 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify'
+            if ($RuntimeIdentifier -eq 'osx-arm64')
+            {
+                $manifest.Whisper.Accelerator.Backend | Should -Be 'metal'
+                $paths | Should -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli-metal'
+                $expectedSignatures += '|metal-sign|metal-verify'
+            }
+            else
+            {
+                $manifest.Whisper.Accelerator | Should -BeNullOrEmpty
+                $paths | Should -Not -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli-metal'
+            }
             @($manifest.Licenses | Where-Object { [IO.Path]::GetFullPath($_.PackageRoot) -eq $mcpLicenses }).Count | Should -Be 4
             $manifest.Koumori.SchemaVersion | Should -Be 3
             $manifest.Koumori.ModelId | Should -Be $ModelFixture.ModelId
@@ -916,13 +947,13 @@ Describe 'macOS app icon and disk image publishing' {
             if ($CreateDmg)
             {
                 $paths | Should -Contain "AegiNext-$($Snapshot.ProductVersion)-$RuntimeIdentifier.dmg"
-                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify|sign|verify|dmg'
+                ($script:macPublishStages -join '|') | Should -Be "$expectedSignatures|sign|verify|dmg"
                 Should -Invoke New-AegiNextMacDiskImage -Times 1 -Exactly
             }
             else
             {
                 $paths | Should -Not -Contain "AegiNext-$($Snapshot.ProductVersion)-$RuntimeIdentifier.dmg"
-                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify|sign|verify'
+                ($script:macPublishStages -join '|') | Should -Be "$expectedSignatures|sign|verify"
                 Should -Invoke New-AegiNextMacDiskImage -Times 0 -Exactly
             }
             Should -Invoke Test-AegiNextPublishedCli -Times 1 -Exactly -ParameterFilter { $RuntimeIdentifier -eq $script:macPublishRuntimeIdentifier -and $ProductVersion -eq $Snapshot.ProductVersion }
