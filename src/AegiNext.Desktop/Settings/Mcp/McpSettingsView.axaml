@@ -1,8 +1,36 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mcp="using:AegiNext.Desktop.Settings.Mcp" xmlns:common="using:AegiNext.Desktop.Controls.Common"
              xmlns:inputs="using:AegiNext.Desktop.Controls"
+             xmlns:icons="using:Material.Icons.Avalonia"
              x:Class="AegiNext.Desktop.Settings.Mcp.McpSettingsView" x:DataType="mcp:McpSettingsViewModel"
              Classes="business-surface">
+  <UserControl.Resources>
+    <ControlTheme x:Key="McpMarkdownTextBoxTheme" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="PART_BorderElement" Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <inputs:ScriptLineNumberMargin Name="TimingLineNumbers" Opacity="0.6" ClipToBounds="True"
+                                            IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+              <ScrollViewer Name="PART_ScrollViewer" Grid.Column="1"
+                            HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <inputs:MarkdownTextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}"
+                                              CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}" CaretIndex="{TemplateBinding CaretIndex}"
+                                              SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}"
+                                              TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}"
+                                              LineHeight="{TemplateBinding LineHeight}" LetterSpacing="{TemplateBinding LetterSpacing}"
+                                              SelectionBrush="{TemplateBinding SelectionBrush}"
+                                              SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                              CaretBrush="{TemplateBinding CaretBrush}" VerticalAlignment="Top" />
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </ControlTheme>
+  </UserControl.Resources>
   <ScrollViewer>
     <StackPanel Spacing="16">
       <Border Classes="card">
@@ -15,39 +43,63 @@
                      IsVisible="{Binding !!ServiceError}" />
           <Grid ColumnDefinitions="*,160">
             <TextBlock Text="{Loc Key=Settings.McpPort}" VerticalAlignment="Center" />
-            <inputs:NumericDraftInput Grid.Column="1" RawText="{Binding PortText, Mode=TwoWay}"
-                                      Minimum="1" Maximum="65535" Increment="1" FormatString="0"
+            <inputs:NumericDraftInput Name="McpPortInput" Grid.Column="1" RawText="{Binding PortText, Mode=TwoWay}"
+                                      Minimum="1" Maximum="65535" Increment="1" FormatString="0" LostFocus="OnPortLostFocus"
                                       AutomationProperties.Name="{Loc Key=Settings.McpPort}" />
           </Grid>
           <TextBlock Text="{Loc Key=Settings.McpTimingRequirements}" />
-          <TextBox Text="{Binding TimingRequirements, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
-                   MinHeight="96" MaxHeight="180" AutomationProperties.Name="{Loc Key=Settings.McpTimingRequirements}" />
-          <Button Content="{Loc Key=Workbench.Save}" Command="{Binding SaveCommand}" HorizontalAlignment="Right" />
-          <TextBlock Text="{Binding Feedback}" IsVisible="{Binding !!Feedback}" Classes="field" TextWrapping="Wrap" />
+          <StackPanel>
+            <TextBox Name="McpTimingRequirementsInput" Text="{Binding TimingRequirements, Mode=TwoWay}"
+                     Classes="code-input" Theme="{StaticResource McpMarkdownTextBoxTheme}" TemplateApplied="OnTimingTemplateApplied"
+                     Height="156" MinHeight="96" MaxHeight="640"
+                     AcceptsReturn="True" TextWrapping="Wrap" Padding="8" FontFamily="{StaticResource WorkbenchBodyFontFamily}"
+                     LineHeight="{StaticResource WorkbenchInputLineHeight}" VerticalContentAlignment="Top"
+                     AutomationProperties.Name="{Loc Key=Settings.McpTimingRequirements}" />
+            <Border Name="McpTimingRequirementsResize" Height="12" Background="Transparent" Cursor="SizeNorthSouth" Focusable="True"
+                    PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved" PointerReleased="OnResizeReleased"
+                    PointerCaptureLost="OnResizeCaptureLost" KeyDown="OnResizeKeyDown"
+                    AutomationProperties.Name="{Loc Key=Settings.McpTimingResize}" ToolTip.Tip="{Loc Key=Settings.McpTimingResize}">
+              <Border Width="32" Height="3" CornerRadius="2" Background="{DynamicResource PreviewMuted}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            </Border>
+          </StackPanel>
         </StackPanel>
       </Border>
       <Border Classes="card">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <TextBlock Text="{Loc Key=Settings.McpClients}" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Content="{Loc Key=Settings.McpDetect}" Command="{Binding RefreshCommand}" />
+            <Button Grid.Column="1" Classes="icon-button" Command="{Binding RefreshCommand}" VerticalAlignment="Center"
+                    ToolTip.Tip="{Loc Key=Settings.McpDetect}" AutomationProperties.Name="{Loc Key=Settings.McpDetect}">
+              <icons:MaterialIcon Kind="Magnify" Width="16" Height="16" />
+            </Button>
           </Grid>
           <ItemsControl ItemsSource="{Binding Clients}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="mcp:McpHarnessRow">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,4">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4">
                   <StackPanel Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding Status}" Classes="field" TextWrapping="Wrap" />
                   </StackPanel>
-                  <Button Grid.Column="1" Content="{Binding RegisterText}" Command="{Binding Register}"
-                          CommandParameter="{Binding}" VerticalAlignment="Center" />
-                  <Button Grid.Column="2" Content="{Loc Key=Settings.McpRevoke}" Command="{Binding Revoke}"
-                          CommandParameter="{Binding}" IsVisible="{Binding CanRevoke}" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                              HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Command="{Binding Register}" CommandParameter="{Binding}"
+                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4"
+                            AutomationProperties.Name="{Binding RegisterText}">
+                      <common:IconText IconKey="{Binding RegisterIconKey}" Text="{Binding RegisterText}" />
+                    </Button>
+                    <Button Command="{Binding Revoke}" CommandParameter="{Binding}" IsVisible="{Binding CanRevoke}"
+                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4"
+                            AutomationProperties.Name="{Loc Key=Settings.McpRevoke}">
+                      <common:IconText IconKey="RemoveLink" Text="{Loc Key=Settings.McpRevoke}" />
+                    </Button>
+                  </StackPanel>
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock Text="{Binding Feedback}" IsVisible="{Binding !!Feedback}" Classes="field" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
       <mcp:McpSpeechModelSettingsView DataContext="{Binding SpeechModel}" />

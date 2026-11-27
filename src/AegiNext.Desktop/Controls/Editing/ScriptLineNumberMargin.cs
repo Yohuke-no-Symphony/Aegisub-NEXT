@@ -16,6 +16,7 @@ public sealed class ScriptLineNumberMargin : Control
     private ScrollViewer? scroll;
     private TextLayout? sourceLayout;
     private double[] lineTops = [];
+    private int[] lineNumbers = [];
     private double desiredWidth;
     private bool subscribed;
 
@@ -26,6 +27,7 @@ public sealed class ScriptLineNumberMargin : Control
         scroll = scrollViewer;
         sourceLayout = null;
         lineTops = [];
+        lineNumbers = [];
         if (this.IsAttachedToVisualTree())
         {
             Subscribe();
@@ -68,8 +70,13 @@ public sealed class ScriptLineNumberMargin : Control
                 break;
             }
 
+            if (lineNumbers[index] == 0)
+            {
+                continue;
+            }
+
             var line = sourceLayout.TextLines[index];
-            using var number = CreateNumberLayout(index + 1, line.Height);
+            using var number = CreateNumberLayout(lineNumbers[index], line.Height);
             var y = top + line.Baseline - number.TextLines[0].Baseline;
             number.Draw(context, new(Bounds.Width - HORIZONTAL_PADDING - number.WidthIncludingTrailingWhitespace, y));
         }
@@ -96,6 +103,7 @@ public sealed class ScriptLineNumberMargin : Control
         Unsubscribe();
         sourceLayout = null;
         lineTops = [];
+        lineNumbers = [];
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -174,12 +182,21 @@ public sealed class ScriptLineNumberMargin : Control
 
         sourceLayout = layout;
         lineTops = new double[layout.TextLines.Count + 1];
+        lineNumbers = new int[layout.TextLines.Count];
+        var lineNumber = 0;
+        var startsSourceLine = true;
         for (var index = 0; index < layout.TextLines.Count; index++)
         {
-            lineTops[index + 1] = lineTops[index] + layout.TextLines[index].Height;
+            var line = layout.TextLines[index];
+            lineTops[index + 1] = lineTops[index] + line.Height;
+            if (startsSourceLine)
+            {
+                lineNumbers[index] = ++lineNumber;
+            }
+            startsSourceLine = line.NewLineLength > 0;
         }
 
-        using var widestNumber = CreateNumberLayout(Math.Max(1, layout.TextLines.Count), presenter.LineHeight);
+        using var widestNumber = CreateNumberLayout(Math.Max(1, lineNumber), presenter.LineHeight);
         desiredWidth = Math.Ceiling(widestNumber.WidthIncludingTrailingWhitespace) + HORIZONTAL_PADDING * 2;
     }
 

@@ -1,13 +1,11 @@
-using AegiNext.Desktop.I18n;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 
 namespace AegiNext.Desktop.Settings.Mcp;
 
-/// <summary>Shows model status and connects file selection to local model import.</summary>
+/// <summary>Shows the active transcription model and opens the model download dialog.</summary>
 public sealed partial class McpSpeechModelSettingsView : UserControl
 {
     /// <summary>Loads the offline transcription settings control.</summary>
@@ -23,31 +21,33 @@ public sealed partial class McpSpeechModelSettingsView : UserControl
         (DataContext as McpSpeechModelSettingsViewModel)?.RefreshModelStatus();
     }
 
-    private async void OnImport(object? sender, RoutedEventArgs e)
+    private void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is McpSpeechModelSettingsViewModel model &&
+            sender is ComboBox { SelectedItem: McpSpeechModelChoice choice } &&
+            model.ActivateCommand.CanExecute(choice))
+        {
+            model.ActivateCommand.Execute(choice);
+        }
+    }
+
+    private async void OnOpenDownloadDialog(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not McpSpeechModelSettingsViewModel model ||
-            TopLevel.GetTopLevel(this)?.StorageProvider is not { CanOpen: true } storage)
+            TopLevel.GetTopLevel(this) is not Window owner ||
+            !model.TryOpenDownloadDialog())
         {
             return;
         }
 
         try
         {
-            var files = await storage.OpenFilePickerAsync(new()
-            {
-                Title = Localization.Get("Settings.McpSpeechImport"),
-                AllowMultiple = false,
-                FileTypeFilter = [new(Localization.Get("Settings.McpSpeechFile")) { Patterns = ["*.bin"] }]
-            });
-            if (ReferenceEquals(DataContext, model) && files.FirstOrDefault() is { } file)
-            {
-                var path = file.TryGetLocalPath() ?? throw new NotSupportedException(Localization.Get("Preview.LocalFile"));
-                await model.ImportAsync(path);
-            }
+            var dialog = new McpSpeechModelDownloadDialog(model) { RequestedThemeVariant = owner.ActualThemeVariant };
+            await dialog.ShowDialog(owner);
         }
-        catch (Exception exception)
+        finally
         {
-            model.ShowImportError(exception);
+            model.CloseDownloadDialog();
         }
     }
 }

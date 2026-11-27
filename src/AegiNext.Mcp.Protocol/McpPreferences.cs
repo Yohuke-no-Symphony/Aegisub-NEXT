@@ -7,6 +7,7 @@ public sealed record McpPreferences(int Port = McpPreferences.DEFAULT_PORT, stri
 {
     public const int DEFAULT_PORT = 17865;
     public const int MAXIMUM_FILE_BYTES = 64 * 1024;
+    public const int MAXIMUM_TIMING_REQUIREMENTS_BYTES = 8192;
 
     [JsonIgnore]
     public string Endpoint => $"http://127.0.0.1:{Port}/mcp";
@@ -17,7 +18,7 @@ public sealed record McpPreferences(int Port = McpPreferences.DEFAULT_PORT, stri
         {
             throw new McpOperationException("invalid_port", "The port must be between 1 and 65535.");
         }
-        if (TimingRequirements is null || Encoding.UTF8.GetByteCount(TimingRequirements) > 8192)
+        if (TimingRequirements is null || Encoding.UTF8.GetByteCount(TimingRequirements) > MAXIMUM_TIMING_REQUIREMENTS_BYTES)
         {
             throw new McpOperationException("invalid_timing_requirements", "Timing requirements must fit in 8192 UTF-8 bytes.");
         }

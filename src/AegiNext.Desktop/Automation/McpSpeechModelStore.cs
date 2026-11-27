@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,12 +12,19 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
     private const int MAXIMUM_METADATA_BYTES = 4096;
     private const int MAXIMUM_MODEL_NAME_LENGTH = 255;
     private static readonly TimeSpan downloadStallTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan progressInterval = TimeSpan.FromMilliseconds(250);
     private static readonly HttpClient defaultClient = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     internal string DirectoryPath { get; } = Path.Combine(preferencesDirectory, "models", "whisper");
     private string SelectionPath => Path.Combine(DirectoryPath, "active-model");
 
     internal McpSpeechModel? ReadActiveModel()
+    {
+        var id = ReadSelectedModelId();
+        return id is null ? null : McpSpeechModelCatalog.Find(id) ?? ReadLocalModel(id);
+    }
+
+    private string? ReadSelectedModelId()
     {
         try
         {
@@ -27,12 +35,11 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
             }
 
             using var reader = new StreamReader(stream);
-            var id = reader.ReadToEnd();
-            return McpSpeechModelCatalog.Find(id) ?? ReadLocalModel(id);
+            return reader.ReadToEnd();
         }
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
-            return McpSpeechModelCatalog.Default;
+            return McpSpeechModelCatalog.Default.Id;
         }
     }
 
@@ -77,7 +84,61 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
         await WriteSelectionAsync(model, cancellationToken).ConfigureAwait(false);
     }
 
-    internal async Task DownloadAsync(McpSpeechModel model, IProgress<double>? progress, CancellationToken cancellationToken)
+    internal async Task UninstallAsync(McpSpeechModel model, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var known = model.IsLocal ? ReadLocalModel(model.Id) : McpSpeechModelCatalog.Find(model.Id);
+        if (known != model)
+        {
+            throw new ArgumentException("The selected Whisper model is not managed by this installation.", nameof(model));
+        }
+
+        var removeActiveSelection = ReadActiveModel()?.Id == model.Id;
+        var hadSelectionFile = File.Exists(SelectionPath);
+        var metadataPath = model.IsLocal ? LocalMetadataPath(model.Id) : null;
+        var selectionCleared = false;
+        var metadataRemoved = false;
+        try
+        {
+            if (removeActiveSelection)
+            {
+                await ClearSelectionAsync(cancellationToken).ConfigureAwait(false);
+                selectionCleared = true;
+            }
+
+            if (metadataPath is not null)
+            {
+                File.Delete(metadataPath);
+                metadataRemoved = true;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Delete(GetPath(model));
+        }
+        catch
+        {
+            if (metadataRemoved)
+            {
+                await McpSettingsFile.WritePrivateFileAsync(metadataPath!, JsonSerializer.SerializeToUtf8Bytes(model, McpJson.Options),
+                    CancellationToken.None).ConfigureAwait(false);
+            }
+            if (selectionCleared)
+            {
+                if (hadSelectionFile)
+                {
+                    await WriteSelectionAsync(model, CancellationToken.None).ConfigureAwait(false);
+                }
+                else
+                {
+                    File.Delete(SelectionPath);
+                }
+            }
+            throw;
+        }
+    }
+
+    internal async Task DownloadAsync(McpSpeechModel model, IProgress<McpSpeechTransferProgress>? progress,
+        CancellationToken cancellationToken)
     {
         if (McpSpeechModelCatalog.Find(model.Id) != model)
         {
@@ -85,7 +146,6 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
         }
         if (await IsVerifiedAsync(model, cancellationToken).ConfigureAwait(false))
         {
-            await WriteSelectionAsync(model, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -119,7 +179,8 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
         }
     }
 
-    internal async Task<McpSpeechModel> ImportAsync(string path, IProgress<double>? progress, CancellationToken cancellationToken)
+    internal async Task<McpSpeechModel> ImportAsync(string path, IProgress<McpSpeechTransferProgress>? progress,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         await using var input = OpenForRead(path);
@@ -136,7 +197,6 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
             var previous = ReadLocalModel(id);
             if (previous is not null && await IsVerifiedAsync(previous, cancellationToken).ConfigureAwait(false))
             {
-                await WriteSelectionAsync(previous, cancellationToken).ConfigureAwait(false);
                 return previous;
             }
 
@@ -151,13 +211,17 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
     private async Task PublishAsync(McpSpeechModel model, string temporary, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (ReadSelectedModelId() == model.Id && (!IsPresent(model) || model.IsLocal && ReadLocalModel(model.Id) is null))
+        {
+            await ClearSelectionAsync(cancellationToken).ConfigureAwait(false);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
         File.Move(temporary, GetPath(model), overwrite: true);
         if (model.IsLocal)
         {
             await McpSettingsFile.WritePrivateFileAsync(LocalMetadataPath(model.Id), JsonSerializer.SerializeToUtf8Bytes(model, McpJson.Options),
                 cancellationToken).ConfigureAwait(false);
         }
-        await WriteSelectionAsync(model, cancellationToken).ConfigureAwait(false);
     }
 
     private string LocalMetadataPath(string id) => Path.Combine(DirectoryPath, id + ".json");
@@ -192,8 +256,11 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
     private Task WriteSelectionAsync(McpSpeechModel model, CancellationToken cancellationToken) =>
         McpSettingsFile.WritePrivateFileAsync(SelectionPath, Encoding.UTF8.GetBytes(model.Id), cancellationToken);
 
-    private static async Task<string> CopyModelAsync(Stream input, string destination, long length, IProgress<double>? progress,
-        CancellationToken cancellationToken, CancellationTokenSource? stalled = null)
+    private Task ClearSelectionAsync(CancellationToken cancellationToken) =>
+        McpSettingsFile.WritePrivateFileAsync(SelectionPath, [], cancellationToken);
+
+    private static async Task<string> CopyModelAsync(Stream input, string destination, long length,
+        IProgress<McpSpeechTransferProgress>? progress, CancellationToken cancellationToken, CancellationTokenSource? stalled = null)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(256 * 1024);
         try
@@ -202,7 +269,9 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
                 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var copied = 0L;
-            var lastPercent = -1;
+            var reportedBytes = 0L;
+            var reportTimestamp = Stopwatch.GetTimestamp();
+            progress?.Report(new(0, length, 0));
             while (true)
             {
                 stalled?.CancelAfter(downloadStallTimeout);
@@ -221,11 +290,17 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
 
                 hash.AppendData(buffer.AsSpan(0, read));
                 await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                var percent = (int)(copied * 100d / length);
-                if (percent != lastPercent)
+                if (progress is not null)
                 {
-                    lastPercent = percent;
-                    progress?.Report(percent / 100d);
+                    var timestamp = Stopwatch.GetTimestamp();
+                    var elapsed = Stopwatch.GetElapsedTime(reportTimestamp, timestamp);
+                    if (elapsed >= progressInterval || copied == length)
+                    {
+                        var speed = elapsed > TimeSpan.Zero ? (copied - reportedBytes) / elapsed.TotalSeconds : 0;
+                        progress.Report(new(copied, length, speed));
+                        reportedBytes = copied;
+                        reportTimestamp = timestamp;
+                    }
                 }
             }
 

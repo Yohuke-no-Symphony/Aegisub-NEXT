@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
 using AegiNext.Mcp.Protocol;
@@ -12,28 +13,36 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private McpDesktopAutomation? automation;
+    private readonly DispatcherTimer saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private McpHarnessRegistration? registrations;
     private IReadOnlyList<McpHarnessInstallation> installations = [];
     private McpServiceStatus? status;
+    private McpPreferences savedPreferences = new();
+    private Task currentOperation = Task.CompletedTask;
+    private Task currentSave = Task.CompletedTask;
     private string portText = McpPreferences.DEFAULT_PORT.ToString(CultureInfo.InvariantCulture);
     private string timingRequirements = string.Empty;
-    private string? error;
+    private string? operationError;
     private string? feedbackKey;
+    private int? pendingPort;
+    private int operationRevision;
+    private bool timingSavePending;
+    private bool validatePort;
     private bool busy;
     private bool refreshing;
     private bool disposed;
 
     public McpSettingsViewModel()
     {
-        SaveCommand = new AsyncRelayCommand(SaveAsync, () => CanSave);
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
         RegisterCommand = new AsyncRelayCommand<McpHarnessRow>(RegisterAsync, row => !IsBusy && status?.Listening == true && row?.CanRegister == true);
         RevokeCommand = new AsyncRelayCommand<McpHarnessRow>(RevokeAsync, row => !IsBusy && status is not null && row?.CanRevoke == true);
         timer.Tick += OnTick;
+        saveTimer.Tick += OnSaveTick;
     }
 
-    public IAsyncRelayCommand SaveCommand { get; }
+    internal Func<CancellationToken, Task<McpServiceStatus>>? ReadStatusAsync { get; set; }
+    internal Func<McpPreferencesChange, CancellationToken, Task<McpServiceStatus>>? SavePreferencesAsync { get; set; }
     public IAsyncRelayCommand RefreshCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RegisterCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RevokeCommand { get; }
@@ -42,7 +51,9 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     public string ServiceState => Localization.Get(status?.Listening == true ? "Settings.McpListening" : "Settings.McpUnavailable");
     public string Endpoint => status?.Preferences.Endpoint ?? string.Empty;
     public string? ServiceError => status?.Error;
-    public string? Error { get => error; private set => SetProperty(ref error, value); }
+    public string? Error => operationError ?? (validatePort && !TryReadPort(out _)
+        ? Localization.Get("Settings.McpInvalidPort")
+        : TimingRequirementsTooLong ? Localization.Format("Settings.McpTimingTooLong", McpPreferences.MAXIMUM_TIMING_REQUIREMENTS_BYTES) : null);
     public string? Feedback => feedbackKey is null ? null : Localization.Get(feedbackKey);
     public bool IsBusy
     {
@@ -56,17 +67,16 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    public bool CanSave => !IsBusy && status is not null &&
-        (PortText != status.Preferences.Port.ToString(CultureInfo.InvariantCulture) || TimingRequirements != status.Preferences.TimingRequirements);
-
     public string PortText
     {
         get => portText;
         set
         {
-            if (SetProperty(ref portText, value))
+            if (SetProperty(ref portText, value ?? string.Empty))
             {
-                RefreshCommands();
+                pendingPort = null;
+                validatePort = false;
+                OnPropertyChanged(nameof(Error));
             }
         }
     }
@@ -76,20 +86,27 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         get => timingRequirements;
         set
         {
-            if (SetProperty(ref timingRequirements, value))
+            if (SetProperty(ref timingRequirements, value ?? string.Empty))
             {
-                RefreshCommands();
+                timingSavePending = true;
+                saveTimer.Stop();
+                ScheduleSave();
+                OnPropertyChanged(nameof(Error));
             }
         }
     }
 
+    private bool HasPendingSave => timingSavePending || pendingPort is not null;
+    private bool TimingRequirementsTooLong => Encoding.UTF8.GetByteCount(TimingRequirements) > McpPreferences.MAXIMUM_TIMING_REQUIREMENTS_BYTES;
+
     internal void Attach(McpDesktopAutomation? service, string preferencesDirectory)
     {
-        automation = service;
         SpeechModel = new(preferencesDirectory);
         OnPropertyChanged(nameof(SpeechModel));
         if (service is not null)
         {
+            ReadStatusAsync = service.GetStatusAsync;
+            SavePreferencesAsync = service.SaveSettingsAsync;
             registrations = new(service, new McpProfile(preferencesDirectory));
         }
     }
@@ -115,6 +132,38 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async void OnSaveTick(object? sender, EventArgs args) => await SavePendingSettingsAsync();
+
+    internal Task CommitPortAsync()
+    {
+        if (disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        QueuePort();
+        return SavePendingSettingsAsync();
+    }
+
+    internal async Task FlushPendingSettingsAsync()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        if (status is not null && SavePreferencesAsync is not null)
+        {
+            QueuePort();
+        }
+        await currentSave;
+        while (!disposed && HasPendingSave && status is not null && SavePreferencesAsync is not null)
+        {
+            await currentOperation;
+            await SavePendingSettingsAsync();
+        }
+    }
+
     private async Task RefreshAsync()
     {
         try
@@ -129,7 +178,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         {
             if (!disposed)
             {
-                Error = Localization.Format("Settings.McpFailed", exception.Message);
+                ShowOperationError(Localization.Format("Settings.McpFailed", exception.Message));
             }
         }
     }
@@ -141,18 +190,19 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
             return;
         }
         refreshing = true;
-        var service = automation;
+        var revision = operationRevision;
+        var read = ReadStatusAsync;
         try
         {
-            var updated = service is null ? null : await service.GetStatusAsync(lifetime.Token);
-            if (!disposed && !IsBusy)
+            var updated = read is null ? null : await read(lifetime.Token);
+            if (!disposed && !IsBusy && revision == operationRevision)
             {
                 AcceptStatus(updated);
             }
         }
         catch (Exception exception) when (exception is IOException or McpOperationException or OperationCanceledException or ObjectDisposedException)
         {
-            if (!disposed && !IsBusy)
+            if (!disposed && !IsBusy && revision == operationRevision)
             {
                 AcceptStatus(null);
             }
@@ -163,23 +213,83 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private Task SaveAsync() => RunAsync(async token =>
+    private void QueuePort()
     {
-        if (!int.TryParse(PortText, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535)
+        validatePort = true;
+        pendingPort = TryReadPort(out var port) ? port : null;
+        OnPropertyChanged(nameof(Error));
+    }
+
+    private bool TryReadPort(out int port) =>
+        int.TryParse(PortText, NumberStyles.None, CultureInfo.InvariantCulture, out port) && port is >= 1 and <= 65535;
+
+    private void ScheduleSave()
+    {
+        if (!disposed && !IsBusy && status is not null && SavePreferencesAsync is not null && HasPendingSave && !saveTimer.IsEnabled)
         {
-            Error = Localization.Get("Settings.McpInvalidPort");
-            return;
+            saveTimer.Start();
         }
-        var next = new McpPreferences(port, TimingRequirements);
-        next.Validate();
-        AcceptStatus(await automation!.SaveSettingsAsync(new(status!.Preferences, next), token), resetDraft: true);
-        ShowFeedback("Settings.McpSaved");
-    });
+    }
+
+    private Task SavePendingSettingsAsync()
+    {
+        saveTimer.Stop();
+        if (disposed || IsBusy || status is null || SavePreferencesAsync is not { } save || !HasPendingSave)
+        {
+            return Task.CompletedTask;
+        }
+
+        var expected = savedPreferences;
+        var port = pendingPort;
+        var submittedPort = port is null ? null : PortText;
+        var timing = timingSavePending && !TimingRequirementsTooLong ? TimingRequirements : null;
+        var next = new McpPreferences(port ?? expected.Port, timing ?? expected.TimingRequirements);
+        pendingPort = null;
+        timingSavePending = false;
+        if (next == expected)
+        {
+            NormalizePort(submittedPort, expected.Port);
+            return Task.CompletedTask;
+        }
+
+        currentSave = RunAsync(async token =>
+        {
+            try
+            {
+                var updated = await save(new(expected, next), token);
+                AcceptStatus(updated, synchronizeDrafts: false);
+                NormalizePort(submittedPort, updated.Preferences.Port);
+            }
+            catch (Exception exception) when (exception is IOException or McpOperationException { Code: "service_unavailable" })
+            {
+                if (!disposed)
+                {
+                    if (submittedPort is not null && PortText == submittedPort)
+                    {
+                        pendingPort ??= port;
+                    }
+                    timingSavePending |= timing is not null && TimingRequirements == timing;
+                    AcceptStatus(null);
+                }
+                throw;
+            }
+        });
+        return currentSave;
+    }
+
+    private void NormalizePort(string? submittedPort, int port)
+    {
+        if (!disposed && submittedPort is not null && PortText == submittedPort)
+        {
+            SetProperty(ref portText, port.ToString(CultureInfo.InvariantCulture), nameof(PortText));
+        }
+    }
 
     private Task RegisterAsync(McpHarnessRow? row) => RunAsync(async token =>
     {
         if (row is not null && registrations is not null && status?.Listening == true)
         {
+            ShowFeedback(null);
             AcceptStatus(await registrations.RegisterAsync(row.Installation, status.Preferences, token));
             ShowFeedback("Settings.McpRegistrationSaved");
         }
@@ -189,20 +299,27 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     {
         if (row is not null && registrations is not null)
         {
+            ShowFeedback(null);
             AcceptStatus(await registrations.RevokeAsync(row.Installation, token));
             ShowFeedback("Settings.McpRegistrationRemoved");
         }
     });
 
-    private async Task RunAsync(Func<CancellationToken, Task> operation)
+    private Task RunAsync(Func<CancellationToken, Task> operation)
     {
-        if (disposed || IsBusy || automation is null)
+        if (disposed || IsBusy)
         {
-            return;
+            return Task.CompletedTask;
         }
+        currentOperation = RunCoreAsync(operation);
+        return currentOperation;
+    }
+
+    private async Task RunCoreAsync(Func<CancellationToken, Task> operation)
+    {
+        operationRevision++;
         IsBusy = true;
-        Error = null;
-        ShowFeedback(null);
+        ShowOperationError(null);
         try
         {
             await operation(lifetime.Token);
@@ -212,43 +329,47 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         {
             if (!disposed)
             {
-                Error = Localization.Format("Settings.McpFailed", exception.Message);
+                ShowOperationError(Localization.Format("Settings.McpFailed", exception.Message));
             }
         }
         finally
         {
             IsBusy = false;
+            ScheduleSave();
         }
     }
 
-    private void AcceptStatus(McpServiceStatus? next, bool resetDraft = false)
+    private void AcceptStatus(McpServiceStatus? next, bool synchronizeDrafts = true)
     {
         if (disposed)
         {
             return;
         }
-        var previous = status?.Preferences;
+        var previous = savedPreferences;
         status = next;
         if (next is not null)
         {
-            if (resetDraft || portText == (previous?.Port ?? McpPreferences.DEFAULT_PORT).ToString(CultureInfo.InvariantCulture))
+            savedPreferences = next.Preferences;
+            if (synchronizeDrafts && pendingPort is null && portText == previous.Port.ToString(CultureInfo.InvariantCulture))
             {
-                PortText = next.Preferences.Port.ToString(CultureInfo.InvariantCulture);
+                SetProperty(ref portText, savedPreferences.Port.ToString(CultureInfo.InvariantCulture), nameof(PortText));
             }
-            if (resetDraft || timingRequirements == (previous?.TimingRequirements ?? string.Empty))
+            if (synchronizeDrafts && !timingSavePending && timingRequirements == previous.TimingRequirements)
             {
-                TimingRequirements = next.Preferences.TimingRequirements;
+                SetProperty(ref timingRequirements, savedPreferences.TimingRequirements, nameof(TimingRequirements));
             }
         }
         RefreshClientText();
         OnPropertyChanged(nameof(Endpoint));
         OnPropertyChanged(nameof(ServiceError));
+        ScheduleSave();
     }
 
     internal void RefreshLanguage()
     {
         SpeechModel?.RefreshLanguage();
         RefreshClientText();
+        OnPropertyChanged(nameof(Error));
     }
 
     private void RefreshClientText()
@@ -268,10 +389,10 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Feedback));
     }
 
+    private void ShowOperationError(string? message) => SetProperty(ref operationError, message, nameof(Error));
+
     private void RefreshCommands()
     {
-        OnPropertyChanged(nameof(CanSave));
-        SaveCommand.NotifyCanExecuteChanged();
         RefreshCommand.NotifyCanExecuteChanged();
         RegisterCommand.NotifyCanExecuteChanged();
         RevokeCommand.NotifyCanExecuteChanged();
@@ -286,6 +407,8 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         disposed = true;
         timer.Stop();
         timer.Tick -= OnTick;
+        saveTimer.Stop();
+        saveTimer.Tick -= OnSaveTick;
         SpeechModel?.Dispose();
         lifetime.Cancel();
         lifetime.Dispose();

@@ -24,6 +24,7 @@ public sealed class McpHarnessRow
     public bool CanRegister => Installation.Installed;
     public bool CanRevoke { get; }
     public string RegisterText { get; }
+    public string RegisterIconKey => CanRevoke ? "Refresh" : "AddLink";
     public ICommand Register { get; }
     public ICommand Revoke { get; }
 }

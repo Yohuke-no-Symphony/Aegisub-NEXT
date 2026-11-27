@@ -1,6 +1,10 @@
+using System.Buffers.Binary;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text.Json;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Tests.Updates;
+using AegiNext.Mcp.Protocol;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
@@ -68,5 +72,94 @@ public sealed class McpSpeechModelStoreTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download);
         Assert.Equal(McpSpeechModelCatalog.Default, store.ReadActiveModel());
         Assert.False(Directory.Exists(store.DirectoryPath));
+    }
+
+    [Fact]
+    public async Task ReimportReportsTransferredBytesAndKeepsTheActiveSelection()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var store = new McpSpeechModelStore(temporary.Path);
+        Directory.CreateDirectory(store.DirectoryPath);
+        var active = McpSpeechModelCatalog.Default;
+        await File.WriteAllTextAsync(store.GetPath(active), "legacy");
+        var sourcePath = Path.Combine(temporary.Path, "import.bin");
+        var content = new byte[512 * 1024];
+        BinaryPrimitives.WriteUInt32LittleEndian(content, 0x67676d6c);
+        await File.WriteAllBytesAsync(sourcePath, content);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(content));
+        var imported = new McpSpeechModel(McpSpeechModel.LOCAL_PREFIX + hash, "Imported model", content.Length, hash);
+        await File.WriteAllBytesAsync(store.GetPath(imported), content);
+        await File.WriteAllBytesAsync(Path.Combine(store.DirectoryPath, imported.Id + ".json"),
+            JsonSerializer.SerializeToUtf8Bytes(imported, McpJson.Options));
+        var completed = new TaskCompletionSource<McpSpeechTransferProgress>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var progress = new Progress<McpSpeechTransferProgress>(sample =>
+        {
+            if (sample.BytesTransferred == sample.TotalBytes)
+            {
+                completed.TrySetResult(sample);
+            }
+        });
+
+        Assert.Equal(imported, await store.ImportAsync(sourcePath, progress, CancellationToken.None));
+        var transfer = await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(content.LongLength, transfer.BytesTransferred);
+        Assert.Equal(content.LongLength, transfer.TotalBytes);
+        Assert.Equal(100, transfer.Percent);
+        Assert.True(double.IsFinite(transfer.BytesPerSecond) && transfer.BytesPerSecond > 0);
+        Assert.Equal(active, store.ReadActiveModel());
+        Assert.False(File.Exists(Path.Combine(store.DirectoryPath, "active-model")));
+    }
+
+    [Fact]
+    public async Task UninstallingTheLegacyActiveModelKeepsOtherFilesAndDisablesFallback()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var store = new McpSpeechModelStore(temporary.Path);
+        var active = McpSpeechModelCatalog.Default;
+        var other = McpSpeechModelCatalog.Models[0];
+        Directory.CreateDirectory(store.DirectoryPath);
+        var unrelated = Path.Combine(store.DirectoryPath, "user-model.bin");
+        await File.WriteAllTextAsync(store.GetPath(active), "legacy");
+        await File.WriteAllTextAsync(store.GetPath(other), "other model");
+        await File.WriteAllTextAsync(unrelated, "unmanaged");
+        Assert.Equal(active, store.ReadActiveModel());
+
+        await store.UninstallAsync(active, CancellationToken.None);
+
+        Assert.False(store.IsPresent(active));
+        Assert.Equal("other model", await File.ReadAllTextAsync(store.GetPath(other)));
+        Assert.Equal("unmanaged", await File.ReadAllTextAsync(unrelated));
+        Assert.Equal(0, new FileInfo(Path.Combine(store.DirectoryPath, "active-model")).Length);
+        await File.WriteAllTextAsync(store.GetPath(active), "reinstalled");
+        Assert.Null(store.ReadActiveModel());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeleteFailureRestoresTheSelectionAndLocalModelMetadata(bool imported)
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var store = new McpSpeechModelStore(temporary.Path);
+        var hash = new string('a', 64);
+        var active = imported
+            ? new McpSpeechModel(McpSpeechModel.LOCAL_PREFIX + hash, "Imported model", 5, hash)
+            : McpSpeechModelCatalog.Default;
+        var selectionPath = Path.Combine(store.DirectoryPath, "active-model");
+        Directory.CreateDirectory(store.GetPath(active));
+        if (imported)
+        {
+            var metadata = JsonSerializer.SerializeToUtf8Bytes(active, McpJson.Options);
+            await File.WriteAllBytesAsync(Path.Combine(store.DirectoryPath, active.Id + ".json"), metadata);
+            await File.WriteAllTextAsync(selectionPath, active.Id);
+        }
+
+        var error = await Record.ExceptionAsync(() => store.UninstallAsync(active, CancellationToken.None));
+
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.ToString());
+        Assert.Equal(active, store.ReadActiveModel());
+        Assert.Equal(imported, File.Exists(selectionPath));
+        Assert.True(Directory.Exists(store.GetPath(active)));
     }
 }

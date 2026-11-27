@@ -136,38 +136,53 @@ public sealed partial class SettingsWindow : Window
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (allowClose || ViewModel.ExportPresets.SaveDraftAsync is null && ViewModel.ColorTags.SaveDraftAsync is null)
+        if (allowClose)
         {
             return;
         }
-        if (!ViewModel.HasUnsavedTemplates && ViewModel.NavigationCompletion.IsCompleted &&
-            ViewModel.ExportPresets.SelectionCompletion.IsCompleted && ViewModel.ColorTags.Completion.IsCompleted)
+        if (preparingClose)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        var mcpSave = ViewModel.Mcp.FlushPendingSettingsAsync();
+        var prepareTemplates = ViewModel.ExportPresets.SaveDraftAsync is not null || ViewModel.ColorTags.SaveDraftAsync is not null;
+        if (mcpSave.IsCompleted && (!prepareTemplates || !ViewModel.HasUnsavedTemplates && ViewModel.NavigationCompletion.IsCompleted &&
+            ViewModel.ExportPresets.SelectionCompletion.IsCompleted && ViewModel.ColorTags.Completion.IsCompleted))
         {
             return;
         }
+
         e.Cancel = true;
-        if (!preparingClose)
-        {
-            CloseCompletion = PrepareCloseAsync(e.CloseReason == WindowCloseReason.OwnerWindowClosing ? Owner as Window : null);
-        }
+        CloseCompletion = PrepareCloseAsync(e.CloseReason == WindowCloseReason.OwnerWindowClosing ? Owner as Window : null,
+            mcpSave, prepareTemplates);
     }
 
-    private async Task PrepareCloseAsync(Window? closingOwner)
+    private async Task PrepareCloseAsync(Window? closingOwner, Task mcpSave, bool prepareTemplates)
     {
         preparingClose = true;
         try
         {
-            await ViewModel.NavigationCompletion;
-            await ViewModel.ExportPresets.SelectionCompletion;
-            await ViewModel.ColorTags.Completion;
-            if (allowClose || await ViewModel.ExportPresets.PrepareToLeaveAsync() && await ViewModel.ColorTags.PrepareToLeaveAsync())
+            await mcpSave;
+            if (prepareTemplates)
+            {
+                await ViewModel.NavigationCompletion;
+                await ViewModel.ExportPresets.SelectionCompletion;
+                await ViewModel.ColorTags.Completion;
+                if (!allowClose && (!await ViewModel.ExportPresets.PrepareToLeaveAsync() || !await ViewModel.ColorTags.PrepareToLeaveAsync()))
+                {
+                    return;
+                }
+            }
+            if (!allowClose)
             {
                 allowClose = true;
                 Close();
-                if (closingOwner is not null)
-                {
-                    Dispatcher.UIThread.Post(closingOwner.Close);
-                }
+            }
+            if (closingOwner is not null)
+            {
+                Dispatcher.UIThread.Post(closingOwner.Close);
             }
         }
         finally

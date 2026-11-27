@@ -6,52 +6,65 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Mcp;
 
-/// <summary>Installs and selects the model used for local speech transcription.</summary>
+/// <summary>Manages the active local transcription model and preparation of new models.</summary>
 public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly McpSpeechModelStore store;
     private CancellationTokenSource? transfer;
-    private McpSpeechModelChoice? selectedModel;
-    private McpSpeechModel? activeModel;
-    private IReadOnlyList<McpSpeechModel> localModels = [];
-    private string? errorKey;
-    private string? errorDetail;
-    private double progress;
+    private McpSpeechModelChoice? selectedDownloadModel;
+    private Exception? selectionError;
+    private Exception? downloadError;
+    private McpSpeechModelOperation operation;
+    private McpSpeechTransferProgress transferProgress;
     private bool showAllModels;
-    private bool rebuildingChoices;
+    private bool rebuildingModels;
+    private bool rebuildingDownloadModels;
+    private bool downloadDialogOpen;
+    private bool uninstallError;
     private bool disposed;
 
-    /// <summary>Uses the models installed under the current application's preferences directory.</summary>
+    /// <summary>Uses the models installed under the application's preferences directory.</summary>
     public McpSpeechModelSettingsViewModel(string preferencesDirectory)
     {
         store = new(preferencesDirectory);
-        DownloadCommand = new AsyncRelayCommand(() => ApplySelectionAsync(download: true), () => CanInstall && CanDownloadSelection);
-        ActivateCommand = new AsyncRelayCommand(() => ApplySelectionAsync(download: false), () => CanInstall && CanActivateSelection);
-        CancelCommand = new RelayCommand(() => transfer?.Cancel(), () => IsBusy);
+        ActivateCommand = new AsyncRelayCommand<McpSpeechModelChoice>(ActivateAsync, CanActivate);
+        UninstallCommand = new AsyncRelayCommand<McpSpeechModelChoice>(UninstallAsync, CanUninstall);
         RefreshModelStatus();
     }
 
-    public IAsyncRelayCommand DownloadCommand { get; }
-    public IAsyncRelayCommand ActivateCommand { get; }
-    public IRelayCommand CancelCommand { get; }
+    internal IAsyncRelayCommand<McpSpeechModelChoice> ActivateCommand { get; }
+    public IAsyncRelayCommand<McpSpeechModelChoice> UninstallCommand { get; }
     public IReadOnlyList<McpSpeechModelChoice> Models { get; private set; } = [];
-    public bool CanInstall => !IsBusy && !disposed;
-    public bool IsBusy => transfer is not null;
-    public bool CanDownloadSelection => SelectedModel is { Model.IsLocal: false };
-    public bool CanActivateSelection => SelectedModel is { IsInstalled: true } choice && choice.Model.Id != activeModel?.Id;
-    public bool IsRuntimeUnavailable => McpWhisperRuntime.FindExecutable() is null;
-    public string Status => activeModel is { } model ? Localization.Format("Settings.McpSpeechModelPresent", model.DisplayName)
-        : Localization.Get("Settings.McpSpeechModelMissing");
-    public string? Error => errorKey is null ? null : errorDetail is null ? Localization.Get(errorKey) : Localization.Format(errorKey, errorDetail);
+    public McpSpeechModelChoice? SelectedModel { get; private set; }
+    public string ModelPlaceholder => Localization.Get(Models.Count == 0
+        ? "Settings.McpSpeechNoInstalledModels"
+        : "Settings.McpSpeechModelMissing");
+    public IReadOnlyList<McpSpeechModelChoice> DownloadModels { get; private set; } = [];
+    public bool HasInstalledModels => Models.Count > 0;
+    public bool HasDownloadModels => DownloadModels.Count > 0;
 
-    public McpSpeechModelChoice? SelectedModel
+    public bool CanOpenDownloadDialog => !disposed && !downloadDialogOpen && !IsBusy;
+    public bool CanSelectModel => CanOpenDownloadDialog && HasInstalledModels;
+    public bool CanPrepareDownload => !disposed && downloadDialogOpen && !IsBusy;
+    public bool CanDownload => CanPrepareDownload && SelectedDownloadModel is { } choice && DownloadModels.Contains(choice);
+    public bool IsBusy => transfer is not null;
+    public bool IsActivating => IsBusy && operation == McpSpeechModelOperation.ACTIVATE;
+    public bool IsPreparingDownload => IsBusy && operation == McpSpeechModelOperation.PREPARE;
+    public bool IsWaitingForDownload => IsPreparingDownload && Progress <= 0;
+    public string? Error => FormatError(selectionError);
+    public string? DownloadError => uninstallError && downloadError is not null
+        ? Localization.Format("Settings.McpSpeechUninstallFailed", downloadError.Message)
+        : FormatError(downloadError);
+    public string CloseDialogLabel => Localization.Get(IsBusy ? "Workbench.Cancel" : "Settings.McpSpeechCloseDialog");
+
+    public McpSpeechModelChoice? SelectedDownloadModel
     {
-        get => selectedModel;
+        get => selectedDownloadModel;
         set
         {
-            if (!rebuildingChoices && SetProperty(ref selectedModel, value))
+            if (downloadDialogOpen && !rebuildingDownloadModels && SetProperty(ref selectedDownloadModel, value))
             {
-                RefreshActions();
+                OnPropertyChanged(nameof(CanDownload));
             }
         }
     }
@@ -61,168 +74,290 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         get => showAllModels;
         set
         {
-            if (SetProperty(ref showAllModels, value))
+            if (downloadDialogOpen && SetProperty(ref showAllModels, value))
             {
-                RefreshChoices();
+                RefreshDownloadModels();
             }
         }
     }
 
-    public double Progress
+    public double Progress => transferProgress.Percent;
+    public string TransferStatus
     {
-        get => progress;
-        private set => SetProperty(ref progress, value);
+        get
+        {
+            if (transferProgress.TotalBytes <= 0)
+            {
+                return Localization.Get("Settings.McpSpeechPreparing");
+            }
+
+            var rate = transferProgress.BytesPerSecond;
+            var speed = rate >= 1_000_000d
+                ? Localization.Format("Settings.McpSpeechSpeedMb", rate / 1_000_000d)
+                : Localization.Format("Settings.McpSpeechSpeedKb", rate / 1_000d);
+            return Localization.Format("Settings.McpSpeechTransferStatus", Progress,
+                McpSpeechModelChoice.FormatSize(transferProgress.BytesTransferred),
+                McpSpeechModelChoice.FormatSize(transferProgress.TotalBytes), speed);
+        }
     }
 
-    /// <summary>Updates labels while preserving the selected model.</summary>
+    /// <summary>Refreshes labels while retaining the active and download selections.</summary>
     public void RefreshLanguage()
     {
-        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(ModelPlaceholder));
         OnPropertyChanged(nameof(Error));
-        foreach (var model in Models)
+        OnPropertyChanged(nameof(DownloadError));
+        OnPropertyChanged(nameof(CloseDialogLabel));
+        OnPropertyChanged(nameof(TransferStatus));
+        foreach (var model in Models.Concat(DownloadModels))
         {
             model.RefreshLanguage();
         }
     }
 
-    internal Task ImportAsync(string path) => RunAsync((report, token) => store.ImportAsync(path, report, token));
-
-    internal void RefreshModelStatus(string? preferredId = null)
+    internal void RefreshModelStatus()
     {
+        if (disposed)
+        {
+            return;
+        }
         try
         {
-            var current = store.ReadActiveModel();
-            activeModel = current is not null && store.IsPresent(current) ? current : null;
-            localModels = store.ReadLocalModels();
+            var installed = McpSpeechModelCatalog.Models.Where(store.IsPresent).Concat(store.ReadLocalModels())
+                .Select(model => new McpSpeechModelChoice(model)).ToArray();
+            var activeId = store.ReadActiveModel()?.Id;
+            rebuildingModels = true;
+            try
+            {
+                Models = installed;
+                SelectedModel = installed.FirstOrDefault(choice => choice.Model.Id == activeId);
+                OnPropertyChanged(nameof(Models));
+                OnPropertyChanged(nameof(SelectedModel));
+                OnPropertyChanged(nameof(ModelPlaceholder));
+                OnPropertyChanged(nameof(HasInstalledModels));
+                OnPropertyChanged(nameof(CanSelectModel));
+                UninstallCommand.NotifyCanExecuteChanged();
+            }
+            finally
+            {
+                rebuildingModels = false;
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            ShowImportError(exception);
+            ShowError(exception, McpSpeechModelOperation.ACTIVATE);
+        }
+    }
+
+    internal bool TryOpenDownloadDialog()
+    {
+        if (!CanOpenDownloadDialog)
+        {
+            return false;
         }
 
-        OnPropertyChanged(nameof(Status));
-        RefreshChoices(preferredId);
+        downloadDialogOpen = true;
+        showAllModels = false;
+        selectedDownloadModel = null;
+        ShowError(null, McpSpeechModelOperation.PREPARE);
+        RefreshModelStatus();
+        RefreshDownloadModels();
+        RefreshTransferState();
+        return true;
+    }
+
+    internal void CloseDownloadDialog()
+    {
+        if (!downloadDialogOpen)
+        {
+            return;
+        }
+        downloadDialogOpen = false;
+        transfer?.Cancel();
+        DownloadModels = [];
+        selectedDownloadModel = null;
+        OnPropertyChanged(nameof(DownloadModels));
+        OnPropertyChanged(nameof(HasDownloadModels));
+        OnPropertyChanged(nameof(SelectedDownloadModel));
+        RefreshTransferState();
+    }
+
+    internal Task<bool> DownloadAsync()
+    {
+        return CanDownload && SelectedDownloadModel is { } choice
+            ? RunAsync((report, token) => store.DownloadAsync(choice.Model, report, token), McpSpeechModelOperation.PREPARE)
+            : Task.FromResult(false);
+    }
+
+    internal Task<bool> ImportAsync(string path)
+    {
+        return CanPrepareDownload
+            ? RunAsync((report, token) => store.ImportAsync(path, report, token), McpSpeechModelOperation.PREPARE)
+            : Task.FromResult(false);
     }
 
     internal void ShowImportError(Exception exception)
     {
-        errorKey = exception switch
+        if (!disposed && downloadDialogOpen)
         {
-            InvalidDataException => "Settings.McpSpeechInvalidModel",
-            McpOperationException { Code: "speech_runtime_unavailable" } => "Settings.McpSpeechRuntimeUnavailable",
-            TimeoutException => "Settings.McpSpeechTimeout",
-            _ => "Settings.McpSpeechFailed"
-        };
-        errorDetail = errorKey == "Settings.McpSpeechFailed" ? exception.Message : null;
-        OnPropertyChanged(nameof(Error));
+            ShowError(exception, McpSpeechModelOperation.PREPARE);
+        }
     }
 
-    private Task ApplySelectionAsync(bool download)
+    private bool CanActivate(McpSpeechModelChoice? choice)
     {
-        if (SelectedModel is not { } choice)
-        {
-            return Task.CompletedTask;
-        }
-
-        return RunAsync(async (report, token) =>
-        {
-            if (download)
-            {
-                await store.DownloadAsync(choice.Model, report, token);
-            }
-            else
-            {
-                await store.ActivateAsync(choice.Model, token);
-            }
-            return choice.Model;
-        });
+        return !rebuildingModels && CanSelectModel && choice is not null && choice != SelectedModel && Models.Contains(choice);
     }
 
-    private async Task RunAsync(Func<IProgress<double>?, CancellationToken, Task<McpSpeechModel>> prepare)
+    private async Task ActivateAsync(McpSpeechModelChoice? choice)
     {
-        if (!CanInstall)
+        if (choice is not null && CanActivate(choice))
         {
-            return;
+            await RunAsync((_, token) => store.ActivateAsync(choice.Model, token), McpSpeechModelOperation.ACTIVATE);
         }
+    }
 
+    private bool CanUninstall(McpSpeechModelChoice? choice)
+    {
+        return CanPrepareDownload && choice is not null && Models.Contains(choice);
+    }
+
+    private async Task UninstallAsync(McpSpeechModelChoice? choice)
+    {
+        if (choice is not null && CanUninstall(choice))
+        {
+            await RunAsync((_, token) => store.UninstallAsync(choice.Model, token), McpSpeechModelOperation.UNINSTALL);
+        }
+    }
+
+    private async Task<bool> RunAsync(Func<IProgress<McpSpeechTransferProgress>?, CancellationToken, Task> prepare,
+        McpSpeechModelOperation kind)
+    {
         using var request = new CancellationTokenSource();
+        var token = request.Token;
+        operation = kind;
         transfer = request;
-        errorKey = null;
-        errorDetail = null;
-        Progress = 0;
+        ShowError(null, kind);
+        UpdateProgress(default);
         RefreshTransferState();
-        McpSpeechModel? activated = null;
         try
         {
-            activated = await prepare(new Progress<double>(value =>
-            {
-                if (ReferenceEquals(transfer, request))
+            IProgress<McpSpeechTransferProgress>? report = kind == McpSpeechModelOperation.PREPARE
+                ? new Progress<McpSpeechTransferProgress>(value =>
                 {
-                    Progress = value * 100;
-                }
-            }), request.Token);
+                    if (!disposed && !token.IsCancellationRequested && token == transfer?.Token)
+                    {
+                        UpdateProgress(value);
+                    }
+                })
+                : null;
+            await prepare(report, token);
+            var prepared = !disposed && !token.IsCancellationRequested;
+            if (prepared && kind != McpSpeechModelOperation.ACTIVATE)
+            {
+                ShowError(null, McpSpeechModelOperation.ACTIVATE);
+            }
+            return prepared;
         }
-        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            return false;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
-            HttpRequestException or TimeoutException or McpOperationException or System.ComponentModel.Win32Exception)
+            HttpRequestException or TimeoutException or McpOperationException or ArgumentException or System.ComponentModel.Win32Exception)
         {
-            if (!disposed)
+            if (!disposed && !token.IsCancellationRequested)
             {
-                ShowImportError(exception);
+                ShowError(exception, kind);
             }
+            return false;
         }
         finally
         {
             transfer = null;
             if (!disposed)
             {
-                RefreshModelStatus(activated?.Id);
+                RefreshModelStatus();
+                if (downloadDialogOpen)
+                {
+                    RefreshDownloadModels();
+                }
                 RefreshTransferState();
             }
         }
     }
 
-    private void RefreshChoices(string? preferredId = null)
+    private void UpdateProgress(McpSpeechTransferProgress value)
     {
-        var selection = preferredId ?? SelectedModel?.Model.Id ?? activeModel?.Id;
-        var choices = McpSpeechModelCatalog.Models.Concat(localModels)
-            .Select(model => new McpSpeechModelChoice(model, store.IsPresent(model)))
-            .Where(choice => ShowAllModels || choice.Model.Featured || choice.IsInstalled)
-            .ToArray();
-        rebuildingChoices = true;
+        if (SetProperty(ref transferProgress, value, nameof(Progress)))
+        {
+            OnPropertyChanged(nameof(IsWaitingForDownload));
+            OnPropertyChanged(nameof(TransferStatus));
+        }
+    }
+
+    private void RefreshDownloadModels()
+    {
+        var selection = SelectedDownloadModel?.Model.Id ?? McpSpeechModelCatalog.Default.Id;
+        var available = McpSpeechModelCatalog.Models.Where(model => !store.IsPresent(model))
+            .Select(model => new McpSpeechModelChoice(model)).ToArray();
+        var featured = available.Where(choice => choice.Model.Featured).ToArray();
+        var choices = ShowAllModels || featured.Length == 0 ? available : featured;
+        rebuildingDownloadModels = true;
         try
         {
-            Models = choices;
-            OnPropertyChanged(nameof(Models));
-            selectedModel = choices.FirstOrDefault(choice => choice.Model.Id == selection)
-                ?? choices.FirstOrDefault(choice => choice.Model.Id == activeModel?.Id)
-                ?? choices.First(choice => choice.Model == McpSpeechModelCatalog.Default);
-            OnPropertyChanged(nameof(SelectedModel));
+            DownloadModels = choices;
+            selectedDownloadModel = choices.FirstOrDefault(choice => choice.Model.Id == selection)
+                ?? choices.FirstOrDefault();
+            OnPropertyChanged(nameof(DownloadModels));
+            OnPropertyChanged(nameof(HasDownloadModels));
+            OnPropertyChanged(nameof(SelectedDownloadModel));
         }
         finally
         {
-            rebuildingChoices = false;
+            rebuildingDownloadModels = false;
         }
-        RefreshActions();
-    }
-
-    private void RefreshActions()
-    {
-        OnPropertyChanged(nameof(CanActivateSelection));
-        OnPropertyChanged(nameof(CanDownloadSelection));
-        DownloadCommand.NotifyCanExecuteChanged();
-        ActivateCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanDownload));
     }
 
     private void RefreshTransferState()
     {
-        OnPropertyChanged(nameof(Error));
-        OnPropertyChanged(nameof(CanInstall));
+        OnPropertyChanged(nameof(CanOpenDownloadDialog));
+        OnPropertyChanged(nameof(CanSelectModel));
+        OnPropertyChanged(nameof(CanPrepareDownload));
+        OnPropertyChanged(nameof(CanDownload));
         OnPropertyChanged(nameof(IsBusy));
-        RefreshActions();
-        CancelCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(IsActivating));
+        OnPropertyChanged(nameof(IsPreparingDownload));
+        OnPropertyChanged(nameof(IsWaitingForDownload));
+        OnPropertyChanged(nameof(CloseDialogLabel));
+        UninstallCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ShowError(Exception? exception, McpSpeechModelOperation kind)
+    {
+        if (kind == McpSpeechModelOperation.ACTIVATE)
+        {
+            selectionError = exception;
+            OnPropertyChanged(nameof(Error));
+            return;
+        }
+
+        downloadError = exception;
+        uninstallError = kind == McpSpeechModelOperation.UNINSTALL;
+        OnPropertyChanged(nameof(DownloadError));
+    }
+
+    private static string? FormatError(Exception? exception)
+    {
+        return exception switch
+        {
+            null => null,
+            InvalidDataException => Localization.Get("Settings.McpSpeechInvalidModel"),
+            McpOperationException { Code: "speech_runtime_unavailable" } => Localization.Get("Settings.McpSpeechRuntimeUnavailable"),
+            TimeoutException => Localization.Get("Settings.McpSpeechTimeout"),
+            _ => Localization.Format("Settings.McpSpeechFailed", exception.Message)
+        };
     }
 
     /// <inheritdoc />

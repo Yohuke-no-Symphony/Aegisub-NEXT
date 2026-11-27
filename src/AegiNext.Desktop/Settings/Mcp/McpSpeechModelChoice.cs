@@ -6,26 +6,25 @@ namespace AegiNext.Desktop.Settings.Mcp;
 
 public sealed class McpSpeechModelChoice : ObservableObject
 {
-    internal McpSpeechModelChoice(McpSpeechModel model, bool isInstalled)
+    internal McpSpeechModelChoice(McpSpeechModel model)
     {
         Model = model;
-        IsInstalled = isInstalled;
     }
 
     internal McpSpeechModel Model { get; }
-    internal bool IsInstalled { get; }
+    public string DisplayName => Model.DisplayName;
 
-    public string Label
+    public string SizeLabel => FormatSize(Model.ByteLength);
+
+    internal static string FormatSize(long bytes)
     {
-        get
+        return bytes switch
         {
-            var size = Model.ByteLength >= 1_000_000_000L
-                ? Localization.Format("Settings.McpSpeechSizeGb", Model.ByteLength / 1_000_000_000d)
-                : Localization.Format("Settings.McpSpeechSizeMb", Model.ByteLength / 1_000_000d);
-            var label = $"{Model.DisplayName} · {size}";
-            return IsInstalled ? Localization.Format("Settings.McpSpeechInstalledChoice", label) : label;
-        }
+            >= 1_000_000_000L => Localization.Format("Settings.McpSpeechSizeGb", bytes / 1_000_000_000d),
+            >= 1_000_000L => Localization.Format("Settings.McpSpeechSizeMb", bytes / 1_000_000d),
+            _ => Localization.Format("Settings.McpSpeechSizeKb", bytes / 1_000d)
+        };
     }
 
-    internal void RefreshLanguage() => OnPropertyChanged(nameof(Label));
+    internal void RefreshLanguage() => OnPropertyChanged(nameof(SizeLabel));
 }
