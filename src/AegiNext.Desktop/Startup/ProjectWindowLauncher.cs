@@ -24,7 +24,7 @@ internal static class ProjectWindowLauncher
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var name = "aegn-project-" + Guid.NewGuid().ToString("N");
+        var name = "aep-" + Guid.NewGuid().ToString("N")[..16];
         await using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         using var process = Start(openWithoutMedia is { } value
