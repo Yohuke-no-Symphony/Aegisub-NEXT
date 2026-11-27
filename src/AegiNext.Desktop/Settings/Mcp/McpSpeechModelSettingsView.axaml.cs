@@ -11,7 +11,11 @@ namespace AegiNext.Desktop.Settings.Mcp;
 public sealed partial class McpSpeechModelSettingsView : UserControl
 {
     /// <summary>Loads the offline transcription settings control.</summary>
-    public McpSpeechModelSettingsView() => AvaloniaXamlLoader.Load(this);
+    public McpSpeechModelSettingsView()
+    {
+        DataContext = null;
+        AvaloniaXamlLoader.Load(this);
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

@@ -7,6 +7,7 @@ using AegiNext.Core.Presets;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Appearance;
 using AegiNext.Desktop.Settings.Colors;
+using AegiNext.Desktop.Settings.Mcp;
 using AegiNext.Desktop.Settings.Shortcuts;
 using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.EffectLibrary;
@@ -14,6 +15,7 @@ using AegiNext.Desktop.EffectLibrary.Effects;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
@@ -132,6 +134,7 @@ public sealed class SettingsStartupUiTests
         try
         {
             window = new(new WorkbenchPreferences { Language = "en-US" });
+            window.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
             library = new(new WorkbenchPreferences { Language = "en-US" });
             window.Show();
             library.Show();
@@ -152,6 +155,13 @@ public sealed class SettingsStartupUiTests
                     Assert.Same(window.ViewModel.Shortcuts,
                         UiTestActions.Find<ShortcutSettingsView>(window, "ShortcutsView").DataContext);
                     Assert.Null(window.FindControl<StyleLibraryView>("StylesView"));
+                    if (page == SettingsPage.MCP)
+                    {
+                        var mcp = Assert.Single(window.GetVisualDescendants().OfType<McpSettingsView>());
+                        Assert.Same(window.ViewModel.Mcp, mcp.DataContext);
+                        var speech = Assert.Single(mcp.GetVisualDescendants().OfType<McpSpeechModelSettingsView>());
+                        Assert.Same(window.ViewModel.Mcp.SpeechModel, speech.DataContext);
+                    }
                 }
                 foreach (var page in Enum.GetValues<EffectLibraryPage>())
                 {

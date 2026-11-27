@@ -7,6 +7,7 @@ public sealed partial class McpSettingsView : UserControl
 {
     public McpSettingsView()
     {
+        DataContext = null;
         AvaloniaXamlLoader.Load(this);
     }
 }

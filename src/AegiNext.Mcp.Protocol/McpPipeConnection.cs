@@ -50,7 +50,7 @@ public sealed class McpPipeConnection : IAsyncDisposable
         }
         finally
         {
-            if (pending.TryRemove(id, out _) && sent && cancellationToken.IsCancellationRequested)
+            if (pending.TryRemove(new(id, source)) && sent && cancellationToken.IsCancellationRequested)
             {
                 _ = SendCancellationAsync(id);
             }
