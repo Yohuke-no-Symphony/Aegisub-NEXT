@@ -18,7 +18,8 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
     public McpSpeechModelSettingsViewModel(string preferencesDirectory)
     {
         store = new(preferencesDirectory);
-        DownloadCommand = new AsyncRelayCommand(() => InstallAsync(store.DownloadAsync), () => CanInstall);
+        DownloadCommand = new AsyncRelayCommand(() => InstallAsync((report, token) =>
+            store.DownloadAsync(McpSpeechModelCatalog.Default, report, token)), () => CanInstall);
         CancelCommand = new RelayCommand(() => transfer?.Cancel(), () => IsBusy);
     }
 
@@ -29,7 +30,8 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
     public bool IsRuntimeUnavailable => McpMediaTools.FindWhisperExecutable() is null;
     public string Status => error is { } detail ? Localization.Format("Settings.McpSpeechFailed", detail)
         : Localization.Get(IsBusy ? "Settings.McpSpeechPreparing"
-            : store.IsPresent ? "Settings.McpSpeechModelPresent" : "Settings.McpSpeechModelMissing");
+            : store.ReadActiveModel() is { } model && store.IsPresent(model)
+                ? "Settings.McpSpeechModelPresent" : "Settings.McpSpeechModelMissing");
 
     public double Progress
     {

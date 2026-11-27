@@ -5,6 +5,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Controllers;
 using AegiNext.Desktop.Tests.Rendering;
+using AegiNext.Desktop.Tests.Updates;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Preview;
 using AegiNext.Media.Processes;
@@ -48,8 +49,10 @@ public sealed class McpMediaToolTests
 
         await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportAsync(path, null, CancellationToken.None));
 
-        Assert.False(store.IsPresent);
-        Assert.False(await store.IsVerifiedAsync(CancellationToken.None));
+        var model = Assert.IsType<McpSpeechModel>(store.ReadActiveModel());
+        Assert.Equal(McpSpeechModelCatalog.Default, model);
+        Assert.False(store.IsPresent(model));
+        Assert.False(await store.IsVerifiedAsync(model, CancellationToken.None));
         Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(temporary.Path)));
     }
 
@@ -125,7 +128,7 @@ public sealed class McpMediaToolTests
         Assert.True(File.Exists(media));
         Assert.True(File.Exists(existingModel));
         await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
-        await new McpSpeechModelStore(context.DirectoryPath).ImportAsync(existingModel, null, CancellationToken.None);
+        var model = await new McpSpeechModelStore(context.DirectoryPath).ImportAsync(existingModel, null, CancellationToken.None);
         var original = context.Editor.Snapshot;
         var tools = new McpMediaTools();
 
@@ -134,6 +137,8 @@ public sealed class McpMediaToolTests
             """), CancellationToken.None);
 
         var data = result.Data;
+        Assert.Equal(model.Id, data.GetProperty("modelId").GetString());
+        Assert.Equal(model.DisplayName, data.GetProperty("modelName").GetString());
         Assert.Equal("en", data.GetProperty("language").GetString());
         var text = string.Join(' ', data.GetProperty("segments").EnumerateArray().Select(segment => segment.GetProperty("text").GetString()));
         Assert.Contains("country", text, StringComparison.OrdinalIgnoreCase);
@@ -144,7 +149,49 @@ public sealed class McpMediaToolTests
         });
         var path = data.GetProperty("transcriptPath").GetString()!;
         Assert.Equal(path, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!)));
+        using var transcript = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+        Assert.Equal(model.Id, transcript.RootElement.GetProperty("modelId").GetString());
         Assert.Same(original, context.Editor.Snapshot);
+    }
+
+    [McpSpeechRuntimeFact(requireAlternate: true)]
+    public async Task ActiveModelSwitchAppliesToTheNextTranscriptionAndSurvivesReopen()
+    {
+        var media = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MEDIA")!;
+        var smallPath = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MODEL")!;
+        var turboPath = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_ALTERNATE_MODEL")!;
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
+        var small = McpSpeechModelCatalog.Default;
+        var turbo = Assert.IsType<McpSpeechModel>(McpSpeechModelCatalog.Find("large-v3-turbo-q5_0"));
+        using var handler = new UpdateHttpMessageHandler((_, _) => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StreamContent(File.OpenRead(turboPath))
+        }));
+        using var client = new HttpClient(handler);
+        var store = new McpSpeechModelStore(context.DirectoryPath, client);
+        Directory.CreateDirectory(store.DirectoryPath);
+        File.Copy(smallPath, store.GetPath(small));
+        Assert.Equal(small, store.ReadActiveModel());
+        await store.DownloadAsync(turbo, null, CancellationToken.None);
+        await store.ActivateAsync(small, CancellationToken.None);
+
+        var tools = new McpMediaTools();
+        var arguments = McpJson.Schema("""{"startTimeUs":1000000,"endTimeUs":10000000,"language":"en"}""");
+        var first = tools.ExecuteAsync(context.Session, "transcribe_clip", arguments, CancellationToken.None);
+        await store.ActivateAsync(turbo, CancellationToken.None);
+        var second = await tools.ExecuteAsync(context.Session, "transcribe_clip", arguments, CancellationToken.None);
+
+        Assert.Equal(small.Id, (await first).Data.GetProperty("modelId").GetString());
+        Assert.Equal(turbo.Id, second.Data.GetProperty("modelId").GetString());
+        Assert.Equal(turbo, new McpSpeechModelStore(context.DirectoryPath).ReadActiveModel());
+        var segments = second.Data.GetProperty("segments").EnumerateArray().ToArray();
+        Assert.NotEmpty(segments);
+        Assert.Contains("country", string.Join(' ', segments.Select(segment => segment.GetProperty("text").GetString())), StringComparison.OrdinalIgnoreCase);
+        Assert.All(segments, segment =>
+        {
+            Assert.InRange(segment.GetProperty("startTimeUs").GetInt64(), 1_000_000, 9_999_999);
+            Assert.InRange(segment.GetProperty("endTimeUs").GetInt64(), 1_000_001, 10_000_000);
+        });
     }
 
     [KoumoriIntegrationFact]
