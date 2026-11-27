@@ -120,6 +120,6 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 1. 打开**设置 → MCP**，查看本机连接地址。默认地址为 `http://127.0.0.1:17865/mcp`。填写**打轴要求**并保存后，客户端可在打轴工具的响应中读取最新内容。
 2. 点击**检测客户端**。在 ChatGPT / Codex、Claude Code 或 DeepSeek Harness 对应行点击**注册**，然后在本机客户端重载 MCP。已注册的客户端可读写打开的工程。换端口后点击**更新接入**，需要移除权限时点击**撤销接入**。
 3. 在客户端中让助手先列出打开的工程，再指定要处理的工程和字幕。可以请它截取这句字幕的音视频、查看带时间戳的画面、读取 ONNX 打轴边界，或把时间、字幕、轨道、样式和特效的改动写回工程。改动会显示在对应窗口，可在工作台撤销。
-4. 要识别原音，请在**设置 → MCP → 离线语音转写**下载或导入 Whisper 模型，再让助手转写指定字幕或时间范围。ONNX 自动打轴使用自动打轴设置中的 Koumori 模型。
+4. 要识别原音，请打开**设置 → MCP → 离线语音转写**。选择模型，点击**下载并启用**。可以先试用 Large v3 Turbo Q5，或勾选**显示全部模型**查看其他版本和下载大小。已有 `whisper.cpp` 兼容的 GGML `.bin` 文件时，点击**导入并启用**。已安装的模型可通过**启用模型**切换。
 
-调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本和工程时间。可以用 `run_timing_analysis` 开始 ONNX 分析，或用 `get_timing_result` 读取已有结果。
+调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。

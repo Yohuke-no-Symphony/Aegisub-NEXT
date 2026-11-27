@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text.Json;
 using AegiNext.Application;
 using AegiNext.Core.Projects;
@@ -192,6 +193,41 @@ public sealed class McpMediaToolTests
             Assert.InRange(segment.GetProperty("startTimeUs").GetInt64(), 1_000_000, 9_999_999);
             Assert.InRange(segment.GetProperty("endTimeUs").GetInt64(), 1_000_001, 10_000_000);
         });
+    }
+
+    [McpSpeechRuntimeFact(requireCustom: true)]
+    public async Task CustomGgmlUsesTheBundledRuntimeAndAnIncompatibleImportKeepsItActive()
+    {
+        var media = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MEDIA")!;
+        var customPath = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_CUSTOM_MODEL")!;
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
+        var store = new McpSpeechModelStore(context.DirectoryPath);
+        var installed = await store.ImportAsync(customPath, null, CancellationToken.None);
+        Assert.True(installed.IsLocal);
+        Assert.Equal(installed, Assert.Single(store.ReadLocalModels()));
+
+        var incompatiblePath = Path.Combine(context.DirectoryPath, "invalid-model.bin");
+        var header = new byte[49];
+        await using (var input = File.OpenRead(customPath))
+        {
+            await input.ReadExactlyAsync(header);
+        }
+        BinaryPrimitives.WriteInt32LittleEndian(header.AsSpan(44), -1);
+        await File.WriteAllBytesAsync(incompatiblePath, header);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportAsync(incompatiblePath, null, CancellationToken.None));
+
+        var reopened = new McpSpeechModelStore(context.DirectoryPath);
+        Assert.Equal(installed, reopened.ReadActiveModel());
+        Assert.Equal(installed, Assert.Single(reopened.ReadLocalModels()));
+        Assert.Empty(Directory.EnumerateDirectories(store.DirectoryPath));
+
+        var tools = new McpMediaTools();
+        var result = await tools.ExecuteAsync(context.Session, "transcribe_clip", McpJson.Schema("""
+            {"startTimeUs":1000000,"endTimeUs":10000000,"language":"en"}
+            """), CancellationToken.None);
+        Assert.Equal(installed.Id, result.Data.GetProperty("modelId").GetString());
+        Assert.Equal(installed.DisplayName, result.Data.GetProperty("modelName").GetString());
+        Assert.NotEmpty(result.Data.GetProperty("segments").EnumerateArray());
     }
 
     [KoumoriIntegrationFact]

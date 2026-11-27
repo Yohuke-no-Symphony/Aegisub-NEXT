@@ -5,19 +5,36 @@
   <Border Classes="card">
     <StackPanel Spacing="12">
       <TextBlock Classes="section-title" Text="{Loc Key=Settings.McpSpeechTitle}" />
-      <TextBlock Classes="field" Text="{Binding Status}" TextWrapping="Wrap" />
+      <TextBlock Name="McpSpeechActiveModel" Classes="field" Text="{Binding Status}" TextWrapping="Wrap" />
+      <common:PropertyRowControl Header="{Loc Key=Settings.McpSpeechModel}" SeparatorThickness="0">
+        <ComboBox Name="McpSpeechModelCombo" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel, Mode=TwoWay}"
+                  IsEnabled="{Binding CanInstall}" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{Loc Key=Settings.McpSpeechModel}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="mcp:McpSpeechModelChoice">
+              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </common:PropertyRowControl>
+      <CheckBox Name="McpSpeechShowAllModels" Content="{Loc Key=Settings.McpSpeechShowAllModels}"
+                IsEnabled="{Binding CanInstall}" IsChecked="{Binding ShowAllModels, Mode=TwoWay}" />
       <TextBlock Classes="field" Text="{Loc Key=Settings.McpSpeechRuntimeUnavailable}"
                  TextWrapping="Wrap" IsVisible="{Binding IsRuntimeUnavailable}" />
+      <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap"
+                 IsVisible="{Binding !!Error}" />
       <ProgressBar IsVisible="{Binding IsBusy}" Value="{Binding Progress}" Minimum="0" Maximum="100"
                    AutomationProperties.Name="{Loc Key=Settings.McpSpeechPreparing}" />
-      <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
-        <Button Command="{Binding DownloadCommand}" Content="{Loc Key=Settings.McpSpeechDownload}" />
-        <Button Click="OnImport" IsEnabled="{Binding CanInstall}">
+      <Grid ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding !IsBusy}">
+        <Button Name="McpSpeechActivateModel" Command="{Binding ActivateCommand}" IsVisible="{Binding CanActivateSelection}"
+                Content="{Loc Key=Settings.McpSpeechActivate}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Command="{Binding DownloadCommand}" IsVisible="{Binding CanDownloadSelection}"
+                Content="{Loc Key=Settings.McpSpeechDownload}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Click="OnImport" IsEnabled="{Binding CanInstall}" VerticalAlignment="Center">
           <common:IconText Text="{Loc Key=Settings.McpSpeechImport}" IconKey="Import" />
         </Button>
-        <Button Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"
-                Content="{Loc Key=Workbench.Cancel}" />
-      </WrapPanel>
+      </Grid>
+      <Button Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" Content="{Loc Key=Workbench.Cancel}" />
     </StackPanel>
   </Border>
 </UserControl>

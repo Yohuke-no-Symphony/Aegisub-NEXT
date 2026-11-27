@@ -1,12 +1,15 @@
 using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AegiNext.Mcp.Protocol;
 
 namespace AegiNext.Desktop.Automation;
 
 internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClient? httpClient = null)
 {
+    private const int MAXIMUM_METADATA_BYTES = 4096;
+    private const int MAXIMUM_MODEL_NAME_LENGTH = 255;
     private static readonly TimeSpan downloadStallTimeout = TimeSpan.FromSeconds(60);
     private static readonly HttpClient defaultClient = new() { Timeout = Timeout.InfiniteTimeSpan };
 
@@ -24,7 +27,8 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
             }
 
             using var reader = new StreamReader(stream);
-            return McpSpeechModelCatalog.Find(reader.ReadToEnd());
+            var id = reader.ReadToEnd();
+            return McpSpeechModelCatalog.Find(id) ?? ReadLocalModel(id);
         }
         catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -35,6 +39,19 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
     internal string GetPath(McpSpeechModel model) => Path.Combine(DirectoryPath, model.FileName);
 
     internal bool IsPresent(McpSpeechModel model) => File.Exists(GetPath(model));
+
+    internal IReadOnlyList<McpSpeechModel> ReadLocalModels()
+    {
+        if (!Directory.Exists(DirectoryPath))
+        {
+            return [];
+        }
+
+        return Directory.EnumerateFiles(DirectoryPath, McpSpeechModel.LOCAL_PREFIX + "*.json")
+            .Select(path => ReadLocalModel(Path.GetFileNameWithoutExtension(path))).OfType<McpSpeechModel>()
+            .Where(IsPresent).OrderBy(model => model.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(model => model.Id, StringComparer.Ordinal).ToArray();
+    }
 
     internal async Task<bool> IsVerifiedAsync(McpSpeechModel model, CancellationToken cancellationToken)
     {
@@ -107,16 +124,26 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
         cancellationToken.ThrowIfCancellationRequested();
         await using var input = OpenForRead(path);
         var length = input.Length;
-        if (!McpSpeechModelCatalog.Models.Any(model => model.ByteLength == length))
-        {
-            throw new InvalidDataException("The selected file size does not match a supported Whisper model.");
-        }
+        await McpWhisperRuntime.ValidateHeaderAsync(input, cancellationToken).ConfigureAwait(false);
 
         using var staging = new McpMediaArtifactBatch(DirectoryPath);
         var temporary = staging.Stage("model.bin");
         var hash = await CopyModelAsync(input, temporary, length, progress, cancellationToken).ConfigureAwait(false);
-        var model = McpSpeechModelCatalog.Match(length, hash)
-            ?? throw new InvalidDataException("The file SHA-256 does not match a supported Whisper model.");
+        var model = McpSpeechModelCatalog.Match(length, hash);
+        if (model is null)
+        {
+            var id = McpSpeechModel.LOCAL_PREFIX + hash;
+            var previous = ReadLocalModel(id);
+            if (previous is not null && await IsVerifiedAsync(previous, cancellationToken).ConfigureAwait(false))
+            {
+                await WriteSelectionAsync(previous, cancellationToken).ConfigureAwait(false);
+                return previous;
+            }
+
+            var name = Path.GetFileNameWithoutExtension(path).Trim();
+            var englishOnly = await McpWhisperRuntime.ProbeModelAsync(temporary, cancellationToken).ConfigureAwait(false);
+            model = new(id, string.IsNullOrEmpty(name) ? "Whisper" : name, length, hash, LocalEnglishOnly: englishOnly);
+        }
         await PublishAsync(model, temporary, cancellationToken).ConfigureAwait(false);
         return model;
     }
@@ -125,7 +152,41 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
     {
         cancellationToken.ThrowIfCancellationRequested();
         File.Move(temporary, GetPath(model), overwrite: true);
+        if (model.IsLocal)
+        {
+            await McpSettingsFile.WritePrivateFileAsync(LocalMetadataPath(model.Id), JsonSerializer.SerializeToUtf8Bytes(model, McpJson.Options),
+                cancellationToken).ConfigureAwait(false);
+        }
         await WriteSelectionAsync(model, cancellationToken).ConfigureAwait(false);
+    }
+
+    private string LocalMetadataPath(string id) => Path.Combine(DirectoryPath, id + ".json");
+
+    private McpSpeechModel? ReadLocalModel(string id)
+    {
+        if (!id.StartsWith(McpSpeechModel.LOCAL_PREFIX, StringComparison.Ordinal) ||
+            id.Length != McpSpeechModel.LOCAL_PREFIX.Length + 64 ||
+            !id[McpSpeechModel.LOCAL_PREFIX.Length..].All(character => char.IsAsciiHexDigitLower(character)))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = OpenForRead(LocalMetadataPath(id));
+            if (stream.Length is 0 or > MAXIMUM_METADATA_BYTES)
+            {
+                return null;
+            }
+
+            var model = JsonSerializer.Deserialize<McpSpeechModel>(stream, McpJson.Options);
+            return model is { ByteLength: > 0, DisplayName.Length: > 0 and <= MAXIMUM_MODEL_NAME_LENGTH, Featured: false } &&
+                model.Id == id && McpSpeechModel.LOCAL_PREFIX + model.Sha256 == id ? model : null;
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or JsonException)
+        {
+            return null;
+        }
     }
 
     private Task WriteSelectionAsync(McpSpeechModel model, CancellationToken cancellationToken) =>

@@ -10,7 +10,6 @@ namespace AegiNext.Desktop.Automation;
 
 internal sealed partial class McpMediaTools
 {
-    internal const string WHISPER_VERSION = "1.9.6";
     private const int MAX_TRANSCRIPT_FILE_BYTES = 64 * 1024 * 1024;
     private const int MAX_INLINE_TRANSCRIPT_BYTES = 128 * 1024;
 
@@ -26,7 +25,6 @@ internal sealed partial class McpMediaTools
             throw InvalidArguments("language must be a Whisper language code, or auto.");
         }
 
-        var executable = RequireWhisperExecutable();
         var store = new McpSpeechModelStore(session.PreferencesStore.DirectoryPath);
         var model = store.ReadActiveModel()
             ?? throw new McpOperationException("speech_model_invalid", "Select a Whisper model in AegiNext settings.");
@@ -43,11 +41,7 @@ internal sealed partial class McpMediaTools
             throw new McpOperationException("speech_model_invalid", "The installed Whisper model failed verification. Reinstall it in AegiNext settings.");
         }
 
-        var version = await MediaToolProcess.RunAsync(executable, ["--version"], TimeSpan.FromSeconds(10), 4096, 4096, cancellationToken);
-        if (version.ExitCode != 0 || version.StandardOutput.Trim() != "whisper.cpp version: " + WHISPER_VERSION)
-        {
-            throw new McpOperationException("speech_runtime_unavailable", "The AegiNext Whisper executable is missing or incompatible.");
-        }
+        var executable = await McpWhisperRuntime.RequireCompatibleAsync(cancellationToken);
 
         var modelDirectory = store.DirectoryPath;
         using var scratch = new McpMediaArtifactBatch(modelDirectory);
@@ -170,21 +164,4 @@ internal sealed partial class McpMediaTools
         return preview;
     }
 
-    internal static string? FindWhisperExecutable()
-    {
-        var directory = AppContext.BaseDirectory;
-        var name = OperatingSystem.IsWindows() ? "whisper-cli.exe" : "whisper-cli";
-        var bundled = Path.Combine(directory, "tools", name);
-        if (File.Exists(bundled))
-        {
-            return bundled;
-        }
-
-        var configured = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_PATH");
-        return !File.Exists(Path.Combine(directory, "media-runtime.json")) && configured is not null &&
-            Path.IsPathFullyQualified(configured) && File.Exists(configured) ? configured : null;
-    }
-
-    private static string RequireWhisperExecutable() => FindWhisperExecutable() ??
-        throw new McpOperationException("speech_runtime_unavailable", "The AegiNext Whisper executable is unavailable in this build.");
 }

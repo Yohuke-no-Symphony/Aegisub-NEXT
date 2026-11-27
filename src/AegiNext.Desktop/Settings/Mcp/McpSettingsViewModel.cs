@@ -240,7 +240,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
                 TimingRequirements = next.Preferences.TimingRequirements;
             }
         }
-        RefreshLanguage();
+        RefreshClientText();
         OnPropertyChanged(nameof(Endpoint));
         OnPropertyChanged(nameof(ServiceError));
     }
@@ -248,6 +248,11 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     internal void RefreshLanguage()
     {
         SpeechModel?.RefreshLanguage();
+        RefreshClientText();
+    }
+
+    private void RefreshClientText()
+    {
         Clients = installations.Select(installation => new McpHarnessRow(installation,
             status?.Clients.FirstOrDefault(entry => entry.ClientId == installation.Id), status?.Preferences.Port ?? McpPreferences.DEFAULT_PORT,
             RegisterCommand, RevokeCommand)).ToArray();
