@@ -6,12 +6,15 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Mcp;
 
-/// <summary>Manages the active local transcription model and preparation of new models.</summary>
+/// <summary>Manages local transcription models and compute settings.</summary>
 public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly McpSpeechModelStore store;
     private CancellationTokenSource? transfer;
     private McpSpeechModelChoice? selectedDownloadModel;
+    private McpSpeechComputeModeChoice? selectedComputeMode;
+    private McpSpeechComputeMode savedComputeMode;
+    private string? computeModeErrorDetail;
     private Exception? selectionError;
     private Exception? downloadError;
     private McpSpeechModelOperation operation;
@@ -29,11 +32,21 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         store = new(preferencesDirectory);
         ActivateCommand = new AsyncRelayCommand<McpSpeechModelChoice>(ActivateAsync, CanActivate);
         UninstallCommand = new AsyncRelayCommand<McpSpeechModelChoice>(UninstallAsync, CanUninstall);
+        SaveComputeModeCommand = new AsyncRelayCommand(SaveComputeModeAsync, CanSaveComputeMode);
         RefreshModelStatus();
+        RefreshComputeMode();
     }
 
     internal IAsyncRelayCommand<McpSpeechModelChoice> ActivateCommand { get; }
     public IAsyncRelayCommand<McpSpeechModelChoice> UninstallCommand { get; }
+    public IAsyncRelayCommand SaveComputeModeCommand { get; }
+    public IReadOnlyList<McpSpeechComputeModeChoice> ComputeModes { get; } =
+    [
+        new(McpSpeechComputeMode.AUTO, "Settings.McpSpeechComputeAuto"),
+        new(McpSpeechComputeMode.CPU, "Settings.McpSpeechComputeCpu"),
+        new(McpSpeechComputeMode.GPU, "Settings.McpSpeechComputeGpu")
+    ];
+
     public IReadOnlyList<McpSpeechModelChoice> Models { get; private set; } = [];
     public McpSpeechModelChoice? SelectedModel { get; private set; }
     public string ModelPlaceholder => Localization.Get(Models.Count == 0
@@ -56,6 +69,21 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         ? Localization.Format("Settings.McpSpeechUninstallFailed", downloadError.Message)
         : FormatError(downloadError);
     public string CloseDialogLabel => Localization.Get(IsBusy ? "Workbench.Cancel" : "Settings.McpSpeechCloseDialog");
+
+    public string? ComputeModeError => computeModeErrorDetail is null ? null
+        : Localization.Format("Settings.McpSpeechComputeModeFailed", computeModeErrorDetail);
+
+    public McpSpeechComputeModeChoice? SelectedComputeMode
+    {
+        get => selectedComputeMode;
+        set
+        {
+            if (value is not null && SetProperty(ref selectedComputeMode, value))
+            {
+                SaveComputeModeCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
 
     public McpSpeechModelChoice? SelectedDownloadModel
     {
@@ -101,7 +129,7 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         }
     }
 
-    /// <summary>Refreshes labels while retaining the active and download selections.</summary>
+    /// <summary>Refreshes labels while retaining model selections and the compute mode.</summary>
     public void RefreshLanguage()
     {
         OnPropertyChanged(nameof(ModelPlaceholder));
@@ -109,9 +137,15 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(DownloadError));
         OnPropertyChanged(nameof(CloseDialogLabel));
         OnPropertyChanged(nameof(TransferStatus));
+        OnPropertyChanged(nameof(ComputeModeError));
         foreach (var model in Models.Concat(DownloadModels))
         {
             model.RefreshLanguage();
+        }
+
+        foreach (var mode in ComputeModes)
+        {
+            mode.RefreshLanguage();
         }
     }
 
@@ -148,6 +182,67 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
             ShowError(exception, McpSpeechModelOperation.ACTIVATE);
         }
     }
+
+    internal void RefreshComputeMode()
+    {
+        if (disposed || SaveComputeModeCommand.IsRunning)
+        {
+            return;
+        }
+
+        try
+        {
+            var preserveDraft = SelectedComputeMode is { } draft && draft.Mode != savedComputeMode;
+            savedComputeMode = store.ReadComputeMode();
+            if (!preserveDraft)
+            {
+                SelectedComputeMode = ComputeModes.Single(choice => choice.Mode == savedComputeMode);
+            }
+            SetComputeModeError(null);
+            SaveComputeModeCommand.NotifyCanExecuteChanged();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            SelectedComputeMode ??= ComputeModes[0];
+            SetComputeModeError(exception.Message);
+        }
+    }
+
+    private bool CanSaveComputeMode() =>
+        !disposed && SelectedComputeMode is { } draft && draft.Mode != savedComputeMode;
+
+    private async Task SaveComputeModeAsync(CancellationToken cancellationToken)
+    {
+        var draft = SelectedComputeMode?.Mode ?? savedComputeMode;
+        if (disposed || draft == savedComputeMode)
+        {
+            return;
+        }
+
+        SetComputeModeError(null);
+        try
+        {
+            await store.SaveComputeModeAsync(draft, cancellationToken);
+            savedComputeMode = draft;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            if (!disposed)
+            {
+                SetComputeModeError(exception.Message);
+            }
+        }
+        finally
+        {
+            SaveComputeModeCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    private void SetComputeModeError(string? detail) =>
+        SetProperty(ref computeModeErrorDetail, detail, nameof(ComputeModeError));
 
     internal bool TryOpenDownloadDialog()
     {
@@ -365,6 +460,8 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
     {
         disposed = true;
         transfer?.Cancel();
+        SaveComputeModeCommand.Cancel();
+        SaveComputeModeCommand.NotifyCanExecuteChanged();
         RefreshTransferState();
     }
 }

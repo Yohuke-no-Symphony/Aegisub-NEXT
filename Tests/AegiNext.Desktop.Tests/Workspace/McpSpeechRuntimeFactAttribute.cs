@@ -2,7 +2,7 @@ namespace AegiNext.Desktop.Tests.Workspace;
 
 internal sealed class McpSpeechRuntimeFactAttribute : FactAttribute
 {
-    public McpSpeechRuntimeFactAttribute(bool requireAlternate = false, bool requireCustom = false)
+    public McpSpeechRuntimeFactAttribute(bool requireAlternate = false, bool requireCustom = false, bool requireGpu = false)
     {
         if (Environment.GetEnvironmentVariable("AEGINEXT_RUN_MCP_SPEECH_TESTS") != "1")
         {
@@ -15,6 +15,10 @@ internal sealed class McpSpeechRuntimeFactAttribute : FactAttribute
         else if (requireCustom && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_CUSTOM_MODEL")))
         {
             Skip = "Requires AEGINEXT_WHISPER_TEST_CUSTOM_MODEL for compatible local model import.";
+        }
+        else if (requireGpu && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_GPU_PATH")))
+        {
+            Skip = "Requires AEGINEXT_WHISPER_GPU_PATH and an actual Metal or Vulkan device.";
         }
     }
 }

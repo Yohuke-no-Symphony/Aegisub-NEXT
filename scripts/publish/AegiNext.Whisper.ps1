@@ -111,6 +111,10 @@ function Add-AegiNextWhisperRuntime
         if ($RuntimeIdentifier -eq 'win-x64')
         {
             $native += '-DCMAKE_EXE_LINKER_FLAGS=-static'
+            if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq [Runtime.InteropServices.Architecture]::Arm64)
+            {
+                $native += @('-DCMAKE_SYSTEM_NAME=Windows', '-DCMAKE_SYSTEM_PROCESSOR=AMD64')
+            }
         }
         else
         {

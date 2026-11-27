@@ -122,4 +122,6 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 3. 在客户端中让助手先列出打开的工程，再指定要处理的工程和字幕。可以请它截取这句字幕的音视频、查看带时间戳的画面、读取 ONNX 打轴边界，或把时间、字幕、轨道、样式和特效的改动写回工程。改动会显示在对应窗口，可在工作台撤销。
 4. 在**设置 → MCP → 离线语音转写**，点击区块右上角的**管理转写模型**图标。在**可安装**列表中选择模型后点击**下载**，或点击**导入**添加与 `whisper.cpp` 兼容的 GGML `.bin` 文件。勾选**显示全部模型**可查看更多版本。要启用模型，请回到**离线语音转写**并选中它。在**已安装**中点击**卸载**图标可移除模型。卸载正在使用的模型后，再次转写前需选择另一个已安装的模型。
 
+在同一处设置**计算方式**并保存。**自动（优先 GPU）**在 Apple 芯片 Mac 上尝试 Metal，在兼容的 Windows x64 驱动上尝试 Vulkan。GPU 不可用时会改用 CPU。选**仅 GPU**时，工具会报告无法使用 GPU 的原因。选**仅 CPU**可直接用 CPU 转写。计算方式对下一次转写生效。MCP 响应和 `transcript.json` 都会记录实际 `computeBackend`，自动回退时还会记录 `computeFallbackReason`。
+
 调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。

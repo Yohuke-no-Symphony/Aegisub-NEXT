@@ -4,7 +4,6 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Probing;
-using AegiNext.Media.Processes;
 
 namespace AegiNext.Desktop.Automation;
 
@@ -26,6 +25,7 @@ internal sealed partial class McpMediaTools
         }
 
         var store = new McpSpeechModelStore(session.PreferencesStore.DirectoryPath);
+        var computeMode = store.ReadComputeMode();
         var model = store.ReadActiveModel()
             ?? throw new McpOperationException("speech_model_invalid", "Select a Whisper model in AegiNext settings.");
         if (model.EnglishOnly && language is not ("auto" or "en"))
@@ -41,8 +41,6 @@ internal sealed partial class McpMediaTools
             throw new McpOperationException("speech_model_invalid", "The installed Whisper model failed verification. Reinstall it in AegiNext settings.");
         }
 
-        var executable = await McpWhisperRuntime.RequireCompatibleAsync(cancellationToken);
-
         var modelDirectory = store.DirectoryPath;
         using var scratch = new McpMediaArtifactBatch(modelDirectory);
         var wav = scratch.Stage("speech.wav");
@@ -50,20 +48,16 @@ internal sealed partial class McpMediaTools
         var ffmpeg = MediaToolchain.ResolveFfmpeg();
         await MediaToolchain.ValidateFfmpegAsync(ffmpeg, cancellationToken);
         await WriteWavAsync(ffmpeg, source, range, wav, true, cancellationToken);
-        var result = await MediaToolProcess.RunAsync(executable,
-            ["--model", model.FileName, "--file", Path.GetRelativePath(modelDirectory, wav),
-                "--language", language, "--no-gpu", "--no-prints", "--output-json", "--output-file", Path.GetRelativePath(modelDirectory, rawBase)],
-            mediaToolTimeout, 65536, 65536, cancellationToken, modelDirectory, captureStandardOutput: false);
-        var rawPath = rawBase + ".json";
-        if (result.ExitCode != 0 || !File.Exists(rawPath))
-        {
-            throw new McpOperationException("speech_recognition_failed", $"Whisper could not transcribe the clip. {result.StandardError.Trim()}");
-        }
+        var execution = await McpWhisperRuntime.CreateTranscriber().TranscribeAsync(computeMode,
+            ["--model", model.FileName, "--file", Path.GetRelativePath(modelDirectory, wav), "--language", language],
+            modelDirectory, rawBase, mediaToolTimeout, cancellationToken);
 
-        var transcript = (await Task.Run(() => ReadTranscriptAsync(rawPath, range, cancellationToken), cancellationToken)) with
+        var transcript = (await Task.Run(() => ReadTranscriptAsync(execution.TranscriptPath, range, cancellationToken), cancellationToken)) with
         {
             ModelId = model.Id,
-            ModelName = model.DisplayName
+            ModelName = model.DisplayName,
+            ComputeBackend = execution.ComputeBackend,
+            ComputeFallbackReason = execution.ComputeFallbackReason
         };
         using var artifacts = new McpMediaArtifactBatch(source.ArtifactRoot);
         const string TRANSCRIPT_FILE = "transcript.json";
@@ -78,6 +72,8 @@ internal sealed partial class McpMediaTools
         {
             transcript.ModelId,
             transcript.ModelName,
+            transcript.ComputeBackend,
+            transcript.ComputeFallbackReason,
             transcript.Language,
             transcript.StartTimeUs,
             transcript.EndTimeUs,

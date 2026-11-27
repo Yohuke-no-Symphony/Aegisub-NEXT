@@ -17,6 +17,7 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
 
     internal string DirectoryPath { get; } = Path.Combine(preferencesDirectory, "models", "whisper");
     private string SelectionPath => Path.Combine(DirectoryPath, "active-model");
+    private string ComputeModePath => Path.Combine(DirectoryPath, "compute-mode");
 
     internal McpSpeechModel? ReadActiveModel()
     {
@@ -41,6 +42,42 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
         {
             return McpSpeechModelCatalog.Default.Id;
         }
+    }
+
+    internal McpSpeechComputeMode ReadComputeMode()
+    {
+        try
+        {
+            using var stream = OpenForRead(ComputeModePath);
+            if (stream.Length is < 3 or > 4)
+            {
+                return McpSpeechComputeMode.AUTO;
+            }
+
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd() switch
+            {
+                "cpu" => McpSpeechComputeMode.CPU,
+                "gpu" => McpSpeechComputeMode.GPU,
+                _ => McpSpeechComputeMode.AUTO
+            };
+        }
+        catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return McpSpeechComputeMode.AUTO;
+        }
+    }
+
+    internal Task SaveComputeModeAsync(McpSpeechComputeMode mode, CancellationToken cancellationToken)
+    {
+        var value = mode switch
+        {
+            McpSpeechComputeMode.AUTO => "auto",
+            McpSpeechComputeMode.CPU => "cpu",
+            McpSpeechComputeMode.GPU => "gpu",
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
+        return McpSettingsFile.WritePrivateFileAsync(ComputeModePath, Encoding.UTF8.GetBytes(value), cancellationToken);
     }
 
     internal string GetPath(McpSpeechModel model) => Path.Combine(DirectoryPath, model.FileName);

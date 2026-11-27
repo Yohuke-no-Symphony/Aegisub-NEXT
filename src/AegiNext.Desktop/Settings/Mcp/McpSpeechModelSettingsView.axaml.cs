@@ -18,7 +18,11 @@ public sealed partial class McpSpeechModelSettingsView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        (DataContext as McpSpeechModelSettingsViewModel)?.RefreshModelStatus();
+        if (DataContext is McpSpeechModelSettingsViewModel model)
+        {
+            model.RefreshModelStatus();
+            model.RefreshComputeMode();
+        }
     }
 
     private void OnModelSelectionChanged(object? sender, SelectionChangedEventArgs e)

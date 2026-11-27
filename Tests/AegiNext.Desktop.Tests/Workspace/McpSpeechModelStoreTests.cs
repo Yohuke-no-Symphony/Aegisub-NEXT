@@ -11,6 +11,26 @@ namespace AegiNext.Desktop.Tests.Workspace;
 public sealed class McpSpeechModelStoreTests
 {
     [Fact]
+    public async Task InvalidComputeModeUsesAutomaticAndCanceledSaveKeepsThePreviousMode()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var store = new McpSpeechModelStore(temporary.Path);
+        Assert.Equal(McpSpeechComputeMode.AUTO, store.ReadComputeMode());
+        Directory.CreateDirectory(store.DirectoryPath);
+        await File.WriteAllTextAsync(Path.Combine(store.DirectoryPath, "compute-mode"), "unknown");
+        Assert.Equal(McpSpeechComputeMode.AUTO, store.ReadComputeMode());
+        await store.SaveComputeModeAsync(McpSpeechComputeMode.CPU, CancellationToken.None);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.SaveComputeModeAsync(McpSpeechComputeMode.GPU, cancellation.Token));
+
+        Assert.Equal(McpSpeechComputeMode.CPU, new McpSpeechModelStore(temporary.Path).ReadComputeMode());
+        Assert.Equal(McpSpeechModelCatalog.Default, store.ReadActiveModel());
+        Assert.Single(Directory.EnumerateFiles(store.DirectoryPath));
+    }
+
+    [Fact]
     public void CatalogKeepsTheLegacyFileAndContainsVerifiedMultilingualAndEnglishChoices()
     {
         var models = McpSpeechModelCatalog.Models;

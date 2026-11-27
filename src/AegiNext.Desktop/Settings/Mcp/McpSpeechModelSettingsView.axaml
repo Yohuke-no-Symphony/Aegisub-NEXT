@@ -26,6 +26,23 @@
           </ComboBox.ItemTemplate>
         </ComboBox>
       </common:PropertyRowControl>
+      <common:PropertyRowControl Header="{Loc Key=Settings.McpSpeechComputeMode}" SeparatorThickness="0">
+        <ComboBox Name="McpSpeechComputeModeCombo" ItemsSource="{Binding ComputeModes}"
+                  SelectedItem="{Binding SelectedComputeMode, Mode=TwoWay}" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{Loc Key=Settings.McpSpeechComputeMode}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="mcp:McpSpeechComputeModeChoice">
+              <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <common:PropertyRowControl.Actions>
+          <Button Name="SaveMcpSpeechComputeModeButton" Command="{Binding SaveComputeModeCommand}"
+                  Content="{Loc Key=Workbench.Save}" VerticalAlignment="Center" />
+        </common:PropertyRowControl.Actions>
+      </common:PropertyRowControl>
+      <TextBlock Text="{Binding ComputeModeError}" Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap"
+                 IsVisible="{Binding !!ComputeModeError}" />
       <ProgressBar IsVisible="{Binding IsActivating}" IsIndeterminate="True"
                    AutomationProperties.Name="{Loc Key=Settings.McpSpeechPreparing}" />
       <TextBlock Text="{Binding Error}" Foreground="{DynamicResource SettingsError}"

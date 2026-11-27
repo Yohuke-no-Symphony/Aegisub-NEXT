@@ -172,6 +172,70 @@ public sealed class McpSpeechSettingsUiTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task ComputeModeDefaultsToAutomaticAndPersistsOnlyOnSave()
+    {
+        using var environment = new UiTestEnvironment();
+        var store = new McpSpeechModelStore(environment.DirectoryPath);
+        var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
+        try
+        {
+            window.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
+            window.SelectPage(SettingsPage.MCP);
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var settings = Assert.IsType<McpSpeechModelSettingsViewModel>(window.ViewModel.Mcp.SpeechModel);
+            var combo = UiTestActions.Find<ComboBox>(window, "McpSpeechComputeModeCombo");
+            var save = UiTestActions.Find<Button>(window, "SaveMcpSpeechComputeModeButton");
+            Assert.Equal(McpSpeechComputeMode.AUTO, Assert.IsType<McpSpeechComputeModeChoice>(combo.SelectedItem).Mode);
+            Assert.False(save.IsEffectivelyEnabled);
+
+            var gpu = Assert.Single(combo.Items.Cast<McpSpeechComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.GPU);
+            combo.SelectedItem = gpu;
+            Assert.Same(gpu, settings.SelectedComputeMode);
+            Assert.Equal("GPU only", gpu.Label);
+            Assert.Equal(McpSpeechComputeMode.AUTO, store.ReadComputeMode());
+            Assert.False(Directory.Exists(store.DirectoryPath));
+
+            Localization.SetLanguage("zh-CN");
+            Assert.Same(gpu, combo.SelectedItem);
+            Assert.Equal("仅 GPU", gpu.Label);
+            Assert.Equal("保存", save.Content);
+            Assert.Equal(McpSpeechComputeMode.AUTO, store.ReadComputeMode());
+
+            UiTestActions.Click(window, save);
+            var saved = Assert.IsAssignableFrom<Task>(settings.SaveComputeModeCommand.ExecutionTask);
+            await saved.WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(McpSpeechComputeMode.GPU, store.ReadComputeMode());
+            Assert.Equal("gpu", File.ReadAllText(Path.Combine(store.DirectoryPath, "compute-mode")));
+            Assert.False(save.IsEffectivelyEnabled);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        var reopened = new SettingsWindow(new()) { Width = 860, Height = 580 };
+        try
+        {
+            reopened.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
+            reopened.SelectPage(SettingsPage.MCP);
+            reopened.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            var combo = UiTestActions.Find<ComboBox>(reopened, "McpSpeechComputeModeCombo");
+            var selected = Assert.IsType<McpSpeechComputeModeChoice>(combo.SelectedItem);
+            Assert.Equal(McpSpeechComputeMode.GPU, selected.Mode);
+            Assert.False(UiTestActions.Find<Button>(reopened, "SaveMcpSpeechComputeModeButton").IsEffectivelyEnabled);
+        }
+        finally
+        {
+            reopened.Close();
+        }
+    }
+
     private static void AssertListTracksWindowHeight(Window dialog, ScrollViewer scroll)
     {
         var close = UiTestActions.Find<Button>(dialog, "McpSpeechCancelDownload");

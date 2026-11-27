@@ -195,6 +195,39 @@ public sealed class McpMediaToolTests
         });
     }
 
+    [McpSpeechRuntimeFact(requireGpu: true)]
+    public async Task SelectedComputeBackendIsFrozenPerJobAndPublishedWithTheTranscript()
+    {
+        var media = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MEDIA")!;
+        var existingModel = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MODEL")!;
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
+        var store = new McpSpeechModelStore(context.DirectoryPath);
+        await store.ImportAsync(existingModel, null, CancellationToken.None);
+        await store.SaveComputeModeAsync(McpSpeechComputeMode.CPU, CancellationToken.None);
+        var tools = new McpMediaTools();
+        var arguments = McpJson.Schema("""{"startTimeUs":1000000,"endTimeUs":10000000,"language":"en"}""");
+
+        var first = tools.ExecuteAsync(context.Session, "transcribe_clip", arguments, CancellationToken.None);
+        await store.SaveComputeModeAsync(McpSpeechComputeMode.GPU, CancellationToken.None);
+        var cpu = await first;
+        var gpu = await tools.ExecuteAsync(context.Session, "transcribe_clip", arguments, CancellationToken.None);
+
+        Assert.Equal("cpu", cpu.Data.GetProperty("computeBackend").GetString());
+        var backend = OperatingSystem.IsMacOS() ? "metal" : "vulkan";
+        Assert.Equal(backend, gpu.Data.GetProperty("computeBackend").GetString());
+        var path = gpu.Data.GetProperty("transcriptPath").GetString()!;
+        using var transcript = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+        Assert.Equal(backend, transcript.RootElement.GetProperty("computeBackend").GetString());
+        var segments = transcript.RootElement.GetProperty("segments").EnumerateArray().ToArray();
+        Assert.NotEmpty(segments);
+        Assert.Contains("country", string.Join(' ', segments.Select(segment => segment.GetProperty("text").GetString())), StringComparison.OrdinalIgnoreCase);
+        Assert.All(segments, segment =>
+        {
+            Assert.InRange(segment.GetProperty("startTimeUs").GetInt64(), 1_000_000, 9_999_999);
+            Assert.InRange(segment.GetProperty("endTimeUs").GetInt64(), 1_000_001, 10_000_000);
+        });
+    }
+
     [McpSpeechRuntimeFact(requireCustom: true)]
     public async Task CustomGgmlUsesTheBundledRuntimeAndAnIncompatibleImportKeepsItActive()
     {

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Processes;
@@ -7,6 +8,8 @@ namespace AegiNext.Desktop.Automation;
 
 internal static class McpWhisperRuntime
 {
+    internal const string METAL = "metal";
+    internal const string VULKAN = "vulkan";
     private const string VERSION = "1.9.6";
     private const uint MODEL_MAGIC = 0x67676d6c;
     private const int MODEL_HEADER_BYTES = sizeof(int) * 12;
@@ -14,20 +17,50 @@ internal static class McpWhisperRuntime
     private const int SILENCE_BYTES = SAMPLE_RATE * sizeof(short);
     private const int PROBE_JSON_MAXIMUM_BYTES = 64 * 1024;
 
-    internal static string? FindExecutable()
+    internal static string? FindExecutable() => FindExecutable(OperatingSystem.IsWindows() ? "whisper-cli.exe" : "whisper-cli",
+        "AEGINEXT_WHISPER_PATH");
+
+    internal static McpWhisperTranscriber CreateTranscriber() => new(FindExecutable(), FindAccelerator(), RunAsync);
+
+    private static (string Path, string Backend)? FindAccelerator()
+    {
+        if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+        {
+            var metal = FindExecutable("whisper-cli-metal", "AEGINEXT_WHISPER_GPU_PATH");
+            return metal is null ? null : (metal, METAL);
+        }
+        if (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64)
+        {
+            var vulkan = FindExecutable("whisper-cli-vulkan.exe", "AEGINEXT_WHISPER_GPU_PATH");
+            return vulkan is null ? null : (vulkan, VULKAN);
+        }
+        return null;
+    }
+
+    private static string? FindExecutable(string name, string configurationVariable)
     {
         var directory = AppContext.BaseDirectory;
-        var name = OperatingSystem.IsWindows() ? "whisper-cli.exe" : "whisper-cli";
         var bundled = Path.Combine(directory, "tools", name);
         if (File.Exists(bundled))
         {
             return bundled;
         }
 
-        var configured = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_PATH");
+        var configured = Environment.GetEnvironmentVariable(configurationVariable);
         return !File.Exists(Path.Combine(directory, "media-runtime.json")) && configured is not null &&
             Path.IsPathFullyQualified(configured) && File.Exists(configured) ? configured : null;
     }
+
+    private static Task<MediaToolProcessOutput> RunAsync(string executable, IReadOnlyList<string> arguments, TimeSpan timeout,
+        string directory, CancellationToken cancellationToken)
+    {
+        var queryingVersion = arguments.Count == 1 && arguments[0] == "--version";
+        return MediaToolProcess.RunAsync(executable, arguments, timeout, queryingVersion ? 4096 : 65536, queryingVersion ? 4096 : 65536,
+            cancellationToken, directory, captureStandardOutput: queryingVersion);
+    }
+
+    internal static bool IsCompatible(MediaToolProcessOutput output) =>
+        output.ExitCode == 0 && output.StandardOutput.Trim() == "whisper.cpp version: " + VERSION;
 
     internal static async Task<string> RequireCompatibleAsync(CancellationToken cancellationToken)
     {
@@ -35,7 +68,7 @@ internal static class McpWhisperRuntime
             "The AegiNext Whisper executable is unavailable in this build.");
         var version = await MediaToolProcess.RunAsync(executable, ["--version"], TimeSpan.FromSeconds(10), 4096, 4096,
             cancellationToken).ConfigureAwait(false);
-        if (version.ExitCode != 0 || version.StandardOutput.Trim() != "whisper.cpp version: " + VERSION)
+        if (!IsCompatible(version))
         {
             throw new McpOperationException("speech_runtime_unavailable", "The AegiNext Whisper executable is incompatible.");
         }

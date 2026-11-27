@@ -20,7 +20,7 @@ internal sealed partial class McpMediaTools
             McpJson.Schema("""
                 {"type":"object","properties":{"timeUs":{"type":"integer","minimum":0},"timesUs":{"type":"array","items":{"type":"integer","minimum":0},"minItems":1,"maxItems":6},"subtitleId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"sampleCount":{"type":"integer","minimum":1,"maximum":6,"default":3},"includeSubtitles":{"type":"boolean","default":false}}}
                 """), true, LongRunning: true),
-        new("transcribe_clip", "Recognize speech locally with the installed Whisper model. Select a subtitle or project-time range. Returns timestamped text without editing subtitles.",
+        new("transcribe_clip", "Recognize speech locally with the installed Whisper model. Select a subtitle or project-time range. Returns timestamped text and the actual compute backend.",
             McpJson.Schema("""
                 {"type":"object","properties":{"subtitleId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"language":{"type":"string","description":"Whisper language code such as zh, ja, or en, or auto to detect","default":"auto"}}}
                 """), true, LongRunning: true),
