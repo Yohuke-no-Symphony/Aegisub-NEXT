@@ -89,8 +89,19 @@ Describe 'Decoder build targets retain independent platform and output boundarie
         }
         else
         {
-            $plan.Count | Should -Be 3
             $configure.Arguments | Should -Contain '-DCMAKE_OSX_DEPLOYMENT_TARGET=14.0'
+            if ($Configuration -eq 'Debug')
+            {
+                $plan.Count | Should -Be 4
+                $plan[2].Label | Should -Be 'Stage macOS Debug media tools'
+                $plan[2].Arguments | Should -Contain "-DAEGINEXT_FFMPEG_ROOT=$($prefixes.ffmpeg)"
+                $plan[2].Arguments | Should -Contain "-DAEGINEXT_NATIVE_OUTPUT_DIR=$(Join-Path $repository "artifacts/native/$Rid/$Configuration")"
+                $plan[2].Arguments | Should -Contain (Join-Path $repository 'scripts/build/link-debug-media-tools.cmake')
+            }
+            else
+            {
+                $plan.Count | Should -Be 3
+            }
         }
         Test-Path -LiteralPath $repository | Should -BeFalse
         Should -Invoke Invoke-AegiNextCommand -ModuleName AegiNext.Build -Times 0 -Exactly

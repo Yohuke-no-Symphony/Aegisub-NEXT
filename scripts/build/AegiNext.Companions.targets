@@ -4,6 +4,7 @@
     <AegiNextWorkerProject Condition="'$(AegiNextWorkerProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.ExportWorker/AegiNext.ExportWorker.csproj'))</AegiNextWorkerProject>
     <AegiNextCliProject Condition="'$(AegiNextCliProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.Cli/AegiNext.Cli.csproj'))</AegiNextCliProject>
     <AegiNextMcpProject Condition="'$(AegiNextMcpProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.Mcp/AegiNext.Mcp.csproj'))</AegiNextMcpProject>
+    <_AegiNextNativeArtifactRoot>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../artifacts/native'))</_AegiNextNativeArtifactRoot>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(AegiNextWorkerProject)" ReferenceOutputAssembly="false" Private="false" />
@@ -83,6 +84,21 @@
       ]]></Code>
     </Task>
   </UsingTask>
+  <Target Name="LinkAegiNextDebugMediaTools" AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::IsOSPlatform('OSX')) And '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_AegiNextDebugMediaRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_AegiNextDebugMediaRid>
+      <_AegiNextDebugMediaRid Condition="'$(_AegiNextDebugMediaRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_AegiNextDebugMediaRid>
+      <_AegiNextDebugMediaToolsDirectory>$(_AegiNextNativeArtifactRoot)/$(_AegiNextDebugMediaRid)/$(Configuration)/tools</_AegiNextDebugMediaToolsDirectory>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(_AegiNextDebugMediaToolsDirectory)/ffmpeg') And Exists('$(_AegiNextDebugMediaToolsDirectory)/ffprobe')">
+      <_AegiNextDebugMediaTool Include="$(_AegiNextDebugMediaToolsDirectory)/ffmpeg;$(_AegiNextDebugMediaToolsDirectory)/ffprobe" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AegiNextDebugMediaTool)" DestinationFolder="$(OutDir)tools"
+          UseSymboliclinksIfPossible="true" ErrorIfLinkFails="true">
+      <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
   <Target Name="CopyAegiNextCompanions" AfterTargets="Build">
     <PropertyGroup>
       <_AegiNextBuildDestination>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(OutDir)'))</_AegiNextBuildDestination>

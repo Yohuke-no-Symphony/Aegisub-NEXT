@@ -394,6 +394,14 @@ function Get-AegiNextDecoderBuildPlan
         Label = "Build $component"; FilePath = $NativePrefixes['cmake']; WorkingDirectory = $RepositoryRoot; Environment = @{}
         Arguments = [string[]]@('--build', $directory, '--config', $Configuration, '--parallel', "$Jobs")
     })
+    if ($HostInfo.Platform -eq 'MacOS' -and $Configuration -eq 'Debug' -and $Target -eq 'Decoder')
+    {
+        $plan.Add([pscustomobject]@{
+            Label = 'Stage macOS Debug media tools'; FilePath = $NativePrefixes['cmake']; WorkingDirectory = $RepositoryRoot; Environment = @{}
+            Arguments = [string[]]@("-DAEGINEXT_FFMPEG_ROOT=$($NativePrefixes['ffmpeg'])", "-DAEGINEXT_NATIVE_OUTPUT_DIR=$output",
+                '-P', (Join-Path $RepositoryRoot 'scripts/build/link-debug-media-tools.cmake'))
+        })
+    }
     if ($RunTests)
     {
         $plan.Add([pscustomobject]@{

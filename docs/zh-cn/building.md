@@ -58,7 +58,7 @@ pwsh -NoProfile -File ./build-debug-native.ps1
 pwsh -NoProfile -File ./build-debug-native.ps1 -RuntimeIdentifier win-x64
 ```
 
-随后以 Debug 运行 `AegiNext.Desktop`。普通 dotnet/Rider 构建只复制已有产物，不编译缺失的原生库；Debug/Release 相互隔离，重建后停止旧进程。压制错误 ANX1001/ANX1002 表示原生契约元数据缺失/过期，重建对应 Workbench。
+随后以 Debug 运行 `AegiNext.Desktop`。普通 dotnet/Rider 构建只准备已有的原生产物。macOS 的原生 Debug 构建暂存所选 SDK 的 `ffmpeg` 和 `ffprobe`，随后桌面应用和 CLI 的托管 Debug 构建会在各自的 `tools/` 输出目录创建工具链接。链接保留了 SDK 的动态库布局，调试时可直接使用同一套工具。Debug 和 Release 各自使用对应的原生产物，重建后请停止旧进程。压制错误 ANX1001/ANX1002 表示原生契约元数据缺失或过期，请重建对应 Workbench。
 
 ## 构建选项
 

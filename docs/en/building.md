@@ -58,7 +58,7 @@ pwsh -NoProfile -File ./build-debug-native.ps1
 pwsh -NoProfile -File ./build-debug-native.ps1 -RuntimeIdentifier win-x64
 ```
 
-Then run `AegiNext.Desktop` in Debug. Ordinary dotnet/Rider builds copy existing native output and do not compile missing libraries. Debug and Release are isolated; stop the old process after rebuilding. Export errors ANX1001/ANX1002 indicate absent/stale native contract metadata: rebuild the matching Workbench.
+Then run `AegiNext.Desktop` in Debug. Ordinary dotnet/Rider builds use existing native output. On macOS, the native Debug build stages `ffmpeg` and `ffprobe` from the selected SDK. The desktop and CLI Debug builds link them into their `tools/` output directories, preserving the SDK's dynamic library layout. Stop the old process after rebuilding. Debug and Release each use their own native output. For export errors ANX1001/ANX1002, rebuild the matching Workbench to refresh the native contract metadata.
 
 ## Build options
 
