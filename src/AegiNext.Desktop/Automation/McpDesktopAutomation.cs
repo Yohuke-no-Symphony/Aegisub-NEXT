@@ -128,7 +128,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
     internal Task<McpServiceStatus> GetStatusAsync(CancellationToken token) =>
         GetConnection().CallAsync<McpServiceStatus>("get_status", cancellationToken: token);
 
-    internal Task<McpServiceStatus> SaveSettingsAsync(McpPreferences preferences, CancellationToken token) =>
+    internal Task<McpServiceStatus> SaveSettingsAsync(McpPreferencesChange preferences, CancellationToken token) =>
         GetConnection().CallAsync<McpServiceStatus>("save_settings", preferences, token);
 
     internal Task<McpServiceStatus> RegisterClientAsync(McpClientCredential credential, CancellationToken token) =>

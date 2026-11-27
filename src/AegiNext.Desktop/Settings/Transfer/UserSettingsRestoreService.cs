@@ -136,7 +136,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
             var pendingBytes = UserSettingsTransferFiles.Read(pendingPath, UserSettingsBundleStore.MAXIMUM_FILE_BYTES);
             var payload = UserSettingsBundleStore.DeserializeForRestore(pendingBytes);
             payload.Settings.Preferences.Validate();
-            if (payload.Settings.SourceVersion < UserSettingsBundleStore.CURRENT_VERSION && Attributes(effectLibraryManifestPath) is not null)
+            if (payload.Settings.SourceVersion < 3 && Attributes(effectLibraryManifestPath) is not null)
             {
                 throw new InvalidOperationException(Localization.Get("Settings.TransferLegacyPendingConflict"));
             }
@@ -215,7 +215,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
         }
         var journal = SettingsTransferJson.Deserialize<UserSettingsRestoreJournal>(
             UserSettingsTransferFiles.Read(journalPath, MAXIMUM_METADATA_BYTES), MAXIMUM_METADATA_BYTES);
-        if (journal.Version is not (1 or 2 or UserSettingsBundleStore.CURRENT_VERSION) || journal.BackupId == Guid.Empty || !ValidHash(journal.PendingSha256) ||
+        if (journal.Version is not (1 or 2 or 3 or UserSettingsBundleStore.CURRENT_VERSION) || journal.BackupId == Guid.Empty || !ValidHash(journal.PendingSha256) ||
             journal.Phase is not ("applying" or "committed"))
         {
             throw new InvalidDataException("用户设置恢复日志无效。");

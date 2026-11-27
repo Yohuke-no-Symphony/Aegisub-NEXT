@@ -16,5 +16,6 @@ public enum SettingsPage
     AUDIO_ANALYSIS,
     SUBTITLE_COLOR_TAGS,
     UPDATES,
-    KOUMORI
+    KOUMORI,
+    MCP
 }

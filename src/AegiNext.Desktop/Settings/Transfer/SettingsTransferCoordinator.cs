@@ -74,12 +74,16 @@ internal sealed class SettingsTransferCoordinator : IDisposable
             }
 
             var layouts = captureLayout?.Invoke();
+            var mcpProfile = new AegiNext.Mcp.Protocol.McpProfile(applicationContext.PreferencesStore.DirectoryPath);
+            var mcp = File.Exists(mcpProfile.SettingsPath)
+                ? await AegiNext.Mcp.Protocol.McpSettingsFile.ReadAsync(mcpProfile, token) : null;
             var snapshot = new UserSettingsBundle
             {
                 Preferences = applicationContext.Preferences,
                 ExportPresets = applicationContext.ExportPresetLibrary.Snapshot,
                 ColorTags = applicationContext.ColorTagLibrary.Snapshot,
-                Layouts = layouts ?? applicationContext.InitialLayout
+                Layouts = layouts ?? applicationContext.InitialLayout,
+                Mcp = mcp
             };
             if (layouts is null)
             {

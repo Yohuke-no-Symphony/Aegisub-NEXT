@@ -18,6 +18,7 @@ internal sealed class McpBroker(McpProfile profile)
     private WebApplication? endpoint;
     private string? startupError;
     private string? listenerError;
+    private DateTime settingsWriteTime;
     private long lastDesktopActivity = Stopwatch.GetTimestamp();
     private int previouslyRegistered;
 
@@ -61,6 +62,7 @@ internal sealed class McpBroker(McpProfile profile)
         {
             startupError = error.Message;
         }
+        settingsWriteTime = File.GetLastWriteTimeUtc(profile.SettingsPath);
         try
         {
             await clients.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -84,6 +86,7 @@ internal sealed class McpBroker(McpProfile profile)
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
         {
+            await ReloadSettingsAsync(cancellationToken).ConfigureAwait(false);
             if (!peers.IsEmpty)
             {
                 Volatile.Write(ref lastDesktopActivity, Stopwatch.GetTimestamp());
@@ -240,7 +243,8 @@ internal sealed class McpBroker(McpProfile profile)
             case "get_status":
                 return Status();
             case "save_settings":
-                return await ApplyPreferencesAsync(Read<McpPreferences>(data), cancellationToken).ConfigureAwait(false);
+                var change = Read<McpPreferencesChange>(data);
+                return await SavePreferencesAsync(change, cancellationToken).ConfigureAwait(false);
             case "register_client":
                 await clients.RegisterAsync(Read<McpClientCredential>(data), cancellationToken).ConfigureAwait(false);
                 return Status();
@@ -292,54 +296,94 @@ internal sealed class McpBroker(McpProfile profile)
 
     private McpServiceStatus Status() => new(Volatile.Read(ref preferences), endpoint is not null, listenerError ?? startupError, clients.GetClients());
 
-    private async Task<McpServiceStatus> ApplyPreferencesAsync(McpPreferences next, CancellationToken cancellationToken)
+    private async Task<McpServiceStatus> SavePreferencesAsync(McpPreferencesChange change, CancellationToken cancellationToken)
     {
-        next.Validate();
         await settingsGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            WebApplication? candidate = null;
-            if (next.Port != preferences.Port || endpoint is null)
+            if (change.Expected != preferences)
             {
-                try
-                {
-                    candidate = await McpHttpEndpoint.StartAsync(this, clients, next.Port, cancellationToken).ConfigureAwait(false);
-                }
-                catch (IOException error)
-                {
-                    throw new McpOperationException("port_unavailable", error.Message);
-                }
+                throw new McpOperationException("settings_conflict", "MCP settings changed in another window. Review the current settings and retry.");
             }
-            try
-            {
-                await McpSettingsFile.WriteAsync(profile, next, cancellationToken).ConfigureAwait(false);
-            }
-            catch
-            {
-                if (candidate is not null)
-                {
-                    await CloseEndpointAsync(candidate).ConfigureAwait(false);
-                }
-                throw;
-            }
-            Volatile.Write(ref preferences, next);
-            if (candidate is not null)
-            {
-                var previous = endpoint;
-                endpoint = candidate;
-                listenerError = null;
-                if (previous is not null)
-                {
-                    await CloseEndpointAsync(previous).ConfigureAwait(false);
-                }
-            }
-            startupError = null;
-            return Status();
+            return await ApplyPreferencesAsync(change.Value, persist: true, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             settingsGate.Release();
         }
+    }
+
+    private async Task ReloadSettingsAsync(CancellationToken cancellationToken)
+    {
+        await settingsGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var stamp = File.GetLastWriteTimeUtc(profile.SettingsPath);
+            if (stamp == settingsWriteTime)
+            {
+                return;
+            }
+            settingsWriteTime = stamp;
+            try
+            {
+                var next = await McpSettingsFile.ReadAsync(profile, cancellationToken).ConfigureAwait(false);
+                await ApplyPreferencesAsync(next, persist: false, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or McpOperationException)
+            {
+                listenerError = error.Message;
+            }
+        }
+        finally
+        {
+            settingsGate.Release();
+        }
+    }
+
+    private async Task<McpServiceStatus> ApplyPreferencesAsync(McpPreferences next, bool persist, CancellationToken cancellationToken)
+    {
+        next.Validate();
+        WebApplication? candidate = null;
+        if (next.Port != preferences.Port || endpoint is null)
+        {
+            try
+            {
+                candidate = await McpHttpEndpoint.StartAsync(this, clients, next.Port, cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException error)
+            {
+                throw new McpOperationException("port_unavailable", error.Message);
+            }
+        }
+        try
+        {
+            if (persist)
+            {
+                await McpSettingsFile.WriteAsync(profile, next, cancellationToken).ConfigureAwait(false);
+                settingsWriteTime = File.GetLastWriteTimeUtc(profile.SettingsPath);
+            }
+        }
+        catch
+        {
+            if (candidate is not null)
+            {
+                await CloseEndpointAsync(candidate).ConfigureAwait(false);
+            }
+            throw;
+        }
+        Volatile.Write(ref preferences, next);
+        if (candidate is not null)
+        {
+            var previous = endpoint;
+            endpoint = candidate;
+            if (previous is not null)
+            {
+                await CloseEndpointAsync(previous).ConfigureAwait(false);
+            }
+        }
+        startupError = null;
+        listenerError = null;
+        return Status();
     }
 
     private static async Task CloseEndpointAsync(WebApplication application)

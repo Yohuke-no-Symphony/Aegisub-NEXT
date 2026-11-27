@@ -1,0 +1,55 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mcp="using:AegiNext.Desktop.Settings.Mcp" xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:inputs="using:AegiNext.Desktop.Controls"
+             x:Class="AegiNext.Desktop.Settings.Mcp.McpSettingsView" x:DataType="mcp:McpSettingsViewModel"
+             Classes="business-surface">
+  <ScrollViewer>
+    <StackPanel Spacing="16">
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <SelectableTextBlock Text="{Binding Endpoint}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding ServiceState}" Classes="field" VerticalAlignment="Center" />
+          </Grid>
+          <TextBlock Text="{Binding ServiceError}" TextWrapping="Wrap" Foreground="{DynamicResource SettingsError}"
+                     IsVisible="{Binding !!ServiceError}" />
+          <Grid ColumnDefinitions="*,160">
+            <TextBlock Text="{Loc Key=Settings.McpPort}" VerticalAlignment="Center" />
+            <inputs:NumericDraftInput Grid.Column="1" RawText="{Binding PortText, Mode=TwoWay}"
+                                      Minimum="1" Maximum="65535" Increment="1" FormatString="0"
+                                      AutomationProperties.Name="{Loc Key=Settings.McpPort}" />
+          </Grid>
+          <TextBlock Text="{Loc Key=Settings.McpTimingRequirements}" />
+          <TextBox Text="{Binding TimingRequirements, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                   MinHeight="96" MaxHeight="180" AutomationProperties.Name="{Loc Key=Settings.McpTimingRequirements}" />
+          <Button Content="{Loc Key=Workbench.Save}" Command="{Binding SaveCommand}" HorizontalAlignment="Right" />
+          <TextBlock Text="{Binding Feedback}" IsVisible="{Binding !!Feedback}" Classes="field" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Loc Key=Settings.McpClients}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="{Loc Key=Settings.McpDetect}" Command="{Binding RefreshCommand}" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Clients}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="mcp:McpHarnessRow">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,4">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Status}" Classes="field" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Content="{Binding RegisterText}" Command="{Binding Register}"
+                          CommandParameter="{Binding}" VerticalAlignment="Center" />
+                  <Button Grid.Column="2" Content="{Loc Key=Settings.McpRevoke}" Command="{Binding Revoke}"
+                          CommandParameter="{Binding}" IsVisible="{Binding CanRevoke}" VerticalAlignment="Center" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -178,6 +178,7 @@ public sealed partial class SettingsWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        ViewModel.Mcp.Dispose();
         Localization.LanguageChanged -= OnLanguageChanged;
         ViewModel.Appearance.Changed -= OnAppearanceChanged;
         ViewModel.Colors.Changed -= OnColorsChanged;

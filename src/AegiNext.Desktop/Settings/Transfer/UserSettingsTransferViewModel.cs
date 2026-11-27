@@ -46,7 +46,7 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
     public bool CanRequestExit => canRequestExit;
     public string FileName => fileName;
     public string PreviewSummary => Localization.Format("Settings.TransferPreviewSummary", exportPresetCount, layoutCount);
-    public bool HasIgnoredLegacyMaterials => HasPreview && sourceVersion < UserSettingsBundleStore.CURRENT_VERSION;
+    public bool HasIgnoredLegacyMaterials => HasPreview && sourceVersion < 3;
     /// <summary>显示待导入标签数量，旧版包显示保留本地库的说明。</summary>
     public string ColorTagSummary => colorTagCount is { } count
         ? Localization.Format("Settings.TransferColorTagSummary", count)

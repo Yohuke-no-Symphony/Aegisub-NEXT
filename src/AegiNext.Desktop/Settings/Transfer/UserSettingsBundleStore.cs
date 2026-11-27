@@ -6,12 +6,13 @@ using AegiNext.Application.ColorTags;
 using AegiNext.Application.Presets;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Export.Presets;
+using AegiNext.Mcp.Protocol;
 
 namespace AegiNext.Desktop.Settings.Transfer;
 
 internal static class UserSettingsBundleStore
 {
-    internal const int CURRENT_VERSION = 3;
+    internal const int CURRENT_VERSION = 4;
     internal const int MAXIMUM_FILE_BYTES = 128 * 1024 * 1024;
     private const string MANIFEST_NAME = "manifest.json";
     private const int MAXIMUM_MANIFEST_BYTES = 1024;
@@ -26,13 +27,15 @@ internal static class UserSettingsBundleStore
     ];
     private static ImmutableArray<UserSettingsBundleFile> VersionTwoFiles { get; } =
         [.. VersionOneFiles, new("subtitle-color-tags.json", SubtitleColorTagStore.MAXIMUM_FILE_BYTES)];
-    internal static ImmutableArray<UserSettingsBundleFile> Files { get; } =
+    private static ImmutableArray<UserSettingsBundleFile> VersionThreeFiles { get; } =
     [
         new("preferences.json", WorkbenchPreferencesStore.MAXIMUM_FILE_BYTES),
         new("export-presets.aegiexports", VideoExportPresetStore.MAXIMUM_FILE_BYTES),
         new("layouts.json", WorkspaceLayoutStore.MAXIMUM_FILE_BYTES),
         new("subtitle-color-tags.json", SubtitleColorTagStore.MAXIMUM_FILE_BYTES)
     ];
+    internal static ImmutableArray<UserSettingsBundleFile> Files { get; } =
+        [.. VersionThreeFiles, new("mcp-settings.json", McpPreferences.MAXIMUM_FILE_BYTES)];
 
     internal static ImmutableArray<UserSettingsBundleFile> GetFiles(int version)
     {
@@ -40,6 +43,7 @@ internal static class UserSettingsBundleStore
         {
             1 => VersionOneFiles,
             2 => VersionTwoFiles,
+            3 => VersionThreeFiles,
             CURRENT_VERSION => Files,
             _ => throw new InvalidDataException("用户设置包版本不受支持。")
         };
@@ -52,7 +56,8 @@ internal static class UserSettingsBundleStore
         using var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, true))
         {
-            WriteEntry(archive, MANIFEST_NAME, "{\"version\":3}"u8, cancellationToken);
+            var version = bundle.Mcp is null ? 3 : CURRENT_VERSION;
+            WriteEntry(archive, MANIFEST_NAME, JsonSerializer.SerializeToUtf8Bytes(new { version }), cancellationToken);
             foreach (var file in Files.Where(file => files.ContainsKey(file.Name)))
             {
                 WriteEntry(archive, file.Name, files[file.Name], cancellationToken);
@@ -77,7 +82,7 @@ internal static class UserSettingsBundleStore
         var content = ReadArchive(bytes, out var version, cancellationToken);
         var settings = DeserializeSettings(content, version, cancellationToken);
         var restored = SerializeFiles(settings, cancellationToken);
-        if (version < CURRENT_VERSION)
+        if (version < 3)
         {
             cancellationToken.ThrowIfCancellationRequested();
             restored.Add("subtitle-styles.aegistyles",
@@ -102,13 +107,26 @@ internal static class UserSettingsBundleStore
         cancellationToken.ThrowIfCancellationRequested();
         var layouts = WorkspaceLayoutStore.Deserialize(content["layouts.json"]);
         cancellationToken.ThrowIfCancellationRequested();
+        McpPreferences? mcp = null;
+        if (content.TryGetValue("mcp-settings.json", out var mcpBytes))
+        {
+            try
+            {
+                mcp = McpSettingsFile.Deserialize(mcpBytes);
+            }
+            catch (Exception error) when (error is McpOperationException or JsonException)
+            {
+                throw new InvalidDataException("MCP 设置无效。", error);
+            }
+        }
         return new()
         {
             SourceVersion = version,
             Preferences = preferences,
             ExportPresets = exports,
             ColorTags = tags,
-            Layouts = layouts
+            Layouts = layouts,
+            Mcp = mcp
         };
     }
 
@@ -124,7 +142,7 @@ internal static class UserSettingsBundleStore
         {
             using var buffer = new MemoryStream(bytes.ToArray(), false);
             using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
-            if (archive.Entries.Count < Files.Length || archive.Entries.Count > VersionTwoFiles.Length + 1)
+            if (archive.Entries.Count < VersionThreeFiles.Length || archive.Entries.Count > VersionTwoFiles.Length + 1)
             {
                 throw new InvalidDataException("用户设置包必须包含清单和该版本的完整设置文件。");
             }
@@ -134,7 +152,7 @@ internal static class UserSettingsBundleStore
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var maximum = entry.FullName == MANIFEST_NAME ? MAXIMUM_MANIFEST_BYTES :
-                    VersionTwoFiles.FirstOrDefault(file => file.Name == entry.FullName)?.MaximumBytes;
+                    VersionTwoFiles.Concat(Files).FirstOrDefault(file => file.Name == entry.FullName)?.MaximumBytes;
                 if (maximum is null || !entries.TryAdd(entry.FullName, entry) || entry.Length > maximum.Value)
                 {
                     throw new InvalidDataException("用户设置包包含未知、重复、带路径或超出预算的文件。");
@@ -147,7 +165,7 @@ internal static class UserSettingsBundleStore
             }
             version = ReadManifestVersion(ReadEntry(entries[MANIFEST_NAME], MAXIMUM_MANIFEST_BYTES, cancellationToken));
             var expectedFiles = GetFiles(version);
-            if (version == CURRENT_VERSION && !entries.ContainsKey("subtitle-color-tags.json"))
+            if (version >= 3 && !entries.ContainsKey("subtitle-color-tags.json"))
             {
                 expectedFiles = expectedFiles.Where(file => file.Name != "subtitle-color-tags.json").ToImmutableArray();
             }
@@ -197,6 +215,11 @@ internal static class UserSettingsBundleStore
             files.Add("subtitle-color-tags.json", SubtitleColorTagStore.Serialize(tags));
             cancellationToken.ThrowIfCancellationRequested();
         }
+        if (bundle.Mcp is { } mcp)
+        {
+            files.Add("mcp-settings.json", McpSettingsFile.Serialize(mcp));
+            cancellationToken.ThrowIfCancellationRequested();
+        }
         return files;
     }
 
@@ -238,7 +261,7 @@ internal static class UserSettingsBundleStore
         var properties = root.EnumerateObject().ToArray();
         if (properties.Length != 1 || properties[0].Name != "version" ||
             properties[0].Value.ValueKind != JsonValueKind.Number ||
-            !properties[0].Value.TryGetInt32(out var version) || version is not (1 or 2 or CURRENT_VERSION))
+            !properties[0].Value.TryGetInt32(out var version) || version is not (1 or 2 or 3 or CURRENT_VERSION))
         {
             throw new InvalidDataException("用户设置包版本不受支持或清单包含未知、重复字段。");
         }

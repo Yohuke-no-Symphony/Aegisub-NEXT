@@ -57,6 +57,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         }
 
         var window = new SettingsWindow(applicationContext.Preferences);
+        window.ViewModel.Mcp.Attach(applicationContext.McpAutomation, applicationContext.PreferencesStore.DirectoryPath);
         Window = window;
         this.session = session;
         presentedPreferences = applicationContext.Preferences;
