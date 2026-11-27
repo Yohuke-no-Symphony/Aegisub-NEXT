@@ -1,6 +1,7 @@
 <Project>
+  <!-- An incremental IDE build can skip the companion's Build target even when its copy-to-output inputs changed. -->
   <Target Name="GetAegiNextCompanionBuildFiles"
-          DependsOnTargets="ResolveReferences;GetCopyToOutputDirectoryItems;BuiltProjectOutputGroup;DebugSymbolsProjectOutputGroup;SatelliteDllsProjectOutputGroup"
+          DependsOnTargets="ResolveReferences;_CopySourceItemsToOutputDirectory;BuiltProjectOutputGroup;DebugSymbolsProjectOutputGroup;SatelliteDllsProjectOutputGroup"
           Returns="@(_AegiNextCompanionClosure)">
     <ItemGroup>
       <_AegiNextCompanionClosure Include="@(BuiltProjectOutputGroupOutput->'%(FinalOutputPath)');@(DebugSymbolsProjectOutputGroupOutput->'%(FinalOutputPath)');@(SatelliteDllsProjectOutputGroupOutput->'%(FinalOutputPath)')" />
