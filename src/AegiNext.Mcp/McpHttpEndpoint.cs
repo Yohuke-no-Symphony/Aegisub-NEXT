@@ -25,7 +25,7 @@ internal static class McpHttpEndpoint
         {
             options.ServerInfo = new() { Name = "AegiNext", Version = typeof(McpHttpEndpoint).Assembly.GetName().Version!.ToString() };
             options.ServerInstructions = "Use list_projects to select an AegiNext project. Send its projectId with project tools and its latest revision with edits. " +
-                "Project times are integer microseconds. Read get_timing_requirements before working on subtitle timing.";
+                "Follow each tool's time schema. Media excerpts and timing analysis use integer microseconds. Read get_timing_requirements before working on subtitle timing.";
         }).WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.StatefulForInitializeClients)
             .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult { Tools = broker.GetToolCatalog() }))
             .WithCallToolHandler(async (request, token) =>

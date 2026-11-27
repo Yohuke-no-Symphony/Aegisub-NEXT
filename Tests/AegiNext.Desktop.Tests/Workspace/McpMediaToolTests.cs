@@ -1,0 +1,213 @@
+using System.Text.Json;
+using AegiNext.Application;
+using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
+using AegiNext.Desktop.Automation;
+using AegiNext.Desktop.Controllers;
+using AegiNext.Desktop.Tests.Rendering;
+using AegiNext.Mcp.Protocol;
+using AegiNext.Media.Preview;
+using AegiNext.Media.Processes;
+using AegiNext.Media.Probing;
+
+namespace AegiNext.Desktop.Tests.Workspace;
+
+[Collection("Workspace session")]
+public sealed class McpMediaToolTests
+{
+    [Fact]
+    public async Task ReadsClipRelativeWhisperOffsetsOnProjectTimeline()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "raw.json");
+        await File.WriteAllTextAsync(path, """
+            {"result":{"language":"ja"},"transcription":[
+               {"offsets":{"from":-20,"to":550},"text":" 桜です。 "},
+               {"offsets":{"from":555,"to":2500},"text":"続き"},
+               {"offsets":{"from":1400,"to":1900},"text":"outside"}
+            ]}
+            """);
+
+        var transcript = await McpMediaTools.ReadTranscriptAsync(path, new(new(2), new(13, 4)), CancellationToken.None);
+
+        Assert.Equal("ja", transcript.Language);
+        Assert.Equal(2_000_000, transcript.StartTimeUs);
+        Assert.Equal(3_250_000, transcript.EndTimeUs);
+        Assert.Collection(transcript.Segments,
+            first => Assert.Equal(new(2_000_000, 2_550_000, "桜です。"), first),
+            second => Assert.Equal(new(2_555_000, 3_250_000, "続き"), second));
+    }
+
+    [Fact]
+    public async Task ImportingAnUnverifiedModelLeavesTheManagedLocationEmpty()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "model.bin");
+        await File.WriteAllBytesAsync(path, [1, 2, 3]);
+        var store = new McpSpeechModelStore(temporary.Path);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.ImportAsync(path, null, CancellationToken.None));
+
+        Assert.False(store.IsPresent);
+        Assert.False(await store.IsVerifiedAsync(CancellationToken.None));
+        Assert.Equal(path, Assert.Single(Directory.EnumerateFileSystemEntries(temporary.Path)));
+    }
+
+    [Fact]
+    public async Task UnavailableMediaOrTimingResultFailsWithoutPublishingFiles()
+    {
+        await using var context = new WorkspaceSessionTestContext();
+        await context.InitializeAsync();
+        var tools = new McpMediaTools();
+
+        var media = await Assert.ThrowsAsync<McpOperationException>(() => tools.ExecuteAsync(context.Session, "capture_frames",
+            McpJson.Schema("""{"timeUs":0}"""), CancellationToken.None));
+        var timing = await Assert.ThrowsAsync<McpOperationException>(() => tools.ExecuteAsync(context.Session, "get_timing_result",
+            McpJson.Schema("{}"), CancellationToken.None));
+
+        Assert.Equal("media_unavailable", media.Code);
+        Assert.Equal("timing_result_unavailable", timing.Code);
+        Assert.False(Directory.Exists(Path.Combine(context.DirectoryPath, "automation")));
+    }
+
+    [PreviewQualityNativeFact]
+    public async Task ExtractsAndCapturesBoundMediaAtProjectTimesWithoutMovingPlayback()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "测试片段.mkv");
+        var ffmpeg = MediaToolchain.ResolveFfmpeg();
+        var created = await MediaToolProcess.RunAsync(ffmpeg,
+            ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=2",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000:duration=2", "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "ffv1", "-threads", "1", "-c:a", "pcm_s16le", "-output_ts_offset", "1.5", "-n", path],
+            TimeSpan.FromSeconds(30), 65536, 65536, CancellationToken.None);
+        Assert.True(created.ExitCode == 0, created.StandardError);
+
+        var origin = new MediaTime(3, 2);
+        await using var context = await OpenMediaAsync(path, origin, new(2), videoStream: 0, audioStream: 1);
+        var original = context.Editor.Snapshot;
+        var position = context.Session.Controller.Snapshot.Position;
+        var tools = new McpMediaTools();
+        var media = await tools.ExecuteAsync(context.Session, "extract_media", McpJson.Schema("""
+            {"startTimeUs":250000,"endTimeUs":750000,"format":"both"}
+            """), CancellationToken.None);
+        var frames = await tools.ExecuteAsync(context.Session, "capture_frames", McpJson.Schema("""
+            {"timesUs":[250000,750000],"includeSubtitles":true}
+            """), CancellationToken.None);
+
+        var files = media.Data.GetProperty("files");
+        var probe = new FfprobeMediaProbe(new(MediaToolchain.ResolveFfprobe()));
+        var wav = await probe.ProbeAsync(files.GetProperty("wav").GetString()!);
+        var mp4 = await probe.ProbeAsync(files.GetProperty("mp4").GetString()!);
+        Assert.Equal("pcm_s24le", Assert.Single(wav.Asset.Streams).CodecName);
+        Assert.Equal(new MediaTime(1, 2), wav.Asset.ReportedDuration);
+        Assert.Equal(["h264", "aac"], mp4.Asset.Streams.Select(stream => stream.CodecName));
+        Assert.Equal([200_000L, 700_000L], frames.Data.GetProperty("frames").EnumerateArray()
+            .Select(frame => frame.GetProperty("frameTimeUs").GetInt64()));
+        Assert.All(frames.Data.GetProperty("frames").EnumerateArray(), frame =>
+        {
+            Assert.True(File.Exists(frame.GetProperty("path").GetString()));
+            Assert.Equal(160, frame.GetProperty("width").GetInt32());
+            Assert.Equal(90, frame.GetProperty("height").GetInt32());
+        });
+        Assert.NotNull(frames.Images);
+        Assert.Equal(2, frames.Images.Length);
+        Assert.Equal(position, context.Session.Controller.Snapshot.Position);
+        Assert.Same(original, context.Editor.Snapshot);
+        Assert.False(Directory.EnumerateDirectories(Path.Combine(context.DirectoryPath, "automation", "artifacts"), ".staging-*").Any());
+    }
+
+    [McpSpeechRuntimeFact]
+    public async Task TranscribesWithPinnedWhisperRuntimeAndPublishesTimestampedJson()
+    {
+        var media = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MEDIA")!;
+        var existingModel = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MODEL")!;
+        Assert.True(File.Exists(media));
+        Assert.True(File.Exists(existingModel));
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
+        await new McpSpeechModelStore(context.DirectoryPath).ImportAsync(existingModel, null, CancellationToken.None);
+        var original = context.Editor.Snapshot;
+        var tools = new McpMediaTools();
+
+        var result = await tools.ExecuteAsync(context.Session, "transcribe_clip", McpJson.Schema("""
+            {"startTimeUs":1000000,"endTimeUs":10000000,"language":"en"}
+            """), CancellationToken.None);
+
+        var data = result.Data;
+        Assert.Equal("en", data.GetProperty("language").GetString());
+        var text = string.Join(' ', data.GetProperty("segments").EnumerateArray().Select(segment => segment.GetProperty("text").GetString()));
+        Assert.Contains("country", text, StringComparison.OrdinalIgnoreCase);
+        Assert.All(data.GetProperty("segments").EnumerateArray(), segment =>
+        {
+            Assert.InRange(segment.GetProperty("startTimeUs").GetInt64(), 1_000_000, 9_999_999);
+            Assert.InRange(segment.GetProperty("endTimeUs").GetInt64(), 1_000_001, 10_000_000);
+        });
+        var path = data.GetProperty("transcriptPath").GetString()!;
+        Assert.Equal(path, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!)));
+        Assert.Same(original, context.Editor.Snapshot);
+    }
+
+    [KoumoriIntegrationFact]
+    public async Task ReadsWorkbenchTimingResultAndAppliesInOneUndoStep()
+    {
+        await using var context = new KoumoriIntegrationContext(new(2));
+        await context.InitializeAsync();
+        var original = context.Editor.Snapshot;
+        var preview = await context.Session.AnalyzeKoumoriAsync(CancellationToken.None, null);
+        var tools = new McpMediaTools();
+
+        var read = await tools.ExecuteAsync(context.Session, "get_timing_result", McpJson.Schema("{}"), CancellationToken.None);
+        Assert.Equal(preview.ResultId, read.Data.GetProperty("resultId").GetGuid());
+        Assert.Same(original, context.Editor.Snapshot);
+
+        var args = JsonSerializer.SerializeToElement(new
+        {
+            resultId = preview.ResultId,
+            intervals = new[] { new { startTimeUs = 100_000, endTimeUs = 400_000 }, new { startTimeUs = 300_000, endTimeUs = 700_000 } }
+        });
+        var applied = await tools.ExecuteAsync(context.Session, "apply_timing_result", args, CancellationToken.None);
+        await context.Session.WaitForProjectIdleAsync();
+
+        Assert.Equal(2, applied.Data.GetProperty("appliedCount").GetInt32());
+        Assert.Equal(original.Tracks.Length + 2, context.Editor.Snapshot.Tracks.Length);
+        Assert.True(context.Editor.Undo());
+        Assert.Same(original, context.Editor.Snapshot);
+        Assert.False(context.Editor.CanUndo);
+    }
+
+    private static async Task<WorkspaceSessionTestContext> OpenMediaAsync(string path, MediaTime origin, MediaTime duration,
+        int? videoStream, int audioStream)
+    {
+        var source = new ProjectAsset(Guid.NewGuid(), ProjectAssetKind.MEDIA, string.Empty, ExternalPath: path);
+        var document = ProjectEditingOperations.CreateSubtitleClips(new()
+        {
+            Width = 160,
+            Height = 90,
+            Assets = [source],
+            Media = new(source.Id, videoStream, audioStream, origin)
+        }, [new() { Start = new(1, 10), End = new(9, 10), Text = "Preview" }], ProjectTrack.DEFAULT_TRACK_ID);
+        var context = new WorkspaceSessionTestContext(document, controllerFactory: update => new VideoPreviewController(
+            (_, _) => Task.FromResult(new VideoPreviewMedia(videoStream, origin, duration, audioStream, 160, 90)),
+            (_, _) => new(_ => new PreviewTestSource(7, 1500, 1600, 1700)),
+            () => new AudioOnlyPreviewConverter(new PreviewTestConverter()), DispatchAsync, update));
+        try
+        {
+            await context.InitializeAsync();
+            await context.Session.Controller.OpenAsync(path);
+            Assert.Null(context.Session.Controller.Snapshot.Error);
+            return context;
+        }
+        catch
+        {
+            await context.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static Task DispatchAsync(Action action, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        action();
+        return Task.CompletedTask;
+    }
+}

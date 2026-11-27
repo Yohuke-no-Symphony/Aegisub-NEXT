@@ -1,0 +1,122 @@
+using System.Globalization;
+using System.Text.Json;
+using AegiNext.Core.Timing;
+using AegiNext.Desktop.Workspace;
+using AegiNext.Mcp.Protocol;
+using AegiNext.Media.Probing;
+using AegiNext.Media.Processes;
+
+namespace AegiNext.Desktop.Automation;
+
+internal sealed partial class McpMediaTools
+{
+    private static readonly TimeSpan mediaToolTimeout = TimeSpan.FromHours(24);
+
+    private static async Task<McpToolResult> ExtractMediaAsync(WorkbenchSession session, JsonElement arguments,
+        CancellationToken cancellationToken)
+    {
+        var source = session.CaptureMcpMediaSource();
+        var range = ReadRange(arguments, source.Document, source.Duration);
+        var format = ReadString(arguments, "format");
+        if (format is not ("wav" or "mp4" or "both"))
+        {
+            throw InvalidArguments("format must be wav, mp4, or both.");
+        }
+
+        var wav = format is "wav" or "both";
+        var mp4 = format is "mp4" or "both";
+        if (wav)
+        {
+            RequireAudio(source);
+        }
+        if (mp4)
+        {
+            RequireVideo(source);
+        }
+
+        using var artifacts = new McpMediaArtifactBatch(source.ArtifactRoot);
+        var ffmpeg = MediaToolchain.ResolveFfmpeg();
+        await MediaToolchain.ValidateFfmpegAsync(ffmpeg, cancellationToken);
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (wav)
+        {
+            const string AUDIO_FILE = "audio.wav";
+            await WriteWavAsync(ffmpeg, source, range, artifacts.Stage(AUDIO_FILE), false, cancellationToken);
+            files.Add("wav", artifacts.GetPublishedPath(AUDIO_FILE));
+        }
+        if (mp4)
+        {
+            const string VIDEO_FILE = "video.mp4";
+            await WriteMp4Async(ffmpeg, source, range, artifacts.Stage(VIDEO_FILE), cancellationToken);
+            files.Add("mp4", artifacts.GetPublishedPath(VIDEO_FILE));
+        }
+
+        session.VerifyMcpMediaSource(source);
+        var result = McpToolResult.From(new { StartTimeUs = ToMicroseconds(range.Start), EndTimeUs = ToMicroseconds(range.End), Files = files });
+        artifacts.Publish(cancellationToken);
+        return result;
+    }
+
+    private static Task WriteWavAsync(string ffmpeg, McpMediaSource source, MediaTimeRange range, string outputPath,
+        bool forRecognition, CancellationToken cancellationToken)
+    {
+        var arguments = CreateExcerptArguments(source, range);
+        arguments.AddRange(["-map", Stream(RequireAudio(source)), "-vn", "-c:a", forRecognition ? "pcm_s16le" : "pcm_s24le",
+            "-af", "aresample=async=1:first_pts=0", "-rf64", "auto"]);
+        if (forRecognition)
+        {
+            arguments.AddRange(["-ac", "1", "-ar", "16000"]);
+        }
+
+        return RunExcerptAsync(ffmpeg, arguments, outputPath, cancellationToken);
+    }
+
+    private static Task WriteMp4Async(string ffmpeg, McpMediaSource source, MediaTimeRange range, string outputPath,
+        CancellationToken cancellationToken)
+    {
+        var arguments = CreateExcerptArguments(source, range);
+        arguments.AddRange(["-map", Stream(RequireVideo(source)), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-movflags", "+faststart"]);
+        if (source.Binding.AudioStreamIndex is { } audio)
+        {
+            arguments.AddRange(["-map", Stream(audio), "-c:a", "aac"]);
+        }
+        else
+        {
+            arguments.Add("-an");
+        }
+
+        return RunExcerptAsync(ffmpeg, arguments, outputPath, cancellationToken);
+    }
+
+    private static List<string> CreateExcerptArguments(McpMediaSource source, MediaTimeRange range)
+    {
+        return ["-nostdin", "-v", "error", "-xerror", "-abort_on", "empty_output_stream", "-protocol_whitelist", "file",
+            "-seek_timestamp", "1", "-ss", FfmpegSeconds(source.Mapping.ToMediaTime(range.Start)), "-i", source.SourcePath,
+            "-t", FfmpegSeconds(range.Duration), "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"];
+    }
+
+    private static async Task RunExcerptAsync(string ffmpeg, List<string> arguments, string outputPath,
+        CancellationToken cancellationToken)
+    {
+        arguments.AddRange(["-n", outputPath]);
+        var result = await MediaToolProcess.RunAsync(ffmpeg, arguments, mediaToolTimeout, 65536, 65536,
+            cancellationToken).ConfigureAwait(false);
+        var output = new FileInfo(outputPath);
+        if (result.ExitCode != 0 || !output.Exists || output.Length == 0)
+        {
+            throw new McpOperationException("media_extraction_failed", $"FFmpeg could not extract the requested range. {result.StandardError.Trim()}");
+        }
+    }
+
+    private static string FfmpegSeconds(MediaTime time) =>
+        (ToMicroseconds(time) / 1_000_000m).ToString("0.000000", CultureInfo.InvariantCulture);
+
+    private static string Stream(int index) => "0:" + index.ToString(CultureInfo.InvariantCulture);
+
+    private static int RequireVideo(McpMediaSource source) => source.Binding.VideoStreamIndex ??
+        throw new McpOperationException("video_unavailable", "The bound media has no video stream.");
+
+    private static int RequireAudio(McpMediaSource source) => source.Binding.AudioStreamIndex ??
+        throw new McpOperationException("audio_unavailable", "The bound media has no audio stream.");
+}

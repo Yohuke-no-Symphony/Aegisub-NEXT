@@ -8,8 +8,14 @@ namespace AegiNext.Media.Processes;
 public static class MediaToolProcess
 {
     /// <summary>执行参数列表并等待退出；失败、超限或取消时回收子进程及其输出读取。</summary>
+    public static Task<MediaToolProcessOutput> RunAsync(string executablePath, IReadOnlyList<string> arguments,
+        TimeSpan timeout, int outputLimit, int errorLimit, CancellationToken cancellationToken) =>
+        RunAsync(executablePath, arguments, timeout, outputLimit, errorLimit, cancellationToken, workingDirectory: null);
+
+    /// <summary>Runs a media tool in a specified directory, which allows relative input and output arguments.</summary>
     public static async Task<MediaToolProcessOutput> RunAsync(string executablePath, IReadOnlyList<string> arguments,
-        TimeSpan timeout, int outputLimit, int errorLimit, CancellationToken cancellationToken)
+        TimeSpan timeout, int outputLimit, int errorLimit, CancellationToken cancellationToken, string? workingDirectory,
+        bool captureStandardOutput = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputLimit);
@@ -20,6 +26,7 @@ public static class MediaToolProcess
         process.StartInfo = new()
         {
             FileName = executablePath,
+            WorkingDirectory = workingDirectory ?? string.Empty,
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -34,7 +41,8 @@ public static class MediaToolProcess
         }
 
         process.Start();
-        var stdout = ReadBoundedAsync(process.StandardOutput, outputLimit, lifetime);
+        var stdout = captureStandardOutput ? ReadBoundedAsync(process.StandardOutput, outputLimit, lifetime)
+            : DrainAsync(process.StandardOutput.BaseStream, lifetime);
         var stderr = ReadBoundedAsync(process.StandardError, errorLimit, lifetime);
         try
         {
@@ -56,6 +64,20 @@ public static class MediaToolProcess
                 throw new TimeoutException($"Media probing exceeded {timeout.TotalSeconds} seconds; the child process was stopped.");
             }
 
+            throw;
+        }
+    }
+
+    private static async Task<string> DrainAsync(Stream stream, CancellationTokenSource lifetime)
+    {
+        try
+        {
+            await stream.CopyToAsync(Stream.Null, lifetime.Token).ConfigureAwait(false);
+            return string.Empty;
+        }
+        catch
+        {
+            await lifetime.CancelAsync().ConfigureAwait(false);
             throw;
         }
     }

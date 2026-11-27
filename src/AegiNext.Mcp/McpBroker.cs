@@ -177,7 +177,12 @@ internal sealed class McpBroker(McpProfile profile)
             throw new McpOperationException("project_not_open", "The selected AegiNext project or instance is no longer open.");
         }
         var result = await peer.Connection.CallAsync<McpToolResult>("call_tool", call, cancellationToken).ConfigureAwait(false);
-        if (call.Name is "get_timing_result" or "run_timing_analysis" or "apply_timing_result" or "transcribe_clip")
+        var resultTool = call.Name;
+        if (call.Name == "get_job" && result.Data.TryGetProperty("toolName", out var jobTool))
+        {
+            resultTool = jobTool.GetString() ?? call.Name;
+        }
+        if (resultTool is "get_timing_result" or "run_timing_analysis" or "apply_timing_result" or "transcribe_clip")
         {
             if (JsonNode.Parse(result.Data.GetRawText()) is JsonObject data)
             {

@@ -30,9 +30,10 @@ internal sealed partial class WorkbenchSession
 
     private string KoumoriModelDirectory => preferences.Koumori.ResolvedModelDirectory;
 
-    internal async Task<KoumoriPreview> AnalyzeKoumoriAsync(CancellationToken cancellationToken, IProgress<double>? progress)
+    internal async Task<KoumoriPreview> AnalyzeKoumoriAsync(CancellationToken cancellationToken, IProgress<double>? progress,
+        bool commitDrafts = true)
     {
-        if (!CanAnalyzeKoumori || !TryCommitDrafts())
+        if (!CanAnalyzeKoumori || (commitDrafts ? !TryCommitDrafts() : HasProjectDrafts))
         {
             throw new InvalidOperationException(Localization.Get("Koumori.Unavailable"));
         }
@@ -41,7 +42,14 @@ internal sealed partial class WorkbenchSession
         koumoriForegroundRequests++;
         try
         {
-            return await applicationContext.Tasks.Submit(new KoumoriAnalysisTask(this, cancellationToken, progress)).Completion;
+            var preview = await applicationContext.Tasks.Submit(new KoumoriAnalysisTask(this, cancellationToken, progress)).Completion;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsKoumoriAnalysisSourceCurrent(preview))
+            {
+                mcpTimingPreview = preview;
+            }
+
+            return preview;
         }
         finally
         {
@@ -147,10 +155,13 @@ internal sealed partial class WorkbenchSession
         }
     }
 
-    internal bool IsKoumoriPreviewCurrent(KoumoriPreview preview) => CanAnalyzeKoumori && !IsProjectBusy &&
+    internal bool IsKoumoriPreviewCurrent(KoumoriPreview preview) =>
+        ReferenceEquals(preview.Document, editor.Snapshot) && !HasProjectDrafts && SceneEditing.GestureTarget is null &&
+        IsKoumoriAnalysisSourceCurrent(preview);
+
+    private bool IsKoumoriAnalysisSourceCurrent(KoumoriPreview preview) => CanAnalyzeKoumori && !IsProjectBusy &&
         preview.Generation == projectGeneration && preview.MediaEpoch == controller.Snapshot.Epoch &&
         preview.MediaPath == controller.Snapshot.FilePath && preview.ModelDirectory == KoumoriModelDirectory &&
-        ReferenceEquals(preview.Document, editor.Snapshot) && !HasProjectDrafts && SceneEditing.GestureTarget is null &&
         IsKoumoriPreviewFilesCurrent(preview);
 
     private static string ReadKoumoriModelIdentity(string directory)
@@ -289,6 +300,7 @@ internal sealed partial class WorkbenchSession
             return;
         }
         koumoriContextIdentity = identity;
+        mcpTimingPreview = null;
         koumoriPreparationRequest = null;
         koumoriSnapCancellation?.Cancel();
         koumoriContextCancellation.Cancel();

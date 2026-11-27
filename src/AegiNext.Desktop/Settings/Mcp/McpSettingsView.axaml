@@ -50,6 +50,7 @@
           </ItemsControl>
         </StackPanel>
       </Border>
+      <mcp:McpSpeechModelSettingsView DataContext="{Binding SpeechModel}" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

@@ -14,6 +14,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
     private readonly DesktopStartupCoordinator startup;
     private readonly McpProfile profile;
     private readonly McpProjectLifecycleTools lifecycle;
+    private readonly McpMediaTools media = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim writes = new(1, 1);
     private readonly Dictionary<Guid, McpDesktopJob> jobs = [];
@@ -35,9 +36,10 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
         connectionLoop = Task.Run(ConnectAsync);
     }
 
-    private static McpToolDefinition[] ToolDefinitions =>
+    private static readonly McpToolDefinition[] toolDefinitions =
     [
         .. McpProjectLifecycleTools.Definitions,
+        .. McpMediaTools.Definitions,
         new("get_job", "Read the status and verified result of an AegiNext job. Supply the instanceId returned when starting it.",
             McpJson.Schema("""{"type":"object","properties":{"jobId":{"type":"string"}},"required":["jobId"]}"""),
             true, SessionOptional: true),
@@ -65,7 +67,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
                     using var handshake = CancellationTokenSource.CreateLinkedTokenSource(token);
                     handshake.CancelAfter(TimeSpan.FromSeconds(5));
                     var registration = await Dispatcher.UIThread.InvokeAsync(GetRegistration, DispatcherPriority.Background, handshake.Token);
-                    await pipe.CallAsync<bool>("hello", new McpDesktopHello(registration, ToolDefinitions), handshake.Token).ConfigureAwait(false);
+                    await pipe.CallAsync<bool>("hello", new McpDesktopHello(registration, toolDefinitions), handshake.Token).ConfigureAwait(false);
                     Volatile.Write(ref connection, pipe);
                     try
                     {
@@ -241,7 +243,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
 
     private Task<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken token)
     {
-        var definition = ToolDefinitions.SingleOrDefault(tool => tool.Name == call.Name) ??
+        var definition = toolDefinitions.SingleOrDefault(tool => tool.Name == call.Name) ??
             throw new McpOperationException("unknown_tool", "The requested AegiNext tool is unavailable.");
         if (call.Arguments.ValueKind != JsonValueKind.Object)
         {
@@ -303,7 +305,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
             finished.Dispose();
         }
         var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, projectToken);
-        var job = new McpDesktopJob(Guid.NewGuid(), call.ClientId, source);
+        var job = new McpDesktopJob(Guid.NewGuid(), call.ClientId, call.Name, source);
         jobs.Add(job.Id, job);
         job.Completion = RunJobAsync(job, definition, call);
         return Task.FromResult(McpToolResult.From(new { jobId = job.Id, instanceId, status = job.Status }));
@@ -345,7 +347,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
         {
             job.Cancel();
         }
-        var result = McpToolResult.From(new { jobId = job.Id, instanceId, status = job.Status, result = job.Result?.Data, error = job.Error });
+        var result = McpToolResult.From(new { jobId = job.Id, instanceId, toolName = job.ToolName, status = job.Status, result = job.Result?.Data, error = job.Error });
         return result with { Images = job.Result?.Images };
     }
 
@@ -381,8 +383,14 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
         }
     }
 
-    private Task<McpToolResult> ExecuteToolAsync(WorkbenchSession? session, McpToolCall call, CancellationToken cancellationToken) =>
-        lifecycle.ExecuteAsync(session, call.Name, call.Arguments, cancellationToken);
+    private Task<McpToolResult> ExecuteToolAsync(WorkbenchSession? session, McpToolCall call, CancellationToken cancellationToken)
+    {
+        if (McpMediaTools.Definitions.Any(tool => tool.Name == call.Name))
+        {
+            return media.ExecuteAsync(session!, call.Name, call.Arguments, cancellationToken);
+        }
+        return lifecycle.ExecuteAsync(session, call.Name, call.Arguments, cancellationToken);
+    }
 
     private WorkbenchSession? ResolveSession(McpToolDefinition definition, JsonElement arguments)
     {

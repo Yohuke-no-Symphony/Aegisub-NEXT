@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mcp="using:AegiNext.Desktop.Settings.Mcp" xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             x:Class="AegiNext.Desktop.Settings.Mcp.McpSpeechModelSettingsView"
+             x:DataType="mcp:McpSpeechModelSettingsViewModel">
+  <Border Classes="card">
+    <StackPanel Spacing="12">
+      <TextBlock Classes="section-title" Text="{Loc Key=Settings.McpSpeechTitle}" />
+      <TextBlock Classes="field" Text="{Binding Status}" TextWrapping="Wrap" />
+      <TextBlock Classes="field" Text="{Loc Key=Settings.McpSpeechRuntimeUnavailable}"
+                 TextWrapping="Wrap" IsVisible="{Binding IsRuntimeUnavailable}" />
+      <ProgressBar IsVisible="{Binding IsBusy}" Value="{Binding Progress}" Minimum="0" Maximum="100"
+                   AutomationProperties.Name="{Loc Key=Settings.McpSpeechPreparing}" />
+      <WrapPanel Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+        <Button Command="{Binding DownloadCommand}" Content="{Loc Key=Settings.McpSpeechDownload}" />
+        <Button Click="OnImport" IsEnabled="{Binding CanInstall}">
+          <common:IconText Text="{Loc Key=Settings.McpSpeechImport}" IconKey="Import" />
+        </Button>
+        <Button Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"
+                Content="{Loc Key=Workbench.Cancel}" />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

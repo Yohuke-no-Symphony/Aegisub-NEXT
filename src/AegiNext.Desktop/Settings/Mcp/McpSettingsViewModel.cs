@@ -38,6 +38,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand<McpHarnessRow> RegisterCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RevokeCommand { get; }
     public IReadOnlyList<McpHarnessRow> Clients { get; private set; } = [];
+    public McpSpeechModelSettingsViewModel? SpeechModel { get; private set; }
     public string ServiceState => Localization.Get(status?.Listening == true ? "Settings.McpListening" : "Settings.McpUnavailable");
     public string Endpoint => status?.Preferences.Endpoint ?? string.Empty;
     public string? ServiceError => status?.Error;
@@ -85,6 +86,8 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     internal void Attach(McpDesktopAutomation? service, string preferencesDirectory)
     {
         automation = service;
+        SpeechModel = new(preferencesDirectory);
+        OnPropertyChanged(nameof(SpeechModel));
         if (service is not null)
         {
             registrations = new(service, new McpProfile(preferencesDirectory));
@@ -244,6 +247,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
 
     internal void RefreshLanguage()
     {
+        SpeechModel?.RefreshLanguage();
         Clients = installations.Select(installation => new McpHarnessRow(installation,
             status?.Clients.FirstOrDefault(entry => entry.ClientId == installation.Id), status?.Preferences.Port ?? McpPreferences.DEFAULT_PORT,
             RegisterCommand, RevokeCommand)).ToArray();
@@ -277,6 +281,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         disposed = true;
         timer.Stop();
         timer.Tick -= OnTick;
+        SpeechModel?.Dispose();
         lifetime.Cancel();
         lifetime.Dispose();
     }
