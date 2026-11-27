@@ -31,8 +31,8 @@ function Get-AegiNextPublishedToolVersion
 
 function Get-AegiNextPublishedRuntimeFramework
 {
-    param([string] $Payload)
-    foreach ($name in @('aegi-next', 'aegn-exporter', 'aegnc'))
+    param([string] $Payload, [string[]] $EntryPoints = @('aegi-next', 'aegn-exporter', 'aegnc'))
+    foreach ($name in $EntryPoints)
     {
         $filename = "$name.runtimeconfig.json"
         $configuration = Get-Content -LiteralPath (Join-Path $Payload $filename) -Raw | ConvertFrom-Json -AsHashtable
@@ -46,8 +46,21 @@ function Get-AegiNextPublishedRuntimeFramework
         {
             throw "$filename does not include the required .NET 10 runtime."
         }
+        if ($name -eq 'aegn-mcp' -and
+            !@($frameworks | Where-Object { $_.Name -eq 'Microsoft.AspNetCore.App' -and ([version]$_.Version).Major -eq 10 }).Count)
+        {
+            throw "$filename does not include the required ASP.NET Core 10 runtime."
+        }
         [pscustomobject]@{ Application = $name; RuntimeConfig = $filename; TargetFramework = $options.tfm; IncludedFrameworks = $frameworks }
     }
+}
+
+function Test-AegiNextPublishedMcp
+{
+    param([string] $Payload, [string] $RuntimeIdentifier, [string] $ProductVersion)
+    $executable = Join-Path $Payload $(if ($RuntimeIdentifier -eq 'win-x64') { 'aegn-mcp.exe' } else { 'aegn-mcp' })
+    $version = Invoke-AegiNextPublishCommand $executable @('--version') $Payload
+    if ($version.Trim() -cne $ProductVersion) { throw "Packaged aegn-mcp version $version differs from the expected $ProductVersion." }
 }
 
 function Test-AegiNextPublishedCli

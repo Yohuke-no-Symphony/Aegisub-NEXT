@@ -113,7 +113,7 @@ Describe 'Platform publishing boundaries' {
         }
     }
 
-    It 'publishes one <Channel> identity through desktop, CLI, worker and installer (<ReleaseVersion>, SkipBuild=<SkipBuild>, AllowMissingTag=<AllowMissingTag>)' -TestCases @(
+    It 'publishes one <Channel> identity through desktop, CLI, worker, MCP and installer (<ReleaseVersion>, SkipBuild=<SkipBuild>, AllowMissingTag=<AllowMissingTag>)' -TestCases @(
         @{ CreateInstaller = $false; ReleaseVersion = $null; NumericVersion = '0.1.0.0'; Channel = 'beta'; SkipBuild = $true; AllowMissingTag = $false; ModelState = 'absent' }
         @{ CreateInstaller = $true; ReleaseVersion = '2.7.3.1'; NumericVersion = '2.7.3.1'; Channel = 'stable'; SkipBuild = $true; AllowMissingTag = $false; ModelState = 'readme' }
         @{ CreateInstaller = $false; ReleaseVersion = '2.7.3.2'; NumericVersion = '2.7.3.2'; Channel = 'stable'; SkipBuild = $false; AllowMissingTag = $false; ModelState = 'schema1' }
@@ -153,7 +153,10 @@ Describe 'Platform publishing boundaries' {
             $spectreLicenses = Join-Path $root 'scripts/publish/licenses/spectre-console-0.57.2'
             [IO.Directory]::CreateDirectory($spectreLicenses) | Out-Null
             Copy-Item -Path (Join-Path $Repository 'scripts/publish/licenses/spectre-console-0.57.2/*') -Destination $spectreLicenses
-            foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli'))
+            $mcpLicenses = Join-Path $root 'scripts/publish/licenses/mcp-dependencies'
+            [IO.Directory]::CreateDirectory($mcpLicenses) | Out-Null
+            Copy-Item -Path (Join-Path $Repository 'scripts/publish/licenses/mcp-dependencies/*') -Destination $mcpLicenses
+            foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli', 'AegiNext.Mcp'))
             {
                 $inventory = Join-Path $root "src/$project/obj/win-x64"
                 [IO.Directory]::CreateDirectory($inventory) | Out-Null
@@ -192,6 +195,13 @@ Describe 'Platform publishing boundaries' {
             Mock Find-AegiNextCommand { 'fixture-dotnet' }
             $script:managedPublishDirectories = [Collections.Generic.List[string]]::new()
             Mock Test-AegiNextPublishedCli {}
+            Mock Test-AegiNextPublishedMcp {}
+            Mock Test-AegiNextWhisperRuntime {}
+            Mock Add-AegiNextWhisperRuntime {
+                Set-Content -LiteralPath (Join-Path $Payload 'tools/whisper-cli.exe') -Value 'fixture Whisper tool'
+                Set-Content -LiteralPath (Join-Path $Payload 'LICENSE-whisper.cpp.txt') -Value 'fixture Whisper license'
+                [pscustomobject]@{ RelativePath = 'tools/whisper-cli.exe'; Version = '1.9.6' }
+            }
             Mock Invoke-AegiNextPublishCommand {
                 param($FilePath, $Arguments)
                 if ($Arguments[0] -eq 'publish')
@@ -199,12 +209,15 @@ Describe 'Platform publishing boundaries' {
                     $FilePath | Should -Be 'fixture-dotnet'
                     @($Arguments | Where-Object { $_ -like '-p:AegiNextKoumori*' }).Count | Should -Be 0
                     $script:managedPublishDirectories.Add($Arguments[3])
-                    $name = switch ([IO.Path]::GetFileName($Arguments[1])) { 'AegiNext.Desktop.csproj' { 'aegi-next' }; 'AegiNext.ExportWorker.csproj' { 'aegn-exporter' }; 'AegiNext.Cli.csproj' { 'aegnc' }; default { throw 'Unexpected project.' } }
+                    $name = switch ([IO.Path]::GetFileName($Arguments[1])) { 'AegiNext.Desktop.csproj' { 'aegi-next' }; 'AegiNext.ExportWorker.csproj' { 'aegn-exporter' }; 'AegiNext.Cli.csproj' { 'aegnc' }; 'AegiNext.Mcp.csproj' { 'aegn-mcp' }; default { throw 'Unexpected project.' } }
                     foreach ($filename in @("$name$(if ($Arguments -contains 'win-x64') { '.exe' })", "$name.dll", "$name.deps.json", 'shared-runtime.dll'))
                     {
                         Set-Content -LiteralPath (Join-Path $Arguments[3] $filename) -Value 'fixture entry point'
                     }
-                    Set-Content -LiteralPath (Join-Path $Arguments[3] "$name.runtimeconfig.json") -Value '{"runtimeOptions":{"tfm":"net10.0","includedFrameworks":[{"name":"Microsoft.NETCore.App","version":"10.0.12"}]}}'
+                    $includedFrameworks = @(@{ name = 'Microsoft.NETCore.App'; version = '10.0.12' })
+                    if ($name -eq 'aegn-mcp') { $includedFrameworks += @{ name = 'Microsoft.AspNetCore.App'; version = '10.0.12' } }
+                    @{ runtimeOptions = @{ tfm = 'net10.0'; includedFrameworks = $includedFrameworks } } |
+                        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Arguments[3] "$name.runtimeconfig.json") -Encoding utf8NoBOM
                     if ($name -eq 'aegi-next')
                     {
                         $languages = Join-Path $Arguments[3] 'i18n'
@@ -288,20 +301,20 @@ Describe 'Platform publishing boundaries' {
                     $RuntimeDependencyDirectory.Count -eq 1 -and $RuntimeDependencyDirectory[0] -eq $explicitRuntime
                 }
             }
-            $script:managedPublishDirectories.Count | Should -Be 3
-            @($script:managedPublishDirectories | Select-Object -Unique).Count | Should -Be 3
+            $script:managedPublishDirectories.Count | Should -Be 4
+            @($script:managedPublishDirectories | Select-Object -Unique).Count | Should -Be 4
             foreach ($staging in $script:managedPublishDirectories)
             {
                 Test-Path -LiteralPath $staging | Should -BeFalse
             }
-            Should -Invoke Invoke-AegiNextPublishCommand -Times 3 -Exactly -ParameterFilter {
+            Should -Invoke Invoke-AegiNextPublishCommand -Times 4 -Exactly -ParameterFilter {
                 $FilePath -eq 'fixture-dotnet' -and $Arguments[0] -eq 'publish' -and
                 $Arguments -contains 'win-x64' -and $Arguments -contains '-p:AegiNextRuntimeIdentifier=win-x64' -and
                 $Arguments -contains '-p:AegiNextPublishCompanionsSeparately=true' -and $Arguments -notcontains '-p:RestoreLockedMode=true' -and $Arguments -contains '--self-contained' -and
                 $Arguments -contains "-p:Version=$ExpectedVersion" -and $Arguments -contains "-p:InformationalVersion=$ExpectedVersion" -and
                 $Arguments -contains $assemblyVersionArgument -and $Arguments -contains $fileVersionArgument
             }
-            foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli'))
+            foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli', 'AegiNext.Mcp'))
             {
                 Should -Invoke Invoke-AegiNextPublishCommand -Times 1 -Exactly -ParameterFilter {
                     $Arguments[0] -eq 'publish' -and $Arguments[1] -eq (Join-Path $root "src/$project/$project.csproj")
@@ -357,15 +370,21 @@ Describe 'Platform publishing boundaries' {
                 $manifest.PSObject.Properties.Name | Should -Not -Contain 'Koumori'
                 Test-Path -LiteralPath $publishedModels | Should -BeFalse
             }
-            $manifest.ToolVersions.Count | Should -Be 2
+            $manifest.ToolVersions.Count | Should -Be 3
             $manifest.ToolVersions[0].VersionLine | Should -Be 'ffmpeg version 9.0.2 fixture'
             $manifest.ToolVersions[1].VersionLine | Should -Be 'ffprobe version 9.0.2 fixture'
-            $manifest.SchemaVersion | Should -Be 2
+            $manifest.SchemaVersion | Should -Be 3
+            $manifest.ToolVersions[2].Path | Should -Be 'tools/whisper-cli.exe'
+            $manifest.Whisper.Version | Should -Be '1.9.6'
+            @($manifest.Licenses | Where-Object { [IO.Path]::GetFullPath($_.PackageRoot) -eq $mcpLicenses }).Count | Should -Be 4
             $manifest.MsvcRuntime.Version | Should -Be '14.51.36247.0'
             @($manifest.Licenses | Where-Object File -like '*NOTICE-Microsoft-Visual-Cpp-Runtime.txt').Count | Should -Be 1
-            @($manifest.EntryPoints) | Should -Be @('aegi-next', 'aegn-exporter', 'aegnc')
-            $manifest.RuntimeFrameworks.Count | Should -Be 3
+            @($manifest.EntryPoints) | Should -Be @('aegi-next', 'aegn-exporter', 'aegnc', 'aegn-mcp')
+            $manifest.RuntimeFrameworks.Count | Should -Be 4
+            ($manifest.RuntimeFrameworks | Where-Object Application -eq 'aegn-mcp').IncludedFrameworks.Name |
+                Should -Contain 'Microsoft.AspNetCore.App'
             Should -Invoke Test-AegiNextPublishedCli -Times 1 -Exactly -ParameterFilter { $RuntimeIdentifier -eq 'win-x64' -and $ProductVersion -eq $ExpectedVersion }
+            Should -Invoke Test-AegiNextPublishedMcp -Times 1 -Exactly -ParameterFilter { $RuntimeIdentifier -eq 'win-x64' -and $ProductVersion -eq $ExpectedVersion }
             $manifest.RuntimeFrameworks[0].IncludedFrameworks[0].Version | Should -Be '10.0.12'
             @($manifest.Licenses | Where-Object PackageRoot -eq $compilerPrefix).Count | Should -Be 1
             $manifest.OperatingSystemPolicy.ProductMinimumOSVerified | Should -BeFalse
@@ -732,6 +751,9 @@ Describe 'macOS app icon and disk image publishing' {
             $spectreLicenses = Join-Path $root 'scripts/publish/licenses/spectre-console-0.57.2'
             [IO.Directory]::CreateDirectory($spectreLicenses) | Out-Null
             Copy-Item -Path (Join-Path $Repository 'scripts/publish/licenses/spectre-console-0.57.2/*') -Destination $spectreLicenses
+            $mcpLicenses = Join-Path $root 'scripts/publish/licenses/mcp-dependencies'
+            [IO.Directory]::CreateDirectory($mcpLicenses) | Out-Null
+            Copy-Item -Path (Join-Path $Repository 'scripts/publish/licenses/mcp-dependencies/*') -Destination $mcpLicenses
             [IO.File]::WriteAllBytes((Join-Path $assets 'AppIcon.icns'), [byte[]](105, 99, 110, 115, 0, 0, 0, 8))
             foreach ($directory in @($ffmpeg, $sdl))
             {
@@ -755,18 +777,28 @@ Describe 'macOS app icon and disk image publishing' {
             Mock Find-AegiNextCommand { 'fixture-dotnet' }
             $script:managedPublishDirectories = [Collections.Generic.List[string]]::new()
             Mock Test-AegiNextPublishedCli {}
+            Mock Test-AegiNextPublishedMcp {}
+            Mock Test-AegiNextWhisperRuntime {}
+            Mock Add-AegiNextWhisperRuntime {
+                Set-Content -LiteralPath (Join-Path $Payload 'tools/whisper-cli') -Value 'fixture Whisper tool'
+                Set-Content -LiteralPath (Join-Path $Payload 'LICENSE-whisper.cpp.txt') -Value 'fixture Whisper license'
+                [pscustomobject]@{ RelativePath = 'tools/whisper-cli'; Version = '1.9.6' }
+            }
             Mock Copy-AegiNextMacDependencyClosure { [pscustomobject]@{ Dependencies = @(); MinimumOSVersion = '14.0'; PackageRoots = @() } }
             Mock Invoke-AegiNextPublishCommand {
                 param($FilePath, $Arguments)
                 if ($Arguments[0] -eq 'publish')
                 {
                     $script:managedPublishDirectories.Add($Arguments[3])
-                    $name = switch ([IO.Path]::GetFileName($Arguments[1])) { 'AegiNext.Desktop.csproj' { 'aegi-next' }; 'AegiNext.ExportWorker.csproj' { 'aegn-exporter' }; 'AegiNext.Cli.csproj' { 'aegnc' }; default { throw 'Unexpected project.' } }
+                    $name = switch ([IO.Path]::GetFileName($Arguments[1])) { 'AegiNext.Desktop.csproj' { 'aegi-next' }; 'AegiNext.ExportWorker.csproj' { 'aegn-exporter' }; 'AegiNext.Cli.csproj' { 'aegnc' }; 'AegiNext.Mcp.csproj' { 'aegn-mcp' }; default { throw 'Unexpected project.' } }
                     foreach ($filename in @("$name$(if ($Arguments -contains 'win-x64') { '.exe' })", "$name.dll", "$name.deps.json", 'shared-runtime.dll'))
                     {
                         Set-Content -LiteralPath (Join-Path $Arguments[3] $filename) -Value 'fixture entry point'
                     }
-                    Set-Content -LiteralPath (Join-Path $Arguments[3] "$name.runtimeconfig.json") -Value '{"runtimeOptions":{"tfm":"net10.0","includedFrameworks":[{"name":"Microsoft.NETCore.App","version":"10.0.12"}]}}'
+                    $includedFrameworks = @(@{ name = 'Microsoft.NETCore.App'; version = '10.0.12' })
+                    if ($name -eq 'aegn-mcp') { $includedFrameworks += @{ name = 'Microsoft.AspNetCore.App'; version = '10.0.12' } }
+                    @{ runtimeOptions = @{ tfm = 'net10.0'; includedFrameworks = $includedFrameworks } } |
+                        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Arguments[3] "$name.runtimeconfig.json") -Encoding utf8NoBOM
                     if ($name -eq 'aegi-next')
                     {
                         $languages = Join-Path $Arguments[3] 'i18n'
@@ -786,9 +818,16 @@ Describe 'macOS app icon and disk image publishing' {
                     {
                         Test-Path -LiteralPath (Join-Path $modelRoot $name) -PathType Leaf | Should -BeTrue
                     }
-                    if ([IO.Path]::GetFileName($Arguments[-1]) -eq 'aegnc')
+                    $companion = switch ([IO.Path]::GetFileName($Arguments[-1]))
                     {
-                        $script:macPublishStages.Add($(if ($Arguments -contains '--sign') { 'cli-sign' } else { 'cli-verify' }))
+                        'aegnc' { 'cli' }
+                        'aegn-mcp' { 'mcp' }
+                        'whisper-cli' { 'whisper' }
+                    }
+                    if ($companion)
+                    {
+                        $action = if ($Arguments -contains '--sign') { 'sign' } else { 'verify' }
+                        $script:macPublishStages.Add("$companion-$action")
                         return ''
                     }
                     $contents = Join-Path $Arguments[-1] 'Contents'
@@ -809,7 +848,7 @@ Describe 'macOS app icon and disk image publishing' {
                 $PublishDirectory | Should -Be $output
                 $ProductVersion | Should -Be $Snapshot.ProductVersion
                 $RuntimeIdentifier | Should -Be $script:macPublishRuntimeIdentifier
-                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|sign|verify'
+                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify|sign|verify'
                 Test-Path -LiteralPath (Join-Path $output 'package-manifest.json') | Should -BeFalse
                 Test-Path -LiteralPath (Join-Path $AppDirectory 'Contents/MacOS/models/koumori/snap-model.onnx') -PathType Leaf | Should -BeTrue
                 $script:macPublishStages.Add('dmg')
@@ -830,8 +869,8 @@ Describe 'macOS app icon and disk image publishing' {
             }
             Invoke-AegiNextPublish @publishArguments
             Should -Invoke Get-AegiNextBuildVersion -Times 1 -Exactly -ParameterFilter { $RequireRelease }
-            $script:managedPublishDirectories.Count | Should -Be 3
-            @($script:managedPublishDirectories | Select-Object -Unique).Count | Should -Be 3
+            $script:managedPublishDirectories.Count | Should -Be 4
+            @($script:managedPublishDirectories | Select-Object -Unique).Count | Should -Be 4
             foreach ($staging in $script:managedPublishDirectories)
             {
                 Test-Path -LiteralPath $staging | Should -BeFalse
@@ -855,6 +894,9 @@ Describe 'macOS app icon and disk image publishing' {
             $manifest.BuildNumber | Should -Be 271
             $paths = @($manifest.Files | ForEach-Object { $_.Path.Replace('\', '/') })
             $paths | Should -Contain 'AegiNext.app/Contents/Resources/AppIcon.icns'
+            $paths | Should -Contain 'AegiNext.app/Contents/MacOS/aegn-mcp'
+            $paths | Should -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli'
+            @($manifest.Licenses | Where-Object { [IO.Path]::GetFullPath($_.PackageRoot) -eq $mcpLicenses }).Count | Should -Be 4
             $manifest.Koumori.SchemaVersion | Should -Be 3
             $manifest.Koumori.ModelId | Should -Be $ModelFixture.ModelId
             $manifest.Koumori.FileCount | Should -Be $ModelFixture.Names.Count
@@ -874,16 +916,17 @@ Describe 'macOS app icon and disk image publishing' {
             if ($CreateDmg)
             {
                 $paths | Should -Contain "AegiNext-$($Snapshot.ProductVersion)-$RuntimeIdentifier.dmg"
-                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|sign|verify|dmg'
+                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify|sign|verify|dmg'
                 Should -Invoke New-AegiNextMacDiskImage -Times 1 -Exactly
             }
             else
             {
                 $paths | Should -Not -Contain "AegiNext-$($Snapshot.ProductVersion)-$RuntimeIdentifier.dmg"
-                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|sign|verify'
+                ($script:macPublishStages -join '|') | Should -Be 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify|sign|verify'
                 Should -Invoke New-AegiNextMacDiskImage -Times 0 -Exactly
             }
             Should -Invoke Test-AegiNextPublishedCli -Times 1 -Exactly -ParameterFilter { $RuntimeIdentifier -eq $script:macPublishRuntimeIdentifier -and $ProductVersion -eq $Snapshot.ProductVersion }
+            Should -Invoke Test-AegiNextPublishedMcp -Times 1 -Exactly -ParameterFilter { $RuntimeIdentifier -eq $script:macPublishRuntimeIdentifier -and $ProductVersion -eq $Snapshot.ProductVersion }
             (Test-AegiNextPublishedPackage -PackageDirectory $output).HashesVerified | Should -BeTrue
         }
     }
@@ -1264,29 +1307,31 @@ Describe 'Three entry package contracts' {
         else { { Test-AegiNextPublishedPackage $root } | Should -Throw '*Missing package entry point or sidecar: aegnc*' }
     }
 
-    It 'collects CLI-only NuGet notices and deduplicates packages shared by the three projects' {
+    It 'collects CLI and MCP NuGet notices and deduplicates packages shared by all entry points' {
         InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive } {
             param($Fixture)
             $packages = Join-Path $Fixture 'packages'
-            foreach ($package in @('shared/1.0.0', 'cli-only/1.0.0'))
+            foreach ($package in @('shared/1.0.0', 'cli-only/1.0.0', 'mcp-only/1.0.0'))
             {
                 [IO.Directory]::CreateDirectory((Join-Path $packages $package)) | Out-Null
             }
-            foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli'))
+            foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli', 'AegiNext.Mcp'))
             {
                 $assets = Join-Path $Fixture "src/$project/obj/win-x64"
                 [IO.Directory]::CreateDirectory($assets) | Out-Null
                 $libraries = @{ 'shared/1.0.0' = @{ type = 'package'; path = 'shared/1.0.0' } }
                 if ($project -eq 'AegiNext.Cli') { $libraries['cli-only/1.0.0'] = @{ type = 'package'; path = 'cli-only/1.0.0' } }
+                if ($project -eq 'AegiNext.Mcp') { $libraries['mcp-only/1.0.0'] = @{ type = 'package'; path = 'mcp-only/1.0.0' } }
                 @{ libraries = $libraries; packageFolders = @{ $packages = @{} } } |
                     ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $assets 'project.assets.json')
             }
             $roots = @(Get-AegiNextNugetLicenseRoot $Fixture 'win-x64')
-            $roots.Count | Should -Be 2
+            $roots.Count | Should -Be 3
             $roots | Should -Contain (Join-Path $packages 'shared/1.0.0')
             $roots | Should -Contain (Join-Path $packages 'cli-only/1.0.0')
-            Remove-Item -LiteralPath (Join-Path $Fixture 'src/AegiNext.Cli/obj/win-x64/project.assets.json')
-            { Get-AegiNextNugetLicenseRoot $Fixture 'win-x64' } | Should -Throw '*Missing restored dependency inventory*AegiNext.Cli*'
+            $roots | Should -Contain (Join-Path $packages 'mcp-only/1.0.0')
+            Remove-Item -LiteralPath (Join-Path $Fixture 'src/AegiNext.Mcp/obj/win-x64/project.assets.json')
+            { Get-AegiNextNugetLicenseRoot $Fixture 'win-x64' } | Should -Throw '*Missing restored dependency inventory*AegiNext.Mcp*'
         }
     }
 

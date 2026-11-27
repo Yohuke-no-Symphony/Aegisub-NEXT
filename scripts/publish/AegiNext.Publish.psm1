@@ -7,6 +7,7 @@ Import-Module ([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../build/AegiNex
 . (Join-Path $PSScriptRoot 'AegiNext.AppBundle.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.WindowsInstaller.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.ModelPackage.ps1')
+. (Join-Path $PSScriptRoot 'AegiNext.Whisper.ps1')
 
 function Invoke-AegiNextPublishCommand
 {
@@ -84,7 +85,7 @@ function Get-AegiNextNugetLicenseRoot
 {
     param([string] $RepositoryRoot, [string] $RuntimeIdentifier)
     $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli'))
+    foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli', 'AegiNext.Mcp'))
     {
         $assets = Join-Path $RepositoryRoot "src/$project/obj/$RuntimeIdentifier/project.assets.json"
         if (!(Test-Path -LiteralPath $assets)) { throw "Missing restored dependency inventory: $assets" }
@@ -201,7 +202,7 @@ function Test-AegiNextPublishedPackage
     $root = [IO.Path]::GetFullPath($PackageDirectory)
     $manifestPath = Join-Path $root 'package-manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-    if ($manifest.SchemaVersion -notin @(1, 2) -or !$manifest.SelfContained) { throw 'Unsupported or incomplete package manifest.' }
+    if ($manifest.SchemaVersion -notin @(1, 2, 3) -or !$manifest.SelfContained) { throw 'Unsupported or incomplete package manifest.' }
     $packageVersion = ConvertTo-AegiNextProductVersion -Value $manifest.ProductVersion
     $identityFields = @('ReleaseTag', 'Channel', 'ReleaseSequence', 'BuildNumber')
     $presentIdentityFields = @($identityFields | Where-Object { $manifest.PSObject.Properties.Name -contains $_ })
@@ -259,12 +260,14 @@ function Test-AegiNextPublishedPackage
             throw 'The bundled Koumori model does not match its package metadata.'
         }
     }
-    if ($manifest.SchemaVersion -eq 2)
+    if ($manifest.SchemaVersion -ge 2)
     {
         $entries = @('aegi-next', 'aegn-exporter', 'aegnc')
-        if (@($manifest.EntryPoints).Count -ne 3 -or @($manifest.EntryPoints | Sort-Object -Unique).Count -ne 3 -or
+        if ($manifest.SchemaVersion -eq 3) { $entries += 'aegn-mcp' }
+        if (@($manifest.EntryPoints).Count -ne $entries.Count -or @($manifest.EntryPoints | Sort-Object -Unique).Count -ne $entries.Count -or
             @($entries | Where-Object { $_ -notin $manifest.EntryPoints }).Count)
         {
+            if ($manifest.SchemaVersion -eq 3) { throw 'Schema 3 requires the complete desktop, exporter, CLI and MCP entry points.' }
             throw 'Schema 2 requires the complete desktop, exporter and CLI entry points.'
         }
         $suffix = if ($manifest.RuntimeIdentifier -eq 'win-x64') { '.exe' } else { '' }
@@ -279,11 +282,31 @@ function Test-AegiNextPublishedPackage
                 }
             }
         }
-        $null = Get-AegiNextPublishedRuntimeFramework $payload
-        if (@($manifest.RuntimeFrameworks).Count -ne 3 -or
+        $runtimeFrameworks = @(Get-AegiNextPublishedRuntimeFramework -Payload $payload -EntryPoints $entries)
+        if (@($manifest.RuntimeFrameworks).Count -ne $entries.Count -or
             @($entries | Where-Object { $_ -notin $manifest.RuntimeFrameworks.Application }).Count)
         {
+            if ($manifest.SchemaVersion -eq 3) { throw 'Schema 3 requires runtime metadata for all four entry points.' }
             throw 'Schema 2 requires runtime metadata for all three entry points.'
+        }
+        if ($manifest.SchemaVersion -eq 3)
+        {
+            $mcpFrameworks = $runtimeFrameworks | Where-Object Application -eq 'aegn-mcp'
+            $mcpMetadata = $manifest.RuntimeFrameworks | Where-Object Application -eq 'aegn-mcp'
+            if (($mcpFrameworks | ConvertTo-Json -Depth 5 -Compress) -cne ($mcpMetadata | ConvertTo-Json -Depth 5 -Compress))
+            {
+                throw 'The bundled MCP runtime does not match its package metadata.'
+            }
+            $whisperPath = "tools/whisper-cli$suffix"
+            $whisperFiles = @($whisperPath, 'LICENSE-whisper.cpp.txt')
+            if (@($whisperFiles | Where-Object { !$expected.Contains((Join-Path $payload $_)) }).Count -or
+                'Whisper' -notin $manifest.PSObject.Properties.Name -or
+                $manifest.Whisper.RelativePath -cne $whisperPath -or $manifest.Whisper.Version -notmatch '\A\d+\.\d+\.\d+\z' -or
+                $whisperPath -cnotin $manifest.Tools -or
+                @($manifest.ToolVersions | Where-Object { $_.Name -ceq 'whisper-cli' -and $_.Path -ceq $whisperPath -and $_.Version -ceq $manifest.Whisper.Version }).Count -ne 1)
+            {
+                throw 'Schema 3 requires the Whisper runtime and its bundled license and version metadata.'
+            }
         }
     }
     return [pscustomobject]@{ RuntimeIdentifier = $manifest.RuntimeIdentifier; ProductVersion = $manifest.ProductVersion; FileCount = $expected.Count; HashesVerified = $true; LocalizationVerified = $true; LanguageIDs = @($languages.LanguageID) }
@@ -333,7 +356,7 @@ function Invoke-AegiNextPublish
     $managedStaging = [IO.Directory]::CreateDirectory((Join-Path $publishRoot ('.managed-staging-' + [guid]::NewGuid().ToString('N')))).FullName
     try
     {
-        foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli'))
+        foreach ($project in @('AegiNext.Desktop', 'AegiNext.ExportWorker', 'AegiNext.Cli', 'AegiNext.Mcp'))
         {
             Write-Information -InformationAction Continue -MessageData "[publish] Publishing $project (self-contained, $rid)..."
             $staging = Join-Path $managedStaging $project
@@ -368,8 +391,34 @@ function Invoke-AegiNextPublish
         $sourcePaths[[IO.Path]::GetFullPath($destination)] = [IO.Path]::GetFullPath($source)
     }
     $toolSuffix = if ($hostInfo.Platform -eq 'Windows') { '.exe' } else { '' }
+    $whisper = Add-AegiNextWhisperRuntime -RepositoryRoot $RepositoryRoot -Payload $payload -RuntimeIdentifier $rid -NativePrefixes $report.NativePrefixes -Jobs $Jobs
     $sourceIdentity = Get-AegiNextSourceIdentity $RepositoryRoot
-    $manifest = [ordered]@{ SchemaVersion = 2; EntryPoints = @('aegi-next', 'aegn-exporter', 'aegnc'); ProductVersion = $versionText; ReleaseTag = $buildVersion.ReleaseTag; Channel = $buildVersion.Channel; ReleaseSequence = $buildVersion.ReleaseSequence; BuildNumber = $buildVersion.BuildNumber; RuntimeIdentifier = $rid; SelfContained = $true; BuildTimeUtc = [DateTime]::UtcNow.ToString('O'); GitSha = $buildVersion.GitSha; WorkingTreeDirty = $sourceIdentity.WorkingTreeDirty; GitMetadataStatus = $sourceIdentity.Status; Tools = @("tools/ffmpeg$toolSuffix", "tools/ffprobe$toolSuffix"); ToolVersions = @(); RuntimeFrameworks = @(Get-AegiNextPublishedRuntimeFramework $payload); CompilerRuntime = $compilerRuntime; OperatingSystemPolicy = (Get-AegiNextRuntimeOperatingSystemPolicy $hostInfo); Dependencies = @(); MinimumOSVersion = $null; Licenses = @(); Files = @() }
+    $entryPoints = @('aegi-next', 'aegn-exporter', 'aegnc', 'aegn-mcp')
+    $manifest = [ordered]@{
+        SchemaVersion = 3
+        EntryPoints = $entryPoints
+        ProductVersion = $versionText
+        ReleaseTag = $buildVersion.ReleaseTag
+        Channel = $buildVersion.Channel
+        ReleaseSequence = $buildVersion.ReleaseSequence
+        BuildNumber = $buildVersion.BuildNumber
+        RuntimeIdentifier = $rid
+        SelfContained = $true
+        BuildTimeUtc = [DateTime]::UtcNow.ToString('O')
+        GitSha = $buildVersion.GitSha
+        WorkingTreeDirty = $sourceIdentity.WorkingTreeDirty
+        GitMetadataStatus = $sourceIdentity.Status
+        Tools = @("tools/ffmpeg$toolSuffix", "tools/ffprobe$toolSuffix", $whisper.RelativePath)
+        ToolVersions = @()
+        Whisper = $whisper
+        RuntimeFrameworks = @(Get-AegiNextPublishedRuntimeFramework -Payload $payload -EntryPoints $entryPoints)
+        CompilerRuntime = $compilerRuntime
+        OperatingSystemPolicy = (Get-AegiNextRuntimeOperatingSystemPolicy $hostInfo)
+        Dependencies = @()
+        MinimumOSVersion = $null
+        Licenses = @()
+        Files = @()
+    }
     $bundledModel = Copy-AegiNextKoumoriModel -RepositoryRoot $RepositoryRoot -Payload $payload -ModelPackage $modelPackage
     if ($null -ne $bundledModel)
     {
@@ -381,8 +430,9 @@ function Invoke-AegiNextPublish
         Write-Information -InformationAction Continue -MessageData '[publish] No optional Koumori model found; publishing without a bundled model.'
     }
     $spectreLicenseRoot = Join-Path $RepositoryRoot 'scripts/publish/licenses/spectre-console-0.57.2'
-    $licenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $payload, $LicenseDirectory) + $RuntimeDependencyDirectory + @(Get-AegiNextNugetLicenseRoot $RepositoryRoot $rid)
-    $requiredLicenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot)
+    $mcpLicenseRoot = Join-Path $RepositoryRoot 'scripts/publish/licenses/mcp-dependencies'
+    $licenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $mcpLicenseRoot, $payload, $LicenseDirectory) + $RuntimeDependencyDirectory + @(Get-AegiNextNugetLicenseRoot $RepositoryRoot $rid)
+    $requiredLicenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $mcpLicenseRoot)
     if ($hostInfo.Platform -eq 'MacOS')
     {
         Write-Information -InformationAction Continue -MessageData '[publish] Resolving macOS runtime dependencies and bundle metadata...'
@@ -435,8 +485,12 @@ function Invoke-AegiNextPublish
     {
         $app = Split-Path (Split-Path $payload)
         Write-Information -InformationAction Continue -MessageData '[publish] Signing and verifying the macOS app...'
-        $null = Invoke-AegiNextPublishCommand '/usr/bin/codesign' @('--force', '--sign', $SigningIdentity, (Join-Path $payload 'aegnc')) $RepositoryRoot -StreamOutput
-        $null = Invoke-AegiNextPublishCommand '/usr/bin/codesign' @('--verify', '--strict', '--verbose=2', (Join-Path $payload 'aegnc')) $RepositoryRoot -StreamOutput
+        foreach ($entry in @('aegnc', 'aegn-mcp', $whisper.RelativePath))
+        {
+            $entryPath = Join-Path $payload $entry
+            $null = Invoke-AegiNextPublishCommand '/usr/bin/codesign' @('--force', '--sign', $SigningIdentity, $entryPath) $RepositoryRoot -StreamOutput
+            $null = Invoke-AegiNextPublishCommand '/usr/bin/codesign' @('--verify', '--strict', '--verbose=2', $entryPath) $RepositoryRoot -StreamOutput
+        }
         $null = Invoke-AegiNextPublishCommand '/usr/bin/codesign' @('--force', '--deep', '--sign', $SigningIdentity, $app) $RepositoryRoot -StreamOutput
         $null = Invoke-AegiNextPublishCommand '/usr/bin/codesign' @('--verify', '--deep', '--strict', '--verbose=2', $app) $RepositoryRoot -StreamOutput
         if ($CreateDmg)
@@ -447,8 +501,16 @@ function Invoke-AegiNextPublish
     }
     Write-Information -InformationAction Continue -MessageData '[publish] Checking packaged FFmpeg and FFprobe versions...'
     $manifest.ToolVersions = @(Get-AegiNextPublishedToolVersion $payload $rid)
+    Test-AegiNextWhisperRuntime -Payload $payload -RelativePath $whisper.RelativePath -Version $whisper.Version
+    $manifest.ToolVersions += [pscustomobject]@{
+        Name = 'whisper-cli'
+        Path = $whisper.RelativePath
+        Version = $whisper.Version
+        VersionLine = "whisper.cpp version: $($whisper.Version)"
+    }
     Write-Information -InformationAction Continue -MessageData '[publish] Checking packaged CLI help, version and subtitle conversion...'
     Test-AegiNextPublishedCli -Payload $payload -RuntimeIdentifier $rid -ProductVersion $versionText
+    Test-AegiNextPublishedMcp -Payload $payload -RuntimeIdentifier $rid -ProductVersion $versionText
     if ($CreateInstaller)
     {
         $null = Test-AegiNextPublishedLocalization -PayloadDirectory $payload

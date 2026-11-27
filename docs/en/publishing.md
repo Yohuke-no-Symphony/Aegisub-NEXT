@@ -94,6 +94,8 @@ The complete payload includes self-contained .NET, the desktop app, `AegiNext.Ex
 
 Spectre's pinned upstream license and package notice are stored in `scripts/publish/licenses/`; update them together when upgrading the packages in `Directory.Packages.props`.
 
+The package also includes the self-contained `aegn-mcp` process with the ASP.NET Core runtime and the CPU build of `tools/whisper-cli`. Package manifest schema 3 records both executables and the transcription runtime license. The desktop app starts the MCP process at launch. Users can install the Whisper model from MCP settings when needed.
+
 `publish.ps1` and `release.ps1` automatically inspect `models/koumori/` at the repository root. A missing directory or one containing only a README is skipped. When `manifest.json` is present, publishing validates the schema 1/2/3 runtime files and SHA-256 digests, then copies only the manifest, its referenced ONNX files, frontend/decoder configuration, and the original encoder license for schema 2/3. Checkpoints, READMEs, and training material are excluded. Publishing fails if ONNX or frontend files are present without a manifest, or if the manifest is invalid, a referenced file is missing, or a digest does not match.
 
 Models are placed in `AegiNext/models/koumori/` on Windows and `AegiNext.app/Contents/MacOS/models/koumori/` on macOS, before application signing and NSIS/DMG creation. When models are included, `package-manifest.json` adds `Koumori` metadata, model files enter the complete file-hash inventory, and the encoder license is collected with other third-party notices. Publishing scripts do not accept an additional model source parameter.

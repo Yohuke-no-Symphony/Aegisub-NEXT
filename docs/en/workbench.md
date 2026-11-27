@@ -112,3 +112,14 @@ Settings manages language, theme, accent/audio/timeline colors, shortcuts, media
 Log supports filtering, copying, and clearing up to 2,000 session records. Errors mark View without stealing focus; records are not retained after restart.
 
 For debugging or bug reports, set the environment variable `AEGINEXT_DEBUG_LOG` to a file path (or `1` for `%APPDATA%\AegiNext\logs\debug.log`) before starting the app. Every Log record with its full stack trace, unhandled exceptions, and Avalonia warnings (such as binding errors) are then appended to that file, so tools and agents can read it. Unset, nothing is written.
+
+## Multiple projects and local MCP
+
+When opening a different project from an editor window, choose **Open in This Window**, **Open in a New Window**, or **Cancel**. Opening the same project file brings its existing window to the foreground.
+
+1. Open **Settings → MCP** to see the local address. The default is `http://127.0.0.1:17865/mcp`. Save your **Timing requirements** to include the latest text in timing tool responses.
+2. Select **Detect clients**. Select **Register** for ChatGPT / Codex, Claude Code, or DeepSeek Harness, then reload MCP in the local client. Registered clients can read and edit open projects. Select **Update connection** after changing the port or **Revoke** to remove access.
+3. Ask your assistant to list open projects first, then specify the project and subtitle. It can extract audio or video, inspect timestamped frames, read ONNX timing boundaries, or edit timing, subtitles, tracks, styles, and effects. Changes appear in the selected window and can be undone in the workbench.
+4. To recognize speech, download or import the Whisper model under **Settings → MCP → Offline speech transcription**, then ask the assistant to transcribe a subtitle or time range. ONNX timing uses the Koumori model in automatic timing settings.
+
+When calling tools directly, use `list_projects` to identify the open project session. Edits use its `expectedRevision` and a unique `requestId`. Long-running tools return a `jobId` and `instanceId` for `get_job`. `extract_media` returns local WAV or MP4 paths, `capture_frames` returns PNG frames with their actual times, and `transcribe_clip` returns text on the project timeline. Use `run_timing_analysis` to start ONNX analysis or `get_timing_result` to read existing results.

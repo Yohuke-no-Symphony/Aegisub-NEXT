@@ -1,3 +1,4 @@
+using System.Reflection;
 using AegiNext.Mcp.Protocol;
 
 namespace AegiNext.Mcp;
@@ -6,6 +7,11 @@ internal static class Program
 {
     internal static async Task<int> Main(string[] arguments)
     {
+        if (arguments is ["--version"])
+        {
+            Console.WriteLine(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
+            return 0;
+        }
         if (arguments is not ["--preferences-directory", var directory] || !Path.IsPathFullyQualified(directory))
         {
             return 2;
