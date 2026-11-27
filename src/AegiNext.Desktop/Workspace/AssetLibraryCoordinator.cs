@@ -72,13 +72,17 @@ internal sealed partial class AssetLibraryCoordinator(WorkbenchSession session, 
         }
     }
 
-    internal async Task ImportAsync(IReadOnlyList<string> paths, bool place, Guid? folderId = null,
+    internal async Task<Guid[]> ImportAsync(IReadOnlyList<string> paths, bool place, Guid? folderId = null,
         ScenePoint? position = null, bool forceManaged = false, MediaTime? time = null, Guid? trackId = null,
-        GraphicClipPlacement? capturedPlacement = null)
+        GraphicClipPlacement? capturedPlacement = null, CancellationToken cancellationToken = default, bool automation = false)
     {
-        if (paths.Count == 0 || session.IsProjectBusy || !session.TryCommitDrafts())
+        if (automation)
         {
-            return;
+            session.EnsureMcpProjectEditAllowed();
+        }
+        else if (paths.Count == 0 || session.IsProjectBusy || !session.TryCommitDrafts())
+        {
+            return [];
         }
         var captured = session.Editor.Snapshot;
         var revision = session.TaskInputRevision;
@@ -86,7 +90,8 @@ internal sealed partial class AssetLibraryCoordinator(WorkbenchSession session, 
         var placement = capturedPlacement ?? CapturePlacement(position, time, trackId);
         var requests = paths.Select(path => new ProjectImageImport(path, forceManaged || session.Preferences.Projects.CopyImportedAssetsToSources)).ToArray();
         Guid? selectedClip = null;
-        await session.ApplicationContext.Tasks.Submit(new AssetLibraryTask(session, async context =>
+        var importedIds = new Guid[paths.Count];
+        await session.SubmitMcpProjectTaskAsync(new AssetLibraryTask(session, async context =>
         {
             await using var prepared = await ProjectImageResources.PrepareAsync(requests, directory, captured.Assets, context.CancellationToken);
             var metadata = await ProbeAsync(prepared.Assets, context.CancellationToken);
@@ -104,6 +109,7 @@ internal sealed partial class AssetLibraryCoordinator(WorkbenchSession session, 
                 var name = Path.GetFileNameWithoutExtension(paths[index]);
                 var item = new ProjectAssetLibraryItem(Guid.NewGuid(), asset.Id, name, folderId);
                 document = ProjectEditingOperations.AddAssetLibraryItem(document, item);
+                importedIds[index] = item.Id;
                 if (place)
                 {
                     var result = PlaceImage(document, asset, metadata[index], name, placement);
@@ -112,31 +118,38 @@ internal sealed partial class AssetLibraryCoordinator(WorkbenchSession session, 
                 }
             }
             using var lease = context.AcquireEditLease();
-            context.EnterCommit(() => IsCurrent(captured, revision, directory));
+            context.EnterCommit(() => IsCurrent(captured, revision, directory) &&
+                (!automation || session.IsMcpProjectInputCurrent(captured, revision)));
             await prepared.CommitAsync(CancellationToken.None);
             session.Editor.Apply(place ? "Import and place images" : "Import images", _ => document);
             prepared.Accept();
-        })).Completion;
-        if (selectedClip is { } id && session.Editor.Snapshot.Layers.Any(layer => layer.Id == id))
+        }), cancellationToken);
+        if (!automation && selectedClip is { } id && session.Editor.Snapshot.Layers.Any(layer => layer.Id == id))
         {
             session.SelectLayer(id, [id]);
         }
+        return importedIds;
     }
 
-    internal async Task PlaceAsync(Guid itemId, ScenePoint? position = null, MediaTime? time = null, Guid? trackId = null)
+    internal async Task<Guid?> PlaceAsync(Guid itemId, ScenePoint? position = null, MediaTime? time = null, Guid? trackId = null,
+        GraphicClipPlacement? capturedPlacement = null, CancellationToken cancellationToken = default, bool automation = false)
     {
-        if (session.IsProjectBusy || !session.TryCommitDrafts())
+        if (automation)
         {
-            return;
+            session.EnsureMcpProjectEditAllowed();
+        }
+        else if (session.IsProjectBusy || !session.TryCommitDrafts())
+        {
+            return null;
         }
         var captured = session.Editor.Snapshot;
         var item = captured.AssetLibrary.Items.Single(value => value.Id == itemId);
         var asset = captured.Assets.Single(value => value.Id == item.AssetId);
-        var placement = CapturePlacement(position, time, trackId);
+        var placement = capturedPlacement ?? CapturePlacement(position, time, trackId);
         var directory = session.ProjectDirectory;
         var revision = session.TaskInputRevision;
         Guid? createdClipId = null;
-        await session.ApplicationContext.Tasks.Submit(new AssetLibraryTask(session, async context =>
+        await session.SubmitMcpProjectTaskAsync(new AssetLibraryTask(session, async context =>
         {
             var info = await Task.Run(() =>
             {
@@ -146,14 +159,16 @@ internal sealed partial class AssetLibraryCoordinator(WorkbenchSession session, 
             }, context.CancellationToken);
             var result = PlaceImage(captured, asset, info, item.Name, placement);
             using var lease = context.AcquireEditLease();
-            context.EnterCommit(() => IsCurrent(captured, revision, directory));
+            context.EnterCommit(() => IsCurrent(captured, revision, directory) &&
+                (!automation || session.IsMcpProjectInputCurrent(captured, revision)));
             session.Editor.Apply("Place image", _ => result.Document);
             createdClipId = result.ClipId;
-        })).Completion;
-        if (createdClipId is { } id && session.Editor.Snapshot.Layers.Any(layer => layer.Id == id))
+        }), cancellationToken);
+        if (!automation && createdClipId is { } id && session.Editor.Snapshot.Layers.Any(layer => layer.Id == id))
         {
             session.SelectLayer(id, [id]);
         }
+        return createdClipId;
     }
 
     internal async Task ReplaceSelectedAsync()

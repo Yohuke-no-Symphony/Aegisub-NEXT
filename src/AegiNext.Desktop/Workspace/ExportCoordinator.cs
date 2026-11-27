@@ -59,6 +59,42 @@ internal sealed class ExportCoordinator(WorkbenchSession session, IWorkbenchDial
         return Completion;
     }
 
+    internal Task<TResult> StartMcpExportAsync<TResult>(AegiTask<TResult> operation, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!CanStart || session.IsProjectBusy || session.IsClosing)
+        {
+            throw new AegiNext.Mcp.Protocol.McpOperationException("project_busy", "The project is not ready to start an export.");
+        }
+
+        activeOperation = true;
+        revision++;
+        session.ViewModel.Export.RefreshTaskState();
+        session.ViewModel.RefreshCommands();
+        var completion = SubmitMcpAsync(operation, cancellationToken);
+        Completion = completion;
+        return completion;
+    }
+
+    private async Task<TResult> SubmitMcpAsync<TResult>(AegiTask<TResult> operation, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var handle = session.ApplicationContext.Tasks.Submit(operation);
+            taskHandle = handle;
+            using var registration = cancellationToken.Register(() => handle.RequestCancel());
+            return await handle.Completion;
+        }
+        finally
+        {
+            taskHandle = null;
+            activeOperation = false;
+            session.ViewModel.Export.IsRunning = false;
+            session.ViewModel.Export.RefreshTaskState();
+            session.ViewModel.RefreshCommands();
+        }
+    }
+
     private async Task ChooseAndRunAsync()
     {
         try

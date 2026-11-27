@@ -587,7 +587,8 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         await session.ApplicationContext.Tasks.Submit(new SwitchProjectMediaTask(session, this, path, updateProject)).Completion;
     }
 
-    internal async Task OpenMediaCoreAsync(string path, bool updateProject, AegiTaskExecutionContext context)
+    internal async Task OpenMediaCoreAsync(string path, bool updateProject, AegiTaskExecutionContext context,
+        Func<bool>? isAutomationInputCurrent = null)
     {
         using var editLease = context.AcquireEditLease();
         var previousDocument = session.Editor.Snapshot;
@@ -606,7 +607,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             if (updateProject)
             {
                 var asset = await ProjectResources.ImportAsync(path, ProjectAssetKind.MEDIA, session.ProjectDirectory, context.CancellationToken);
-                context.EnterCommit(() => !session.IsClosing);
+                context.EnterCommit(() => !session.IsClosing && (isAutomationInputCurrent?.Invoke() ?? true));
                 session.Editor.Apply("Bind media", document => document with
                 {
                     Width = media.VideoWidth ?? document.Width, Height = media.VideoHeight ?? document.Height,
@@ -883,7 +884,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
     }
 
     internal async Task ImportSubtitlesCoreAsync(string path, SubtitleExchangeFormat format, ProjectDocument captured, long inputRevision,
-        Guid? trackId, Guid? presetId, Task fontLoading, AegiTaskExecutionContext context)
+        Guid? trackId, Guid? presetId, Task fontLoading, AegiTaskExecutionContext context, McpSubtitleConversion? automation = null)
     {
         Guid? firstCueId;
         var ass = format == SubtitleExchangeFormat.ASS;
@@ -904,7 +905,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 return AssSubtitleFormat.Parse(text, captured.Width, captured.Height, fontWeightResolver,
                     placementMeasurer: measurer, maskGeometryCombiner: new AssMaskGeometryCombiner());
             }, context.CancellationToken);
-            if (!await ConfirmConversionAsync(result.Diagnostics.AddRange(timingDiagnostics), result.Lines, result.Layers))
+            if (!await ConfirmConversionAsync(result.Diagnostics.AddRange(timingDiagnostics), result.Lines, result.Layers, automation))
             {
                 return;
             }
@@ -924,7 +925,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 lines = lrc.Lines;
                 formatDiagnostics = lrc.Diagnostics;
             }
-            if (!await ConfirmConversionAsync(formatDiagnostics.AddRange(timingDiagnostics), lines))
+            if (!await ConfirmConversionAsync(formatDiagnostics.AddRange(timingDiagnostics), lines, automation: automation))
             {
                 return;
             }
@@ -947,13 +948,18 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         using (context.AcquireEditLease())
         {
             context.EnterCommit(() => !session.IsClosing && inputRevision == session.TaskInputRevision &&
-                !session.HasProjectDrafts && ReferenceEquals(captured, session.Editor.Snapshot));
+                !session.HasProjectDrafts && ReferenceEquals(captured, session.Editor.Snapshot) &&
+                (automation is null || session.IsMcpProjectInputCurrent(captured, inputRevision)));
             session.Editor.Apply("Import subtitles", _ => imported);
             firstCueId = lines.IsEmpty ? null : lines[0].Id;
             var importedCount = assResult is { Layers.IsEmpty: false } ? assResult.Layers.Length : lines.Length;
             session.LogInfo("Subtitles", $"{Localization.Get("WorkflowLog.SubtitlesImported")} ({importedCount})", path);
         }
 
+        if (automation is not null)
+        {
+            return;
+        }
         if (firstCueId is { } id)
         {
             session.SelectTrack(session.ClipIndex.GetSubtitleTrackId(id));
@@ -1000,7 +1006,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
     }
 
     internal async Task ExportSubtitlesCoreAsync(string path, ProjectDocument document, SubtitleExchangeFormat format,
-        AegiTaskExecutionContext context)
+        AegiTaskExecutionContext context, McpSubtitleConversion? automation = null)
     {
         var mapping = SubtitleTimelineExchange.GetMapping(document.Media);
         var timeOffset = mapping?.Origin ?? MediaTime.Zero;
@@ -1020,7 +1026,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 SubtitleTextFormat.WriteSrt(document.Subtitles.OrderBy(line => line.Start), timeOffset),
                 SubtitleFormatLossAnalysis.ForSrt(document));
         }, context.CancellationToken);
-        if (!await ConfirmConversionAsync(result.Diagnostics.AddRange(SubtitleTimingDiagnostics(mapping)), document.Subtitles, document.Layers))
+        if (!await ConfirmConversionAsync(result.Diagnostics.AddRange(SubtitleTimingDiagnostics(mapping)), document.Subtitles, document.Layers, automation))
         {
             throw new OperationCanceledException(context.CancellationToken);
         }
@@ -1030,7 +1036,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         {
             await File.WriteAllTextAsync(temporary, result.Text, new UTF8Encoding(false, true), context.CancellationToken);
             context.EnterCommit();
-            File.Move(temporary, path, true);
+            File.Move(temporary, path, overwrite: automation is null);
             session.LogInfo("Subtitles", Localization.Get("WorkflowLog.SubtitlesExported"), path);
         }
         finally
@@ -1066,8 +1072,12 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
     }
 
     private Task<bool> ConfirmConversionAsync(ImmutableArray<SubtitleFormatDiagnostic> diagnostics,
-        ImmutableArray<SubtitleLine> lines, ImmutableArray<ProjectLayer> layers = default)
+        ImmutableArray<SubtitleLine> lines, ImmutableArray<ProjectLayer> layers = default, McpSubtitleConversion? automation = null)
     {
+        if (automation is not null)
+        {
+            return automation.Review(diagnostics);
+        }
         if (diagnostics.IsEmpty)
         {
             return Task.FromResult(true);

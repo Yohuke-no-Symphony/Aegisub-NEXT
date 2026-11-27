@@ -48,6 +48,16 @@ public static partial class ProjectEditingOperations
             SubtitleStyleReplacement.Apply(document, new HashSet<Guid> { subtitleId }, style));
     }
 
+    /// <summary>修改字幕基础样式并调整已有样式尺寸单位，保留局部覆盖与逐字计时。</summary>
+    public static ProjectDocument EditSubtitleStyle(ProjectDocument document, Guid subtitleId, SubtitleStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        ProjectValidator.Validate(document);
+        var line = document.Subtitles[SubtitleIndex(document, subtitleId)];
+        return line.Style == style ? document : Verified(
+            SubtitleStyleReplacement.Apply(document, new HashSet<Guid> { subtitleId }, style, clearInlineSpans: false));
+    }
+
     /// <summary>精确修改逐字片段时长并顺延后续片段；允许超出字幕可见范围，保留字幕与图层起止。</summary>
     public static ProjectDocument SetKaraokeClipDuration(ProjectDocument document, Guid subtitleId, Guid clipId, MediaTime duration)
     {

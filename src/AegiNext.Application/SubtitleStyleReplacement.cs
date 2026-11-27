@@ -6,7 +6,8 @@ namespace AegiNext.Application;
 
 internal static class SubtitleStyleReplacement
 {
-    internal static ProjectDocument Apply(ProjectDocument document, IReadOnlySet<Guid> subtitleIds, SubtitleStyle style)
+    internal static ProjectDocument Apply(ProjectDocument document, IReadOnlySet<Guid> subtitleIds, SubtitleStyle style,
+        bool clearInlineSpans = true)
     {
         var sources = document.Subtitles.Where(line => subtitleIds.Contains(line.Id)).ToDictionary(line => line.Id);
         var targetScale = SubtitleStyleScaling.GetScaleFactor(style.Scaling, document.Width, document.Height);
@@ -28,13 +29,16 @@ internal static class SubtitleStyleReplacement
         }
         return document with
         {
-            Subtitles = document.Subtitles.Select(line => sources.ContainsKey(line.Id)
-                ? SubtitleStyleScaling.ConvertUnits(line, style.Scaling, document.Width, document.Height) with
-                {
-                    Style = style, InlineSpans = []
-                } : line).ToImmutableArray(),
+            Subtitles = document.Subtitles.Select(line => !sources.ContainsKey(line.Id) ? line :
+                SetStyle(SubtitleStyleScaling.ConvertUnits(line, style.Scaling, document.Width, document.Height), style, clearInlineSpans))
+                .ToImmutableArray(),
             Layers = changedLayers?.ToImmutable() ?? document.Layers
         };
+    }
+
+    private static SubtitleLine SetStyle(SubtitleLine line, SubtitleStyle style, bool clearInlineSpans)
+    {
+        return line with { Style = style, InlineSpans = clearInlineSpans ? [] : line.InlineSpans };
     }
 
     private static ProjectLayer RebaseLayer(ProjectLayer layer, SubtitleScalingSettings source, double targetScale,

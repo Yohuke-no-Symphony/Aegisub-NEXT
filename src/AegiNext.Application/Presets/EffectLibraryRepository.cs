@@ -11,10 +11,10 @@ public sealed class EffectLibraryRepository : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Lock lifetime = new();
+    private readonly string leasePath;
     private EffectLibrarySnapshot snapshot = new();
     private EffectLibraryManifest? manifest;
     private ImmutableArray<Exception> maintenanceErrors = [];
-    private bool loaded;
     private bool disposed;
     private int operations;
 
@@ -25,6 +25,7 @@ public sealed class EffectLibraryRepository : IDisposable
         FontDirectoryPath = AbsolutePath(absoluteFontDirectoryPath ?? Path.Combine(Path.GetDirectoryName(DirectoryPath)!, "fonts"),
             nameof(absoluteFontDirectoryPath));
         ManifestPath = Path.Combine(DirectoryPath, "manifest.json");
+        leasePath = DirectoryPath + ".lock";
     }
 
     public string FontDirectoryPath { get; }
@@ -47,6 +48,12 @@ public sealed class EffectLibraryRepository : IDisposable
 
     /// <summary>完整校验当前库；首次加载旧版目录时原样归档，并从空库开始。</summary>
     public Task LoadAsync(CancellationToken cancellationToken = default)
+    {
+        return ExecuteAsync(() => ReadAsync(cancellationToken, verifyUnchanged: true), cancellationToken);
+    }
+
+    /// <summary>Publishes a new on-disk revision when another process changed the library.</summary>
+    public Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(() => ReadAsync(cancellationToken), cancellationToken);
     }
@@ -104,7 +111,7 @@ public sealed class EffectLibraryRepository : IDisposable
 
     internal Task EnsureInitializedAsync(CancellationToken cancellationToken)
     {
-        return ExecuteAsync(() => EnsureLoadedAsync(cancellationToken), cancellationToken);
+        return RefreshAsync(cancellationToken);
     }
 
     internal Task UpdateContentAsync(Func<EffectLibrarySnapshot, EffectLibrarySnapshot> update,
@@ -118,7 +125,7 @@ public sealed class EffectLibraryRepository : IDisposable
     {
         return ExecuteAsync(async () =>
         {
-            await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
+            await ReadAsync(cancellationToken).ConfigureAwait(false);
             var current = Snapshot;
             if (expectedRevision is { } expected && current.Revision != expected)
             {
@@ -144,8 +151,19 @@ public sealed class EffectLibraryRepository : IDisposable
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             acquired = true;
             previous = Snapshot;
-            await action().ConfigureAwait(false);
-            current = Snapshot;
+            if (new FileInfo(leasePath).LinkTarget is not null)
+            {
+                throw new InvalidDataException("效果库锁不能使用符号链接。");
+            }
+            using var lease = await EffectLibraryFileLease.AcquireAsync(leasePath, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await action().ConfigureAwait(false);
+            }
+            finally
+            {
+                current = Snapshot;
+            }
         }
         finally
         {
@@ -170,13 +188,12 @@ public sealed class EffectLibraryRepository : IDisposable
         }
     }
 
-    private Task EnsureLoadedAsync(CancellationToken cancellationToken)
+    private async Task ReadAsync(CancellationToken cancellationToken, bool verifyUnchanged = false)
     {
-        return loaded ? Task.CompletedTask : ReadAsync(cancellationToken);
-    }
-
-    private async Task ReadAsync(CancellationToken cancellationToken)
-    {
+        if (Directory.Exists(ManifestPath))
+        {
+            throw new IOException("效果库清单路径被目录占用。");
+        }
         var bytes = await ReadOptionalAsync(ManifestPath, EffectLibraryManifestStore.MAXIMUM_FILE_BYTES, cancellationToken).ConfigureAwait(false);
         if (bytes is not null)
         {
@@ -191,9 +208,18 @@ public sealed class EffectLibraryRepository : IDisposable
                 RejectSymbolicLink(DirectoryPath);
                 var archive = Path.TrimEndingDirectorySeparator(DirectoryPath) + $".legacy-{Guid.NewGuid():N}";
                 Directory.Move(DirectoryPath, archive);
-                loaded = true;
                 return;
             }
+            var sameRevision = manifest is not null && manifest.Revision == nextManifest.Revision;
+            if (sameRevision && !SameEntries(manifest!, nextManifest))
+            {
+                throw new InvalidDataException("同一效果库修订不能引用不同条目。");
+            }
+            if (sameRevision && !verifyUnchanged)
+            {
+                return;
+            }
+
             var styles = ImmutableArray.CreateBuilder<SubtitleStylePreset>();
             foreach (var name in nextManifest.Styles)
             {
@@ -225,19 +251,11 @@ public sealed class EffectLibraryRepository : IDisposable
             };
             ValidateSnapshot(value);
             cancellationToken.ThrowIfCancellationRequested();
-            if (manifest is not null && manifest.Revision == nextManifest.Revision)
-            {
-                if (!SameEntries(manifest, nextManifest))
-                {
-                    throw new InvalidDataException("同一效果库修订不能引用不同条目。");
-                }
-            }
-            else
+            if (!sameRevision)
             {
                 Volatile.Write(ref snapshot, value);
             }
             manifest = nextManifest;
-            loaded = true;
             CleanupUnreferencedEntries();
             return;
         }
@@ -245,7 +263,6 @@ public sealed class EffectLibraryRepository : IDisposable
         {
             throw new InvalidDataException("效果库已初始化但清单缺失，不能重新导入旧库。");
         }
-        loaded = true;
     }
 
     /// <summary>只读当前有效清单及字体字节；不初始化、迁移、清理或写入任何文件。</summary>

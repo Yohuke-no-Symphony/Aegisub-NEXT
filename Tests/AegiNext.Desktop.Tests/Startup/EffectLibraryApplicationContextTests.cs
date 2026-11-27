@@ -55,6 +55,30 @@ public sealed class EffectLibraryApplicationContextTests
     }
 
     [Fact]
+    public async Task ConflictingStyleOperationPublishesScriptRefreshedFromAnotherRepository()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        await using var context = new DesktopApplicationContext(new(directory.Path));
+        await context.Initialization;
+        using var external = new EffectLibraryRepository(context.LibraryPaths.EffectLibraryDirectory,
+            context.LibraryPaths.FontsDirectory);
+        var expected = context.EffectLibrary.Snapshot.Revision;
+        var effect = new EffectScriptPreset(Guid.NewGuid(), "External effect",
+            AegiNext.Core.Effects.BuiltinEffectScripts.Get("fade-in").Source.Replace("\"fade-in\"", "\"external-effect\"", StringComparison.Ordinal));
+        await external.UpdateEffectsAsync(effects => effects with { Presets = [effect] });
+        var notifications = 0;
+        context.EffectsChanged += (_, _) => notifications++;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => context.RunStyleOperationAsync(() =>
+            context.EffectLibrary.UpdateAsync(expected, snapshot => snapshot)));
+
+        Assert.Equal(effect, Assert.Single(context.EffectScriptLibrary.Snapshot.Presets));
+        Assert.Equal(1, notifications);
+        Assert.False(context.StylesBusy);
+        Assert.False(context.EffectsBusy);
+    }
+
+    [Fact]
     public async Task CorruptEffectLibraryDoesNotPreventSettingsExport()
     {
         using var directory = new TemporaryWorkbenchDirectory();

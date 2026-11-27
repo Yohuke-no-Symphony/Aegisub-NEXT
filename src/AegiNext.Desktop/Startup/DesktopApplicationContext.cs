@@ -355,45 +355,25 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     {
         IncrementLibraryOperations(kind, 1);
         BusyChanged?.Invoke(this, EventArgs.Empty);
+        var before = LibrarySnapshot(kind);
+        var previousSharedLibrary = kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY
+            ? EffectLibrary.Snapshot : null;
         try
         {
-            var previousStyles = StyleLibrary.Snapshot;
-            var previousEffects = EffectScriptLibrary.Snapshot;
-            var before = LibrarySnapshot(kind);
             await operation();
-            if (kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY)
-            {
-                fonts.SetApplicationFonts(EffectLibrary.Snapshot.FontFamilies);
-            }
             var after = LibrarySnapshot(kind);
             if (!propagateFailure || !ReferenceEquals(before, after))
             {
                 SetLibraryLoadError(kind, null);
-                if (kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY)
+                if (previousSharedLibrary is not null)
                 {
                     SetLibraryLoadError(PersonalLibraryKind.EFFECT_LIBRARY, null);
                 }
             }
-            if (!ReferenceEquals(before, after))
+            if (previousSharedLibrary is null && !ReferenceEquals(before, after))
             {
                 switch (kind)
                 {
-                    case PersonalLibraryKind.EFFECT_LIBRARY:
-                        if (!ReferenceEquals(previousStyles, StyleLibrary.Snapshot))
-                        {
-                            StylesChanged?.Invoke(this, EventArgs.Empty);
-                        }
-                        if (!ReferenceEquals(previousEffects, EffectScriptLibrary.Snapshot))
-                        {
-                            EffectsChanged?.Invoke(this, EventArgs.Empty);
-                        }
-                        break;
-                    case PersonalLibraryKind.STYLE:
-                        StylesChanged?.Invoke(this, EventArgs.Empty);
-                        break;
-                    case PersonalLibraryKind.EFFECT:
-                        EffectsChanged?.Invoke(this, EventArgs.Empty);
-                        break;
                     case PersonalLibraryKind.EXPORT:
                         ExportPresetsChanged?.Invoke(this, EventArgs.Empty);
                         break;
@@ -428,8 +408,26 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         }
         finally
         {
-            IncrementLibraryOperations(kind, -1);
-            BusyChanged?.Invoke(this, EventArgs.Empty);
+            try
+            {
+                if (previousSharedLibrary is { } previous && EffectLibrary.Snapshot is { } current && !ReferenceEquals(previous, current))
+                {
+                    fonts.SetApplicationFonts(current.FontFamilies);
+                    if (!ReferenceEquals(previous.Styles, current.Styles))
+                    {
+                        StylesChanged?.Invoke(this, EventArgs.Empty);
+                    }
+                    if (!ReferenceEquals(previous.Effects, current.Effects))
+                    {
+                        EffectsChanged?.Invoke(this, EventArgs.Empty);
+                    }
+                }
+            }
+            finally
+            {
+                IncrementLibraryOperations(kind, -1);
+                BusyChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
     }
 

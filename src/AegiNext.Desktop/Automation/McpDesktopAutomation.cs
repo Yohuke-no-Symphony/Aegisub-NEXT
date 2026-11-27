@@ -15,6 +15,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
     private readonly McpProfile profile;
     private readonly McpProjectLifecycleTools lifecycle;
     private readonly McpMediaTools media = new();
+    private readonly McpProjectTools projects = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim writes = new(1, 1);
     private readonly Dictionary<Guid, McpDesktopJob> jobs = [];
@@ -40,6 +41,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
     [
         .. McpProjectLifecycleTools.Definitions,
         .. McpMediaTools.Definitions,
+        .. McpProjectTools.Definitions,
         new("get_job", "Read the status and verified result of an AegiNext job. Supply the instanceId returned when starting it.",
             McpJson.Schema("""{"type":"object","properties":{"jobId":{"type":"string"}},"required":["jobId"]}"""),
             true, SessionOptional: true),
@@ -388,6 +390,10 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
         if (McpMediaTools.Definitions.Any(tool => tool.Name == call.Name))
         {
             return media.ExecuteAsync(session!, call.Name, call.Arguments, cancellationToken);
+        }
+        if (McpProjectTools.Definitions.Any(tool => tool.Name == call.Name))
+        {
+            return projects.ExecuteAsync(session!, call.Name, call.Arguments, cancellationToken);
         }
         return lifecycle.ExecuteAsync(session, call.Name, call.Arguments, cancellationToken);
     }

@@ -6,7 +6,7 @@ using AegiNext.Core.Projects;
 namespace AegiNext.Desktop.Workspace;
 
 internal sealed class ImportSubtitleFontTask(WorkbenchSession session, string path, Guid subtitleId,
-    ProjectDocument captured, long inputRevision, string directory) : ProjectWorkflowTask<bool>(session)
+    ProjectDocument captured, long inputRevision, string directory, bool automation = false) : ProjectWorkflowTask<bool>(session)
 {
     public override string Name => "Tasks.ImportFont";
     protected override async Task<bool> ExecuteResultAsync(AegiTaskExecutionContext context)
@@ -14,7 +14,8 @@ internal sealed class ImportSubtitleFontTask(WorkbenchSession session, string pa
         var asset = await ProjectResources.ImportAsync(path, ProjectAssetKind.FONT, directory, context.CancellationToken);
         using var editLease = context.AcquireEditLease();
         context.EnterCommit(() => !Session.IsClosing && Session.ProjectDirectory == directory &&
-            Session.TaskInputRevision == inputRevision && !Session.HasProjectDrafts && ReferenceEquals(captured, Session.Editor.Snapshot));
+            Session.TaskInputRevision == inputRevision && !Session.HasProjectDrafts && ReferenceEquals(captured, Session.Editor.Snapshot) &&
+            (!automation || Session.IsMcpProjectInputCurrent(captured, inputRevision)));
         Session.Editor.Apply("Import font", document => document with
         {
             Assets = document.Assets.Add(asset),

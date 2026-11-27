@@ -119,7 +119,7 @@ internal sealed partial class WorkbenchSession
 
     internal async Task<int> ExecuteTimingProcessingAsync(ProjectDocument source, long inputRevision,
         TimingPostProcessorOptions? options, IReadOnlySet<string>? styleNames, IReadOnlySet<Guid>? selected,
-        IReadOnlyDictionary<Guid, SubtitleStylePreset>? associations, AegiTaskExecutionContext context)
+        IReadOnlyDictionary<Guid, SubtitleStylePreset>? associations, AegiTaskExecutionContext context, bool automation = false)
     {
         if (associations is { Count: 0 })
         {
@@ -149,7 +149,7 @@ internal sealed partial class WorkbenchSession
                 Subtitles = result.Subtitles.Select(line => presets.TryGetValue(line.Id, out var preset) && line.StylePresetId != preset.Id
                     ? line with { StylePresetId = preset.Id } : line).ToImmutableArray()
             };
-        }, context);
+        }, context, automation);
         if (associations is not null)
         {
             LogInfo("Timing", Localization.Format("WorkflowLog.TimingPostProcessorCompleted", count,
@@ -187,7 +187,7 @@ internal sealed partial class WorkbenchSession
     }
 
     private async Task<int> ProcessTimingSnapshotAsync(ProjectDocument source, long inputRevision, bool requestKeyframes,
-        Func<bool, VideoTimingIndex?, ProjectDocument> process, AegiTaskExecutionContext context)
+        Func<bool, VideoTimingIndex?, ProjectDocument> process, AegiTaskExecutionContext context, bool automation)
     {
         var generation = projectGeneration;
         var mediaSnapshot = controller.Snapshot;
@@ -262,7 +262,8 @@ internal sealed partial class WorkbenchSession
                 pair.First.Start != pair.Second.Start || pair.First.End != pair.Second.End);
             using var editLease = context.AcquireEditLease();
             context.EnterCommit(() => !closing && generation == projectGeneration && inputRevision == TaskInputRevision &&
-                !HasProjectDrafts && SceneEditing.GestureTarget is null && ReferenceEquals(source, editor.Snapshot));
+                !HasProjectDrafts && SceneEditing.GestureTarget is null && ReferenceEquals(source, editor.Snapshot) &&
+                (!automation || IsMcpProjectInputCurrent(source, inputRevision)));
             editor.Apply("Timing post-processor", _ => result);
             return count;
         }

@@ -61,7 +61,7 @@ internal sealed partial class ProjectWorkflowCoordinator
     }
 
     internal async Task<ProjectMergeResult> MergeProjectsCoreAsync(ProjectDocument captured, string directory,
-        IReadOnlyList<string> paths, long inputRevision, AegiTaskExecutionContext context)
+        IReadOnlyList<string> paths, long inputRevision, AegiTaskExecutionContext context, bool automation = false)
     {
         var cancellationToken = context.CancellationToken;
         var sources = new List<ProjectMergeSource>(paths.Count);
@@ -118,7 +118,8 @@ internal sealed partial class ProjectWorkflowCoordinator
             EnsureMergeTargetUnchanged(captured, directory, inputRevision);
             editLease = context.AcquireEditLease();
             context.EnterCommit(() => !session.IsClosing && inputRevision == session.TaskInputRevision &&
-                !session.HasProjectDrafts && ReferenceEquals(captured, session.Editor.Snapshot) && directory == session.ProjectDirectory);
+                !session.HasProjectDrafts && ReferenceEquals(captured, session.Editor.Snapshot) && directory == session.ProjectDirectory &&
+                (!automation || session.IsMcpProjectInputCurrent(captured, inputRevision)));
             await resources.CommitAsync(CancellationToken.None);
             try
             {
