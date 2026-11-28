@@ -294,7 +294,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         await effectLibraryCoordinator.DisposalCompletion;
         await effectLibraryCoordinator.DeletionCompletion;
         settingsCoordinator.Dispose();
-        await settingsCoordinator.TransferCompletion;
+        await Task.WhenAll(settingsCoordinator.TransferCompletion, settingsCoordinator.DisposalCompletion);
         aboutWindow?.Close();
         try
         {

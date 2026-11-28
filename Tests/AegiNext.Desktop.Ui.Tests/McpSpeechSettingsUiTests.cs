@@ -94,6 +94,60 @@ public sealed class McpSpeechSettingsUiTests
     }
 
     [AvaloniaFact]
+    public async Task RevealButtonOpensTheModelDirectoryAndReportsLaunchFailure()
+    {
+        using var environment = new UiTestEnvironment();
+        using var model = new McpSpeechModelSettingsViewModel(environment.DirectoryPath);
+        var directoryPath = new McpSpeechModelStore(environment.DirectoryPath).DirectoryPath;
+        var revealedDirectories = new List<string>();
+        var owner = new Window();
+        var dialog = new McpSpeechModelDownloadDialog(model, directory =>
+        {
+            revealedDirectories.Add(directory.FullName);
+            return Task.FromResult(revealedDirectories.Count > 1);
+        }) { Width = 420 };
+        try
+        {
+            owner.Show();
+            Assert.True(model.TryOpenDownloadDialog());
+            var showing = dialog.ShowDialog(owner);
+            var reveal = UiTestActions.Find<Button>(dialog, "McpSpeechRevealModelDirectory");
+            var close = UiTestActions.Find<Button>(dialog, "McpSpeechCancelDownload");
+            var error = UiTestActions.Find<TextBlock>(dialog, "McpSpeechRevealError");
+            var expectedLabel = OperatingSystem.IsMacOS() ? "Reveal in Finder"
+                : OperatingSystem.IsWindows() ? "Reveal in Explorer" : "Reveal in File Manager";
+            Assert.Equal(expectedLabel, reveal.Content);
+            Assert.Equal(close.Bounds.Height, reveal.Bounds.Height);
+            Assert.Equal(close.Bounds.Center.Y, reveal.Bounds.Center.Y);
+            Assert.True(reveal.Bounds.Right < close.Bounds.Left);
+            Assert.False(Directory.Exists(directoryPath));
+            Assert.False(error.IsVisible);
+
+            UiTestActions.Click(dialog, reveal);
+            Assert.Equal(directoryPath, Assert.Single(revealedDirectories));
+            Assert.True(Directory.Exists(directoryPath));
+            Assert.True(error.IsVisible);
+
+            Localization.SetLanguage("zh-CN");
+            var expectedChineseLabel = OperatingSystem.IsMacOS() ? "在访达中显示"
+                : OperatingSystem.IsWindows() ? "在资源管理器中显示" : "在文件管理器中显示";
+            Assert.Equal(expectedChineseLabel, reveal.Content);
+            Assert.Equal("无法打开模型目录。", error.Text);
+
+            UiTestActions.Click(dialog, reveal);
+            Assert.Equal(new[] { directoryPath, directoryPath }, revealedDirectories);
+            Assert.False(error.IsVisible);
+            dialog.Close();
+            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ModelSelectionVerifiesTheFileAndUninstallingTheActiveModelClearsTheSelection()
     {
         using var environment = new UiTestEnvironment();
@@ -149,6 +203,34 @@ public sealed class McpSpeechSettingsUiTests
             Assert.Equal("Uninstall", ToolTip.GetTip(localAction));
             Assert.Equal("Uninstall", AutomationProperties.GetName(localAction));
             UiTestActions.Click(dialog, localAction);
+            var confirmation = Assert.Single(dialog.OwnedWindows.OfType<McpSpeechModelUninstallDialog>());
+            var message = UiTestActions.Find<TextBlock>(confirmation, "McpSpeechUninstallMessage");
+            Assert.Contains(imported.DisplayName, message.Text);
+            Assert.True(store.IsPresent(imported));
+            var cancel = UiTestActions.Find<Button>(confirmation, "McpSpeechCancelUninstall");
+            Assert.True(cancel.IsDefault);
+            Assert.True(cancel.IsCancel);
+            Localization.SetLanguage("zh-CN");
+            Assert.Equal("卸载转写模型", confirmation.Title);
+            Assert.Contains(imported.DisplayName, message.Text);
+            Assert.Equal("取消", cancel.Content);
+            Localization.SetLanguage("en-US");
+            UiTestActions.Click(confirmation, cancel);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(dialog.OwnedWindows);
+            Assert.Null(model.UninstallCommand.ExecutionTask);
+            Assert.Equal(imported, store.ReadActiveModel());
+
+            UiTestActions.Click(dialog, localAction);
+            Assert.Single(dialog.OwnedWindows.OfType<McpSpeechModelUninstallDialog>()).Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(model.UninstallCommand.ExecutionTask);
+            Assert.True(store.IsPresent(imported));
+
+            UiTestActions.Click(dialog, localAction);
+            confirmation = Assert.Single(dialog.OwnedWindows.OfType<McpSpeechModelUninstallDialog>());
+            UiTestActions.Click(confirmation, "McpSpeechConfirmUninstall");
+            Dispatcher.UIThread.RunJobs();
             await model.UninstallCommand.ExecutionTask!.WaitAsync(TimeSpan.FromSeconds(5));
             Dispatcher.UIThread.RunJobs();
 
@@ -173,10 +255,11 @@ public sealed class McpSpeechSettingsUiTests
     }
 
     [AvaloniaFact]
-    public async Task ComputeModeDefaultsToAutomaticAndPersistsOnlyOnSave()
+    public async Task ComputeModeAutosavesAndClosingWaitsForTheLastSelection()
     {
         using var environment = new UiTestEnvironment();
         var store = new McpSpeechModelStore(environment.DirectoryPath);
+        var timeout = TimeSpan.FromSeconds(5);
         var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
         try
         {
@@ -187,34 +270,43 @@ public sealed class McpSpeechSettingsUiTests
 
             var settings = Assert.IsType<McpSpeechModelSettingsViewModel>(window.ViewModel.Mcp.SpeechModel);
             var combo = UiTestActions.Find<ComboBox>(window, "McpSpeechComputeModeCombo");
-            var save = UiTestActions.Find<Button>(window, "SaveMcpSpeechComputeModeButton");
-            Assert.Equal(McpSpeechComputeMode.AUTO, Assert.IsType<McpSpeechComputeModeChoice>(combo.SelectedItem).Mode);
-            Assert.False(save.IsEffectivelyEnabled);
-
-            var gpu = Assert.Single(combo.Items.Cast<McpSpeechComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.GPU);
-            combo.SelectedItem = gpu;
-            Assert.Same(gpu, settings.SelectedComputeMode);
-            Assert.Equal("GPU only", gpu.Label);
-            Assert.Equal(McpSpeechComputeMode.AUTO, store.ReadComputeMode());
+            var automatic = Assert.IsType<McpSpeechComputeModeChoice>(combo.SelectedItem);
+            Assert.Equal(McpSpeechComputeMode.AUTO, automatic.Mode);
+            Assert.Null(Assert.Single(combo.GetVisualAncestors().OfType<PropertyRowControl>()).Actions);
+            Assert.Equal(UiTestActions.Find<ComboBox>(window, "McpSpeechModelCombo").Bounds.Width, combo.Bounds.Width);
             Assert.False(Directory.Exists(store.DirectoryPath));
 
+            var gpu = Assert.Single(combo.Items.Cast<McpSpeechComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.GPU);
+            Assert.Equal("GPU only", gpu.Label);
+            var computeModePath = Path.Combine(store.DirectoryPath, "compute-mode");
+            Directory.CreateDirectory(computeModePath);
+            SelectChoice(window, combo, gpu);
+            await settings.ComputeModeSaveCompletion.WaitAsync(timeout);
+            Assert.Same(automatic, combo.SelectedItem);
+            Assert.NotNull(settings.ComputeModeError);
+            Directory.Delete(computeModePath);
+
+            SelectChoice(window, combo, gpu);
             Localization.SetLanguage("zh-CN");
             Assert.Same(gpu, combo.SelectedItem);
             Assert.Equal("仅 GPU", gpu.Label);
-            Assert.Equal("保存", save.Content);
-            Assert.Equal(McpSpeechComputeMode.AUTO, store.ReadComputeMode());
-
-            UiTestActions.Click(window, save);
-            var saved = Assert.IsAssignableFrom<Task>(settings.SaveComputeModeCommand.ExecutionTask);
-            await saved.WaitAsync(TimeSpan.FromSeconds(5));
-            Dispatcher.UIThread.RunJobs();
+            await settings.ComputeModeSaveCompletion.WaitAsync(timeout);
+            Assert.Null(settings.ComputeModeError);
             Assert.Equal(McpSpeechComputeMode.GPU, store.ReadComputeMode());
-            Assert.Equal("gpu", File.ReadAllText(Path.Combine(store.DirectoryPath, "compute-mode")));
-            Assert.False(save.IsEffectivelyEnabled);
+
+            var cpu = Assert.Single(combo.Items.Cast<McpSpeechComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.CPU);
+            combo.SelectedItem = automatic;
+            combo.SelectedItem = cpu;
+            Assert.Same(cpu, settings.SelectedComputeMode);
+            window.Close();
+            await window.CloseCompletion.WaitAsync(timeout);
+            Assert.False(window.IsVisible);
+            Assert.Equal(McpSpeechComputeMode.CPU, store.ReadComputeMode());
         }
         finally
         {
             window.Close();
+            await window.CloseCompletion.WaitAsync(timeout);
         }
 
         var reopened = new SettingsWindow(new()) { Width = 860, Height = 580 };
@@ -227,8 +319,7 @@ public sealed class McpSpeechSettingsUiTests
 
             var combo = UiTestActions.Find<ComboBox>(reopened, "McpSpeechComputeModeCombo");
             var selected = Assert.IsType<McpSpeechComputeModeChoice>(combo.SelectedItem);
-            Assert.Equal(McpSpeechComputeMode.GPU, selected.Mode);
-            Assert.False(UiTestActions.Find<Button>(reopened, "SaveMcpSpeechComputeModeButton").IsEffectivelyEnabled);
+            Assert.Equal(McpSpeechComputeMode.CPU, selected.Mode);
         }
         finally
         {
@@ -265,6 +356,12 @@ public sealed class McpSpeechSettingsUiTests
 
     private static void SelectModel(Window window, ComboBox combo, McpSpeechModel model)
     {
+        var choice = Assert.Single(combo.Items.Cast<McpSpeechModelChoice>(), item => item.Model.Id == model.Id);
+        SelectChoice(window, combo, choice);
+    }
+
+    private static void SelectChoice(Window window, ComboBox combo, object choice)
+    {
         combo.BringIntoView();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
@@ -273,7 +370,6 @@ public sealed class McpSpeechSettingsUiTests
         window.UpdateLayout();
         Assert.True(combo.IsDropDownOpen);
 
-        var choice = Assert.Single(combo.Items.Cast<McpSpeechModelChoice>(), item => item.Model.Id == model.Id);
         var item = Assert.IsType<ComboBoxItem>(combo.ContainerFromIndex(combo.Items.IndexOf(choice)));
         ClickCenter(item);
     }

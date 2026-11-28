@@ -168,6 +168,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
             await currentOperation;
             await SavePendingSettingsAsync();
         }
+        await (SpeechModel?.ComputeModeSaveCompletion ?? Task.CompletedTask);
     }
 
     private async Task RefreshAsync()

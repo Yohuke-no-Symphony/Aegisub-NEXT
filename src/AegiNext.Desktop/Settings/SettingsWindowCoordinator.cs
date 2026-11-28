@@ -36,6 +36,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     private Task closedTransferCompletion = Task.CompletedTask;
     internal Task ExportCompletion => exportPresets?.Completion ?? Task.CompletedTask;
     internal Task TransferCompletion => Task.WhenAll(closedTransferCompletion, transfer?.Completion ?? Task.CompletedTask);
+    internal Task DisposalCompletion { get; private set; } = Task.CompletedTask;
     internal Task TimingCompletion { get; private set; } = Task.CompletedTask;
 
     internal SettingsWindow? Window { get; private set; }
@@ -202,6 +203,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     {
         if (sender is SettingsWindow window && ReferenceEquals(Window, window))
         {
+            DisposalCompletion = Task.WhenAll(DisposalCompletion, window.ViewModel.Mcp.SpeechModel?.ComputeModeSaveCompletion ?? Task.CompletedTask);
             DisposeTransfer();
             exportPresets?.Dispose();
             exportPresets = null;

@@ -519,7 +519,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         await effectLibrary.DisposalCompletion;
         await effectLibrary.DeletionCompletion;
         settings.Dispose();
-        await settings.TransferCompletion;
+        await Task.WhenAll(settings.TransferCompletion, settings.DisposalCompletion);
         await operation;
         if (desktopLifetime is { } lifetime)
         {

@@ -60,8 +60,7 @@
                           <Button Name="McpSpeechUninstallModel" Grid.Column="2" Classes="icon-button"
                                   ToolTip.Tip="{Loc Key=Settings.McpSpeechUninstall}"
                                   AutomationProperties.Name="{Loc Key=Settings.McpSpeechUninstall}"
-                                  Command="{Binding $parent[mcp:McpSpeechModelDownloadDialog].((mcp:McpSpeechModelSettingsViewModel)DataContext).UninstallCommand}"
-                                  CommandParameter="{Binding}">
+                                  Click="OnUninstall" CommandParameter="{Binding}">
                             <icons:MaterialIcon Kind="DeleteOutline" Width="16" Height="16" />
                           </Button>
                         </Grid>
@@ -129,7 +128,7 @@
           </Grid>
         </TabItem>
       </TabControl>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <StackPanel VerticalAlignment="Center" Spacing="4">
           <StackPanel IsVisible="{Binding IsPreparingDownload}" Spacing="4">
             <ProgressBar Name="McpSpeechTransferProgress" Value="{Binding Progress}" Minimum="0" Maximum="100"
@@ -139,8 +138,11 @@
           </StackPanel>
           <TextBlock Text="{Binding DownloadError}" Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap"
                      IsVisible="{Binding !!DownloadError}" />
+          <TextBlock Name="McpSpeechRevealError" IsVisible="False" Text="{Loc Key=Settings.McpSpeechRevealFailed}"
+                     Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
         </StackPanel>
-        <Button Name="McpSpeechCancelDownload" Grid.Column="1" Content="{Binding CloseDialogLabel}"
+        <Button Name="McpSpeechRevealModelDirectory" Grid.Column="1" VerticalAlignment="Bottom" Click="OnRevealModelDirectory" />
+        <Button Name="McpSpeechCancelDownload" Grid.Column="2" Content="{Binding CloseDialogLabel}"
                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="OnCancel" IsCancel="True" />
       </Grid>
     </Grid>

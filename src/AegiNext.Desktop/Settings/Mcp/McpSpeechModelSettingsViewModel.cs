@@ -32,14 +32,14 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         store = new(preferencesDirectory);
         ActivateCommand = new AsyncRelayCommand<McpSpeechModelChoice>(ActivateAsync, CanActivate);
         UninstallCommand = new AsyncRelayCommand<McpSpeechModelChoice>(UninstallAsync, CanUninstall);
-        SaveComputeModeCommand = new AsyncRelayCommand(SaveComputeModeAsync, CanSaveComputeMode);
         RefreshModelStatus();
         RefreshComputeMode();
     }
 
     internal IAsyncRelayCommand<McpSpeechModelChoice> ActivateCommand { get; }
-    public IAsyncRelayCommand<McpSpeechModelChoice> UninstallCommand { get; }
-    public IAsyncRelayCommand SaveComputeModeCommand { get; }
+    internal IAsyncRelayCommand<McpSpeechModelChoice> UninstallCommand { get; }
+    internal Task ComputeModeSaveCompletion { get; private set; } = Task.CompletedTask;
+    internal string ModelDirectoryPath => store.DirectoryPath;
     public IReadOnlyList<McpSpeechComputeModeChoice> ComputeModes { get; } =
     [
         new(McpSpeechComputeMode.AUTO, "Settings.McpSpeechComputeAuto"),
@@ -78,10 +78,18 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         get => selectedComputeMode;
         set
         {
-            if (value is not null && SetProperty(ref selectedComputeMode, value))
+            if (disposed || value is null || value == selectedComputeMode)
             {
-                SaveComputeModeCommand.NotifyCanExecuteChanged();
+                return;
             }
+
+            selectedComputeMode = value;
+            if (ComputeModeSaveCompletion.IsCompleted)
+            {
+                ComputeModeSaveCompletion = SaveComputeModeAsync();
+            }
+            SetComputeModeError(null);
+            OnPropertyChanged();
         }
     }
 
@@ -170,7 +178,6 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
                 OnPropertyChanged(nameof(ModelPlaceholder));
                 OnPropertyChanged(nameof(HasInstalledModels));
                 OnPropertyChanged(nameof(CanSelectModel));
-                UninstallCommand.NotifyCanExecuteChanged();
             }
             finally
             {
@@ -185,61 +192,56 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
 
     internal void RefreshComputeMode()
     {
-        if (disposed || SaveComputeModeCommand.IsRunning)
+        if (disposed || !ComputeModeSaveCompletion.IsCompleted)
         {
             return;
         }
 
         try
         {
-            var preserveDraft = SelectedComputeMode is { } draft && draft.Mode != savedComputeMode;
             savedComputeMode = store.ReadComputeMode();
-            if (!preserveDraft)
-            {
-                SelectedComputeMode = ComputeModes.Single(choice => choice.Mode == savedComputeMode);
-            }
+            SynchronizeComputeModeSelection();
             SetComputeModeError(null);
-            SaveComputeModeCommand.NotifyCanExecuteChanged();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            SelectedComputeMode ??= ComputeModes[0];
+            if (selectedComputeMode is null)
+            {
+                SynchronizeComputeModeSelection();
+            }
             SetComputeModeError(exception.Message);
         }
     }
 
-    private bool CanSaveComputeMode() =>
-        !disposed && SelectedComputeMode is { } draft && draft.Mode != savedComputeMode;
-
-    private async Task SaveComputeModeAsync(CancellationToken cancellationToken)
+    private async Task SaveComputeModeAsync()
     {
-        var draft = SelectedComputeMode?.Mode ?? savedComputeMode;
-        if (disposed || draft == savedComputeMode)
+        await Task.Yield();
+        while (selectedComputeMode is { } choice && choice.Mode != savedComputeMode)
         {
-            return;
-        }
-
-        SetComputeModeError(null);
-        try
-        {
-            await store.SaveComputeModeAsync(draft, cancellationToken);
-            savedComputeMode = draft;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            if (!disposed)
+            try
             {
-                SetComputeModeError(exception.Message);
+                await store.SaveComputeModeAsync(choice.Mode, CancellationToken.None);
+                savedComputeMode = choice.Mode;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (selectedComputeMode != choice)
+                {
+                    continue;
+                }
+
+                if (!disposed)
+                {
+                    SynchronizeComputeModeSelection();
+                    SetComputeModeError(exception.Message);
+                }
+                return;
             }
         }
-        finally
-        {
-            SaveComputeModeCommand.NotifyCanExecuteChanged();
-        }
     }
+
+    private void SynchronizeComputeModeSelection() =>
+        SetProperty(ref selectedComputeMode, ComputeModes.Single(choice => choice.Mode == savedComputeMode), nameof(SelectedComputeMode));
 
     private void SetComputeModeError(string? detail) =>
         SetProperty(ref computeModeErrorDetail, detail, nameof(ComputeModeError));
@@ -426,7 +428,6 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
         OnPropertyChanged(nameof(IsPreparingDownload));
         OnPropertyChanged(nameof(IsWaitingForDownload));
         OnPropertyChanged(nameof(CloseDialogLabel));
-        UninstallCommand.NotifyCanExecuteChanged();
     }
 
     private void ShowError(Exception? exception, McpSpeechModelOperation kind)
@@ -460,8 +461,6 @@ public sealed class McpSpeechModelSettingsViewModel : ObservableObject, IDisposa
     {
         disposed = true;
         transfer?.Cancel();
-        SaveComputeModeCommand.Cancel();
-        SaveComputeModeCommand.NotifyCanExecuteChanged();
         RefreshTransferState();
     }
 }
