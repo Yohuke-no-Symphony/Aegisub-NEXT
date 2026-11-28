@@ -14,9 +14,9 @@
 #include <cstring>
 #include <limits>
 
-static_assert(PL_MAJOR_VER == 7 && PL_API_VER == 360);
+static_assert(PL_MAJOR_VER == 7 && PL_API_VER == 387);
 static_assert(MVK_VERSION == MVK_MAKE_VERSION(1, 4, 2));
-static_assert(VK_HEADER_VERSION_COMPLETE == VK_MAKE_API_VERSION(0, 1, 4, 357));
+static_assert(VK_HEADER_VERSION_COMPLETE == VK_MAKE_API_VERSION(0, 1, 4, 369));
 
 namespace AegiNext
 {
@@ -139,10 +139,10 @@ HdrContext::~HdrContext() noexcept
 void HdrContext::Initialize()
 {
     const auto runtimeVersion = pl_version();
-    if (pl_fix_ver() != 1 || !runtimeVersion ||
-        (std::strcmp(runtimeVersion, "v7.360.1") != 0 && std::strcmp(runtimeVersion, "7.360.1") != 0))
+    if (pl_fix_ver() != 0 || !runtimeVersion ||
+        (std::strcmp(runtimeVersion, "v7.387.0") != 0 && std::strcmp(runtimeVersion, "7.387.0") != 0))
     {
-        throw HdrError(AN_HDR_UNSUPPORTED, "The runtime libplacebo version must be 7.360.1.");
+        throw HdrError(AN_HDR_UNSUPPORTED, "The runtime libplacebo version must be 7.387.0.");
     }
 
     view = [[ANHdrView alloc] initWithFrame:NSZeroRect];
@@ -234,7 +234,7 @@ void HdrContext::Initialize()
         throw HdrError(AN_HDR_UNSUPPORTED, "The active Vulkan driver must be MoltenVK 1.4.2.");
     }
 
-    std::fprintf(stderr, "AegiNext HDR: runtime libplacebo %s; verified MoltenVK %s; Vulkan headers 1.4.357; GPU %s.\n",
+    std::fprintf(stderr, "AegiNext HDR: runtime libplacebo %s; verified MoltenVK %s; Vulkan headers 1.4.369; GPU %s.\n",
                  runtimeVersion, MVK_VERSION_STRING, properties.properties.deviceName);
 
     const auto float16Caps = static_cast<pl_fmt_caps>(PL_FMT_CAP_SAMPLEABLE |

@@ -6,9 +6,9 @@
 
 Use .NET SDK **10.0.401** (stable patches in the same feature band) and **PowerShell 7.2+**. Native workbench builds support macOS `osx-arm64`/`osx-x64` and Windows `win-x64`; Windows ARM64 hosts target x64. Linux native media/runtime support is deferred.
 
-Native builds need CMake, Ninja, a compiler, the shared FFmpeg SDK, and SDL3. macOS uses Homebrew and the Apple SDK; Windows uses Scoop and x64 MinGW. Versions are defined in `ffmpeg-toolchain.json` and native dependency manifests; a CLI-only FFmpeg distribution is insufficient. Current media locks are FFmpeg 9.0.2 and SDL3 3.4.16.
+Native builds need CMake, Ninja, a compiler, the shared FFmpeg SDK, and SDL3. macOS uses Homebrew and the Apple SDK; Windows uses Scoop and x64 MinGW. Versions are defined in `ffmpeg-toolchain.json` and native dependency manifests; a CLI-only FFmpeg distribution is insufficient. Current media locks are FFmpeg 9.1 and SDL3 3.4.16.
 
-Use `-InstallDependencies` to prepare locked SDKs in `.dependencies/<RID>/<name>/<version>/`, where RID is `osx-arm64`, `osx-x64`, or `win-x64`. macOS builds FFmpeg, SDL3, libplacebo, Vulkan-Headers, Vulkan-Loader, shaderc, LittleCMS, x264, x265, dav1d, libvpx, SVT-AV1, and Opus from sources locked in `native/sdk-dependencies.json`, and downloads the official MoltenVK SDK. Added software encoding dependencies are **libvpx 1.17.0, SVT-AV1 4.2.0, and Opus 1.6.1**. Windows uses the pinned **Gyan FFmpeg 9.0.2 shared development SDK** and SDL3 MinGW SDK. Build tools remain system installations; missing supported tools are installed through Homebrew/Scoop.
+Use `-InstallDependencies` to prepare locked SDKs in `.dependencies/<RID>/<name>/<version>/`, where RID is `osx-arm64`, `osx-x64`, or `win-x64`. macOS builds FFmpeg, SDL3, libplacebo, Vulkan-Headers, Vulkan-Loader, shaderc, LittleCMS, x264, x265, dav1d, libvpx, SVT-AV1, and Opus from sources locked in `native/sdk-dependencies.json`, and downloads the official MoltenVK SDK. Added software encoding dependencies are **libvpx 1.17.0, SVT-AV1 4.2.0, and Opus 1.6.1**. Windows uses the pinned **Gyan FFmpeg 9.1 shared development SDK** and SDL3 MinGW SDK. Build tools remain system installations; missing supported tools are installed through Homebrew/Scoop.
 
 On Windows, `Managed`/`Workbench` also check the MSVC x64 CRT required by native libraries such as ONNX Runtime. `-InstallDependencies` prepares pinned version **14.51.36247** from an official Microsoft package, storing DLLs and original notices in `.dependencies/win-x64/msvc-runtime/14.51.36247/`. A full Visual Studio installation is unnecessary; publishing discovers its `bin/` directory automatically. macOS ARM64/x64 use their own project SDKs and do not install the Windows CRT.
 
@@ -107,7 +107,7 @@ Real export tests additionally require all three absolute file paths: `AEGINEXT_
 
 ```powershell
 $codecTestRid = 'osx-arm64'
-$codecTestSdk = (Resolve-Path ".dependencies/$codecTestRid/ffmpeg/9.0.2").Path
+$codecTestSdk = (Resolve-Path ".dependencies/$codecTestRid/ffmpeg/9.1").Path
 $toolSuffix = if ($IsWindows) { '.exe' } else { '' }
 $env:AEGINEXT_EXPORT_WORKER_PATH = (Resolve-Path "src/AegiNext.ExportWorker/bin/Release/net10.0/$codecTestRid/aegn-exporter.dll").Path
 $env:AEGINEXT_FFMPEG_PATH = "$codecTestSdk/bin/ffmpeg$toolSuffix"

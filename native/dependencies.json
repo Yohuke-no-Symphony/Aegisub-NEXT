@@ -3,14 +3,14 @@
   "platform": "Product deployment target macOS 14 or newer; project SDKs are built for the selected macOS architecture",
   "directDependencies": {
     "libplacebo": {
-      "version": "7.360.1",
+      "version": "7.387.0",
       "license": "LGPL-2.1-or-later",
       "requiredFeatures": [
         "vulkan",
         "vk_proc_addr",
         "shaderc"
       ],
-      "checks": "Exact pkg-config version, compile-time API 360, runtime patch 1"
+      "checks": "Exact pkg-config version, compile-time API 387, runtime patch 0"
     },
     "MoltenVK": {
       "version": "1.4.2",
@@ -19,7 +19,7 @@
       "dispatch": "vkGetInstanceProcAddr linked directly to libMoltenVK"
     },
     "Vulkan-Headers": {
-      "version": "1.4.357.0",
+      "version": "1.4.369.0",
       "license": "Apache-2.0 OR MIT",
       "checks": "Compile-time VK_HEADER_VERSION_COMPLETE"
     }

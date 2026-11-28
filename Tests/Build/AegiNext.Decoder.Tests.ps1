@@ -8,14 +8,21 @@ BeforeAll {
     function New-DecoderSdkFixture
     {
         param([string] $Root)
-        foreach ($library in @(@{ Name = 'avutil'; Major = 61 }, @{ Name = 'avcodec'; Major = 63 }, @{ Name = 'avformat'; Major = 63 }, @{ Name = 'swscale'; Major = 10 }, @{ Name = 'swresample'; Major = 7 }))
+        $libraries = @(
+            @{ Name = 'avutil'; Major = 61; Minor = 19 }
+            @{ Name = 'avcodec'; Major = 63; Minor = 24 }
+            @{ Name = 'avformat'; Major = 63; Minor = 16 }
+            @{ Name = 'swscale'; Major = 10; Minor = 5 }
+            @{ Name = 'swresample'; Major = 7; Minor = 6 }
+        )
+        foreach ($library in $libraries)
         {
             $directory = Join-Path $Root "include/lib$($library.Name)"
             [IO.Directory]::CreateDirectory($directory) | Out-Null
             $prefix = "LIB$($library.Name.ToUpperInvariant())"
             Set-Content -LiteralPath (Join-Path $directory 'version.h') -Value @"
-#define $($prefix)_VERSION_MINOR 1
-#define $($prefix)_VERSION_MICRO 102
+#define $($prefix)_VERSION_MINOR $($library.Minor)
+#define $($prefix)_VERSION_MICRO 100
 "@
             Set-Content -LiteralPath (Join-Path $directory 'version_major.h') -Value "#define $($prefix)_VERSION_MAJOR $($library.Major)"
             $header = if ($library.Name -eq 'avutil') { 'frame.h' } else { "$($library.Name).h" }
@@ -38,12 +45,12 @@ BeforeAll {
     {
         param([string] $Name)
         @"
-$Name version 9.0.2
-libavutil 61.1.102 / 61.1.102
-libavcodec 63.1.102 / 63.1.102
-libavformat 63.1.102 / 63.1.102
-libswscale 10.1.102 / 10.1.102
-libswresample 7.1.102 / 7.1.102
+$Name version 9.1
+libavutil 61.19.100 / 61.19.100
+libavcodec 63.24.100 / 63.24.100
+libavformat 63.16.100 / 63.16.100
+libswscale 10.5.100 / 10.5.100
+libswresample 7.6.100 / 7.6.100
 "@
     }
 }
@@ -262,15 +269,15 @@ Describe 'Decoder environment checks verify the selected development SDK' {
     It 'rejects headers differing from the shared version manifest' {
         Set-Content -LiteralPath (Join-Path $script:decoderSdk 'include/libavutil/version_major.h') -Value '#define LIBAVUTIL_VERSION_MAJOR 60'
         $report = Get-AegiNextEnvironment -RepositoryRoot $repository -Target Decoder -HostInfo $hostInfo
-        ($report.Checks | Where-Object Id -eq 'FfmpegSdk').Detail | Should -BeLike '*60.1.102*61.1.102*'
+        ($report.Checks | Where-Object Id -eq 'FfmpegSdk').Detail | Should -BeLike '*60.19.100*61.19.100*'
         $report.Ready | Should -BeFalse
     }
 
     It 'rejects a runtime mismatch even when all SDK files exist' {
-        $script:decoderToolOutput.ffprobe = $script:decoderToolOutput.ffprobe.Replace('63.1.102 / 63.1.102', '63.1.102 / 63.2.102')
+        $script:decoderToolOutput.ffprobe = $script:decoderToolOutput.ffprobe.Replace('63.24.100 / 63.24.100', '63.24.100 / 63.24.101')
         $report = Get-AegiNextEnvironment -RepositoryRoot $repository -Target Decoder -HostInfo $hostInfo
         $report.Ready | Should -BeFalse
-        ($report.Checks | Where-Object Id -eq 'FfmpegSdk').Detail | Should -BeLike '*runtime 63.2.102*'
+        ($report.Checks | Where-Object Id -eq 'FfmpegSdk').Detail | Should -BeLike '*runtime 63.24.101*'
     }
 
     It 'rejects a wrong compiler target instead of accepting any gcc on PATH' {

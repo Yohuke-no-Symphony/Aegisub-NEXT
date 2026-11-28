@@ -29,7 +29,7 @@ public sealed class NativePreviewLayoutTests
     {
         var backend = SdrVideoConverter.GetBackendInfo();
 
-        Assert.Equal("10.1.102", backend.CompiledVersion);
+        Assert.Equal("10.5.100", backend.CompiledVersion);
         Assert.Equal(backend.CompiledVersion, backend.RuntimeVersion);
     }
 }

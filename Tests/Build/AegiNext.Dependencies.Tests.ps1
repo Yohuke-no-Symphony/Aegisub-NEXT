@@ -25,7 +25,7 @@ Describe 'Project native SDK selection' {
         @{ Platform = 'Windows'; Architecture = 'Arm64'; Rid = 'win-x64' }
     ) {
         param($Platform, $Architecture, $Rid)
-        $root = Join-Path $repository ".dependencies/$Rid/ffmpeg/9.0.2"
+        $root = Join-Path $repository ".dependencies/$Rid/ffmpeg/9.1"
         [IO.Directory]::CreateDirectory($root) | Out-Null
         InModuleScope AegiNext.Build -Parameters @{ Repository = $repository; Root = $root; Platform = $Platform; Architecture = $Architecture } {
             param($Repository, $Root, $Platform, $Architecture)
@@ -36,7 +36,7 @@ Describe 'Project native SDK selection' {
     }
 
     It 'does not select a different installed project version' {
-        [IO.Directory]::CreateDirectory((Join-Path $repository '.dependencies/win-x64/ffmpeg/8.0.0')) | Out-Null
+        [IO.Directory]::CreateDirectory((Join-Path $repository '.dependencies/win-x64/ffmpeg/9.0.2')) | Out-Null
         InModuleScope AegiNext.Build -Parameters @{ Repository = $repository } {
             param($Repository)
             Find-AegiNextProjectSdk $Repository ([pscustomobject]@{ Platform = 'Windows' }) 'ffmpeg' | Should -BeNullOrEmpty

@@ -5,7 +5,7 @@ namespace AegiNext.Media.Tests.Decoding;
 
 public sealed class NativeDecodeLayoutTests
 {
-    private static readonly string[] acceptedReleaseVersions = ["9.0.2", "9.0.2-full_build-www.gyan.dev"];
+    private static readonly string[] acceptedReleaseVersions = ["9.1", "9.1-full_build-www.gyan.dev"];
 
     [DecoderFact]
     [Trait("Category", "DecoderIntegration")]
@@ -34,8 +34,8 @@ public sealed class NativeDecodeLayoutTests
 
         var backend = FfmpegVideoDecoder.GetBackendInfo();
         Assert.Contains(backend.ReleaseVersion, acceptedReleaseVersions);
-        Assert.Equal(new Version(63, 1, 102), backend.AvFormatVersion);
-        Assert.Equal(new Version(63, 1, 102), backend.AvCodecVersion);
-        Assert.Equal(new Version(61, 1, 102), backend.AvUtilVersion);
+        Assert.Equal(new Version(63, 16, 100), backend.AvFormatVersion);
+        Assert.Equal(new Version(63, 24, 100), backend.AvCodecVersion);
+        Assert.Equal(new Version(61, 19, 100), backend.AvUtilVersion);
     }
 }

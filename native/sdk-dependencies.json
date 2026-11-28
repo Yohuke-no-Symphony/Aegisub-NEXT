@@ -4,8 +4,8 @@
   "minimumMacOS": "14.0",
   "sources": {
     "ffmpeg": {
-      "url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz",
-      "sha256": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
+      "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
+      "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
       "archive": "ffmpeg.tar.xz"
     },
     "dav1d": {
@@ -34,18 +34,18 @@
       "archive": "sdl3.tar.gz"
     },
     "vulkan-headers": {
-      "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.357.tar.gz",
-      "sha256": "7dc0dbcf1d49dd3d7da3761c251c6097dfbaac475321a4a8a99269d3d5abecdc",
+      "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.369.tar.gz",
+      "sha256": "a63c6efc6f611e46aa83d65947398d548a718d3a32075e7b2238a930b3a42ced",
       "archive": "vulkan-headers.tar.gz"
     },
     "vulkan-loader": {
-      "url": "https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/v1.4.357.tar.gz",
-      "sha256": "54fa49715782b919092c8353a8a7656180cad1a1b6879b61845e77c261edb2e7",
+      "url": "https://github.com/KhronosGroup/Vulkan-Loader/archive/refs/tags/v1.4.369.tar.gz",
+      "sha256": "26e41e25d45005eb1b818b941b5877b5b41d05190dd18743948c954fdb47b280",
       "archive": "vulkan-loader.tar.gz"
     },
     "libplacebo": {
-      "url": "https://github.com/haasn/libplacebo/archive/refs/tags/v7.360.1.tar.gz",
-      "sha256": "d05fdf90bea2f629eaa2d115e909fd356388ac639e54f77b87a018a6d76224bd",
+      "url": "https://github.com/haasn/libplacebo/archive/refs/tags/v7.387.0.tar.gz",
+      "sha256": "f9e62d3774a9c4cfd198ec3abaa88294aaade2e31c04d5ab02bcf4abc98b1df5",
       "archive": "libplacebo.tar.gz"
     },
     "fast-float": {
@@ -89,8 +89,8 @@
       "archive": "little-cms2.tar.gz"
     },
     "ffmpeg-windows": {
-      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-full_build-shared.7z",
-      "sha256": "4d2060a8b34a940aa47d785142055bb92a63053781e55f2ace4546edd519a8f5",
+      "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build-shared.7z",
+      "sha256": "6bc6f09cd4379ed914489728044c1e0115861a9d47f7a1c07d71b8bec02708d7",
       "archive": "ffmpeg-windows.7z"
     },
     "sdl3-windows": {
@@ -148,7 +148,7 @@
       }
     },
     "ffmpeg": {
-      "version": "9.0.2",
+      "version": "9.1",
       "recipe": "ffmpeg",
       "dependencies": [
         "x264",
@@ -171,7 +171,7 @@
       ],
       "windows": {
         "source": "ffmpeg-windows",
-        "archiveRoot": "ffmpeg-9.0.2-full_build-shared",
+        "archiveRoot": "ffmpeg-9.1-full_build-shared",
         "requiredFiles": [
           "include/libavcodec/avcodec.h",
           "bin/avcodec-63.dll",
@@ -267,7 +267,7 @@
       ]
     },
     "vulkan-headers": {
-      "version": "1.4.357.0",
+      "version": "1.4.369.0",
       "recipe": "cmake",
       "dependencies": [],
       "sources": [
@@ -279,7 +279,7 @@
       ]
     },
     "vulkan-loader": {
-      "version": "1.4.357.0",
+      "version": "1.4.369.0",
       "recipe": "cmake",
       "dependencies": [
         "vulkan-headers"
@@ -323,7 +323,7 @@
       ]
     },
     "libplacebo": {
-      "version": "7.360.1",
+      "version": "7.387.0",
       "recipe": "meson",
       "dependencies": [
         "vulkan-headers",

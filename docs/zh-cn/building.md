@@ -6,9 +6,9 @@
 
 使用 .NET SDK **10.0.401**（允许同 feature band 的稳定补丁）和 **PowerShell 7.2+**。原生工作台支持 macOS `osx-arm64`/`osx-x64`、Windows `win-x64`；Windows ARM64 宿主仍以 x64 为目标。Linux 原生媒体与运行验收暂未支持。
 
-原生构建需要 CMake、Ninja、编译器、共享 FFmpeg SDK 和 SDL3。macOS 使用 Homebrew 与 Apple SDK，Windows 使用 Scoop 和 x64 MinGW。版本由 `ffmpeg-toolchain.json` 及原生依赖清单定义，只有命令行工具的 FFmpeg 包不够；当前媒体锁定 FFmpeg 9.0.2、SDL3 3.4.16。
+原生构建需要 CMake、Ninja、编译器、共享 FFmpeg SDK 和 SDL3。macOS 使用 Homebrew 与 Apple SDK，Windows 使用 Scoop 和 x64 MinGW。版本由 `ffmpeg-toolchain.json` 及原生依赖清单定义，只有命令行工具的 FFmpeg 包不够；当前媒体锁定 FFmpeg 9.1、SDL3 3.4.16。
 
-使用 `-InstallDependencies` 自动在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备锁定 SDK；RID 为 `osx-arm64`、`osx-x64` 或 `win-x64`。macOS 按 `native/sdk-dependencies.json` 中锁定的源码构建 FFmpeg、SDL3、libplacebo、Vulkan-Headers、Vulkan-Loader、shaderc、LittleCMS、x264、x265、dav1d、libvpx、SVT-AV1 和 Opus，并下载官方 MoltenVK SDK。新增软件编码依赖锁定为 **libvpx 1.17.0、SVT-AV1 4.2.0、Opus 1.6.1**。Windows 使用锁定的 **Gyan FFmpeg 9.0.2 共享开发包**和 SDL3 MinGW 开发包。CMake、Ninja、Meson、pkgconf、编译器等构建工具继续使用系统安装，缺失且可自动安装的工具由 Homebrew/Scoop 补齐。
+使用 `-InstallDependencies` 自动在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备锁定 SDK；RID 为 `osx-arm64`、`osx-x64` 或 `win-x64`。macOS 按 `native/sdk-dependencies.json` 中锁定的源码构建 FFmpeg、SDL3、libplacebo、Vulkan-Headers、Vulkan-Loader、shaderc、LittleCMS、x264、x265、dav1d、libvpx、SVT-AV1 和 Opus，并下载官方 MoltenVK SDK。新增软件编码依赖锁定为 **libvpx 1.17.0、SVT-AV1 4.2.0、Opus 1.6.1**。Windows 使用锁定的 **Gyan FFmpeg 9.1 共享开发包**和 SDL3 MinGW 开发包。CMake、Ninja、Meson、pkgconf、编译器等构建工具继续使用系统安装，缺失且可自动安装的工具由 Homebrew/Scoop 补齐。
 
 Windows 的 `Managed`/`Workbench` 还检查 ONNX Runtime 等原生库所需的 MSVC x64 CRT。`-InstallDependencies` 从 Microsoft 官方包准备锁定版本 **14.51.36247**，将 DLL 和原始许可保存在 `.dependencies/win-x64/msvc-runtime/14.51.36247/`，无需安装完整 Visual Studio；发布自动读取其中的 `bin/`。macOS ARM64/x64 使用各自的项目 SDK，不安装 Windows CRT。
 
@@ -107,7 +107,7 @@ dotnet test Tests/AegiNext.Core.Tests/AegiNext.Core.Tests.csproj -c Release --fi
 
 ```powershell
 $codecTestRid = 'osx-arm64'
-$codecTestSdk = (Resolve-Path ".dependencies/$codecTestRid/ffmpeg/9.0.2").Path
+$codecTestSdk = (Resolve-Path ".dependencies/$codecTestRid/ffmpeg/9.1").Path
 $toolSuffix = if ($IsWindows) { '.exe' } else { '' }
 $env:AEGINEXT_EXPORT_WORKER_PATH = (Resolve-Path "src/AegiNext.ExportWorker/bin/Release/net10.0/$codecTestRid/aegn-exporter.dll").Path
 $env:AEGINEXT_FFMPEG_PATH = "$codecTestSdk/bin/ffmpeg$toolSuffix"

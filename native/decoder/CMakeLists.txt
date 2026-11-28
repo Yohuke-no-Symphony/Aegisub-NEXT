@@ -102,7 +102,7 @@ if(BUILD_TESTING)
     add_test(NAME aeginext.decode.contracts COMMAND aeginext_decode_tests)
 
     add_executable(aeginext_preview_tests Tests/preview_tests.cpp $<TARGET_OBJECTS:aeginext_decode_objects>)
-    target_include_directories(aeginext_preview_tests PRIVATE include src "${FFMPEG_INCLUDE_DIR}")
+    target_include_directories(aeginext_preview_tests PRIVATE include src "${FFMPEG_INCLUDE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
     target_link_libraries(aeginext_preview_tests PRIVATE aeginext_decode aeginext_media_core "${FFMPEG_avformat_LIBRARY}"
         "${FFMPEG_avcodec_LIBRARY}" "${FFMPEG_avutil_LIBRARY}" "${FFMPEG_swscale_LIBRARY}")
     set_target_properties(aeginext_preview_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${AEGINEXT_NATIVE_OUTPUT_DIR}"

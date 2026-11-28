@@ -1,11 +1,11 @@
 {
-  "version": "9.0.2",
-  "acceptedVersionStrings": ["9.0.2", "9.0.2-full_build-www.gyan.dev"],
+  "version": "9.1",
+  "acceptedVersionStrings": ["9.1", "9.1-full_build-www.gyan.dev"],
   "libraries": {
-    "libavutil": "61.1.102",
-    "libavcodec": "63.1.102",
-    "libavformat": "63.1.102",
-    "libswscale": "10.1.102",
-    "libswresample": "7.1.102"
+    "libavutil": "61.19.100",
+    "libavcodec": "63.24.100",
+    "libavformat": "63.16.100",
+    "libswscale": "10.5.100",
+    "libswresample": "7.6.100"
   }
 }

@@ -6,17 +6,17 @@ namespace AegiNext.Media.Tests.Probing;
 public sealed class FfprobeToolchainTests
 {
     private const string IDENTITY = """
-        {"program_version":{"version":"9.0.2"},"library_versions":[
-          {"name":"libavutil","major":61,"minor":1,"micro":102,"version":3998054},
-          {"name":"libavcodec","major":63,"minor":1,"micro":102,"version":4129126},
-          {"name":"libavformat","major":63,"minor":1,"micro":102,"version":4129126},
-          {"name":"libswscale","major":10,"minor":1,"micro":102,"version":655718},
-          {"name":"libswresample","major":7,"minor":1,"micro":102,"version":459110}]}
+        {"program_version":{"version":"9.1"},"library_versions":[
+          {"name":"libavutil","major":61,"minor":19,"micro":100,"version":4002660},
+          {"name":"libavcodec","major":63,"minor":24,"micro":100,"version":4135012},
+          {"name":"libavformat","major":63,"minor":16,"micro":100,"version":4132964},
+          {"name":"libswscale","major":10,"minor":5,"micro":100,"version":656740},
+          {"name":"libswresample","major":7,"minor":6,"micro":100,"version":460388}]}
         """;
 
     [Theory]
-    [InlineData("9.0.2")]
-    [InlineData("9.0.2-full_build-www.gyan.dev")]
+    [InlineData("9.1")]
+    [InlineData("9.1-full_build-www.gyan.dev")]
     public void AcceptsDeclaredBuildsAndPreservesIdentity(string version)
     {
         var json = JsonNode.Parse(IDENTITY)!;
@@ -27,14 +27,14 @@ public sealed class FfprobeToolchainTests
         Assert.Equal(version, identity.Version);
         Assert.Equal("explicit/path", identity.ExecutablePath);
         Assert.Equal("hash", identity.Sha256);
-        Assert.Equal("63.1.102", identity.LibraryVersions["libavformat"]);
-        Assert.Equal("10.1.102", identity.LibraryVersions["libswscale"]);
-        Assert.Equal("7.1.102", identity.LibraryVersions["libswresample"]);
+        Assert.Equal("63.16.100", identity.LibraryVersions["libavformat"]);
+        Assert.Equal("10.5.100", identity.LibraryVersions["libswscale"]);
+        Assert.Equal("7.6.100", identity.LibraryVersions["libswresample"]);
     }
 
     [Theory]
-    [InlineData("9.0.2-dev")]
-    [InlineData("9.0.3")]
+    [InlineData("9.1-dev")]
+    [InlineData("9.0.2")]
     [InlineData("8.0.2")]
     [InlineData("N-unknown")]
     public void RejectsVersionsOutsideTheManifest(string version)
@@ -47,7 +47,7 @@ public sealed class FfprobeToolchainTests
     [Theory]
     [InlineData("{}")]
     [InlineData("not-json")]
-    [InlineData("{\"program_version\":{\"version\":\"9.0.2\"},\"library_versions\":[]}")]
+    [InlineData("{\"program_version\":{\"version\":\"9.1\"},\"library_versions\":[]}")]
     public void RejectsIncompleteIdentity(string json)
     {
         Assert.Throws<InvalidDataException>(() => FfprobeToolchain.ReadIdentity(json, "path", "hash"));
@@ -62,7 +62,7 @@ public sealed class FfprobeToolchainTests
     }
 
     [Theory]
-    [InlineData(4129127)]
+    [InlineData(4135013)]
     [InlineData(null)]
     public void RequiresMatchingRuntimeLibraryVersions(int? runtimeVersion)
     {

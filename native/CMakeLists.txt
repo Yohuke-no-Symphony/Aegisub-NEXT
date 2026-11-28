@@ -30,7 +30,7 @@ if(NOT PLACEBO_HAS_VULKAN STREQUAL "1" OR NOT PLACEBO_HAS_VK_PROC_ADDR STREQUAL 
 endif()
 
 set(MOLTENVK_ROOT "" CACHE PATH "MoltenVK 1.4.2 installation prefix")
-set(VULKAN_HEADERS_ROOT "" CACHE PATH "Vulkan-Headers 1.4.357.0 installation prefix")
+set(VULKAN_HEADERS_ROOT "" CACHE PATH "Vulkan-Headers 1.4.369.0 installation prefix")
 unset(MOLTENVK_INCLUDE_DIR CACHE)
 unset(MOLTENVK_LIBRARY CACHE)
 unset(VULKAN_INCLUDE_DIR CACHE)
@@ -50,7 +50,9 @@ set_target_properties(aeginext_frame_conversion PROPERTIES POSITION_INDEPENDENT_
 target_compile_options(aeginext_frame_conversion PRIVATE -Wall -Wextra -Wpedantic)
 
 add_library(aeginext_media SHARED src/hdr_api.mm src/hdr_context.mm src/hdr_view.mm)
-target_include_directories(aeginext_media PUBLIC include PRIVATE src "${VULKAN_INCLUDE_DIR}" "${MOLTENVK_INCLUDE_DIR}")
+target_include_directories(aeginext_media PUBLIC include PRIVATE src)
+# libplacebo also adds the locked Vulkan include as a system path, so keep both SDK paths in that group.
+target_include_directories(aeginext_media SYSTEM PRIVATE "${VULKAN_INCLUDE_DIR}" "${MOLTENVK_INCLUDE_DIR}")
 target_compile_definitions(aeginext_media PRIVATE VK_USE_PLATFORM_METAL_EXT)
 target_compile_options(aeginext_media PRIVATE -Wall -Wextra -Wpedantic -fobjc-arc -fobjc-arc-exceptions)
 target_link_libraries(aeginext_media PRIVATE aeginext_frame_conversion PkgConfig::LIBPLACEBO

@@ -1,5 +1,6 @@
 #include "preview_converter.h"
 #include "color_resolution.h"
+#include "decode_versions.h"
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -446,7 +447,7 @@ void PreviewAbiAndLifecycle()
     std::array<char, 512> error{};
     an_preview_backend_info backend{sizeof(backend), AN_DECODE_ABI_VERSION, 0, 0};
     Require(an_preview_get_backend_info(&backend, error.data(), error.size()) == AN_DECODE_OK, error.data());
-    Require(backend.compile_swscale == backend.runtime_swscale && backend.runtime_swscale == AV_VERSION_INT(10, 1, 102),
+    Require(backend.compile_swscale == backend.runtime_swscale && backend.runtime_swscale == AN_EXPECTED_SWSCALE,
         "Preview swscale versions do not match the pinned SDK.");
     backend.struct_size = 0;
     Require(an_preview_get_backend_info(&backend, error.data(), error.size()) == AN_DECODE_INVALID_ARGUMENT,

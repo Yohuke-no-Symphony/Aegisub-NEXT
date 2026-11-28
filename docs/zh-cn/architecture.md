@@ -31,7 +31,7 @@ Desktop 捕获不可变工程和参数，再启动独立 worker；Application �
 
 仅封装由独立的 `SubtitleMuxRequest` 与 `SubtitleMuxExporter` 服务承接，不读取烧录编码参数，也不进入视频解码、渲染或原生编码会话。Desktop 沿用 SRT 损失分析与转换确认；worker 通过 SubtitleFormats 合并工程全部字幕，以媒体绑定的 `MediaOrigin` 映射到原始媒体呈现时间，再调用锁定 FFmpeg 复制源媒体流、保留章节并追加新轨。MKV 保留 SRT，MP4 仅将新轨转换为 `mov_text`；原有轨道保持编码与播放偏好，新轨从不强制显示。MP4 仅在所有映射视频流的色彩范围均已声明为 `tv` 或 `pc` 时启用 `+write_colr`；任何范围未知时均不推断或补齐色彩信息，最终仍严格读回核验完整色彩字段。
 
-新增轨始终请求 `disposition=0`；最终核验仅在输出为 `mov_text` 且源中完全没有字幕轨时，允许唯一新轨读回 `default=1`，`forced` 及其他标志仍必须为零。MKV 与已有原字幕的 MP4 要求新轨全部标志为零，原轨播放偏好始终严格保留。锁定 FFmpeg 会启用 MP4 的唯一字幕轨以保证 QuickTime 字幕菜单可用，启用并不表示默认渲染；实际初始显示由播放器决定，详见 [FFmpeg n9.0.2 `enable_tracks`](https://raw.githubusercontent.com/FFmpeg/FFmpeg/n9.0.2/libavformat/movenc.c)。
+新增轨始终请求 `disposition=0`；最终核验仅在输出为 `mov_text` 且源中完全没有字幕轨时，允许唯一新轨读回 `default=1`，`forced` 及其他标志仍必须为零。MKV 与已有原字幕的 MP4 要求新轨全部标志为零，原轨播放偏好始终严格保留。锁定 FFmpeg 会启用 MP4 的唯一字幕轨以保证 QuickTime 字幕菜单可用，启用并不表示默认渲染；实际初始显示由播放器决定，详见 [FFmpeg n9.1 `enable_tracks`](https://raw.githubusercontent.com/FFmpeg/FFmpeg/n9.1/libavformat/movenc.c)。
 
 MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节、容器属于 MOV 系列，且该轨为 `data/bin_data`、handler 为 `SubtitleHandler`、codec tag 为 `text`、帧数等于章节数，并且探测不到数据包时，才将其识别为章节载体。章节通过映射在目标容器重建，源载体不直接复制为普通数据轨；其他源流仍逐一映射。输出章节的起止时间与标签必须匹配，额外输出流也必须通过同样的章节载体识别。
 

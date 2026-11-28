@@ -7,12 +7,12 @@ namespace AegiNext.Media.TestHost;
 internal static class VideoTimingProbeTestHost
 {
     private const string IDENTITY = """
-        {"program_version":{"version":"9.0.2"},"library_versions":[
-         {"name":"libavutil","major":61,"minor":1,"micro":102,"version":3998054},
-         {"name":"libavcodec","major":63,"minor":1,"micro":102,"version":4129126},
-         {"name":"libavformat","major":63,"minor":1,"micro":102,"version":4129126},
-         {"name":"libswscale","major":10,"minor":1,"micro":102,"version":655718},
-         {"name":"libswresample","major":7,"minor":1,"micro":102,"version":459110}]}
+        {"program_version":{"version":"9.1"},"library_versions":[
+         {"name":"libavutil","major":61,"minor":19,"micro":100,"version":4002660},
+         {"name":"libavcodec","major":63,"minor":24,"micro":100,"version":4135012},
+         {"name":"libavformat","major":63,"minor":16,"micro":100,"version":4132964},
+         {"name":"libswscale","major":10,"minor":5,"micro":100,"version":656740},
+         {"name":"libswresample","major":7,"minor":6,"micro":100,"version":460388}]}
         """;
 
     internal static async Task<int> RunAsync(string[] arguments)
@@ -48,7 +48,7 @@ internal static class VideoTimingProbeTestHost
         var result = JsonNode.Parse(IDENTITY)!;
         if (mode == "version")
         {
-            result["program_version"]!["version"] = "9.0.3";
+            result["program_version"]!["version"] = "9.0.2";
         }
 
         if (mode == "decode-error")
