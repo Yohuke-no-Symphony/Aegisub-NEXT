@@ -105,7 +105,7 @@ function Get-AegiNextFfmpegSdkCheck
     }
     if ($decoder.ExitCode -ne 0 -or $decoder.Output -notmatch '(?m)^Decoder\s+libdav1d\s+\[')
     {
-        return Get-AegiNextCheck 'FfmpegSdk' 'Invalid' 'The selected SDK requires software AV1 decoder libdav1d. Hardware-only AV1 registration cannot provide software fallback. Run -InstallDependencies to prepare the locked project SDK; explicit SDK roots are never replaced.'
+        return Get-AegiNextCheck 'FfmpegSdk' 'Invalid' 'The selected SDK requires software AV1 decoder libdav1d. Hardware-only AV1 registration cannot provide software fallback. Run install-dependency.ps1 to prepare the locked project SDK, or select a compatible SDK with -FfmpegRoot.'
     }
 
     Get-AegiNextCheck 'FfmpegSdk' 'Ready' "$($Toolchain.version) development headers, link libraries, tool runtime versions and software AV1/libdav1d at $Root"
@@ -128,7 +128,8 @@ function Get-AegiNextDecoderEnvironment
     }
     else
     {
-        $checks.Add((Get-AegiNextCheck 'Architecture' 'Ready' "$($HostInfo.Architecture) host; Windows native output is always x64, including ARM64 emulation."))
+        $detail = if ($platform -eq 'Windows') { "$($HostInfo.Architecture) host. Windows native output targets x64." } else { $HostInfo.Architecture }
+        $checks.Add((Get-AegiNextCheck 'Architecture' 'Ready' $detail))
     }
 
     $cmakeSource = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'native/decoder/CMakeLists.txt') -Raw
@@ -256,7 +257,7 @@ function Get-AegiNextDecoderEnvironment
         }
         else
         {
-            $checks.Add((Get-AegiNextCheck 'FfmpegSdk' 'Missing' 'Requires the locked FFmpeg shared development package; use -InstallDependencies to prepare it in the project.' 'ffmpeg' 'project'))
+            $checks.Add((Get-AegiNextCheck 'FfmpegSdk' 'Missing' 'Requires the locked FFmpeg shared development package. Run install-dependency.ps1 to prepare it in the project.' 'ffmpeg' 'project'))
         }
     }
     else

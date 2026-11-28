@@ -74,7 +74,7 @@ Core 的 `ClipMaskPlacementGeometry` 统一解析双精度矩阵：`T(Anchor × 
 
 ## 可选 macOS HDR 诊断
 
-构建 `-Target All`，再以 `--hdr-probe` 启动匹配桌面产物。独立诊断通过 Media → Vulkan/MoltenVK/libplacebo → FP16 Linear Display P3/CAMetalLayer EDR 呈现 F16；与 SDR 工作台和视频导出独立，Windows HDR 显示暂未实现。
+在 macOS 上用 `pwsh -NoProfile -File ./build-native.ps1 -Configuration Debug` 构建原生库，再在 Rider 中以 Debug 启动 `AegiNext.Desktop` 并传入 `--hdr-probe`。用命令行启动时，在同为 Debug 的 [dotnet run 命令](building.md#启动) 末尾追加 `-- --hdr-probe`。诊断窗口通过 Media → Vulkan/MoltenVK/libplacebo → FP16 Linear Display P3/CAMetalLayer EDR 呈现 F16。
 
 上传采用显式参考白归一化和当前显示器 headroom。标称 203 nits 是应用尺度，不是实测屏幕亮度。创建/呈现/销毁遵守主线程所有权，关闭等待原生销毁；依赖锁定见 `native/dependencies.json`。
 

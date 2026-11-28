@@ -40,8 +40,8 @@ foreach ($name in $qaModules.Keys)
 }
 
 $findings = @(
-    Invoke-ScriptAnalyzer -Path (Join-Path $repositoryRoot 'build.ps1') -Severity Warning, Error
-    Invoke-ScriptAnalyzer -Path (Join-Path $repositoryRoot 'build-debug-native.ps1') -Severity Warning, Error
+    Invoke-ScriptAnalyzer -Path (Join-Path $repositoryRoot 'build-native.ps1') -Severity Warning, Error
+    Invoke-ScriptAnalyzer -Path (Join-Path $repositoryRoot 'install-dependency.ps1') -Severity Warning, Error
     Invoke-ScriptAnalyzer -Path (Join-Path $repositoryRoot 'publish.ps1') -Severity Warning, Error
     Invoke-ScriptAnalyzer -Path (Join-Path $repositoryRoot 'release.ps1') -Severity Warning, Error
     Invoke-ScriptAnalyzer -Path (Join-Path $repositoryRoot 'scripts/build') -Recurse -Severity Warning, Error

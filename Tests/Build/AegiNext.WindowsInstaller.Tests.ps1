@@ -55,7 +55,7 @@ Describe 'NSIS compiler discovery' {
             param($Fixture)
             $compiler = Join-Path $Fixture 'broken compiler.exe'
             Set-Content -LiteralPath $compiler -Value 'fixture'
-            Mock Invoke-AegiNextPublishCommand { throw 'Fixture NSIS version query failed.' }
+            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 5; Output = 'Fixture failure' } }
             { Get-AegiNextNsisCompiler -RepositoryRoot '.' -NsisPath $compiler } | Should -Throw '*version query failed*'
         }
     }
@@ -67,11 +67,11 @@ Describe 'NSIS compiler discovery' {
             [IO.Directory]::CreateDirectory((Split-Path $compiler)) | Out-Null
             Set-Content -LiteralPath $compiler -Value 'compiler fixture'
             Mock Find-AegiNextCommand { throw 'Explicit paths must not fall back to PATH.' }
-            Mock Invoke-AegiNextPublishCommand { 'v3.13' }
+            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = 'v3.13' } }
             $result = Get-AegiNextNsisCompiler -RepositoryRoot $Fixture -NsisPath $compiler
             $result.Path | Should -Be $compiler
             $result.Version | Should -Be '3.13'
-            Should -Invoke Invoke-AegiNextPublishCommand -Times 1 -Exactly -ParameterFilter {
+            Should -Invoke Invoke-AegiNextCommand -Times 1 -Exactly -ParameterFilter {
                 $FilePath -eq $compiler -and $Arguments.Count -eq 1 -and $Arguments[0] -eq '/VERSION'
             }
         }
@@ -97,7 +97,7 @@ Describe 'NSIS compiler discovery' {
             $compiler = Join-Path $Fixture 'old-makensis.exe'
             Set-Content -LiteralPath $compiler -Value 'compiler fixture'
             $script:nsisVersionFixture = $Version
-            Mock Invoke-AegiNextPublishCommand { $script:nsisVersionFixture }
+            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = $script:nsisVersionFixture } }
             { Get-AegiNextNsisCompiler -RepositoryRoot $Fixture -NsisPath $compiler } | Should -Throw '*Requires NSIS 3.11 or newer*'
         }
     }

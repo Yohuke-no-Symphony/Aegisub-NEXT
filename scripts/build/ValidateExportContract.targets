@@ -9,7 +9,7 @@
   <Target Name="ValidateAegiNextExportContract" BeforeTargets="PrepareForBuild"
           Condition="'$(DesignTimeBuild)' != 'true' And '$(AegiNextExportLibraryName)' != '' And Exists('$(AegiNextNativeDirectory)/$(AegiNextExportLibraryName)')">
     <Error Code="ANX1001" Condition="!Exists('$(AegiNextExportContractStamp)')"
-           Text="The $(Configuration) native export library has no current ABI contract stamp: $(AegiNextNativeDirectory)/$(AegiNextExportLibraryName). Run pwsh -NoProfile -File ./build.ps1 -Target Workbench -Configuration $(Configuration) -RuntimeIdentifier $(AegiNextNativeRuntimeIdentifier)." />
+           Text="The $(Configuration) native export library has no current ABI contract stamp: $(AegiNextNativeDirectory)/$(AegiNextExportLibraryName). Run pwsh -NoProfile -File ./build-native.ps1 -Configuration $(Configuration) -RuntimeIdentifier $(AegiNextNativeRuntimeIdentifier)." />
     <GetFileHash Files="$(AegiNextExportContractHeader)" Algorithm="SHA256">
       <Output TaskParameter="Hash" PropertyName="_AegiNextExportContractHash" />
     </GetFileHash>
@@ -17,6 +17,6 @@
       <Output TaskParameter="Lines" ItemName="_AegiNextExportBuiltContract" />
     </ReadLinesFromFile>
     <Error Code="ANX1002" Condition="'@(_AegiNextExportBuiltContract)' != '$(_AegiNextExportContractHash)'"
-           Text="The $(Configuration) native export library was built against an outdated ABI contract: $(AegiNextNativeDirectory)/$(AegiNextExportLibraryName). Run pwsh -NoProfile -File ./build.ps1 -Target Workbench -Configuration $(Configuration) -RuntimeIdentifier $(AegiNextNativeRuntimeIdentifier)." />
+           Text="The $(Configuration) native export library was built against an outdated ABI contract: $(AegiNextNativeDirectory)/$(AegiNextExportLibraryName). Run pwsh -NoProfile -File ./build-native.ps1 -Configuration $(Configuration) -RuntimeIdentifier $(AegiNextNativeRuntimeIdentifier)." />
   </Target>
 </Project>

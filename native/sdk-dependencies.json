@@ -98,6 +98,11 @@
       "sha256": "9828bb735cf8a007bcf0ac5aa9f01f3fcb54b7ca67c932e775c905c5d5053a60",
       "archive": "sdl3-windows.zip"
     },
+    "whisper-vulkan-windows": {
+      "url": "https://sdk.lunarg.com/sdk/download/1.4.350.0/windows/vulkansdk-windows-X64-1.4.350.0.exe",
+      "sha256": "855b27ba05d2d8119c5114c5d4ff870ca38f2c632b11e1bb9923b9b7e6ecfe7b",
+      "archive": "whisper-vulkan-windows.exe"
+    },
     "msvc-runtime-windows": {
       "url": "https://download.visualstudio.microsoft.com/download/pr/3984a6ef-2ffc-4c07-962e-bf9e9b862819/24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af/Microsoft.VC.14.51.CRT.Redist.X64.base.vsix",
       "sha256": "24a1c8dba0376d9b008ac2ba430d13c06664fc6f163511fd7866485030e289af",
@@ -120,6 +125,23 @@
     }
   },
   "packages": {
+    "whisper-vulkan": {
+      "version": "1.4.350.0",
+      "recipe": "vulkan-sdk-copy",
+      "platforms": [
+        "Windows"
+      ],
+      "dependencies": [],
+      "sources": [],
+      "windows": {
+        "source": "whisper-vulkan-windows",
+        "requiredFiles": [
+          "Include/vulkan/vulkan_core.h",
+          "Lib/vulkan-1.lib",
+          "Bin/glslc.exe"
+        ]
+      }
+    },
     "msvc-runtime": {
       "version": "14.51.36247",
       "recipe": "msvc-runtime",

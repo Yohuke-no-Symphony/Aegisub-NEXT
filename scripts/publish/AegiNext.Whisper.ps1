@@ -1,5 +1,7 @@
 #Requires -Version 7.2
 
+$script:AegiNextWhisperVersion = '1.9.6'
+
 function Get-AegiNextWhisperAccelerator
 {
     param([string] $RuntimeIdentifier)
@@ -36,12 +38,39 @@ function Get-AegiNextWhisperArchive
     return $archive
 }
 
+function Get-AegiNextWhisperSource
+{
+    param([string] $RepositoryRoot)
+    $version = $script:AegiNextWhisperVersion
+    Get-AegiNextWhisperArchive (Join-Path $RepositoryRoot '.dependencies/downloads') "whisper.cpp-$version" `
+        "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v$version" `
+        '7AB15DC88022D2425AD94DCFFD8ABBF1B6D7018089B4E48D6B40780738E0B445'
+}
+
+function Get-AegiNextWhisperSpirvSource
+{
+    param([string] $RepositoryRoot)
+    $tag = 'vulkan-sdk-1.4.350.0'
+    Get-AegiNextWhisperArchive (Join-Path $RepositoryRoot '.dependencies/downloads') "SPIRV-Headers-$tag" `
+        "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/refs/tags/$tag" `
+        '9905D9341F20388ADB852C77DD982F2C4D539FD68E6C1F1BCEBF034715F2D1D5'
+}
+
+function Get-AegiNextWhisperWindowsCompilerArgument
+{
+    @('-G', 'Visual Studio 17 2022', '-A', 'x64', '-T', 'v143,host=x64')
+}
+
 function Get-AegiNextWhisperVulkanSdk
 {
-    $candidates = @($env:VULKAN_SDK)
+    param([string] $RepositoryRoot, [object] $HostInfo = (Get-AegiNextHost), [switch] $AllowMissing)
+    $projectRoot = Get-AegiNextProjectSdkRoot $RepositoryRoot $HostInfo 'whisper-vulkan'
+    $version = Split-Path -Path $projectRoot -Leaf
+    $patch = ($version -split '\.')[2]
+    $candidates = @($env:VULKAN_SDK, $projectRoot)
     if ($env:SystemDrive)
     {
-        $candidates += Join-Path "$($env:SystemDrive)/" 'VulkanSDK/1.4.350.0'
+        $candidates += Join-Path "$($env:SystemDrive)/" "VulkanSDK/$version"
     }
     foreach ($candidate in $candidates | Where-Object { $_ -and [IO.Path]::IsPathFullyQualified($_) } | Select-Object -Unique)
     {
@@ -49,12 +78,27 @@ function Get-AegiNextWhisperVulkanSdk
         if ((Test-Path -LiteralPath $header -PathType Leaf) -and
             (Test-Path -LiteralPath (Join-Path $candidate 'Lib/vulkan-1.lib') -PathType Leaf) -and
             (Test-Path -LiteralPath (Join-Path $candidate 'Bin/glslc.exe') -PathType Leaf) -and
-            ((Get-Content -LiteralPath $header -Raw) -match '(?m)^#define\s+VK_HEADER_VERSION\s+350\r?$'))
+            ((Get-Content -LiteralPath $header -Raw) -match "(?m)^#define\s+VK_HEADER_VERSION\s+$patch\r?$"))
         {
+            if ($candidate -eq $projectRoot)
+            {
+                try
+                {
+                    Assert-AegiNextSdkReceipt $projectRoot $RepositoryRoot $HostInfo 'whisper-vulkan'
+                }
+                catch
+                {
+                    if ($AllowMissing) { continue }
+                    throw
+                }
+            }
             return (Resolve-Path -LiteralPath $candidate).ProviderPath
         }
     }
-    throw 'Whisper Vulkan publishing requires the LunarG x64 Vulkan SDK 1.4.350.0. Set VULKAN_SDK to its installation directory.'
+    if (!$AllowMissing)
+    {
+        throw "Whisper Vulkan publishing requires the LunarG x64 Vulkan SDK $version. Run install-dependency.ps1 or set VULKAN_SDK to a compatible SDK."
+    }
 }
 
 function Add-AegiNextWhisperRuntime
@@ -67,7 +111,7 @@ function Add-AegiNextWhisperRuntime
         [ValidateRange(1, 128)][int] $Jobs = 2,
         [switch] $Development
     )
-    $version = '1.9.6'
+    $version = $script:AegiNextWhisperVersion
     $tool = if ($RuntimeIdentifier -eq 'win-x64') { 'whisper-cli.exe' } else { 'whisper-cli' }
     $relativePath = "tools/$tool"
     $destination = Join-Path $Payload $relativePath
@@ -87,11 +131,8 @@ function Add-AegiNextWhisperRuntime
         }
     }
 
-    $vulkanSdk = if ($accelerator -and $RuntimeIdentifier -eq 'win-x64') { Get-AegiNextWhisperVulkanSdk }
-    $cache = Join-Path $RepositoryRoot '.dependencies/downloads'
-    $archive = Get-AegiNextWhisperArchive $cache "whisper.cpp-$version" `
-        "https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v$version" `
-        '7AB15DC88022D2425AD94DCFFD8ABBF1B6D7018089B4E48D6B40780738E0B445'
+    $vulkanSdk = if ($accelerator -and $RuntimeIdentifier -eq 'win-x64') { Get-AegiNextWhisperVulkanSdk $RepositoryRoot }
+    $archive = Get-AegiNextWhisperSource $RepositoryRoot
 
     $work = [IO.Directory]::CreateTempSubdirectory('aeginext-whisper-')
     try
@@ -146,14 +187,12 @@ function Add-AegiNextWhisperRuntime
             if ($vulkanSdk)
             {
                 $spirvTag = 'vulkan-sdk-1.4.350.0'
-                $spirvArchive = Get-AegiNextWhisperArchive $cache "SPIRV-Headers-$spirvTag" `
-                    "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/refs/tags/$spirvTag" `
-                    '9905D9341F20388ADB852C77DD982F2C4D539FD68E6C1F1BCEBF034715F2D1D5'
+                $spirvArchive = Get-AegiNextWhisperSpirvSource $RepositoryRoot
                 $null = Invoke-AegiNextWhisperCommand $tar @('-xf', $spirvArchive, '-C', $work.FullName) $work.FullName
                 $spirvSource = Join-Path $work.FullName "SPIRV-Headers-$spirvTag"
                 $spirvBuild = Join-Path $work.FullName 'build-spirv-headers'
                 $spirvPrefix = Join-Path $work.FullName 'spirv-headers'
-                $vs = @('-G', 'Visual Studio 17 2022', '-A', 'x64', '-T', 'v143,host=x64')
+                $vs = Get-AegiNextWhisperWindowsCompilerArgument
                 $null = Invoke-AegiNextWhisperCommand $cmake ($vs + @('-S', $spirvSource, '-B', $spirvBuild,
                     "-DCMAKE_INSTALL_PREFIX=$spirvPrefix", '-DSPIRV_HEADERS_ENABLE_TESTS=OFF', '-DSPIRV_HEADERS_ENABLE_INSTALL=ON')) $work.FullName -StreamOutput
                 $null = Invoke-AegiNextWhisperCommand $cmake @('--install', $spirvBuild, '--config', 'Release') $work.FullName -StreamOutput

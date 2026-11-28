@@ -106,6 +106,12 @@ function Invoke-AegiNextSdkRecipe
     {
         $source = $Manifest.sources[$package.windows.source]
         $archive = Get-AegiNextSdkArchive $source $RepositoryRoot
+        if ($package.recipe -eq 'vulkan-sdk-copy')
+        {
+            Invoke-AegiNextSdkCommand $archive @('--root', $Stage, '--accept-licenses', '--default-answer', '--confirm-command',
+                'install', 'copy_only=1') $Work
+            return
+        }
         $root = Expand-AegiNextSdkArchive $archive (Join-Path $Work 'extracted') $package.windows.archiveRoot
         if ($Name -eq 'msvc-runtime')
         {
@@ -146,6 +152,15 @@ function Invoke-AegiNextSdkRecipe
             else
             {
                 $options += '--disable-static'
+            }
+            if ($Name -eq 'little-cms2')
+            {
+                # Libtool's sysctl probe can be unavailable in a sandbox. getconf exposes the same limit.
+                $argumentLimit = Invoke-AegiNextCommand '/usr/bin/getconf' @('ARG_MAX') $source
+                if ($argumentLimit.ExitCode -eq 0 -and $argumentLimit.Output.Trim() -match '^\d+$')
+                {
+                    $environment['lt_cv_sys_max_cmd_len'] = [string](3 * [Math]::Floor([long]$argumentLimit.Output.Trim() / 4))
+                }
             }
             Invoke-AegiNextSdkCommand (Find-AegiNextCommand 'bash') (@((Join-Path $source 'configure')) + $options) $source $environment
             Invoke-AegiNextSdkCommand (Find-AegiNextCommand 'make') @("-j$Jobs") $source $environment

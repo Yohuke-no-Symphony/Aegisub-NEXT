@@ -242,33 +242,13 @@ Describe 'Media tool checks are explicit and follow the shared manifest' {
         Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly
     }
 
-    It 'rechecks both tools after explicit installation before generating a build plan' {
-        $script:mediaToolsInstalled = $false
-        Mock Find-AegiNextCommand -ModuleName AegiNext.Build {
-            if ($script:mediaToolsInstalled)
-            {
-                return "fixture-$Name"
-            }
-            return $null
-        } -ParameterFilter { $Name -in @('ffprobe', 'ffmpeg') }
-        Mock Install-AegiNextDependency -ModuleName AegiNext.Build { $script:mediaToolsInstalled = $true }
-        Mock Get-AegiNextBuildVersion -ModuleName AegiNext.Build {
-            [pscustomobject]@{
-                ReleaseTag = ''; NumericVersion = '0.1.0.0'; BaseVersion = '0.1.0'; Channel = 'dev'; ReleaseSequence = 0
-                BuildNumber = 2; ProductVersion = '0.1.0-dev'; AssemblyVersion = '0.1.0.0'; FileVersion = '0.1.0.2'; GitSha = 'fixture'
-            }
-        }
-        Mock Get-AegiNextBuildPlan -ModuleName AegiNext.Build { return @() }
+    It 'stops before building when explicitly requested media tools are missing' {
+        Mock Find-AegiNextCommand -ModuleName AegiNext.Build { return $null } -ParameterFilter { $Name -in @('ffprobe', 'ffmpeg') }
 
-        Invoke-AegiNextBuild -RepositoryRoot $repository -WithMediaTools -InstallDependencies | Should -Be 0
+        Invoke-AegiNextBuild -RepositoryRoot $repository -WithMediaTools | Should -Be 2
 
-        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 1 -Exactly -ParameterFilter {
-            $Report.WithMediaTools -and @($Report.Checks | Where-Object { $_.Id -in @('ffprobe', 'ffmpeg') -and $_.Status -eq 'Missing' }).Count -eq 2
-        }
-        Should -Invoke Invoke-AegiNextCommand -ModuleName AegiNext.Build -Times 2 -Exactly -ParameterFilter {
-            $FilePath -in @('fixture-ffprobe', 'fixture-ffmpeg')
-        }
-        Should -Invoke Get-AegiNextBuildPlan -ModuleName AegiNext.Build -Times 1 -Exactly
+        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly
+        Should -Invoke Get-AegiNextBuildPlan -ModuleName AegiNext.Build -Times 0 -Exactly
     }
 
     It 'also checks media tools for the macOS Native target without requiring dotnet' {
@@ -291,7 +271,7 @@ Describe 'Media tool checks are explicit and follow the shared manifest' {
             [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64'; ProcessArchitecture = 'X64' }
         }
 
-        Invoke-AegiNextBuild -RepositoryRoot $repository -Target Native -WithMediaTools -InstallDependencies | Should -Be 2
+        Invoke-AegiNextBuild -RepositoryRoot $repository -Target Native -WithMediaTools | Should -Be 2
 
         Should -Invoke Get-AegiNextBuildPlan -ModuleName AegiNext.Build -Times 0 -Exactly
         Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly

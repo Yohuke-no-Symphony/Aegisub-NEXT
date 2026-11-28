@@ -38,7 +38,18 @@ function Get-AegiNextBuildVersion
         "-getProperty:$($properties -join ',')")
     if ($Tag) { $arguments += "-p:AegiNextRequestedTag=$Tag" }
     if ($null -ne $Version) { $arguments += "-p:AegiNextRequestedVersion=$Version" }
-    $dotnet = Find-AegiNextCommand 'dotnet'
+    $sdkFile = Join-Path $RepositoryRoot 'global.json'
+    $dotnet = if (Test-Path -LiteralPath $sdkFile -PathType Leaf)
+    {
+        $sdk = (Get-Content -LiteralPath $sdkFile -Raw | ConvertFrom-Json).sdk
+        $selection = Get-AegiNextDotNetSelection $RepositoryRoot $sdk.version
+        if (!$selection.Ready) { throw "The repository requires .NET SDK $($sdk.version). Run install-dependency.ps1. $($selection.Output)" }
+        $selection.Command
+    }
+    else
+    {
+        Find-AegiNextCommand 'dotnet'
+    }
     if (!$dotnet) { throw 'The .NET SDK is required to resolve build versions.' }
     $result = Invoke-AegiNextCommand -FilePath $dotnet -Arguments $arguments -WorkingDirectory $RepositoryRoot
     if ($result.ExitCode -ne 0) { throw "Version resolution failed: $($result.Output)" }

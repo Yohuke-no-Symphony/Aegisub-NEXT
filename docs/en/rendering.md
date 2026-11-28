@@ -74,7 +74,7 @@ Core's `ClipMaskPlacementGeometry` resolves one double-precision matrix: `T(Anch
 
 ## Optional macOS HDR diagnostic
 
-Build `-Target All`, then launch the matching desktop output with `--hdr-probe`. This separate diagnostic presents F16 through Media → Vulkan/MoltenVK/libplacebo → FP16 Linear Display P3/CAMetalLayer EDR. It is independent of the SDR workbench and video export; Windows HDR display is deferred.
+On macOS, build the native libraries with `pwsh -NoProfile -File ./build-native.ps1 -Configuration Debug`. Then start `AegiNext.Desktop` in Rider using Debug and the `--hdr-probe` argument. For a command-line launch, use Debug in the [dotnet run command](building.md#launch) and append `-- --hdr-probe`. The probe presents F16 through Media → Vulkan/MoltenVK/libplacebo → FP16 Linear Display P3/CAMetalLayer EDR.
 
 The upload uses explicit reference-white normalization and current display headroom. Nominal 203 nits is an application scale, not measured screen brightness. Creation/presentation/destruction obey main-thread ownership; close awaits native destruction. Dependency locks are in `native/dependencies.json`.
 

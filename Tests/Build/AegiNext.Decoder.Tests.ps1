@@ -362,24 +362,6 @@ Describe 'Decoder environment checks verify the selected development SDK' {
     It 'rejects FfmpegRoot on unrelated targets' {
         { Invoke-AegiNextBuild -RepositoryRoot $repository -Target Managed -FfmpegRoot $script:decoderSdk } | Should -Throw '*only to -Target Decoder*'
     }
-
-    It 'rechecks the selected SDK after an explicitly requested installation' {
-        Mock Get-AegiNextHost -ModuleName AegiNext.Build { [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64'; ProcessArchitecture = 'X64' } }
-        $script:decoderInstalled = $false
-        Mock Invoke-AegiNextCommand -ModuleName AegiNext.Build {
-            if ($script:decoderInstalled) { return [pscustomobject]@{ ExitCode = 0; Output = $script:decoderSdk } }
-            [pscustomobject]@{ ExitCode = 1; Output = '' }
-        } -ParameterFilter { $FilePath -eq 'fixture-scoop' }
-        Mock Install-AegiNextDependency -ModuleName AegiNext.Build { $script:decoderInstalled = $true }
-        Mock Get-AegiNextBuildPlan -ModuleName AegiNext.Build { return @() }
-
-        Invoke-AegiNextBuild -RepositoryRoot $repository -Target Decoder -InstallDependencies | Should -Be 0
-
-        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 1 -Exactly -ParameterFilter {
-            @($Report.Checks | Where-Object { $_.Id -eq 'FfmpegSdk' -and $_.Status -eq 'Missing' -and $_.Package -eq 'ffmpeg' -and $_.Manager -eq 'project' }).Count -eq 1
-        }
-        Should -Invoke Get-AegiNextBuildPlan -ModuleName AegiNext.Build -Times 1 -Exactly -ParameterFilter { $NativePrefixes.ffmpeg -eq $script:decoderSdk }
-    }
 }
 
 Describe 'Decoder runtime staging includes media tools' {

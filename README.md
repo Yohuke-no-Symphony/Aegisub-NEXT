@@ -84,38 +84,29 @@ Supported ASS `\move`, `\fad`, and `\fade` animation converts to editable native
 
 ## Run from source
 
-Install the .NET SDK and PowerShell required by the repository. Run the following commands from its root.
+Run these commands from the repository root with PowerShell 7.2+. See [Building](docs/en/building.md) for the system prerequisites.
 
 ### Install dependencies
 
-Native SDKs are installed into the ignored project `.dependencies/` directory with locked versions and SHA256 verification. Build tools use Homebrew on macOS and Scoop on Windows. For Windows release packaging, also install NSIS:
+Prepare the locked SDKs in `.dependencies/` and install missing build and packaging tools.
 
 ```powershell
-scoop bucket add extras
-scoop install nsis
+pwsh -NoProfile -File ./install-dependency.ps1
 ```
 
-Prepare locked project SDKs, install missing build tools, and build the workbench:
+### Build native modules
 
 ```powershell
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -InstallDependencies
-```
-
-### Build
-
-For subsequent builds:
-
-```powershell
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -Configuration Release
+pwsh -NoProfile -File ./build-native.ps1
 ```
 
 ### Release
 
 ```powershell
-pwsh -NoProfile -File ./release.ps1
+pwsh -NoProfile -File ./release.ps1 -SkipBuild
 ```
 
-Run on the target OS to create a macOS DMG or Windows NSIS installer. Packages are written to a new directory under `artifacts/releases/`.
+On a tagged release commit, `-SkipBuild` reuses the Release native libraries from the previous step. Run on the target OS to create a macOS DMG or Windows NSIS installer under `artifacts/releases/`.
 
 See [Building](docs/en/building.md) for setup, launching, and debugging, or [Publishing](docs/en/publishing.md) for packaging.
 

@@ -64,7 +64,7 @@ function Copy-AegiNextWindowsDependencyClosure
                     break
                 }
             }
-            if (!$candidate) { throw "Missing dependency $name imported by $binary. Only selected SDK/native, project runtime and Visual Studio x64 CRT redistributable directories are searched. Run build.ps1 -Target Workbench -InstallDependencies to prepare the locked runtime, or supply -RuntimeDependencyDirectory with matching x64 runtime files and -LicenseDirectory with their notices." }
+            if (!$candidate) { throw "Missing dependency $name imported by $binary. Only selected SDK/native, project runtime and Visual Studio x64 CRT redistributable directories are searched. Run install-dependency.ps1 to prepare the locked runtime, or supply -RuntimeDependencyDirectory with matching x64 runtime files and -LicenseDirectory with their notices." }
             if ($candidate -ne $destination)
             {
                 if (Test-Path -LiteralPath $destination)

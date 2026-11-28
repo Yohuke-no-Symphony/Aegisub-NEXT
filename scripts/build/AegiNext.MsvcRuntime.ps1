@@ -33,7 +33,7 @@ function Get-AegiNextMsvcRuntime
         $manifest = Get-AegiNextDependencyManifest
         if (!(Test-AegiNextInstalledSdk $root $manifest 'msvc-runtime' $hostInfo))
         {
-            throw "The project MSVC runtime is incomplete or its lock changed. Run build.ps1 -Target Workbench -InstallDependencies to repair $root."
+            throw "The project MSVC runtime is incomplete or its lock changed. Run install-dependency.ps1 to repair $root."
         }
         Test-AegiNextPreparedSdk $root $RepositoryRoot $hostInfo $manifest 'msvc-runtime'
         $runtime = Join-Path $root 'bin/vcruntime140.dll'

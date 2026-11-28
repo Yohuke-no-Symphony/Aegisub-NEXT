@@ -1,34 +1,6 @@
 #Requires -Version 7.2
 
-function Get-AegiNextNsisCompiler
-{
-    param([Parameter(Mandatory)][string] $RepositoryRoot, [string] $NsisPath)
-    $compiler = $NsisPath
-    if (!$compiler)
-    {
-        $compiler = Find-AegiNextCommand 'makensis'
-        if (!$compiler)
-        {
-            foreach ($prefix in @(${env:ProgramFiles(x86)}, $env:ProgramFiles))
-            {
-                if (!$prefix) { continue }
-                $candidate = Join-Path $prefix 'NSIS/makensis.exe'
-                if (Test-Path -LiteralPath $candidate -PathType Leaf) { $compiler = $candidate; break }
-            }
-        }
-    }
-    if (!$compiler -or !(Test-Path -LiteralPath $compiler -PathType Leaf))
-    {
-        throw 'Missing NSIS compiler. Install NSIS 3.11 or newer and add makensis to PATH, or supply -NsisPath with the makensis.exe path.'
-    }
-    $compiler = (Resolve-Path -LiteralPath $compiler).ProviderPath
-    $output = (Invoke-AegiNextPublishCommand $compiler @('/VERSION') $RepositoryRoot).Trim()
-    if ($output -notmatch '^v?(\d+\.\d+(?:\.\d+)?)$' -or [version]$Matches[1] -lt [version]'3.11')
-    {
-        throw "Requires NSIS 3.11 or newer; found '$output' at $compiler."
-    }
-    return [pscustomobject]@{ Path = $compiler; Version = $Matches[1] }
-}
+. (Join-Path $PSScriptRoot '../build/AegiNext.Nsis.ps1')
 
 function ConvertTo-AegiNextNsisLiteral
 {

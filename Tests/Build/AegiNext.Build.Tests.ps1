@@ -389,34 +389,6 @@ Describe 'Build plans are pure and preserve target boundaries' {
     }
 }
 
-Describe 'Build entry point accepts standalone format and CLI tests' {
-    It 'passes <Project> to build orchestration without installing tools' -TestCases @(@{ Project = 'SubtitleFormats' }, @{ Project = 'Cli' }) {
-        param($Project)
-        $repository = Join-Path $TestDrive 'repository with spaces [entry]'
-        $moduleDirectory = Join-Path $repository 'scripts/build'
-        [IO.Directory]::CreateDirectory($moduleDirectory) | Out-Null
-        Copy-Item -LiteralPath (Join-Path $sourceRoot 'build.ps1') -Destination $repository
-        Set-Content -LiteralPath (Join-Path $moduleDirectory 'AegiNext.Build.psm1') -Value @'
-function Invoke-AegiNextBuild
-{
-    param([string] $RepositoryRoot, [switch] $RunTests, [string[]] $TestProjects)
-
-    @{ RunTests = [bool]$RunTests; TestProjects = $TestProjects } | ConvertTo-Json |
-        Set-Content -LiteralPath (Join-Path $RepositoryRoot 'actual.json')
-    return 0
-}
-Export-ModuleMember -Function Invoke-AegiNextBuild
-'@
-        $pwsh = (Get-Process -Id $PID).Path
-        $output = & $pwsh -NoProfile -File (Join-Path $repository 'build.ps1') -RunTests -TestProjects $Project 2>&1
-
-        $LASTEXITCODE | Should -Be 0 -Because ($output | Out-String)
-        $actual = Get-Content -LiteralPath (Join-Path $repository 'actual.json') -Raw | ConvertFrom-Json
-        $actual.RunTests | Should -BeTrue
-        @($actual.TestProjects) | Should -Be @($Project)
-    }
-}
-
 Describe 'Product solution filter preserves the production dependency graph' {
     It 'includes every source project exactly once and excludes test projects' {
         $filter = Get-Content -LiteralPath (Join-Path $sourceRoot 'AegiNext.Product.slnf') -Raw | ConvertFrom-Json
@@ -456,6 +428,7 @@ Describe 'Environment diagnosis resolves the SDK inside the repository' {
         $repository = Join-Path $TestDrive 'repository with spaces [environment]'
         New-BuildTestRepository $repository
         $hostInfo = New-BuildTestHost 'Windows' 'X64'
+        Mock Find-AegiNextSystemDotNet -ModuleName AegiNext.Build {}
         Mock Find-AegiNextCommand -ModuleName AegiNext.Build { return $null }
         Mock Find-AegiNextCommand -ModuleName AegiNext.Build { return 'dotnet' } -ParameterFilter { $Name -eq 'dotnet' }
         Mock Invoke-AegiNextCommand -ModuleName AegiNext.Build { throw 'Unexpected environment command.' }
@@ -551,11 +524,10 @@ Describe 'SDK architecture matches the native output runtime identifier' {
     }
 }
 
-Describe 'Build orchestration fails closed and rechecks installed dependencies' {
+Describe 'Build orchestration validates the environment before building' {
     BeforeEach {
         $repository = Join-Path $TestDrive 'repository with spaces [orchestration]'
         New-BuildTestRepository $repository
-        $script:probeCount = 0
         $script:buildCalls = [Collections.Generic.List[string]]::new()
         Mock Get-AegiNextHost -ModuleName AegiNext.Build {
             [pscustomobject]@{ Platform = 'MacOS'; Architecture = 'Arm64'; ProcessArchitecture = 'Arm64' }
@@ -582,15 +554,8 @@ Describe 'Build orchestration fails closed and rechecks installed dependencies' 
         }
     }
 
-    It 'refuses diagnostic and installation switches together before any mutation' {
-        { Invoke-AegiNextBuild -RepositoryRoot $repository -CheckEnvironment -InstallDependencies } | Should -Throw
-
-        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly
-        Should -Invoke Invoke-AegiNextCommand -ModuleName AegiNext.Build -Times 0 -Exactly
-    }
-
-    It 'rejects an incomplete version assertion before inspecting or installing dependencies' {
-        { Invoke-AegiNextBuild -RepositoryRoot $repository -Version 1.2.3 -InstallDependencies } | Should -Throw '*four numeric*'
+    It 'rejects an incomplete version assertion before inspecting dependencies' {
+        { Invoke-AegiNextBuild -RepositoryRoot $repository -Version 1.2.3 } | Should -Throw '*four numeric*'
         Should -Invoke Get-AegiNextEnvironment -ModuleName AegiNext.Build -Times 0 -Exactly
         Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly
     }
@@ -616,7 +581,7 @@ Describe 'Build orchestration fails closed and rechecks installed dependencies' 
         Should -Invoke Invoke-AegiNextCommand -ModuleName AegiNext.Build -Times 0 -Exactly
     }
 
-    It 'never installs dependencies for an unsupported target' {
+    It 'rejects an unsupported target before generating a plan' {
         Mock Get-AegiNextEnvironment -ModuleName AegiNext.Build {
             [pscustomobject]@{
                 HostInfo = $HostInfo; Target = $Target; Ready = $false; NativePrefixes = @{}
@@ -624,28 +589,12 @@ Describe 'Build orchestration fails closed and rechecks installed dependencies' 
             }
         }
 
-        Invoke-AegiNextBuild -RepositoryRoot $repository -InstallDependencies | Should -Be 2
+        Invoke-AegiNextBuild -RepositoryRoot $repository -Target NativeModules | Should -Be 2
         Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly
         Should -Invoke Get-AegiNextBuildPlan -ModuleName AegiNext.Build -Times 0 -Exactly
     }
 
-    It 'reprobes after installation and builds only once the report becomes ready' {
-        Mock Get-AegiNextEnvironment -ModuleName AegiNext.Build {
-            $script:probeCount++
-            [pscustomobject]@{
-                HostInfo = $HostInfo; Target = $Target; Ready = ($script:probeCount -gt 1); NativePrefixes = @{}
-                Checks = @([pscustomobject]@{ Id = 'sdk'; Status = 'Missing'; Detail = 'SDK missing'; Package = 'dotnet-sdk'; Manager = 'brew' })
-            }
-        }
-
-        Invoke-AegiNextBuild -RepositoryRoot $repository -InstallDependencies | Should -Be 0
-
-        Should -Invoke Get-AegiNextEnvironment -ModuleName AegiNext.Build -Times 2 -Exactly
-        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 1 -Exactly
-        $script:buildCalls.ToArray() | Should -Be @('first', 'second')
-    }
-
-    It 'does not build when installation returns but the environment remains invalid' {
+    It 'reports an invalid SDK without attempting to repair it during the build' {
         Mock Get-AegiNextEnvironment -ModuleName AegiNext.Build {
             [pscustomobject]@{
                 HostInfo = $HostInfo; Target = $Target; Ready = $false; NativePrefixes = @{}
@@ -653,26 +602,27 @@ Describe 'Build orchestration fails closed and rechecks installed dependencies' 
             }
         }
 
-        Invoke-AegiNextBuild -RepositoryRoot $repository -InstallDependencies | Should -Be 2
+        Invoke-AegiNextBuild -RepositoryRoot $repository -Target NativeModules | Should -Be 2
 
-        Should -Invoke Get-AegiNextEnvironment -ModuleName AegiNext.Build -Times 2 -Exactly
+        Should -Invoke Get-AegiNextEnvironment -ModuleName AegiNext.Build -Times 1 -Exactly
+        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly
         Should -Invoke Get-AegiNextBuildPlan -ModuleName AegiNext.Build -Times 0 -Exactly
         Should -Invoke Invoke-AegiNextCommand -ModuleName AegiNext.Build -Times 0 -Exactly
     }
 
-    It 'preserves explicit runtime directories in both environment probes around dependency preparation' {
+    It 'preserves explicit runtime directories in the environment check' {
         Mock Get-AegiNextHost -ModuleName AegiNext.Build {
             [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64'; ProcessArchitecture = 'X64' }
         }
         $runtimeDirectories = @((Join-Path $repository 'runtime one'), (Join-Path $repository 'runtime two'))
 
-        Invoke-AegiNextBuild -RepositoryRoot $repository -Target Managed -InstallDependencies -RuntimeDependencyDirectory $runtimeDirectories | Should -Be 0
+        Invoke-AegiNextBuild -RepositoryRoot $repository -Target Managed -RuntimeDependencyDirectory $runtimeDirectories | Should -Be 0
 
-        Should -Invoke Get-AegiNextEnvironment -ModuleName AegiNext.Build -Times 2 -Exactly -ParameterFilter {
+        Should -Invoke Get-AegiNextEnvironment -ModuleName AegiNext.Build -Times 1 -Exactly -ParameterFilter {
             $RuntimeDependencyDirectory.Count -eq 2 -and
             $RuntimeDependencyDirectory[0] -eq $runtimeDirectories[0] -and $RuntimeDependencyDirectory[1] -eq $runtimeDirectories[1]
         }
-        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 1 -Exactly
+        Should -Invoke Install-AegiNextDependency -ModuleName AegiNext.Build -Times 0 -Exactly
         $script:buildCalls.ToArray() | Should -Be @('first', 'second')
     }
 

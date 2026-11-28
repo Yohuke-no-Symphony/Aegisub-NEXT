@@ -83,38 +83,29 @@ Q/W/E/R 在时间线或字幕行获得焦点、且未编辑文本时生效。短
 
 ## 从源码运行
 
-先安装仓库要求的 .NET SDK 和 PowerShell，以下命令均在仓库根目录执行。
+使用 PowerShell 7.2+ 在仓库根目录执行以下命令。各平台的系统前置条件见[构建指南](docs/zh-cn/building.md)。
 
 ### 安装依赖
 
-原生 SDK 按锁定版本与 SHA256 校验安装到项目 `.dependencies/`，不提交 Git。构建工具在 macOS 使用 Homebrew、Windows 使用 Scoop。Windows 生成发布安装包还需要安装 NSIS：
+在项目 `.dependencies/` 准备锁定 SDK，并补齐构建和打包工具。
 
 ```powershell
-scoop bucket add extras
-scoop install nsis
+pwsh -NoProfile -File ./install-dependency.ps1
 ```
 
-准备锁定的项目 SDK、安装缺失的构建工具并构建工作台：
+### 构建原生模块
 
 ```powershell
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -InstallDependencies
-```
-
-### 构建
-
-后续构建执行：
-
-```powershell
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -Configuration Release
+pwsh -NoProfile -File ./build-native.ps1
 ```
 
 ### Release 打包
 
 ```powershell
-pwsh -NoProfile -File ./release.ps1
+pwsh -NoProfile -File ./release.ps1 -SkipBuild
 ```
 
-在目标系统运行，macOS 生成 DMG，Windows 生成 NSIS 安装包；产物位于 `artifacts/releases/` 下的新目录。
+在已有发布标签的提交上，`-SkipBuild` 复用上一条命令生成的 Release 原生库。请在目标系统打包，macOS 生成 DMG，Windows 生成 NSIS 安装包。产物位于 `artifacts/releases/` 下的新目录。
 
 环境配置、启动与调试见[构建指南](docs/zh-cn/building.md)，打包见[发布指南](docs/zh-cn/publishing.md)。
 

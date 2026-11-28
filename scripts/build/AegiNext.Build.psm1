@@ -8,6 +8,8 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'AegiNext.Decoder.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Audio.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Export.ps1')
+. (Join-Path $PSScriptRoot 'AegiNext.Nsis.ps1')
+. (Join-Path $PSScriptRoot 'AegiNext.Setup.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Version.ps1')
 . (Join-Path $PSScriptRoot '../publish/AegiNext.Whisper.ps1')
 
@@ -137,14 +139,14 @@ function Get-AegiNextTargetProblem
         return "Unsupported host platform: $Platform."
     }
 
-    if ($Target -in @('Decoder', 'Audio', 'Export', 'Workbench') -and $Platform -eq 'Linux')
+    if ($Target -in @('Decoder', 'Audio', 'Export', 'Workbench', 'NativeModules') -and $Platform -eq 'Linux')
     {
         return 'The Linux decoder build is deferred. The Decoder target currently supports macOS and Windows x64.'
     }
 
     if ($Target -in @('All', 'Native') -and $Platform -ne 'MacOS')
     {
-        return "The $Platform native backend is not implemented. Use -Target Managed explicitly; this does not enable HDR on $Platform."
+        return "The $Target build target includes HDR, which requires macOS."
     }
 
     if ($Platform -eq 'Linux' -and $Target -in @('Managed', 'All') -and $RunTests -and ('Rendering' -in $TestProjects -or 'Desktop.Ui' -in $TestProjects))
@@ -228,12 +230,28 @@ function Get-AegiNextMediaToolCheck
     Get-AegiNextCheck $Name 'Ready' "$programVersion with locked library versions via $command"
 }
 
+function Get-AegiNextHdrPkgConfigCheck
+{
+    param([string] $RepositoryRoot, [string] $PkgConfig)
+    if (!$PkgConfig)
+    {
+        return Get-AegiNextCheck 'PkgConfig' 'Missing' 'Missing pkg-config >= 1.8.' 'pkgconf' 'brew'
+    }
+    $result = Invoke-AegiNextCommand $PkgConfig @('--version') $RepositoryRoot
+    $version = [regex]::Match($result.Output, '\d+\.\d+(\.\d+)?').Value
+    if ($result.ExitCode -ne 0 -or !$version -or [version]$version -lt [version]'1.8')
+    {
+        return Get-AegiNextCheck 'PkgConfig' 'Invalid' "Requires 1.8 or newer. $($result.Output)"
+    }
+    Get-AegiNextCheck 'PkgConfig' 'Ready' "$version via $PkgConfig"
+}
+
 function Get-AegiNextEnvironment
 {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string] $RepositoryRoot,
-        [ValidateSet('All', 'Managed', 'Native', 'Decoder', 'Audio', 'Export', 'Workbench')][string] $Target = 'Managed',
+        [ValidateSet('All', 'Managed', 'Native', 'Decoder', 'Audio', 'Export', 'Workbench', 'NativeModules')][string] $Target = 'Managed',
         [object] $HostInfo = (Get-AegiNextHost),
         [switch] $WithMediaTools,
         [string] $FfmpegRoot,
@@ -271,7 +289,8 @@ function Get-AegiNextEnvironment
         $checks.Add((Get-AegiNextCheck 'PackageManager' 'Optional' $hint))
     }
 
-    if ($Target -in @('Decoder', 'Audio', 'Export', 'Workbench') -and !$problem)
+    $usesMediaSdk = $Target -in @('Decoder', 'Audio', 'Export', 'Workbench', 'NativeModules')
+    if ($usesMediaSdk -and !$problem)
     {
         $decoder = Get-AegiNextDecoderEnvironment -RepositoryRoot $RepositoryRoot -HostInfo $HostInfo -ManagerCommand $managerCommand -FfmpegRoot $FfmpegRoot -RunTests:$RunTests
         foreach ($check in $decoder.Checks)
@@ -279,7 +298,7 @@ function Get-AegiNextEnvironment
             $checks.Add($check)
         }
         $prefixes = $decoder.NativePrefixes
-        if ($Target -in @('Audio', 'Workbench'))
+        if ($Target -in @('Audio', 'Workbench', 'NativeModules'))
         {
             $sdl = Get-AegiNextSdlEnvironment -RepositoryRoot $RepositoryRoot -HostInfo $HostInfo -ManagerCommand $managerCommand -SdlRoot $SdlRoot
             $checks.Add($sdl.Check)
@@ -288,7 +307,7 @@ function Get-AegiNextEnvironment
                 $prefixes['sdl3'] = $sdl.Root
             }
         }
-        if ($Target -in @('Export', 'Workbench') -and $prefixes.ContainsKey('ffmpeg'))
+        if ($Target -in @('Export', 'Workbench', 'NativeModules') -and $prefixes.ContainsKey('ffmpeg'))
         {
             $checks.Add((Get-AegiNextExportCapabilityCheck -RepositoryRoot $RepositoryRoot -HostInfo $HostInfo -FfmpegRoot $prefixes['ffmpeg']))
         }
@@ -306,7 +325,7 @@ function Get-AegiNextEnvironment
             }
             else
             {
-                $checks.Add((Get-AegiNextCheck 'MsvcRuntime' 'Missing' 'Requires the x64 Visual C++ runtime for ONNX. Use -InstallDependencies to prepare the locked project runtime without installing Visual Studio.' 'msvc-runtime' 'project'))
+                $checks.Add((Get-AegiNextCheck 'MsvcRuntime' 'Missing' 'Requires the x64 Visual C++ runtime for ONNX. Run install-dependency.ps1 to prepare the locked project runtime.' 'msvc-runtime' 'project'))
             }
         }
         catch
@@ -315,7 +334,7 @@ function Get-AegiNextEnvironment
         }
     }
 
-    if ($WithMediaTools -and $Target -notin @('Decoder', 'Audio', 'Export', 'Workbench'))
+    if ($WithMediaTools -and !$usesMediaSdk)
     {
         $toolchainPath = Join-Path $RepositoryRoot 'src/AegiNext.Media/Probing/ffmpeg-toolchain.json'
         $toolchain = Get-Content -LiteralPath $toolchainPath -Raw -ErrorAction Stop | ConvertFrom-Json
@@ -335,7 +354,8 @@ function Get-AegiNextEnvironment
         }
         else
         {
-            $dotnet = Find-AegiNextCommand 'dotnet'
+            $selection = Get-AegiNextDotNetSelection $RepositoryRoot $sdk.version -HostInfo $HostInfo
+            $dotnet = $selection.Command
             $package = if ($HostInfo.Platform -eq 'Windows') { 'main/dotnet-sdk' } elseif ($HostInfo.Platform -eq 'MacOS') { 'dotnet' } else { '' }
             if (!$dotnet)
             {
@@ -343,14 +363,14 @@ function Get-AegiNextEnvironment
             }
             else
             {
-                $selected = Invoke-AegiNextCommand $dotnet @('--version') $RepositoryRoot
-                if ($selected.ExitCode -eq 0 -and (Test-AegiNextSdkVersion $selected.Output.Trim() $sdk.version))
+                if ($selection.Ready)
                 {
-                    $checks.Add((Get-AegiNextCheck 'DotNetSdk' 'Ready' "$($selected.Output.Trim()) via $dotnet"))
+                    $prefixes['dotnet'] = $dotnet
+                    $checks.Add((Get-AegiNextCheck 'DotNetSdk' 'Ready' "$($selection.Output) via $dotnet"))
                 }
                 else
                 {
-                    $checks.Add((Get-AegiNextCheck 'DotNetSdk' 'Invalid' "Repository SDK resolution failed; requires $($sdk.version) in its feature band. $($selected.Output) Install the matching SDK; installed tools are not automatically upgraded or downgraded."))
+                    $checks.Add((Get-AegiNextCheck 'DotNetSdk' 'Invalid' "Repository SDK resolution failed; requires $($sdk.version) in its feature band. $($selection.Output) Run install-dependency.ps1 to prepare the matching SDK."))
                 }
             }
         }
@@ -391,8 +411,7 @@ function Get-AegiNextEnvironment
         $minimumCmake = [regex]::Match($cmakeSource, 'cmake_minimum_required\(VERSION ([\d.]+)\)').Groups[1].Value
         foreach ($tool in @(
             @{ Id = 'CMake'; Command = 'cmake'; Package = 'cmake'; Minimum = $minimumCmake },
-            @{ Id = 'Ninja'; Command = 'ninja'; Package = 'ninja'; Minimum = '1.10' },
-            @{ Id = 'PkgConfig'; Command = 'pkg-config'; Package = 'pkgconf'; Minimum = '1.8' }
+            @{ Id = 'Ninja'; Command = 'ninja'; Package = 'ninja'; Minimum = '1.10' }
         ))
         {
             $command = Find-AegiNextCommand $tool.Command
@@ -437,7 +456,12 @@ function Get-AegiNextEnvironment
         {
             $checks.Add((Get-AegiNextCheck 'AppleToolchain' 'Missing' 'Install/select Xcode or Command Line Tools, then resolve any license/setup prompt. Homebrew cannot replace the Apple SDK.'))
         }
+    }
 
+    if ($HostInfo.Platform -eq 'MacOS' -and $Target -in @('Native', 'All', 'NativeModules'))
+    {
+        $pkgConfig = Find-AegiNextCommand 'pkg-config'
+        $checks.Add((Get-AegiNextHdrPkgConfigCheck $RepositoryRoot $pkgConfig))
         $dependencies = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'native/dependencies.json') -Raw | ConvertFrom-Json
         $manifest = Get-AegiNextDependencyManifest
         foreach ($name in @('libplacebo', 'molten-vk', 'vulkan-headers'))
@@ -453,7 +477,7 @@ function Get-AegiNextEnvironment
             }
             if (!$root -or !(Test-Path -LiteralPath $root -PathType Container))
             {
-                $checks.Add((Get-AegiNextCheck $name 'Missing' "Requires locked project SDK $($manifest.packages[$name].version); use -InstallDependencies." $name 'project'))
+                $checks.Add((Get-AegiNextCheck $name 'Missing' "Requires locked project SDK $($manifest.packages[$name].version). Run install-dependency.ps1." $name 'project'))
                 continue
             }
             try
@@ -468,7 +492,6 @@ function Get-AegiNextEnvironment
             }
         }
 
-        $pkgConfig = Find-AegiNextCommand 'pkg-config'
         if ($pkgConfig -and $prefixes.ContainsKey('libplacebo'))
         {
             $pkgEnvironment = Get-AegiNextNativePkgEnvironment $RepositoryRoot $HostInfo $prefixes
@@ -511,9 +534,10 @@ function Install-AegiNextDependency
             'libplacebo' { $projectNames.Add('libplacebo') }
             'molten-vk' { $projectNames.Add('molten-vk') }
             'vulkan-headers' { $projectNames.Add('vulkan-headers') }
+            'WhisperVulkanSdk' { $projectNames.Add('whisper-vulkan') }
         }
     }
-    $sdkIds = @('FfmpegSdk', 'SdlSdk', 'MsvcRuntime', 'libplacebo', 'molten-vk', 'vulkan-headers')
+    $sdkIds = @('FfmpegSdk', 'SdlSdk', 'MsvcRuntime', 'libplacebo', 'molten-vk', 'vulkan-headers', 'WhisperVulkanSdk')
     $missing = @($Report.Checks | Where-Object { $_.Status -eq 'Missing' -and $_.Package -and $_.Id -notin $sdkIds })
     foreach ($dependency in ($missing | Sort-Object Manager, Package -Unique))
     {
@@ -547,7 +571,7 @@ function Get-AegiNextBuildPlan
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string] $RepositoryRoot,
-        [ValidateSet('All', 'Managed', 'Native', 'Decoder', 'Audio', 'Export', 'Workbench')][string] $Target = 'Managed',
+        [ValidateSet('All', 'Managed', 'Native', 'Decoder', 'Audio', 'Export', 'Workbench', 'NativeModules')][string] $Target = 'Managed',
         [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release',
         [object] $HostInfo = (Get-AegiNextHost),
         [switch] $RunTests,
@@ -570,7 +594,7 @@ function Get-AegiNextBuildPlan
     }
 
     $plan = [System.Collections.Generic.List[object]]::new()
-    if ($Target -eq 'Workbench')
+    if ($Target -in @('Workbench', 'NativeModules'))
     {
         foreach ($component in @('Decoder', 'Audio', 'Export'))
         {
@@ -580,7 +604,7 @@ function Get-AegiNextBuildPlan
             }
         }
     }
-    if ($Target -in @('Native', 'All'))
+    if ($Target -in @('Native', 'All') -or ($Target -eq 'NativeModules' -and $HostInfo.Platform -eq 'MacOS'))
     {
         foreach ($package in @('libplacebo', 'molten-vk', 'vulkan-headers'))
         {
@@ -616,6 +640,7 @@ function Get-AegiNextBuildPlan
 
     if ($Target -in @('Managed', 'All', 'Workbench'))
     {
+        $dotnet = $NativePrefixes['dotnet'] ?? 'dotnet'
         $versionArguments = if ($null -ne $BuildVersion) { @(Get-AegiNextVersionArgument -BuildVersion $BuildVersion) } else { @() }
         if ($RunTests -and $TestProjects.Count -eq 0)
         {
@@ -630,11 +655,11 @@ function Get-AegiNextBuildPlan
             $restoreRuntimeArguments = [string[]]@('-r', $rid, "-p:AegiNextRuntimeIdentifier=$rid")
         }
         $plan.Add([pscustomobject]@{
-            Label = 'Restore managed'; FilePath = 'dotnet'; WorkingDirectory = $RepositoryRoot; Environment = @{}
+            Label = 'Restore managed'; FilePath = $dotnet; WorkingDirectory = $RepositoryRoot; Environment = @{}
             Arguments = [string[]](@('restore', $solution, '--disable-build-servers') + $restoreRuntimeArguments + $versionArguments)
         })
         $plan.Add([pscustomobject]@{
-            Label = 'Build managed'; FilePath = 'dotnet'; WorkingDirectory = $RepositoryRoot; Environment = @{}
+            Label = 'Build managed'; FilePath = $dotnet; WorkingDirectory = $RepositoryRoot; Environment = @{}
             Arguments = [string[]](@('build', $solution, '--configuration', $Configuration, '--no-restore', '--disable-build-servers') + $(if ($useRuntime) { @("-p:AegiNextRuntimeIdentifier=$rid") } else { @() }) + $versionArguments)
         })
         if ($RunTests)
@@ -645,7 +670,7 @@ function Get-AegiNextBuildPlan
                 if ($isRelease)
                 {
                     $plan.Add([pscustomobject]@{
-                        Label = "Restore test $project"; FilePath = 'dotnet'; WorkingDirectory = $RepositoryRoot; Environment = @{}
+                        Label = "Restore test $project"; FilePath = $dotnet; WorkingDirectory = $RepositoryRoot; Environment = @{}
                         Arguments = [string[]](@('restore', $testProject, '--disable-build-servers') + $restoreRuntimeArguments + $versionArguments)
                     })
                 }
@@ -655,7 +680,7 @@ function Get-AegiNextBuildPlan
                     $testEnvironment.AEGINEXT_RUN_NATIVE_RUNTIME_TESTS = '1'
                 }
                 $plan.Add([pscustomobject]@{
-                    Label = "Test $project"; FilePath = 'dotnet'; WorkingDirectory = $RepositoryRoot; Environment = $testEnvironment
+                    Label = "Test $project"; FilePath = $dotnet; WorkingDirectory = $RepositoryRoot; Environment = $testEnvironment
                     Arguments = [string[]](@('test', $testProject,
                         '--configuration', $Configuration, '--no-restore', '--disable-build-servers') + $(if ($useRuntime) { @('-r', $rid, "-p:AegiNextRuntimeIdentifier=$rid") } else { @() }) + $versionArguments)
                 })
@@ -670,10 +695,9 @@ function Invoke-AegiNextBuild
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string] $RepositoryRoot,
-        [ValidateSet('All', 'Managed', 'Native', 'Decoder', 'Audio', 'Export', 'Workbench')][string] $Target = 'Managed',
+        [ValidateSet('All', 'Managed', 'Native', 'Decoder', 'Audio', 'Export', 'Workbench', 'NativeModules')][string] $Target = 'Managed',
         [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release',
         [switch] $CheckEnvironment,
-        [switch] $InstallDependencies,
         [switch] $WithMediaTools,
         [string] $FfmpegRoot,
         [string] $SdlRoot,
@@ -687,23 +711,19 @@ function Invoke-AegiNextBuild
         [version] $Version,
         [object] $BuildVersion
     )
-    if ($CheckEnvironment -and $InstallDependencies)
-    {
-        throw '-CheckEnvironment is read-only and cannot be combined with -InstallDependencies.'
-    }
     if (($Tag -or $null -ne $Version -or $null -ne $BuildVersion) -and $Target -notin @('Managed', 'All', 'Workbench'))
     {
         throw '-Tag, -Version and BuildVersion apply only to managed build targets.'
     }
     Assert-AegiNextVersionRequest -Tag $Tag -Version $Version
 
-    if ($FfmpegRoot -and $Target -notin @('Decoder', 'Audio', 'Export', 'Workbench'))
+    if ($FfmpegRoot -and $Target -notin @('Decoder', 'Audio', 'Export', 'Workbench', 'NativeModules'))
     {
-        throw '-FfmpegRoot applies only to -Target Decoder, Audio, Export or Workbench.'
+        throw '-FfmpegRoot applies only to -Target Decoder, Audio, Export, Workbench or NativeModules.'
     }
-    if ($SdlRoot -and $Target -notin @('Audio', 'Workbench'))
+    if ($SdlRoot -and $Target -notin @('Audio', 'Workbench', 'NativeModules'))
     {
-        throw '-SdlRoot applies only to -Target Audio or Workbench.'
+        throw '-SdlRoot applies only to -Target Audio, Workbench or NativeModules.'
     }
 
     $RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).Path
@@ -711,11 +731,6 @@ function Invoke-AegiNextBuild
     $rid = Get-AegiNextRuntimeIdentifier -HostInfo $hostInfo -RuntimeIdentifier $RuntimeIdentifier
     $environmentArguments = @{ RepositoryRoot = $RepositoryRoot; Target = $Target; HostInfo = $hostInfo; WithMediaTools = $WithMediaTools; FfmpegRoot = $FfmpegRoot; SdlRoot = $SdlRoot; RuntimeDependencyDirectory = $RuntimeDependencyDirectory; RunTests = $RunTests; TestProjects = $TestProjects }
     $report = Get-AegiNextEnvironment @environmentArguments
-    if ($InstallDependencies -and !@($report.Checks | Where-Object Status -EQ 'Unsupported').Count)
-    {
-        Install-AegiNextDependency -Report $report -RepositoryRoot $RepositoryRoot -FfmpegRoot $FfmpegRoot -SdlRoot $SdlRoot -Jobs $Jobs
-        $report = Get-AegiNextEnvironment @environmentArguments
-    }
 
     $report.Checks | Format-Table Id, Status, Detail -Wrap | Out-Host
     if ($ReportPath)
@@ -727,7 +742,7 @@ function Invoke-AegiNextBuild
 
     if (!$report.Ready)
     {
-        Write-Information -InformationAction Continue -MessageData 'Environment is not ready. Resolve the listed items; -InstallDependencies prepares locked project SDKs and installs missing tools. Explicit SDK roots are never replaced.'
+        Write-Information -InformationAction Continue -MessageData 'Environment is not ready. See the checks above. On Windows or macOS, run install-dependency.ps1 to prepare the locked SDKs and build tools.'
         return 2
     }
 
@@ -749,7 +764,7 @@ function Invoke-AegiNextBuild
     }
     if ($null -ne $BuildVersion) { $planArguments.BuildVersion = $BuildVersion }
     $plan = @(Get-AegiNextBuildPlan @planArguments)
-    if ($Target -eq 'Workbench' -and $Configuration -eq 'Debug')
+    if ($Target -in @('Workbench', 'NativeModules') -and $Configuration -eq 'Debug')
     {
         $nativeOutput = Join-Path $RepositoryRoot "artifacts/native/$rid/$Configuration"
         $null = Add-AegiNextWhisperRuntime -RepositoryRoot $RepositoryRoot -Payload $nativeOutput -RuntimeIdentifier $rid `
@@ -771,10 +786,11 @@ function Invoke-AegiNextBuild
     Write-Information -InformationAction Continue -MessageData "Build completed: $($hostInfo.Platform) / $Target / $Configuration."
     if (!$RunTests)
     {
-        Write-Information -InformationAction Continue -MessageData 'Tests were not requested. Use -RunTests and optionally -TestProjects Media.'
+        Write-Information -InformationAction Continue -MessageData 'Use -RunTests to run the build tests.'
     }
     return 0
 }
 
 Export-ModuleMember -Function Get-AegiNextHost, Get-AegiNextRuntimeIdentifier, Find-AegiNextCommand, Invoke-AegiNextCommand, Test-AegiNextSdkVersion,
-    Get-AegiNextEnvironment, Install-AegiNextDependency, Get-AegiNextBuildPlan, Invoke-AegiNextBuild, Get-AegiNextBuildVersion, Get-AegiNextVersionArgument, Get-AegiNextMsvcRuntime
+    Get-AegiNextEnvironment, Install-AegiNextDependency, Invoke-AegiNextDependencyInstall, Get-AegiNextBuildPlan, Invoke-AegiNextBuild,
+    Get-AegiNextBuildVersion, Get-AegiNextVersionArgument, Get-AegiNextMsvcRuntime, Get-AegiNextProjectSdkRoot, Assert-AegiNextSdkReceipt

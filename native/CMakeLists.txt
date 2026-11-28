@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.25)
 project(AegiNextMedia VERSION 0.1.0 LANGUAGES C CXX)
 
 if(NOT APPLE)
-    message(FATAL_ERROR "The native HDR probe supports macOS only. Build managed targets with build.ps1 -Target Managed.")
+    message(FATAL_ERROR "The native HDR probe requires macOS.")
 endif()
 
 enable_language(OBJCXX)
@@ -42,7 +42,7 @@ find_library(QUARTZCORE_FRAMEWORK QuartzCore REQUIRED)
 find_library(METAL_FRAMEWORK Metal REQUIRED)
 
 get_filename_component(REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
-set(AEGINEXT_NATIVE_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/lib" CACHE PATH "Development dylib output; build.ps1 supplies the RID/configuration path")
+set(AEGINEXT_NATIVE_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/lib" CACHE PATH "Development dylib output; the native build supplies the RID/configuration path")
 
 add_library(aeginext_frame_conversion STATIC src/frame_conversion.cpp)
 target_include_directories(aeginext_frame_conversion PUBLIC include src)

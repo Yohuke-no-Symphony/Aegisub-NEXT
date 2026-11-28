@@ -53,7 +53,7 @@ Describe 'Native export contract for <Rid>' -ForEach @(
         $result = Invoke-ExportContractFixture
         $result.ExitCode | Should -Not -Be 0
         $result.Output | Should -BeLike '*ANX1001*'
-        $result.Output | Should -BeLike "*-Configuration $Configuration -RuntimeIdentifier $Rid*"
+        $result.Output | Should -BeLike "*./build-native.ps1 -Configuration $Configuration -RuntimeIdentifier $Rid*"
     }
 
     It 'rejects a library built against a different interface' {
@@ -62,6 +62,7 @@ Describe 'Native export contract for <Rid>' -ForEach @(
         $result = Invoke-ExportContractFixture
         $result.ExitCode | Should -Not -Be 0
         $result.Output | Should -BeLike '*ANX1002*outdated ABI contract*'
+        $result.Output | Should -BeLike "*./build-native.ps1 -Configuration $Configuration -RuntimeIdentifier $Rid*"
     }
 
     It 'accepts the matching CMake lowercase SHA256 without requiring a host DLL load' {

@@ -23,10 +23,10 @@ AegiNext 是以 .NET 10 + Avalonia 撰寫的字幕/特效工作台，媒體解�
 ## 本機工具鏈（已安裝）
 
 - .NET SDK **10.0.401**，安裝於 `%USERPROFILE%\.dotnet`（非系統安裝；需設定環境變數，見下）。
-- PowerShell 7.6（`pwsh`；`build.ps1` 需要 7.2+），Windows PowerShell 5.1 為預設 shell。
+- PowerShell 7.6（`pwsh`；安裝與建置腳本需要 7.2+），Windows PowerShell 5.1 為預設 shell。
 - Git 2.54、GitHub CLI `gh` 2.96（已登入）。
 - Scoop：`cmake` 4.4.5、`mingw` 16.2.0、`7zip`、`ripgrep`（`rg`）。新工具請優先用 Scoop 安裝。
-- 原生相依（FFmpeg、SDL3、MSVC runtime）由 `build.ps1 -InstallDependencies` 下載到 `.dependencies/win-x64/`；原生建置產物在 `artifacts/native/`。兩者皆已被 `.gitignore` 忽略。
+- `install-dependency.ps1` 將 FFmpeg、SDL3、MSVC runtime 等原生相依準備到 `.dependencies/win-x64/`。原生建置產物在 `artifacts/native/`。兩者皆已被 `.gitignore` 忽略。
 
 ## 環境設定（每個新 shell 先執行）
 
@@ -41,8 +41,11 @@ Set-Location C:\APP\@Video\Aegisub-NEXT
 ## 建置（實際可用的指令）
 
 ```powershell
-# 原生函式庫（首次或 native/ 有改動時）
-pwsh -NoProfile -File .\build.ps1 -Target Native -Configuration Debug -InstallDependencies
+# 首次使用或相依鎖定版本更新時
+pwsh -NoProfile -File .\install-dependency.ps1
+
+# 首次建置或 native/ 有改動時
+pwsh -NoProfile -File .\build-native.ps1 -Configuration Debug
 
 # 整個方案（含測試專案）；TreatWarningsAsErrors 開啟，必須 0 警告
 dotnet build AegiNext.sln -c Debug
@@ -62,7 +65,7 @@ dotnet test Tests\AegiNext.Desktop.Tests -c Debug --no-build --filter "FullyQual
 
 - 可用的套件：`Application`、`Cli`、`Core`、`Desktop`、`Desktop.Ui`、`Export`、`Koumori`、`Media`、`Rendering`、`SubtitleFormats`。
 - `Desktop.Ui`（Avalonia headless）很慢且曾在 main 上卡住超過 15 分鐘，請加 `--blame-hang-timeout 5m`。
-- 也可用 `pwsh -NoProfile -File .\build.ps1 -Target Managed -Configuration Debug -RunTests -TestProjects Media`。
+- 原生 CTest 使用 `pwsh -NoProfile -File .\build-native.ps1 -Configuration Debug -RunTests`。
 
 ### main 上既有的失敗（2026-11-01，main `23e14f7`，本機基準）
 

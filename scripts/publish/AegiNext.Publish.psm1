@@ -365,7 +365,7 @@ function Invoke-AegiNextPublish
     [IO.Directory]::CreateDirectory($publishRoot) | Out-Null
     $payload = if ($hostInfo.Platform -eq 'MacOS') { Join-Path $publishRoot 'AegiNext.app/Contents/MacOS' } else { Join-Path $publishRoot 'AegiNext' }
     [IO.Directory]::CreateDirectory($payload) | Out-Null
-    $dotnet = Find-AegiNextCommand 'dotnet'
+    $dotnet = $report.NativePrefixes['dotnet'] ?? (Find-AegiNextCommand 'dotnet')
     $common = @('-c', $Configuration, '-r', $rid, "-p:AegiNextRuntimeIdentifier=$rid", '--self-contained', 'true', '-p:PublishSingleFile=false', '-p:PublishTrimmed=false', '-p:UseAppHost=true', '-p:AegiNextPublishCompanionsSeparately=true')
     $common += @(Get-AegiNextVersionArgument -BuildVersion $buildVersion)
     $managedStaging = [IO.Directory]::CreateDirectory((Join-Path $publishRoot ('.managed-staging-' + [guid]::NewGuid().ToString('N')))).FullName

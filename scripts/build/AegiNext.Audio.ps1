@@ -27,7 +27,7 @@ function Get-AegiNextSdlEnvironment
     if (!$root -or !(Test-Path -LiteralPath $root -PathType Container))
     {
         $status = if ($explicitRoot -or $root) { 'Invalid' } else { 'Missing' }
-        return [pscustomobject]@{ Check = (Get-AegiNextCheck 'SdlSdk' $status 'A locked SDL3 development SDK is required; use -InstallDependencies or select -SdlRoot / SDL3_DIR.' $package 'project'); Root = $null }
+        return [pscustomobject]@{ Check = (Get-AegiNextCheck 'SdlSdk' $status 'A locked SDL3 development SDK is required. Run install-dependency.ps1 or set -SdlRoot or SDL3_DIR.' $package 'project'); Root = $null }
     }
     $root = (Resolve-Path -LiteralPath $root).Path
     try

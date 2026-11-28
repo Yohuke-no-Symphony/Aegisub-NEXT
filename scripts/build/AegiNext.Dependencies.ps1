@@ -147,7 +147,7 @@ function Assert-AegiNextSdkReceipt
         $prefix = if ($dependency -eq $Name) { $Root } else { Get-AegiNextProjectSdkRoot $RepositoryRoot $HostInfo $dependency }
         if (!(Test-AegiNextInstalledSdk $prefix $manifest $dependency $HostInfo))
         {
-            throw "Project SDK $dependency is incomplete or its lock changed. Run -InstallDependencies to repair managed SDKs."
+            throw "Project SDK $dependency is incomplete or its lock changed. Run install-dependency.ps1 to repair it."
         }
     }
 }

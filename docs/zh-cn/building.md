@@ -4,47 +4,40 @@
 
 ## 配置环境
 
-使用 .NET SDK **10.0.401**（允许同 feature band 的稳定补丁）和 **PowerShell 7.2+**。原生工作台支持 macOS `osx-arm64`/`osx-x64`、Windows `win-x64`；Windows ARM64 宿主仍以 x64 为目标。Linux 原生媒体与运行验收暂未支持。
+在仓库根目录使用 **PowerShell 7.2+**。macOS 先配置 Homebrew 和 Xcode 或 Command Line Tools。Windows 先配置 Scoop 和 WinGet（Microsoft App Installer）。系统级安装可能需要管理员授权。仓库使用 .NET SDK **10.0.401**，允许同 feature band 的稳定补丁。macOS 构建宿主架构，Windows ARM64 宿主仍构建 `win-x64`。
 
 原生构建需要 CMake、Ninja、编译器、共享 FFmpeg SDK 和 SDL3。macOS 使用 Homebrew 与 Apple SDK，Windows 使用 Scoop 和 x64 MinGW。版本由 `ffmpeg-toolchain.json` 及原生依赖清单定义，只有命令行工具的 FFmpeg 包不够；当前媒体锁定 FFmpeg 9.1、SDL3 3.4.16。
 
-使用 `-InstallDependencies` 自动在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备锁定 SDK；RID 为 `osx-arm64`、`osx-x64` 或 `win-x64`。macOS 按 `native/sdk-dependencies.json` 中锁定的源码构建 FFmpeg、SDL3、libplacebo、Vulkan-Headers、Vulkan-Loader、shaderc、LittleCMS、x264、x265、dav1d、libvpx、SVT-AV1 和 Opus，并下载官方 MoltenVK SDK。新增软件编码依赖锁定为 **libvpx 1.17.0、SVT-AV1 4.2.0、Opus 1.6.1**。Windows 使用锁定的 **Gyan FFmpeg 9.1 共享开发包**和 SDL3 MinGW 开发包。CMake、Ninja、Meson、pkgconf、编译器等构建工具继续使用系统安装，缺失且可自动安装的工具由 Homebrew/Scoop 补齐。
-
-Windows 的 `Managed`/`Workbench` 还检查 ONNX Runtime 等原生库所需的 MSVC x64 CRT。`-InstallDependencies` 从 Microsoft 官方包准备锁定版本 **14.51.36247**，将 DLL 和原始许可保存在 `.dependencies/win-x64/msvc-runtime/14.51.36247/`，无需安装完整 Visual Studio；发布自动读取其中的 `bin/`。macOS ARM64/x64 使用各自的项目 SDK，不安装 Windows CRT。
+首次使用或锁定版本更新后，运行一键安装。它在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备 SDK，补齐缺失的工具，并缓存 Whisper 的锁定源码。macOS 会准备 FFmpeg、SDL3 和 HDR SDK。Windows 会准备 Gyan FFmpeg 共享开发包、SDL3 MinGW 开发包、MSVC x64 CRT、NSIS，以及发布 Vulkan 版 Whisper 所需的 LunarG SDK 和 Visual Studio 2022 x64 C++ Build Tools。普通构建使用现有的系统工具和项目 SDK。
 
 ```powershell
-# 两个平台：安装媒体 SDK，并构建 Debug 工作台
-pwsh ./build-debug-native.ps1 -InstallDependencies
-# macOS：安装渲染 SDK，并构建可选 HDR 原生模块
-pwsh ./build.ps1 -Target Native -InstallDependencies
+pwsh -NoProfile -File ./install-dependency.ps1
+pwsh -NoProfile -File ./build-native.ps1
 ```
+
+原生构建默认生成 Release 版解码、音频和导出库。macOS 同时构建 HDR 模块。产物位于 `artifacts/native/<RID>/Release/`，可通过 `release.ps1 -SkipBuild` 直接复用。使用 `-Configuration Debug` 构建调试用原生库和 CPU 版 Whisper，用 `-RunTests` 运行相应的原生测试。
 
 首次源码构建需要下载和编译，`-Jobs` 控制并行数。下载包按 SHA256 校验后保存在 `.dependencies/downloads/`，安装记录保存配方指纹和文件校验值；重复执行复用有效 SDK，受管理的损坏或过期 SDK 会重新准备。安装采用临时目录、替换前备份和验证失败回滚，中断后重试可恢复已有备份；失败日志和源码保留在 `.dependencies/.work/`。不覆盖未带项目安装记录的手动 SDK，也不卸载或切换系统库版本。整个 `.dependencies/` 不提交 Git。
 
 macOS 的 FFmpeg 显式启用 x264、x265（8/10 bit）、libvpx 的 VP8/VP9、SVT-AV1、dav1d 软件 AV1 解码、AAC/Opus、MP4/Matroska/WebM 及系统音视频、TLS、压缩和字符转换支持，关闭系统第三方库自动探测。内置解码器还覆盖 ProRes、VP8/VP9、MPEG-2/4、MJPEG、FFV1 等格式。两个平台的环境检查均要求所选 SDK 提供 `libdav1d` 解码器。项目动态库只链接项目依赖和系统框架，发布收集包括 dav1d、libvpx、SVT-AV1、Opus 在内的运行时依赖闭包及原始许可证、专利声明。
 
-`Export`/`Workbench` 的环境门禁检查 libx264 8-bit、libx265 10-bit、VP8 8-bit、VP9/AV1 8/10-bit、AAC/Opus 编码器及三个封装器是否已编入所选 SDK，并检查声明的像素/采样格式。版本相同但缺少编码功能的旧 SDK 仍会失败；受项目管理的 SDK 通过 `-InstallDependencies` 更新，显式指定的 SDK 需要自行提供完整能力。编码器注册、SDK 短片检查与目标设备实际导出属于不同验证层，硬件候选已注册不代表实体显卡可用。
+原生构建和发布会检查所选 SDK 是否提供 libx264 8-bit、libx265 10-bit、VP8 8-bit、VP9/AV1 8/10-bit、AAC/Opus 编码器及三个封装器，并验证声明的像素和采样格式。运行 `install-dependency.ps1` 更新或修复项目 SDK。自定义 SDK 同样需要满足这些要求。实际硬件编码还需在目标设备上验证。
 
-在仓库根目录执行：
+用下面的命令检查原生构建环境。
 
 ```powershell
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -CheckEnvironment
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -Configuration Release
+pwsh -NoProfile -File ./build-native.ps1 -CheckEnvironment
 ```
 
-使用 `-CheckEnvironment` 只检查，不安装、不还原、不构建。`-InstallDependencies` 对齐项目 SDK；显式参数指定的 SDK 始终保留，版本不匹配会报错。项目 SDK 优先于包管理器设置的环境变量；自定义 SDK 请使用 `-FfmpegRoot` 或 `-SdlRoot`。
+使用 `-CheckEnvironment` 仅检查 SDK 和构建工具。加 `-ReportPath` 可保存 JSON 环境报告。自定义 SDK 可通过 `-FfmpegRoot` 或 `-SdlRoot` 指定，路径不兼容时脚本报错并保留现有安装。
 
 ## 启动
 
 ```powershell
-dotnet run --project src/AegiNext.Desktop/AegiNext.Desktop.csproj -c Release --runtime osx-arm64 -p:AegiNextRuntimeIdentifier=osx-arm64 --no-build
+dotnet run --project src/AegiNext.Desktop/AegiNext.Desktop.csproj -c Release --runtime osx-arm64 -p:AegiNextRuntimeIdentifier=osx-arm64
 ```
 
-Windows 将两个 RID 换成 `win-x64`，Intel Mac 换成 `osx-x64`。Windows 显式构建：
-
-```powershell
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -RuntimeIdentifier win-x64 -Configuration Release
-```
+完成原生构建后，用上述命令构建并运行桌面程序。Windows 将两个 RID 换成 `win-x64`，Intel Mac 换成 `osx-x64`。
 
 开发运行时，将 Koumori 模型手动放到可执行文件旁的 `models/koumori/`，或在自动打轴设置中选择“手动指定”并指向已有模型目录。构建和 clean 不处理模型；发布会自动校验并打包仓库根目录 `models/koumori/` 中的完整运行模型包，规则和目标路径见[发布说明](publishing.md)。
 
@@ -53,30 +46,28 @@ pwsh -NoProfile -File ./build.ps1 -Target Workbench -RuntimeIdentifier win-x64 -
 打开 `AegiNext.sln`。首次 Debug 调试前或修改 native/ABI 后，构建匹配的原生库：
 
 ```powershell
-pwsh -NoProfile -File ./build-debug-native.ps1
-# Windows:
-pwsh -NoProfile -File ./build-debug-native.ps1 -RuntimeIdentifier win-x64
+pwsh -NoProfile -File ./build-native.ps1 -Configuration Debug
 ```
 
-随后以 Debug 运行 `AegiNext.Desktop`。普通 dotnet/Rider 构建只准备已有的原生产物。macOS 的原生 Debug 构建暂存所选 SDK 的 `ffmpeg` 和 `ffprobe`，随后桌面应用和 CLI 的托管 Debug 构建会在各自的 `tools/` 输出目录创建工具链接。链接保留了 SDK 的动态库布局，调试时可直接使用同一套工具。Debug 和 Release 各自使用对应的原生产物，重建后请停止旧进程。压制错误 ANX1001/ANX1002 表示原生契约元数据缺失或过期，请重建对应 Workbench。
+随后以 Debug 运行 `AegiNext.Desktop`。dotnet 和 Rider 的托管构建复用对应配置的原生产物。macOS 的原生 Debug 构建暂存所选 SDK 的 `ffmpeg` 和 `ffprobe`，随后桌面应用和 CLI 的托管 Debug 构建会在各自的 `tools/` 输出目录创建工具链接。这些链接保留 SDK 的动态库布局。遇到 ANX1001 或 ANX1002 时，用 `build-native.ps1` 重新构建对应配置的原生库，再重建托管程序。
 
-Workbench 的 Debug 构建也会准备 MCP 转录所需的锁定版本 CPU `whisper-cli`。首次构建可能需要下载源码，后续构建会重用校验通过的程序，并将它放入桌面应用的 `tools/` 目录。在 MCP 设置中安装或选择模型。
+Debug 原生构建会准备 MCP 转录所需的锁定版本 CPU `whisper-cli`，桌面构建将其复制到 `tools/`。在 MCP 设置中安装或选择模型。
 
 ## 构建选项
 
-| 目标 / 参数 | 用途 |
+| `build-native.ps1` 参数 | 用途 |
 |---|---|
-| `Managed`，默认 | 构建托管项目并复制已有原生产物 |
-| `Workbench` | Decoder → Audio → Export → Managed，Debug 同时准备 Whisper 运行时 |
-| `Decoder`、`Audio`、`Export` | 单独构建对应原生模块 |
-| `Native`、`All` | 可选 macOS HDR 诊断；All 加 Managed，不含 Workbench |
+| `-Configuration` | `Release`（默认）或 `Debug` |
+| `-RuntimeIdentifier` | 显式确认目标 RID，默认使用当前平台的目标 |
 | `-FfmpegRoot`、`-SdlRoot` | 显式共享 SDK 路径 |
-| `-WithMediaTools` | 托管构建时检查 PATH FFmpeg/FFprobe |
+| `-CheckEnvironment` | 检查原生构建环境 |
+| `-RunTests` | 构建后运行原生 CTest 套件 |
+| `-Jobs` | 设置原生编译并行数 |
 | `-ReportPath` | 保存环境报告 |
 
 FFmpeg SDK 按显式路径 → 项目 SDK → `FFMPEG_DIR` → 包管理器前缀解析；SDL 按显式路径 → 项目 SDK → `SDL3_DIR` → 包管理器前缀解析。显式路径无效即失败。Windows 原生构建将所选 SDK 的 ffmpeg、ffprobe 和配套 DLL 暂存到 `tools/`，托管构建自动复制到应用输出目录，开发运行无需额外配置 PATH。开发工具可通过绝对 `AEGINEXT_FFMPEG_PATH`/`AEGINEXT_FFPROBE_PATH` 覆盖，也可从 PATH 查找；完整应用包使用包内工具。
 
-原生产物位于 `artifacts/native/<RID>/<Configuration>/`，托管中间文件使用 `obj/<RID>`。Workbench 默认按本机目标 RID 还原、构建和测试，确保媒体 TestHost 与原生产物一致。NuGet 版本集中在 `Directory.Packages.props`，普通还原且不维护 lock 文件。Release 构建使用 `AegiNext.Product.slnf`，Debug 使用 `AegiNext.sln`。
+原生产物位于 `artifacts/native/<RID>/<Configuration>/`。托管构建可用 `-p:AegiNextRuntimeIdentifier=<RID>` 选择匹配的原生产物与 `obj/<RID>` 中间目录。NuGet 版本集中在 `Directory.Packages.props`。完整托管构建可通过 dotnet 使用 `AegiNext.Product.slnf`（产品项目）或 `AegiNext.sln`（包含测试）。
 
 ## 构建版本
 
@@ -84,29 +75,32 @@ FFmpeg SDK 按显式路径 → 项目 SDK → `FFMPEG_DIR` → 包管理器前�
 
 系统构建号为 `git rev-list --count HEAD`，即当前提交及其完整祖先的数量。同一提交在不同平台构建或重试时编号一致，构建不会写回版本文件或递增计数器。前三段与发布序号范围为 `0–65534`，系统构建号不得超过 `65534`。程序集版本固定为 `x.y.z.0`，文件版本使用 `x.y.z.<系统构建号>`。
 
-`build.ps1` 可用 `-Tag` 选择指向 HEAD 的发布标签；可选 `-Version` 必须为四段数字并与标签一致。直接使用 dotnet 时，对应参数为 `-p:AegiNextRequestedTag=rel/beta/1.2.3.1` 和 `-p:AegiNextRequestedVersion=1.2.3.1`。
+使用 dotnet 构建时，可以用 `-p:AegiNextRequestedTag=rel/beta/1.2.3.1` 选择指向 HEAD 的标签。可选的 `-p:AegiNextRequestedVersion=1.2.3.1` 必须为四段数字并与标签一致。打包的对应参数是 `release.ps1 -Tag` 和 `-Version`。
 
 HEAD 没有合法发布标签，或没有可用的完整 Git 历史时，普通开发构建使用 `0.1.0-dev`。普通发布打包要求完整克隆和指向 HEAD 的合法发布标签；多个不同发布身份同时指向 HEAD 时，需要显式选择标签。纯环境检查与纯原生构建不依赖发布身份。创建标签、选择标签与发布序号的递增方式见[发布](publishing.md#版本与递增)。
 
 ## 定向测试
 
 ```powershell
-pwsh -NoProfile -File ./build.ps1 -RunTests -TestProjects SubtitleFormats
-pwsh -NoProfile -File ./build.ps1 -RunTests -TestProjects Cli
-pwsh -NoProfile -File ./build.ps1 -RunTests -TestProjects Application
-pwsh -NoProfile -File ./build.ps1 -Target Workbench -RunTests -TestProjects Export
-pwsh -NoProfile -File ./build.ps1 -RunTests -TestProjects 'Desktop.Ui'
+pwsh -NoProfile -File ./build-native.ps1 -RunTests
+dotnet test Tests/AegiNext.SubtitleFormats.Tests -c Release
+dotnet test Tests/AegiNext.Cli.Tests -c Release
+dotnet test Tests/AegiNext.Application.Tests -c Release
+dotnet test Tests/AegiNext.Export.Tests -c Release
+dotnet test Tests/AegiNext.Desktop.Ui.Tests -c Release --blame-hang-timeout 5m
 dotnet test Tests/AegiNext.Core.Tests/AegiNext.Core.Tests.csproj -c Release --filter 'FullyQualifiedName~EffectScript'
 ```
 
-项目筛选支持 Core、Application、SubtitleFormats、Cli、Rendering、Media、Export、Desktop、Desktop.Ui。未指定 `-RunTests` 不运行测试；Workbench 测试也执行对应的原生 CTest 套件。Release 仅还原选中的测试项目。独立字幕转换测试位于 `Tests/AegiNext.SubtitleFormats.Tests`，编辑器集成测试留在 Application。导出参数、预设、ABI 与 worker 合同测试位于 `Tests/AegiNext.Export.Tests`，桌面入口与控件行为留在 Desktop/Desktop.Ui 测试。
+`-RunTests` 运行当前平台的原生测试。托管测试用 `dotnet test` 指定 `Tests/` 下的项目，必要时加 `--filter`。独立字幕转换测试位于 `Tests/AegiNext.SubtitleFormats.Tests`，编辑器集成测试留在 Application。导出参数、预设、ABI 与 worker 合同测试位于 `Tests/AegiNext.Export.Tests`，桌面入口与控件行为留在 Desktop/Desktop.Ui 测试。
 
 真实媒体/设备测试需要匹配原生产物、实际工具路径和显式开关：`AEGINEXT_RUN_DECODER_TESTS=1`、`AEGINEXT_RUN_AUDIO_TESTS=1`；系统设备额外需要 `AEGINEXT_RUN_SYSTEM_AUDIO_TESTS=1`。否则原生用例跳过，详见[媒体](media.md)。
 
-真实导出测试另需同时提供 `AEGINEXT_EXPORT_WORKER_PATH`、`AEGINEXT_FFMPEG_PATH`、`AEGINEXT_FFPROBE_PATH` 三个绝对文件路径，否则真实导出用例跳过。先构建同配置 Workbench；例如在 PowerShell 中运行 macOS arm64 软件导出检查：
+真实导出测试还需要通过 `AEGINEXT_EXPORT_WORKER_PATH`、`AEGINEXT_FFMPEG_PATH`、`AEGINEXT_FFPROBE_PATH` 提供三个绝对文件路径。先构建同配置的原生库与托管导出 worker。以下以 macOS arm64 的软件导出为例。
 
 ```powershell
 $codecTestRid = 'osx-arm64'
+pwsh -NoProfile -File ./build-native.ps1 -RuntimeIdentifier $codecTestRid
+dotnet build src/AegiNext.ExportWorker/AegiNext.ExportWorker.csproj -c Release --runtime $codecTestRid -p:AegiNextRuntimeIdentifier=$codecTestRid
 $codecTestSdk = (Resolve-Path ".dependencies/$codecTestRid/ffmpeg/9.1").Path
 $toolSuffix = if ($IsWindows) { '.exe' } else { '' }
 $env:AEGINEXT_EXPORT_WORKER_PATH = (Resolve-Path "src/AegiNext.ExportWorker/bin/Release/net10.0/$codecTestRid/aegn-exporter.dll").Path
