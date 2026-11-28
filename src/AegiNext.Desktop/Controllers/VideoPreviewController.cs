@@ -341,7 +341,11 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
                 ThrowIfObsoleteUnderLock(requestedEpoch);
                 opening = false;
                 run.Media = media with { Start = media.Start ?? decodedStart };
-                run.Pump = Task.Run(() => PumpAsync(run, session), CancellationToken.None);
+                // 预览回调的寿命独立于打开媒体的任务。
+                using (ExecutionContext.SuppressFlow())
+                {
+                    run.Pump = Task.Run(() => PumpAsync(run, session), CancellationToken.None);
+                }
             }
 
             await DispatchAsync(run, null, null, false, run.Token).ConfigureAwait(false);

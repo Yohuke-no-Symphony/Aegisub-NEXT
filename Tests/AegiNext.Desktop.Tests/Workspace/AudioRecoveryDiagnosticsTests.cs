@@ -1,13 +1,81 @@
 using System.Diagnostics.CodeAnalysis;
+using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controllers;
+using AegiNext.Media.Analysis;
 using AegiNext.Media.Audio;
+using AegiNext.Media.Playback;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
 [Collection("Workspace session")]
 public sealed class AudioRecoveryDiagnosticsTests
 {
+    /// <summary>媒体打开任务完成后，预览回调仍能调度独立的音频恢复并继续响应 MCP 控制。</summary>
+    [Fact]
+    [SuppressMessage("ReSharper", "AccessToDisposedClosure", Justification = "The context drains all dispatch callbacks before the gate is disposed.")]
+    public async Task PreviewRecoversAudioAfterTheMediaOpenTaskHasFinished()
+    {
+        var firstOutput = new CalibrationAudioOutput("speaker");
+        var nextOutput = new CalibrationAudioOutput("headphones");
+        var seekTarget = new MediaTime(1);
+        var failureFrameTime = new MediaTime(26, 25);
+        var timeout = TimeSpan.FromSeconds(5);
+        var seekFrameContext = new TaskCompletionSource<AegiTaskExecutionContext?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var recoveryRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var opens = 0;
+        using var dispatchGate = new SemaphoreSlim(1, 1);
+        await using var context = new WorkspaceSessionTestContext(controllerFactory: publish => new VideoPreviewController(
+            (_, _) => Task.FromResult(new VideoPreviewMedia(0, MediaTime.Zero, new(3), 1)),
+            (_, _, position) => new(_ => new PreviewTestSource(10, 0, 1000, 1040, 1100, 2000, 2500), externalPosition: position),
+            () => new PreviewTestConverter(), (action, token) => DispatchAsync(dispatchGate, action, token), update =>
+            {
+                var clockFailed = update.Frame is not null && update.Snapshot.State == VideoPlaybackState.PLAYING &&
+                    update.Snapshot.PresentedFrameTime == failureFrameTime;
+                if (clockFailed)
+                {
+                    firstOutput.Quality = AudioClockQuality.UNAVAILABLE;
+                }
+
+                publish(update);
+                if (update.Frame is not null && update.Snapshot.PresentedFrameTime == seekTarget)
+                {
+                    seekFrameContext.TrySetResult(AegiTaskExecutionContext.Current);
+                }
+                if (clockFailed)
+                {
+                    recoveryRequested.TrySetResult();
+                }
+            }, (_, _, position, _) => Task.FromResult(new AudioPlaybackSession(new CalibrationAudioSource(),
+                Interlocked.Increment(ref opens) == 1 ? firstOutput : nextOutput, position))),
+            analysisSessionFactory: (path, _, mapping, duration, directory, options, budget) =>
+                new(_ => new AnalysisBudgetSource(3L * WaveformAnalyzer.SAMPLE_RATE), mapping, duration,
+                    cacheDirectory: directory, cacheIdentity: path, options: options, workerBudget: budget));
+        await context.InitializeAsync();
+        var session = context.Session;
+        await session.OpenMediaAsync(Path.Combine(context.DirectoryPath, "recover-after-task.mkv"), false).WaitAsync(timeout);
+        await session.SeekMcpPreviewAsync(seekTarget, CancellationToken.None).WaitAsync(timeout);
+        Assert.Null(await seekFrameContext.Task.WaitAsync(timeout));
+
+        await session.SetMcpPlaybackAsync(true, CancellationToken.None).WaitAsync(timeout);
+        firstOutput.Consume(2400);
+        await recoveryRequested.Task.WaitAsync(timeout);
+        await session.AudioCalibrationCompletion.WaitAsync(timeout);
+
+        Assert.Equal(2, opens);
+        Assert.Equal("headphones", session.AudioClock?.DeviceId);
+        Assert.Equal(VideoPlaybackState.PLAYING, session.Controller.Snapshot.State);
+        Assert.Null(session.Controller.Snapshot.Error);
+        Assert.Null(session.Controller.Snapshot.AudioError);
+
+        await session.SetMcpPlaybackAsync(false, CancellationToken.None).WaitAsync(timeout);
+        Assert.Equal(VideoPlaybackState.PAUSED, session.Controller.Snapshot.State);
+        await session.SeekMcpPreviewAsync(new(2), CancellationToken.None).WaitAsync(timeout);
+        Assert.Equal(new MediaTime(2), session.ProjectPosition);
+        await session.SetMcpPlaybackAsync(true, CancellationToken.None).WaitAsync(timeout);
+        Assert.Equal(VideoPlaybackState.PLAYING, session.Controller.Snapshot.State);
+    }
+
     /// <summary>设备恢复期间较早的 UI Tick 不能在恢复完成后重新显示已经失效的输出错误。</summary>
     [Fact]
     [SuppressMessage("ReSharper", "AccessToDisposedClosure", Justification = "The context drains all dispatch callbacks before the gate is disposed.")]
