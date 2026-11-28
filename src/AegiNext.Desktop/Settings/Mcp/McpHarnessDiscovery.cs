@@ -9,24 +9,27 @@ internal static class McpHarnessDiscovery
     internal static IReadOnlyList<McpHarnessInstallation> Read(string home, string local, Func<string, string?> readEnvironment)
     {
         var path = readEnvironment("PATH");
-        var codex = Path.Combine(AbsolutePath(readEnvironment("CODEX_HOME")) ?? Path.Combine(home, ".codex"), "config.toml");
-        var claudeHome = AbsolutePath(readEnvironment("CLAUDE_CONFIG_DIR"));
-        var claude = Path.Combine(claudeHome ?? home, ".claude.json");
+        var codexHome = AbsolutePath(readEnvironment("CODEX_HOME")) ?? Path.Combine(home, ".codex");
+        var claudeConfigHome = AbsolutePath(readEnvironment("CLAUDE_CONFIG_DIR"));
+        var claudeHome = claudeConfigHome ?? Path.Combine(home, ".claude");
+        var claude = Path.Combine(claudeConfigHome ?? home, ".claude.json");
         var dsh = AbsolutePath(readEnvironment("DSH_HOME")) ?? Path.Combine(home, ".dsh");
         var dshSkills = Path.Combine(dsh, "skills");
         var desktop = Path.Combine(dsh, "profiles", "desktop");
         var web = Path.Combine(dsh, "profiles", "web");
-        var hasDsh = ExistsOnPath("dsh", home, path);
         return
         [
-            new(McpHarnessKind.CODEX, "codex", "ChatGPT / Codex", codex,
+            new(McpHarnessKind.CODEX, "codex", "ChatGPT / Codex", Path.Combine(codexHome, "config.toml"),
                 Path.Combine(home, ".agents", "skills"),
-                ExistsOnPath("codex", home, path) || ExistsApplication("ChatGPT", home, local) || ExistsApplication("Codex", home, local)),
+                Directory.Exists(codexHome) || ExistsOnPath("codex", home, path) ||
+                ExistsApplication("ChatGPT", home, local) || ExistsApplication("Codex", home, local)),
             new(McpHarnessKind.CLAUDE_CODE, "claude", "Claude Code", claude,
-                Path.Combine(claudeHome ?? Path.Combine(home, ".claude"), "skills"), ExistsOnPath("claude", home, path)),
+                Path.Combine(claudeHome, "skills"),
+                Directory.Exists(claudeHome) || File.Exists(claude) || ExistsOnPath("claude", home, path)),
             new(McpHarnessKind.DEEPSEEK_DESKTOP, "dsh-desktop", "DeepSeek Harness Desktop", Path.Combine(desktop, "cordis.patch.yml"), dshSkills,
-                ExistsApplication("DeepSeek Harness", home, local) || File.Exists(Path.Combine(desktop, "package.json"))),
-            new(McpHarnessKind.DEEPSEEK_WEB, "dsh-web", "DeepSeek Harness CLI / Web", Path.Combine(web, "cordis.patch.yml"), dshSkills, hasDsh)
+                File.Exists(Path.Combine(desktop, "package.json")) || ExistsApplication("DeepSeek Harness", home, local)),
+            new(McpHarnessKind.DEEPSEEK_WEB, "dsh-web", "DeepSeek Harness CLI / Web", Path.Combine(web, "cordis.patch.yml"), dshSkills,
+                File.Exists(Path.Combine(web, "package.json")) || ExistsOnPath("dsh", home, path))
         ];
     }
 

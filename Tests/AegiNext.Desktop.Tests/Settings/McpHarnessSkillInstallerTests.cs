@@ -26,12 +26,41 @@ public sealed class McpHarnessSkillInstallerTests : IDisposable
         Assert.Equal(rows[McpHarnessKind.DEEPSEEK_DESKTOP].SkillDirectory, rows[McpHarnessKind.DEEPSEEK_WEB].SkillDirectory);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DiscoveryRecognizesUserConfigurationWithoutPath(bool claudeUsesConfigFile)
+    {
+        Directory.CreateDirectory(Path.Combine(scratch.FullName, ".codex"));
+        if (claudeUsesConfigFile)
+        {
+            File.WriteAllText(Path.Combine(scratch.FullName, ".claude.json"), "{}");
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.Combine(scratch.FullName, ".claude"));
+        }
+
+        var web = Directory.CreateDirectory(Path.Combine(scratch.FullName, ".dsh", "profiles", "web"));
+        File.WriteAllText(Path.Combine(web.FullName, "package.json"), "{}");
+
+        var rows = McpHarnessDiscovery.Read(scratch.FullName, scratch.FullName, _ => null).ToDictionary(row => row.Kind);
+
+        Assert.True(rows[McpHarnessKind.CODEX].Installed);
+        Assert.True(rows[McpHarnessKind.CLAUDE_CODE].Installed);
+        Assert.True(rows[McpHarnessKind.DEEPSEEK_WEB].Installed);
+    }
+
     [Fact]
     public void DiscoveryUsesAbsoluteClaudeAndDeepSeekOverridesAndKeepsCodexSkillsInAgentsHome()
     {
         var codex = Path.Combine(scratch.FullName, "codex-config");
         var claude = Path.Combine(scratch.FullName, "claude-config");
         var deepSeek = Path.Combine(scratch.FullName, "dsh-config");
+        Directory.CreateDirectory(codex);
+        Directory.CreateDirectory(claude);
+        var desktop = Directory.CreateDirectory(Path.Combine(deepSeek, "profiles", "desktop"));
+        File.WriteAllText(Path.Combine(desktop.FullName, "package.json"), "{}");
         var rows = McpHarnessDiscovery.Read(scratch.FullName, scratch.FullName, variable => variable switch
         {
             "CODEX_HOME" => codex,
@@ -46,6 +75,9 @@ public sealed class McpHarnessSkillInstallerTests : IDisposable
         Assert.Equal(Path.Combine(claude, "skills"), rows[McpHarnessKind.CLAUDE_CODE].SkillDirectory);
         Assert.Equal(Path.Combine(deepSeek, "skills"), rows[McpHarnessKind.DEEPSEEK_DESKTOP].SkillDirectory);
         Assert.Equal(rows[McpHarnessKind.DEEPSEEK_DESKTOP].SkillDirectory, rows[McpHarnessKind.DEEPSEEK_WEB].SkillDirectory);
+        Assert.True(rows[McpHarnessKind.CODEX].Installed);
+        Assert.True(rows[McpHarnessKind.CLAUDE_CODE].Installed);
+        Assert.True(rows[McpHarnessKind.DEEPSEEK_DESKTOP].Installed);
     }
 
     [Fact]
