@@ -26,6 +26,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     private string? feedbackKey;
     private int? pendingPort;
     private int operationRevision;
+    private int harnessScanRevision;
     private bool timingSavePending;
     private bool validatePort;
     private bool busy;
@@ -38,7 +39,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         RegisterCommand = new AsyncRelayCommand<McpHarnessRow>(RegisterAsync, row => !IsBusy && status?.Listening == true && row?.CanRegister == true);
         RevokeCommand = new AsyncRelayCommand<McpHarnessRow>(RevokeAsync, row => !IsBusy && status is not null && row?.CanRevoke == true);
         InstallSkillCommand = new AsyncRelayCommand<McpHarnessRow>(InstallSkillAsync,
-            row => !IsBusy && row?.Installation.Installed == true);
+            row => !IsBusy && row?.CanInstallSkill == true);
         timer.Tick += OnTick;
         saveTimer.Tick += OnSaveTick;
     }
@@ -171,22 +172,38 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
 
     private async Task RefreshAsync()
     {
+        if (disposed || IsBusy)
+        {
+            return;
+        }
+
+        var revision = operationRevision;
+        var scan = ++harnessScanRevision;
         try
         {
-            installations = await Task.Run(ReadInstallations, lifetime.Token);
-            if (!disposed)
+            var detected = await Task.Run(ReadInstallationsWithSkillStates, lifetime.Token);
+            if (!disposed && revision == operationRevision && scan == harnessScanRevision)
             {
+                installations = detected;
                 RefreshClientText();
                 await RefreshStatusAsync();
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException or ArgumentException)
         {
-            if (!disposed)
+            if (!disposed && revision == operationRevision && scan == harnessScanRevision)
             {
                 ShowOperationError(("Settings.McpFailed", exception.Message));
             }
         }
+    }
+
+    private IReadOnlyList<McpHarnessInstallation> ReadInstallationsWithSkillStates()
+    {
+        var detected = ReadInstallations();
+        var skillStates = detected.Select(installation => installation.SkillDirectory).Distinct()
+            .ToDictionary(directory => directory, McpHarnessSkillInstaller.ReadState);
+        return detected.Select(installation => installation with { SkillState = skillStates[installation.SkillDirectory] }).ToArray();
     }
 
     private async Task RefreshStatusAsync()
@@ -313,21 +330,21 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
 
     private Task InstallSkillAsync(McpHarnessRow? row) => RunAsync(async token =>
     {
-        if (row?.Installation is not { Installed: true } installation)
+        if (row is not { CanInstallSkill: true })
         {
             return;
         }
 
+        var directory = row.Installation.SkillDirectory;
         ShowFeedback(null);
-        var result = await McpHarnessSkillInstaller.InstallAsync(installation.SkillDirectory, ConfirmSkillReplacementAsync, token);
-        if (!disposed)
+        var result = await McpHarnessSkillInstaller.InstallAsync(directory, ConfirmSkillReplacementAsync, token);
+        if (!disposed && result != McpHarnessSkillInstallResult.CANCELLED)
         {
-            ShowFeedback(result switch
-            {
-                McpHarnessSkillInstallResult.INSTALLED => "Settings.McpSkillInstalled",
-                McpHarnessSkillInstallResult.ALREADY_INSTALLED => "Settings.McpSkillAlreadyInstalled",
-                _ => null
-            });
+            installations = installations.Select(installation => installation.SkillDirectory == directory
+                ? installation with { SkillState = McpHarnessSkillState.INSTALLED }
+                : installation).ToArray();
+            RefreshClientText();
+            ShowFeedback(result == McpHarnessSkillInstallResult.INSTALLED ? "Settings.McpSkillInstalled" : "Settings.McpSkillAlreadyInstalled");
         }
     });
 

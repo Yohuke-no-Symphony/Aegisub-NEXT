@@ -61,7 +61,9 @@ public sealed class McpHarnessSkillUiTests
                 Assert.True(install.IsEffectivelyEnabled);
                 Assert.False(FindInstall(window, McpHarnessKind.CLAUDE_CODE).IsEffectivelyEnabled);
                 Assert.Equal(label, AutomationProperties.GetName(install));
-                Assert.Equal(label, Assert.IsType<IconText>(install.Content).Text);
+                var content = Assert.IsType<IconText>(install.Content);
+                Assert.Equal(label, content.Text);
+                Assert.Equal("Download", content.IconKey);
                 var rightEdge = install.TranslatePoint(new(install.Bounds.Width, 0), window);
                 Assert.NotNull(rightEdge);
                 Assert.InRange(rightEdge.Value.X, 0, window.ClientSize.Width);
@@ -72,11 +74,16 @@ public sealed class McpHarnessSkillUiTests
             UiTestActions.Click(window, FindInstall(window, McpHarnessKind.CODEX));
             await AwaitInstallAsync(model);
             Assert.Equal(Localization.Get("Settings.McpSkillInstalled"), model.Feedback);
+            AssertSkillButton(window, McpHarnessKind.CODEX, "Skill installed", "Check", enabled: false);
             var bundled = await File.ReadAllTextAsync(target);
             Assert.Contains("name: aeginext-mcp", bundled, StringComparison.Ordinal);
             Assert.False(Directory.Exists(claude));
 
+            Localization.SetLanguage("zh-CN");
+            AssertSkillButton(window, McpHarnessKind.CODEX, "已安装 Skill", "Check", enabled: false);
             await File.WriteAllTextAsync(target, "Custom Skill");
+            await model.RefreshCommand.ExecuteAsync(null).WaitAsync(timeout);
+            AssertSkillButton(window, McpHarnessKind.CODEX, "更新 Skill", "Refresh", enabled: true);
             UiTestActions.Click(window, FindInstall(window, McpHarnessKind.CODEX));
             var prompt = await confirmation.Task.WaitAsync(timeout);
             Assert.Same(prompt, Assert.Single(window.OwnedWindows.OfType<McpSkillReplacementDialog>()));
@@ -89,6 +96,7 @@ public sealed class McpHarnessSkillUiTests
             prompt.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
             await AwaitInstallAsync(model);
             Assert.Equal("Custom Skill", await File.ReadAllTextAsync(target));
+            AssertSkillButton(window, McpHarnessKind.CODEX, "Skill を更新", "Refresh", enabled: true);
 
             confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
             UiTestActions.Click(window, FindInstall(window, McpHarnessKind.CODEX));
@@ -97,6 +105,7 @@ public sealed class McpHarnessSkillUiTests
             await AwaitInstallAsync(model);
             Assert.Equal(bundled, await File.ReadAllTextAsync(target));
             Assert.Equal(Localization.Get("Settings.McpSkillInstalled"), model.Feedback);
+            AssertSkillButton(window, McpHarnessKind.CODEX, "Skill はインストール済み", "Check", enabled: false);
             Assert.Empty(window.OwnedWindows.OfType<McpSkillReplacementDialog>());
         }
         finally
@@ -112,6 +121,65 @@ public sealed class McpHarnessSkillUiTests
                 await operation.WaitAsync(timeout);
             }
         }
+    }
+
+    [AvaloniaFact]
+    public async Task ExistingAndNewCopiesUpdateBothRowsSharingASkillDirectory()
+    {
+        using var environment = new UiTestEnvironment();
+        var directory = Path.Combine(environment.DirectoryPath, ".dsh", "skills");
+        await McpHarnessSkillInstaller.InstallAsync(directory, null, TestContext.Current.CancellationToken);
+        var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
+        var model = window.ViewModel.Mcp;
+        var scanCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            model.Attach(null, environment.DirectoryPath);
+            model.ReadInstallations = () =>
+            [
+                new(McpHarnessKind.DEEPSEEK_DESKTOP, "dsh-desktop", "DeepSeek Harness Desktop", "desktop.yml", directory, true),
+                new(McpHarnessKind.DEEPSEEK_WEB, "dsh-web", "DeepSeek Harness CLI / Web", "web.yml", directory, true)
+            ];
+            model.ReadStatusAsync = _ =>
+            {
+                scanCompleted.TrySetResult();
+                return Task.FromResult(new McpServiceStatus(new(), false, null, []));
+            };
+            window.SelectPage(SettingsPage.MCP);
+            window.Show();
+            await scanCompleted.Task.WaitAsync(timeout);
+
+            AssertSkillButton(window, McpHarnessKind.DEEPSEEK_DESKTOP, "Skill installed", "Check", enabled: false);
+            AssertSkillButton(window, McpHarnessKind.DEEPSEEK_WEB, "Skill installed", "Check", enabled: false);
+
+            File.Delete(Path.Combine(directory, "aeginext-mcp", "SKILL.md"));
+            await model.RefreshCommand.ExecuteAsync(null).WaitAsync(timeout);
+            AssertSkillButton(window, McpHarnessKind.DEEPSEEK_DESKTOP, "Install Skill", "Download", enabled: true);
+            AssertSkillButton(window, McpHarnessKind.DEEPSEEK_WEB, "Install Skill", "Download", enabled: true);
+
+            UiTestActions.Click(window, FindInstall(window, McpHarnessKind.DEEPSEEK_DESKTOP));
+            await AwaitInstallAsync(model);
+            AssertSkillButton(window, McpHarnessKind.DEEPSEEK_DESKTOP, "Skill installed", "Check", enabled: false);
+            AssertSkillButton(window, McpHarnessKind.DEEPSEEK_WEB, "Skill installed", "Check", enabled: false);
+        }
+        finally
+        {
+            window.Close();
+            if (model.InstallSkillCommand.ExecutionTask is { } operation)
+            {
+                await operation.WaitAsync(timeout);
+            }
+        }
+    }
+
+    private static void AssertSkillButton(Window window, McpHarnessKind client, string label, string iconKey, bool enabled)
+    {
+        var button = FindInstall(window, client);
+        var content = Assert.IsType<IconText>(button.Content);
+        Assert.Equal(label, AutomationProperties.GetName(button));
+        Assert.Equal(label, content.Text);
+        Assert.Equal(iconKey, content.IconKey);
+        Assert.Equal(enabled, button.IsEffectivelyEnabled);
     }
 
     private static Button FindInstall(Window window, McpHarnessKind client)

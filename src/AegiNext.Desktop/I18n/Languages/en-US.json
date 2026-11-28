@@ -21,6 +21,8 @@
     "Settings.McpUpdateRegistration": "Update",
     "Settings.McpRevoke": "Revoke",
     "Settings.McpInstallSkill": "Install Skill",
+    "Settings.McpSkillInstalledLabel": "Skill installed",
+    "Settings.McpUpdateSkill": "Update Skill",
     "Settings.McpSkillInstalled": "Skill installed. Start a new client session to use it.",
     "Settings.McpSkillAlreadyInstalled": "The bundled Skill is already installed.",
     "Settings.McpSkillReplaceTitle": "Replace Skill",

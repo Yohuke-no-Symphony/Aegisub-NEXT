@@ -71,6 +71,7 @@ internal static class WorkbenchIcon
             "Redo" or "REDO" => MaterialIconKind.Redo,
             "Import" or "OPEN_EFFECT_LIBRARY_TRANSFER" or "ImportFont" or "IMPORT_SUBTITLES" or "IMPORT_ASS" or "IMPORT_LRC" or "IMPORT_IMAGES" => MaterialIconKind.Import,
             "Download" => MaterialIconKind.Download,
+            "Check" => MaterialIconKind.Check,
             "Export" or "ExportText" or "EXPORT_SUBTITLES" or "EXPORT_ASS" or "EXPORT_LRC" or "EXPORT_ENHANCED_LRC" or "EXPORT_VIDEO" or "VIEW_EXPORT" => MaterialIconKind.Export,
             "Settings" or "OPEN_SETTINGS" or "ManageStyles" => MaterialIconKind.Cog,
             "AUTO_TIMING" => MaterialIconKind.AutoFix,

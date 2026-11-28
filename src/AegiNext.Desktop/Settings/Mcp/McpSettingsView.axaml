@@ -96,8 +96,8 @@
                     </Button>
                     <Button Name="McpInstallSkillButton" Command="{Binding InstallSkill}" CommandParameter="{Binding}"
                             Height="{StaticResource WorkbenchControlHeight}" Padding="12,4"
-                            AutomationProperties.Name="{Loc Key=Settings.McpInstallSkill}">
-                      <common:IconText IconKey="Download" Text="{Loc Key=Settings.McpInstallSkill}" />
+                            AutomationProperties.Name="{Binding SkillText}">
+                      <common:IconText IconKey="{Binding SkillIconKey}" Text="{Binding SkillText}" />
                     </Button>
                   </StackPanel>
                 </Grid>

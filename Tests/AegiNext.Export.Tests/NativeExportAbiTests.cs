@@ -49,8 +49,9 @@ public sealed class NativeExportAbiTests
     [InlineData(1U, 1U, 15U, 7U)]
     public void SharedCoreVersionAndCapabilitiesMustMatch(uint exportVersion, uint decodeVersion, uint exportCapabilities, uint decodeCapabilities)
     {
-        Assert.Throws<NotSupportedException>(() => NativeExportAbi.ValidateCore(exportVersion, decodeVersion,
+        var error = Assert.Throws<NotSupportedException>(() => NativeExportAbi.ValidateCore(exportVersion, decodeVersion,
             exportCapabilities, decodeCapabilities, Path.Combine(Path.GetTempPath(), "aeginext_export.dll")));
+        Assert.Contains("build-native.ps1", error.Message, StringComparison.Ordinal);
         NativeExportAbi.ValidateCore(1, 1, 15, 15, Path.Combine(Path.GetTempPath(), "aeginext_export.dll"));
     }
 
@@ -69,6 +70,6 @@ public sealed class NativeExportAbiTests
         Assert.Contains("required ABI 7", error.Message, StringComparison.Ordinal);
         Assert.Contains($"actual ABI {version}", error.Message, StringComparison.Ordinal);
         Assert.Contains(library, error.Message, StringComparison.Ordinal);
-        Assert.Contains("-Target Workbench -Configuration", error.Message, StringComparison.Ordinal);
+        Assert.Contains("./build-native.ps1 -Configuration", error.Message, StringComparison.Ordinal);
     }
 }

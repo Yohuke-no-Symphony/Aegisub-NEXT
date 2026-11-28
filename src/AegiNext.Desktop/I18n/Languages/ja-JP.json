@@ -21,6 +21,8 @@
     "Settings.McpUpdateRegistration": "更新",
     "Settings.McpRevoke": "解除",
     "Settings.McpInstallSkill": "Skill をインストール",
+    "Settings.McpSkillInstalledLabel": "Skill はインストール済み",
+    "Settings.McpUpdateSkill": "Skill を更新",
     "Settings.McpSkillInstalled": "Skill をインストールしました。クライアントで新しいセッションを開始してください。",
     "Settings.McpSkillAlreadyInstalled": "同梱の Skill はインストール済みです。",
     "Settings.McpSkillReplaceTitle": "Skill を置き換え",

@@ -21,6 +21,8 @@
     "Settings.McpUpdateRegistration": "更新",
     "Settings.McpRevoke": "撤销",
     "Settings.McpInstallSkill": "安装 Skill",
+    "Settings.McpSkillInstalledLabel": "已安装 Skill",
+    "Settings.McpUpdateSkill": "更新 Skill",
     "Settings.McpSkillInstalled": "Skill 已安装。请新建客户端会话后使用。",
     "Settings.McpSkillAlreadyInstalled": "已安装随包版本的 Skill。",
     "Settings.McpSkillReplaceTitle": "替换 Skill",

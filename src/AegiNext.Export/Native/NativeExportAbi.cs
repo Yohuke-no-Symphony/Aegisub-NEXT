@@ -20,7 +20,8 @@ internal static class NativeExportAbi
         }
 
         throw new NotSupportedException($"The native export and preview media cores do not match: export {exportVersion}, decode {decodeVersion}," +
-            $" export capabilities {exportCapabilities}, decode capabilities {decodeCapabilities}; load path: {libraryPath}. Rebuild Workbench and the worker with the same configuration.");
+            $" export capabilities {exportCapabilities}, decode capabilities {decodeCapabilities}; load path: {libraryPath}. " +
+            "Rebuild the native libraries with build-native.ps1, then rebuild the application and worker in the same configuration.");
     }
 
     internal static void Validate(uint nativeVersion, string libraryPath)
@@ -37,7 +38,7 @@ internal static class NativeExportAbi
             $" request structure requires {REQUEST_SIZE} bytes, actual {requestSize} bytes; process architecture: {RuntimeInformation.ProcessArchitecture};" +
             $" result structure requires {RESULT_SIZE} bytes, actual {resultSize} bytes;" +
             $" overlay structure requires {OVERLAY_SIZE} bytes, actual {overlaySize} bytes;" +
-            $" load path: {libraryPath}. Run the following command for the current Debug/Release configuration: " +
-            "pwsh -NoProfile -File ./build.ps1 -Target Workbench -Configuration Debug (or Release), and use the complete application and worker from the same configuration.");
+            $" load path: {libraryPath}. Run pwsh -NoProfile -File ./build-native.ps1 -Configuration Debug (or Release), " +
+            "then rebuild the application and worker in the same configuration.");
     }
 }

@@ -11,23 +11,33 @@ internal static class McpHarnessSkillInstaller
     internal const string TARGET_CHANGED = "skill_target_changed";
     internal const string RESOURCE_MISSING = "skill_resource_missing";
     private const string LEASE_NAME = "AegiNext.Mcp.SkillInstallation";
+    private static readonly Lazy<(byte[] Bytes, string Hash)> bundledSkill = new(ReadBundledSkill);
+
+    internal static McpHarnessSkillState ReadState(string skillDirectory)
+    {
+        try
+        {
+            var (directory, target) = GetPaths(skillDirectory);
+            var currentHash = ReadHash(directory, target);
+            if (currentHash is null)
+            {
+                return McpHarnessSkillState.NOT_INSTALLED;
+            }
+
+            return currentHash == bundledSkill.Value.Hash ? McpHarnessSkillState.INSTALLED : McpHarnessSkillState.UPDATE_AVAILABLE;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or McpOperationException)
+        {
+            return McpHarnessSkillState.UNKNOWN;
+        }
+    }
 
     internal static async Task<McpHarnessSkillInstallResult> InstallAsync(string skillDirectory,
         Func<string, CancellationToken, Task<bool>>? confirmReplacement, CancellationToken cancellationToken)
     {
-        if (!Path.IsPathFullyQualified(skillDirectory))
-        {
-            throw new McpOperationException(PATH_CONFLICT, skillDirectory);
-        }
-
-        var directory = Path.Combine(Path.GetFullPath(skillDirectory), SKILL_NAME);
-        var target = Path.Combine(directory, "SKILL.md");
-        using var resource = typeof(McpHarnessSkillInstaller).Assembly.GetManifestResourceStream(RESOURCE_NAME)
-            ?? throw new McpOperationException(RESOURCE_MISSING, SKILL_NAME);
-        using var buffer = new MemoryStream();
-        await resource.CopyToAsync(buffer, cancellationToken);
-        var bundled = buffer.ToArray();
-        var bundledHash = Convert.ToHexString(SHA256.HashData(bundled));
+        cancellationToken.ThrowIfCancellationRequested();
+        var (directory, target) = GetPaths(skillDirectory);
+        var (bundled, bundledHash) = bundledSkill.Value;
         var previousHash = await Task.Run(() => ReadHash(directory, target), cancellationToken);
         if (previousHash == bundledHash)
         {
@@ -41,6 +51,27 @@ internal static class McpHarnessSkillInstaller
         }
 
         return await Task.Run(() => Commit(directory, target, bundled, bundledHash, previousHash, cancellationToken), cancellationToken);
+    }
+
+    private static (string Directory, string Target) GetPaths(string skillDirectory)
+    {
+        if (!Path.IsPathFullyQualified(skillDirectory))
+        {
+            throw new McpOperationException(PATH_CONFLICT, skillDirectory);
+        }
+
+        var directory = Path.Combine(Path.GetFullPath(skillDirectory), SKILL_NAME);
+        return (directory, Path.Combine(directory, "SKILL.md"));
+    }
+
+    private static (byte[] Bytes, string Hash) ReadBundledSkill()
+    {
+        using var resource = typeof(McpHarnessSkillInstaller).Assembly.GetManifestResourceStream(RESOURCE_NAME)
+            ?? throw new McpOperationException(RESOURCE_MISSING, SKILL_NAME);
+        using var buffer = new MemoryStream();
+        resource.CopyTo(buffer);
+        var bytes = buffer.ToArray();
+        return (bytes, Convert.ToHexString(SHA256.HashData(bytes)));
     }
 
     private static McpHarnessSkillInstallResult Commit(string directory, string target, byte[] bundled, string bundledHash,
