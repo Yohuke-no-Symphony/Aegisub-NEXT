@@ -136,6 +136,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
             await RunAsync(() => SaveColorTagsAsync(document, expected, window))
                 ? applicationContext.ColorTagLibrary.Snapshot : null;
         window.ViewModel.ColorTags.ConfirmLeaveAsync = () => dialogs!.ConfirmColorTagChangesAsync();
+        window.ViewModel.Mcp.ConfirmSkillReplacementAsync = dialogs!.ConfirmMcpSkillReplacementAsync;
         applicationContext.PreferencesChanged += OnPreferencesChanged;
         applicationContext.StylesChanged += OnStylesChanged;
         applicationContext.ColorTagsChanged += OnColorTagsChanged;
@@ -168,6 +169,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     {
         window.ViewModel.ColorTags.SaveDraftAsync = null;
         window.ViewModel.ColorTags.ConfirmLeaveAsync = null;
+        window.ViewModel.Mcp.ConfirmSkillReplacementAsync = null;
         applicationContext.PreferencesChanged -= OnPreferencesChanged;
         applicationContext.StylesChanged -= OnStylesChanged;
         applicationContext.ColorTagsChanged -= OnColorTagsChanged;

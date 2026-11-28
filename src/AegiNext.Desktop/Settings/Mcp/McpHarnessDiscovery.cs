@@ -2,32 +2,36 @@ namespace AegiNext.Desktop.Settings.Mcp;
 
 internal static class McpHarnessDiscovery
 {
-    internal static IReadOnlyList<McpHarnessInstallation> Read()
+    internal static IReadOnlyList<McpHarnessInstallation> Read() => Read(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Environment.GetEnvironmentVariable);
+
+    internal static IReadOnlyList<McpHarnessInstallation> Read(string home, string local, Func<string, string?> readEnvironment)
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var codex = Path.Combine(ConfigHome("CODEX_HOME", home, ".codex"), "config.toml");
-        var claude = Path.Combine(ConfigHome("CLAUDE_CONFIG_DIR", home, string.Empty), ".claude.json");
-        var dsh = ConfigHome("DSH_HOME", home, ".dsh");
+        var path = readEnvironment("PATH");
+        var codex = Path.Combine(AbsolutePath(readEnvironment("CODEX_HOME")) ?? Path.Combine(home, ".codex"), "config.toml");
+        var claudeHome = AbsolutePath(readEnvironment("CLAUDE_CONFIG_DIR"));
+        var claude = Path.Combine(claudeHome ?? home, ".claude.json");
+        var dsh = AbsolutePath(readEnvironment("DSH_HOME")) ?? Path.Combine(home, ".dsh");
+        var dshSkills = Path.Combine(dsh, "skills");
         var desktop = Path.Combine(dsh, "profiles", "desktop");
         var web = Path.Combine(dsh, "profiles", "web");
-        var hasDsh = ExistsOnPath("dsh", home);
+        var hasDsh = ExistsOnPath("dsh", home, path);
         return
         [
             new(McpHarnessKind.CODEX, "codex", "ChatGPT / Codex", codex,
-                ExistsOnPath("codex", home) || ExistsApplication("ChatGPT", home, local) || ExistsApplication("Codex", home, local)),
-            new(McpHarnessKind.CLAUDE_CODE, "claude", "Claude Code", claude, ExistsOnPath("claude", home)),
-            new(McpHarnessKind.DEEPSEEK_DESKTOP, "dsh-desktop", "DeepSeek Harness Desktop", Path.Combine(desktop, "cordis.patch.yml"),
+                Path.Combine(home, ".agents", "skills"),
+                ExistsOnPath("codex", home, path) || ExistsApplication("ChatGPT", home, local) || ExistsApplication("Codex", home, local)),
+            new(McpHarnessKind.CLAUDE_CODE, "claude", "Claude Code", claude,
+                Path.Combine(claudeHome ?? Path.Combine(home, ".claude"), "skills"), ExistsOnPath("claude", home, path)),
+            new(McpHarnessKind.DEEPSEEK_DESKTOP, "dsh-desktop", "DeepSeek Harness Desktop", Path.Combine(desktop, "cordis.patch.yml"), dshSkills,
                 ExistsApplication("DeepSeek Harness", home, local) || File.Exists(Path.Combine(desktop, "package.json"))),
-            new(McpHarnessKind.DEEPSEEK_WEB, "dsh-web", "DeepSeek Harness CLI / Web", Path.Combine(web, "cordis.patch.yml"), hasDsh)
+            new(McpHarnessKind.DEEPSEEK_WEB, "dsh-web", "DeepSeek Harness CLI / Web", Path.Combine(web, "cordis.patch.yml"), dshSkills, hasDsh)
         ];
     }
 
-    private static string ConfigHome(string variable, string home, string defaultDirectory)
-    {
-        var value = Environment.GetEnvironmentVariable(variable);
-        return !string.IsNullOrWhiteSpace(value) && Path.IsPathFullyQualified(value) ? Path.GetFullPath(value) : Path.Combine(home, defaultDirectory);
-    }
+    private static string? AbsolutePath(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && Path.IsPathFullyQualified(value) ? Path.GetFullPath(value) : null;
 
     private static bool ExistsApplication(string name, string home, string local)
     {
@@ -42,9 +46,9 @@ internal static class McpHarnessDiscovery
                 File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), name, name + ".exe")));
     }
 
-    private static bool ExistsOnPath(string name, string home)
+    private static bool ExistsOnPath(string name, string home, string? searchPath)
     {
-        var path = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        var path = (searchPath ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         string[] roots = OperatingSystem.IsWindows()
             ? [Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "npm"), Path.Combine(home, ".local", "bin")]
             : ["/opt/homebrew/bin", "/usr/local/bin", Path.Combine(home, ".local", "bin"), Path.Combine(home, ".npm-global", "bin"), Path.Combine(home, ".volta", "bin")];

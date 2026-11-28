@@ -11,7 +11,7 @@ public sealed class McpHarnessConfigurationTests
     [Fact]
     public void CodexChangesOnlyItsOwnEntryAndPreservesTheOriginalToml()
     {
-        var installation = new McpHarnessInstallation(McpHarnessKind.CODEX, "codex", "Codex", "config.toml", true);
+        var installation = new McpHarnessInstallation(McpHarnessKind.CODEX, "codex", "Codex", "config.toml", "skills", true);
         var original = "# User settings\r\nmodel = 'example'\r\n\r\n[mcp_servers.other]\r\nurl = 'http://127.0.0.1:7000/mcp'\r\n"u8.ToArray();
         var registered = McpHarnessConfiguration.Change(installation, original, "http://127.0.0.1:17865/mcp", "codex.secret");
         Assert.StartsWith(Encoding.UTF8.GetString(original), Encoding.UTF8.GetString(registered));
@@ -23,7 +23,7 @@ public sealed class McpHarnessConfigurationTests
     [Fact]
     public void ClaudeUserRegistrationPreservesOtherServersAndAccountProperties()
     {
-        var installation = new McpHarnessInstallation(McpHarnessKind.CLAUDE_CODE, "claude", "Claude Code", ".claude.json", true);
+        var installation = new McpHarnessInstallation(McpHarnessKind.CLAUDE_CODE, "claude", "Claude Code", ".claude.json", "skills", true);
         var original = """{"mcpServers":{"other":{"type":"http","url":"http://127.0.0.1:7000/mcp"}},"unrelated":{"setting":4}}"""u8.ToArray();
         var next = McpHarnessConfiguration.Change(installation, original, "http://127.0.0.1:17865/mcp", "claude.secret");
         var config = JsonNode.Parse(next)!;
@@ -34,7 +34,7 @@ public sealed class McpHarnessConfigurationTests
     [Fact]
     public void DeepSeekRegistersAnIndependentClientWithoutReplacingOtherRows()
     {
-        var installation = new McpHarnessInstallation(McpHarnessKind.DEEPSEEK_DESKTOP, "dsh-desktop", "DeepSeek Harness", "cordis.patch.yml", true);
+        var installation = new McpHarnessInstallation(McpHarnessKind.DEEPSEEK_DESKTOP, "dsh-desktop", "DeepSeek Harness", "cordis.patch.yml", "skills", true);
         var original = "# Other plugin\n- id: logging\n  config:\n    format: text\n"u8.ToArray();
         var next = McpHarnessConfiguration.Change(installation, original, "http://127.0.0.1:17865/mcp", "dsh-desktop.secret");
         Assert.Contains("name: '@deepseek-ai/dsh-mcp-client'", Encoding.UTF8.GetString(next));
@@ -55,7 +55,7 @@ public sealed class McpHarnessConfigurationTests
             "claude" => McpHarnessKind.CLAUDE_CODE,
             _ => McpHarnessKind.DEEPSEEK_WEB
         };
-        var installation = new McpHarnessInstallation(kind, clientId, clientId, "configuration", true);
+        var installation = new McpHarnessInstallation(kind, clientId, clientId, "configuration", "skills", true);
         var error = Assert.Throws<McpOperationException>(() =>
             McpHarnessConfiguration.Change(installation, Encoding.UTF8.GetBytes(source), "http://127.0.0.1:17865/mcp", clientId + ".secret"));
         Assert.Equal("config_conflict", error.Code);

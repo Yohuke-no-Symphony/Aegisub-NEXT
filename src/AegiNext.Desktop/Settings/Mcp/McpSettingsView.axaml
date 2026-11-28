@@ -94,6 +94,11 @@
                             AutomationProperties.Name="{Loc Key=Settings.McpRevoke}">
                       <common:IconText IconKey="RemoveLink" Text="{Loc Key=Settings.McpRevoke}" />
                     </Button>
+                    <Button Name="McpInstallSkillButton" Command="{Binding InstallSkill}" CommandParameter="{Binding}"
+                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4"
+                            AutomationProperties.Name="{Loc Key=Settings.McpInstallSkill}">
+                      <common:IconText IconKey="Download" Text="{Loc Key=Settings.McpInstallSkill}" />
+                    </Button>
                   </StackPanel>
                 </Grid>
               </DataTemplate>

@@ -16,6 +16,8 @@ internal interface IWorkbenchDialogService
     Task<bool> ConfirmPresetDeletionAsync(PresetDeletionRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
     Task<bool> ConfirmSettingsRestartAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
+    Task<bool> ConfirmMcpSkillReplacementAsync(string targetPath, CancellationToken cancellationToken)
+        => Task.FromResult(false);
     Task<bool> ShowEffectLibraryExportAsync(EffectLibrarySnapshot snapshot,
         Func<EffectLibraryExportRequest, IWorkbenchDialogService, CancellationToken, Task<bool>> exportAsync,
         CancellationToken cancellationToken = default) => Task.FromResult(false);

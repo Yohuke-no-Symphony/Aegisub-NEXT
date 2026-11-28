@@ -22,7 +22,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     private Task currentSave = Task.CompletedTask;
     private string portText = McpPreferences.DEFAULT_PORT.ToString(CultureInfo.InvariantCulture);
     private string timingRequirements = string.Empty;
-    private string? operationError;
+    private (string Key, string Detail)? operationError;
     private string? feedbackKey;
     private int? pendingPort;
     private int operationRevision;
@@ -37,21 +37,26 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
         RegisterCommand = new AsyncRelayCommand<McpHarnessRow>(RegisterAsync, row => !IsBusy && status?.Listening == true && row?.CanRegister == true);
         RevokeCommand = new AsyncRelayCommand<McpHarnessRow>(RevokeAsync, row => !IsBusy && status is not null && row?.CanRevoke == true);
+        InstallSkillCommand = new AsyncRelayCommand<McpHarnessRow>(InstallSkillAsync,
+            row => !IsBusy && row?.Installation.Installed == true);
         timer.Tick += OnTick;
         saveTimer.Tick += OnSaveTick;
     }
 
+    internal Func<IReadOnlyList<McpHarnessInstallation>> ReadInstallations { get; set; } = McpHarnessDiscovery.Read;
     internal Func<CancellationToken, Task<McpServiceStatus>>? ReadStatusAsync { get; set; }
     internal Func<McpPreferencesChange, CancellationToken, Task<McpServiceStatus>>? SavePreferencesAsync { get; set; }
+    internal Func<string, CancellationToken, Task<bool>>? ConfirmSkillReplacementAsync { get; set; }
     public IAsyncRelayCommand RefreshCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RegisterCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RevokeCommand { get; }
+    public IAsyncRelayCommand<McpHarnessRow> InstallSkillCommand { get; }
     public IReadOnlyList<McpHarnessRow> Clients { get; private set; } = [];
     public McpSpeechModelSettingsViewModel? SpeechModel { get; private set; }
     public string ServiceState => Localization.Get(status?.Listening == true ? "Settings.McpListening" : "Settings.McpUnavailable");
     public string Endpoint => status?.Preferences.Endpoint ?? string.Empty;
     public string? ServiceError => status?.Error;
-    public string? Error => operationError ?? (validatePort && !TryReadPort(out _)
+    public string? Error => operationError is { } error ? Localization.Format(error.Key, error.Detail) : (validatePort && !TryReadPort(out _)
         ? Localization.Get("Settings.McpInvalidPort")
         : TimingRequirementsTooLong ? Localization.Format("Settings.McpTimingTooLong", McpPreferences.MAXIMUM_TIMING_REQUIREMENTS_BYTES) : null);
     public string? Feedback => feedbackKey is null ? null : Localization.Get(feedbackKey);
@@ -168,9 +173,10 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     {
         try
         {
-            installations = await Task.Run(McpHarnessDiscovery.Read, lifetime.Token);
+            installations = await Task.Run(ReadInstallations, lifetime.Token);
             if (!disposed)
             {
+                RefreshClientText();
                 await RefreshStatusAsync();
             }
         }
@@ -178,7 +184,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         {
             if (!disposed)
             {
-                ShowOperationError(Localization.Format("Settings.McpFailed", exception.Message));
+                ShowOperationError(("Settings.McpFailed", exception.Message));
             }
         }
     }
@@ -305,6 +311,26 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         }
     });
 
+    private Task InstallSkillAsync(McpHarnessRow? row) => RunAsync(async token =>
+    {
+        if (row?.Installation is not { Installed: true } installation)
+        {
+            return;
+        }
+
+        ShowFeedback(null);
+        var result = await McpHarnessSkillInstaller.InstallAsync(installation.SkillDirectory, ConfirmSkillReplacementAsync, token);
+        if (!disposed)
+        {
+            ShowFeedback(result switch
+            {
+                McpHarnessSkillInstallResult.INSTALLED => "Settings.McpSkillInstalled",
+                McpHarnessSkillInstallResult.ALREADY_INSTALLED => "Settings.McpSkillAlreadyInstalled",
+                _ => null
+            });
+        }
+    });
+
     private Task RunAsync(Func<CancellationToken, Task> operation)
     {
         if (disposed || IsBusy)
@@ -329,7 +355,14 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         {
             if (!disposed)
             {
-                ShowOperationError(Localization.Format("Settings.McpFailed", exception.Message));
+                var key = exception switch
+                {
+                    McpOperationException { Code: McpHarnessSkillInstaller.PATH_CONFLICT } => "Settings.McpSkillPathConflict",
+                    McpOperationException { Code: McpHarnessSkillInstaller.TARGET_CHANGED } => "Settings.McpSkillTargetChanged",
+                    McpOperationException { Code: McpHarnessSkillInstaller.RESOURCE_MISSING } => "Settings.McpSkillResourceMissing",
+                    _ => "Settings.McpFailed"
+                };
+                ShowOperationError((key, exception.Message));
             }
         }
         finally
@@ -376,7 +409,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     {
         Clients = installations.Select(installation => new McpHarnessRow(installation,
             status?.Clients.FirstOrDefault(entry => entry.ClientId == installation.Id), status?.Preferences.Port ?? McpPreferences.DEFAULT_PORT,
-            RegisterCommand, RevokeCommand)).ToArray();
+            RegisterCommand, RevokeCommand, InstallSkillCommand)).ToArray();
         OnPropertyChanged(nameof(Clients));
         OnPropertyChanged(nameof(ServiceState));
         OnPropertyChanged(nameof(Feedback));
@@ -389,13 +422,14 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Feedback));
     }
 
-    private void ShowOperationError(string? message) => SetProperty(ref operationError, message, nameof(Error));
+    private void ShowOperationError((string Key, string Detail)? error) => SetProperty(ref operationError, error, nameof(Error));
 
     private void RefreshCommands()
     {
         RefreshCommand.NotifyCanExecuteChanged();
         RegisterCommand.NotifyCanExecuteChanged();
         RevokeCommand.NotifyCanExecuteChanged();
+        InstallSkillCommand.NotifyCanExecuteChanged();
     }
 
     public void Dispose()

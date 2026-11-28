@@ -36,6 +36,7 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets/AppIcon.ico" />
     <AvaloniaResource Include="Assets/AppIcon-256.png" />
+    <EmbeddedResource Include="Automation/Skills/aeginext-mcp/SKILL.md" LogicalName="AegiNext.Desktop.Automation.Skills.aeginext-mcp.SKILL.md" />
     <None Update="I18n/Languages/*.json">
       <TargetPath>i18n/%(Filename)%(Extension)</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

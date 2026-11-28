@@ -6,7 +6,8 @@ namespace AegiNext.Desktop.Settings.Mcp;
 
 public sealed class McpHarnessRow
 {
-    internal McpHarnessRow(McpHarnessInstallation installation, McpRegisteredClient? entry, int port, ICommand register, ICommand revoke)
+    internal McpHarnessRow(McpHarnessInstallation installation, McpRegisteredClient? entry, int port,
+        ICommand register, ICommand revoke, ICommand installSkill)
     {
         Installation = installation;
         CanRevoke = entry is not null;
@@ -16,6 +17,7 @@ public sealed class McpHarnessRow
         RegisterText = Localization.Get(CanRevoke ? "Settings.McpUpdateRegistration" : "Settings.McpRegister");
         Register = register;
         Revoke = revoke;
+        InstallSkill = installSkill;
     }
 
     internal McpHarnessInstallation Installation { get; }
@@ -27,4 +29,5 @@ public sealed class McpHarnessRow
     public string RegisterIconKey => CanRevoke ? "Refresh" : "AddLink";
     public ICommand Register { get; }
     public ICommand Revoke { get; }
+    public ICommand InstallSkill { get; }
 }

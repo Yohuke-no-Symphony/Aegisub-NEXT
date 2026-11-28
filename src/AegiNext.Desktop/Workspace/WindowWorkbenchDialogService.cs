@@ -1,5 +1,6 @@
 using AegiNext.Application;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings.Mcp;
 using AegiNext.Desktop.Views;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
@@ -136,6 +137,17 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
     {
         cancellationToken.ThrowIfCancellationRequested();
         var dialog = new SettingsRestartDialog();
+        registerWindow?.Invoke(dialog);
+        var answer = dialog.ShowDialog<bool>(ownerProvider());
+        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
+        return await answer;
+    }
+
+    /// <summary>确认用随包的 AegiNext Skill 替换目标文件。</summary>
+    public async Task<bool> ConfirmMcpSkillReplacementAsync(string targetPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var dialog = new McpSkillReplacementDialog(targetPath);
         registerWindow?.Invoke(dialog);
         var answer = dialog.ShowDialog<bool>(ownerProvider());
         using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
