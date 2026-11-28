@@ -23,6 +23,7 @@ AegiNext makes subtitle creation easier to learn, supports Aegisub file standard
 ## Features
 
 - **Subtitle creation**: multiple tracks, waveform and spectrogram timing, and ASS/SRT/LRC (including Enhanced LRC) import and export.
+- **Local MCP integration** lets an AI assistant work directly in an open project to transcribe and translate dialogue, align the two subtitle tracks, add effects, and check the layout in preview frames. [MCP capabilities](#subtitle-editing-with-mcp).
 - **ONNX smart snapping**: a local audio model predicts subtitle boundaries for clip dragging, trimming, and classic mouse timing.
 - **Styles and effects**: rich text, karaoke, keyframes, motion paths, masks, and reusable scripts.
 - **Modern workspace**: dockable panels, light and dark themes, English, Simplified Chinese and Japanese interfaces, and custom shortcuts.
@@ -37,6 +38,36 @@ AegiNext makes subtitle creation easier to learn, supports Aegisub file standard
 For broad video compatibility, select **Settings → Media → Auto** decoding. macOS negotiates VideoToolbox support for the actual codec/profile, including HEVC 4:2:2/4:4:4, AV1, VP9, and ProRes 422/4444 on capable devices, while preserving source precision, chroma, and Alpha. Unsupported hardware inputs fall back to CPU. ProRes Alpha composites onto black; **GPU (strict)** requires confirmed hardware acceleration without fallback. See [media compatibility](docs/en/media.md).
 
 Audio-only projects: use **File → Open Audio** to time subtitles against a song or other audio file. It replaces the project's media, keeps waveform/spectrogram/Koumori timing, previews subtitles on a black canvas, and disables video export. See [media](docs/en/media.md#audio-only-projects).
+
+## Subtitle editing with MCP
+
+The AegiNext desktop app runs a local Model Context Protocol (MCP) server. In **Settings → MCP**, detect and register ChatGPT / Codex, Claude Code, or DeepSeek Harness, then reload MCP in the client. A connected assistant can list open projects and read or edit subtitles in the selected project. Edits appear in that project's workbench, where they can be undone or saved to the `.aeginext` project file.
+
+| Capability | Supported operations |
+|---|---|
+| Offline transcription | Whisper uses the local model selected in MCP settings to transcribe audio for a subtitle or a time range. It returns each segment's text and start and end times on the project timeline. |
+| Timing | With Koumori enabled, the assistant can use predicted speech boundaries and the user's timing requirements to refine each subtitle's start and end. |
+| Bilingual subtitles and effects | The assistant can translate each line and place the original and translation on separate tracks with matching times. Each language can have its own font size and position. Effects such as fades, slides, and letter bounces can be applied to selected subtitles. |
+| Review and preview | The server provides audio or video excerpts for a subtitle or time range and captures subtitled frames for checking layout and animation. The assistant can mark lines that need another listen with color tags and list their timecodes for review. |
+
+For client setup, the `aeginext-mcp` skill, and transcription model management, see the [workbench guide](docs/en/workbench.md#multiple-projects-and-local-mcp).
+
+### Bilingual subtitle example
+![MCP Example](docs/assets/mcp-example.gif)
+
+[Download: MCP Example Full Video](https://github.com/Yohuke-no-Symphony/Aegisub-NEXT/releases/download/other%2Fmcp-example/Example.mp4)
+The sample video is an unedited export from AegiNext. The subtitles are generally accurate. Harness: CodeX. Model: GPT-6.2-Sol xhigh.
+
+```text
+Use $AegiNext MCP to subtitle.
+
+1. Add Chinese and Japanese subtitles.
+2. Add effects where appropriate, especially for jokes and memes.
+3. List anything you can’t make out in the final summary.
+4. Put Chinese and Japanese on separate tracks, with Chinese above Japanese.
+```
+
+Copy the prompt into **Settings → MCP → Timing requirements**. [Timing requirements prompt (Chinese Markdown)](docs/en/examples/mcp-timing-requirements.md).
 
 ## ONNX smart snapping
 
