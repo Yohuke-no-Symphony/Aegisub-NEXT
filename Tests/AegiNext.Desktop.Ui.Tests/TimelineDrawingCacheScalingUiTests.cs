@@ -60,9 +60,11 @@ public sealed class TimelineDrawingCacheScalingUiTests
 
     [AvaloniaTheory]
     [InlineData(1d, false)]
+    [InlineData(1.25d, false)]
     [InlineData(1.5d, false)]
     [InlineData(2d, false)]
     [InlineData(1d, true)]
+    [InlineData(1.25d, true)]
     [InlineData(1.5d, true)]
     [InlineData(2d, true)]
     public void TimelineLabelsKeepTheirPixelsWhenResizingAcrossTheCacheBudget(double scaling, bool dark)

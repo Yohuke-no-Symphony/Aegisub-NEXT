@@ -279,6 +279,8 @@ public sealed partial class SubtitleTimelineControl
                         var text = clip.SubtitleId is { } cueId ? cuesById[cueId].Text.Replace('\n', ' ') : clip.Name;
                         using (context.PushClip(new Rect(textLeft, rectangle.Top + 3, rectangle.Right - 3 - textLeft, rectangle.Height - 6)))
                         {
+                            // Windows 上的子像素抗锯齿会使透明缓存里的 Clip 标签缺少笔画。
+                            using var textOptions = context.PushTextOptions(new() { TextRenderingMode = TextRenderingMode.Antialias });
                             DrawText(context, text, new(textLeft, rectangle.Y + 3), drawingPalette.ClipForeground, 11);
                         }
                     }
