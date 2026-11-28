@@ -196,8 +196,12 @@ function Add-AegiNextWhisperRuntime
                 $null = Invoke-AegiNextWhisperCommand $cmake ($vs + @('-S', $spirvSource, '-B', $spirvBuild,
                     "-DCMAKE_INSTALL_PREFIX=$spirvPrefix", '-DSPIRV_HEADERS_ENABLE_TESTS=OFF', '-DSPIRV_HEADERS_ENABLE_INSTALL=ON')) $work.FullName -StreamOutput
                 $null = Invoke-AegiNextWhisperCommand $cmake @('--install', $spirvBuild, '--config', 'Release') $work.FullName -StreamOutput
+                # Keep the shader generator's MSBuild tracking files below MAX_PATH.
+                $shaderLayout = Join-Path $work.FullName 'shader-layout.cmake'
+                Set-Content -LiteralPath $shaderLayout -Value 'set_property(DIRECTORY PROPERTY EP_PREFIX "${CMAKE_CURRENT_LIST_DIR}/vk")'
                 $gpu = $vs + @('-DGGML_METAL=OFF', '-DGGML_VULKAN=ON', '-DCMAKE_POLICY_DEFAULT_CMP0091=NEW',
                     '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded', '-DCMAKE_EXE_LINKER_FLAGS=/DELAYLOAD:vulkan-1.dll delayimp.lib',
+                    "-DCMAKE_PROJECT_ggml_INCLUDE:FILEPATH=$shaderLayout",
                     "-DVulkan_INCLUDE_DIR=$(Join-Path $vulkanSdk 'Include')", "-DVulkan_LIBRARY=$(Join-Path $vulkanSdk 'Lib/vulkan-1.lib')",
                     "-DVulkan_GLSLC_EXECUTABLE=$(Join-Path $vulkanSdk 'Bin/glslc.exe')",
                     "-DSPIRV-Headers_DIR=$(Join-Path $spirvPrefix 'share/cmake/SPIRV-Headers')")
