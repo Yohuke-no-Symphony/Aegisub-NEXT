@@ -47,7 +47,7 @@ internal sealed partial class McpProjectTools
             Required("subtitleIds", IDS), Optional("separator", TEXT)),
         Write("set_inline_style", "Apply or clear local style overrides at a complete UTF-16 grapheme range. Omit style to clear.", SetInlineStyle, false,
             Required("subtitleId", ID), Required("utf16Start", INDEX), Required("utf16Length", INDEX),
-            Optional("style", ObjectSchema<SubtitleInlineStyleOverride>())),
+            Optional<SubtitleInlineStyleOverride>("style")),
         Write("edit_karaoke", "Edit native karaoke. Generation and enable take no segment ID. Set timing takes segmentId, start and end. Split uses segmentId and utf16Start. Split graphemes uses segmentId. Merge uses segmentId and secondSegmentId. Create takes a UTF-16 range, start and end.", EditKaraoke, false,
             Required("subtitleId", ID), Required("operation", Choices("generate", "enable", "disable", "create", "set_timing", "split", "split_graphemes", "merge")),
             Optional("segmentId", ID), Optional("secondSegmentId", ID), Optional("utf16Start", INDEX),

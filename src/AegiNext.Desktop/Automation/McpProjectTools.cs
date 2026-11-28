@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using System.Text.Json.Serialization;
 using AegiNext.Core.Effects;
@@ -127,7 +128,30 @@ internal sealed partial class McpProjectTools
 
     private static (string Name, string Schema, bool Required) Optional(string name, string schema) => (name, schema, false);
 
-    private static string ObjectSchema<T>() => ArgumentsJson.GetJsonSchemaAsNode(typeof(T)).ToJsonString();
+    private static (string Name, string Schema, bool Required) Required<T>(string name) => Required(name, ObjectSchema<T>(name));
+
+    private static (string Name, string Schema, bool Required) Optional<T>(string name) => Optional(name, ObjectSchema<T>(name));
+
+    private static string ObjectSchema<T>(string name)
+    {
+        // The exporter addresses the standalone schema, which the tool embeds under properties.
+        var escapedName = name.Replace("~", "~0", StringComparison.Ordinal).Replace("/", "~1", StringComparison.Ordinal);
+        var propertyRoot = "#/properties/" + Uri.EscapeDataString(escapedName);
+        var schemaOptions = new JsonSchemaExporterOptions
+        {
+            TransformSchemaNode = (_, node) =>
+            {
+                if (node is JsonObject schema && schema["$ref"]?.GetValue<string>() is { } reference &&
+                    (reference == "#" || reference.StartsWith("#/", StringComparison.Ordinal)))
+                {
+                    schema["$ref"] = propertyRoot + reference[1..];
+                }
+
+                return node;
+            }
+        };
+        return ArgumentsJson.GetJsonSchemaAsNode(typeof(T), schemaOptions).ToJsonString();
+    }
 
     private static string Range(int min, int max) => $$"""{"type":"integer","minimum":{{min}},"maximum":{{max}}}""";
 

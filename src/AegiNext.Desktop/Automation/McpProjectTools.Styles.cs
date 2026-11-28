@@ -20,7 +20,7 @@ internal sealed partial class McpProjectTools
             Optional("includeSource", FLAG)),
         WriteAsync("save_style_preset", "Add a personal style or update it by presetId. Style patches replace supplied top-level fields. Omit timing to keep it, or set it to null to remove it.", SaveStyleAsync, false,
             Required("expectedLibraryRevision", ID), Optional("presetId", ID), Optional("name", NONEMPTY_TEXT),
-            Optional("style", ObjectSchema<SubtitleStyle>()), Optional("timing", ObjectSchema<TimingPostProcessorOptions?>())),
+            Optional<SubtitleStyle>("style"), Optional<TimingPostProcessorOptions?>("timing")),
         WriteAsync("delete_style_preset", "Remove one personal style preset. Applied subtitle and track styles retain their settings.", DeleteStyleAsync, true,
             Required("expectedLibraryRevision", ID), Required("presetId", ID)),
         WriteAsync("save_effect_script", "Add a personal version 3 effect script or update a personal preset by UUID. Existing clip instances retain their own source.", SaveEffectScriptAsync, false,
@@ -28,13 +28,13 @@ internal sealed partial class McpProjectTools
         WriteAsync("delete_effect_script", "Remove a personal effect template by UUID.", DeleteEffectScriptAsync, true,
             Required("expectedLibraryRevision", ID), Required("presetId", ID)),
         Write("edit_subtitle_style", "Patch the base style of one subtitle, preserving existing local overrides. Supplied nested values replace that field.", EditSubtitleStyle, false,
-            Required("subtitleId", ID), Required("style", ObjectSchema<SubtitleStyle>())),
+            Required("subtitleId", ID), Required<SubtitleStyle>("style")),
         WriteAsync("apply_style_preset", "Apply a personal style to the specified subtitles, resetting their local style overrides as in the workbench.", ApplyStyleAsync, false,
             Required("presetId", ID), Required("subtitleIds", IDS)),
         WriteAsync("set_track_style", "Set a personal default style on a track. Set updateExisting to apply it to all current subtitles on that track.", SetTrackStyleAsync, false,
             Required("presetId", ID), Required("trackId", ID), Optional("updateExisting", FLAG)),
         WriteAsync("apply_timing_post_processor", "Adjust subtitle timings using lead-in, lead-out, adjacency and available video keyframes. Omit subtitleIds to process all subtitles.", ApplyTimingAsync, false,
-            Required("options", ObjectSchema<TimingPostProcessorOptions>()), Optional("subtitleIds", IDS))
+            Required<TimingPostProcessorOptions>("options"), Optional("subtitleIds", IDS))
     ];
 
     private static async Task<McpToolResult> ListStylesAsync(WorkbenchSession session, JsonElement arguments, CancellationToken cancellationToken)

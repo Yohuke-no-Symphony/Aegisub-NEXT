@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Automation;
@@ -19,6 +20,39 @@ public sealed class McpProjectToolTests
             end
         end
         """;
+
+    [Theory]
+    [InlineData("placement", "anchor")]
+    [InlineData("placement", "pivot")]
+    [InlineData("placement", "offset")]
+    [InlineData("referenceFrame", "origin")]
+    [InlineData("referenceFrame", "size")]
+    [InlineData("transform", "position")]
+    [InlineData("transform", "scale")]
+    public void ClipMaskInputSchemaDescribesVectorCoordinates(string groupName, string pointName)
+    {
+        var schema = Assert.Single(McpProjectTools.Definitions, tool => tool.Name == "set_clip_mask").InputSchema;
+        var variants = schema.GetProperty("properties").GetProperty("mask").GetProperty("anyOf");
+        var vector = Assert.Single(variants.EnumerateArray(), variant =>
+            variant.GetProperty("properties").GetProperty("kind").GetProperty("const").GetString() == "VECTOR");
+        var point = vector.GetProperty("properties").GetProperty(groupName).GetProperty("properties").GetProperty(pointName);
+        if (point.TryGetProperty("$ref", out var reference))
+        {
+            var pointer = reference.GetString()!;
+            Assert.StartsWith("#/", pointer, StringComparison.Ordinal);
+            point = schema;
+            foreach (var token in pointer[2..].Split('/'))
+            {
+                point = point.ValueKind == JsonValueKind.Array
+                    ? point[int.Parse(token, CultureInfo.InvariantCulture)]
+                    : point.GetProperty(token);
+            }
+        }
+
+        var coordinates = point.GetProperty("properties");
+        Assert.Equal("number", coordinates.GetProperty("x").GetProperty("type").GetString());
+        Assert.Equal("number", coordinates.GetProperty("y").GetProperty("type").GetString());
+    }
 
     [Fact]
     public async Task CascadingTrackDeletionRequiresAnExplicitFlagAndUpdatesAllProjections()
