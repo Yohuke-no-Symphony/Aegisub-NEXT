@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <_AegiNextMacOsAppHostScript>$(MSBuildThisFileDirectory)AegiNext.MacOsAppHost.sh</_AegiNextMacOsAppHostScript>
+  </PropertyGroup>
+
+  <Target Name="PrepareAegiNextMacOsAppHost" BeforeTargets="_CreateAppHost" DependsOnTargets="_GetAppHostPaths"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(UseAppHost)' == 'true' And Exists('$(AppHostSourcePath)') And
+                     ('$(RuntimeIdentifier)' == '' Or $(RuntimeIdentifier.StartsWith('osx-')))"
+          Inputs="$(AppHostSourcePath);$(_AegiNextMacOsAppHostScript)"
+          Outputs="$(AppHostIntermediatePath).appkit-$([MSBuild]::StableStringHash('$(AppHostSourcePath)'))">
+    <PropertyGroup>
+      <_AegiNextMacOsAppHost>$(AppHostIntermediatePath).appkit-$([MSBuild]::StableStringHash('$(AppHostSourcePath)'))</_AegiNextMacOsAppHost>
+    </PropertyGroup>
+    <Exec Command="/bin/sh &quot;$(_AegiNextMacOsAppHostScript)&quot; &quot;$(AppHostSourcePath)&quot; &quot;$(_AegiNextMacOsAppHost)&quot;" />
+    <ItemGroup>
+      <FileWrites Include="$(_AegiNextMacOsAppHost)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <AppHostSourcePath>$(_AegiNextMacOsAppHost)</AppHostSourcePath>
+    </PropertyGroup>
+  </Target>
+</Project>

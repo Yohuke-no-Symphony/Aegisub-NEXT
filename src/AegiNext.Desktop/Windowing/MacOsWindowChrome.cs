@@ -2,7 +2,8 @@ using System.Runtime.Versioning;
 using AegiNext.Desktop.Controls.Common;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Platform;
+using Avalonia.Layout;
+using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Windowing;
 
@@ -11,20 +12,25 @@ internal sealed class MacOsWindowChrome : IWindowChrome
 {
     private readonly Window window;
     private readonly WindowTitleBar titleBar;
+    private double minimumTitleBarHeight;
+    private double appliedTitleBarHeight;
     private bool disposed;
+    private bool refreshQueued;
 
     internal MacOsWindowChrome(Window window, WindowTitleBar titleBar)
     {
         this.window = window;
         this.titleBar = titleBar;
+        minimumTitleBarHeight = titleBar.Height;
+        appliedTitleBarHeight = minimumTitleBarHeight;
         window.ExtendClientAreaToDecorationsHint = true;
         window.ExtendClientAreaTitleBarHeightHint = titleBar.Height;
-        window.Opened += OnOpened;
+        window.Opened += OnPlatformLayoutChanged;
         window.PropertyChanged += OnWindowPropertyChanged;
-        window.ScalingChanged += OnOpened;
+        window.ScalingChanged += OnPlatformLayoutChanged;
         window.Closed += OnClosed;
         titleBar.PropertyChanged += OnTitleBarPropertyChanged;
-        RefreshInsets();
+        RefreshLayout();
     }
 
     /// <inheritdoc />
@@ -45,16 +51,16 @@ internal sealed class MacOsWindowChrome : IWindowChrome
         }
 
         disposed = true;
-        window.Opened -= OnOpened;
+        window.Opened -= OnPlatformLayoutChanged;
         window.PropertyChanged -= OnWindowPropertyChanged;
-        window.ScalingChanged -= OnOpened;
+        window.ScalingChanged -= OnPlatformLayoutChanged;
         window.Closed -= OnClosed;
         titleBar.PropertyChanged -= OnTitleBarPropertyChanged;
     }
 
-    private void OnOpened(object? sender, EventArgs e)
+    private void OnPlatformLayoutChanged(object? sender, EventArgs e)
     {
-        RefreshInsets();
+        QueueRefresh();
     }
 
     private void OnClosed(object? sender, EventArgs e)
@@ -65,26 +71,64 @@ internal sealed class MacOsWindowChrome : IWindowChrome
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == Window.WindowStateProperty || e.Property == Window.WindowDecorationMarginProperty ||
-            e.Property == Window.ClientSizeProperty)
+            e.Property == TopLevel.ClientSizeProperty || e.Property == Visual.IsVisibleProperty)
         {
-            RefreshInsets();
+            QueueRefresh();
         }
     }
 
     private void OnTitleBarPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Control.HeightProperty)
+        if (e.Property != Layoutable.HeightProperty)
         {
-            window.ExtendClientAreaTitleBarHeightHint = titleBar.Height;
-            RefreshInsets();
+            return;
         }
+
+        window.ExtendClientAreaTitleBarHeightHint = titleBar.Height;
+        if (titleBar.Height.Equals(appliedTitleBarHeight))
+        {
+            return;
+        }
+
+        minimumTitleBarHeight = titleBar.Height;
+        QueueRefresh();
     }
 
-    private void RefreshInsets()
+    private void QueueRefresh()
     {
-        if (!disposed && window.TryGetPlatformHandle() is IPlatformHandle { HandleDescriptor: "NSWindow", Handle: not 0 } handle)
+        if (disposed || refreshQueued)
         {
-            titleBar.CaptionInsets = new(MacOsCaptionButtons.MeasureLeftInset(handle.Handle), 0, 0, 0);
+            return;
         }
+
+        refreshQueued = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            refreshQueued = false;
+            RefreshLayout();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void RefreshLayout()
+    {
+        if (disposed || window.WindowState == WindowState.FullScreen ||
+            window.TryGetPlatformHandle() is not { HandleDescriptor: "NSWindow", Handle: not 0 } handle ||
+            MacOsCaptionButtons.IsFullScreen(handle.Handle))
+        {
+            return;
+        }
+
+        MacOsCaptionButtons.EnsureToolbar(handle.Handle);
+        var bounds = MacOsCaptionButtons.MeasureBounds(handle.Handle);
+        var centeredHeight = bounds.Center.Y * 2;
+        if (!double.IsFinite(centeredHeight) || centeredHeight <= 0)
+        {
+            return;
+        }
+
+        var minimumHeight = double.IsFinite(minimumTitleBarHeight) ? minimumTitleBarHeight : 0;
+        appliedTitleBarHeight = Math.Max(minimumHeight, Math.Ceiling(centeredHeight));
+        titleBar.CaptionInsets = new(Math.Max(0, bounds.Right), 0, 0, appliedTitleBarHeight - centeredHeight);
+        titleBar.SetCurrentValue(Layoutable.HeightProperty, appliedTitleBarHeight);
     }
 }
