@@ -20,6 +20,7 @@ internal sealed class WindowsWindowChrome : IWindowChrome
     private readonly Win32Properties.CustomWndProcHookCallback callback;
     private readonly double minimumTitleBarHeight;
     private readonly WindowsCaptionSurface captionSurface;
+    private readonly WindowContentInsets contentInsets;
     private Size? openingClientSize;
     private Size? deferredClientSize;
     private bool disposed;
@@ -27,7 +28,7 @@ internal sealed class WindowsWindowChrome : IWindowChrome
     private bool frameRefreshRequested;
     private bool applyingFrame;
 
-    internal WindowsWindowChrome(Window window, WindowTitleBar titleBar)
+    internal WindowsWindowChrome(Window window, WindowTitleBar titleBar, Control contentRoot)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(titleBar);
@@ -54,6 +55,7 @@ internal sealed class WindowsWindowChrome : IWindowChrome
 
         window.WindowDecorations = WindowDecorations.Full;
         window.ExtendClientAreaToDecorationsHint = false;
+        contentInsets = new(contentRoot);
         captionSurface = new(window);
         callback = WindowProcedure;
         Win32Properties.AddWndProcHookCallback(window, callback);
@@ -138,6 +140,7 @@ internal sealed class WindowsWindowChrome : IWindowChrome
         window.PropertyChanged -= OnWindowPropertyChanged;
         titleBar.PropertyChanged -= OnTitleBarPropertyChanged;
         captionSurface.Dispose();
+        contentInsets.Dispose();
     }
 
     private unsafe nint WindowProcedure(nint nativeWindow, uint message, nint wParam, nint lParam, ref bool handled)
@@ -155,17 +158,15 @@ internal sealed class WindowsWindowChrome : IWindowChrome
                     if (window.WindowState != WindowState.FullScreen && WindowsNativeMethods.IsIconic(handle) == 0)
                     {
                         var frame = ReadFrameInsets();
-                        var maximized = WindowsNativeMethods.IsZoomed(handle) != 0;
                         if (wParam != 0)
                         {
                             var parameters = (WindowsNccalcSizeParameters*)lParam;
-                            parameters->NewWindow = WindowsChromeGeometry.GetClientRect(parameters->NewWindow, frame,
-                                maximized);
+                            parameters->NewWindow = WindowsChromeGeometry.GetClientRect(parameters->NewWindow, frame);
                         }
                         else
                         {
                             var rect = (WindowsRect*)lParam;
-                            *rect = WindowsChromeGeometry.GetClientRect(*rect, frame, maximized);
+                            *rect = WindowsChromeGeometry.GetClientRect(*rect, frame);
                         }
 
                         handled = true;
@@ -223,17 +224,14 @@ internal sealed class WindowsWindowChrome : IWindowChrome
 
     private unsafe nint HitTest(nint nativeWindow, uint message, nint wParam, nint lParam)
     {
-        if (WindowsNativeMethods.DwmDefWindowProc(nativeWindow, message, wParam, lParam, out var result) != 0 &&
-            result != (nint)WindowsChromeHitTest.CLIENT && result != (nint)WindowsChromeHitTest.NONE)
-        {
-            return result;
-        }
-
+        var dwmHit = WindowsNativeMethods.DwmDefWindowProc(nativeWindow, message, wParam, lParam, out var result) != 0
+            ? (WindowsChromeHitTest)result
+            : WindowsChromeHitTest.NONE;
         var point = WindowsChromeGeometry.GetScreenPoint(lParam);
         var nativeTitleBar = new WindowsTitleBarInfoEx { Size = checked((uint)sizeof(WindowsTitleBarInfoEx)) };
         WindowsNativeMethods.DefWindowProc(handle, WindowsNativeMethods.WM_GETTITLEBARINFOEX, 0,
             (nint)(&nativeTitleBar));
-        var captionHit = WindowsChromeGeometry.HitCaptionButtons(point, in nativeTitleBar);
+        var captionHit = WindowsChromeGeometry.HitCaptionButtons(point, in nativeTitleBar, dwmHit);
         if (captionHit != WindowsChromeHitTest.NONE)
         {
             return (nint)captionHit;
@@ -311,6 +309,9 @@ internal sealed class WindowsWindowChrome : IWindowChrome
         applyingFrame = true;
         try
         {
+            var dpi = ReadDpi();
+            var maximized = window.WindowState != WindowState.FullScreen && WindowsNativeMethods.IsZoomed(handle) != 0;
+            contentInsets.Update(WindowsChromeGeometry.GetContentInsets(ReadFrameInsets(), dpi, maximized));
             CheckWin32(WindowsNativeMethods.SetWindowPos(handle, 0, 0, 0, 0, 0,
                 WindowsNativeMethods.SWP_NOMOVE | WindowsNativeMethods.SWP_NOSIZE | WindowsNativeMethods.SWP_NOZORDER |
                 WindowsNativeMethods.SWP_NOACTIVATE | WindowsNativeMethods.SWP_FRAMECHANGED));
@@ -328,7 +329,7 @@ internal sealed class WindowsWindowChrome : IWindowChrome
             {
                 TopHeight = window.WindowState == WindowState.FullScreen
                     ? 0
-                    : WindowsChromeGeometry.ToPixels(titleBar.Height, ReadDpi())
+                    : WindowsChromeGeometry.GetExtendedFrameTop(titleBar.Height, contentInsets.Insets, dpi)
             };
             Marshal.ThrowExceptionForHR(WindowsNativeMethods.DwmExtendFrameIntoClientArea(handle, in margins));
             Marshal.ThrowExceptionForHR(WindowsNativeMethods.DwmGetWindowAttribute(handle,
@@ -370,9 +371,9 @@ internal sealed class WindowsWindowChrome : IWindowChrome
         var dpi = ReadDpi();
         titleBar.CaptionInsets = WindowsChromeGeometry.GetCaptionInsets(outer, origin, client.Right - client.Left,
             bounds, dpi);
-        var captionBottom = (long)outer.Top + bounds.Bottom - origin.Y;
-        titleBar.Height = Math.Max(minimumTitleBarHeight, captionBottom * WindowsChromeGeometry.STANDARD_DPI / dpi);
-        captionSurface.Update(WindowsChromeGeometry.GetCaptionAperture(outer, origin, window.ClientSize, bounds, dpi));
+        var aperture = WindowsChromeGeometry.GetCaptionAperture(outer, origin, window.ClientSize, bounds, dpi);
+        titleBar.Height = WindowsChromeGeometry.GetTitleBarHeight(minimumTitleBarHeight, aperture, contentInsets.Insets);
+        captionSurface.Update(aperture);
     }
 
     private void QueueRefresh(bool frame)

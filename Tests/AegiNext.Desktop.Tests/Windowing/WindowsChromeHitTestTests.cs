@@ -86,4 +86,45 @@ public sealed class WindowsChromeHitTestTests
         Assert.Equal(WindowsChromeHitTest.NONE,
             WindowsChromeGeometry.HitCaptionButtons(new() { X = 145, Y = 25 }, in titleBar));
     }
+
+    /// <summary>
+    /// DWM 返回非按钮命中时，实测关闭区域仍可响应。
+    /// </summary>
+    [Theory]
+    [InlineData((int)WindowsChromeHitTest.NONE)]
+    [InlineData((int)WindowsChromeHitTest.CLIENT)]
+    [InlineData((int)WindowsChromeHitTest.CAPTION)]
+    [InlineData((int)WindowsChromeHitTest.TOP)]
+    [InlineData((int)WindowsChromeHitTest.TOP_RIGHT)]
+    public void MaximizedCloseButtonOverridesNonButtonHits(int hit)
+    {
+        var dwmHit = (WindowsChromeHitTest)hit;
+        var titleBar = new WindowsTitleBarInfoEx
+        {
+            CloseBounds = new() { Left = -46, Top = -1080, Right = 0, Bottom = -1048 }
+        };
+
+        Assert.Equal(WindowsChromeHitTest.CLOSE,
+            WindowsChromeGeometry.HitCaptionButtons(new() { X = -1, Y = -1080 }, in titleBar, dwmHit));
+        Assert.Equal(WindowsChromeHitTest.NONE,
+            WindowsChromeGeometry.HitCaptionButtons(new() { X = 0, Y = -1080 }, in titleBar, dwmHit));
+    }
+
+    /// <summary>
+    /// DWM 命中系统按钮时优先采用该结果。
+    /// </summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(20)]
+    public void DwmCaptionButtonHitTakesPrecedence(int dwmHit)
+    {
+        var titleBar = new WindowsTitleBarInfoEx
+        {
+            CloseBounds = new() { Left = 1874, Top = 0, Right = 1920, Bottom = 32 }
+        };
+
+        Assert.Equal((WindowsChromeHitTest)dwmHit,
+            WindowsChromeGeometry.HitCaptionButtons(new() { X = 1919, Y = 0 }, in titleBar, (WindowsChromeHitTest)dwmHit));
+    }
 }

@@ -67,6 +67,48 @@ public sealed class WindowsCaptionSurfaceUiTests
         }
     }
 
+    /// <summary>
+    /// 最大化补偿可随 DPI 和窗口状态变化，释放时恢复内容根边距。
+    /// </summary>
+    [AvaloniaFact]
+    public void FrameInsetsMoveContentWithoutChangingClientSize()
+    {
+        var window = CreateWindow();
+        var contentRoot = (Grid)window.Content!;
+        var originalMargin = new Thickness(1, 5, 2, 3);
+        var originalPadding = new Thickness(3, 7, 4, 6);
+        contentRoot.Margin = originalMargin;
+        window.Padding = originalPadding;
+        try
+        {
+            window.Show();
+            FlushLayout(window);
+            var titleBar = contentRoot.Children[0];
+            var titleTop = titleBar.TranslatePoint(default, window)!.Value.Y;
+            var clientSize = window.ClientSize;
+            using (var insets = new WindowContentInsets(contentRoot))
+            {
+                foreach (var top in new[] { 8.0, 8, 0, 12, 0, 8 })
+                {
+                    insets.Update(new(0, top, 0, 0));
+                    FlushLayout(window);
+
+                    Assert.Equal(titleTop + top, titleBar.TranslatePoint(default, window)!.Value.Y);
+                    Assert.Equal(clientSize, window.ClientSize);
+                    Assert.Equal(originalPadding, window.Padding);
+                }
+            }
+
+            FlushLayout(window);
+            Assert.Equal(originalMargin, contentRoot.Margin);
+            Assert.Equal(titleTop, titleBar.TranslatePoint(default, window)!.Value.Y);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static Window CreateWindow()
     {
         var content = new Grid { RowDefinitions = new("40,*") };

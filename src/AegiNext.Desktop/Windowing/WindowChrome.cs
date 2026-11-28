@@ -14,7 +14,7 @@ internal static class WindowChrome
         window.WindowDecorations = WindowDecorations.Full;
         if (OperatingSystem.IsWindows() && window.TryGetPlatformHandle() is { HandleDescriptor: "HWND" })
         {
-            return new WindowsWindowChrome(window, titleBar);
+            return new WindowsWindowChrome(window, titleBar, (Control)window.Content!);
         }
 
         if (OperatingSystem.IsMacOS() && window.TryGetPlatformHandle() is IPlatformHandle { HandleDescriptor: "NSWindow", Handle: not 0 })
