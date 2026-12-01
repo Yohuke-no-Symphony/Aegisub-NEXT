@@ -147,17 +147,17 @@ internal sealed class WindowChromeProbe : IDisposable
             completion = dialog.ShowDialog<int>(MainWindow);
             await SettleAsync();
             dialog.UpdateLayout();
-            CaptureAutoHeightDialog(dialog, root, body, chrome, wrapped ? "wrapped" : "short");
+            CaptureAutoHeightDialog(dialog, root, body, wrapped ? "wrapped" : "short");
             if (!wrapped)
             {
                 message.Text = wrappedMessage;
                 await SettleAsync();
                 dialog.UpdateLayout();
-                CaptureAutoHeightDialog(dialog, root, body, chrome, "grown");
+                CaptureAutoHeightDialog(dialog, root, body, "grown");
                 message.Text = originalMessage;
                 await SettleAsync();
                 dialog.UpdateLayout();
-                CaptureAutoHeightDialog(dialog, root, body, chrome, "shrunk");
+                CaptureAutoHeightDialog(dialog, root, body, "shrunk");
             }
         }
         finally
@@ -170,18 +170,17 @@ internal sealed class WindowChromeProbe : IDisposable
         }
     }
 
-    private void CaptureAutoHeightDialog(Window dialog, Control root, StackPanel body, IWindowChrome chrome, string scenario)
+    private void CaptureAutoHeightDialog(Window dialog, Control root, StackPanel body, string scenario)
     {
         var button = dialog.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "SaveButton");
         var bottom = button.TranslatePoint(new Point(0, button.Bounds.Height), dialog)!.Value.Y;
         var gap = dialog.ClientSize.Height - bottom;
-        var failure = OperatingSystem.IsWindows() && chrome is WindowsWindowChrome native ? native.LastError?.ToString() : null;
         report.AutoHeightDialogs.Add(new(scenario, dialog.SizeToContent.ToString(),
-            dialog.ClientSize.Height, root.DesiredSize.Height, gap, failure));
+            dialog.ClientSize.Height, root.DesiredSize.Height, gap));
         if (dialog.SizeToContent != SizeToContent.Height || Math.Abs(dialog.ClientSize.Height - root.DesiredSize.Height) > 2 ||
-            Math.Abs(gap - body.Margin.Bottom) > 2 || failure is not null)
+            Math.Abs(gap - body.Margin.Bottom) > 2)
         {
-            report.Failures.Add($"Auto-height dialog did not fit its contents ({scenario}): client={dialog.ClientSize.Height}, desired={root.DesiredSize.Height}, bottom gap={gap}, native={failure}.");
+            report.Failures.Add($"Auto-height dialog did not fit its contents ({scenario}): client={dialog.ClientSize.Height}, desired={root.DesiredSize.Height}, bottom gap={gap}.");
         }
     }
 
@@ -229,22 +228,18 @@ internal sealed class WindowChromeProbe : IDisposable
         foreach (var sample in windows.Where(window => window.IsVisible).Select(window => window.Capture(action)))
         {
             report.Samples.Add(sample);
-            if (sample.PlatformFailure is { } failure)
-            {
-                report.Failures.Add($"{sample.Host}: {failure}");
-            }
             if (sample.VisibleMacOsSystemButtons is { } count && count != 3 && sample.WindowState != "FullScreen")
             {
                 report.Failures.Add($"{sample.Host}: expected three visible NSWindow buttons, observed {count}.");
             }
 
-            if (action == "settled" && sample.NativeCaptionButtonsMeasured is false)
+            if (action != "opened" && sample.VisibleWindowsCaptionButtons is { } buttons &&
+                sample.WindowState != nameof(WindowState.FullScreen) &&
+                (!sample.ExtendedClientArea || sample.WindowsHasWindowClip != false ||
+                 sample.WindowsCaptionButtonsInsideInset != true ||
+                 !buttons.Order(StringComparer.Ordinal).SequenceEqual(["PART_CloseButton", "PART_MaximizeButton", "PART_MinimizeButton"])))
             {
-                report.Failures.Add($"{sample.Host}: native caption button bounds were not available after settling.");
-            }
-            if (action == "settled" && sample.NativeNonClientRenderingEnabled is false)
-            {
-                report.Failures.Add($"{sample.Host}: DWM native non-client rendering was disabled.");
+                report.Failures.Add($"{sample.Host} ({action}): expected the three Windows caption buttons within the extended, unclipped title bar; observed {string.Join(", ", buttons)} (reserved width {sample.CaptionInsetRight}).");
             }
         }
     }

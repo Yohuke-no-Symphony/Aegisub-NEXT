@@ -418,29 +418,28 @@ public sealed class WindowTitleBarUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData(96U)]
-    [InlineData(144U)]
-    [InlineData(192U)]
-    public void WindowsCaptionMeasurementKeepsRightContentOutsideTheNativeAperture(uint dpi)
+    [InlineData(1)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(2)]
+    public void WindowsCaptionMeasurementKeepsTasksInsideTheButtons(double scaling)
     {
         var (window, titleBar, _) = CreateHost("Windows caption fixture");
-        var clientWidth = WindowsChromeGeometry.ToPixels(window.Width, dpi);
-        var buttonWidth = WindowsChromeGeometry.ToPixels(138, dpi);
-        var nativeWindow = new WindowsRect { Left = -1920, Top = -100, Right = -1920 + clientWidth, Bottom = 980 };
-        var origin = new WindowsPoint { X = -1920, Y = -100 };
-        var buttons = new WindowsRect { Left = clientWidth - buttonWidth, Right = clientWidth, Bottom = 45 };
-        titleBar.CaptionInsets = WindowsChromeGeometry.GetCaptionInsets(nativeWindow, origin, clientWidth, buttons, dpi);
+        var buttonWidth = (int)Math.Ceiling(138 * scaling);
+        var bounds = new WindowsRect { Left = 410, Right = 410 + buttonWidth, Bottom = 48 };
+        var reserved = WindowsChromeGeometry.GetCaptionWidth(bounds, scaling, true, true);
+        titleBar.CaptionInsets = new(0, 0, reserved, 0);
         var right = new Button { Content = "Tasks", Width = 64 };
         titleBar.RightContent = right;
         try
         {
             window.Show();
             FlushLayout(window);
-            var aperture = WindowsChromeGeometry.GetCaptionAperture(nativeWindow, origin, window.ClientSize, buttons, dpi);
+            var buttonArea = new Rect(window.ClientSize.Width - reserved, 0, reserved, titleBar.Height);
             var rightBounds = WindowBounds(right, window);
-            Assert.True(rightBounds.Right < aperture.Left);
-            Assert.False(aperture.Intersects(rightBounds));
-            Assert.False(titleBar.IsDragRegion(aperture.Center));
+            Assert.True(rightBounds.Right < buttonArea.Left);
+            Assert.False(buttonArea.Intersects(rightBounds));
+            Assert.False(titleBar.IsDragRegion(buttonArea.Center));
         }
         finally
         {

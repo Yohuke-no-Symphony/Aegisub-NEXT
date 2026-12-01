@@ -4,8 +4,11 @@ using AegiNext.Desktop.Menus;
 using AegiNext.Desktop.Windowing;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Data;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using Avalonia.Platform;
 
 namespace AegiNext.Desktop.Diagnostics;
@@ -109,31 +112,30 @@ internal sealed class WindowChromeProbeWindow : Window
     internal WindowChromeProbeSample Capture(string action)
     {
         int? count = null;
-        bool? measured = null;
-        bool? renderingEnabled = null;
-        string? transparency = null;
-        double? apertureWidth = null;
-        double? apertureHeight = null;
-        string? failure = null;
+        string[]? captionButtons = null;
+        bool? buttonsInsideInset = null;
+        bool? hasWindowClip = null;
         if (OperatingSystem.IsMacOS() && TryGetPlatformHandle() is IPlatformHandle { HandleDescriptor: "NSWindow", Handle: not 0 } handle)
         {
             count = MacOsCaptionButtons.CountVisible(handle.Handle);
-            measured = count == 3 && TitleBar.CaptionInsets.Left > 0;
         }
-        else if (OperatingSystem.IsWindows() && chrome is WindowsWindowChrome native)
+        else if (OperatingSystem.IsWindows() && chrome is WindowsWindowChrome)
         {
-            measured = native.CaptionButtonsMeasured;
-            renderingEnabled = native.NonClientRenderingEnabled;
-            transparency = ActualTransparencyLevel.ToString();
-            apertureWidth = native.CaptionAperture.Width;
-            apertureHeight = native.CaptionAperture.Height;
-            failure = native.LastError?.ToString();
+            var decorations = this.GetVisualParent()?.GetLogicalChildren().OfType<WindowDrawnDecorations>().SingleOrDefault();
+            var buttons = decorations?.Content?.Overlay?.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible && button.Bounds.Width > 0 &&
+                    button.Name is "PART_MinimizeButton" or "PART_MaximizeButton" or "PART_CloseButton" or "PART_FullScreenButton")
+                .ToArray() ?? [];
+            captionButtons = buttons.Select(button => button.Name!).ToArray();
+            buttonsInsideInset = buttons.Length > 0 && buttons.All(button =>
+                button.TranslatePoint(default, TitleBar) is { } point &&
+                point.X >= TitleBar.Bounds.Width - TitleBar.CaptionInsets.Right - 1 / RenderScaling);
+            hasWindowClip = Clip is not null;
         }
 
         return new(action, Host, Title ?? string.Empty, ClientSize.Width, ClientSize.Height, RenderScaling,
-            TitleBar.CaptionInsets.Left, TitleBar.CaptionInsets.Right, ExtendClientAreaToDecorationsHint,
-            WindowDecorations.ToString(), WindowState.ToString(), WindowMenuVisible, count, measured, failure,
-            renderingEnabled, transparency, apertureWidth, apertureHeight);
+            TitleBar.CaptionInsets.Left, TitleBar.CaptionInsets.Right, IsExtendedIntoWindowDecorations,
+            WindowDecorations.ToString(), WindowState.ToString(), WindowMenuVisible, count, captionButtons, buttonsInsideInset, hasWindowClip);
     }
 
     /// <inheritdoc />
