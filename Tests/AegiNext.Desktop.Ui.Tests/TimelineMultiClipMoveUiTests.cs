@@ -43,6 +43,7 @@ public sealed class TimelineMultiClipMoveUiTests
         var destination = origin + new Vector(timeline.PixelsPerSecond, 90);
 
         context.Window.MouseDown(origin, MouseButton.Left);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         Assert.True(timeline.HasActiveDrag);
         Assert.Equal(first.Id, context.Session.SelectedLayerId);
         Assert.Equal(2, context.ViewModel.Timeline.SelectedLayerIds.Count);
@@ -88,6 +89,7 @@ public sealed class TimelineMultiClipMoveUiTests
         var origin = WindowPoint(context, timeline, originals[first.Id].Center);
         var destination = origin + new Vector(2 * timeline.PixelsPerSecond, 0);
         context.Window.MouseDown(origin, MouseButton.Left);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         context.Window.MouseMove(destination);
         Flush(context.Window);
 
@@ -126,6 +128,7 @@ public sealed class TimelineMultiClipMoveUiTests
         var origin = WindowPoint(context, timeline, timeline.GetClipRectangle(second.Id)!.Value.Center);
         var destination = origin - new Vector(5 * timeline.PixelsPerSecond, 0);
         context.Window.MouseDown(origin, MouseButton.Left);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         context.Window.MouseMove(destination);
         context.Window.MouseUp(destination, MouseButton.Left);
         Flush(context.Window);
@@ -156,6 +159,7 @@ public sealed class TimelineMultiClipMoveUiTests
         var origin = WindowPoint(context, timeline, timeline.GetClipRectangle(first.Id)!.Value.Center);
         var destination = origin + new Vector(timeline.PixelsPerSecond, 0);
         context.Window.MouseDown(origin, MouseButton.Left);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         context.Window.MouseMove(destination);
         Flush(context.Window);
 
@@ -184,6 +188,7 @@ public sealed class TimelineMultiClipMoveUiTests
         var timeline = Prepare(context);
         var origin = WindowPoint(context, timeline, timeline.GetClipRectangle(first.Id)!.Value.Center);
         context.Window.MouseDown(origin, MouseButton.Left);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         context.Window.MouseMove(origin + new Vector(2 * timeline.PixelsPerSecond, 0));
         Assert.Same(document, context.Session.DocumentSnapshot);
         var destination = origin + new Vector(4 * timeline.PixelsPerSecond, 0);
@@ -214,6 +219,7 @@ public sealed class TimelineMultiClipMoveUiTests
         var origin = WindowPoint(context, timeline, timeline.GetClipRectangle(first.Id)!.Value.Center);
         var destination = origin + new Vector(timeline.PixelsPerSecond, 0);
         context.Window.MouseDown(origin, MouseButton.Left);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
         context.Window.MouseMove(destination);
         if (escape)
         {

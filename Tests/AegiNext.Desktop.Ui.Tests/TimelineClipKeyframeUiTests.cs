@@ -196,6 +196,7 @@ public sealed class TimelineClipKeyframeUiTests
             var clip = timeline.GetClipRectangle(layer.Id)!.Value.Center;
             Assert.Same(timeline, window.InputHitTest(clip));
             window.MouseDown(clip, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(clip + new Vector(60, 0));
             window.MouseUp(clip + new Vector(60, 0), MouseButton.Left);
             using var movedFrame = window.CaptureRenderedFrame();

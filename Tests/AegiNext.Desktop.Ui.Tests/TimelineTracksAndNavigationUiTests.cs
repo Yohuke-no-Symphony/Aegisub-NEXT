@@ -201,6 +201,7 @@ public sealed class TimelineTracksAndNavigationUiTests
     private static void Drag(Window window, Point start, Point end)
     {
         window.MouseDown(start, MouseButton.Left);
+        Thread.Sleep(200);
         window.MouseMove(end);
         window.MouseUp(end, MouseButton.Left);
     }

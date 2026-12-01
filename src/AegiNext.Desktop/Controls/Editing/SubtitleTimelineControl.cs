@@ -1,9 +1,12 @@
+using System.Diagnostics;
 using System.Globalization;
 using AegiNext.Koumori;
 using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Reactive;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
@@ -23,6 +26,7 @@ namespace AegiNext.Desktop.Controls;
 /// <summary>语谱图上的字幕区间及效果关键帧，拖动只在完成时提交编辑。</summary>
 public sealed partial class SubtitleTimelineControl : Control, IDisposable
 {
+    private static readonly TimeSpan clipMoveDelay = TimeSpan.FromMilliseconds(150);
     private static readonly Cursor resizeCursor = new(StandardCursorType.SizeWestEast);
     private static readonly Geometry clipMaskBadgeIcon = Geometry.Parse(MaterialIconDataProvider.GetData(WorkbenchIcon.ResolveKind("Mask")));
     private ProjectDocument document = new();
@@ -54,6 +58,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     private bool deferAutoSeek;
     private ProjectLayer? rollPartner;
     private bool clickPending;
+    private bool consumeTrimAlt;
+    private IDisposable? trimAltKeyDownSubscription;
+    private IDisposable? trimAltKeyUpSubscription;
+    private long? clipMovePressedAt;
     private AnimationValue originalAnimationValue;
     private TimelineComponentMask dragComponents;
     private IReadOnlyList<TimelineKeyframeMarker> markers = [];
@@ -589,6 +597,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
                 }
 
                 BeginTimingDrag(clip.Id, clip.Start, clip.End, mode, point.X, stretching);
+                ObserveTrimAlt(e.KeyModifiers);
                 rollPartner = FindRollPartner(clip, mode);
                 if (rollPartner is not null)
                 {
@@ -677,6 +686,16 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
         clipPastePointer = point;
+        ObserveTrimAlt(e.KeyModifiers);
+        if (clipMovePressedAt is { } pressedAt)
+        {
+            if (Stopwatch.GetElapsedTime(pressedAt) < clipMoveDelay)
+            {
+                e.Handled = true;
+                return;
+            }
+            clipMovePressedAt = null;
+        }
         var seconds = (point.X - dragPointer) / PixelsPerSecond;
         var delta = IsStepEnabled && (e.KeyModifiers & KeyModifiers.Alt) == 0
             ? new MediaTime((long)Math.Round(seconds * 1000000), 1000000)
@@ -837,6 +856,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        ResetTrimAlt();
         clipPasteDisposed = true;
         DisposeTrackSolo();
         DisposeTrackReorder();
@@ -869,6 +889,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        ResetTrimAlt();
         viewportCacheTimer.Stop();
         clipPastePointer = null;
         Localization.LanguageChanged -= OnLanguageChanged;
@@ -888,6 +909,55 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         InvalidateVisual();
     }
 
+    private bool CanBypassTrimStep => IsStepEnabled &&
+        dragMode is TimelineDragMode.TRIM_START or TimelineDragMode.TRIM_END;
+
+    private void ObserveTrimAlt(KeyModifiers modifiers)
+    {
+        if (CanBypassTrimStep)
+        {
+            consumeTrimAlt |= (modifiers & KeyModifiers.Alt) != 0;
+            trimAltKeyDownSubscription ??= KeyDownEvent.Raised.Subscribe(
+                new AnonymousObserver<(object Sender, RoutedEventArgs Args)>(OnTrimAltInput));
+            trimAltKeyUpSubscription ??= KeyUpEvent.Raised.Subscribe(
+                new AnonymousObserver<(object Sender, RoutedEventArgs Args)>(OnTrimAltInput));
+        }
+    }
+
+    private void OnTrimAltInput((object Sender, RoutedEventArgs Args) input)
+    {
+        if (input.Args is not KeyEventArgs { Key: Key.LeftAlt or Key.RightAlt } key ||
+            key.Source is not Visual source ||
+            !ReferenceEquals(TopLevel.GetTopLevel(source), TopLevel.GetTopLevel(this)))
+        {
+            return;
+        }
+
+        if (key.RoutedEvent == KeyDownEvent && (CanBypassTrimStep || consumeTrimAlt))
+        {
+            consumeTrimAlt = true;
+            key.Handled = true;
+        }
+        else if (key.RoutedEvent == KeyUpEvent && consumeTrimAlt)
+        {
+            consumeTrimAlt = false;
+            key.Handled = true;
+            if (!CanBypassTrimStep)
+            {
+                ResetTrimAlt();
+            }
+        }
+    }
+
+    private void ResetTrimAlt()
+    {
+        consumeTrimAlt = false;
+        trimAltKeyDownSubscription?.Dispose();
+        trimAltKeyDownSubscription = null;
+        trimAltKeyUpSubscription?.Dispose();
+        trimAltKeyUpSubscription = null;
+    }
+
     internal void BeginTimingDrag(SubtitleLine cue, TimelineDragMode mode, double pointer, bool stretch)
     {
         BeginTimingDrag(cue.Id, cue.Start, cue.End, mode, pointer, stretch);
@@ -897,6 +967,8 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         CancelDrag();
         dragMode = mode;
+        clipMovePressedAt = mode == TimelineDragMode.MOVE ? Stopwatch.GetTimestamp() : null;
+        ObserveTrimAlt(KeyModifiers.None);
         timingDragDocument = document;
         dragId = id;
         dragPointer = pointer;
@@ -939,9 +1011,14 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         var wasDragging = HasActiveDrag;
         clickPending = false;
+        clipMovePressedAt = null;
         rollPartner = null;
         snapTarget = null;
         dragMode = TimelineDragMode.NONE;
+        if (!consumeTrimAlt)
+        {
+            ResetTrimAlt();
+        }
         dragEffectClipId = null;
         timingDragDocument = null;
         ClearTrackReorder();

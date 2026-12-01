@@ -266,6 +266,7 @@ public sealed class TimelineExpandedClipsUiTests
             var origin = timeline.GetClipRectangle(layer.Id)!.Value.Center;
             var modifier = bypass ? RawInputModifiers.Alt : RawInputModifiers.None;
             window.MouseDown(origin, MouseButton.Left, modifier);
+            Thread.Sleep(200);
             window.MouseMove(origin + new Vector(103.3, 0), modifier);
             window.MouseUp(origin + new Vector(103.3, 0), MouseButton.Left, modifier);
             Assert.NotNull(moved);

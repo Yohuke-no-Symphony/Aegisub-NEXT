@@ -194,6 +194,10 @@ public sealed class TimelineClipAppearanceUiTests
             var origin = trim ? new Point(rectangle.Right - 1, rectangle.Center.Y) : rectangle.Center;
             var destination = origin + new Vector(timeline.PixelsPerSecond / 2, 0);
             scene.Window.MouseDown(origin, MouseButton.Left);
+            if (!trim)
+            {
+                Thread.Sleep(200);
+            }
             scene.Window.MouseMove(destination);
             Assert.True(timeline.HasActiveDrag);
             var preview = timeline.GetClipRectangle(scene.Selected.Id)!.Value;

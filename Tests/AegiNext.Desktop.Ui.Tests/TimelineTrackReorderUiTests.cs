@@ -310,6 +310,7 @@ public sealed class TimelineTrackReorderUiTests
             var targetY = timeline.GetTrackHeaderRectangle(target.Id)!.Value.Bottom - 14;
             var rejected = new Point(origin.X, targetY);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(rejected);
             Assert.Same(original, editor.Snapshot);
             window.MouseUp(rejected, MouseButton.Left);
@@ -319,6 +320,7 @@ public sealed class TimelineTrackReorderUiTests
             origin = timeline.GetClipRectangle(shape.Id)!.Value.Center;
             var destination = new Point(origin.X + 3 * timeline.PixelsPerSecond, targetY);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Same(original, editor.Snapshot);
             var animation = new TimelineEffectClipId(shape.Id, new(AnimationProperty.OPACITY));

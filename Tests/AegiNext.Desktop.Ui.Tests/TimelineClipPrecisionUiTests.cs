@@ -59,6 +59,10 @@ public sealed class TimelineClipPrecisionUiTests
             var destination = origin + new Vector(direction * 2, 0);
             window.MouseDown(origin, MouseButton.Left);
             Assert.True(timeline.HasActiveDrag);
+            if (mode == "move")
+            {
+                Thread.Sleep(200);
+            }
             window.MouseMove(destination);
             Assert.Same(source, editor.Snapshot);
             Assert.False(editor.CanUndo);

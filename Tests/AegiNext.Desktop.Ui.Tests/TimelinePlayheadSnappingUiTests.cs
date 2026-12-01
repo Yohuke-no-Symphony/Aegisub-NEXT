@@ -41,6 +41,7 @@ public sealed class TimelinePlayheadSnappingUiTests
             var origin = Origin(timeline.GetClipRectangle(layer.Id)!.Value, mode);
             var destination = origin + new Vector(24, 0);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Equal(playhead, timeline.SnapTarget);
             window.MouseUp(destination, MouseButton.Left);
@@ -87,6 +88,7 @@ public sealed class TimelinePlayheadSnappingUiTests
             var destination = origin + new Vector(24, 0);
             var modifiers = bypass == "alt" ? RawInputModifiers.Alt : RawInputModifiers.None;
             window.MouseDown(origin, MouseButton.Left, modifiers);
+            Thread.Sleep(200);
             window.MouseMove(destination, modifiers);
             Assert.Null(timeline.SnapTarget);
             window.MouseUp(destination, MouseButton.Left, modifiers);
@@ -126,6 +128,7 @@ public sealed class TimelinePlayheadSnappingUiTests
             var origin = Origin(timeline.GetClipRectangle(layer.Id)!.Value, mode);
             var destination = origin + new Vector(24, 0);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Equal(firstPlayhead, timeline.SnapTarget);
             timeline.Position = currentPlayhead;
@@ -176,6 +179,7 @@ public sealed class TimelinePlayheadSnappingUiTests
             var origin = Origin(timeline.GetClipRectangle(layer.Id)!.Value, rightEdge ? "end" : "moveEnd");
             var destination = origin + new Vector(24, 0);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Equal(expected, timeline.SnapTarget);
             window.MouseUp(destination, MouseButton.Left);
@@ -238,6 +242,7 @@ public sealed class TimelinePlayheadSnappingUiTests
             };
             var destination = origin + new Vector(deltaPixels, 0);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Same(source, editor.Snapshot);
             Assert.False(editor.CanUndo);

@@ -93,6 +93,7 @@ public sealed class SubtitleColorTagRenderingUiTests
             var tagged = FillPixel(original, rectangle);
             var destination = rectangle.Center + new Vector(timeline.PixelsPerSecond * 2, 0);
             window.MouseDown(rectangle.Center, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.True(timeline.HasActiveDrag);
             var moved = timeline.GetClipRectangle(layers[0].Id)!.Value;

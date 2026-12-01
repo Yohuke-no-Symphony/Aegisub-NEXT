@@ -17,6 +17,56 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class TimelineBatchGestureBoundaryUiTests
 {
     [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void MovementReleasedBeforeTheHoldDelayIsOnlyAClick(bool batch, bool crossTrack)
+    {
+        var first = Shape(new(1), new(2));
+        var second = Shape(new(4), new(5));
+        var target = new ProjectTrack { Name = "Target" };
+        var document = new ProjectDocument { Tracks = [ProjectTrack.Default, target], Layers = [first, second] };
+        var editor = new ProjectEditor(document);
+        using var timeline = new SubtitleTimelineControl { IsSnapEnabled = false };
+        var selection = batch ? new[] { first.Id, second.Id } : new[] { first.Id };
+        Connect(timeline, editor, first, selection);
+        var clicks = 0;
+        timeline.ClipClicked += (_, _) => clicks++;
+        var window = new Window { Width = 900, Height = 300, Content = timeline };
+        window.Show();
+        try
+        {
+            Prepare(window, timeline);
+            var firstRectangle = timeline.GetClipRectangle(first.Id)!.Value;
+            var secondRectangle = timeline.GetClipRectangle(second.Id)!.Value;
+            var origin = firstRectangle.Center;
+            var destination = new Point(origin.X + 100,
+                crossTrack ? timeline.GetTrackHeaderRectangle(target.Id)!.Value.Center.Y : origin.Y);
+            window.MouseDown(origin, MouseButton.Left);
+            window.MouseMove(destination);
+            Assert.True(timeline.HasActiveDrag);
+            Assert.Equal(firstRectangle, timeline.GetClipRectangle(first.Id));
+            Assert.Equal(secondRectangle, timeline.GetClipRectangle(second.Id));
+            Assert.Null(timeline.SnapTarget);
+            window.MouseUp(destination, MouseButton.Left);
+
+            Assert.Equal(1, clicks);
+            Assert.False(timeline.HasActiveDrag);
+            Thread.Sleep(200);
+            window.MouseMove(destination + new Vector(10, 0));
+            Assert.Equal(firstRectangle, timeline.GetClipRectangle(first.Id));
+            Assert.Equal(secondRectangle, timeline.GetClipRectangle(second.Id));
+            Assert.Same(document, editor.Snapshot);
+            Assert.False(editor.CanUndo);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, false, 277)]
     [InlineData(false, true, 233)]
     [InlineData(true, false, 247)]
@@ -40,6 +90,7 @@ public sealed class TimelineBatchGestureBoundaryUiTests
             var destination = origin + new Vector(23.3, 0);
             var modifiers = alt ? RawInputModifiers.Alt : RawInputModifiers.None;
             window.MouseDown(origin, MouseButton.Left, modifiers);
+            Thread.Sleep(200);
             Assert.True(timeline.HasActiveDrag);
             window.MouseMove(destination, modifiers);
             Assert.Same(document, editor.Snapshot);
@@ -80,7 +131,12 @@ public sealed class TimelineBatchGestureBoundaryUiTests
             Prepare(window, timeline);
             var origin = timeline.GetClipRectangle(first.Id)!.Value.Center;
             var destination = origin + new Vector(100, 0);
+            var original = timeline.GetClipRectangle(first.Id);
             window.MouseDown(origin, MouseButton.Left);
+            window.MouseMove(destination);
+            Assert.Equal(original, timeline.GetClipRectangle(first.Id));
+            Assert.Null(timeline.SnapTarget);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Equal(boundary.Start, timeline.SnapTarget);
             Assert.Same(document, editor.Snapshot);
@@ -118,6 +174,7 @@ public sealed class TimelineBatchGestureBoundaryUiTests
             var origin = timeline.GetClipRectangle(first.Id)!.Value.Center;
             var destination = origin + new Vector(100, 0);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Null(timeline.SnapTarget);
             window.MouseUp(destination, MouseButton.Left);
@@ -151,6 +208,7 @@ public sealed class TimelineBatchGestureBoundaryUiTests
             var origin = timeline.GetClipRectangle(first.Id)!.Value.Center;
             var destination = origin + new Vector(103.3, 0);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Null(timeline.SnapTarget);
             window.MouseUp(destination, MouseButton.Left);
@@ -169,10 +227,13 @@ public sealed class TimelineBatchGestureBoundaryUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData("capture")]
-    [InlineData("selection")]
-    [InlineData("detach")]
-    public void LifecycleCancellationClearsEveryPreviewAndReleaseCannotCreateAnUndo(string cancellation)
+    [InlineData("capture", false)]
+    [InlineData("capture", true)]
+    [InlineData("selection", false)]
+    [InlineData("selection", true)]
+    [InlineData("detach", false)]
+    [InlineData("detach", true)]
+    public void LifecycleCancellationClearsEveryPreviewAndReleaseCannotCreateAnUndo(string cancellation, bool held)
     {
         var first = Shape(new(1), new(2));
         var second = Shape(new(4), new(5));
@@ -193,10 +254,14 @@ public sealed class TimelineBatchGestureBoundaryUiTests
             var origin = firstRectangle.Center;
             var destination = origin + new Vector(100, 0);
             window.MouseDown(origin, MouseButton.Left);
+            if (held)
+            {
+                Thread.Sleep(200);
+            }
             window.MouseMove(destination);
             Assert.True(timeline.HasActiveDrag);
-            Assert.NotEqual(firstRectangle, timeline.GetClipRectangle(first.Id));
-            Assert.NotEqual(secondRectangle, timeline.GetClipRectangle(second.Id));
+            Assert.Equal(held, firstRectangle != timeline.GetClipRectangle(first.Id));
+            Assert.Equal(held, secondRectangle != timeline.GetClipRectangle(second.Id));
             Assert.Same(document, editor.Snapshot);
             if (cancellation == "capture")
             {
@@ -252,6 +317,7 @@ public sealed class TimelineBatchGestureBoundaryUiTests
             var secondRectangle = timeline.GetClipRectangle(second.Id)!.Value;
             var origin = firstRectangle.Center;
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             if (returnToOrigin)
             {
                 window.MouseMove(origin + new Vector(30, 0));
@@ -308,6 +374,7 @@ public sealed class TimelineBatchGestureBoundaryUiTests
             var origin = firstRectangle.Center;
             var destination = origin + new Vector(200, 0);
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(destination);
             Assert.Equal(firstRectangle.Left + 200, timeline.GetClipRectangle(first.Id)!.Value.Left, 6);
             Assert.Equal(shapeRectangle.Left + 200, timeline.GetClipRectangle(shape.Id)!.Value.Left, 6);

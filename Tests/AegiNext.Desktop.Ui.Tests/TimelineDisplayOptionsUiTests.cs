@@ -127,6 +127,7 @@ public sealed class TimelineDisplayOptionsUiTests
             window.UpdateLayout();
             var origin = timeline.GetClipRectangle(layer.Id)!.Value.Center;
             window.MouseDown(origin, MouseButton.Left);
+            Thread.Sleep(200);
             window.MouseMove(origin + new Vector(103.3, 0));
             Assert.Equal(neighbor.Start, timeline.SnapTarget);
             var framePoint = new Point(timeline.HeaderWidth + 3.01 * 100 - 2, 180);
