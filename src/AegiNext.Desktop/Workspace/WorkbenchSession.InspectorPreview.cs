@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Collections.Immutable;
 using AegiNext.Core.Projects;
+using AegiNext.Desktop.Editing;
 using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Workspace;
@@ -13,6 +14,7 @@ internal sealed partial class WorkbenchSession
     private ImmutableArray<Guid> inspectorPreviewLayerIds = [];
     private bool inspectorPreviewQueued;
     private int inspectorPreviewRevision;
+    private (ProjectDocument Source, ProjectDocument Result)? subtitleTextPreview;
 
     internal ProjectDocument PreviewDocument
     {
@@ -23,8 +25,37 @@ internal sealed partial class WorkbenchSession
                 inspectorPreviewLayerId == SelectedLayerId && inspectorPreviewLayerIds.SequenceEqual(TimelineClipIds())
                     ? preview : Details?.OverlayPreview(source) ?? source;
             document = MaskEditing?.Overlay(document) ?? document;
-            return OverlayTimingPreview(PropertyEditing.Overlay(ViewModel.Effects.OverlayOperationDraft(document)));
+            document = PropertyEditing.Overlay(ViewModel.Effects.OverlayOperationDraft(document));
+            return OverlayTimingPreview(OverlaySubtitleTextPreview(document));
         }
+    }
+
+    private ProjectDocument OverlaySubtitleTextPreview(ProjectDocument source)
+    {
+        if (subtitleTextPreview is { } cached && ReferenceEquals(cached.Source, source))
+        {
+            return cached.Result;
+        }
+
+        var document = source;
+        foreach (var row in ViewModel.Subtitles.Rows)
+        {
+            if (row.Text == row.Original.Text || document.Subtitles.FirstOrDefault(line => line.Id == row.Id) is not { } subtitle)
+            {
+                continue;
+            }
+
+            try
+            {
+                document = SubtitleTextDifference.Apply(document, subtitle, row.Text);
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidDataException)
+            {
+                // Invalid text remains in the input for the normal draft validation.
+            }
+        }
+        subtitleTextPreview = (source, document);
+        return document;
     }
 
     private void QueueInspectorPreview(bool supersedePending = false)

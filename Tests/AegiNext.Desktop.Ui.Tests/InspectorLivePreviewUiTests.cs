@@ -5,6 +5,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Shortcuts;
+using AegiNext.Media.Playback;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -181,6 +182,55 @@ public sealed class InspectorLivePreviewUiTests
         Assert.Same(before, context.Session.DocumentSnapshot);
         context.ViewModel.Export.QualityText = "20";
         Assert.True(context.Session.TryCommitDrafts(false));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubtitleListTextPresentsInsideTheClipBeforeFocusLeaves(bool playing)
+    {
+        await using var context = new MainWindowTestContext();
+        await PrepareAsync(context);
+        await context.Session.SeekFromUserAsync(new MediaTime(1));
+        context.Window.Layouts.Activate(WorkbenchPanelIds.SUBTITLES);
+        var list = UiTestActions.Find<ListBox>(context.Window, "SubtitleList");
+        var row = Assert.Single(context.ViewModel.Subtitles.Rows);
+        list.ScrollIntoView(row);
+        context.Window.UpdateLayout();
+        var box = list.GetVisualDescendants().OfType<TextBox>().Single(input =>
+            ReferenceEquals(input.DataContext, row) && Grid.GetColumn(input) == 4);
+        Assert.True(box.Focus());
+        if (playing)
+        {
+            await context.Controller.PlayAsync();
+        }
+        Assert.Equal(playing ? VideoPlaybackState.PLAYING : VideoPlaybackState.PAUSED, context.Controller.Snapshot.State);
+        await PresentAsync(context);
+        var canvas = UiTestActions.Find<EffectCanvasControl>(context.Window, "EffectCanvas");
+        var before = context.Session.DocumentSnapshot;
+
+        foreach (var text in new[] { "正在编辑", "正在编辑 · 日本語 👋" })
+        {
+            var previousSequence = canvas.PresentedPreviewSequence;
+            Enter(context, box, text);
+
+            Assert.True(box.IsFocused);
+            Assert.Equal(text, row.Text);
+            Assert.Same(before, context.Session.DocumentSnapshot);
+            Assert.False(context.Session.Editor.CanUndo);
+            var scene = context.ViewModel.Preview.Scene;
+            Assert.Same(scene.Document, context.Session.PreviewDocument);
+            Assert.Same(scene.Document, context.Session.GetPreviewState().Document);
+            Assert.Equal(text, Assert.Single(SceneEvaluator.Evaluate(scene.Document, scene.Position)).Subtitle?.Text);
+            Assert.Empty(SceneEvaluator.Evaluate(scene.Document, before.Subtitles[0].End));
+            await PresentAsync(context);
+            Assert.True(canvas.PresentedPreviewSequence > previousSequence);
+        }
+
+        Enter(context, box, before.Subtitles[0].Text);
+        Assert.Same(before, context.ViewModel.Preview.Scene.Document);
+        Assert.Same(before, context.Session.DocumentSnapshot);
+        Assert.False(context.Session.Editor.CanUndo);
     }
 
     [AvaloniaTheory]

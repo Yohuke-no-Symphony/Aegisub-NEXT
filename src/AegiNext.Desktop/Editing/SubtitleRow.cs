@@ -120,16 +120,17 @@ internal sealed class SubtitleRow : INotifyPropertyChanged
             throw new InvalidDataException("结束时间必须晚于开始时间。");
         }
 
-        if (start == original.Start && end == original.End && Text == original.Text)
+        if (Text == original.Text)
         {
-            return original;
+            return start == original.Start && end == original.End ? original : original with { Start = start, End = end };
         }
+
         var source = document ?? new ProjectDocument
         {
             Subtitles = [original], Layers = [new() { Kind = LayerKind.SUBTITLE, SubtitleId = original.Id,
                 Start = original.Start, End = original.End }]
         };
-        var edited = SubtitleTextDifference.Apply(source, original, Text);
+        var edited = SubtitleTextDifference.Apply(source, original, Text).Subtitles.Single(line => line.Id == original.Id);
         return edited with { Start = start, End = end };
     }
 

@@ -6,11 +6,11 @@ namespace AegiNext.Desktop.Editing;
 
 internal static class SubtitleTextDifference
 {
-    internal static SubtitleLine Apply(ProjectDocument document, SubtitleLine original, string text)
+    internal static ProjectDocument Apply(ProjectDocument document, SubtitleLine original, string text)
     {
         if (text == original.Text)
         {
-            return original;
+            return document;
         }
         var oldText = original.Text;
         var start = 0;
@@ -36,7 +36,6 @@ internal static class SubtitleTextDifference
             oldEnd++;
             newEnd++;
         }
-        return ProjectEditingOperations.ReplaceSubtitleTextRange(document, original.Id, start, oldEnd - start,
-            text[start..newEnd]).Subtitles.Single(line => line.Id == original.Id);
+        return ProjectEditingOperations.ReplaceSubtitleTextRange(document, original.Id, start, oldEnd - start, text[start..newEnd]);
     }
 }

@@ -1,9 +1,12 @@
+using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Mcp.Protocol;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
@@ -33,6 +36,11 @@ public sealed class McpSupportSettingsUiTests
             await model.RefreshCommand.ExecuteAsync(null);
 
             var toggle = UiTestActions.Find<ToggleSwitch>(window, "McpSupportSwitch");
+            var port = UiTestActions.Find<NumericDraftInput>(window, "McpPortInput");
+            var track = toggle.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Name == "SwitchAreaGrid");
+            var trackRight = track.TranslatePoint(new(track.Bounds.Width, 0), window)!.Value.X;
+            var portRight = port.TranslatePoint(new(port.Bounds.Width, 0), window)!.Value.X;
+            Assert.Equal(portRight, trackRight, precision: 1);
             Assert.True(toggle.IsChecked);
             Assert.True(toggle.IsEffectivelyEnabled);
             foreach (var language in new[] { "en-US", "ja-JP", "zh-CN" })

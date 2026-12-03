@@ -64,6 +64,7 @@ internal sealed partial class WorkbenchSession
     {
         if (e.PropertyName == nameof(ViewModel.Subtitles.Rows))
         {
+            subtitleTextPreview = null;
             ObserveTaskRows();
         }
     }
@@ -88,6 +89,14 @@ internal sealed partial class WorkbenchSession
         if (e.PropertyName is nameof(SubtitleRow.Text) or nameof(SubtitleRow.StartText) or nameof(SubtitleRow.EndText))
         {
             NotifyTaskInputChanged();
+        }
+        if (e.PropertyName == nameof(SubtitleRow.Text))
+        {
+            subtitleTextPreview = null;
+            if (!IsUpdating && !closing)
+            {
+                RefreshEditingPreview();
+            }
         }
     }
 }
