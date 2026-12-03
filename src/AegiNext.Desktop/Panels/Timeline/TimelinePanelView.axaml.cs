@@ -24,6 +24,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
 {
     private readonly WorkbenchSession session;
     private readonly TimelinePanelViewModel viewModel;
+    private readonly Action<Window, Guid>? focusSubtitleInput;
     private readonly SubtitleTimelineControl timeline;
     private readonly TimelineOverviewControl overview;
     private readonly MenuItem collapseTrackItem;
@@ -46,10 +47,12 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     private bool disposed;
     private bool applying;
     private bool releasingTransportSeek;
-    internal TimelinePanelView(TimelinePanelViewModel viewModel, WorkbenchSession session)
+    internal TimelinePanelView(TimelinePanelViewModel viewModel, WorkbenchSession session,
+        Action<Window, Guid>? focusSubtitleInput = null)
     {
         this.session = session;
         this.viewModel = viewModel;
+        this.focusSubtitleInput = focusSubtitleInput;
         AvaloniaXamlLoader.Load(this);
         DataContext = viewModel;
         timeline = this.FindControl<SubtitleTimelineControl>("Timeline")!;
@@ -199,6 +202,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             WorkbenchCommand.AUDITION_BEFORE_SUBTITLE or WorkbenchCommand.AUDITION_AFTER_SUBTITLE or
                 WorkbenchCommand.AUDITION_SUBTITLE_BEGIN or WorkbenchCommand.AUDITION_SUBTITLE_END or
                 WorkbenchCommand.AUDITION_SUBTITLE => session.CanAuditionSubtitle && !timeline.HasActiveDrag,
+            WorkbenchCommand.ADVANCE_SUBTITLE_ROW => !timeline.HasActiveDrag && viewModel.SelectedEffectClipId is null &&
+                session.SelectedKeyTime is null && session.CanAdvanceSelectedSubtitleRow,
             WorkbenchCommand.END_TEXT_INPUT => timeline.HasActiveDrag,
             WorkbenchCommand.COPY_CLIPS => viewModel.CanCopyClips,
             WorkbenchCommand.DELETE_SUBTITLE => viewModel.CanDeleteTimelineSelection,
@@ -222,6 +227,9 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             case WorkbenchCommand.AUDITION_SUBTITLE_END:
             case WorkbenchCommand.AUDITION_SUBTITLE:
                 _ = session.ExecuteCommandAsync(command);
+                break;
+            case WorkbenchCommand.ADVANCE_SUBTITLE_ROW:
+                _ = AdvanceSubtitleRowAsync();
                 break;
             case WorkbenchCommand.END_TEXT_INPUT:
                 CancelGestures();
@@ -249,6 +257,27 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         }
         return true;
     }
+
+    private async Task AdvanceSubtitleRowAsync()
+    {
+        if (session.SelectedCueId is not { } sourceId || TopLevel.GetTopLevel(timeline) is not Window sourceWindow ||
+            await session.AdvanceSubtitleRowAsync(sourceId) is not { } targetId || targetId == sourceId ||
+            focusSubtitleInput is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!disposed && !session.IsClosing && sourceWindow.IsActive && session.SelectedCueId == targetId &&
+                ReferenceEquals(TopLevel.GetTopLevel(timeline), sourceWindow) &&
+                ReferenceEquals(sourceWindow.FocusManager.GetFocusedElement(), timeline))
+            {
+                focusSubtitleInput(sourceWindow, targetId);
+            }
+        }, DispatcherPriority.Input);
+    }
+
     public void CancelGestures()
     {
         session.CancelInteractiveSeeking();

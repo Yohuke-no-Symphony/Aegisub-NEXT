@@ -5,16 +5,34 @@ namespace AegiNext.Desktop.Workspace;
 
 internal sealed partial class WorkbenchSession
 {
+    private bool advancingSubtitleRow;
+
+    private bool CanAdvanceSubtitleRow => !IsUpdating && !IsProjectBusy && !closing && !advancingSubtitleRow;
+
+    internal bool CanAdvanceSelectedSubtitleRow => CanAdvanceSubtitleRow &&
+        SelectedLayer is { SubtitleId: { } id } layer && layer.TrackId == CurrentTrackId && id == SelectedCueId;
+
     internal async Task<Guid?> AdvanceSubtitleRowAsync(Guid sourceId)
     {
-        if (IsUpdating || IsProjectBusy || closing)
+        if (!CanAdvanceSubtitleRow)
         {
             return null;
         }
 
         var position = ProjectPosition;
         Guid? targetId = null;
-        await RunCommandAsync(async () =>
+        advancingSubtitleRow = true;
+        try
+        {
+            await RunCommandAsync(AdvanceAsync);
+            return targetId;
+        }
+        finally
+        {
+            advancingSubtitleRow = false;
+        }
+
+        async Task AdvanceAsync()
         {
             if (!TryCommitDrafts())
             {
@@ -64,7 +82,6 @@ internal sealed partial class WorkbenchSession
             {
                 targetId = cue.Id;
             }
-        });
-        return targetId;
+        }
     }
 }

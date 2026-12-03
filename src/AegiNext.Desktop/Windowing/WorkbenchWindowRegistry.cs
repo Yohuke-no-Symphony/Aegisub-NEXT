@@ -292,12 +292,25 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
 
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
-        if (sender is Window window && windows.TryGetValue(window, out var entry))
+        if (sender is Window window && windows.ContainsKey(window))
         {
-            if (entry.PressedKeys.Remove(e.Key))
+            foreach (var entry in windows.Values)
             {
-                e.Handled = true;
+                if (entry.PressedKeys.Remove(e.Key))
+                {
+                    e.Handled = true;
+                }
             }
+        }
+    }
+
+    internal void TransferKeyboardFocus(Window source, Func<Window?> moveFocus)
+    {
+        var pressedKeys = windows.TryGetValue(source, out var entry) ? entry.PressedKeys.ToArray() : [];
+        if (moveFocus() is { } destination && !ReferenceEquals(source, destination) &&
+            windows.TryGetValue(destination, out var target))
+        {
+            target.PressedKeys.UnionWith(pressedKeys);
         }
     }
 

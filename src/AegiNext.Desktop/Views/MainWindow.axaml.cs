@@ -93,7 +93,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         panels = new(StringComparer.Ordinal)
         {
             ["preview"] = new PreviewPanelView(ViewModel.Preview, Session),
-            ["timeline"] = new TimelinePanelView(ViewModel.Timeline, Session),
+            ["timeline"] = new TimelinePanelView(ViewModel.Timeline, Session, FocusContinuedSubtitleInput),
             ["subtitles"] = new SubtitlesPanelView(ViewModel.Subtitles, Session),
             [WorkbenchPanelIds.ASSETS] = new AssetsPanelView(ViewModel.Assets, Session),
             [WorkbenchPanelIds.DRAWING_TOOLS] = new DrawingToolsPanelView(ViewModel.DrawingTools),
@@ -527,6 +527,27 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
     }
     private void OnPanelActivationRequested(string panelId) => layouts.Activate(panelId);
+
+    private void FocusContinuedSubtitleInput(Window sourceWindow, Guid subtitleId)
+    {
+        var subtitles = (SubtitlesPanelView)panels[WorkbenchPanelIds.SUBTITLES];
+        windowRegistry.TransferKeyboardFocus(sourceWindow, () =>
+        {
+            layouts.Activate(WorkbenchPanelIds.SUBTITLES);
+            UpdateLayout();
+            if (TopLevel.GetTopLevel(subtitles) is not Window targetWindow)
+            {
+                return null;
+            }
+
+            if (ReferenceEquals(targetWindow, this) && !IsActive)
+            {
+                Activate();
+            }
+
+            return subtitles.FocusContentInput(subtitleId) ? targetWindow : null;
+        });
+    }
 
     private void OnDraftErrorFocusRequested(object? sender, EventArgs e)
     {

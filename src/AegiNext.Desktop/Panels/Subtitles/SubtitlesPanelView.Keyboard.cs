@@ -41,7 +41,7 @@ internal sealed partial class SubtitlesPanelView
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>在字幕列表焦点执行试听，在字幕内容输入执行换行和下一行命令，保留文本与输入法输入。</summary>
+    /// <summary>在字幕列表执行试听和续接，在字幕内容输入中支持换行与续接。</summary>
     public bool OwnsFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
         return command == WorkbenchCommand.MERGE_SUBTITLE && !disposed && focusedElement is Visual visual &&
@@ -75,13 +75,18 @@ internal sealed partial class SubtitlesPanelView
                    viewModel.VisibleRows.Any(value => value.Id == selected.Id);
         }
 
+        if (command == WorkbenchCommand.ADVANCE_SUBTITLE_ROW && IsListSelectionFocused(focusedElement))
+        {
+            return session.CanAdvanceSelectedSubtitleRow && viewModel.SelectedRow is not null;
+        }
+
         return (command is WorkbenchCommand.ADVANCE_SUBTITLE_ROW or WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK) &&
                focusedElement is TextBox { AcceptsReturn: true, IsReadOnly: false, DataContext: SubtitleRow row } box &&
                box.GetVisualAncestors().Contains(list) && viewModel.VisibleRows.Any(value => value.Id == row.Id) &&
                !box.GetVisualDescendants().OfType<TextPresenter>().Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText));
     }
 
-    /// <summary>试听主选字幕，或在当前内容输入插入换行、提交并跳转后续内容输入。</summary>
+    /// <summary>试听主选字幕、提交并转到下一条字幕，或在当前内容输入插入换行。</summary>
     public bool TryExecuteFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
         if (command == WorkbenchCommand.MERGE_SUBTITLE && OwnsFocusCommand(command, focusedElement))
@@ -104,6 +109,12 @@ internal sealed partial class SubtitlesPanelView
             return true;
         }
 
+        if (IsListSelectionFocused(focusedElement) && viewModel.SelectedRow is { } selected)
+        {
+            _ = AdvanceRowAndFocusAsync(selected, focusedElement);
+            return true;
+        }
+
         var box = (TextBox)focusedElement;
         if (command == WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK)
         {
@@ -111,10 +122,13 @@ internal sealed partial class SubtitlesPanelView
         }
         else
         {
-            _ = AdvanceRowAndFocusAsync((SubtitleRow)box.DataContext!);
+            _ = AdvanceRowAndFocusAsync((SubtitleRow)box.DataContext!, box);
         }
         return true;
     }
+
+    private bool IsListSelectionFocused(IInputElement focusedElement) => ReferenceEquals(focusedElement, list) ||
+        focusedElement is ListBoxItem item && item.GetVisualAncestors().Contains(list);
 
     private static bool IsSubtitleAuditionCommand(WorkbenchCommand command) =>
         command is WorkbenchCommand.AUDITION_BEFORE_SUBTITLE or WorkbenchCommand.AUDITION_AFTER_SUBTITLE or
@@ -131,7 +145,7 @@ internal sealed partial class SubtitlesPanelView
         }
     }
 
-    private async Task AdvanceRowAndFocusAsync(SubtitleRow row)
+    private async Task AdvanceRowAndFocusAsync(SubtitleRow row, IInputElement source)
     {
         if (advancingRow || keyboardRoot is not { } root)
         {
@@ -148,7 +162,7 @@ internal sealed partial class SubtitlesPanelView
         try
         {
             var targetId = await viewModel.AdvanceRowAsync(sourceId);
-            if (targetId is not { } id || disposed || !this.IsAttachedToVisualTree() ||
+            if (targetId is not { } id || id == sourceId && source is not TextBox || disposed || !this.IsAttachedToVisualTree() ||
                 session.CurrentTrackId != trackId || RestoreRowNavigationFocus(id))
             {
                 return;
@@ -161,20 +175,14 @@ internal sealed partial class SubtitlesPanelView
             }
 
             var focused = root.FocusManager?.GetFocusedElement();
-            if (focused is not null && (focused is not TextBox { AcceptsReturn: true, DataContext: SubtitleRow focusedRow } ||
-                focusedRow.Id != sourceId && focusedRow.Id != id))
+            if (focused is not null && !ReferenceEquals(focused, source) &&
+                (focused is not TextBox { AcceptsReturn: true, DataContext: SubtitleRow focusedRow } ||
+                 focusedRow.Id != sourceId && focusedRow.Id != id))
             {
                 return;
             }
 
-            var target = viewModel.VisibleRows.FirstOrDefault(value => value.Id == id);
-            if (target is not null)
-            {
-                list.ScrollIntoView(target);
-                root.UpdateLayout();
-                list.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(input =>
-                    input.DataContext is SubtitleRow value && value.Id == id && input.AcceptsReturn)?.Focus();
-            }
+            FocusContentInput(id);
         }
         finally
         {
@@ -183,6 +191,20 @@ internal sealed partial class SubtitlesPanelView
             rowNavigationFocusChanged = false;
             advancingRow = false;
         }
+    }
+
+    internal bool FocusContentInput(Guid id)
+    {
+        if (disposed || keyboardRoot is not { } root || viewModel.SelectedRow?.Id != id ||
+            viewModel.VisibleRows.FirstOrDefault(row => row.Id == id) is not { } target)
+        {
+            return false;
+        }
+
+        list.ScrollIntoView(target);
+        root.UpdateLayout();
+        return list.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(input =>
+            ReferenceEquals(input.DataContext, target) && input.AcceptsReturn)?.Focus() == true;
     }
 
     private void OnRowNavigationFocusChanged(object? sender, FocusChangedEventArgs e)

@@ -6,6 +6,7 @@ using AegiNext.Core.Fonts;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
@@ -24,6 +25,124 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class SubtitleListKeyboardUiTests
 {
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task AdvanceCommitsAndFocusesTheNextContentInputFromTheTimeline(bool timelineFloating, bool subtitlesFloating)
+    {
+        await using var context = new MainWindowTestContext();
+        var document = CreateDocument(3);
+        var subtitlesWindow = Prepare(context, document, subtitlesFloating);
+        if (!subtitlesFloating && !timelineFloating)
+        {
+            context.Window.Layouts.Hide(WorkbenchPanelIds.SUBTITLES);
+        }
+        Window window = context.Window;
+        if (timelineFloating)
+        {
+            context.Window.Layouts.Float(WorkbenchPanelIds.TIMELINE);
+            Flush(context.Window);
+            window = Assert.Single(context.Window.Layouts.FloatingWindows);
+            window.Width = 1100;
+            window.Height = 420;
+            Flush(window);
+        }
+        var key = timelineFloating ? Key.A : Key.Enter;
+        if (timelineFloating)
+        {
+            SetListBinding(context, WorkbenchCommand.ADVANCE_SUBTITLE_ROW, "A");
+        }
+        var timeline = ClickFirstTimelineClip(context, window, document);
+        Assert.Equal(document.Subtitles[0].Id, context.Session.SelectedCueId);
+        Assert.Same(timeline, window.FocusManager.GetFocusedElement());
+        context.ViewModel.Subtitles.Rows[0].Text = "提交后继续";
+
+        window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+        Flush(window);
+        Flush(subtitlesWindow);
+        Assert.Equal("提交后继续", context.Session.DocumentSnapshot.Subtitles[0].Text);
+        Assert.Equal(document.Layers[1].Id, context.Session.SelectedLayerId);
+        AssertFocused(subtitlesWindow, document.Subtitles[1].Id);
+        var input = (TextBox)subtitlesWindow.FocusManager.GetFocusedElement()!;
+
+        subtitlesWindow.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
+        Flush(subtitlesWindow);
+        Assert.Equal(document.Layers[1].Id, context.Session.SelectedLayerId);
+        subtitlesWindow.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
+        input.SelectAll();
+        subtitlesWindow.KeyTextInput("直接输入下一条");
+        UiTestActions.Press(subtitlesWindow, key);
+        Flush(subtitlesWindow);
+        Assert.Equal("直接输入下一条", context.Session.DocumentSnapshot.Subtitles[1].Text);
+        Assert.Equal(document.Layers[2].Id, context.Session.SelectedLayerId);
+        AssertFocused(subtitlesWindow, document.Subtitles[2].Id);
+        Assert.Equal(3, context.Session.DocumentSnapshot.Subtitles.Length);
+    }
+
+    [AvaloniaFact]
+    public async Task EnterCreatesANewClipFromTheLastSelectedTimelineSubtitle()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        var document = CreateDocument(1, context);
+        var window = Prepare(context, document);
+        var timeline = ClickFirstTimelineClip(context, window, document);
+        await context.Controller.SeekAsync(new(7));
+        Assert.Same(timeline, window.FocusManager.GetFocusedElement());
+
+        UiTestActions.Press(window, Key.Enter);
+        await context.Session.WaitForProjectIdleAsync();
+        Flush(window);
+
+        var created = Assert.Single(context.Session.DocumentSnapshot.Subtitles, row => row.Id != document.Subtitles[0].Id);
+        Assert.Equal(document.Subtitles[0].End, created.Start);
+        Assert.Equal(new MediaTime(7), created.End);
+        Assert.Equal(string.Empty, created.Text);
+        Assert.Equal(created.Id, context.Session.SelectedCueId);
+        AssertFocused(window, created.Id);
+    }
+
+    [AvaloniaFact]
+    public async Task AdvanceAtTheEndOfAFilteredTrackKeepsTimelineFocus()
+    {
+        await using var context = new MainWindowTestContext();
+        var document = CreateDocument(1);
+        var window = Prepare(context, document);
+        Assert.True(context.Session.TrySelectSubtitleColorTagFilter(SubtitleColorTagFilter.Untagged));
+        var timeline = ClickFirstTimelineClip(context, window, document);
+
+        UiTestActions.Press(window, Key.Enter);
+        Flush(window);
+
+        Assert.Equal(document.Subtitles[0].Id, context.Session.SelectedCueId);
+        Assert.Same(document, context.Session.DocumentSnapshot);
+        Assert.Same(timeline, window.FocusManager.GetFocusedElement());
+    }
+
+    [AvaloniaFact]
+    public async Task EnterAdvancesASelectedListRowWhileFocusIsOutsideTextInput()
+    {
+        await using var context = new MainWindowTestContext();
+        var document = CreateDocument(2);
+        var window = Prepare(context, document);
+        var list = UiTestActions.Find<ListBox>(window, "SubtitleList");
+        var rowNumber = list.GetVisualDescendants().OfType<TextBlock>().Single(control =>
+            control.Name == "SubtitleRowNumber" && control.DataContext is SubtitleRow row && row.Id == document.Subtitles[0].Id);
+        var point = rowNumber.TranslatePoint(new Point(rowNumber.Bounds.Width / 2, rowNumber.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Assert.Equal(document.Subtitles[0].Id, context.Session.SelectedCueId);
+        Assert.IsType<ListBoxItem>(window.FocusManager.GetFocusedElement());
+
+        UiTestActions.Press(window, Key.Enter);
+        Flush(window);
+
+        Assert.Equal(document.Subtitles[1].Id, context.Session.SelectedCueId);
+        AssertFocused(window, document.Subtitles[1].Id);
+        Assert.Same(document, context.Session.DocumentSnapshot);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -596,6 +715,31 @@ public sealed class SubtitleListKeyboardUiTests
                 End = line.End
             }).ToImmutableArray()
         };
+    }
+
+    private static SubtitleTimelineControl ClickFirstTimelineClip(MainWindowTestContext context, Window window, ProjectDocument document)
+    {
+        var timeline = UiTestActions.Find<SubtitleTimelineControl>(window, "Timeline");
+        context.ViewModel.Timeline.Viewport = context.ViewModel.Timeline.Viewport with
+        {
+            StartSeconds = 0,
+            PixelsPerSecond = 60,
+            VerticalOffset = 0
+        };
+        Flush(window);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        var clip = timeline.GetClipRectangle(document.Layers[0].Id)!.Value;
+        var point = timeline.TranslatePoint(clip.Center, window)!.Value;
+        var hit = window.InputHitTest(point);
+        Assert.True(ReferenceEquals(timeline, hit),
+            $"Timeline clip {clip} at {point} in {window.Bounds} hit {hit}. " +
+            $"Timeline visible={timeline.IsEffectivelyVisible}, enabled={timeline.IsEffectivelyEnabled}, " +
+            $"window visible={window.IsVisible}, client size={window.ClientSize}.");
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Flush(window);
+        return timeline;
     }
 
     private static void SetListBinding(MainWindowTestContext context, WorkbenchCommand command, string gesture)
