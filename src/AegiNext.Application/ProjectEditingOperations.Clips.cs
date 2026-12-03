@@ -7,6 +7,30 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
+    /// <summary>沿播放头裁剪出两段完整字幕；时间不在片段内部时返回原工程。</summary>
+    public static ProjectDocument SplitSubtitleClip(ProjectDocument document, Guid subtitleId, MediaTime playhead)
+    {
+        ProjectValidator.Validate(document);
+        var subtitleIndex = SubtitleIndex(document, subtitleId);
+        var subtitle = document.Subtitles[subtitleIndex];
+        if (playhead <= subtitle.Start || playhead >= subtitle.End)
+        {
+            return document;
+        }
+
+        var layer = SubtitleLayer(document.Layers, subtitleId);
+        var layerIndex = document.Layers.IndexOf(layer);
+        var rangeIds = subtitle.AnimationRanges.ToDictionary(range => range.Id, _ => Guid.NewGuid());
+        var right = CloneSubtitleClipContent(subtitle, Guid.NewGuid(), rangeIds) with { Start = playhead };
+        var rightLayer = CloneClipLayer(layer, right.Id, right.Id, rangeIds, MediaTime.Zero);
+        return Verified(document with
+        {
+            Subtitles = document.Subtitles.SetItem(subtitleIndex, subtitle with { End = playhead }).Insert(subtitleIndex + 1, right),
+            Layers = document.Layers.SetItem(layerIndex, LayerAnimationTiming.Retime(layer, layer.Start, playhead, TimelineEditMode.CROP))
+                .Insert(layerIndex + 1, LayerAnimationTiming.Retime(rightLayer, playhead, layer.End, TimelineEditMode.CROP))
+        });
+    }
+
     /// <summary>平移选中字幕、形状和图片的绝对时间；全部成员准备后一次校验，保留相对内容时钟。</summary>
     public static ProjectDocument ShiftClips(ProjectDocument document, IReadOnlyCollection<Guid> layerIds, MediaTime offset)
     {
@@ -80,15 +104,14 @@ public static partial class ProjectEditingOperations
             line => line.AnimationRanges.ToDictionary(range => range.Id, _ => Guid.NewGuid()));
         var layerIds = content.Layers.ToDictionary(layer => layer.Id,
             layer => layer.SubtitleId is { } subtitleId && layer.Id == subtitleId ? subtitleIds[subtitleId] : Guid.NewGuid());
-        var subtitles = content.Subtitles.Select(line => line with
+        var subtitles = content.Subtitles.Select(line => CloneSubtitleClipContent(line, subtitleIds[line.Id], rangeIds[line.Id]) with
         {
-            Id = subtitleIds[line.Id], Start = line.Start + offset, End = line.End + offset,
-            ColorTagId = line.ColorTagId is { } tagId ? colorTagIds[tagId] : null,
-            AnimationRanges = SubtitleAnimationRangeEditing.Clone(line.AnimationRanges, rangeIds[line.Id]),
-            Karaoke = line.Karaoke.Select(clip => clip with { Id = Guid.NewGuid() }).ToImmutableArray(),
-            InactiveKaraoke = line.InactiveKaraoke.Select(clip => clip with { Id = Guid.NewGuid() }).ToImmutableArray()
+            Start = line.Start + offset, End = line.End + offset,
+            ColorTagId = line.ColorTagId is { } tagId ? colorTagIds[tagId] : null
         }).ToImmutableArray();
-        var layers = mappedLayers.Select(layer => CloneClipboardLayer(layer, layerIds[layer.Id], subtitleIds, rangeIds, offset)).ToImmutableArray();
+        var layers = mappedLayers.Select(layer => layer.SubtitleId is { } subtitleId
+            ? CloneClipLayer(layer, layerIds[layer.Id], subtitleIds[subtitleId], rangeIds[subtitleId], offset)
+            : CloneClipLayer(layer, layerIds[layer.Id], null, null, offset)).ToImmutableArray();
         var result = Verified(document with
         {
             Subtitles = document.Subtitles.AddRange(subtitles),
@@ -206,8 +229,19 @@ public static partial class ProjectEditingOperations
         }).ToImmutableArray();
     }
 
-    private static ProjectLayer CloneClipboardLayer(ProjectLayer layer, Guid id, Dictionary<Guid, Guid> subtitleIds,
-        Dictionary<Guid, Dictionary<Guid, Guid>> rangeIds, MediaTime offset)
+    private static SubtitleLine CloneSubtitleClipContent(SubtitleLine line, Guid id, Dictionary<Guid, Guid> rangeIds)
+    {
+        return line with
+        {
+            Id = id,
+            AnimationRanges = SubtitleAnimationRangeEditing.Clone(line.AnimationRanges, rangeIds),
+            Karaoke = line.Karaoke.Select(clip => clip with { Id = Guid.NewGuid() }).ToImmutableArray(),
+            InactiveKaraoke = line.InactiveKaraoke.Select(clip => clip with { Id = Guid.NewGuid() }).ToImmutableArray()
+        };
+    }
+
+    private static ProjectLayer CloneClipLayer(ProjectLayer layer, Guid id, Guid? subtitleId,
+        Dictionary<Guid, Guid>? rangeIds, MediaTime offset)
     {
         var maskIds = layer.Mask is VectorClipMask vector
             ? vector.Contours.SelectMany(contour => contour.Nodes.Select(node => node.Id).Prepend(contour.Id))
@@ -223,20 +257,19 @@ public static partial class ProjectEditingOperations
         } : layer.Mask;
 
         var instanceIds = new Dictionary<Guid, Guid>();
-        var targetRangeIds = layer.SubtitleId is { } effectSubtitleId ? rangeIds[effectSubtitleId] : null;
-        var effects = CloneEffectInstances(layer.Effects, targetRangeIds, instanceIds);
+        var effects = CloneEffectInstances(layer.Effects, rangeIds, instanceIds);
         return layer with
         {
-            Id = id, SubtitleId = layer.SubtitleId is { } subtitleId ? subtitleIds[subtitleId] : null,
+            Id = id, SubtitleId = subtitleId,
             Start = layer.Start + offset, End = layer.End + offset, Mask = mask,
             Effects = effects,
-            EffectRowOrder = RemapEffectRowOrder(layer.EffectRowOrder, targetRangeIds, maskIds, instanceIds),
+            EffectRowOrder = RemapEffectRowOrder(layer.EffectRowOrder, rangeIds, maskIds, instanceIds),
             Tracks = layer.Tracks.Select(track => track with
             {
                 Target = track.Target with
                 {
                     NodeId = track.Target.NodeId is { } nodeId ? maskIds[nodeId] : null,
-                    TextRangeId = track.Target.TextRangeId is { } rangeId ? rangeIds[layer.SubtitleId!.Value][rangeId] : null
+                    TextRangeId = track.Target.TextRangeId is { } rangeId ? rangeIds![rangeId] : null
                 },
                 Transforms = track.Transforms.Select(operation => operation with { Id = Guid.NewGuid() }).ToImmutableArray()
             }).ToImmutableArray()

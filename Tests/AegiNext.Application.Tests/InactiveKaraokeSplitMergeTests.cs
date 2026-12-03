@@ -47,6 +47,32 @@ public sealed class InactiveKaraokeSplitMergeTests
     }
 
     [Fact]
+    public void TimeSplitKeepsActiveAndInactiveKaraokeIntactInBothClips()
+    {
+        var active = Clip(0, 1, new(1), new(3));
+        var inactive = Clip(1, 1, new(3), new(4));
+        var line = WithStyles(new SubtitleLine
+        {
+            Text = "ab", Start = new(5), End = new(9), KaraokeStyle = Highlight(),
+            Karaoke = [active], InactiveKaraoke = [inactive]
+        });
+        var original = Document(line, new(1, 3));
+        var split = ProjectEditingOperations.SplitSubtitleClip(original, line.Id, new(7));
+
+        Assert.Equal(line with { End = new(7) }, split.Subtitles[0]);
+        var right = split.Subtitles[1];
+        var rightActive = Assert.Single(right.Karaoke);
+        var rightInactive = Assert.Single(right.InactiveKaraoke);
+        Assert.NotEqual(active.Id, rightActive.Id);
+        Assert.NotEqual(inactive.Id, rightInactive.Id);
+        Assert.Equal(active with { Id = rightActive.Id }, rightActive);
+        Assert.Equal(inactive with { Id = rightInactive.Id }, rightInactive);
+        Assert.Equal(line.KaraokeStyle, right.KaraokeStyle);
+        Assert.Equal(line.KaraokeStyleSpans, right.KaraokeStyleSpans);
+        Assert.Equal(new MediaTime(7, 3), split.Layers[1].AnimationOffset);
+    }
+
+    [Fact]
     public void SplitRetainsTheHighlightSnapshotOnlyOnThePieceWithSavedSegments()
     {
         var line = WithStyles(new SubtitleLine

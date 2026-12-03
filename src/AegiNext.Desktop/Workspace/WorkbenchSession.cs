@@ -37,7 +37,6 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
     private readonly EffectScriptPresetLibrary effectScriptLibrary;
     private readonly EffectScriptLibraryCoordinator effectScripts;
     private readonly string scratchDirectory;
-    private readonly Dictionary<Guid, int> textCarets = [];
     private readonly ProjectWorkflowCoordinator workflow;
     private readonly AnalysisCoordinator analysis;
     private readonly ExportCoordinator export;

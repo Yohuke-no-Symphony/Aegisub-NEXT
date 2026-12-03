@@ -315,8 +315,6 @@ internal sealed partial class WorkbenchSession
         }
     }
 
-    internal void SetTextCaret(Guid id, int caret) => textCarets[id] = caret;
-
     private void OnStylePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)

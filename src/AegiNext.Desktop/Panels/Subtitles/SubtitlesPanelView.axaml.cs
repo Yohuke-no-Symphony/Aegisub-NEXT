@@ -18,7 +18,6 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
     private readonly WorkbenchSession session;
     private readonly ListBox list;
     private readonly SubtitlesPanelViewModel viewModel;
-    private readonly HashSet<TextBox> caretInputs = [];
     private readonly Avalonia.Data.BindingExpressionBase detailMenuBinding;
     private readonly Avalonia.Data.BindingExpressionBase moveMenuBinding;
     private readonly ContextMenu contextMenu;
@@ -70,28 +69,15 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
         AddHandler(KeyDownEvent, (_, _) => suppressFocusCommit = false, RoutingStrategies.Tunnel);
         list.AddHandler(GotFocusEvent, (_, e) =>
         {
-            if (e.Source is TextBox { DataContext: SubtitleRow row } box)
+            if (e.Source is TextBox { DataContext: SubtitleRow row })
             {
                 viewModel.FocusRow(row.Id);
-                if (box.AcceptsReturn)
-                {
-                    viewModel.SetCaret(row.Id, box.CaretIndex);
-                    if (caretInputs.Add(box))
-                    {
-                        box.PropertyChanged += OnTextBoxPropertyChanged;
-                        box.DetachedFromVisualTree += OnCaretInputDetached;
-                    }
-                }
             }
         }, RoutingStrategies.Bubble);
         list.AddHandler(LostFocusEvent, (_, e) =>
         {
-            if (e.Source is TextBox { DataContext: SubtitleRow row } box)
+            if (e.Source is TextBox { DataContext: SubtitleRow row })
             {
-                if (box.AcceptsReturn)
-                {
-                    viewModel.SetCaret(row.Id, box.CaretIndex);
-                }
                 var root = TopLevel.GetTopLevel(this);
                 var suppressed = suppressFocusCommit;
                 var revision = focusCommitRevision;
@@ -236,22 +222,6 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
                 Grid.GetColumn(box) == column)?.Focus();
         }, DispatcherPriority.Background);
     }
-    private void OnTextBoxPropertyChanged(object? sender, Avalonia.AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == TextBox.CaretIndexProperty && sender is TextBox { DataContext: SubtitleRow row } box)
-        {
-            viewModel.SetCaret(row.Id, box.CaretIndex);
-        }
-    }
-    private void OnCaretInputDetached(object? sender, Avalonia.VisualTreeAttachmentEventArgs e)
-    {
-        if (sender is TextBox box)
-        {
-            box.PropertyChanged -= OnTextBoxPropertyChanged;
-            box.DetachedFromVisualTree -= OnCaretInputDetached;
-            caretInputs.Remove(box);
-        }
-    }
     private void OnScrollRequested(object? sender, EventArgs e)
     {
         if (list.SelectedItem is { } selected)
@@ -274,11 +244,5 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
         session.SubtitleScrollRequested -= OnScrollRequested;
         session.SelectionChanged -= OnSessionSelectionChanged;
         session.ViewModel.GesturesCancelled -= OnGesturesCancelled;
-        foreach (var box in caretInputs)
-        {
-            box.PropertyChanged -= OnTextBoxPropertyChanged;
-            box.DetachedFromVisualTree -= OnCaretInputDetached;
-        }
-        caretInputs.Clear();
     }
 }

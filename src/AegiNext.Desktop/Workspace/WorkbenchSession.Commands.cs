@@ -209,8 +209,7 @@ internal sealed partial class WorkbenchSession
                 case WorkbenchCommand.SPLIT_SUBTITLE:
                     if (TryCommitDrafts())
                     {
-                        SplitCue();
-                        ResetTiming();
+                        await SplitCueAsync();
                     }
                     break;
                 case WorkbenchCommand.MERGE_SUBTITLE:

@@ -204,8 +204,6 @@ internal sealed class SubtitlesPanelViewModel : ObservableObject
     public bool SelectRows(Guid? primaryId, IEnumerable<Guid> ids) => session.SelectSubtitleRows(primaryId, ids);
     /// <summary>激活行内编辑目标，保留包含此行的多选集合。</summary>
     public void FocusRow(Guid id) => session.FocusSubtitleRow(id);
-    /// <summary>记录文本拆分的字素光标位置。</summary>
-    public void SetCaret(Guid id, int index) => session.SetTextCaret(id, index);
     /// <summary>焦点提交使用统一的原子草稿边界。</summary>
     public void CommitRow(SubtitleRow row) => session.CommitRow(row);
     /// <summary>提交草稿后激活下一行，或从当前行结尾到播放进度创建字幕。</summary>

@@ -1,4 +1,3 @@
-using System.Globalization;
 using AegiNext.Application;
 using AegiNext.Application.Tasks;
 using AegiNext.Core.Projects;
@@ -101,20 +100,29 @@ internal sealed partial class WorkbenchSession
     }
 
 
-    internal void SplitCue()
+    private async Task SplitCueAsync()
     {
-        var cue = SelectedCue ?? throw new InvalidOperationException(Localization.Get("Workbench.NoSelection"));
-        var boundaries = StringInfo.ParseCombiningCharacters(cue.Text).Append(cue.Text.Length).ToArray();
-        if (!textCarets.TryGetValue(cue.Id, out var caret))
+        if (SelectedCue is not { } cue)
         {
-            throw new InvalidOperationException(Localization.Get("Workbench.SplitCaret"));
+            return;
+        }
+        var playhead = ProjectPosition;
+        var split = false;
+        editor.Apply("Split subtitle", document =>
+        {
+            var result = ProjectEditingOperations.SplitSubtitleClip(document, cue.Id, playhead);
+            split = !ReferenceEquals(result, document);
+            return result;
+        });
+        if (split)
+        {
+            ResetTiming();
+            return;
         }
 
-        var offset = boundaries.MinBy(value => Math.Abs(value - caret));
-
-
-        editor.Apply("Split subtitle",
-            document => ProjectEditingOperations.SplitSubtitle(document, cue.Id, ProjectPosition, offset));
+        var message = Localization.Get("Workbench.SplitPlayhead");
+        LogWarning("Split subtitle", message);
+        await dialogs.ShowErrorAsync("Settings.SPLIT_SUBTITLE", message, ProjectOperationsToken);
     }
 
     internal void MergeCue()

@@ -202,6 +202,28 @@ public sealed class SubtitleAnimationRangeEditingTests
     }
 
     [Fact]
+    public void TimeSplitPreservesFullRangeAndContinuesTheRightContentClock()
+    {
+        var range = Range(1, 2) with { Rotation = 15 };
+        var original = Document("abcd", [range], [Track(range.Id)]);
+        var source = original.Subtitles[0];
+        var result = ProjectEditingOperations.SplitSubtitleClip(original, source.Id, new(2));
+
+        Assert.Equal(source with { End = new(2) }, result.Subtitles[0]);
+        var right = result.Subtitles[1];
+        Assert.Equal(source.Text, right.Text);
+        var rightRange = Assert.Single(right.AnimationRanges);
+        Assert.NotEqual(range.Id, rightRange.Id);
+        Assert.Equal(range with { Id = rightRange.Id }, rightRange);
+        var rightLayer = result.Layers[1];
+        var rightTrack = Assert.Single(rightLayer.Tracks);
+        Assert.Equal(rightRange.Id, rightTrack.Target.TextRangeId);
+        Assert.Equal(new MediaTime(2), rightLayer.AnimationOffset);
+        Assert.Equal(SceneEvaluator.EvaluateColorTrack(original.Layers[0].Tracks[0], new(3)),
+            SceneEvaluator.EvaluateColorTrack(rightTrack, new(3)));
+    }
+
+    [Fact]
     public void ClipboardCopiesGenerateIndependentRangeAndOperationIds()
     {
         var range = Range(0, 2);

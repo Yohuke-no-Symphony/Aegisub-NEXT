@@ -244,7 +244,7 @@
     "Workbench.Size": "サイズ",
     "Workbench.ImportFont": "フォントをインポート",
     "Workbench.Fonts": "フォントファイル",
-    "Workbench.SplitCaret": "先にテキストの分割位置にカーソルを置いてください。",
+    "Workbench.SplitPlayhead": "再生ヘッドを選択した字幕の開始時刻と終了時刻の間に移動してください。",
     "Workbench.SubtitleContinuationTimeRequired": "次の行を作成するには、再生ヘッドをこの字幕の終了時刻より後に移動してください。",
     "Workbench.EaseIn": "イーズイン",
     "Workbench.EaseOut": "イーズアウト",

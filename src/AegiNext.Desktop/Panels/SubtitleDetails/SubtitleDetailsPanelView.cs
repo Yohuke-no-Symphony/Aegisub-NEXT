@@ -640,7 +640,6 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         }
         selectionStart = start;
         selectionEnd = end;
-        session.SetTextCaret(coordinator.Line?.Id ?? Guid.Empty, end);
         Refresh();
     }
 

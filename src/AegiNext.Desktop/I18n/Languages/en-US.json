@@ -266,7 +266,7 @@
     "Workbench.GraphicSize": "Dimensions",
     "Workbench.ImportFont": "Import font",
     "Workbench.Fonts": "Font files",
-    "Workbench.SplitCaret": "Place the caret at the text split first.",
+    "Workbench.SplitPlayhead": "Move the playhead between the start and end of the selected subtitle.",
     "Workbench.SubtitleContinuationTimeRequired": "Move the playhead past this subtitle's end to create the next row.",
     "Workbench.EaseIn": "Ease in",
     "Workbench.EaseOut": "Ease out",
