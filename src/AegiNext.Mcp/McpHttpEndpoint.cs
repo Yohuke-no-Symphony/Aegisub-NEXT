@@ -82,6 +82,11 @@ internal static class McpHttpEndpoint
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                 return;
             }
+            if (!broker.IsHttpEnabled(port))
+            {
+                context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                return;
+            }
             context.User = new(new ClaimsIdentity(
                 [new Claim(ClaimTypes.Name, clientId), new Claim(ClaimTypes.NameIdentifier, clientId)], "AegiNextMcp"));
             await next(context).ConfigureAwait(false);

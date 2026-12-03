@@ -4,6 +4,7 @@
   "Strings": {
     "Settings.Koumori": "自动打轴",
     "Settings.Mcp": "MCP",
+    "Settings.McpEnableSupport": "启用 MCP 支持",
     "Settings.McpPort": "端口",
     "Settings.McpTimingRequirements": "打轴要求",
     "Settings.McpTimingResize": "调整打轴要求编辑器高度",
@@ -11,6 +12,7 @@
     "Settings.McpClients": "本机客户端",
     "Settings.McpDetect": "检测客户端",
     "Settings.McpListening": "正在监听",
+    "Settings.McpDisabled": "已关闭",
     "Settings.McpUnavailable": "服务未连接",
     "Settings.McpInstalled": "已安装",
     "Settings.McpNotInstalled": "未检测到",

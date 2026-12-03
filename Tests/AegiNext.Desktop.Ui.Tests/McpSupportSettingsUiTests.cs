@@ -1,0 +1,76 @@
+using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings;
+using AegiNext.Mcp.Protocol;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+
+namespace AegiNext.Desktop.Ui.Tests;
+
+public sealed class McpSupportSettingsUiTests
+{
+    [AvaloniaFact]
+    public async Task SwitchAppliesImmediatelyAndRestoresTheSavedStateIfEnablingFails()
+    {
+        using var environment = new UiTestEnvironment();
+        var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
+        var model = window.ViewModel.Mcp;
+        var preferences = new McpPreferences(17871, "Keep pauses.");
+        var firstSave = new TaskCompletionSource<McpServiceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondSave = new TaskCompletionSource<McpServiceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        List<McpPreferencesChange> changes = [];
+        try
+        {
+            model.ReadInstallations = () => [];
+            model.ReadStatusAsync = _ => Task.FromResult(new McpServiceStatus(preferences, preferences.Enabled, null, []));
+            model.SavePreferencesAsync = (change, token) =>
+            {
+                changes.Add(change);
+                return (changes.Count == 1 ? firstSave : secondSave).Task.WaitAsync(token);
+            };
+            window.SelectPage(SettingsPage.MCP);
+            window.Show();
+            await model.RefreshCommand.ExecuteAsync(null);
+
+            var toggle = UiTestActions.Find<ToggleSwitch>(window, "McpSupportSwitch");
+            Assert.True(toggle.IsChecked);
+            Assert.True(toggle.IsEffectivelyEnabled);
+            foreach (var language in new[] { "en-US", "ja-JP", "zh-CN" })
+            {
+                Localization.SetLanguage(language);
+                Assert.Equal(Localization.Get("Settings.McpEnableSupport"), AutomationProperties.GetName(toggle));
+            }
+            Assert.Empty(changes);
+
+            UiTestActions.Click(window, toggle);
+            var disabled = preferences with { Enabled = false };
+            Assert.Equal(new McpPreferencesChange(preferences, disabled), Assert.Single(changes));
+            Assert.False(toggle.IsEffectivelyEnabled);
+            preferences = disabled;
+            firstSave.SetResult(new(disabled, false, null, []));
+            await model.FlushPendingSettingsAsync();
+
+            Assert.False(toggle.IsChecked);
+            Assert.True(toggle.IsEffectivelyEnabled);
+            Assert.Equal(Localization.Get("Settings.McpDisabled"), model.ServiceState);
+
+            UiTestActions.Click(window, toggle);
+            Assert.Equal(2, changes.Count);
+            Assert.Equal(new McpPreferencesChange(disabled, disabled with { Enabled = true }), changes[1]);
+            secondSave.SetException(new McpOperationException("port_unavailable", "Test port is in use."));
+            await model.FlushPendingSettingsAsync();
+
+            Assert.False(toggle.IsChecked);
+            Assert.True(toggle.IsEffectivelyEnabled);
+            Assert.Equal(Localization.Get("Settings.McpDisabled"), model.ServiceState);
+            Assert.Equal(Localization.Format("Settings.McpFailed", "Test port is in use."), model.Error);
+        }
+        finally
+        {
+            firstSave.TrySetCanceled();
+            secondSave.TrySetCanceled();
+            await model.FlushPendingSettingsAsync();
+            window.Close();
+        }
+    }
+}

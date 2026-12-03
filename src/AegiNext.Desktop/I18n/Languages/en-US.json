@@ -4,6 +4,7 @@
   "Strings": {
     "Settings.Koumori": "Automatic timing",
     "Settings.Mcp": "MCP",
+    "Settings.McpEnableSupport": "Enable MCP support",
     "Settings.McpPort": "Port",
     "Settings.McpTimingRequirements": "Timing requirements",
     "Settings.McpTimingResize": "Resize the timing requirements editor",
@@ -11,6 +12,7 @@
     "Settings.McpClients": "Local clients",
     "Settings.McpDetect": "Detect clients",
     "Settings.McpListening": "Listening",
+    "Settings.McpDisabled": "Disabled",
     "Settings.McpUnavailable": "Service unavailable",
     "Settings.McpInstalled": "Installed",
     "Settings.McpNotInstalled": "Not detected",

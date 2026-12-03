@@ -71,13 +71,16 @@ internal sealed class McpBroker(McpProfile profile)
         {
             startupError = error.Message;
         }
-        try
+        if (preferences.Enabled)
         {
-            endpoint = await McpHttpEndpoint.StartAsync(this, clients, preferences.Port, cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException error)
-        {
-            listenerError = error.Message;
+            try
+            {
+                endpoint = await McpHttpEndpoint.StartAsync(this, clients, preferences.Port, cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException error)
+            {
+                listenerError = error.Message;
+            }
         }
     }
 
@@ -142,6 +145,8 @@ internal sealed class McpBroker(McpProfile profile)
         return McpBrokerTools.BUILT_INS.Select(definition => McpBrokerTools.ToTool(definition, builtIn: true))
             .Concat(available.Select(definition => McpBrokerTools.ToTool(definition, builtIn: false))).ToArray();
     }
+
+    internal bool IsHttpEnabled(int port) => Volatile.Read(ref preferences) is { Enabled: true } current && current.Port == port;
 
     internal async Task<McpToolResult> CallToolAsync(McpToolCall call, CancellationToken cancellationToken)
     {
@@ -246,16 +251,16 @@ internal sealed class McpBroker(McpProfile profile)
             case "activate_project":
                 return await ActivateProjectAsync(pipe, Read<McpActivation>(data), cancellationToken).ConfigureAwait(false);
             case "get_status":
-                return Status();
+                return await GetStatusAsync(cancellationToken).ConfigureAwait(false);
             case "save_settings":
                 var change = Read<McpPreferencesChange>(data);
                 return await SavePreferencesAsync(change, cancellationToken).ConfigureAwait(false);
             case "register_client":
                 await clients.RegisterAsync(Read<McpClientCredential>(data), cancellationToken).ConfigureAwait(false);
-                return Status();
+                return await GetStatusAsync(cancellationToken).ConfigureAwait(false);
             case "revoke_client":
                 await clients.RevokeAsync(Read<string>(data), cancellationToken).ConfigureAwait(false);
-                return Status();
+                return await GetStatusAsync(cancellationToken).ConfigureAwait(false);
             default:
                 throw new McpOperationException("unknown_method", "Unknown local MCP method.");
         }
@@ -299,7 +304,20 @@ internal sealed class McpBroker(McpProfile profile)
         return false;
     }
 
-    private McpServiceStatus Status() => new(Volatile.Read(ref preferences), endpoint is not null, listenerError ?? startupError, clients.GetClients());
+    private McpServiceStatus Status() => new(preferences, endpoint is not null, listenerError ?? startupError, clients.GetClients());
+
+    private async Task<McpServiceStatus> GetStatusAsync(CancellationToken cancellationToken)
+    {
+        await settingsGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return Status();
+        }
+        finally
+        {
+            settingsGate.Release();
+        }
+    }
 
     private async Task<McpServiceStatus> SavePreferencesAsync(McpPreferencesChange change, CancellationToken cancellationToken)
     {
@@ -349,7 +367,7 @@ internal sealed class McpBroker(McpProfile profile)
     {
         next.Validate();
         WebApplication? candidate = null;
-        if (next.Port != preferences.Port || endpoint is null)
+        if (next.Enabled && (next.Port != preferences.Port || endpoint is null))
         {
             try
             {
@@ -377,7 +395,7 @@ internal sealed class McpBroker(McpProfile profile)
             throw;
         }
         Volatile.Write(ref preferences, next);
-        if (candidate is not null)
+        if (candidate is not null || !next.Enabled)
         {
             var previous = endpoint;
             endpoint = candidate;
@@ -394,8 +412,17 @@ internal sealed class McpBroker(McpProfile profile)
     private static async Task CloseEndpointAsync(WebApplication application)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-        await application.StopAsync(timeout.Token).ConfigureAwait(false);
-        await application.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            await application.StopAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            await application.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     private static T Read<T>(JsonElement value) => value.Deserialize<T>(McpJson.Options)

@@ -9,6 +9,8 @@ public sealed record McpPreferences(int Port = McpPreferences.DEFAULT_PORT, stri
     public const int MAXIMUM_FILE_BYTES = 64 * 1024;
     public const int MAXIMUM_TIMING_REQUIREMENTS_BYTES = 8192;
 
+    public bool Enabled { get; init; } = true;
+
     [JsonIgnore]
     public string Endpoint => $"http://127.0.0.1:{Port}/mcp";
 

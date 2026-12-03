@@ -36,6 +36,12 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Loc Key=Settings.McpEnableSupport}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <ToggleSwitch Name="McpSupportSwitch" Grid.Column="1" IsChecked="{Binding SupportEnabled, Mode=TwoWay}"
+                          IsEnabled="{Binding CanChangeSupport}" OnContent="" OffContent="" VerticalAlignment="Center"
+                          AutomationProperties.Name="{Loc Key=Settings.McpEnableSupport}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <SelectableTextBlock Text="{Binding Endpoint}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="{Binding ServiceState}" Classes="field" VerticalAlignment="Center" />
           </Grid>

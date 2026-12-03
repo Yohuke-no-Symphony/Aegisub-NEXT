@@ -4,6 +4,7 @@
   "Strings": {
     "Settings.Koumori": "自動タイミング",
     "Settings.Mcp": "MCP",
+    "Settings.McpEnableSupport": "MCP サポートを有効にする",
     "Settings.McpPort": "ポート",
     "Settings.McpTimingRequirements": "タイミングの要件",
     "Settings.McpTimingResize": "打軸要件エディターの高さを調整",
@@ -11,6 +12,7 @@
     "Settings.McpClients": "ローカルクライアント",
     "Settings.McpDetect": "クライアントを検出",
     "Settings.McpListening": "待ち受け中",
+    "Settings.McpDisabled": "無効",
     "Settings.McpUnavailable": "サービスに未接続",
     "Settings.McpInstalled": "インストール済み",
     "Settings.McpNotInstalled": "未検出",

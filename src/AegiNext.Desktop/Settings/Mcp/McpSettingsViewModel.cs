@@ -27,6 +27,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     private int? pendingPort;
     private int operationRevision;
     private int harnessScanRevision;
+    private bool supportEnabled;
     private bool timingSavePending;
     private bool validatePort;
     private bool busy;
@@ -35,6 +36,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
 
     public McpSettingsViewModel()
     {
+        supportEnabled = savedPreferences.Enabled;
         RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
         RegisterCommand = new AsyncRelayCommand<McpHarnessRow>(RegisterAsync, row => !IsBusy && status?.Listening == true && row?.CanRegister == true);
         RevokeCommand = new AsyncRelayCommand<McpHarnessRow>(RevokeAsync, row => !IsBusy && status is not null && row?.CanRevoke == true);
@@ -54,7 +56,12 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand<McpHarnessRow> InstallSkillCommand { get; }
     public IReadOnlyList<McpHarnessRow> Clients { get; private set; } = [];
     public McpSpeechModelSettingsViewModel? SpeechModel { get; private set; }
-    public string ServiceState => Localization.Get(status?.Listening == true ? "Settings.McpListening" : "Settings.McpUnavailable");
+    public string ServiceState => Localization.Get(status switch
+    {
+        { Preferences.Enabled: false } => "Settings.McpDisabled",
+        { Listening: true } => "Settings.McpListening",
+        _ => "Settings.McpUnavailable"
+    });
     public string Endpoint => status?.Preferences.Endpoint ?? string.Empty;
     public string? ServiceError => status?.Error;
     public string? Error => operationError is { } error ? Localization.Format(error.Key, error.Detail) : (validatePort && !TryReadPort(out _)
@@ -68,7 +75,22 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref busy, value))
             {
+                OnPropertyChanged(nameof(CanChangeSupport));
                 RefreshCommands();
+            }
+        }
+    }
+
+    public bool CanChangeSupport => !IsBusy && status is not null && SavePreferencesAsync is not null;
+
+    public bool SupportEnabled
+    {
+        get => supportEnabled;
+        set
+        {
+            if (CanChangeSupport && SetProperty(ref supportEnabled, value))
+            {
+                _ = SavePendingSettingsAsync();
             }
         }
     }
@@ -102,7 +124,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool HasPendingSave => timingSavePending || pendingPort is not null;
+    private bool HasPendingSave => timingSavePending || pendingPort is not null || SupportEnabled != savedPreferences.Enabled;
     private bool TimingRequirementsTooLong => Encoding.UTF8.GetByteCount(TimingRequirements) > McpPreferences.MAXIMUM_TIMING_REQUIREMENTS_BYTES;
 
     internal void Attach(McpDesktopAutomation? service, string preferencesDirectory)
@@ -267,7 +289,12 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         var port = pendingPort;
         var submittedPort = port is null ? null : PortText;
         var timing = timingSavePending && !TimingRequirementsTooLong ? TimingRequirements : null;
-        var next = new McpPreferences(port ?? expected.Port, timing ?? expected.TimingRequirements);
+        var next = expected with
+        {
+            Port = port ?? expected.Port,
+            TimingRequirements = timing ?? expected.TimingRequirements,
+            Enabled = SupportEnabled
+        };
         pendingPort = null;
         timingSavePending = false;
         if (next == expected)
@@ -296,6 +323,13 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
                     AcceptStatus(null);
                 }
                 throw;
+            }
+            finally
+            {
+                if (!disposed)
+                {
+                    SetProperty(ref supportEnabled, savedPreferences.Enabled, nameof(SupportEnabled));
+                }
             }
         });
         return currentSave;
@@ -401,6 +435,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         if (next is not null)
         {
             savedPreferences = next.Preferences;
+            SetProperty(ref supportEnabled, savedPreferences.Enabled, nameof(SupportEnabled));
             if (synchronizeDrafts && pendingPort is null && portText == previous.Port.ToString(CultureInfo.InvariantCulture))
             {
                 SetProperty(ref portText, savedPreferences.Port.ToString(CultureInfo.InvariantCulture), nameof(PortText));
@@ -411,6 +446,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
             }
         }
         RefreshClientText();
+        OnPropertyChanged(nameof(CanChangeSupport));
         OnPropertyChanged(nameof(Endpoint));
         OnPropertyChanged(nameof(ServiceError));
         ScheduleSave();
