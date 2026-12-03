@@ -156,21 +156,8 @@ internal sealed partial class WorkbenchSession
                 return;
             }
 
-            var start = time < MediaTime.Zero ? MediaTime.Zero : time;
             InvalidateTimingSession();
-            var end = start + DefaultSubtitleDuration;
-            foreach (var clip in ClipIndex.GetTrackClips(trackId))
-            {
-                if (clip.Start <= start && start < clip.End)
-                {
-                    throw new InvalidOperationException(Localization.Get("Workbench.TimelineClipCollision"));
-                }
-                if (clip.Start > start && clip.Start < end)
-                {
-                    end = clip.Start;
-                }
-            }
-            await AddCueAsync(trackId, start, end);
+            await AddCueAsync(trackId, time);
         });
 
     internal void ClearTimelineClipboard() => timelineClipboard = null;

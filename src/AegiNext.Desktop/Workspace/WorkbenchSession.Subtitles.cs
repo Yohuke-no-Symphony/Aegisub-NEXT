@@ -19,12 +19,30 @@ internal sealed partial class WorkbenchSession
         {
             return;
         }
-        var start = ProjectPosition < MediaTime.Zero ? MediaTime.Zero : ProjectPosition;
-        await AddCueAsync(trackId, start, start + DefaultSubtitleDuration);
+        await AddCueAsync(trackId, ProjectPosition);
     }
 
-    private async Task AddCueAsync(Guid trackId, MediaTime start, MediaTime end)
+    private async Task AddCueAsync(Guid trackId, MediaTime time)
     {
+        var start = time < MediaTime.Zero ? MediaTime.Zero : time;
+        var end = start + DefaultSubtitleDuration;
+        foreach (var clip in ClipIndex.GetTrackClips(trackId))
+        {
+            if (clip.End <= start)
+            {
+                continue;
+            }
+            if (clip.Start <= start)
+            {
+                throw new InvalidOperationException(Localization.Get("Workbench.TimelineClipCollision"));
+            }
+            if (clip.Start < end)
+            {
+                end = clip.Start;
+            }
+            break;
+        }
+
         var presetId = ViewModel.Styles.Subtitle.SelectedPreset?.Id;
         var cue = new SubtitleLine { Start = start, End = end, Text = string.Empty };
         await CreateSubtitleClipsAsync([cue], trackId, presetId);

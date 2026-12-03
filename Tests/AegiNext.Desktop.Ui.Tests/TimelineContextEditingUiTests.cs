@@ -137,6 +137,37 @@ public sealed class TimelineContextEditingUiTests
         Assert.False(context.Session.Editor.CanUndo);
     }
 
+    [AvaloniaTheory]
+    [InlineData(4, 6)]
+    [InlineData(6, 7)]
+    public async Task AddSubtitleShortcutCreatesUpToTwoSecondsInTheAvailableGap(int start, int expectedEnd)
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        var previous = new SubtitleLine { Start = new(2), End = new(4), Text = "Previous" };
+        var following = new SubtitleLine { Start = new(7), End = new(9), Text = "Following" };
+        var original = context.Session.DocumentSnapshot with
+        {
+            Subtitles = [previous, following],
+            Layers = [Layer(previous), Layer(following)]
+        };
+        context.Session.Editor.Reset(original);
+        await context.Controller.SeekAsync(new(start));
+        Assert.True(Prepare(context).Focus());
+
+        var command = Assert.IsAssignableFrom<IAsyncRelayCommand>(context.Window.GetCommand(WorkbenchCommand.ADD_SUBTITLE));
+        UiTestActions.Press(context.Window, Key.Enter, CommandModifier());
+        await Assert.IsAssignableFrom<Task>(command.ExecutionTask);
+
+        Assert.Null(context.Session.LastError);
+        var created = Assert.Single(context.Session.DocumentSnapshot.Subtitles, cue => cue.Id != previous.Id && cue.Id != following.Id);
+        Assert.Equal(new MediaTime(start), created.Start);
+        Assert.Equal(new MediaTime(expectedEnd), created.End);
+        Assert.Equal(created.Id, context.Session.SelectedCueId);
+        Assert.True(context.Session.Editor.Undo());
+        Assert.Same(original, context.Session.DocumentSnapshot);
+    }
+
     [AvaloniaFact]
     public async Task ContextCopyFreezesTheContentAndContextPasteKeepsSpacingAtTheCapturedTime()
     {
