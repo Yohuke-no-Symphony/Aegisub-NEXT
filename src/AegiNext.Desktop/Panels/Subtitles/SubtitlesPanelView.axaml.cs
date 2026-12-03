@@ -20,6 +20,7 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
     private readonly SubtitlesPanelViewModel viewModel;
     private readonly Avalonia.Data.BindingExpressionBase detailMenuBinding;
     private readonly Avalonia.Data.BindingExpressionBase moveMenuBinding;
+    private readonly Avalonia.Data.BindingExpressionBase deleteMenuBinding;
     private readonly ContextMenu contextMenu;
     private bool suppressFocusCommit;
     private bool synchronizingSelection;
@@ -49,7 +50,15 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
         var moveItem = new MenuItem { Name = "MoveSubtitleRowsMenuItem", Command = viewModel.MoveCommand };
         moveMenuBinding = moveItem.Bind(MenuItem.HeaderProperty,
             AegiNext.Desktop.I18n.Localization.Observe("Workbench.Move").ToBinding());
-        contextMenu = new() { Items = { detailItem, moveItem } };
+        var deleteItem = new MenuItem
+        {
+            Name = "DeleteSubtitleRowsMenuItem",
+            Command = viewModel.DeleteCueCommand,
+            Icon = WorkbenchIcon.Create("Delete")
+        };
+        deleteMenuBinding = deleteItem.Bind(MenuItem.HeaderProperty,
+            AegiNext.Desktop.I18n.Localization.Observe("Workbench.Delete").ToBinding());
+        contextMenu = new() { Items = { detailItem, moveItem, deleteItem } };
         contextMenu.Opening += OnContextMenuOpening;
         list.ContextMenu = contextMenu;
         InitializeColorTags();
@@ -238,6 +247,7 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
         list.RemoveHandler(KeyDownEvent, OnSubtitleKeyDown);
         detailMenuBinding.Dispose();
         moveMenuBinding.Dispose();
+        deleteMenuBinding.Dispose();
         contextMenu.Opening -= OnContextMenuOpening;
         contextMenu.Close();
         list.SelectionChanged -= OnSelectionChanged;

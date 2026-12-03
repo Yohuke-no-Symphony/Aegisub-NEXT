@@ -174,6 +174,50 @@ public sealed class SubtitleSelectionAndMergeUiTests
         Assert.False(context.Session.Editor.CanUndo);
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteFromRowContextMenuRemovesTheRightClickSelectionInOneTransaction(bool rightClickSelectedRow)
+    {
+        await using var context = new MainWindowTestContext();
+        var original = Prepare(context);
+        var ids = original.Subtitles.Select(line => line.Id).ToArray();
+        var window = context.Window;
+        Click(window, RowHeader(window, ids[0]));
+        Click(window, RowHeader(window, ids[1]), RawInputModifiers.Shift);
+        AssertSelection(context, ids[..2]);
+
+        var clickedId = rightClickSelectedRow ? ids[0] : ids[2];
+        Click(window, RowHeader(window, clickedId), button: MouseButton.Right);
+        var menu = Assert.IsType<ContextMenu>(UiTestActions.Find<ListBox>(window, "SubtitleList").ContextMenu);
+        try
+        {
+            Assert.True(menu.IsOpen);
+            var selectedIds = rightClickSelectedRow ? ids[..2] : [clickedId];
+            AssertSelection(context, selectedIds);
+            var deleteItem = Assert.Single(menu.Items.OfType<MenuItem>(), item => item.Name == "DeleteSubtitleRowsMenuItem");
+            Assert.True(deleteItem.IsEffectivelyEnabled);
+            var root = Assert.IsAssignableFrom<TopLevel>(TopLevel.GetTopLevel(deleteItem));
+            var point = deleteItem.TranslatePoint(new(deleteItem.Bounds.Width / 2, deleteItem.Bounds.Height / 2), root)!.Value;
+            root.MouseMove(point);
+            root.MouseDown(point, MouseButton.Left);
+            root.MouseUp(point, MouseButton.Left);
+            Flush(window);
+
+            Assert.False(menu.IsOpen);
+            var deleted = context.Session.DocumentSnapshot;
+            Assert.Equal(original.Subtitles.Where(line => !selectedIds.Contains(line.Id)), deleted.Subtitles);
+            Assert.Equal(original.Layers.Where(layer => !selectedIds.Contains(layer.SubtitleId!.Value)), deleted.Layers);
+            Assert.True(context.Session.Editor.Undo());
+            Assert.Same(original, context.Session.DocumentSnapshot);
+            Assert.False(context.Session.Editor.CanUndo);
+        }
+        finally
+        {
+            menu.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task InvalidTimeDraftBlocksBatchDeletionWithoutPartialChanges()
     {
@@ -313,7 +357,8 @@ public sealed class SubtitleSelectionAndMergeUiTests
         return modifier.HasFlag(KeyModifiers.Meta) ? RawInputModifiers.Meta : RawInputModifiers.Control;
     }
 
-    private static void Click(MainWindow window, Control control, RawInputModifiers modifiers = RawInputModifiers.None)
+    private static void Click(MainWindow window, Control control, RawInputModifiers modifiers = RawInputModifiers.None,
+        MouseButton button = MouseButton.Left)
     {
         control.BringIntoView();
         Flush(window);
@@ -325,8 +370,8 @@ public sealed class SubtitleSelectionAndMergeUiTests
             ? control.GetVisualAncestors().OfType<ListBoxItem>().Single()
             : control;
         Assert.True(ReferenceEquals(hit, target) || hit.GetVisualAncestors().Contains(target));
-        window.MouseDown(point, MouseButton.Left, modifiers);
-        window.MouseUp(point, MouseButton.Left, modifiers);
+        window.MouseDown(point, button, modifiers);
+        window.MouseUp(point, button, modifiers);
         Flush(window);
     }
 
