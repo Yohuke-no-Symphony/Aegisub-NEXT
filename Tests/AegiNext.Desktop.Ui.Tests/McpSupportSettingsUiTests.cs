@@ -37,7 +37,7 @@ public sealed class McpSupportSettingsUiTests
 
             var toggle = UiTestActions.Find<ToggleSwitch>(window, "McpSupportSwitch");
             var port = UiTestActions.Find<NumericDraftInput>(window, "McpPortInput");
-            var track = toggle.GetVisualDescendants().OfType<Grid>().Single(grid => grid.Name == "SwitchAreaGrid");
+            var track = toggle.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "SwitchKnobBounds");
             var trackRight = track.TranslatePoint(new(track.Bounds.Width, 0), window)!.Value.X;
             var portRight = port.TranslatePoint(new(port.Bounds.Width, 0), window)!.Value.X;
             Assert.Equal(portRight, trackRight, precision: 1);

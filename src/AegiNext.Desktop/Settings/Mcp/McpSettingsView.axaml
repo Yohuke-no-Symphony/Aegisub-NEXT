@@ -38,7 +38,8 @@
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <TextBlock Text="{Loc Key=Settings.McpEnableSupport}" VerticalAlignment="Center" TextWrapping="Wrap" />
             <ToggleSwitch Name="McpSupportSwitch" Grid.Column="1" IsChecked="{Binding SupportEnabled, Mode=TwoWay}"
-                          IsEnabled="{Binding CanChangeSupport}" OnContent="" OffContent="" VerticalAlignment="Center"
+                          IsEnabled="{Binding CanChangeSupport}" OnContent="" OffContent="" Width="40" ClipToBounds="True"
+                          HorizontalAlignment="Right" VerticalAlignment="Center"
                           AutomationProperties.Name="{Loc Key=Settings.McpEnableSupport}" />
           </Grid>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
