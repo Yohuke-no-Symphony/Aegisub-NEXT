@@ -21,8 +21,8 @@ public static class ShortcutDefaults
             new(WorkbenchCommand.REDO, "CmdOrCtrl+Shift+Z"),
             new(WorkbenchCommand.OPEN_SETTINGS, "CmdOrCtrl+OemComma"),
             new(WorkbenchCommand.PLAY_PAUSE, "Space"),
-            new(WorkbenchCommand.SEEK_BACKWARD, "Left"),
-            new(WorkbenchCommand.SEEK_FORWARD, "Right"),
+            new(WorkbenchCommand.SEEK_BACKWARD, ""),
+            new(WorkbenchCommand.SEEK_FORWARD, ""),
             new(WorkbenchCommand.TIMING_ENTER, "F8"),
             new(WorkbenchCommand.TIMING_EXIT, "F9"),
             new(WorkbenchCommand.ADD_SUBTITLE, "CmdOrCtrl+Enter"),
@@ -74,7 +74,9 @@ public static class ShortcutDefaults
             new(WorkbenchCommand.EXPORT_LRC, ""),
             new(WorkbenchCommand.EXPORT_ENHANCED_LRC, ""),
             new(WorkbenchCommand.OPEN_AUDIO, ""),
-            new(WorkbenchCommand.AUDITION_SUBTITLE_END, "")
+            new(WorkbenchCommand.AUDITION_SUBTITLE_END, ""),
+            new(WorkbenchCommand.PREVIOUS_FRAME, "Left"),
+            new(WorkbenchCommand.NEXT_FRAME, "Right")
         ];
     }
 }

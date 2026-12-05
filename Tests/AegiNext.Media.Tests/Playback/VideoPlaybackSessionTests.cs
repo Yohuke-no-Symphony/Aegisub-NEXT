@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using AegiNext.Core.Timing;
 using AegiNext.Media.Playback;
+using AegiNext.Media.Preview;
 using AegiNext.Media.Tests.Decoding;
 
 namespace AegiNext.Media.Tests.Playback;
@@ -103,6 +104,66 @@ public sealed class VideoPlaybackSessionTests
         Assert.Equal(new MediaTime(100, 1000), presentation.PositionedFrame.Time);
         Assert.Equal(1, source.IssuedFrames.Single(frame => frame.Marker == 1).DisposeCount);
         Assert.Equal(0, source.CancelCount);
+    }
+
+    [Theory]
+    [InlineData(150, true, 201)]
+    [InlineData(150, false, 100)]
+    [InlineData(100, false, 100)]
+    [InlineData(224, true, 224)]
+    public async Task StepPublishesOneAdjacentDisplayFrameAndPausesAtItsStart(long position, bool forward, long expected)
+    {
+        var source = new FakeVideoFrameSource(100, 127, 201, 224);
+        await using var session = new VideoPlaybackSession(_ => source, new ManualPlaybackTimeProvider());
+        await session.OpenAsync();
+        await session.PlayAsync();
+        await session.StepFrameAsync(new(position, 1000), forward);
+
+        var time = new MediaTime(expected, 1000);
+        using (var frame = Assert.IsType<VideoPresentation>(await session.ReadPresentationAsync()))
+        {
+            Assert.Equal(time, frame.PositionedFrame.Time);
+            Assert.Equal(time, session.Snapshot.Position);
+            Assert.Equal(VideoPlaybackState.PAUSED, session.Snapshot.State);
+        }
+        await session.CloseAsync();
+        Assert.All(source.IssuedFrames, frame => Assert.Equal(1, frame.DisposeCount));
+    }
+
+    [Fact]
+    public async Task AudioOnlySteppingUsesThePreviewGridRelativeToTheMediaStart()
+    {
+        var start = new MediaTime(1, 3);
+        var duration = new MediaTime(1, 10);
+        await using var session = new VideoPlaybackSession(_ => new AudioOnlyFrameSource(16, 9, start, duration));
+        await session.OpenAsync();
+        await session.StepFrameAsync(start, true);
+        Assert.Equal(start + new MediaTime(1, AudioOnlyFrameSource.FRAMES_PER_SECOND), session.Snapshot.Position);
+        await session.StepFrameAsync(session.Snapshot.Position, false);
+        Assert.Equal(start, session.Snapshot.Position);
+    }
+
+    [Fact]
+    public async Task ASeekSupersedesABlockedStepAndReleasesItsFrames()
+    {
+        var source = new FakeVideoFrameSource(100, 127, 201, 224);
+        await using var session = new VideoPlaybackSession(_ => source);
+        await session.OpenAsync();
+        source.BlockNextSeek();
+        var step = session.StepFrameAsync(new(201, 1000), false);
+        await source.SeekEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var seek = session.SeekAsync(new(224, 1000));
+        source.ReleaseSeek();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => step);
+        var latest = await seek.WaitAsync(TimeSpan.FromSeconds(5));
+        using (var frame = Assert.IsType<VideoPresentation>(await session.ReadPresentationAsync()))
+        {
+            Assert.Equal(latest.Generation, frame.Generation);
+            Assert.Equal(new MediaTime(224, 1000), frame.PositionedFrame.Time);
+        }
+        await session.CloseAsync();
+        Assert.All(source.IssuedFrames, frame => Assert.Equal(1, frame.DisposeCount));
     }
 
     [Fact]

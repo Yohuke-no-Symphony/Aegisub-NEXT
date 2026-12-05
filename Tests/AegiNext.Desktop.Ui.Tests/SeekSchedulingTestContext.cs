@@ -34,9 +34,13 @@ internal sealed class SeekSchedulingTestContext : IAsyncDisposable
 
     internal async Task OpenMediaAsync()
     {
+        await Window.Session.ApplicationContext.Initialization;
+        await Window.Session.Fonts.EnsureLoadedAsync();
         var path = Path.Combine(environment.DirectoryPath, "blocked-seek.media");
         await File.WriteAllBytesAsync(path, new byte[20], TestContext.Current.CancellationToken);
         await Window.OpenMediaAsync(path, true);
+        await Window.Session.WaitForProjectIdleAsync();
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background, TestContext.Current.CancellationToken);
         Assert.Equal(VideoPlaybackState.PAUSED, Controller.Snapshot.State);
     }
 

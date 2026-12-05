@@ -5,5 +5,7 @@ internal enum PlaybackOperation
     OPEN,
     PLAY,
     PAUSE,
-    SEEK
+    SEEK,
+    PREVIOUS_FRAME,
+    NEXT_FRAME
 }

@@ -66,6 +66,27 @@ public sealed class VideoPreviewTransportSeekTests
         Assert.Null(controller.Snapshot.AudioError);
     }
 
+    /// <summary>播放中步进会暂停音频，恢复播放时音频时钟从目标帧起点继续。</summary>
+    [Fact]
+    public async Task SteppingWhilePlayingResumesAudioFromTheSelectedFrame()
+    {
+        var source = new BlockingPreviewSeekSource(new(10, 0, 40, 120, 160));
+        var output = new PreviewAudioOutput { ClockQuality = AudioClockQuality.SYSTEM };
+        await using var controller = CreateController(source, output);
+        await controller.OpenAsync("step-audio.mkv");
+        await controller.PlayAsync();
+        output.Consume(2400);
+        await controller.StepFrameAsync(controller.Snapshot.Position, true);
+
+        Assert.True(output.Paused);
+        Assert.Equal(VideoPlaybackState.PAUSED, controller.Snapshot.State);
+        Assert.Equal(new MediaTime(120, 1000), controller.Snapshot.Position);
+        await controller.PlayAsync();
+        output.Consume(480);
+        Assert.Equal(new MediaTime(130, 1000), controller.Snapshot.Position);
+        Assert.Null(controller.Snapshot.AudioError);
+    }
+
     /// <summary>拖动期间切换画质不能覆盖正在恢复播放的定位请求。</summary>
     [Fact]
     public async Task QualityRefreshDuringABlockedPlayingSeekWaitsWithoutSubmittingAPausedSeek()

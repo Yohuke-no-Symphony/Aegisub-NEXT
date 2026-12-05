@@ -14,6 +14,8 @@ public sealed class ShortcutConfigurationTests
         ShortcutConfiguration.Validate(bindings, mac);
         Assert.Equal(Enum.GetValues<WorkbenchCommand>().Length, bindings.Length);
         Assert.Equal(bindings.Length, bindings.Select(binding => binding.Command).Distinct().Count());
+        Assert.Equal(string.Empty, bindings.Single(binding => binding.Command == WorkbenchCommand.SEEK_BACKWARD).Gesture);
+        Assert.Equal(string.Empty, bindings.Single(binding => binding.Command == WorkbenchCommand.SEEK_FORWARD).Gesture);
     }
 
     [Theory]

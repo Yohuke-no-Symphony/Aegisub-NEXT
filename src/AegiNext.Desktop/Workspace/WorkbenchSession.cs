@@ -450,7 +450,6 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
                     ClearInspectorPreview();
                 }
                 ViewModel.RefreshCommands();
-                playback.Invalidate();
                 controller.InvalidatePreview();
                 _ = RefreshFontPreviewAsync();
             }

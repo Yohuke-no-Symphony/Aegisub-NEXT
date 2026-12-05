@@ -11,6 +11,28 @@ public sealed class VideoPlaybackIntegrationTests
 {
     [DecoderFact]
     [Trait("Category", "DecoderIntegration")]
+    public async Task StepsThroughActualVfrFramesInBothDirections()
+    {
+        using var fixture = await DecoderFixture.CreateAsync(variableFrameRate: true, startTimeMilliseconds: 2000);
+        var times = fixture.ExpectedFrames.EnumerateArray()
+            .Select(frame => new MediaTimestamp(frame.GetProperty("pts").GetInt64(), fixture.TimeBase).ToMediaTime()).ToArray();
+        await using var session = await VideoPlaybackSession.OpenAsync(fixture.MediaPath, fixture.VideoStreamIndex);
+        foreach (var forward in new[] { true, false })
+        {
+            for (var step = 1; step < times.Length; step++)
+            {
+                var index = forward ? step : times.Length - 1 - step;
+                await session.StepFrameAsync(session.Snapshot.Position, forward).WaitAsync(TimeSpan.FromSeconds(5));
+                using var selected = Assert.IsType<VideoPresentation>(await session.ReadPresentationAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5)));
+                Assert.Equal(times[index], session.Snapshot.Position);
+                Assert.Equal(times[index], selected.PositionedFrame.Time);
+                AssertFramePixels(fixture, selected.PositionedFrame.Frame, index);
+            }
+        }
+    }
+
+    [DecoderFact]
+    [Trait("Category", "DecoderIntegration")]
     public async Task RealDecoderSessionSeeksExactPixelsAndTransfersFrameOwnershipPastClose()
     {
         using var fixture = await DecoderFixture.CreateAsync();

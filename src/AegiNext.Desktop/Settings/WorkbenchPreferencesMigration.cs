@@ -52,12 +52,21 @@ internal static class WorkbenchPreferencesMigration
         var autoTimingCommands = commands.Where(command => command <= WorkbenchCommand.AUTO_TIMING);
         var lrcCommands = commands.Where(command => command <= WorkbenchCommand.EXPORT_ENHANCED_LRC);
         var openAudioCommands = commands.Where(command => command <= WorkbenchCommand.OPEN_AUDIO);
-        if (!present.SetEquals(openAudioCommands) && !present.SetEquals(lrcCommands) && !present.SetEquals(autoTimingCommands) && !present.SetEquals(effectLibraryCommands) && !present.SetEquals(drawingCommands) && !present.SetEquals(imageCommands) && !present.SetEquals(updateCommands) && !present.SetEquals(clipBoundaryCommands) && !present.SetEquals(mergeCommands) && !present.SetEquals(processorCommands) && !present.SetEquals(timingCommands) && !present.SetEquals(clipCommands) && !present.SetEquals(maskCommands) && !present.SetEquals(aboutCommands) && !present.SetEquals(legacy) && !present.SetEquals(previous) && !present.SetEquals(current) && !present.SetEquals(subtitleDetails) && !present.SetEquals(focusCommands) && !present.SetEquals(projectCommands))
+        var auditionEndCommands = commands.Where(command => command <= WorkbenchCommand.AUDITION_SUBTITLE_END);
+        if (!present.SetEquals(auditionEndCommands) && !present.SetEquals(openAudioCommands) && !present.SetEquals(lrcCommands) && !present.SetEquals(autoTimingCommands) && !present.SetEquals(effectLibraryCommands) && !present.SetEquals(drawingCommands) && !present.SetEquals(imageCommands) && !present.SetEquals(updateCommands) && !present.SetEquals(clipBoundaryCommands) && !present.SetEquals(mergeCommands) && !present.SetEquals(processorCommands) && !present.SetEquals(timingCommands) && !present.SetEquals(clipCommands) && !present.SetEquals(maskCommands) && !present.SetEquals(aboutCommands) && !present.SetEquals(legacy) && !present.SetEquals(previous) && !present.SetEquals(current) && !present.SetEquals(subtitleDetails) && !present.SetEquals(focusCommands) && !present.SetEquals(projectCommands))
         {
             return value;
         }
 
-        var occupied = value.ShortcutBindings.Select(binding => ShortcutConfiguration.Parse(binding.Gesture, OperatingSystem.IsMacOS()))
+        var existing = value.ShortcutBindings.Select(binding => binding.Command switch
+        {
+            WorkbenchCommand.SEEK_BACKWARD when ShortcutConfiguration.NormalizeGesture(binding.Gesture) == "Left" =>
+                binding with { Gesture = string.Empty },
+            WorkbenchCommand.SEEK_FORWARD when ShortcutConfiguration.NormalizeGesture(binding.Gesture) == "Right" =>
+                binding with { Gesture = string.Empty },
+            _ => binding
+        }).ToImmutableArray();
+        var occupied = existing.Select(binding => ShortcutConfiguration.Parse(binding.Gesture, OperatingSystem.IsMacOS()))
             .Where(gesture => gesture is not null).Select(gesture => (gesture!.Key, gesture.KeyModifiers)).ToHashSet();
         var additions = ShortcutDefaults.CreateBindings().Where(binding => !present.Contains(binding.Command))
             .Select(binding =>
@@ -67,6 +76,6 @@ internal static class WorkbenchPreferencesMigration
                     ? binding with { Gesture = string.Empty }
                     : binding;
             });
-        return value with { ShortcutBindings = value.ShortcutBindings.Concat(additions).ToImmutableArray() };
+        return value with { ShortcutBindings = existing.AddRange(additions) };
     }
 }

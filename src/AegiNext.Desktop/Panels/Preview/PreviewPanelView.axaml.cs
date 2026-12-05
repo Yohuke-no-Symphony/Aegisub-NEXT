@@ -40,6 +40,10 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         videoSurface.AddHandler(DragDrop.DragEnterEvent, OnVideoDragOver);
         videoSurface.AddHandler(DragDrop.DragOverEvent, OnVideoDragOver);
         videoSurface.AddHandler(DragDrop.DropEvent, OnVideoDrop);
+        this.FindControl<Button>("SeekBackwardButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.SEEK_BACKWARD));
+        this.FindControl<Button>("PreviousFrameButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.PREVIOUS_FRAME));
+        this.FindControl<Button>("NextFrameButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.NEXT_FRAME));
+        this.FindControl<Button>("SeekForwardButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.SEEK_FORWARD));
         ApplyTransportIcons();
         canvas.GestureStarting += (_, e) => e.Cancel = !viewModel.BeginCanvasGesture();
         canvas.SpatialGestureStarting += (_, e) => e.Cancel = !session.BeginSpatialGesture(e);

@@ -1,7 +1,10 @@
+using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
+using AegiNext.Media.Playback;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -13,12 +16,85 @@ using Avalonia.Layout;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class PreviewTransportUiTests
 {
+    [AvaloniaFact]
+    public async Task FrameButtonsPauseAndVisitAdjacentSourceFramesInClickOrder()
+    {
+        var start = new MediaTime(3);
+        await using var context = new MainWindowTestContext(
+            videoSourceFactory: () => new(1, 3000, 3033, 3117, 3134, 3200), mediaStart: start);
+        Assert.False(UiTestActions.Find<Button>(context.Window, "PreviousFrameButton").IsEffectivelyEnabled);
+        Assert.False(UiTestActions.Find<Button>(context.Window, "NextFrameButton").IsEffectivelyEnabled);
+        await context.OpenMediaAsync();
+        await context.Session.WaitForProjectIdleAsync();
+        var previous = UiTestActions.Find<Button>(context.Window, "PreviousFrameButton");
+        var next = UiTestActions.Find<Button>(context.Window, "NextFrameButton");
+        await DrainAsync(() => previous.IsAttachedToVisualTree() && next.IsAttachedToVisualTree() &&
+            previous.IsEffectivelyEnabled && next.IsEffectivelyEnabled);
+        Assert.Same(context.ViewModel.GetCommand(WorkbenchCommand.PREVIOUS_FRAME), previous.Command);
+        Assert.Same(context.ViewModel.GetCommand(WorkbenchCommand.NEXT_FRAME), next.Command);
+
+        await ClickAndCheckAsync(previous, 0);
+        await context.Session.SeekProjectTimeAsync(new(70, 1000));
+        UiTestActions.Click(context.Window, "PlayButton");
+        await DrainAsync(() => context.ViewModel.Preview.IsPlaying);
+        await ClickAndCheckAsync(next, 117);
+        await ClickAndCheckAsync(previous, 33);
+
+        UiTestActions.Click(context.Window, next);
+        UiTestActions.Click(context.Window, next);
+        await ClickAndCheckAsync(next, 200);
+        await ClickAndCheckAsync(next, 200);
+        await ClickAndCheckAsync(previous, 134);
+
+        async Task ClickAndCheckAsync(Button button, long expectedMilliseconds)
+        {
+            UiTestActions.Click(context.Window, button);
+            var execution = Assert.IsAssignableFrom<IAsyncRelayCommand>(button.Command).ExecutionTask;
+            Assert.NotNull(execution);
+            await execution;
+            var relative = new MediaTime(expectedMilliseconds, 1000);
+            var absolute = start + relative;
+            await DrainAsync(() => context.Controller.Snapshot.PresentedFrameTime == absolute);
+            Assert.Equal(VideoPlaybackState.PAUSED, context.Controller.Snapshot.State);
+            Assert.Equal(absolute, context.Controller.Snapshot.Position);
+            Assert.Equal(relative, context.ViewModel.Timeline.Position);
+            Assert.Null(context.Session.LastError);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ArrowKeysStepByOneFrameAndOuterButtonsSeekFiveSeconds()
+    {
+        await using var context = new MainWindowTestContext(
+            videoSourceFactory: () => new(1, 0, 33, 117, 5000, 5033, 5117, 20000));
+        await context.OpenMediaAsync();
+        Assert.True(UiTestActions.Find<Button>(context.Window, "PlayButton").Focus());
+
+        UiTestActions.Press(context.Window, Key.Right);
+        await CheckPositionAsync(new(33, 1000));
+        UiTestActions.Click(context.Window, "SeekForwardButton");
+        await CheckPositionAsync(new(5033, 1000));
+        UiTestActions.Press(context.Window, Key.Left);
+        await CheckPositionAsync(new(5));
+        UiTestActions.Click(context.Window, "SeekBackwardButton");
+        await CheckPositionAsync(MediaTime.Zero);
+
+        async Task CheckPositionAsync(MediaTime expected)
+        {
+            await DrainAsync(() => context.Controller.Snapshot.PresentedFrameTime == expected &&
+                context.ViewModel.Timeline.Position == expected);
+            Assert.Equal(expected, context.Controller.Snapshot.Position);
+            Assert.Null(context.Session.LastError);
+        }
+    }
+
     [AvaloniaFact]
     public async Task ActualPlaybackAndMuteButtonsAreSquareAndRetainVolume()
     {

@@ -1,7 +1,9 @@
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -52,10 +54,11 @@ public sealed class PreviewPanelLayoutUiTests
                 AssertFits(panel.FindControl<Border>("ModeBadge")!, surface);
                 AssertFits(position, panel);
                 AssertFits(transport, panel);
-                foreach (var name in new[] { "PlayButton", "TimeLabel", "MuteButton", "VolumeSlider" })
+                foreach (var name in new[] { "TimeLabel", "MuteButton", "VolumeSlider" })
                 {
                     AssertFits(panel.FindControl<Control>(name)!, panel);
                 }
+                AssertTransportButtons(transport, context.ViewModel.Preview.PlayLabel);
 
                 var surfaceBottom = surface.TranslatePoint(new(0, surface.Bounds.Height), panel)!.Value.Y;
                 var positionTop = position.TranslatePoint(default, panel)!.Value.Y;
@@ -103,6 +106,30 @@ public sealed class PreviewPanelLayoutUiTests
         {
             floating.Close();
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static void AssertTransportButtons(Grid transport, string playLabel)
+    {
+        var rightEdge = 0.0;
+        foreach (var (name, label) in new[]
+                 {
+                     ("SeekBackwardButton", Localization.Get("Settings.SEEK_BACKWARD")),
+                     ("PreviousFrameButton", Localization.Get("Settings.PREVIOUS_FRAME")),
+                     ("PlayButton", playLabel),
+                     ("NextFrameButton", Localization.Get("Settings.NEXT_FRAME")),
+                     ("SeekForwardButton", Localization.Get("Settings.SEEK_FORWARD"))
+                 })
+        {
+            var button = UiTestActions.Find<Button>(transport, name);
+            AssertFits(button, transport);
+            Assert.Equal(new Size(32, 32), button.Bounds.Size);
+            var origin = button.TranslatePoint(default, transport)!.Value;
+            Assert.Equal(0, origin.Y);
+            Assert.True(origin.X >= rightEdge);
+            rightEdge = origin.X + button.Bounds.Width;
+            Assert.Equal(label, AutomationProperties.GetName(button));
+            Assert.Equal(label, ToolTip.GetTip(button));
         }
     }
 

@@ -11,15 +11,19 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
     private readonly DispatcherTimer interactiveTimer = new() { Interval = InteractiveSeekingState.UPDATE_INTERVAL };
     private readonly InteractiveSeekingState interaction = new();
     private Task interactiveOperation = Task.CompletedTask;
+    private Task frameStep = Task.CompletedTask;
+    private long frameStepRevision;
     private bool refreshPending;
     private bool completingInteraction;
     private MediaTime? queuedTarget;
     private bool? transportResumePlayback;
+    private bool HasPendingFrameStep => frameStepRevision == revision && !frameStep.IsCompleted;
+    internal bool HasPendingSeek => PendingPosition.HasValue || HasPendingFrameStep;
     internal bool IsInteractive => interaction.IsActive;
     internal bool UsesInteractiveQuality => interaction.UsesInteractiveQuality;
     internal void RequestRefresh() => refreshPending = true;
     internal bool IsPlaybackRequested => IsInteractive ? interaction.ResumePlayback :
-        transportResumePlayback ?? controller.Snapshot.State == VideoPlaybackState.PLAYING;
+        transportResumePlayback ?? (!HasPendingFrameStep && controller.Snapshot.State == VideoPlaybackState.PLAYING);
 
     internal void SetInteractive(bool value)
     {
@@ -271,6 +275,34 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
         var start = snapshot.Start ?? MediaTime.Zero;
         var target = (PendingPosition ?? snapshot.Position) + new MediaTime(seconds);
         return SeekFromUserAsync(target < start ? start : target);
+    }
+
+    internal Task StepFrameAsync(bool forward)
+    {
+        if (HasPendingFrameStep)
+        {
+            frameStep = StepAfterAsync(frameStep, revision, forward);
+        }
+        else
+        {
+            var position = PendingPosition ?? controller.Snapshot.Position;
+            session.ViewModel.Timeline.ResumePlaybackFollow();
+            session.TryCommitDrafts(false);
+            session.ViewModel.CancelGestures();
+            session.ClearKeyframeSelection();
+            frameStepRevision = revision;
+            frameStep = controller.StepFrameAsync(position, forward);
+        }
+        return frameStep;
+    }
+
+    private async Task StepAfterAsync(Task previous, long requestRevision, bool forward)
+    {
+        await previous;
+        if (requestRevision == revision)
+        {
+            await controller.StepFrameAsync(controller.Snapshot.Position, forward);
+        }
     }
 
     internal Task SeekProjectTimeAsync(MediaTime time)

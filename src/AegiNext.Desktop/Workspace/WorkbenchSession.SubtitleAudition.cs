@@ -5,7 +5,7 @@ namespace AegiNext.Desktop.Workspace;
 
 internal sealed partial class WorkbenchSession
 {
-    internal bool CanAuditionSubtitle => !closing && !IsProjectBusy && playback.PendingPosition is null &&
+    internal bool CanAuditionSubtitle => !closing && !IsProjectBusy && !playback.HasPendingSeek &&
         SelectedCue is { } cue && SelectedLayer?.SubtitleId == cue.Id &&
         controller.Snapshot.AudioAvailable && controller.Snapshot.AudioError is null && controller.Snapshot.Error is null &&
         controller.Snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED;

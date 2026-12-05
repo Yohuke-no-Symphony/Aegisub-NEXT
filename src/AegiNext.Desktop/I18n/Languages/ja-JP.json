@@ -588,6 +588,8 @@
     "Settings.PLAY_PAUSE": "再生／一時停止",
     "Settings.SEEK_BACKWARD": "5 秒戻る",
     "Settings.SEEK_FORWARD": "5 秒進む",
+    "Settings.PREVIOUS_FRAME": "前のフレーム",
+    "Settings.NEXT_FRAME": "次のフレーム",
     "Settings.SEEK_CLIP_START": "現在のクリップの開始位置へ移動",
     "Settings.SEEK_CLIP_END": "現在のクリップの終了位置へ移動",
     "Settings.TIMING_ENTER": "字幕の開始時刻を設定",

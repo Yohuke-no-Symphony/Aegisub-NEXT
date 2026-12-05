@@ -29,25 +29,42 @@
             </Border>
             </Grid>
           </Grid>
-          <Grid Grid.Row="1" Margin="12,6" RowDefinitions="Auto,Auto" RowSpacing="2">
+          <Grid Grid.Row="1" Margin="6,6" RowDefinitions="Auto,Auto" RowSpacing="2">
             <Grid.Resources>
               <GridLength x:Key="SliderPreContentMargin">2</GridLength>
               <GridLength x:Key="SliderPostContentMargin">2</GridLength>
               <sys:Double x:Key="SliderHorizontalHeight">24</sys:Double>
             </Grid.Resources>
-            <Slider Name="PositionSlider" Theme="{StaticResource WorkbenchTransportSliderTheme}" Minimum="0" Maximum="{Binding Duration}" IsEnabled="{Binding CanSeek}" Value="{Binding Position, Mode=OneWay}" />
-            <Grid Name="TransportRow" Grid.Row="1" Height="32" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-              <Button Name="PlayButton" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding PlayCommand}"
-                      ToolTip.Tip="{Binding PlayLabel}" AutomationProperties.Name="{Binding PlayLabel}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <Slider Name="PositionSlider" Theme="{StaticResource WorkbenchTransportSliderTheme}" Minimum="0" Maximum="{Binding Duration}" IsEnabled="{Binding CanSeek}"
+                      Value="{Binding Position, Mode=OneWay}" />
               <TextBlock Name="TimeLabel" Grid.Column="1" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
                          TextAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TimeLabel}" Text="{Binding TimeLabel, Mode=OneWay}" />
-              <Grid Grid.Column="2" ColumnDefinitions="32,Auto" ColumnSpacing="6" VerticalAlignment="Center">
-                <ToggleButton Name="MuteButton" Classes="icon-button" IsChecked="{Binding IsMuted, Mode=TwoWay}"
-                              ToolTip.Tip="{Binding MuteLabel}" AutomationProperties.Name="{Binding MuteLabel}" />
-                <Slider Name="VolumeSlider" Theme="{StaticResource WorkbenchTransportSliderTheme}" Grid.Column="1" Minimum="0" Maximum="1" Width="76"
-                        VerticalAlignment="Center" Value="{Binding Volume, Mode=TwoWay}"
-                        ToolTip.Tip="{Binding VolumeLabel}" AutomationProperties.Name="{Binding VolumeLabel}" />
+            </Grid>
+            <Grid Name="TransportRow" Grid.Row="1" Height="32">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="32" />
+                <ColumnDefinition Width="*" MinWidth="28" MaxWidth="82" />
+              </Grid.ColumnDefinitions>
+              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="2">
+                <Button Name="SeekBackwardButton" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding SeekBackwardCommand}"
+                        ToolTip.Tip="{Loc Key=Settings.SEEK_BACKWARD}" AutomationProperties.Name="{Loc Key=Settings.SEEK_BACKWARD}" />
+                <Button Name="PreviousFrameButton" Grid.Column="1" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding PreviousFrameCommand}"
+                        ToolTip.Tip="{Loc Key=Settings.PREVIOUS_FRAME}" AutomationProperties.Name="{Loc Key=Settings.PREVIOUS_FRAME}" />
+                <Button Name="PlayButton" Grid.Column="2" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding PlayCommand}"
+                        ToolTip.Tip="{Binding PlayLabel}" AutomationProperties.Name="{Binding PlayLabel}" />
+                <Button Name="NextFrameButton" Grid.Column="3" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding NextFrameCommand}"
+                        ToolTip.Tip="{Loc Key=Settings.NEXT_FRAME}" AutomationProperties.Name="{Loc Key=Settings.NEXT_FRAME}" />
+                <Button Name="SeekForwardButton" Grid.Column="4" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding SeekForwardCommand}"
+                        ToolTip.Tip="{Loc Key=Settings.SEEK_FORWARD}" AutomationProperties.Name="{Loc Key=Settings.SEEK_FORWARD}" />
               </Grid>
+              <ToggleButton Name="MuteButton" Grid.Column="2" Classes="icon-button" IsChecked="{Binding IsMuted, Mode=TwoWay}"
+                            ToolTip.Tip="{Binding MuteLabel}" AutomationProperties.Name="{Binding MuteLabel}" />
+              <Slider Name="VolumeSlider" Theme="{StaticResource WorkbenchTransportSliderTheme}" Grid.Column="3" Minimum="0" Maximum="1" Margin="4,0,0,0"
+                      VerticalAlignment="Center" Value="{Binding Volume, Mode=TwoWay}"
+                      ToolTip.Tip="{Binding VolumeLabel}" AutomationProperties.Name="{Binding VolumeLabel}" />
             </Grid>
           </Grid>
         </vm:PreviewViewportLayout>

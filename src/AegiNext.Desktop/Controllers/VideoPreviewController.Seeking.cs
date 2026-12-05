@@ -34,6 +34,11 @@ public sealed partial class VideoPreviewController
         return SeekCoreAsync(target, resumePlayback);
     }
 
+    internal Task StepFrameAsync(MediaTime position, bool forward)
+    {
+        return SeekCoreAsync(position, false, forward ? VideoPreviewSeekMode.NEXT_FRAME : VideoPreviewSeekMode.PREVIOUS_FRAME);
+    }
+
     internal Task SeekInteractiveAsync(MediaTime target)
     {
         return SeekCoreAsync(target, false, VideoPreviewSeekMode.INTERACTIVE);
@@ -58,9 +63,9 @@ public sealed partial class VideoPreviewController
 
             pendingSeek = ExecuteAsync(async (run, session, operationRevision) =>
             {
-                var presentationRevision = revision;
+                var interactive = mode is VideoPreviewSeekMode.INTERACTIVE or VideoPreviewSeekMode.INTERACTIVE_COMPLETION;
                 await ClearMediaRangeAsync(run, session, operationRevision).ConfigureAwait(false);
-                if (mode == VideoPreviewSeekMode.TRANSPORT)
+                if (!interactive)
                 {
                     await SubmitAudioCommandAsync(run, operationRevision, audio => audio.PauseAsync()).ConfigureAwait(false);
                 }
@@ -68,18 +73,27 @@ public sealed partial class VideoPreviewController
                 {
                     Task seek;
                     Task cachedPreview;
+                    long presentationRevision;
                     lock (gate)
                     {
                         ThrowIfCommandObsoleteUnderLock(run, operationRevision);
                         presentationRevision = revision;
-                        seek = session.SeekAsync(target);
-                        CaptureSeekPreviewStateUnderLock(run, session, target);
+                        if (mode is VideoPreviewSeekMode.PREVIOUS_FRAME or VideoPreviewSeekMode.NEXT_FRAME)
+                        {
+                            run.SeekPreviewState = null;
+                            seek = session.StepFrameAsync(target, mode == VideoPreviewSeekMode.NEXT_FRAME, run.Token);
+                        }
+                        else
+                        {
+                            seek = session.SeekAsync(target);
+                            CaptureSeekPreviewStateUnderLock(run, session, target);
+                        }
                         cachedPreview = mode == VideoPreviewSeekMode.INTERACTIVE
                             ? StartCachedPreviewUnderLock(run, session, target, presentationRevision)
                             : Task.CompletedTask;
                     }
                     await Task.WhenAll(seek, cachedPreview).ConfigureAwait(false);
-                    if (mode == VideoPreviewSeekMode.TRANSPORT ||
+                    if (!interactive ||
                         await WaitForSeekPresentationAsync(run, session, operationRevision, presentationRevision).ConfigureAwait(false) ||
                         mode == VideoPreviewSeekMode.INTERACTIVE)
                     {

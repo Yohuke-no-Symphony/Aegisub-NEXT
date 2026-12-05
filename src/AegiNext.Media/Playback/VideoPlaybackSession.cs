@@ -156,6 +156,12 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
         return (await Submit(PlaybackOperation.SEEK, target, cancellationToken).ConfigureAwait(false))!;
     }
 
+    /// <summary>从原始媒体位置所在的显示帧步进一帧，并在目标帧起点暂停。到达首尾时停在相应边界帧。</summary>
+    public Task StepFrameAsync(MediaTime position, bool forward, CancellationToken cancellationToken = default)
+    {
+        return Submit(forward ? PlaybackOperation.NEXT_FRAME : PlaybackOperation.PREVIOUS_FRAME, position, cancellationToken);
+    }
+
     /// <summary>
     /// 等待并接管显示帧；正常结束或关闭返回 null，源失败传播异常，读取取消不影响会话。
     /// </summary>
@@ -308,7 +314,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
                 throw new InvalidOperationException("视频播放会话尚未打开。");
             }
 
-            if (operation is PlaybackOperation.PAUSE or PlaybackOperation.SEEK)
+            if (operation is not (PlaybackOperation.OPEN or PlaybackOperation.PLAY))
             {
                 if (operation == PlaybackOperation.PAUSE)
                 {
@@ -369,7 +375,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
                                 snapshot = snapshot with { State = VideoPlaybackState.CREATED };
                             }
                         }
-                        else if (activeRequest.Operation is PlaybackOperation.PAUSE or PlaybackOperation.SEEK)
+                        else if (activeRequest.Operation != PlaybackOperation.PLAY)
                         {
                             bool restore;
                             lock (gate)
@@ -540,14 +546,56 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
 
         try
         {
-            var frame = source!.SeekFrame(request.Target, () => IsSuperseded(request.Generation), lifetime.Token);
-            CommitPosition(request, frame, request.Target);
+            var frames = source!;
+            bool Obsolete() => IsSuperseded(request.Generation);
+            var frame = frames.SeekFrame(request.Target, Obsolete, lifetime.Token);
+            if (frame is not null && request.Operation is PlaybackOperation.PREVIOUS_FRAME or PlaybackOperation.NEXT_FRAME)
+            {
+                frame = ReadAdjacentFrame(frames, frame, request.Operation == PlaybackOperation.NEXT_FRAME, Obsolete);
+                CommitPosition(request, frame, frame.Time);
+            }
+            else
+            {
+                CommitPosition(request, frame, request.Target);
+            }
         }
         catch (Exception) when (IsSuperseded(request.Generation))
         {
             needsResynchronization = true;
             request.Supersede();
         }
+    }
+
+    private PositionedVideoFrame ReadAdjacentFrame(IVideoFrameSource frames, PositionedVideoFrame current, bool forward,
+        Func<bool> isSuperseded)
+    {
+        if (forward && current.ReachedEnd || !forward && current.IsBeforeFirst)
+        {
+            return current;
+        }
+
+        var boundary = current.Time;
+        MediaTime target;
+        using (current)
+        {
+            if (forward)
+            {
+                target = current.NextFrameTime ?? throw new InvalidDataException("当前帧缺少下一帧边界。");
+            }
+            else
+            {
+                var timeBase = current.Frame.Info.DisplayTiming?.Timestamp.TimeBase ?? MediaTimeBase.TimeSpanTicks;
+                target = boundary - new MediaTime(timeBase.Numerator, timeBase.Denominator);
+            }
+        }
+
+        var candidate = frames.SeekFrame(target, isSuperseded, lifetime.Token);
+        while (!forward && candidate?.NextFrameTime is { } next && next < boundary)
+        {
+            candidate.Dispose();
+            candidate = frames.SeekFrame(next, isSuperseded, lifetime.Token);
+        }
+        return candidate ?? throw new InvalidDataException("无法取得相邻的显示帧。");
     }
 
     private void CommitPosition(PlaybackRequest request, PositionedVideoFrame? frame, MediaTime requestedPosition)

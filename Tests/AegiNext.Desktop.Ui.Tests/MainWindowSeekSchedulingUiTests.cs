@@ -19,7 +19,6 @@ public sealed class MainWindowSeekSchedulingUiTests
     public async Task TimelineShowsLatestTargetImmediatelyAndOldSeekCompletionCannotReplaceReleasedTarget()
     {
         await using var context = new SeekSchedulingTestContext();
-        await WaitAsync(context.Window.Session.ApplicationContext.Initialization);
         await context.OpenMediaAsync();
         var window = context.Window;
         var first = context.Source.BlockNextSeek(new(5));
@@ -66,12 +65,11 @@ public sealed class MainWindowSeekSchedulingUiTests
         var window = context.Window;
         var first = context.Source.BlockNextSeek(new(5));
         var final = context.Source.BlockNextSeek(new(10));
-        Assert.True(UiTestActions.Find<SubtitleTimelineControl>(window, "Timeline").Focus());
-        UiTestActions.Press(window, Key.Right);
+        UiTestActions.Click(window, "SeekForwardButton");
         await WaitAsync(first.Entered);
         AssertDisplayedTarget(window, new(5));
         var obsolete = context.Controller.SeekAsync(first.Target);
-        UiTestActions.Press(window, Key.Right);
+        UiTestActions.Click(window, "SeekForwardButton");
         AssertDisplayedTarget(window, new(10));
         var current = context.Controller.SeekAsync(final.Target);
 

@@ -33,9 +33,11 @@ internal sealed partial class WorkbenchSession
             WorkbenchCommand.ADVANCE_SUBTITLE_ROW or WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK => false,
             WorkbenchCommand.SEEK_CLIP_START or WorkbenchCommand.SEEK_CLIP_END => SelectedLayer is not null &&
                 controller.Snapshot.Error is null && controller.Snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED,
+            WorkbenchCommand.PREVIOUS_FRAME or WorkbenchCommand.NEXT_FRAME => !switchingPreviewDecodeMode &&
+                controller.Snapshot is { IsOpening: false, Error: null, State: VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED },
             WorkbenchCommand.PLAY_PAUSE or WorkbenchCommand.SEEK_BACKWARD or WorkbenchCommand.SEEK_FORWARD =>
                 controller.Snapshot.Error is null && controller.Snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED,
-            WorkbenchCommand.TIMING_ENTER => IsTimingClockAvailable && CurrentTrackId.HasValue && playback.PendingPosition is null && controller.Snapshot.Error is null && controller.Snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED,
+            WorkbenchCommand.TIMING_ENTER => IsTimingClockAvailable && CurrentTrackId.HasValue && !playback.HasPendingSeek && controller.Snapshot.Error is null && controller.Snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED,
             WorkbenchCommand.TIMING_EXIT => IsTimingClockAvailable && (timingSession.ActiveCueId is not null || pendingTimingEntry is not null),
             WorkbenchCommand.DELETE_SUBTITLE or WorkbenchCommand.SPLIT_SUBTITLE => SelectedCue is not null,
             WorkbenchCommand.MERGE_SUBTITLE => CanMergeSubtitleSelection(),
@@ -148,6 +150,10 @@ internal sealed partial class WorkbenchSession
                     break;
                 case WorkbenchCommand.SEEK_BACKWARD: await SeekRelativeAsync(-5); break;
                 case WorkbenchCommand.SEEK_FORWARD: await SeekRelativeAsync(5); break;
+                case WorkbenchCommand.PREVIOUS_FRAME:
+                case WorkbenchCommand.NEXT_FRAME:
+                    await playback.StepFrameAsync(command == WorkbenchCommand.NEXT_FRAME);
+                    break;
                 case WorkbenchCommand.SEEK_CLIP_START:
                     await SeekSelectedClipBoundaryAsync(false);
                     break;

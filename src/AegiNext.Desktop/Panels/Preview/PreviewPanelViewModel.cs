@@ -7,6 +7,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Media.Analysis;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Shortcuts;
 
 namespace AegiNext.Desktop.Panels.Preview;
 
@@ -221,7 +222,11 @@ internal sealed class PreviewPanelViewModel : ObservableObject
         set => SetProperty(ref isScrubbing, value);
     }
 
-    public ICommand PlayCommand => session.ViewModel.GetCommand(AegiNext.Desktop.Shortcuts.WorkbenchCommand.PLAY_PAUSE);
+    public ICommand SeekBackwardCommand => session.ViewModel.GetCommand(WorkbenchCommand.SEEK_BACKWARD);
+    public ICommand PreviousFrameCommand => session.ViewModel.GetCommand(WorkbenchCommand.PREVIOUS_FRAME);
+    public ICommand PlayCommand => session.ViewModel.GetCommand(WorkbenchCommand.PLAY_PAUSE);
+    public ICommand NextFrameCommand => session.ViewModel.GetCommand(WorkbenchCommand.NEXT_FRAME);
+    public ICommand SeekForwardCommand => session.ViewModel.GetCommand(WorkbenchCommand.SEEK_FORWARD);
     /// <summary>提交工程相对时间的播放定位请求。</summary>
     public Task SeekAsync(MediaTime target) => session.SeekProjectTimeAsync(target);
 }

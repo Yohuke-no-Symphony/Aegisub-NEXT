@@ -63,7 +63,7 @@ public sealed class EffectPresetsKeyboardRoutingUiTests
         var projectPosition = context.Session.ProjectPosition;
         Assert.Equal(VideoPlaybackState.PAUSED, context.Controller.Snapshot.State);
         Assert.True(context.Window.GetCommand(WorkbenchCommand.PLAY_PAUSE).CanExecute(null));
-        Assert.True(context.Window.GetCommand(WorkbenchCommand.SEEK_FORWARD).CanExecute(null));
+        Assert.True(context.Window.GetCommand(WorkbenchCommand.NEXT_FRAME).CanExecute(null));
 
         var down = new List<(Key Key, bool Handled)>();
         var releaseAtWindow = new List<(Key Key, bool Handled)>();

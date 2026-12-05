@@ -122,12 +122,14 @@ public sealed class WorkbenchPreferencesTests
         Assert.Throws<InvalidDataException>(() => new WorkbenchPreferences { Volume = volume }.Validate());
     }
 
-    [Fact]
-    public async Task PreviousCommandSetUpgradesWithoutChangingCustomizedOrDisabledGestures()
+    [Theory]
+    [InlineData(WorkbenchCommand.VIEW_TIMELINE)]
+    [InlineData(WorkbenchCommand.AUDITION_SUBTITLE_END)]
+    public async Task PreviousCommandSetUpgradesWithoutChangingCustomizedOrDisabledGestures(WorkbenchCommand lastCommand)
     {
         using var directory = new TemporaryWorkbenchDirectory();
         var previous = ShortcutDefaults.CreateBindings()
-            .Where(value => value.Command <= WorkbenchCommand.VIEW_TIMELINE)
+            .Where(value => value.Command <= lastCommand)
             .Select(value => value.Command switch
             {
                 WorkbenchCommand.NEW_PROJECT => value with { Gesture = "F6" },
@@ -153,6 +155,37 @@ public sealed class WorkbenchPreferencesTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
         await store.SaveAsync(upgraded);
         Assert.Equal(upgraded, store.Load());
+    }
+
+    [Theory]
+    [InlineData("Left", "Right", "", "", "", "Left", "Right")]
+    [InlineData("F5", "Right", "Left", "F5", "", "", "Right")]
+    [InlineData("", "F6", "", "", "F6", "Left", "Right")]
+    [InlineData("Right", "Left", "", "Right", "Left", "", "")]
+    public void FrameShortcutMigrationTransfersOldDefaultsAndPreservesCustomBindings(
+        string backward, string forward, string exit, string expectedBackward, string expectedForward,
+        string expectedPreviousFrame, string expectedNextFrame)
+    {
+        var previous = ShortcutDefaults.CreateBindings()
+            .Where(binding => binding.Command <= WorkbenchCommand.AUDITION_SUBTITLE_END)
+            .Select(binding => binding.Command switch
+            {
+                WorkbenchCommand.SEEK_BACKWARD => binding with { Gesture = backward },
+                WorkbenchCommand.SEEK_FORWARD => binding with { Gesture = forward },
+                WorkbenchCommand.EXIT => binding with { Gesture = exit },
+                _ => binding
+            }).ToImmutableArray();
+
+        var upgraded = WorkbenchPreferencesMigration.Upgrade(new() { ShortcutBindings = previous });
+
+        upgraded.Validate();
+        var gestures = upgraded.ShortcutBindings.ToDictionary(binding => binding.Command, binding => binding.Gesture);
+        Assert.Equal(expectedBackward, gestures[WorkbenchCommand.SEEK_BACKWARD]);
+        Assert.Equal(expectedForward, gestures[WorkbenchCommand.SEEK_FORWARD]);
+        Assert.Equal(expectedPreviousFrame, gestures[WorkbenchCommand.PREVIOUS_FRAME]);
+        Assert.Equal(expectedNextFrame, gestures[WorkbenchCommand.NEXT_FRAME]);
+        Assert.Equal(exit, gestures[WorkbenchCommand.EXIT]);
+        Assert.Same(upgraded, WorkbenchPreferencesMigration.Upgrade(upgraded));
     }
 
     [Theory]
