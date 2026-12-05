@@ -17,6 +17,7 @@ internal sealed partial class SubtitleStyleView : UserControl, IWorkbenchPanelVi
     private readonly WorkbenchSession session;
     private readonly SubtitleStyleViewModel viewModel;
     private readonly FontFamilyPicker fonts;
+    private readonly SubtitleStylePresetPicker presets;
     private readonly SubtitleAlignmentPicker alignment;
     private bool suppressFocusCommit;
     private bool formattingPointerActive;
@@ -29,6 +30,8 @@ internal sealed partial class SubtitleStyleView : UserControl, IWorkbenchPanelVi
         this.viewModel = viewModel;
         DataContext = viewModel;
         AvaloniaXamlLoader.Load(this);
+        presets = this.FindControl<SubtitleStylePresetPicker>("SubtitleStylePresetCombo")!;
+        presets.FontCatalog = viewModel.Fonts.Catalog;
         fonts = this.FindControl<FontFamilyPicker>("FontCombo")!;
         fonts.CommitOnLostFocus = false;
         fonts.PreviewProvider = viewModel.Fonts.PreviewProvider;
@@ -183,6 +186,7 @@ internal sealed partial class SubtitleStyleView : UserControl, IWorkbenchPanelVi
             }
         }, DispatcherPriority.Background);
         fonts.IsDropDownOpen = false;
+        presets.IsDropDownOpen = false;
     }
     public void FocusInvalidField(string? fieldKey)
     {
@@ -228,6 +232,7 @@ internal sealed partial class SubtitleStyleView : UserControl, IWorkbenchPanelVi
         if (!disposed)
         {
             fonts.RefreshFontCandidates(session.Fonts.Candidates);
+            presets.FontCatalog = session.Fonts.Catalog;
         }
     }
 

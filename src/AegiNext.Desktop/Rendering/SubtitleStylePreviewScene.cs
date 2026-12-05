@@ -9,9 +9,14 @@ internal sealed record SubtitleStylePreviewScene(ProjectDocument Document, IProj
     internal static SubtitleStylePreviewScene Create(SubtitleStylePreset preset, int width, int height, string text)
     {
         SubtitleStylePresetValidator.Validate(preset with { Name = "Preview", TimingPostProcessor = null });
+        return Create(preset.Style, width, height, text);
+    }
+
+    internal static SubtitleStylePreviewScene Create(SubtitleStyle style, int width, int height, string text)
+    {
         var subtitle = new SubtitleLine
         {
-            Text = text, Style = preset.Style
+            Text = text, Style = style
         };
         var document = new ProjectDocument
         {

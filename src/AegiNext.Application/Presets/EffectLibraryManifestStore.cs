@@ -14,11 +14,12 @@ internal static class EffectLibraryManifestStore
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
     private static readonly SearchValues<char> hexadecimal = SearchValues.Create("0123456789abcdef");
     private static readonly JsonSerializerOptions options = CreateOptions();
+    private static readonly JsonTypeInfo<EffectLibraryManifest> typeInfo = (JsonTypeInfo<EffectLibraryManifest>)options.GetTypeInfo(typeof(EffectLibraryManifest));
 
     internal static byte[] Serialize(EffectLibraryManifest manifest)
     {
         Validate(manifest);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, options);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, typeInfo);
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
             throw new InvalidDataException("效果库清单超过容量预算。");
@@ -49,7 +50,7 @@ internal static class EffectLibraryManifestStore
             {
                 return null;
             }
-            var manifest = document.RootElement.Deserialize<EffectLibraryManifest>(options) ??
+            var manifest = document.RootElement.Deserialize(typeInfo) ??
                 throw new JsonException("效果库清单不能为 null。");
             Validate(manifest);
             return manifest;
@@ -140,8 +141,7 @@ internal static class EffectLibraryManifestStore
 
     private static JsonSerializerOptions CreateOptions()
     {
-        var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(info =>
+        var resolver = AegiNextPersistenceContext.Default.WithAddedModifier(info =>
         {
             if (info.Type == typeof(EffectLibraryManifest))
             {

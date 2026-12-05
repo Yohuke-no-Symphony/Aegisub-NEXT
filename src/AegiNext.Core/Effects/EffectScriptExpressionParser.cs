@@ -96,7 +96,8 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
         }
         else if (token.StartsWith('"'))
         {
-            var value = System.Text.Json.JsonSerializer.Deserialize<string>(token) ?? string.Empty;
+            using var quoted = System.Text.Json.JsonDocument.Parse(token);
+            var value = quoted.RootElement.GetString() ?? string.Empty;
             ProjectValidator.ValidateText(value);
             left = new(EffectScriptExpressionKind.LITERAL, token, [], line, column + start) { Literal = EffectScriptParameterValue.FromString(value) };
             Next();

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using AegiNext.Application.Fonts;
 using AegiNext.Core.Fonts;
 using AegiNext.Core.Presets;
@@ -26,8 +27,11 @@ public static class EffectLibraryPackageStore
         WriteIndented = true,
         MaxDepth = 8,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        RespectRequiredConstructorParameters = true
+        RespectRequiredConstructorParameters = true,
+        TypeInfoResolver = AegiNextPersistenceContext.Default
     };
+
+    private static readonly JsonTypeInfo<EffectLibraryPackageManifest> typeInfo = (JsonTypeInfo<EffectLibraryPackageManifest>)options.GetTypeInfo(typeof(EffectLibraryPackageManifest));
 
     /// <summary>流式读取并完整验证效果库包，不向文件系统解压。</summary>
     public static Task<EffectLibraryPackage> LoadAsync(string path, CancellationToken cancellationToken = default)
@@ -169,7 +173,7 @@ public static class EffectLibraryPackageStore
             IncludesFonts = package.IncludesFonts,
             FontFamilies = package.IncludesFonts ? PrivateFontFiles.References(package.FontFamilies) : []
         };
-        var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, options);
+        var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, typeInfo);
         if (manifestBytes.Length > MAXIMUM_MANIFEST_BYTES || files.Count >= MAXIMUM_ENTRY_COUNT ||
             files.Values.Sum(bytes => (long)bytes.Length) + manifestBytes.Length > MAXIMUM_FILE_BYTES)
         {
@@ -218,7 +222,7 @@ public static class EffectLibraryPackageStore
             _ = strictUtf8.GetCharCount(manifestBytes);
             using var document = JsonDocument.Parse(manifestBytes, new() { MaxDepth = 8 });
             RejectDuplicateKeys(document.RootElement);
-            var manifest = document.RootElement.Deserialize<EffectLibraryPackageManifest>(options) ??
+            var manifest = document.RootElement.Deserialize(typeInfo) ??
                 throw new InvalidDataException("交换包清单不能为 null。");
             if (manifest.Version != (stylesOnly ? 1 : 2) || manifest.Format != (stylesOnly ? "aeginext.styles" : "aeginext.library") ||
                 manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||

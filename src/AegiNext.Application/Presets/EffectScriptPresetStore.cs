@@ -15,6 +15,7 @@ public static class EffectScriptPresetStore
     public const int MAXIMUM_FILE_BYTES = 8 * 1024 * 1024;
     private static readonly UTF8Encoding utf8 = new(false, true);
     private static readonly JsonSerializerOptions options = CreateOptions();
+    private static readonly JsonTypeInfo<EffectScriptPresetDocument> typeInfo = (JsonTypeInfo<EffectScriptPresetDocument>)options.GetTypeInfo(typeof(EffectScriptPresetDocument));
 
     /// <summary>完整读取、验证个人库，不修改磁盘或调用方快照。</summary>
     public static async Task<EffectScriptPresetDocument> LoadAsync(string path, CancellationToken cancellationToken = default)
@@ -27,7 +28,7 @@ public static class EffectScriptPresetStore
     public static byte[] Serialize(EffectScriptPresetDocument collection)
     {
         EffectScriptPresetService.Validate(collection);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(collection, options);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(collection, typeInfo);
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
             throw new InvalidDataException("特效脚本库超过 8 MiB。");
@@ -55,7 +56,7 @@ public static class EffectScriptPresetStore
                 throw new JsonException("脚本库缺少版本或模板集合。");
             }
 
-            var collection = root.Deserialize<EffectScriptPresetDocument>(options) ?? throw new JsonException("脚本库不能为 null。");
+            var collection = root.Deserialize(typeInfo) ?? throw new JsonException("脚本库不能为 null。");
             EffectScriptPresetService.Validate(collection);
             return collection;
         }
@@ -209,8 +210,7 @@ public static class EffectScriptPresetStore
 
     private static JsonSerializerOptions CreateOptions()
     {
-        var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(info =>
+        var resolver = AegiNextPersistenceContext.Default.WithAddedModifier(info =>
         {
             if (info.Kind == JsonTypeInfoKind.Object &&
                 (info.Type == typeof(EffectScriptPresetDocument) || info.Type == typeof(EffectScriptPreset)))

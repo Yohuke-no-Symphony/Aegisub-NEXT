@@ -16,6 +16,7 @@ public static class SubtitleStylePresetMetadataStore
     public const int MAXIMUM_FILE_BYTES = 16 * 1024 * 1024;
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
     private static readonly JsonSerializerOptions options = CreateOptions();
+    private static readonly JsonTypeInfo<SubtitleStylePresetCollection> typeInfo = (JsonTypeInfo<SubtitleStylePresetCollection>)options.GetTypeInfo(typeof(SubtitleStylePresetCollection));
 
     /// <summary>读取并验证交换文件；文件不存在时抛出对应 I/O 异常。</summary>
     public static async Task<SubtitleStylePresetCollection> LoadAsync(string path, CancellationToken cancellationToken = default)
@@ -66,7 +67,7 @@ public static class SubtitleStylePresetMetadataStore
     public static byte[] Serialize(SubtitleStylePresetCollection collection)
     {
         SubtitleStylePresetValidator.Validate(collection);
-        var result = JsonSerializer.SerializeToUtf8Bytes(collection, options);
+        var result = JsonSerializer.SerializeToUtf8Bytes(collection, typeInfo);
         if (result.Length > MAXIMUM_FILE_BYTES)
         {
             throw new InvalidDataException("预设文件超过 16 MiB。");
@@ -94,7 +95,7 @@ public static class SubtitleStylePresetMetadataStore
                 throw new JsonException("不支持旧版样式库，请使用当前版本重新导出。");
             }
             var content = parsed.RootElement;
-            var collection = content.Deserialize<SubtitleStylePresetCollection>(options) ??
+            var collection = content.Deserialize(typeInfo) ??
                 throw new JsonException("样式库不能为 null。");
             SubtitleStylePresetValidator.Validate(collection);
             return collection;
@@ -107,8 +108,7 @@ public static class SubtitleStylePresetMetadataStore
 
     private static JsonSerializerOptions CreateOptions()
     {
-        var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(info =>
+        var resolver = AegiNextPersistenceContext.Default.WithAddedModifier(info =>
         {
             if (info.Kind == JsonTypeInfoKind.Object &&
                 (info.Type.Namespace == typeof(SubtitleStylePreset).Namespace || info.Type.Namespace == typeof(SubtitleStyle).Namespace ||
@@ -132,7 +132,7 @@ public static class SubtitleStylePresetMetadataStore
             RespectRequiredConstructorParameters = true,
             TypeInfoResolver = resolver
         };
-        result.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        AegiNextPersistenceContext.AddStrictEnumConverters(result);
         return result;
     }
 

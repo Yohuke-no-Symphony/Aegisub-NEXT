@@ -8,8 +8,8 @@ internal static class ClipMaskPlacementJsonMigration
 {
     internal static void Upgrade(JsonObject document, JsonSerializerOptions options)
     {
-        var width = document["width"]?.Deserialize<int>(options) ?? throw new JsonException("The project canvas width is missing.");
-        var height = document["height"]?.Deserialize<int>(options) ?? throw new JsonException("The project canvas height is missing.");
+        var width = document["width"]?.Deserialize(MigrationJson.TypeInfo<int>(options)) ?? throw new JsonException("The project canvas width is missing.");
+        var height = document["height"]?.Deserialize(MigrationJson.TypeInfo<int>(options)) ?? throw new JsonException("The project canvas height is missing.");
         if (width <= 0 || height <= 0)
         {
             throw new JsonException("The project canvas dimensions must be positive.");
@@ -52,7 +52,7 @@ internal static class ClipMaskPlacementJsonMigration
             throw new JsonException("A legacy mask must contain its complete pixel pivot.");
         }
 
-        var pivot = pivotNode.Deserialize<ScenePoint>(options);
+        var pivot = pivotNode.Deserialize(MigrationJson.TypeInfo<ScenePoint>(options));
         if (!double.IsFinite(pivot.X) || !double.IsFinite(pivot.Y) ||
             pivot.X is < -1e9 or > 1e9 || pivot.Y is < -1e9 or > 1e9)
         {
@@ -61,9 +61,9 @@ internal static class ClipMaskPlacementJsonMigration
 
         var prepared = mask.DeepClone().AsObject();
         prepared["transform"]!.AsObject().Remove("pivot");
-        prepared["placement"] = JsonSerializer.SerializeToNode(new LayerPosition(), options);
-        prepared["referenceFrame"] = JsonSerializer.SerializeToNode(new MaskReferenceFrame(), options);
-        var geometry = prepared.Deserialize<ClipMask>(options) ?? throw new JsonException("A legacy mask cannot be null.");
+        prepared["placement"] = JsonSerializer.SerializeToNode(new LayerPosition(), MigrationJson.TypeInfo<LayerPosition>(options));
+        prepared["referenceFrame"] = JsonSerializer.SerializeToNode(new MaskReferenceFrame(), MigrationJson.TypeInfo<MaskReferenceFrame>(options));
+        var geometry = prepared.Deserialize(MigrationJson.TypeInfo<ClipMask>(options)) ?? throw new JsonException("A legacy mask cannot be null.");
         var line = new SubtitleLine();
         ProjectValidator.Validate(new()
         {
@@ -78,7 +78,7 @@ internal static class ClipMaskPlacementJsonMigration
             Offset = new(pivot.X - anchor.X * canvasSize.X, pivot.Y - anchor.Y * canvasSize.Y)
         };
         transform.Remove("pivot");
-        mask["placement"] = JsonSerializer.SerializeToNode(placement, options);
-        mask["referenceFrame"] = JsonSerializer.SerializeToNode(frame, options);
+        mask["placement"] = JsonSerializer.SerializeToNode(placement, MigrationJson.TypeInfo<LayerPosition>(options));
+        mask["referenceFrame"] = JsonSerializer.SerializeToNode(frame, MigrationJson.TypeInfo<MaskReferenceFrame>(options));
     }
 }

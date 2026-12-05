@@ -11,6 +11,7 @@ namespace AegiNext.Application;
 public static class ProjectStore
 {
     private static readonly JsonSerializerOptions options = CreateOptions();
+    private static readonly JsonTypeInfo<ProjectDocument> typeInfo = (JsonTypeInfo<ProjectDocument>)options.GetTypeInfo(typeof(ProjectDocument));
     private static readonly JsonDocumentOptions documentOptions = new()
     {
         MaxDepth = 128,
@@ -80,7 +81,7 @@ public static class ProjectStore
             await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 65536, FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
-                await JsonSerializer.SerializeAsync(stream, document, options, cancellationToken).ConfigureAwait(false);
+                await JsonSerializer.SerializeAsync(stream, document, typeInfo, cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
                 stream.Flush(true);
             }
@@ -100,7 +101,7 @@ public static class ProjectStore
     {
         document = RotationVectorProjectMigration.Normalize(document);
         ProjectValidator.Validate(document);
-        return JsonSerializer.SerializeToUtf8Bytes(document, options);
+        return JsonSerializer.SerializeToUtf8Bytes(document, typeInfo);
     }
 
     /// <summary>验证工程可按存储配置完整序列化，不保留完整 JSON 字节数组。</summary>
@@ -108,7 +109,7 @@ public static class ProjectStore
     {
         document = RotationVectorProjectMigration.Normalize(document);
         ProjectValidator.Validate(document);
-        JsonSerializer.Serialize(Stream.Null, document, options);
+        JsonSerializer.Serialize(Stream.Null, document, typeInfo);
     }
 
     /// <summary>计算存储 JSON 的 SHA-256 小写指纹，不保留完整 JSON 字节数组。</summary>
@@ -118,7 +119,7 @@ public static class ProjectStore
         ProjectValidator.Validate(document);
         using var hash = SHA256.Create();
         using var stream = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write);
-        JsonSerializer.Serialize(stream, document, options);
+        JsonSerializer.Serialize(stream, document, typeInfo);
         stream.FlushFinalBlock();
         return Convert.ToHexStringLower(hash.Hash!);
     }
@@ -168,8 +169,7 @@ public static class ProjectStore
 
         if (number == ProjectDocument.CURRENT_VERSION)
         {
-            var current = RotationVectorProjectMigration.Normalize(root.Deserialize<ProjectDocument>(options) ??
-                throw new JsonException("The project cannot be null."));
+            var current = ReadCurrent(root);
             ProjectValidator.Validate(current);
             return current;
         }
@@ -200,10 +200,7 @@ public static class ProjectStore
         {
             SubtitleContentJsonMigration.UpgradeProject(content, number);
             ClipMaskJsonMigration.UpgradeLegacy(content);
-            using var normalized = JsonDocument.Parse(content.ToJsonString(new()
-            {
-                MaxDepth = 128
-            }), documentOptions);
+            using var normalized = JsonDocument.Parse(content.ToJsonString(options), documentOptions);
             content = VectorAnimationJsonMigration.Upgrade(normalized.RootElement, options);
         }
 
@@ -218,8 +215,8 @@ public static class ProjectStore
             SubtitleKaraokeStyleJsonMigration.Upgrade(content, options);
         }
         content["version"] = ProjectDocument.CURRENT_VERSION;
-        var document = RotationVectorProjectMigration.Normalize(content.Deserialize<ProjectDocument>(options) ??
-            throw new JsonException("The project cannot be null."));
+        using var upgraded = JsonDocument.Parse(content.ToJsonString(options), documentOptions);
+        var document = ReadCurrent(upgraded.RootElement);
         if (number < 11)
         {
             return LegacySubtitleKaraokeMigration.Upgrade(document);
@@ -228,10 +225,16 @@ public static class ProjectStore
         return document;
     }
 
+    private static ProjectDocument ReadCurrent(JsonElement root)
+    {
+        var project = root.Deserialize(typeInfo) ??
+            throw new JsonException("The project cannot be null.");
+        return RotationVectorProjectMigration.Normalize(ProjectStorageDefaults.Restore(project, root));
+    }
+
     private static JsonSerializerOptions CreateOptions()
     {
-        var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(info =>
+        var resolver = AegiNextPersistenceContext.Default.WithAddedModifier(info =>
         {
             if (info.Type.Namespace == typeof(ProjectDocument).Namespace && info.Kind == JsonTypeInfoKind.Object)
             {
@@ -308,7 +311,7 @@ public static class ProjectStore
             TypeInfoResolver = resolver
         };
         result.Converters.Add(new MediaTimeJsonConverter());
-        result.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        AegiNextPersistenceContext.AddStrictEnumConverters(result);
         return result;
     }
 

@@ -55,7 +55,7 @@ public sealed record EffectScriptParameterValue(EffectScriptParameterKind Kind)
             EffectScriptParameterKind.NUMBER => Number.ToString("G29", CultureInfo.InvariantCulture),
             EffectScriptParameterKind.DURATION => FormatDuration(),
             EffectScriptParameterKind.BOOLEAN => Boolean ? "true" : "false",
-            EffectScriptParameterKind.STRING => System.Text.Json.JsonSerializer.Serialize(Text),
+            EffectScriptParameterKind.STRING => Text is null ? "null" : "\"" + System.Text.Json.JsonEncodedText.Encode(Text) + "\"",
             _ => (Kind == EffectScriptParameterKind.COLOR ? "rgba" : Kind == EffectScriptParameterKind.VECTOR3 ? "vec3" : "vec2") +
                 "(" + string.Join(", ", Enumerable.Range(0, Animation!.Value.ComponentCount)
                     .Select(index => FormatComponent(Animation.Value.GetComponent(index)))) + ")"

@@ -68,7 +68,8 @@ internal static class FlatClipJsonMigration
             metadata.Remove("children");
             metadata["kind"] = "SHAPE";
             metadata["trackId"] = ProjectTrack.DEFAULT_TRACK_ID;
-            var group = metadata.Deserialize<ProjectLayer>(options) ?? throw new JsonException("A legacy group cannot be null.");
+            var group = MigrationJson.Deserialize<ProjectLayer>(metadata, options, ProjectStorageDefaults.RestoreLayer) ??
+                throw new JsonException("A legacy group cannot be null.");
             if (group.SubtitleId is not null || group.Shape is not null || group.Image is not null)
             {
                 throw new JsonException("A legacy group cannot contain subtitle, shape, or image payloads.");
@@ -83,9 +84,9 @@ internal static class FlatClipJsonMigration
             foreach (var childNode in children)
             {
                 var child = childNode as JsonObject ?? throw new JsonException("A legacy group child cannot be null.");
-                var start = child["start"]?.Deserialize<MediaTime>(options) ?? throw new JsonException("A legacy group child is missing its start time.");
-                var end = child["end"]?.Deserialize<MediaTime>(options) ?? throw new JsonException("A legacy group child is missing its end time.");
-                var blend = child["blend"]?.Deserialize<BlendMode>(options) ?? throw new JsonException("A legacy group child is missing its blend mode.");
+                var start = child["start"]?.Deserialize(MigrationJson.TypeInfo<MediaTime>(options)) ?? throw new JsonException("A legacy group child is missing its start time.");
+                var end = child["end"]?.Deserialize(MigrationJson.TypeInfo<MediaTime>(options)) ?? throw new JsonException("A legacy group child is missing its end time.");
+                var blend = child["blend"]?.Deserialize(MigrationJson.TypeInfo<BlendMode>(options)) ?? throw new JsonException("A legacy group child is missing its blend mode.");
                 if (start < group.Start || end > group.End || blend != BlendMode.NORMAL)
                 {
                     throw CannotFlatten(group);
@@ -119,10 +120,10 @@ internal static class FlatClipJsonMigration
             var trackId = CreateSceneTrackId(id, trackIds);
             sceneTracks.Add(id, trackId);
             var track = new ProjectTrack { Id = trackId, Name = CreateSceneTrackName(layer["name"]?.GetValue<string>() ?? "Clip") };
-            tracks.Add(JsonSerializer.SerializeToNode(track, options));
+            tracks.Add(JsonSerializer.SerializeToNode(track, MigrationJson.TypeInfo<ProjectTrack>(options)));
             clip["trackId"] = trackId;
         }
-        flattened.Add(clip);
+        flattened.Add((JsonNode)clip);
     }
 
     private static (JsonArray Tracks, Dictionary<Guid, List<Guid>> Owners) ArrangeTracks(JsonArray clips,
@@ -130,8 +131,8 @@ internal static class FlatClipJsonMigration
     {
         var originals = legacyTracks.OfType<JsonObject>().ToArray();
         var originalIds = originals.Select(track => RequiredId(track, "id")).ToArray();
-        var parsed = clips.Select(clip => clip!.Deserialize<ProjectLayer>(options) ??
-            throw new JsonException("A legacy clip cannot be null.")).ToArray();
+        var parsed = clips.Select(clip => MigrationJson.Deserialize<ProjectLayer>(clip, options,
+            ProjectStorageDefaults.RestoreLayer) ?? throw new JsonException("A legacy clip cannot be null.")).ToArray();
         var allocation = new LegacyTrackOrderAllocator(parsed, originalIds).Allocate();
         var reverse = new LegacyTrackOrderAllocator(parsed, originalIds, true).Allocate();
         if (reverse.TrackOwners.Length < allocation.TrackOwners.Length)
@@ -275,7 +276,7 @@ internal static class FlatClipJsonMigration
                     mapped["ownerId"] = trackId;
                     if (identities.Add(mapped.ToJsonString()))
                     {
-                        upgraded.Add(mapped);
+                        upgraded.Add((JsonNode)mapped);
                     }
                 }
             }

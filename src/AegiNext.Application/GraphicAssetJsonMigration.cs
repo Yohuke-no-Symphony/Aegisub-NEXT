@@ -18,7 +18,7 @@ internal static class GraphicAssetJsonMigration
             {
                 var path = value["relativePath"]?.GetValue<string>() ?? string.Empty;
                 var name = path.Split('/').LastOrDefault();
-                items.Add(new JsonObject
+                items.Add((JsonNode)new JsonObject
                 {
                     ["id"] = value["id"]?.DeepClone(),
                     ["assetId"] = value["id"]?.DeepClone(),

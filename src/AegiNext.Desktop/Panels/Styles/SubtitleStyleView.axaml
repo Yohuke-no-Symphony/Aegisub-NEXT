@@ -7,15 +7,69 @@
   <ScrollViewer>
     <StackPanel Name="StylePanel" Margin="4" Spacing="12">
       <TextBlock Classes="field" Text="{Loc Key=Workbench.StylePreset}" />
-      <Grid Name="StylePresetActions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-        <ComboBox Name="SubtitleStylePresetCombo" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                  ItemsSource="{Binding Presets, Mode=OneWay}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}">
-          <ComboBox.SelectionBoxItemTemplate>
+      <Grid Name="StylePresetActions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+        <controls:SubtitleStylePresetPicker Name="SubtitleStylePresetCombo" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                          ItemsSource="{Binding Presets, Mode=OneWay}" SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                                          MaxDropDownHeight="388" AutomationProperties.Name="{Loc Key=Workbench.StylePreset}">
+          <controls:SubtitleStylePresetPicker.SelectionBoxItemTemplate>
             <DataTemplate x:DataType="editing:StylePresetListItem">
               <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
             </DataTemplate>
-          </ComboBox.SelectionBoxItemTemplate>
-        </ComboBox>
+          </controls:SubtitleStylePresetPicker.SelectionBoxItemTemplate>
+          <controls:SubtitleStylePresetPicker.ItemsPanel>
+            <ItemsPanelTemplate>
+              <controls:SubtitleStylePresetGrid Margin="4" />
+            </ItemsPanelTemplate>
+          </controls:SubtitleStylePresetPicker.ItemsPanel>
+          <controls:SubtitleStylePresetPicker.ItemContainerTheme>
+            <ControlTheme TargetType="ComboBoxItem">
+              <Setter Property="Margin" Value="3" />
+              <Setter Property="Padding" Value="7" />
+              <Setter Property="Background" Value="{DynamicResource PreviewSurface}" />
+              <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}" />
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="CornerRadius" Value="8" />
+              <Setter Property="Template">
+                <ControlTemplate>
+                  <ContentPresenter Name="PART_ContentPresenter" Padding="{TemplateBinding Padding}"
+                                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
+                                    Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </ControlTemplate>
+              </Setter>
+              <Style Selector="^:pointerover">
+                <Setter Property="Background" Value="{DynamicResource PreviewBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource PreviewMuted}" />
+              </Style>
+              <Style Selector="^:selected">
+                <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource WorkbenchDockActiveForeground}" />
+              </Style>
+            </ControlTheme>
+          </controls:SubtitleStylePresetPicker.ItemContainerTheme>
+          <controls:SubtitleStylePresetPicker.ItemTemplate>
+            <DataTemplate x:DataType="editing:StylePresetListItem">
+              <StackPanel Spacing="3" ToolTip.Tip="{Binding Name}">
+                <Border Height="48" Background="#181C23" CornerRadius="5" ClipToBounds="True">
+                  <Grid>
+                    <TextBlock Text="{Loc Key=Workbench.SubtitlePreviewText}" Foreground="#BFC8D6"
+                               VerticalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <controls:SubtitleStylePresetPreview PreviewStyle="{Binding Style}" Text="{Loc Key=Workbench.SubtitlePreviewText}" />
+                  </Grid>
+                </Border>
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <TextBlock Classes="field" TextTrimming="CharacterEllipsis">
+                  <TextBlock.Text>
+                    <MultiBinding StringFormat="{}{0} · {1:0.##}">
+                      <Binding Path="Style.FontFamily" />
+                      <Binding Path="Style.FontSize" />
+                    </MultiBinding>
+                  </TextBlock.Text>
+                </TextBlock>
+              </StackPanel>
+            </DataTemplate>
+          </controls:SubtitleStylePresetPicker.ItemTemplate>
+        </controls:SubtitleStylePresetPicker>
         <Button Name="ApplyStyleButton" Grid.Column="1" Command="{Binding ApplyStyleCommand}"
                 IsEnabled="{Binding CanApplyPreset}">
           <controlsCommon:IconText IconKey="ApplyStyle" Text="{Loc Key=Workbench.ApplyStyle}" />

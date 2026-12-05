@@ -1,18 +1,25 @@
 using AegiNext.Desktop.EffectLibrary;
+using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using AegiNext.Core.Presets;
+using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Panels.Styles;
 using AegiNext.Desktop.Settings;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Material.Icons;
 using Material.Icons.Avalonia;
 
@@ -20,6 +27,126 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class StylesPanelLayoutUiTests
 {
+    [AvaloniaTheory]
+    [InlineData(320, true)]
+    [InlineData(480, false)]
+    public async Task PresetCardsRenderAndSupportKeyboardAndPointerSelectionBeforeApplying(double width, bool dark)
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        await context.Session.Styles.Completion;
+        for (var index = 0; index < 12; index++)
+        {
+            await context.Session.Styles.UpsertAsync(new(Guid.NewGuid(), $"Preset {index:00}", new()
+            {
+                FontSize = 52 + index,
+                Fill = new(0.4 + index * 0.05, 0.1, 0.2)
+            }));
+        }
+        var cueId = context.Session.Editor.AddSubtitle(new(0), new(4), "Subtitle preview fixture");
+        context.Session.SelectCue(cueId);
+        var model = context.ViewModel.Styles.Subtitle;
+        model.SelectedPreset = model.Presets[0];
+        var view = new StylesPanelView(context.ViewModel.Styles, context.Session);
+        var window = new Window
+        {
+            Width = width, Height = 720, Content = view, RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light
+        };
+        try
+        {
+            window.Show();
+            var picker = UiTestActions.Find<SubtitleStylePresetPicker>(view, "SubtitleStylePresetCombo");
+            var selectorPoint = AssertPointerHits(window, picker);
+            var original = context.Session.DocumentSnapshot;
+            window.MouseDown(selectorPoint, MouseButton.Left);
+            window.MouseUp(selectorPoint, MouseButton.Left);
+            Flush(window);
+
+            Assert.True(picker.IsDropDownOpen);
+            var first = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(0));
+            var second = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(1));
+            var nextRow = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(3));
+            var popupRoot = TopLevel.GetTopLevel(first)!;
+            popupRoot.UpdateLayout();
+            var grid = Assert.IsType<SubtitleStylePresetGrid>(picker.ItemsPanelRoot);
+            var scroller = grid.GetVisualAncestors().OfType<ScrollViewer>().First();
+            Assert.InRange(grid.Bounds.Width, 200, window.ClientSize.Width);
+            Assert.Equal(first.Bounds.Top, second.Bounds.Top);
+            Assert.True(second.Bounds.Left > first.Bounds.Right);
+            Assert.True(nextRow.Bounds.Top > second.Bounds.Bottom);
+            Assert.True(scroller.Extent.Height > scroller.Viewport.Height);
+            Assert.True(first.IsSelected);
+            Assert.Contains(second.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == "sans-serif · 53");
+
+            var preview = Assert.Single(second.GetVisualDescendants().OfType<VideoFramePresenter>());
+            var timeout = Stopwatch.StartNew();
+            while (preview.Source is null && timeout.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                await Task.Delay(15, TestContext.Current.CancellationToken);
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.True(HasColoredGlyphs(Assert.IsType<WriteableBitmap>(preview.Source)));
+
+            Assert.True(first.IsFocused);
+            popupRoot.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
+            popupRoot.KeyRelease(Key.Right, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.True(second.IsFocused);
+            popupRoot.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            popupRoot.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.True(nextRow.IsFocused);
+            popupRoot.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            popupRoot.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            Flush(window);
+            Assert.False(picker.IsDropDownOpen);
+            Assert.Null(preview.Source);
+            Assert.Same(model.Presets[0], model.SelectedPreset);
+
+            window.MouseDown(selectorPoint, MouseButton.Left);
+            window.MouseUp(selectorPoint, MouseButton.Left);
+            Flush(window);
+            second = Assert.IsType<ComboBoxItem>(picker.ContainerFromIndex(1));
+            popupRoot = TopLevel.GetTopLevel(second)!;
+            popupRoot.UpdateLayout();
+            var cardBounds = BoundsIn(second, popupRoot);
+            popupRoot.MouseDown(cardBounds.Center, MouseButton.Left);
+            popupRoot.MouseUp(cardBounds.Center, MouseButton.Left);
+            Flush(window);
+            Assert.False(picker.IsDropDownOpen);
+            var selected = Assert.IsType<StylePresetListItem>(model.SelectedPreset);
+            Assert.Same(model.Presets[1], selected);
+            Assert.Same(original, context.Session.DocumentSnapshot);
+
+            var apply = UiTestActions.Find<Button>(view, "ApplyStyleButton");
+            UiTestActions.Click(window, apply);
+            await Assert.IsAssignableFrom<IAsyncRelayCommand>(apply.Command).ExecutionTask!;
+            Assert.Equal(selected.Style!.Fill, context.Session.DocumentSnapshot.Subtitles.Single(cue => cue.Id == cueId).Style.Fill);
+        }
+        finally
+        {
+            window.Close();
+            view.Dispose();
+        }
+    }
+
+    private static bool HasColoredGlyphs(WriteableBitmap bitmap)
+    {
+        using var pixels = bitmap.Lock();
+        var buffer = new byte[pixels.RowBytes * bitmap.PixelSize.Height];
+        Marshal.Copy(pixels.Address, buffer, 0, buffer.Length);
+        for (var row = 0; row < bitmap.PixelSize.Height; row++)
+        {
+            for (var column = 0; column < bitmap.PixelSize.Width; column++)
+            {
+                var offset = row * pixels.RowBytes + column * 4;
+                if (buffer[offset + 2] > 120 && buffer[offset + 2] > buffer[offset + 1] + 30)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     [AvaloniaTheory]
     [InlineData(320, "en-US", false)]
     [InlineData(320, "en-US", true)]

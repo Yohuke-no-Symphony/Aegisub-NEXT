@@ -18,7 +18,7 @@ internal static class VectorAnimationJsonMigration
             {
                 if (line["id"] is JsonValue id && id.TryGetValue<Guid>(out var subtitleId) && line["style"] is JsonObject style)
                 {
-                    if (!styles.TryAdd(subtitleId, style.Deserialize<SubtitleStyle>(options) ?? throw new JsonException("The subtitle style cannot be null.")))
+                    if (!styles.TryAdd(subtitleId, style.Deserialize(MigrationJson.TypeInfo<SubtitleStyle>(options)) ?? throw new JsonException("The subtitle style cannot be null.")))
                     {
                         throw new JsonException("Duplicate subtitle ID.");
                     }
@@ -66,7 +66,8 @@ internal static class VectorAnimationJsonMigration
                 };
             }
 
-            var value = layer["transform"]!.Deserialize<LayerTransform>(options) ?? throw new JsonException("The layer transform cannot be null.");
+            var value = MigrationJson.Deserialize<LayerTransform>(layer["transform"]!, options,
+                ProjectStorageDefaults.RestoreTransform) ?? throw new JsonException("The layer transform cannot be null.");
             var hasLegacyColor = layer["tracks"] is JsonArray tracks && tracks.OfType<JsonObject>().Any(track =>
                 track["target"]?["property"] is JsonValue property && property.TryGetValue<string>(out var name) &&
                 Enum.TryParse<AnimationProperty>(name, ignoreCase: true, out var animationProperty) &&
@@ -87,8 +88,8 @@ internal static class VectorAnimationJsonMigration
                 }
                 else
                 {
-                    fill = layer["fill"]?.Deserialize<SceneColor>(options) ?? throw new JsonException("A legacy color track is missing the layer fill.");
-                    stroke = layer["stroke"]?.Deserialize<SceneColor>(options) ?? throw new JsonException("A legacy color track is missing the layer stroke.");
+                    fill = layer["fill"]?.Deserialize(MigrationJson.TypeInfo<SceneColor>(options)) ?? throw new JsonException("A legacy color track is missing the layer fill.");
+                    stroke = layer["stroke"]?.Deserialize(MigrationJson.TypeInfo<SceneColor>(options)) ?? throw new JsonException("A legacy color track is missing the layer stroke.");
                 }
             }
 
@@ -138,12 +139,15 @@ internal static class VectorAnimationJsonMigration
             }
         }
 
-        var tracks = nodes.Deserialize<ImmutableArray<AnimationTrack>>(options);
+        var tracks = nodes.Deserialize(MigrationJson.TypeInfo<ImmutableArray<AnimationTrack>>(options));
         if (tracks.IsDefault || tracks.Any(track => track is null))
         {
             throw new JsonException("The animation track collection contains a null item.");
         }
 
+        using var legacyTracks = JsonDocument.Parse(nodes.ToJsonString(), new() { MaxDepth = options.MaxDepth });
+        tracks = tracks.Zip(legacyTracks.RootElement.EnumerateArray(), ProjectStorageDefaults.RestoreTrack)
+            .ToImmutableArray();
         var result = LegacyAnimationTrackMigration.Merge(tracks, AnimationProperty.POSITION, transform.Position);
         result = LegacyAnimationTrackMigration.Merge(result, AnimationProperty.SCALE, transform.Scale);
         if (fill is { } fillValue)
@@ -158,7 +162,7 @@ internal static class VectorAnimationJsonMigration
 
         if (result != tracks)
         {
-            owner["tracks"] = JsonSerializer.SerializeToNode(result, options);
+            owner["tracks"] = JsonSerializer.SerializeToNode(result, MigrationJson.TypeInfo<ImmutableArray<AnimationTrack>>(options));
         }
     }
 }

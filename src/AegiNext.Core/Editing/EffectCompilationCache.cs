@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Globalization;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
 
@@ -26,8 +26,8 @@ public sealed class EffectCompilationCache
                 string.Join(',', contour.Nodes.Select(node => node.Id))))
             : layer.Mask?.GetType().Name ?? string.Empty;
         var key = new EffectPlanCacheKey(layer.Id, instance.Id, instance.Source,
-            JsonSerializer.Serialize(instance.Parameters.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Select(pair => new KeyValuePair<string, string>(pair.Key, pair.Value.ToSource())).ToArray()),
+            string.Concat(instance.Parameters.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => EncodePart(pair.Key) + EncodePart(pair.Value.ToSource()))),
             instance.Start, instance.End, layer.End - layer.Start, layer.AnimationOffset, layer.Kind,
             subtitle?.Id, subtitle?.Text ?? string.Empty, instance.TargetContext,
             range?.Utf16Start ?? 0, range?.Utf16Length ?? 0, topology);
@@ -57,4 +57,6 @@ public sealed class EffectCompilationCache
             return plan;
         }
     }
+
+    private static string EncodePart(string value) => value.Length.ToString(CultureInfo.InvariantCulture) + ":" + value;
 }
