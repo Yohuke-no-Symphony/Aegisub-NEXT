@@ -273,7 +273,7 @@ public sealed partial class SubtitleTimelineControl
                             }
                         }
                     }
-                    var textLeft = maskBadge?.Right + 4 ?? rectangle.Left + 6;
+                    var textLeft = maskBadge?.Right + 4 ?? Math.Max(rectangle.Left, HeaderWidth) + 6;
                     if (rectangle.Right - 3 > textLeft && rectangle.Height >= 10)
                     {
                         var text = clip.SubtitleId is { } cueId ? cuesById[cueId].Text.Replace('\n', ' ') : clip.Name;

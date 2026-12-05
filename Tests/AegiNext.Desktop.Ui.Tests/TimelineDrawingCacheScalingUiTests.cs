@@ -16,6 +16,39 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class TimelineDrawingCacheScalingUiTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ScrollingPastTheClipStartKeepsTheTextPrefixAtTheTrackHeader(bool navigating)
+    {
+        using var environment = new UiTestEnvironment();
+        var cue = new SubtitleLine { Start = new(1), End = new(7, 2), Text = "也会觉得「这家伙我打得过」" };
+        var layer = new ProjectLayer { SubtitleId = cue.Id, Start = cue.Start, End = cue.End };
+        using var timeline = new SubtitleTimelineControl { IsWaveformVisible = false, IsSpectrumVisible = false };
+        timeline.SetDocument(new() { Subtitles = [cue], Layers = [layer] }, cue.Id, layer);
+        var window = new Window { Width = 640, Height = 200, Content = timeline };
+        window.Show();
+        try
+        {
+            window.SetRenderScaling(1);
+            Flush(window);
+            timeline.SetViewport(new(1, 100), 30, navigating);
+            using var atStart = Capture(timeline.Bounds.Size, 1, timeline.Render);
+
+            timeline.SetViewport(new(3, 100), 30, navigating);
+            var clip = timeline.GetClipRectangle(layer.Id)!.Value;
+            Assert.True(clip.Left < timeline.HeaderWidth);
+            using var scrolled = Capture(timeline.Bounds.Size, 1, timeline.Render);
+            var textLeft = timeline.HeaderWidth + 6;
+            var visibleText = new Rect(textLeft, clip.Top + 3, clip.Right - 3 - textLeft, clip.Height - 6);
+            AssertEquivalent(atStart, scrolled, visibleText, 1);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData(1d, false)]
     [InlineData(1.5d, false)]
     [InlineData(2d, false)]
