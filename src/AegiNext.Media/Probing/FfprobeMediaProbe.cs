@@ -35,9 +35,10 @@ public sealed class FfprobeMediaProbe
         var hash = await HashToolAsync(cancellationToken).ConfigureAwait(false);
         var identityOutput = await RunAsync(["-v", "error", "-of", "json", "-show_program_version", "-show_library_versions"], cancellationToken).ConfigureAwait(false);
         var identity = FfprobeToolchain.ReadIdentity(identityOutput.StandardOutput, options.ExecutablePath, hash);
+        string[] additionalSections = options.IncludeSourceMetadata ? ["-show_chapters", "-show_programs", "-show_stream_groups"] : [];
         var mediaOutput = await RunAsync(
             ["-v", "error", "-of", "json", "-show_program_version", "-show_library_versions", "-show_streams", "-show_format",
-                "-protocol_whitelist", "file", "-probesize", "10485760", "-analyzeduration", "10000000", "-i", sourcePath], cancellationToken).ConfigureAwait(false);
+                .. additionalSections, "-protocol_whitelist", "file", "-probesize", "10485760", "-analyzeduration", "10000000", "-i", sourcePath], cancellationToken).ConfigureAwait(false);
         var observed = FfprobeToolchain.ReadIdentity(mediaOutput.StandardOutput, options.ExecutablePath, hash);
         if (observed.Version != identity.Version ||
             observed.LibraryVersions.Count != identity.LibraryVersions.Count ||
@@ -47,8 +48,12 @@ public sealed class FfprobeMediaProbe
             throw new InvalidDataException("The media tool changed during probing; run the operation again.");
         }
 
-        return new(sourcePath, FfprobeJsonReader.Read(mediaOutput.StandardOutput), identity,
-            string.Join(Environment.NewLine, new[] { identityOutput.StandardError, mediaOutput.StandardError }.Where(value => value.Length > 0)));
+        var (asset, sourceMetadata) = FfprobeJsonReader.Read(mediaOutput.StandardOutput, options.IncludeSourceMetadata);
+        return new(sourcePath, asset, identity,
+            string.Join(Environment.NewLine, new[] { identityOutput.StandardError, mediaOutput.StandardError }.Where(value => value.Length > 0)))
+        {
+            SourceMetadata = sourceMetadata
+        };
     }
 
     private async Task<MediaToolProcessOutput> RunAsync(string[] arguments, CancellationToken cancellationToken)

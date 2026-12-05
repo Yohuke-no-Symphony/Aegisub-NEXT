@@ -7,6 +7,31 @@ namespace AegiNext.Media.Tests.Probing;
 public class FfprobeJsonReaderTests
 {
     [Fact]
+    public void SourceMetadataKeepsNestedAndUnknownMediaFieldsAfterParsing()
+    {
+        var (_, metadata) = FfprobeJsonReader.Read("""
+            {
+              "program_version": {"version":"9.1"}, "library_versions": [],
+              "format": {"tags": {"custom tag": "节目"}, "future_field": true},
+              "streams": [{"index":4,"codec_type":"video","side_data_list":[{"side_data_type":"custom","payload":[0,"x"]}]}],
+              "chapters":[{"id":2,"tags":{"title":"Opening"}}],
+              "programs":[{"program_id":99,"streams":[{"index":4}]}],
+              "stream_groups":[{"components":[{"future_component":2.5}]}]
+            }
+            """, includeSourceMetadata: true);
+
+        var root = metadata!.Value;
+        Assert.False(root.TryGetProperty("program_version", out _));
+        Assert.False(root.TryGetProperty("library_versions", out _));
+        Assert.True(root.GetProperty("format").GetProperty("future_field").GetBoolean());
+        Assert.Equal("节目", root.GetProperty("format").GetProperty("tags").GetProperty("custom tag").GetString());
+        Assert.Equal("x", root.GetProperty("streams")[0].GetProperty("side_data_list")[0].GetProperty("payload")[1].GetString());
+        Assert.Equal("Opening", root.GetProperty("chapters")[0].GetProperty("tags").GetProperty("title").GetString());
+        Assert.Equal(4, root.GetProperty("programs")[0].GetProperty("streams")[0].GetProperty("index").GetInt32());
+        Assert.Equal(2.5, root.GetProperty("stream_groups")[0].GetProperty("components")[0].GetProperty("future_component").GetDouble());
+    }
+
+    [Fact]
     public void ReadsAllStreamsAndKeepsReportedTimesSeparateFromPts()
     {
         var asset = FfprobeJsonReader.Read("""
@@ -76,6 +101,21 @@ public class FfprobeJsonReaderTests
         Assert.Equal("5.1", audio.ChannelLayout);
         Assert.Null(asset.Streams[2].Video);
         Assert.Null(asset.Streams[2].Audio);
+    }
+
+    [Fact]
+    public void ReadsIndependent64BitContainerAndStreamBitRates()
+    {
+        var asset = FfprobeJsonReader.Read("""
+            { "format": { "bit_rate": "6000000000" }, "streams": [
+                { "index": 0, "bit_rate": 4000000000 }, { "index": 1, "bit_rate": "N/A" },
+                { "index": 2, "bit_rate": 0 }, { "index": 3 }
+            ] }
+            """);
+
+        Assert.Equal(6_000_000_000, asset.BitRate);
+        Assert.Equal(4_000_000_000, asset.Streams[0].BitRate);
+        Assert.All(asset.Streams.Skip(1), stream => Assert.Null(stream.BitRate));
     }
 
     [Fact]

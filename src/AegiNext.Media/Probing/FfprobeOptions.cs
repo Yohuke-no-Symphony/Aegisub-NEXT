@@ -38,4 +38,7 @@ public sealed record FfprobeOptions
     public int MaximumOutputCharacters { get; }
 
     public int MaximumErrorCharacters { get; }
+
+    /// <summary>保留源文件的完整容器、流、章节、节目与流组信息，供媒体信息面板展示。</summary>
+    public bool IncludeSourceMetadata { get; init; }
 }

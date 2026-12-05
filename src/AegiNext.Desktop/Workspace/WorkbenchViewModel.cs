@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using AegiNext.Desktop.Panels.Preview;
+using AegiNext.Desktop.Panels.VideoInfo;
 using AegiNext.Desktop.Panels.DrawingTools;
 using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Desktop.Panels.Subtitles;
@@ -55,6 +56,7 @@ internal sealed class WorkbenchViewModel : ObservableObject
     public event EventHandler? DraftErrorFocusRequested;
     internal event Action<string>? PanelActivationRequested;
     public PreviewPanelViewModel Preview { get; }
+    public VideoInfoPanelViewModel VideoInfo { get; } = new();
     public DrawingToolsPanelViewModel DrawingTools { get; }
     public TimelinePanelViewModel Timeline { get; }
     public SubtitlesPanelViewModel Subtitles { get; }

@@ -1,0 +1,120 @@
+using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.Menus;
+using AegiNext.Desktop.Settings;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+namespace AegiNext.Desktop.Ui.Tests;
+
+/// <summary>验证工作台窗口菜单、停靠标题菜单和右键菜单实际打开后的主题。</summary>
+public sealed class WorkbenchMenuThemeUiTests
+{
+    /// <summary>顶栏及其窄屏入口沿用相同弹层，包含多级菜单和键盘选中样式。</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WindowMenuAndNestedOverflowUseTheWorkbenchPalette(bool overflow)
+    {
+        await using var context = new MainWindowTestContext();
+        context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.DARK, AccentColor = "#C54885" });
+        var catalog = new WorkbenchMenuCatalog(context.Window.GetCommand);
+        catalog.Update(context.Session.Preferences);
+        using var bar = new WindowMenuBar(catalog);
+        var window = new Window { Content = bar, Width = 900, Height = 400 };
+        try
+        {
+            window.Show();
+            bar.SetAvailableWidth(overflow ? 1 : double.PositiveInfinity);
+            window.UpdateLayout();
+            var menu = Assert.IsType<Menu>(bar.Content);
+            var group = Assert.IsType<MenuItem>(menu.Items[0]);
+            OpenAndCheckSubmenu(group);
+            if (overflow)
+            {
+                group = Assert.IsType<MenuItem>(group.Items[0]);
+                OpenAndCheckSubmenu(group);
+            }
+            var leaf = group.Items.OfType<MenuItem>().First(item => item.IsEnabled);
+            Assert.True(leaf.Focus(NavigationMethod.Directional));
+            Assert.True(leaf.IsSelected);
+            var row = UiTestActions.Find<Border>(leaf, "PART_LayoutRoot");
+            Assert.Equal(Color.Parse("#C54885"), Assert.IsAssignableFrom<ISolidColorBrush>(row.Background).Color);
+            Assert.Equal(new CornerRadius(4), row.CornerRadius);
+
+            var topLevel = TopLevel.GetTopLevel(leaf)!;
+            topLevel.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            topLevel.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(group.IsSubMenuOpen);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    /// <summary>同一主题同时用于浮窗的面板菜单与业务控件右键菜单。</summary>
+    [AvaloniaTheory]
+    [InlineData(WorkbenchTheme.LIGHT)]
+    [InlineData(WorkbenchTheme.DARK)]
+    public async Task FloatingPanelMenuAndContextMenuShareTheSameSurface(WorkbenchTheme theme)
+    {
+        await using var context = new MainWindowTestContext();
+        context.Session.UpdatePreferences(context.Session.Preferences with { Theme = theme });
+        var main = context.Window;
+        main.Layouts.Float(WorkbenchPanelIds.PREVIEW);
+        Dispatcher.UIThread.RunJobs();
+        var floating = Assert.Single(main.Layouts.FloatingWindows);
+        try
+        {
+            var chrome = main.Panels[WorkbenchPanelIds.PREVIEW].GetVisualAncestors().OfType<WorkbenchToolChromeControl>().Single();
+            var button = UiTestActions.Find<Button>(chrome, "PART_MenuButton");
+            var flyout = Assert.IsType<MenuFlyout>(chrome.ToolFlyout);
+            flyout.ShowAt(button);
+            Dispatcher.UIThread.RunJobs();
+            var item = flyout.Items.OfType<MenuItem>().First(candidate => candidate.IsVisible);
+            var presenter = item.GetVisualAncestors().OfType<MenuFlyoutPresenter>().Single();
+            AssertSurface(UiTestActions.Find<Border>(presenter, "LayoutRoot"), theme);
+            flyout.Hide();
+
+            var anchor = main.Panels[WorkbenchPanelIds.SUBTITLES].GetVisualDescendants().OfType<Control>().First(c => c.ContextMenu is not null);
+            var menu = anchor.ContextMenu!;
+            menu.Open(anchor);
+            Dispatcher.UIThread.RunJobs();
+            AssertSurface(Assert.Single(menu.GetVisualChildren().OfType<Border>()), theme);
+            menu.Close();
+        }
+        finally
+        {
+            floating.Close();
+        }
+    }
+
+    private static void OpenAndCheckSubmenu(MenuItem group)
+    {
+        group.IsSubMenuOpen = true;
+        Dispatcher.UIThread.RunJobs();
+        var popup = Assert.Single(group.GetTemplateDescendants().OfType<Popup>());
+        Assert.True(popup.IsOpen);
+        AssertSurface(Assert.IsType<Border>(popup.Child), WorkbenchTheme.DARK);
+    }
+
+    private static void AssertSurface(Border border, WorkbenchTheme theme)
+    {
+        Assert.Equal(Color.Parse(theme == WorkbenchTheme.DARK ? "#1C222D" : "#FFFFFF"),
+            Assert.IsAssignableFrom<ISolidColorBrush>(border.Background).Color);
+        Assert.Equal(Color.Parse(theme == WorkbenchTheme.DARK ? "#303949" : "#DDE2EA"),
+            Assert.IsAssignableFrom<ISolidColorBrush>(border.BorderBrush).Color);
+        Assert.Equal(new CornerRadius(10), border.CornerRadius);
+        Assert.Equal(new Thickness(1), border.BorderThickness);
+        Assert.Equal(new Thickness(4), border.Padding);
+    }
+}

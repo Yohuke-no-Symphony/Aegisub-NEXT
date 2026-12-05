@@ -17,6 +17,8 @@ public sealed record VideoPreviewSnapshot(string? FilePath, VideoPlaybackState S
     int PreparedFrameCount = 0, long PreparedBytes = 0,
     int PreparationPendingCount = 0, long PreparationPendingBytes = 0)
 {
+    internal VideoPreviewMedia? MediaInfo { get; init; }
+
     public bool IsPresentedFrameCurrent => Error is null && !IsOpening &&
         State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED &&
         PresentedFrameTime is { } time && time <= Position &&

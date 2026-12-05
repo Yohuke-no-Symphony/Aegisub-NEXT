@@ -3,6 +3,7 @@ namespace AegiNext.Desktop.Layouts;
 internal static class WorkbenchPanelIds
 {
     public const string PREVIEW = "preview";
+    public const string VIDEO_INFO = "videoInfo";
     public const string TIMELINE = "timeline";
     public const string SUBTITLES = "subtitles";
     public const string STYLES = "styles";
@@ -16,5 +17,5 @@ internal static class WorkbenchPanelIds
     public const string SUBTITLE_DETAILS = "subtitleDetails";
 
     public static IReadOnlyList<string> All { get; } =
-        [PREVIEW, TIMELINE, SUBTITLES, STYLES, EFFECTS, EXPORT, LOG, SUBTITLE_DETAILS, MASKS, ASSETS, DRAWING_TOOLS, EFFECT_PRESETS];
+        [PREVIEW, TIMELINE, SUBTITLES, STYLES, EFFECTS, EXPORT, LOG, SUBTITLE_DETAILS, MASKS, ASSETS, DRAWING_TOOLS, EFFECT_PRESETS, VIDEO_INFO];
 }

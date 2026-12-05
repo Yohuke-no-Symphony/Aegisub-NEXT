@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AegiNext.Core.Media;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
@@ -12,12 +13,12 @@ internal static class VideoPreviewProbe
 
     internal static async Task<VideoPreviewMedia> ProbeAsync(string filePath, CancellationToken cancellationToken)
     {
-        var probe = new FfprobeMediaProbe(new(MediaToolchain.ResolveFfprobe()));
+        var probe = new FfprobeMediaProbe(new(MediaToolchain.ResolveFfprobe()) { IncludeSourceMetadata = true });
         var report = await probe.ProbeAsync(filePath, cancellationToken).ConfigureAwait(false);
-        return Read(report.Asset);
+        return Read(report.Asset, report.SourceMetadata);
     }
 
-    internal static VideoPreviewMedia Read(MediaAssetInfo asset)
+    internal static VideoPreviewMedia Read(MediaAssetInfo asset, JsonElement? sourceMetadata = null)
     {
         var selected = asset.Streams
             .Where(stream => stream.CodecType == "video" && stream.Video is not null && stream.Disposition.GetValueOrDefault("attached_pic") == 0)
@@ -45,6 +46,8 @@ internal static class VideoPreviewProbe
             return new(null, audioStart, audioDuration is { } length && length > MediaTime.Zero ? length : null, audio.Index)
             {
                 PlaybackOrigin = playbackOrigin,
+                SourceAsset = asset,
+                SourceMetadata = sourceMetadata?.Clone(),
                 AudioCodecName = audio.CodecName
             };
         }
@@ -69,6 +72,8 @@ internal static class VideoPreviewProbe
             selected.Video.Width, selected.Video.Height, selected.Video.AverageFrameRate ?? selected.Video.FrameRate)
         {
             PlaybackOrigin = playbackOrigin,
+            SourceAsset = asset,
+            SourceMetadata = sourceMetadata?.Clone(),
             AudioCodecName = audio?.CodecName
         };
     }

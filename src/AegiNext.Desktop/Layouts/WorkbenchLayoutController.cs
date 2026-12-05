@@ -2,6 +2,7 @@ using AegiNext.Desktop.I18n;
 using AegiNext.Application.Tasks;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -42,7 +43,7 @@ internal sealed class WorkbenchLayoutController : IDisposable
 
     internal WorkbenchLayoutController(Window owner, IReadOnlyDictionary<string, Control> panelViews,
         string personalDirectory, Func<bool> commitDrafts, Action cancelGestures, Action<Window> registerWindow,
-        AegiTaskService? tasks = null, WorkspaceLayoutFile? initialLayout = null)
+        AegiTaskService? tasks = null, WorkspaceLayoutFile? initialLayout = null, ICommand? showVideoInfo = null)
     {
         if (!panelViews.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(WorkbenchPanelIds.All))
         {
@@ -54,7 +55,10 @@ internal sealed class WorkbenchLayoutController : IDisposable
         this.cancelGestures = cancelGestures;
         this.registerWindow = registerWindow;
         panels = panelViews.ToDictionary(pair => pair.Key,
-            pair => new WorkbenchDockPanel(pair.Key, pair.Value, Localization.Get("Layout." + (pair.Key))), StringComparer.Ordinal);
+            pair => new WorkbenchDockPanel(pair.Key, pair.Value, Localization.Get("Layout." + pair.Key))
+            {
+                ShowVideoInfoCommand = pair.Key == WorkbenchPanelIds.PREVIEW ? showVideoInfo : null
+            }, StringComparer.Ordinal);
         factory = new(CreateFloatingHost, cancelGestures, ScheduleCapture, commitDrafts);
         codec = new(factory, panels);
         store = new(personalDirectory, tasks);
@@ -173,12 +177,26 @@ internal sealed class WorkbenchLayoutController : IDisposable
         ScheduleCapture();
     }
 
-    internal void Float(string panelId)
+    internal void Float(string panelId, Size? initialSize = null)
     {
         EnsureUsable();
         cancelGestures();
         Show(panelId);
-        factory.FloatDockable(GetPanel(panelId));
+        var panel = GetPanel(panelId);
+        if (initialSize is { } size && panel.Owner is IDock dock)
+        {
+            var position = owner.PointToScreen(new Point((owner.ClientSize.Width - size.Width) / 2,
+                (owner.ClientSize.Height - size.Height) / 2));
+            var bounds = ClampToScreens(new()
+            {
+                X = position.X, Y = position.Y, Width = size.Width, Height = size.Height, Scaling = owner.RenderScaling
+            });
+            factory.SplitToWindow(dock, panel, bounds.X, bounds.Y, bounds.Width, bounds.Height);
+        }
+        else
+        {
+            factory.FloatDockable(panel);
+        }
         ScheduleCapture();
     }
 
@@ -481,9 +499,7 @@ internal sealed class WorkbenchLayoutController : IDisposable
             }
             foreach (var floating in snapshot.Floating)
             {
-                var screens = owner.Screens.All.Select(screen => new LayoutScreenArea(screen.WorkingArea.X,
-                    screen.WorkingArea.Y, screen.WorkingArea.Width, screen.WorkingArea.Height, screen.Scaling)).ToArray();
-                var bounds = LayoutWindowBounds.Clamp(floating, screens);
+                var bounds = ClampToScreens(floating);
                 var window = factory.CreateDockWindow();
                 window.Layout = codec.BuildRoot(floating.Content);
                 window.Layout.Window = window;
@@ -518,6 +534,13 @@ internal sealed class WorkbenchLayoutController : IDisposable
         {
             applying = false;
         }
+    }
+
+    private LayoutFloatingSnapshot ClampToScreens(LayoutFloatingSnapshot floating)
+    {
+        var screens = owner.Screens.All.Select(screen => new LayoutScreenArea(screen.WorkingArea.X,
+            screen.WorkingArea.Y, screen.WorkingArea.Width, screen.WorkingArea.Height, screen.Scaling)).ToArray();
+        return LayoutWindowBounds.Clamp(floating, screens);
     }
 
     private WorkbenchFloatingHostWindow CreateFloatingHost()

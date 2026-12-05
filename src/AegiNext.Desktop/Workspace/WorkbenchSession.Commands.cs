@@ -73,7 +73,7 @@ internal sealed partial class WorkbenchSession
             return;
         }
 
-        if (command == WorkbenchCommand.CHECK_UPDATES)
+        if (command is WorkbenchCommand.CHECK_UPDATES or WorkbenchCommand.VIEW_VIDEO_INFO)
         {
             await ViewModel.RequestHostCommandAsync(command);
             return;

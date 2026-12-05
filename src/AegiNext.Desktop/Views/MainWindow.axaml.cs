@@ -11,6 +11,7 @@ using AegiNext.Desktop.Menus;
 using AegiNext.Desktop.Panels;
 using AegiNext.Desktop.Panels.DrawingTools;
 using AegiNext.Desktop.Panels.Preview;
+using AegiNext.Desktop.Panels.VideoInfo;
 using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Desktop.Panels.Subtitles;
 using AegiNext.Desktop.Panels.SubtitleDetails;
@@ -93,6 +94,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         panels = new(StringComparer.Ordinal)
         {
             ["preview"] = new PreviewPanelView(ViewModel.Preview, Session),
+            [WorkbenchPanelIds.VIDEO_INFO] = new VideoInfoPanelView(ViewModel.VideoInfo),
             ["timeline"] = new TimelinePanelView(ViewModel.Timeline, Session, FocusContinuedSubtitleInput),
             ["subtitles"] = new SubtitlesPanelView(ViewModel.Subtitles, Session),
             [WorkbenchPanelIds.ASSETS] = new AssetsPanelView(ViewModel.Assets, Session),
@@ -119,7 +121,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         layouts = new(this, panels, Session.PreferencesStore.DirectoryPath, ViewModel.TryCommitDrafts,
             ViewModel.CancelGestures, RegisterWorkspaceWindow, Session.ApplicationContext.Tasks,
-            Session.ApplicationContext.InitialLayout);
+            Session.ApplicationContext.InitialLayout, showVideoInfo: ViewModel.GetCommand(WorkbenchCommand.VIEW_VIDEO_INFO));
         settingsCoordinator = new(Session.ApplicationContext, captureLayout: layouts.CaptureFile,
             requestApplicationExit: RequestApplicationExit);
         effectLibraryCoordinator = new(Session.ApplicationContext);
@@ -396,18 +398,22 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             await updates.CheckManuallyAsync();
         }
-        else if (request.Command == WorkbenchCommand.OPEN_SUBTITLE_DETAILS)
+        else if (request.Command is WorkbenchCommand.VIEW_VIDEO_INFO or WorkbenchCommand.OPEN_SUBTITLE_DETAILS)
         {
-            if (ViewModel.TryCommitDrafts())
+            if (request.Command == WorkbenchCommand.OPEN_SUBTITLE_DETAILS && !ViewModel.TryCommitDrafts())
             {
-                if (layouts.IsVisible(WorkbenchPanelIds.SUBTITLE_DETAILS))
-                {
-                    layouts.Activate(WorkbenchPanelIds.SUBTITLE_DETAILS);
-                }
-                else
-                {
-                    layouts.Float(WorkbenchPanelIds.SUBTITLE_DETAILS);
-                }
+                return;
+            }
+
+            var panelId = request.Command == WorkbenchCommand.VIEW_VIDEO_INFO
+                ? WorkbenchPanelIds.VIDEO_INFO : WorkbenchPanelIds.SUBTITLE_DETAILS;
+            if (layouts.IsVisible(panelId))
+            {
+                layouts.Activate(panelId);
+            }
+            else
+            {
+                layouts.Float(panelId, panelId == WorkbenchPanelIds.VIDEO_INFO ? new Size(480, 720) : null);
             }
         }
         else if (request.Command == WorkbenchCommand.CLOSE_PROJECT)

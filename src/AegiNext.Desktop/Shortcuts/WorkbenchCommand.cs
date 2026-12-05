@@ -69,5 +69,6 @@ public enum WorkbenchCommand
     OPEN_AUDIO,
     AUDITION_SUBTITLE_END,
     PREVIOUS_FRAME,
-    NEXT_FRAME
+    NEXT_FRAME,
+    VIEW_VIDEO_INFO
 }

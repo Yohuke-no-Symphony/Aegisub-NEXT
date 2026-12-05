@@ -1088,7 +1088,10 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             current?.Audio is not null, current?.AudioError ?? current?.Audio?.Error, volume, muted,
             current?.Session?.DecodeSessionInfo, audioAuditionActive, playbackRangeInstalled,
             current?.PresentedFrameEnd, current?.PreparedFrameCount ?? 0, current?.PreparedBytes ?? 0,
-            playback?.PreparationPendingCount ?? 0, playback?.PreparationPendingBytes ?? 0);
+            playback?.PreparationPendingCount ?? 0, playback?.PreparationPendingBytes ?? 0)
+        {
+            MediaInfo = opening || closed ? null : current?.Media
+        };
     }
 
     private void BeginOperationUnderLock()

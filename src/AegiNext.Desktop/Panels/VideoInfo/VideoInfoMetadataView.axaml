@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="using:Avalonia.Data.Converters"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:info="using:AegiNext.Desktop.Panels.VideoInfo"
+             x:Class="AegiNext.Desktop.Panels.VideoInfo.VideoInfoMetadataView"
+             x:DataType="info:VideoInfoPanelViewModel">
+  <common:PropertySection Name="MetadataSection" Header="{Loc Key=VideoInfo.FullMetadata}"
+                          IsExpanded="False" IsVisible="{Binding !!Metadata.Count}">
+    <TreeView Name="MetadataTree" ItemsSource="{Binding Metadata}" MaxHeight="420"
+              Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <TreeView.ItemTemplate>
+        <TreeDataTemplate x:DataType="info:VideoInfoMetadataNode" ItemsSource="{Binding Children}">
+          <StackPanel>
+            <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+            <SelectableTextBlock Text="{Binding Value}" IsVisible="{Binding Value, Converter={x:Static converters:ObjectConverters.IsNotNull}}"
+                                 Margin="8,0,0,2" TextWrapping="Wrap" Foreground="{DynamicResource PreviewMuted}"/>
+          </StackPanel>
+        </TreeDataTemplate>
+      </TreeView.ItemTemplate>
+    </TreeView>
+  </common:PropertySection>
+</UserControl>

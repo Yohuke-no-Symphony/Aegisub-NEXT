@@ -53,6 +53,11 @@ internal static class WorkbenchPreferencesMigration
         var lrcCommands = commands.Where(command => command <= WorkbenchCommand.EXPORT_ENHANCED_LRC);
         var openAudioCommands = commands.Where(command => command <= WorkbenchCommand.OPEN_AUDIO);
         var auditionEndCommands = commands.Where(command => command <= WorkbenchCommand.AUDITION_SUBTITLE_END);
+        var frameCommands = commands.Where(command => command <= WorkbenchCommand.NEXT_FRAME);
+        if (present.SetEquals(frameCommands))
+        {
+            return value with { ShortcutBindings = value.ShortcutBindings.Add(new(WorkbenchCommand.VIEW_VIDEO_INFO, string.Empty)) };
+        }
         if (!present.SetEquals(auditionEndCommands) && !present.SetEquals(openAudioCommands) && !present.SetEquals(lrcCommands) && !present.SetEquals(autoTimingCommands) && !present.SetEquals(effectLibraryCommands) && !present.SetEquals(drawingCommands) && !present.SetEquals(imageCommands) && !present.SetEquals(updateCommands) && !present.SetEquals(clipBoundaryCommands) && !present.SetEquals(mergeCommands) && !present.SetEquals(processorCommands) && !present.SetEquals(timingCommands) && !present.SetEquals(clipCommands) && !present.SetEquals(maskCommands) && !present.SetEquals(aboutCommands) && !present.SetEquals(legacy) && !present.SetEquals(previous) && !present.SetEquals(current) && !present.SetEquals(subtitleDetails) && !present.SetEquals(focusCommands) && !present.SetEquals(projectCommands))
         {
             return value;

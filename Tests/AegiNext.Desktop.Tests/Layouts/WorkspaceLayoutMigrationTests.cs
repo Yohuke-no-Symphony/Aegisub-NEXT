@@ -6,6 +6,56 @@ namespace AegiNext.Desktop.Tests.Layouts;
 public sealed class WorkspaceLayoutMigrationTests
 {
     [Fact]
+    public void VersionEightBuiltInsMatchTheirCurrentPresetAfterAddingVideoInfo()
+    {
+        foreach (var preset in WorkspaceLayoutPresets.BuiltIn)
+        {
+            var previous = preset.Layout with
+            {
+                Version = 8,
+                HiddenPanelIds = preset.Layout.HiddenPanelIds.Where(id => id != WorkbenchPanelIds.VIDEO_INFO).ToArray()
+            };
+            var updated = WorkspaceLayoutMigration.Upgrade(new() { Version = 8, Current = previous, CurrentPresetId = preset.Id });
+            Assert.Equal(WorkspaceLayoutStore.Fingerprint(preset.Layout), WorkspaceLayoutStore.Fingerprint(updated.Current));
+        }
+    }
+
+    [Fact]
+    public void VersionEightPersonalLayoutsKeepOpenEffectPresetsAndAddVideoInfoHidden()
+    {
+        var previous = new WorkspaceLayoutSnapshot
+        {
+            Version = 8,
+            Main = WorkspaceLayoutPresets.Tabs(1, "preview", "styles"),
+            Floating = [new()
+            {
+                X = -600, Y = 70, Width = 450, Height = 300, Scaling = 2,
+                Content = WorkspaceLayoutPresets.Tabs(1, "effectPresets")
+            }],
+            HiddenPanelIds = ["timeline", "subtitles", "effects", "export", "log", "subtitleDetails", "masks", "assets", "drawingTools"],
+            FocusedPanelId = "effectPresets"
+        };
+        var upgraded = WorkspaceLayoutMigration.Upgrade(new()
+        {
+            Version = 8, Current = previous, CurrentPresetId = "custom",
+            Presets = [new("custom", "My layout", false, previous)]
+        });
+
+        var preset = Assert.Single(upgraded.Presets);
+        Assert.Equal("custom", upgraded.CurrentPresetId);
+        Assert.Equal("My layout", preset.Name);
+        foreach (var layout in new[] { upgraded.Current, preset.Layout })
+        {
+            Assert.Equal(9, layout.Version);
+            Assert.Same(previous.Main, layout.Main);
+            Assert.Same(previous.Floating, layout.Floating);
+            Assert.Equal(previous.FocusedPanelId, layout.FocusedPanelId);
+            Assert.Equal(previous.HiddenPanelIds.Append("videoInfo"), layout.HiddenPanelIds);
+            WorkspaceLayoutValidator.Validate(layout);
+        }
+    }
+
+    [Fact]
     public async Task LegacyCurrentAndAllPersonalPresetsKeepTopologyBoundsNamesAndSelection()
     {
         var directory = Path.Combine(Path.GetTempPath(), "AegiNext-layout-migration-" + Guid.NewGuid().ToString("N"));
@@ -38,7 +88,7 @@ public sealed class WorkspaceLayoutMigrationTests
             Assert.Equal(file.CurrentPresetId, restored.CurrentPresetId);
             Assert.Equal(JsonSerializer.Serialize(legacy.Main), JsonSerializer.Serialize(restored.Current.Main));
             Assert.Equal(JsonSerializer.Serialize(legacy.Floating), JsonSerializer.Serialize(restored.Current.Floating));
-            Assert.Equal<string>(["export", "log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets"], restored.Current.HiddenPanelIds);
+            Assert.Equal<string>(["export", "log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo"], restored.Current.HiddenPanelIds);
             Assert.Equal("effects", restored.Current.FocusedPanelId);
             Assert.Equal(file.Presets.Select(preset => preset.Name), restored.Presets.Select(preset => preset.Name));
             Assert.All(restored.Presets, preset =>
@@ -72,7 +122,7 @@ public sealed class WorkspaceLayoutMigrationTests
         Assert.Equal(WorkspaceLayoutSnapshot.CURRENT_VERSION, restored.Version);
         Assert.Equal(JsonSerializer.Serialize(legacy.Main), JsonSerializer.Serialize(restored.Current.Main));
         Assert.Equal(JsonSerializer.Serialize(legacy.Floating), JsonSerializer.Serialize(restored.Current.Floating));
-        Assert.Equal<string>(["log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets"], restored.Current.HiddenPanelIds);
+        Assert.Equal<string>(["log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo"], restored.Current.HiddenPanelIds);
         Assert.Equal("effects", restored.Current.FocusedPanelId);
         Assert.Equal("布局 123", Assert.Single(restored.Presets).Name);
         WorkspaceLayoutValidator.Validate(restored.Current);
@@ -94,7 +144,7 @@ public sealed class WorkspaceLayoutMigrationTests
             Presets = [new("personal", "Personal", false, legacy)] });
         Assert.Same(legacy.Main, restored.Current.Main);
         Assert.Same(legacy.Floating, restored.Current.Floating);
-        Assert.Equal<string>(["log", "subtitleDetails", "assets", "drawingTools", "effectPresets"], restored.Current.HiddenPanelIds);
+        Assert.Equal<string>(["log", "subtitleDetails", "assets", "drawingTools", "effectPresets", "videoInfo"], restored.Current.HiddenPanelIds);
         Assert.Equal("masks", restored.Current.FocusedPanelId);
         WorkspaceLayoutValidator.Validate(restored.Current);
         WorkspaceLayoutValidator.Validate(restored.Presets[0].Layout);

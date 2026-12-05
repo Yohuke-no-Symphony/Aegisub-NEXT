@@ -9,6 +9,36 @@ public sealed class FfprobeIntegrationTests(ITestOutputHelper output)
 {
     private static readonly JsonSerializerOptions reportOptions = new() { WriteIndented = true };
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RequestsExtraSectionsOnlyForSourceMetadata(bool includeSourceMetadata)
+    {
+        var host = Path.Combine(AppContext.BaseDirectory, "ProbeTestHost",
+            "AegiNext.Media.TestHost" + (OperatingSystem.IsWindows() ? ".exe" : string.Empty));
+        var directory = Directory.CreateTempSubdirectory("aeginext-source-probe-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "fixture.json");
+            await File.WriteAllTextAsync(path, """{"mode":"success"}""");
+            var probe = new FfprobeMediaProbe(new(host) { IncludeSourceMetadata = includeSourceMetadata });
+            var report = await probe.ProbeAsync(path);
+
+            var arguments = JsonSerializer.Deserialize<string[]>(await File.ReadAllTextAsync(path + ".arguments"))!;
+            Assert.Equal(includeSourceMetadata, report.SourceMetadata.HasValue);
+            foreach (var option in new[] { "-show_chapters", "-show_programs", "-show_stream_groups" })
+            {
+                Assert.Equal(includeSourceMetadata, arguments.Contains(option));
+            }
+            Assert.DoesNotContain("-show_frames", arguments);
+            Assert.DoesNotContain("-show_packets", arguments);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [MediaToolsTheory]
     [InlineData("smpte2084")]
     [InlineData("arib-std-b67")]

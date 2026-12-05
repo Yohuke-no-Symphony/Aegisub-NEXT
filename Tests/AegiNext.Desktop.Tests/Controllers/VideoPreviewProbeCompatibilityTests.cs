@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AegiNext.Core.Media;
 using AegiNext.Desktop.Controllers;
 
@@ -5,6 +6,25 @@ namespace AegiNext.Desktop.Tests.Controllers;
 
 public sealed class VideoPreviewProbeCompatibilityTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OpenedVideoAndAudioOnlySnapshotsRetainSourceMetadata(bool audioOnly)
+    {
+        var asset = audioOnly
+            ? new MediaAssetInfo { Streams = [new() { Index = 0, CodecType = "audio", CodecName = "aac" }] }
+            : Asset("Film grain parameters");
+        VideoPreviewMedia media;
+        using (var document = JsonDocument.Parse("""{"format":{"tags":{"title":"Episode 1"}}}"""))
+        {
+            media = VideoPreviewProbe.Read(asset, document.RootElement);
+        }
+
+        Assert.Equal(audioOnly, media.IsAudioOnly);
+        Assert.Equal("Episode 1", media.SourceMetadata!.Value.GetProperty("format").GetProperty("tags").GetProperty("title").GetString());
+        Assert.Null(VideoPreviewProbe.Read(asset).SourceMetadata);
+    }
+
     [Theory]
     [InlineData("Film grain parameters")]
     [InlineData("AV1 FILM GRAIN PARAMETERS")]

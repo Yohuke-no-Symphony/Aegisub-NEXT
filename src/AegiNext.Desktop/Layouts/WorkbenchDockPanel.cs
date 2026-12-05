@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using Avalonia.Controls;
 using Dock.Controls.DeferredContentControl;
 using Dock.Model.Mvvm.Controls;
@@ -18,5 +19,6 @@ internal sealed class WorkbenchDockPanel : Tool, IDeferredContentPresentation
     }
 
     public Control View { get; }
+    public ICommand? ShowVideoInfoCommand { get; init; }
     public bool DeferContentPresentation => false;
 }

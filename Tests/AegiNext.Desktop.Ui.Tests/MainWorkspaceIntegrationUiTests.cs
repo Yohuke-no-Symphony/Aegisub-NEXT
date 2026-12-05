@@ -23,6 +23,63 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class MainWorkspaceIntegrationUiTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task VideoInformationMenuFloatsOnlyWhenHiddenAndKeepsProjectUntouched(bool windowMenu)
+    {
+        await using var context = new MainWindowTestContext();
+        var main = context.Window;
+        await context.Session.ApplicationContext.Initialization;
+        context.Session.UpdatePreferences(context.Session.Preferences with { WindowMenuOnMac = windowMenu });
+        var command = Assert.IsType<AsyncRelayCommand>(main.GetCommand(WorkbenchCommand.VIEW_VIDEO_INFO));
+        var title = UiTestActions.Find<WindowTitleBar>(main, "TitleBar");
+        if (title.MenuContent is WindowMenuBar menuBar)
+        {
+            var menu = Assert.IsType<Menu>(menuBar.Content);
+            Assert.Single(MenuLeaves(menu.Items.OfType<MenuItem>()), item => ReferenceEquals(item.Command, command));
+        }
+        else
+        {
+            var native = Assert.IsType<NativeMenu>(NativeMenu.GetMenu(main));
+            Assert.Single(NativeLeaves(native), item => ReferenceEquals(item.Command, command));
+        }
+
+        const string panelId = WorkbenchPanelIds.VIDEO_INFO;
+        var panel = main.Panels[panelId];
+        var project = main.DocumentSnapshot;
+        Assert.False(main.Layouts.IsVisible(panelId));
+        await command.ExecuteAsync(null);
+        var floating = Assert.Single(main.Layouts.FloatingWindows);
+        Flush(floating);
+        Assert.Same(floating, TopLevel.GetTopLevel(panel));
+        Assert.Equal(480, floating.ClientSize.Width);
+        Assert.Equal(720, floating.ClientSize.Height);
+        floating.Width = 420;
+        floating.Height = 360;
+        await command.ExecuteAsync(null);
+        Assert.Same(floating, Assert.Single(main.Layouts.FloatingWindows));
+        Assert.Equal(360, floating.Height);
+
+        floating.Close();
+        Flush(main);
+        Assert.False(main.Layouts.IsVisible(panelId));
+        main.Layouts.Show(panelId);
+        await command.ExecuteAsync(null);
+        Flush(main);
+        Assert.Empty(main.Layouts.FloatingWindows);
+        Assert.Same(main, TopLevel.GetTopLevel(panel));
+
+        main.Layouts.Hide(panelId);
+        await command.ExecuteAsync(null);
+        var reopened = Assert.Single(main.Layouts.FloatingWindows);
+        Flush(reopened);
+        Assert.Same(reopened, TopLevel.GetTopLevel(panel));
+        reopened.Close();
+        Assert.Same(project, main.DocumentSnapshot);
+        Assert.False(context.Session.Editor.CanUndo);
+    }
+
+    [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, false)]

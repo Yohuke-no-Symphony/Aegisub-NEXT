@@ -11,7 +11,9 @@ internal static class FfprobeJsonReader
 {
     private const int MAX_NUMERIC_CHARACTER_COUNT = 256;
 
-    internal static MediaAssetInfo Read(string json)
+    internal static MediaAssetInfo Read(string json) => Read(json, includeSourceMetadata: false).Asset;
+
+    internal static (MediaAssetInfo Asset, JsonElement? SourceMetadata) Read(string json, bool includeSourceMetadata)
     {
         ArgumentNullException.ThrowIfNull(json);
 
@@ -43,14 +45,16 @@ internal static class FfprobeJsonReader
                 }
             }
 
-            return new()
+            var asset = new MediaAssetInfo
             {
                 FormatName = format is { } f ? ReadText(f, "format_name") : null,
+                BitRate = format is { } b ? ReadBitRate(b) : null,
                 ReportedStart = format is { } s ? ReadTime(s, "start_time") : null,
                 ReportedDuration = format is { } d ? ReadTime(d, "duration", nonNegative: true) : null,
                 Tags = format is { } t ? ReadTags(t) : ImmutableDictionary<string, string>.Empty,
                 Streams = result.ToImmutable()
             };
+            return (asset, includeSourceMetadata ? ReadSourceMetadata(root) : null);
         }
         catch (JsonException exception)
         {
@@ -60,6 +64,14 @@ internal static class FfprobeJsonReader
         {
             throw new InvalidDataException("FFprobe numbers exceed the representation range of the media contract.", exception);
         }
+    }
+
+    private static JsonElement ReadSourceMetadata(JsonElement root)
+    {
+        var sections = root.EnumerateObject()
+            .Where(property => property.Name is "format" or "streams" or "chapters" or "programs" or "stream_groups")
+            .ToDictionary(property => property.Name, property => property.Value, StringComparer.Ordinal);
+        return JsonSerializer.SerializeToElement(sections);
     }
 
     private static MediaStreamInfo ReadStream(JsonElement stream)
@@ -85,6 +97,7 @@ internal static class FfprobeJsonReader
             Index = index,
             CodecType = codecType,
             CodecName = ReadText(stream, "codec_name"),
+            BitRate = ReadBitRate(stream),
             Tags = ReadTags(stream),
             Disposition = ReadDisposition(stream),
             Timing = new()
@@ -288,6 +301,12 @@ internal static class FfprobeJsonReader
     {
         var value = ReadInt64(parent, name);
         return value is { } number ? checked((int)number) : null;
+    }
+
+    private static long? ReadBitRate(JsonElement parent)
+    {
+        var value = ReadInt64(parent, "bit_rate");
+        return value > 0 ? value : null;
     }
 
     private static int? ReadPositiveInt32(JsonElement parent, string name)

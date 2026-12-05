@@ -25,6 +25,7 @@ public class App : Avalonia.Application
             Localization.Initialize(Path.Combine(AppContext.BaseDirectory, "i18n"));
         }
         AvaloniaXamlLoader.Load(this);
+        Resources.MergedDictionaries.Add(new FrameworkMenuResources());
         if (OperatingSystem.IsMacOS() && NativeMenu.GetMenu(this) is null)
         {
             NativeMenu.SetMenu(this, new NativeMenu());

@@ -21,7 +21,7 @@ public sealed class EffectPresetsLayoutMigrationTests
         });
         var expected = WorkspaceLayoutPresets.BuiltIn.Single(preset => preset.Id == presetId).Layout;
 
-        Assert.Equal(8, upgraded.Version);
+        Assert.Equal(WorkspaceLayoutSnapshot.CURRENT_VERSION, upgraded.Version);
         Assert.Same(expected, upgraded.Current);
         WorkspaceLayoutValidator.Validate(upgraded.Current);
         if (presetId is "standard" or "effects")
@@ -96,7 +96,7 @@ public sealed class EffectPresetsLayoutMigrationTests
         Assert.Same(previous.Main, upgraded.Current.Main);
         Assert.Same(previous.Floating, upgraded.Current.Floating);
         Assert.Equal(previous.FocusedPanelId, upgraded.Current.FocusedPanelId);
-        Assert.Equal(previous.HiddenPanelIds.Concat(["effectPresets"]), upgraded.Current.HiddenPanelIds);
+        Assert.Equal(previous.HiddenPanelIds.Concat(["effectPresets", "videoInfo"]), upgraded.Current.HiddenPanelIds);
         WorkspaceLayoutValidator.Validate(upgraded.Current);
     }
 
@@ -121,7 +121,7 @@ public sealed class EffectPresetsLayoutMigrationTests
         Assert.Equal("personal", upgraded.CurrentPresetId);
         Assert.Same(previous.Main, upgraded.Current.Main);
         Assert.Same(previous.Floating, upgraded.Current.Floating);
-        Assert.Equal(previous.HiddenPanelIds.Concat(["effectPresets"]), upgraded.Current.HiddenPanelIds);
+        Assert.Equal(previous.HiddenPanelIds.Concat(["effectPresets", "videoInfo"]), upgraded.Current.HiddenPanelIds);
         Assert.Equal(WorkspaceLayoutStore.Fingerprint(upgraded.Current),
             WorkspaceLayoutStore.Fingerprint(Assert.Single(upgraded.Presets).Layout));
         WorkspaceLayoutValidator.Validate(upgraded.Current);

@@ -1,11 +1,14 @@
 using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.I18n;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using Dock.Avalonia.Controls;
 using Dock.Controls.DeferredContentControl;
 
@@ -13,6 +16,74 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class WorkbenchLayoutsUiTests
 {
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreviewTitleButtonTracksTheActiveTabAndWorksInNarrowDockedAndFloatingHeaders(bool floating)
+    {
+        using var environment = new UiTestEnvironment();
+        var owner = new Window { Width = 320, Height = 240 };
+        var calls = 0;
+        var layout = new WorkspaceLayoutSnapshot
+        {
+            Main = WorkspaceLayoutPresets.Split("vertical", 1,
+                WorkspaceLayoutPresets.Tabs(0.7, WorkbenchPanelIds.PREVIEW, WorkbenchPanelIds.STYLES),
+                WorkspaceLayoutPresets.Tabs(0.3, WorkbenchPanelIds.TIMELINE)),
+            HiddenPanelIds = WorkbenchPanelIds.All.Except([WorkbenchPanelIds.PREVIEW, WorkbenchPanelIds.STYLES, WorkbenchPanelIds.TIMELINE]).ToArray(),
+            FocusedPanelId = WorkbenchPanelIds.PREVIEW
+        };
+        using var controller = new WorkbenchLayoutController(owner, CreatePanels(), environment.DirectoryPath,
+            () => true, () => { }, _ => { }, initialLayout: new() { Current = layout }, showVideoInfo: new RelayCommand(() => calls++));
+        owner.Content = controller.Host;
+        try
+        {
+            owner.Show();
+            Flush(owner);
+            Window host = owner;
+            if (floating)
+            {
+                controller.Root.Factory!.FloatAllDockables(controller.PanelAdapters[WorkbenchPanelIds.PREVIEW]);
+                host = Assert.Single(controller.FloatingWindows);
+                host.Width = 270;
+                controller.Activate(WorkbenchPanelIds.PREVIEW);
+                Flush(host);
+            }
+            var chrome = controller.PanelAdapters[WorkbenchPanelIds.PREVIEW].View.GetVisualAncestors().OfType<WorkbenchToolChromeControl>().Single();
+            var buttons = chrome.GetVisualDescendants().OfType<Button>().ToArray();
+            var info = Assert.Single(buttons, value => value.Name == "VideoInfoTitleButton");
+            var menu = Assert.Single(buttons, value => value.Name == "PART_MenuButton");
+            Assert.True(info.IsEffectivelyVisible);
+            Assert.Equal(menu.Bounds.Size, info.Bounds.Size);
+            Assert.InRange(menu.Bounds.Left - info.Bounds.Right, 0, 4);
+            Localization.SetLanguage("zh-CN");
+            Assert.Equal("视频信息", ToolTip.GetTip(info));
+            Assert.Equal("视频信息", AutomationProperties.GetName(info));
+            var center = info.TranslatePoint(new Point(info.Bounds.Width / 2, info.Bounds.Height / 2), host)!.Value;
+            host.MouseDown(center, MouseButton.Left);
+            host.MouseUp(center, MouseButton.Left);
+            Assert.Equal(1, calls);
+
+            controller.Activate(WorkbenchPanelIds.STYLES);
+            Flush(host);
+            Assert.False(info.IsEffectivelyVisible);
+            controller.Activate(WorkbenchPanelIds.PREVIEW);
+            Flush(host);
+            Assert.True(info.IsEffectivelyVisible);
+            Assert.True(info.Focus());
+            host.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+            host.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.Equal(2, calls);
+        }
+        finally
+        {
+            foreach (var window in controller.FloatingWindows)
+            {
+                window.Close();
+            }
+            owner.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void InitialWorkspaceMaterializesWithoutTheDeferredPresentationQueue()
     {
@@ -51,7 +122,7 @@ public sealed class WorkbenchLayoutsUiTests
         {
             Main = WorkspaceLayoutPresets.Tabs(1, "timeline", "subtitles", "styles", "effects", "export", "log"),
             HiddenPanelIds = [WorkbenchPanelIds.SUBTITLE_DETAILS, WorkbenchPanelIds.MASKS, WorkbenchPanelIds.ASSETS,
-                WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS],
+                WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO],
             Floating = [new() { Content = WorkspaceLayoutPresets.Tabs(1, "preview"), X = 90, Y = 100,
                 Width = 620, Height = 420, Scaling = 1 }],
             FocusedPanelId = "preview"
@@ -160,7 +231,7 @@ public sealed class WorkbenchLayoutsUiTests
             {
                 Assert.Same(panels[id], controller.PanelAdapters[id].View);
                 Assert.Same(adapters[id], controller.PanelAdapters[id]);
-                Assert.Equal(id != WorkbenchPanelIds.SUBTITLE_DETAILS, controller.IsVisible(id));
+                Assert.Equal(!WorkspaceLayoutPresets.Standard.HiddenPanelIds.Contains(id), controller.IsVisible(id));
             }
             Assert.False(controller.IsModified);
             foreach (var id in WorkbenchPanelIds.All)
@@ -310,14 +381,17 @@ public sealed class WorkbenchLayoutsUiTests
 
         Assert.Equal("标准", WorkbenchLayoutController.GetPresetName(controller.Presets[0]));
         var classic = controller.Presets.Single(preset => preset.Id == WorkspaceLayoutPresets.AEGISUB_CLASSIC);
-        Assert.Equal("经典 Aegisub", WorkbenchLayoutController.GetPresetName(classic));
+        Assert.Equal("经典", WorkbenchLayoutController.GetPresetName(classic));
+        Assert.Equal("视频信息", controller.PanelAdapters[WorkbenchPanelIds.VIDEO_INFO].Title);
         Assert.Equal("Personal 原文", WorkbenchLayoutController.GetPresetName(controller.Presets.Single(preset => preset.Id == id)));
         Assert.Equal("尚未提交的名字", manager.Name);
         Assert.Equal("视频预览", controller.PanelAdapters[WorkbenchPanelIds.PREVIEW].Title);
         AegiNext.Desktop.I18n.Localization.SetLanguage("ja-JP");
-        Assert.Equal("クラシック Aegisub", WorkbenchLayoutController.GetPresetName(classic));
+        Assert.Equal("クラシック", WorkbenchLayoutController.GetPresetName(classic));
+        Assert.Equal("動画情報", controller.PanelAdapters[WorkbenchPanelIds.VIDEO_INFO].Title);
         AegiNext.Desktop.I18n.Localization.SetLanguage("en-US");
-        Assert.Equal("Classic Aegisub", WorkbenchLayoutController.GetPresetName(classic));
+        Assert.Equal("Classic", WorkbenchLayoutController.GetPresetName(classic));
+        Assert.Equal("Video information", controller.PanelAdapters[WorkbenchPanelIds.VIDEO_INFO].Title);
         Assert.Equal("尚未提交的名字", manager.Name);
         owner.Close();
     }

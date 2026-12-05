@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:info="using:AegiNext.Desktop.Panels.VideoInfo"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:converters="using:Avalonia.Data.Converters"
+             x:Class="AegiNext.Desktop.Panels.VideoInfo.VideoInfoPanelView"
+             x:DataType="info:VideoInfoPanelViewModel" Classes="business-surface">
+  <Grid>
+    <TextBlock Text="{Binding EmptyMessage}" Margin="12" HorizontalAlignment="Center"
+               VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource PreviewMuted}"
+               IsVisible="{Binding EmptyMessage, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                  IsVisible="{Binding EmptyMessage, Converter={x:Static converters:StringConverters.IsNullOrEmpty}}">
+      <StackPanel Margin="8">
+        <ItemsControl ItemsSource="{Binding Sections}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="info:VideoInfoSection">
+              <common:PropertySection Header="{Binding Title}" IsExpanded="True" Margin="0,0,0,6">
+                <ItemsControl ItemsSource="{Binding Fields}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="info:VideoInfoField">
+                      <common:PropertyRowControl Header="{Binding Label}">
+                        <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                      </common:PropertyRowControl>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </common:PropertySection>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <info:VideoInfoMetadataView />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

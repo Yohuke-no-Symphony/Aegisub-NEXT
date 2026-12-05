@@ -76,7 +76,7 @@ internal static class WorkbenchIcon
             "Settings" or "OPEN_SETTINGS" or "ManageStyles" => MaterialIconKind.Cog,
             "AUTO_TIMING" => MaterialIconKind.AutoFix,
             "Help" => MaterialIconKind.HelpCircleOutline,
-            "OPEN_ABOUT" => MaterialIconKind.InformationOutline,
+            "OPEN_ABOUT" or "VIEW_VIDEO_INFO" => MaterialIconKind.InformationOutline,
             "CHECK_UPDATES" => MaterialIconKind.Update,
             "Play" or "PLAY_PAUSE" or "Playback" => MaterialIconKind.Play,
             "Pause" => MaterialIconKind.Pause,

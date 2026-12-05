@@ -34,6 +34,7 @@
     <CornerRadius x:Key="WorkbenchPanelCornerRadius">10</CornerRadius>
     <SolidColorBrush x:Key="WorkbenchDockActiveForeground" Color="{DynamicResource SystemAccentColor}"/>
     <SolidColorBrush x:Key="WorkbenchDockTabSelectedBackground" Color="{DynamicResource SystemAccentColor}" Opacity="0.14"/>
+    <SolidColorBrush x:Key="WorkbenchMenuPressed" Color="{DynamicResource SystemAccentColor}" Opacity="0.24"/>
     <SolidColorBrush x:Key="WorkbenchSectionHover" Color="{DynamicResource SystemAccentColor}" Opacity="0.06"/>
     <ControlTheme x:Key="WorkbenchPropertySectionHeaderTheme" TargetType="ToggleButton">
       <Setter Property="MinHeight" Value="28"/>
@@ -227,6 +228,42 @@
   <Style Selector="Window.business-surface, UserControl.business-surface">
     <Setter Property="FontFamily" Value="{StaticResource WorkbenchBodyFontFamily}"/>
   </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="FontFamily" Value="{StaticResource WorkbenchBodyFontFamily}"/>
+    <Setter Property="FontSize" Value="{StaticResource WorkbenchBodyFontSize}"/>
+    <Setter Property="MinHeight" Value="28"/>
+    <Setter Property="Padding" Value="8,3"/>
+    <Setter Property="CornerRadius" Value="4"/>
+  </Style>
+  <Style Selector="MenuItem /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="LineHeight" Value="{StaticResource WorkbenchInputLineHeight}"/>
+  </Style>
+  <Style Selector="MenuItem:selected /template/ Border#PART_LayoutRoot, MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}"/>
+  </Style>
+  <Style Selector="MenuItem:pressed /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource WorkbenchMenuPressed}"/>
+  </Style>
+  <Style Selector="MenuItem /template/ TextBlock#PART_InputGestureText, MenuItem:selected /template/ TextBlock#PART_InputGestureText">
+    <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}"/>
+  </Style>
+  <Style Selector="MenuItem:disabled /template/ ContentPresenter#PART_HeaderPresenter, MenuItem:disabled /template/ TextBlock#PART_InputGestureText">
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource PreviewMuted}"/>
+  </Style>
+  <Style Selector="MenuItem:disabled">
+    <Setter Property="Opacity" Value="0.65"/>
+  </Style>
+  <Style Selector="ContextMenu[IsVisible=True] /template/ Border, MenuFlyoutPresenter[IsVisible=True] /template/ Border#LayoutRoot, MenuItem:open /template/ Popup#PART_Popup > Border">
+    <Setter Property="Background" Value="{DynamicResource PreviewSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="{StaticResource WorkbenchPanelCornerRadius}"/>
+    <Setter Property="Padding" Value="4"/>
+  </Style>
+  <Style Selector="MenuItem Separator, ContextMenu Separator, MenuFlyoutPresenter Separator">
+    <Setter Property="Background" Value="{DynamicResource PreviewBorder}"/>
+    <Setter Property="Margin" Value="8,4"/>
+  </Style>
   <Style Selector="common|ShortcutGestureDisplay Border.shortcut-key">
     <Setter Property="Background" Value="{DynamicResource PreviewSurface}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}"/>
@@ -310,6 +347,10 @@
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="8"/>
     <Setter Property="Padding" Value="16"/>
+  </Style>
+  <Style Selector="Button.video-info-title">
+    <Setter Property="ToolTip.Tip" Value="{Loc Key=Settings.VIEW_VIDEO_INFO}"/>
+    <Setter Property="AutomationProperties.Name" Value="{Loc Key=Settings.VIEW_VIDEO_INFO}"/>
   </Style>
   <Style Selector="dock|ToolChromeControl">
     <Setter Property="Background" Value="{DynamicResource PreviewSurface}"/>

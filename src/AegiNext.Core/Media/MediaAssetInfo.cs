@@ -10,6 +10,8 @@ public sealed record MediaAssetInfo
 {
     public string? FormatName { get; init; }
 
+    public long? BitRate { get; init; }
+
     public MediaTime? ReportedStart { get; init; }
 
     public MediaTime? ReportedDuration { get; init; }

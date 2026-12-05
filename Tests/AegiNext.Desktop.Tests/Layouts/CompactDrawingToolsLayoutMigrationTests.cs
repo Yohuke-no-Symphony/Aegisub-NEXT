@@ -21,7 +21,7 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
 
         Assert.Equal(WorkspaceLayoutSnapshot.CURRENT_VERSION, upgraded.Version);
         Assert.Same(expected, upgraded.Current);
-        Assert.Equal(previous.HiddenPanelIds, upgraded.Current.HiddenPanelIds.Where(id => id != WorkbenchPanelIds.EFFECT_PRESETS));
+        Assert.Equal(previous.HiddenPanelIds, upgraded.Current.HiddenPanelIds.Where(id => id is not (WorkbenchPanelIds.EFFECT_PRESETS or WorkbenchPanelIds.VIDEO_INFO)));
         Assert.Equal(previous.FocusedPanelId, upgraded.Current.FocusedPanelId);
         WorkspaceLayoutValidator.Validate(upgraded.Current);
         if (presetId is "standard" or "effects")
@@ -86,7 +86,7 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
             Version = 6, Current = previous, CurrentPresetId = "standard"
         });
 
-        Assert.Equal(WorkspaceLayoutStore.Fingerprint(WithHiddenEffectPresets(previous)), WorkspaceLayoutStore.Fingerprint(upgraded.Current));
+        Assert.Equal(WorkspaceLayoutStore.Fingerprint(WithNewPanelsHidden(previous)), WorkspaceLayoutStore.Fingerprint(upgraded.Current));
         Assert.Same(previous.Main, upgraded.Current.Main);
         Assert.Same(previous.Floating, upgraded.Current.Floating);
         WorkspaceLayoutValidator.Validate(upgraded.Current);
@@ -117,12 +117,12 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
         var restored = WorkspaceLayoutStore.Deserialize(WorkspaceLayoutStore.Serialize(upgraded));
 
         Assert.Equal("personal", upgraded.CurrentPresetId);
-        Assert.Equal(WorkspaceLayoutStore.Fingerprint(WithHiddenEffectPresets(previous)), WorkspaceLayoutStore.Fingerprint(upgraded.Current));
+        Assert.Equal(WorkspaceLayoutStore.Fingerprint(WithNewPanelsHidden(previous)), WorkspaceLayoutStore.Fingerprint(upgraded.Current));
         Assert.Equal(file.Presets.Select(preset => (preset.Id, preset.Name, preset.IsReadOnly)),
             upgraded.Presets.Select(preset => (preset.Id, preset.Name, preset.IsReadOnly)));
         for (var index = 0; index < file.Presets.Count; index++)
         {
-            Assert.Equal(WorkspaceLayoutStore.Fingerprint(WithHiddenEffectPresets(file.Presets[index].Layout)),
+            Assert.Equal(WorkspaceLayoutStore.Fingerprint(WithNewPanelsHidden(file.Presets[index].Layout)),
                 WorkspaceLayoutStore.Fingerprint(upgraded.Presets[index].Layout));
             WorkspaceLayoutValidator.Validate(upgraded.Presets[index].Layout);
         }
@@ -130,12 +130,12 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
         Assert.Same(upgraded, WorkspaceLayoutMigration.Upgrade(upgraded));
     }
 
-    private static WorkspaceLayoutSnapshot WithHiddenEffectPresets(WorkspaceLayoutSnapshot previous)
+    private static WorkspaceLayoutSnapshot WithNewPanelsHidden(WorkspaceLayoutSnapshot previous)
     {
         return previous with
         {
             Version = WorkspaceLayoutSnapshot.CURRENT_VERSION,
-            HiddenPanelIds = [.. previous.HiddenPanelIds, WorkbenchPanelIds.EFFECT_PRESETS]
+            HiddenPanelIds = [.. previous.HiddenPanelIds, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO]
         };
     }
 

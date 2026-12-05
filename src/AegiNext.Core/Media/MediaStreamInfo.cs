@@ -13,6 +13,8 @@ public sealed record MediaStreamInfo
 
     public string? CodecName { get; init; }
 
+    public long? BitRate { get; init; }
+
     public ImmutableDictionary<string, string> Tags { get; init; } = ImmutableDictionary<string, string>.Empty;
 
     public ImmutableDictionary<string, int> Disposition { get; init; } = ImmutableDictionary<string, int>.Empty;

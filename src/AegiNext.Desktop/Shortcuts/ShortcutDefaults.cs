@@ -76,7 +76,8 @@ public static class ShortcutDefaults
             new(WorkbenchCommand.OPEN_AUDIO, ""),
             new(WorkbenchCommand.AUDITION_SUBTITLE_END, ""),
             new(WorkbenchCommand.PREVIOUS_FRAME, "Left"),
-            new(WorkbenchCommand.NEXT_FRAME, "Right")
+            new(WorkbenchCommand.NEXT_FRAME, "Right"),
+            new(WorkbenchCommand.VIEW_VIDEO_INFO, "")
         ];
     }
 }

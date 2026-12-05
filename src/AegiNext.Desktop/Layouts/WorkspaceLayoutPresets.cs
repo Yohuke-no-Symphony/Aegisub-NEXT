@@ -19,7 +19,7 @@ internal static class WorkspaceLayoutPresets
                     WorkbenchPanelIds.MASKS, WorkbenchPanelIds.EXPORT, WorkbenchPanelIds.ASSETS)),
             Tabs(0.19, WorkbenchPanelIds.TIMELINE),
             Tabs(0.23, WorkbenchPanelIds.SUBTITLES, WorkbenchPanelIds.LOG)),
-        HiddenPanelIds = [WorkbenchPanelIds.SUBTITLE_DETAILS],
+        HiddenPanelIds = [WorkbenchPanelIds.SUBTITLE_DETAILS, WorkbenchPanelIds.VIDEO_INFO],
         FocusedPanelId = WorkbenchPanelIds.PREVIEW
     };
 
@@ -37,7 +37,7 @@ internal static class WorkspaceLayoutPresets
                 Tabs(0.28, WorkbenchPanelIds.SUBTITLES)),
             HiddenPanelIds = [WorkbenchPanelIds.STYLES, WorkbenchPanelIds.EFFECTS, WorkbenchPanelIds.EXPORT,
                 WorkbenchPanelIds.LOG, WorkbenchPanelIds.MASKS, WorkbenchPanelIds.ASSETS,
-                WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS],
+                WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO],
             FocusedPanelId = WorkbenchPanelIds.SUBTITLE_DETAILS
         }),
         new(TIMING, TIMING, true, new()
@@ -47,7 +47,7 @@ internal static class WorkspaceLayoutPresets
                 Tabs(0.3, WorkbenchPanelIds.TIMELINE, WorkbenchPanelIds.LOG)),
             HiddenPanelIds = [WorkbenchPanelIds.STYLES, WorkbenchPanelIds.EFFECTS, WorkbenchPanelIds.MASKS,
                 WorkbenchPanelIds.EXPORT, WorkbenchPanelIds.SUBTITLE_DETAILS, WorkbenchPanelIds.ASSETS,
-                WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS],
+                WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO],
             FocusedPanelId = WorkbenchPanelIds.SUBTITLES
         }),
         new(EFFECTS, EFFECTS, true, new()
@@ -60,7 +60,7 @@ internal static class WorkspaceLayoutPresets
                     Tabs(0.34, WorkbenchPanelIds.EFFECTS, WorkbenchPanelIds.EFFECT_PRESETS,
                         WorkbenchPanelIds.MASKS, WorkbenchPanelIds.STYLES, WorkbenchPanelIds.ASSETS)),
                 Tabs(0.28, WorkbenchPanelIds.TIMELINE, WorkbenchPanelIds.LOG)),
-            HiddenPanelIds = [WorkbenchPanelIds.SUBTITLES, WorkbenchPanelIds.EXPORT, WorkbenchPanelIds.SUBTITLE_DETAILS],
+            HiddenPanelIds = [WorkbenchPanelIds.SUBTITLES, WorkbenchPanelIds.EXPORT, WorkbenchPanelIds.SUBTITLE_DETAILS, WorkbenchPanelIds.VIDEO_INFO],
             FocusedPanelId = WorkbenchPanelIds.EFFECTS
         }),
         new(ENCODE, ENCODE, true, new()
@@ -68,7 +68,7 @@ internal static class WorkspaceLayoutPresets
             Main = Split("horizontal", 1, Tabs(0.66, WorkbenchPanelIds.PREVIEW), Tabs(0.34, WorkbenchPanelIds.EXPORT, WorkbenchPanelIds.LOG)),
             HiddenPanelIds = [WorkbenchPanelIds.SUBTITLES, WorkbenchPanelIds.STYLES, WorkbenchPanelIds.EFFECTS,
                 WorkbenchPanelIds.MASKS, WorkbenchPanelIds.TIMELINE, WorkbenchPanelIds.SUBTITLE_DETAILS,
-                WorkbenchPanelIds.ASSETS, WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS],
+                WorkbenchPanelIds.ASSETS, WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO],
             FocusedPanelId = WorkbenchPanelIds.EXPORT
         })
     ];

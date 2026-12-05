@@ -13,7 +13,7 @@ public sealed class SubtitleDetailsLayoutMigrationTests
         Assert.Same(previous.Main, upgraded.Current.Main);
         Assert.Equal(WorkbenchPanelIds.SUBTITLES, upgraded.Current.FocusedPanelId);
         Assert.Equal([WorkbenchPanelIds.SUBTITLE_DETAILS, WorkbenchPanelIds.MASKS, WorkbenchPanelIds.ASSETS,
-            WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS], upgraded.Current.HiddenPanelIds);
+            WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO], upgraded.Current.HiddenPanelIds);
         WorkspaceLayoutValidator.Validate(upgraded.Current);
     }
 

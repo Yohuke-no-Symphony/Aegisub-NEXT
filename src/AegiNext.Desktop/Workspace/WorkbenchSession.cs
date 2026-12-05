@@ -804,6 +804,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         export.RefreshSourceAudio();
         RefreshAudioClockStatus();
         var snapshot = controller.Snapshot;
+        ViewModel.VideoInfo.Refresh(snapshot);
         RefreshPreviewDecodeSessionInfo(snapshot.DecodeSessionInfo);
         var preview = ViewModel.Preview;
         var relative = ProjectPosition;
