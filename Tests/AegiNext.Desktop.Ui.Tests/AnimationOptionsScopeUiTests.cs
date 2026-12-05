@@ -8,7 +8,9 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -60,6 +62,23 @@ public sealed class AnimationOptionsScopeUiTests
             using var screenshot = popupRoot.CaptureRenderedFrame();
             Assert.NotNull(screenshot);
             screenshot.Save(Path.Combine(captureDirectory, $"animation-options-{property}.png"), PngBitmapEncoderOptions.Default);
+        }
+        var view = Assert.IsType<AnimationOptionsPopupView>(popup.Content);
+        var presenter = Assert.Single(view.GetVisualAncestors().OfType<FlyoutPresenter>());
+        var frame = UiTestActions.Find<Border>(presenter, "LayoutRoot");
+        foreach (var dark in new[] { false, true })
+        {
+            context.Window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(popup.IsOpen);
+            var variant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            Assert.Equal(variant, frame.ActualThemeVariant);
+            Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(context.Window.FindResource(variant, "PreviewSurface")).Color,
+                Assert.IsAssignableFrom<ISolidColorBrush>(frame.Background).Color);
+            Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(context.Window.FindResource(variant, "PreviewBorder")).Color,
+                Assert.IsAssignableFrom<ISolidColorBrush>(frame.BorderBrush).Color);
+            Assert.Equal(new CornerRadius(10), frame.CornerRadius);
+            Assert.Equal(new Thickness(1), frame.BorderThickness);
         }
         var model = PopupModel(button);
         Assert.Equal(layerId, model.CapturedTarget.LayerId);

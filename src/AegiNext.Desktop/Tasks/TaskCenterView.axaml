@@ -23,7 +23,7 @@
       </Style>
     </ControlTheme>
     <DataTemplate x:Key="TaskRowTemplate" x:DataType="tasks:TaskRowViewModel">
-      <Border Name="TaskCard" Classes="card" ToolTip.Tip="{Binding Description}">
+      <Border Name="TaskCard" Classes="card task-card" ToolTip.Tip="{Binding Description}">
         <Grid Name="TaskCardLayout" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto"
               ColumnSpacing="{StaticResource WorkbenchGapSmall}" RowSpacing="{StaticResource WorkbenchGapSmall}">
           <Grid Name="TaskTextGroup" ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource WorkbenchGapSmall}"
@@ -58,7 +58,7 @@
       </StackPanel>
     </Button.Content>
     <Button.Flyout>
-      <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard" FlyoutPresenterTheme="{StaticResource TaskFlyoutPresenterTheme}">
+      <Flyout Placement="BottomEdgeAlignedRight" ShowMode="Standard" FlyoutPresenterClasses="workbench-flyout" FlyoutPresenterTheme="{StaticResource TaskFlyoutPresenterTheme}">
         <Border Name="TaskFlyoutContent">
           <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource WorkbenchGapSmall}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource WorkbenchGapSmall}">

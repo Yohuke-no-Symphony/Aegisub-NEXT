@@ -26,7 +26,8 @@ internal sealed class AnimationOptionsPopupHost : IDisposable
         this.panelId = panelId;
         flyout = new()
         {
-            Placement = PlacementMode.BottomEdgeAlignedRight
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            FlyoutPresenterClasses = { "workbench-flyout" }
         };
         flyout.Closed += OnClosed;
         session.AnimationOptionsChanged += OnOptionsChanged;

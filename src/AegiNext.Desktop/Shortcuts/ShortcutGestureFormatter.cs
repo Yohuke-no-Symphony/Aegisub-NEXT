@@ -41,4 +41,18 @@ public static class ShortcutGestureFormatter
     {
         return string.Join('+', GetKeyLabels(gesture, isMacOs));
     }
+
+    internal static string FormatKeycap(string label, bool? isMacOs = null)
+    {
+        var mac = isMacOs ?? OperatingSystem.IsMacOS();
+        return label switch
+        {
+            "Cmd" => "⌘ cmd",
+            "Ctrl" when mac => "⌃ control",
+            "Alt" when mac => "⌥ option",
+            "Shift" => mac ? "⇧ shift" : "⇧ Shift",
+            "Win" => "⊞ Win",
+            _ => label
+        };
+    }
 }

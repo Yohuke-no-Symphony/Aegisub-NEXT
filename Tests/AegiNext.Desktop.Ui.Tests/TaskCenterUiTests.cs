@@ -46,6 +46,23 @@ public sealed class TaskCenterUiTests
             var presenter = Assert.Single(content.GetVisualAncestors().OfType<FlyoutPresenter>());
             SavePopupReview(presenter, "en-US", false, 300, "task-center-failed");
             var card = Assert.Single(presenter.GetVisualDescendants().OfType<Border>(), value => value.Name == "TaskCard");
+            var frame = UiTestActions.Find<Border>(presenter, "LayoutRoot");
+            foreach (var dark in new[] { false, true })
+            {
+                window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+                FlushPopup(window, content);
+                var variant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+                Assert.Equal(variant, frame.ActualThemeVariant);
+                Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(window.FindResource(variant, "PreviewSurface")).Color,
+                    Assert.IsAssignableFrom<ISolidColorBrush>(frame.Background).Color);
+                Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(window.FindResource(variant, "PreviewBackground")).Color,
+                    Assert.IsAssignableFrom<ISolidColorBrush>(card.Background).Color);
+                Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(window.FindResource(variant, "PreviewBorder")).Color,
+                    Assert.IsAssignableFrom<ISolidColorBrush>(frame.BorderBrush).Color);
+                Assert.Equal(new CornerRadius(10), frame.CornerRadius);
+                Assert.Equal(new Thickness(1), frame.BorderThickness);
+                Assert.Equal(new Thickness(12), presenter.Padding);
+            }
             var row = Assert.Single(model.RecentTasks);
             Assert.Equal(2, UiTestActions.Find<Grid>(card, "TaskCardLayout").RowDefinitions.Count);
             Assert.False(UiTestActions.Find<Button>(card, "TaskCancelButton").IsVisible);

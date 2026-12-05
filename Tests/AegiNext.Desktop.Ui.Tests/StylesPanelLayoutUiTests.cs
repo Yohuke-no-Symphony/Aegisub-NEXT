@@ -75,6 +75,9 @@ public sealed class StylesPanelLayoutUiTests
             Assert.True(second.Bounds.Left > first.Bounds.Right);
             Assert.True(nextRow.Bounds.Top > second.Bounds.Bottom);
             Assert.True(scroller.Extent.Height > scroller.Viewport.Height);
+            var surface = scroller.GetVisualAncestors().OfType<Border>().Single(border => border.Name == "PopupBorder");
+            Assert.Equal(new CornerRadius(10), surface.CornerRadius);
+            Assert.Equal(new Thickness(7), first.Padding);
             Assert.True(first.IsSelected);
             Assert.Contains(second.GetVisualDescendants().OfType<TextBlock>(), label => label.Text == "sans-serif · 53");
 

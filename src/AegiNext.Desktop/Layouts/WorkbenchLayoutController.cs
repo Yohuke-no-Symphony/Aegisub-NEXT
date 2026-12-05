@@ -1,4 +1,5 @@
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Windowing;
 using AegiNext.Application.Tasks;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -26,6 +27,8 @@ internal sealed class WorkbenchLayoutController : IDisposable
     private readonly WorkbenchDockFactory factory;
     private readonly WorkbenchDockSnapshotCodec codec;
     private readonly WorkspaceLayoutStore store;
+    private readonly WindowSizeStore windowSizes;
+    private readonly Dictionary<string, SavedWindowSize> pendingPanelSizes = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim persistenceGate = new(1, 1);
     private readonly DockControl dockHost;
     private readonly DispatcherTimer persistenceTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
@@ -62,6 +65,7 @@ internal sealed class WorkbenchLayoutController : IDisposable
         factory = new(CreateFloatingHost, cancelGestures, ScheduleCapture, commitDrafts);
         codec = new(factory, panels);
         store = new(personalDirectory, tasks);
+        windowSizes = new(personalDirectory);
         var file = initialLayout ?? store.Load();
         userPresets = file.Presets.ToList();
         CurrentPresetId = file.CurrentPresetId;
@@ -185,6 +189,10 @@ internal sealed class WorkbenchLayoutController : IDisposable
         var panel = GetPanel(panelId);
         if (initialSize is { } size && panel.Owner is IDock dock)
         {
+            if (ReadPanelSize(panelId) is { } remembered)
+            {
+                size = new(remembered.Width, remembered.Height);
+            }
             var position = owner.PointToScreen(new Point((owner.ClientSize.Width - size.Width) / 2,
                 (owner.ClientSize.Height - size.Height) / 2));
             var bounds = ClampToScreens(new()
@@ -398,6 +406,7 @@ internal sealed class WorkbenchLayoutController : IDisposable
     {
         EnsureUsable();
         persistenceTimer.Stop();
+        FlushPanelSizes();
         var current = Capture();
         UpdateModification(current);
         lastFingerprint = WorkspaceLayoutStore.Fingerprint(current);
@@ -426,17 +435,18 @@ internal sealed class WorkbenchLayoutController : IDisposable
         var floating = (root.Windows ?? []).Where(window => window.Layout is not null)
             .Select(window =>
             {
-                var host = window.Host as Window;
+                var host = window.Host as WorkbenchFloatingHostWindow;
                 if (host?.IsVisible == true)
                 {
                     window.Save();
                 }
+                var normal = host is { WindowState: not WindowState.Normal } ? host.NormalClientSize : null;
                 return new LayoutFloatingSnapshot
                 {
                     Content = codec.CaptureRoot(window.Layout!),
                     X = window.X, Y = window.Y,
-                    Width = double.IsFinite(window.Width) && window.Width > 0 ? window.Width : 720,
-                    Height = double.IsFinite(window.Height) && window.Height > 0 ? window.Height : 480,
+                    Width = normal?.Width ?? (double.IsFinite(window.Width) && window.Width > 0 ? window.Width : 720),
+                    Height = normal?.Height ?? (double.IsFinite(window.Height) && window.Height > 0 ? window.Height : 480),
                     Scaling = host?.IsVisible == true ? host.RenderScaling
                         : restoredWindowScales.GetValueOrDefault(window, owner.RenderScaling)
                 };
@@ -466,6 +476,7 @@ internal sealed class WorkbenchLayoutController : IDisposable
         persistenceTimer.Stop();
         persistenceTimer.Tick -= OnPersistenceTimer;
         owner.Opened -= OnOwnerOpened;
+        FlushPanelSizes();
         dockHost.RemoveHandler(InputElement.PointerPressedEvent, OnDockSpacePointerPressed);
         Unwatch();
         store.Dispose();
@@ -548,13 +559,84 @@ internal sealed class WorkbenchLayoutController : IDisposable
         var host = new WorkbenchFloatingHostWindow(factory, OnFloatingClosing, ScheduleCapture);
         host.DockHost.AddHandler(InputElement.PointerPressedEvent, OnDockSpacePointerPressed, RoutingStrategies.Tunnel, true);
         floatingHosts.Add(host);
+        host.AddHandler(Window.WindowOpenedEvent, OnFloatingOpening);
+        host.Opened += OnFloatingOpened;
+        host.Resized += OnFloatingResized;
         registerWindow(host);
         host.Closed += (_, _) =>
         {
             host.DockHost.RemoveHandler(InputElement.PointerPressedEvent, OnDockSpacePointerPressed);
+            host.RemoveHandler(Window.WindowOpenedEvent, OnFloatingOpening);
+            host.Opened -= OnFloatingOpened;
+            host.Resized -= OnFloatingResized;
+            FlushPanelSizes();
             floatingHosts.Remove(host);
         };
         return host;
+    }
+
+    private void OnFloatingOpening(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not WorkbenchFloatingHostWindow { Window: { } model } host ||
+            restoredWindowScales.ContainsKey(model) || SingleFloatingPanelId(model) is not { } id ||
+            ReadPanelSize(id) is not { } size)
+        {
+            return;
+        }
+        var bounds = ClampToScreens(new()
+        {
+            X = host.Position.X, Y = host.Position.Y, Scaling = owner.RenderScaling,
+            Width = Math.Max(host.MinWidth, size.Width), Height = Math.Max(host.MinHeight, size.Height)
+        });
+        host.SetPosition(bounds.X, bounds.Y);
+        host.SetSize(bounds.Width, bounds.Height);
+    }
+
+    private static void OnFloatingOpened(object? sender, EventArgs args)
+    {
+        if (sender is WorkbenchFloatingHostWindow host)
+        {
+            host.GetSize(out var width, out var height);
+            host.NormalClientSize = host.WindowState == WindowState.Normal ? host.ClientSize : new(width, height);
+        }
+    }
+
+    private void OnFloatingResized(object? sender, WindowResizedEventArgs args)
+    {
+        if (sender is not WorkbenchFloatingHostWindow { IsVisible: true, WindowState: WindowState.Normal,
+                NormalClientSize: { } previous, Window: { } model } host || applying || host.IsApplyingLayout ||
+            previous == args.ClientSize)
+        {
+            return;
+        }
+        var size = new SavedWindowSize(args.ClientSize.Width, args.ClientSize.Height);
+        if (size.IsValid)
+        {
+            host.NormalClientSize = args.ClientSize;
+            if (SingleFloatingPanelId(model) is { } id)
+            {
+                pendingPanelSizes[id] = size;
+                ScheduleCapture();
+            }
+        }
+    }
+
+    private static string? SingleFloatingPanelId(IDockWindow window)
+    {
+        var visible = window.Layout is { } layout
+            ? WorkbenchDockSnapshotCodec.Enumerate(layout).OfType<WorkbenchDockPanel>().Take(2).ToArray() : [];
+        return visible.Length == 1 ? visible[0].Id : null;
+    }
+
+    private SavedWindowSize? ReadPanelSize(string id) => pendingPanelSizes.GetValueOrDefault(id) ?? windowSizes.Read("dock." + id);
+
+    private void FlushPanelSizes()
+    {
+        foreach (var (id, size) in pendingPanelSizes)
+        {
+            windowSizes.Save("dock." + id, size);
+        }
+        pendingPanelSizes.Clear();
     }
 
     private void RegisterAuxiliaryWindow(Window window)
@@ -682,6 +764,7 @@ internal sealed class WorkbenchLayoutController : IDisposable
         persistenceTimer.Stop();
         try
         {
+            FlushPanelSizes();
             foreach (var host in floatingHosts.ToArray())
             {
                 if (host.IsVisible && host.Window?.Layout is { } floatingRoot

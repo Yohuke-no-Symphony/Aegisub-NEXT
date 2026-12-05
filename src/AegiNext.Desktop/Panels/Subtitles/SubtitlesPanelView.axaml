@@ -58,7 +58,7 @@
               </DataTemplate>
             </ComboBox.SelectionBoxItemTemplate>
             <ComboBox.ItemContainerTheme>
-              <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+              <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource WorkbenchComboBoxItemTheme}">
                 <Setter Property="MinHeight" Value="{DynamicResource WorkbenchControlHeight}" />
                 <Setter Property="Padding" Value="8,4" />
               </ControlTheme>

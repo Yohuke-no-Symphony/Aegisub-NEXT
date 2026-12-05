@@ -1,8 +1,10 @@
+using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Menus;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Windowing;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -77,10 +79,11 @@ public sealed class ShortcutBadgeUiTests
             var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(list.SelectedIndex));
             var labels = row.GetVisualDescendants().OfType<TextBlock>()
                 .Where(text => text.IsEffectivelyVisible).ToArray();
-            var expected = new[] { OperatingSystem.IsMacOS() ? "Cmd" : "Ctrl", "Shift", "S" };
+            string[] expected = OperatingSystem.IsMacOS() ? ["⌘ cmd", "⇧ shift", "S"] : ["Ctrl", "⇧ Shift", "S"];
             Assert.Equal(expected, labels.Skip(1).Select(text => text.Text));
             var recorder = UiTestActions.Find<Control>(window, "GestureInput");
             AssertBadges(recorder, expected);
+            Assert.Equal(OperatingSystem.IsMacOS() ? "Cmd+Shift+S" : "Ctrl+Shift+S", AutomationProperties.GetName(recorder));
             foreach (var label in labels.Skip(1))
             {
                 AssertBadge(label, row);
@@ -99,6 +102,16 @@ public sealed class ShortcutBadgeUiTests
             window.UpdateLayout();
             AssertBadges(recorder, expected);
             Assert.Equal("CmdOrCtrl+Shift+S", window.ViewModel.Shortcuts.Gesture);
+
+            var mac = OperatingSystem.IsMacOS();
+            window.ViewModel.Shortcuts.Gesture = mac ? "CmdOrCtrl+Control+Alt+Shift+K" : "CmdOrCtrl+Meta+Alt+Shift+K";
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            string[] allModifiers = mac ? ["⌘ cmd", "⌃ control", "⌥ option", "⇧ shift", "K"] : ["Ctrl", "⊞ Win", "Alt", "⇧ Shift", "K"];
+            var selectedRow = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(list.SelectedIndex));
+            var rowBadges = Assert.Single(selectedRow.GetVisualDescendants().OfType<ShortcutGestureDisplay>());
+            AssertBadges(rowBadges, allModifiers);
+            AssertBadges(recorder, allModifiers);
         }
         finally
         {

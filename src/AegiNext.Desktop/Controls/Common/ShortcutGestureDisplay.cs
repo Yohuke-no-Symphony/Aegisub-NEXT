@@ -51,12 +51,14 @@ public sealed class ShortcutGestureDisplay : UserControl
         }
 
         keys.Children.Clear();
-        foreach (var label in labels)
+        for (var index = 0; index < labels.Count; index++)
         {
+            var label = labels[index];
+            var keycap = index < labels.Count - 1 ? ShortcutGestureFormatter.FormatKeycap(label) : label;
             keys.Children.Add(new Border
             {
                 Classes = { "shortcut-key" },
-                Child = new TextBlock { Text = label }
+                Child = new TextBlock { Text = keycap }
             });
         }
 

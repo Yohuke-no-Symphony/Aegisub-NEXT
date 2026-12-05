@@ -4,6 +4,7 @@ using AegiNext.Desktop.Settings;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -24,6 +25,7 @@ public sealed class WorkbenchMenuThemeUiTests
     public async Task WindowMenuAndNestedOverflowUseTheWorkbenchPalette(bool overflow)
     {
         await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
         context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.DARK, AccentColor = "#C54885" });
         var catalog = new WorkbenchMenuCatalog(context.Window.GetCommand);
         catalog.Update(context.Session.Preferences);
@@ -68,6 +70,7 @@ public sealed class WorkbenchMenuThemeUiTests
     public async Task FloatingPanelMenuAndContextMenuShareTheSameSurface(WorkbenchTheme theme)
     {
         await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
         context.Session.UpdatePreferences(context.Session.Preferences with { Theme = theme });
         var main = context.Window;
         main.Layouts.Float(WorkbenchPanelIds.PREVIEW);
@@ -98,6 +101,66 @@ public sealed class WorkbenchMenuThemeUiTests
         }
     }
 
+    /// <summary>普通和可编辑下拉框的弹层跟随主题，滚动区域及点击选项继续使用原控件。</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ComboBoxDropDownUsesMenuSurfaceAndKeepsSelectionBehavior(bool editable)
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.LIGHT, AccentColor = "#C54885" });
+        var choice = new ComboBox
+        {
+            ItemsSource = Enumerable.Range(1, 40).Select(index => $"Choice {index}").ToArray(),
+            IsEditable = editable,
+            MaxDropDownHeight = 140,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+            Margin = new Thickness(12),
+            SelectedIndex = 0
+        };
+        var window = new Window { Content = choice, Width = 280, Height = 360 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            choice.IsDropDownOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            var selected = Assert.IsType<ComboBoxItem>(choice.ContainerFromIndex(0));
+            var row = UiTestActions.Find<ContentPresenter>(selected, "PART_ContentPresenter");
+            Assert.Equal(Color.Parse("#C54885"), Assert.IsAssignableFrom<ISolidColorBrush>(row.Background).Color);
+            Assert.Equal(Color.Parse("#C54885"), Assert.IsAssignableFrom<ISolidColorBrush>(row.BorderBrush).Color);
+            Assert.Equal(new CornerRadius(4), row.CornerRadius);
+            Assert.Equal(new Thickness(8, 3), row.Padding);
+            var surface = selected.GetVisualAncestors().OfType<Border>().Single(border => border.Name == "PopupBorder");
+            AssertSurface(surface, WorkbenchTheme.LIGHT);
+            context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.DARK });
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(choice.IsDropDownOpen);
+            AssertSurface(surface, WorkbenchTheme.DARK);
+
+            var scroller = selected.GetVisualAncestors().OfType<ScrollViewer>().First();
+            TopLevel.GetTopLevel(selected)!.UpdateLayout();
+            Assert.True(scroller.Viewport.Height >= 2 * selected.Bounds.Height);
+            Assert.True(scroller.Extent.Height > scroller.Viewport.Height);
+            var next = Assert.IsType<ComboBoxItem>(choice.ContainerFromIndex(1));
+            var popupRoot = TopLevel.GetTopLevel(next)!;
+            var point = next.TranslatePoint(new Point(next.Bounds.Width / 2, next.Bounds.Height / 2), popupRoot)!.Value;
+            popupRoot.MouseMove(point);
+            Assert.Equal(Color.Parse("#C54885"), Assert.IsAssignableFrom<ISolidColorBrush>(
+                UiTestActions.Find<ContentPresenter>(next, "PART_ContentPresenter").Background).Color);
+            popupRoot.MouseDown(point, MouseButton.Left);
+            popupRoot.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(choice.IsDropDownOpen);
+            Assert.Equal(1, choice.SelectedIndex);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void OpenAndCheckSubmenu(MenuItem group)
     {
         group.IsSubMenuOpen = true;
@@ -109,9 +172,11 @@ public sealed class WorkbenchMenuThemeUiTests
 
     private static void AssertSurface(Border border, WorkbenchTheme theme)
     {
-        Assert.Equal(Color.Parse(theme == WorkbenchTheme.DARK ? "#1C222D" : "#FFFFFF"),
+        var variant = theme == WorkbenchTheme.DARK ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        Assert.Equal(variant, border.ActualThemeVariant);
+        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(border.FindResource(variant, "PreviewSurface")).Color,
             Assert.IsAssignableFrom<ISolidColorBrush>(border.Background).Color);
-        Assert.Equal(Color.Parse(theme == WorkbenchTheme.DARK ? "#303949" : "#DDE2EA"),
+        Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(border.FindResource(variant, "PreviewBorder")).Color,
             Assert.IsAssignableFrom<ISolidColorBrush>(border.BorderBrush).Color);
         Assert.Equal(new CornerRadius(10), border.CornerRadius);
         Assert.Equal(new Thickness(1), border.BorderThickness);

@@ -5,6 +5,17 @@ namespace AegiNext.Desktop.Tests.Shortcuts;
 public sealed class ShortcutGestureFormatterTests
 {
     [Theory]
+    [InlineData(true, "CmdOrCtrl+Control+Alt+Shift+K", "⌘ cmd|⌃ control|⌥ option|⇧ shift|K")]
+    [InlineData(false, "CmdOrCtrl+Meta+Alt+Shift+K", "Ctrl|⊞ Win|Alt|⇧ Shift|K")]
+    [InlineData(true, "meta+OemComma", "⌘ cmd|,")]
+    [InlineData(false, "shift+ctrl+s", "Ctrl|⇧ Shift|S")]
+    public void KeycapsUseTheSymbolsAndNamesPrintedOnPlatformModifiers(bool mac, string gesture, string expected)
+    {
+        var labels = ShortcutGestureFormatter.GetKeyLabels(gesture, mac);
+        Assert.Equal(expected.Split('|'), labels.Select(label => ShortcutGestureFormatter.FormatKeycap(label, mac)));
+    }
+
+    [Theory]
     [InlineData(true, "CmdOrCtrl+Shift+S", "Cmd|Shift|S")]
     [InlineData(false, "CmdOrCtrl+Shift+S", "Ctrl|Shift|S")]
     [InlineData(true, "Control+K", "Ctrl|K")]

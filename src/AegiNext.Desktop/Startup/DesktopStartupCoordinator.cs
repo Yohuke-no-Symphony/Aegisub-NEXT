@@ -8,6 +8,7 @@ using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Styling;
 using AegiNext.Desktop.Updates;
 using AegiNext.Desktop.Views;
+using AegiNext.Desktop.Windowing;
 using AegiNext.Desktop.Workspace;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -25,6 +26,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
     private readonly Action<Window> setMainWindow;
     private readonly Action shutdown;
     private readonly DesktopApplicationContext context;
+    private readonly WorkbenchWindowSizeMemory windowSizes;
     private readonly SettingsWindowCoordinator settings;
     private readonly EffectLibraryWindowCoordinator effectLibrary;
     private readonly UpdateWindowCoordinator updates;
@@ -62,6 +64,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         this.setMainWindow = setMainWindow;
         this.shutdown = shutdown;
         this.context = context ?? new();
+        windowSizes = new(this.context.PreferencesStore.DirectoryPath);
         this.sessionFactory = sessionFactory ?? ((service, applicationContext) => new(service, applicationContext: applicationContext));
         settings = new(this.context, requestApplicationExit: RequestApplicationExit);
         effectLibrary = new(this.context);
@@ -548,6 +551,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         WelcomeWindow.RemoveHandler(InputElement.KeyUpEvent, OnKeyUp);
         allowWelcomeClose = true;
         WelcomeWindow.Close();
+        windowSizes.Dispose();
         await context.DisposeAsync();
         cancellation.Dispose();
     }

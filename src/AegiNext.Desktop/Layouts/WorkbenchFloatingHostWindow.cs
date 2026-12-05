@@ -31,6 +31,7 @@ internal sealed class WorkbenchFloatingHostWindow : HostWindow
 
     internal DockControl DockHost { get; }
     internal bool IsApplyingLayout { get; set; }
+    internal Size? NormalClientSize { get; set; }
 
     /// <summary>将 Dock 提供的根上下文投影到空间宿主。</summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
