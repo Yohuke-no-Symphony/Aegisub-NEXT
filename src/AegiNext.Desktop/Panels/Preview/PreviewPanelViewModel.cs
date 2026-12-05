@@ -16,7 +16,7 @@ internal sealed class PreviewPanelViewModel : ObservableObject
     private readonly WorkbenchSession session;
     private ScenePreviewState scene = new(new(), null, MediaTime.Zero, CanvasEditMode.POSITION, Path.GetTempPath(), false);
     private string fileTitle = string.Empty;
-    private string timeLabel = string.Empty;
+    private PreviewTransportTime time;
     private string playLabel = string.Empty;
     private string emptyLabel = string.Empty;
     private bool isOpening;
@@ -120,10 +120,10 @@ internal sealed class PreviewPanelViewModel : ObservableObject
         set => SetProperty(ref fileTitle, value);
     }
 
-    public string TimeLabel
+    public PreviewTransportTime Time
     {
-        get => timeLabel;
-        set => SetProperty(ref timeLabel, value);
+        get => time;
+        set => SetProperty(ref time, value);
     }
 
     public string PlayLabel

@@ -913,7 +913,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
             preview.Position = Math.Clamp(ToSeconds(relative), 0, preview.Duration);
         }
 
-        preview.TimeLabel = $"{FormatTime(relative)} / {(snapshot.Duration is { } end ? FormatTime(end) : "--:--")}";
+        preview.Time = new(relative, snapshot.Duration);
         timeline.Position = relative;
         ViewModel.Effects.Position = EditingPosition;
         if (full)

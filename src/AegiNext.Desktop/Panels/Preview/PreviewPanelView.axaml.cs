@@ -15,6 +15,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
+using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Panels.Preview;
 
@@ -25,6 +26,8 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
     private readonly EffectCanvasControl canvas;
     private readonly Grid videoSurface;
     private readonly Slider positionSlider;
+    private readonly MaterialIcon playIcon = WorkbenchIcon.Create("Play", 28);
+    private readonly MaterialIcon volumeIcon = WorkbenchIcon.Create("Volume", 18);
     private double synchronizedPosition;
     private bool disposed;
     private bool drawingCommandsAttached;
@@ -40,10 +43,12 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         videoSurface.AddHandler(DragDrop.DragEnterEvent, OnVideoDragOver);
         videoSurface.AddHandler(DragDrop.DragOverEvent, OnVideoDragOver);
         videoSurface.AddHandler(DragDrop.DropEvent, OnVideoDrop);
-        this.FindControl<Button>("SeekBackwardButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.SEEK_BACKWARD));
+        this.FindControl<Button>("SeekBackwardButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.SEEK_BACKWARD), 24);
         this.FindControl<Button>("PreviousFrameButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.PREVIOUS_FRAME));
         this.FindControl<Button>("NextFrameButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.NEXT_FRAME));
-        this.FindControl<Button>("SeekForwardButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.SEEK_FORWARD));
+        this.FindControl<Button>("SeekForwardButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.SEEK_FORWARD), 24);
+        this.FindControl<Button>("PlayButton")!.Content = playIcon;
+        this.FindControl<Button>("MuteButton")!.Content = volumeIcon;
         ApplyTransportIcons();
         canvas.GestureStarting += (_, e) => e.Cancel = !viewModel.BeginCanvasGesture();
         canvas.SpatialGestureStarting += (_, e) => e.Cancel = !session.BeginSpatialGesture(e);
@@ -298,15 +303,15 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         {
             canvas.IsMaskSnapEnabled = viewModel.IsMaskSnapEnabled;
         }
-        else if (e.PropertyName is nameof(PreviewPanelViewModel.IsPlaying) or nameof(PreviewPanelViewModel.IsMuted))
+        else if (e.PropertyName is nameof(PreviewPanelViewModel.IsPlaying) or nameof(PreviewPanelViewModel.IsMuted) or nameof(PreviewPanelViewModel.Volume))
         {
             ApplyTransportIcons();
         }
     }
     private void ApplyTransportIcons()
     {
-        this.FindControl<Button>("PlayButton")!.Content = WorkbenchIcon.Create(viewModel.IsPlaying ? "Pause" : "Play");
-        this.FindControl<Button>("MuteButton")!.Content = WorkbenchIcon.Create(viewModel.IsMuted ? "Mute" : "Volume");
+        playIcon.Kind = WorkbenchIcon.ResolveKind(viewModel.IsPlaying ? "Pause" : "Play");
+        volumeIcon.Kind = WorkbenchIcon.ResolveKind(viewModel.IsMuted || viewModel.Volume <= 0 ? "Mute" : "Volume");
     }
     private void ApplyScene()
     {

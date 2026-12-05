@@ -41,8 +41,9 @@ public sealed class ShortCanvasPanelsUiTests
             var quality = UiTestActions.Find<ComboBox>(host, "QualityCombo");
             AssertFits(quality, surface);
             AssertFits(UiTestActions.Find<Border>(host, "ModeBadge"), surface);
-            foreach (var name in new[] { "QualityCombo", "ModeBadge", "PositionSlider", "TransportRow",
-                         "PlayButton", "TimeLabel", "MuteButton", "VolumeSlider" })
+            foreach (var name in new[] { "QualityCombo", "ModeBadge", "PositionSlider", "SeekBackwardButton",
+                         "PlayButton", "SeekForwardButton", "PreviousFrameButton", "NextFrameButton",
+                         "TimeLabel", "RemainingTimeLabel", "MuteButton", "VolumeSlider" })
             {
                 var control = UiTestActions.Find<Control>(host, name);
                 control.BringIntoView();

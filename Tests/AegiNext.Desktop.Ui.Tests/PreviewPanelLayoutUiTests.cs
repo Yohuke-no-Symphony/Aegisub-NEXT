@@ -52,9 +52,15 @@ public sealed class PreviewPanelLayoutUiTests
                 AssertFits(surface, panel);
                 AssertFits(quality, surface);
                 AssertFits(panel.FindControl<Border>("ModeBadge")!, surface);
-                AssertFits(position, panel);
+                if (width == 260 && height == 180)
+                {
+                    panel.FindControl<Grid>("TransportFooter")!.BringIntoView();
+                    Dispatcher.UIThread.RunJobs();
+                    floating.UpdateLayout();
+                }
                 AssertFits(transport, panel);
-                foreach (var name in new[] { "TimeLabel", "MuteButton", "VolumeSlider" })
+                AssertFits(position, panel);
+                foreach (var name in new[] { "TimeLabel", "RemainingTimeLabel", "MuteButton", "VolumeSlider" })
                 {
                     AssertFits(panel.FindControl<Control>(name)!, panel);
                 }
@@ -64,7 +70,7 @@ public sealed class PreviewPanelLayoutUiTests
                 var positionTop = position.TranslatePoint(default, panel)!.Value.Y;
                 Assert.True(surfaceBottom <= positionTop);
                 Assert.Equal(24, position.Bounds.Height);
-                Assert.Equal(32, transport.Bounds.Height);
+                Assert.Equal(width == 260 ? 64 : 32, transport.Bounds.Height);
                 foreach (var slider in new[] { position, panel.FindControl<Slider>("VolumeSlider")! })
                 {
                     AssertFits(slider.GetVisualDescendants().OfType<Thumb>().Single(), slider);
@@ -89,7 +95,8 @@ public sealed class PreviewPanelLayoutUiTests
                     Assert.Equal(originalPicture, picture);
                 }
 
-                AssertFooterBackground(floating, panel, transport);
+                AssertFooterBackground(floating, panel.FindControl<Border>("TransportCard")!,
+                    Assert.IsType<Border>(Assert.IsAssignableFrom<UserControl>(panel).Content));
             }
 
             floating.Height = 180;
@@ -111,7 +118,6 @@ public sealed class PreviewPanelLayoutUiTests
 
     private static void AssertTransportButtons(Grid transport, string playLabel)
     {
-        var rightEdge = 0.0;
         foreach (var (name, label) in new[]
                  {
                      ("SeekBackwardButton", Localization.Get("Settings.SEEK_BACKWARD")),
@@ -124,10 +130,6 @@ public sealed class PreviewPanelLayoutUiTests
             var button = UiTestActions.Find<Button>(transport, name);
             AssertFits(button, transport);
             Assert.Equal(new Size(32, 32), button.Bounds.Size);
-            var origin = button.TranslatePoint(default, transport)!.Value;
-            Assert.Equal(0, origin.Y);
-            Assert.True(origin.X >= rightEdge);
-            rightEdge = origin.X + button.Bounds.Width;
             Assert.Equal(label, AutomationProperties.GetName(button));
             Assert.Equal(label, ToolTip.GetTip(button));
         }
@@ -142,7 +144,7 @@ public sealed class PreviewPanelLayoutUiTests
         Assert.InRange(origin.Y, 0, container.Bounds.Height - control.Bounds.Height + 0.001);
     }
 
-    private static void AssertFooterBackground(Window window, Control panel, Control transport)
+    private static void AssertFooterBackground(Window window, Border card, Border panelSurface)
     {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using var frame = window.CaptureRenderedFrame();
@@ -151,12 +153,9 @@ public sealed class PreviewPanelLayoutUiTests
         frame.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         using var pixels = SKBitmap.Decode(stream);
-        var origin = panel.TranslatePoint(default, window)!.Value;
-        var row = transport.TranslatePoint(default, window)!.Value;
-        var actual = pixels.GetPixel((int)((origin.X + 4) * window.RenderScaling),
-            (int)((row.Y + transport.Bounds.Height / 2) * window.RenderScaling));
-        var background = Assert.IsType<Border>(Assert.IsAssignableFrom<UserControl>(panel).Content).Background;
-        var expected = Assert.IsAssignableFrom<ISolidColorBrush>(background).Color;
+        var point = card.TranslatePoint(new(3, card.Bounds.Height / 2), window)!.Value;
+        var actual = pixels.GetPixel((int)(point.X * window.RenderScaling), (int)(point.Y * window.RenderScaling));
+        var expected = Assert.IsAssignableFrom<ISolidColorBrush>(panelSurface.Background).Color;
         Assert.Equal(new SKColor(expected.R, expected.G, expected.B, expected.A), actual);
     }
 }

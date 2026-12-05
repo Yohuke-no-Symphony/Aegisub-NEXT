@@ -8,15 +8,18 @@ using AegiNext.Media.Playback;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using Material.Icons;
 using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Ui.Tests;
@@ -115,13 +118,36 @@ public sealed class PreviewTransportUiTests
         Assert.Equal(initialPlayKind, Assert.IsType<MaterialIcon>(play.Content).Kind);
         var volume = UiTestActions.Find<Slider>(context.Window, "VolumeSlider");
         volume.Value = 0.37;
-        var mute = UiTestActions.Find<ToggleButton>(context.Window, "MuteButton");
+        var mute = UiTestActions.Find<ToolbarToggleButton>(context.Window, "MuteButton");
         Assert.Equal(32, mute.Bounds.Width);
         Assert.Equal(32, mute.Bounds.Height);
-        var soundKind = Assert.IsType<MaterialIcon>(mute.Content).Kind;
-        UiTestActions.Click(context.Window, "MuteButton");
+        var volumeIcon = Assert.IsType<MaterialIcon>(mute.Content);
+        var presenter = mute.GetVisualDescendants().OfType<ContentPresenter>().Single(item => item.Name == "PART_ContentPresenter");
+        void AssertMuteAppearance()
+        {
+            Assert.Equal(new Thickness(0), presenter.BorderThickness);
+            Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background).Color.A);
+        }
+        AssertMuteAppearance();
+        var soundKind = volumeIcon.Kind;
+        volume.Value = 0;
+        Assert.Equal(MaterialIconKind.VolumeOff, volumeIcon.Kind);
+        Assert.False(context.ViewModel.Preview.IsMuted);
+        volume.Value = 0.37;
+        Assert.Equal(soundKind, volumeIcon.Kind);
+        var muteCenter = mute.TranslatePoint(new Rect(mute.Bounds.Size).Center, context.Window)!.Value;
+        context.Window.MouseMove(muteCenter);
+        AssertMuteAppearance();
+        context.Window.MouseDown(muteCenter, MouseButton.Left);
+        AssertMuteAppearance();
+        context.Window.MouseUp(muteCenter, MouseButton.Left);
+        AssertMuteAppearance();
         Assert.True(context.ViewModel.Preview.IsMuted);
-        Assert.NotEqual(soundKind, Assert.IsType<MaterialIcon>(mute.Content).Kind);
+        Assert.True(mute.IsChecked);
+        Assert.Equal(MaterialIconKind.VolumeOff, volumeIcon.Kind);
+        volume.Value = 0;
+        volume.Value = 0.37;
+        Assert.Equal(MaterialIconKind.VolumeOff, volumeIcon.Kind);
         Assert.Equal(0.37, context.ViewModel.Preview.Volume, 6);
         UiTestActions.Press(context.Window, Key.Space);
         await DrainAsync(() => context.ViewModel.Preview.IsPlaying);
@@ -134,10 +160,43 @@ public sealed class PreviewTransportUiTests
         Assert.Equal(0.37, context.ViewModel.Preview.Volume, 6);
     }
 
+    [AvaloniaFact]
+    public async Task ClickingVolumeTrackEndsAlignsTheThumbCenterWithZeroAndFullVolume()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        var volume = UiTestActions.Find<Slider>(context.Window, "VolumeSlider");
+        volume.Value = 0.5;
+        context.Window.UpdateLayout();
+        var track = volume.GetVisualDescendants().OfType<Track>().Single();
+        var filled = track.DecreaseButton!.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "TrackBackground");
+        var empty = track.IncreaseButton!.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "TrackBackground");
+        var thumb = track.Thumb!;
+        var start = filled.TranslatePoint(new(0, filled.Bounds.Height / 2), context.Window)!.Value;
+        var end = empty.TranslatePoint(new(empty.Bounds.Width, empty.Bounds.Height / 2), context.Window)!.Value;
+        Assert.True(end.X > start.X);
+
+        context.Window.MouseDown(start, MouseButton.Left);
+        context.Window.MouseUp(start, MouseButton.Left);
+        context.Window.UpdateLayout();
+        Assert.Equal(0, context.ViewModel.Preview.Volume);
+        Assert.Equal(0, filled.Bounds.Width);
+        Assert.Equal(start.X, thumb.TranslatePoint(new Rect(thumb.Bounds.Size).Center, context.Window)!.Value.X, 5);
+
+        context.Window.MouseDown(end, MouseButton.Left);
+        context.Window.MouseUp(end, MouseButton.Left);
+        context.Window.UpdateLayout();
+        Assert.Equal(1, context.ViewModel.Preview.Volume);
+        Assert.Equal(0, empty.Bounds.Width);
+        Assert.Equal(end.X, thumb.TranslatePoint(new Rect(thumb.Bounds.Size).Center, context.Window)!.Value.X, 5);
+    }
+
     [AvaloniaTheory]
-    [InlineData(360, true)]
-    [InlineData(720, false)]
-    public async Task TransportIsCenteredCompactAndVolumeFollowsMuteInNarrowAndWideHosts(double width, bool dark)
+    [InlineData(260, true, "00:00")]
+    [InlineData(360, true, "00:00")]
+    [InlineData(460, true, "00:00:00.000")]
+    [InlineData(720, false, "00:00:00.000")]
+    public async Task TransportIsCenteredCompactAndVolumeFollowsMuteInNarrowAndWideHosts(double width, bool dark, string expectedTime)
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
@@ -152,6 +211,8 @@ public sealed class PreviewTransportUiTests
         floating.Height = 450;
         try
         {
+            floating.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
             floating.UpdateLayout();
             var panel = context.Window.Panels[WorkbenchPanelIds.PREVIEW];
             Assert.Null(panel.FindControl<TextBlock>("FileTitle"));
@@ -173,14 +234,48 @@ public sealed class PreviewTransportUiTests
             Assert.Equal("SDR", panel.FindControl<TextBlock>("ModeLabel")!.Text);
             var row = panel.FindControl<Grid>("TransportRow")!;
             var time = panel.FindControl<TextBlock>("TimeLabel")!;
-            Assert.Equal(HorizontalAlignment.Center, time.HorizontalAlignment);
-            Assert.Equal(VerticalAlignment.Center, time.VerticalAlignment);
+            Assert.Equal(expectedTime, time.Text);
+            Assert.Equal("00:00:00.000 / 00:00:20.000", ToolTip.GetTip(time));
             var mute = panel.FindControl<ToggleButton>("MuteButton")!;
             var volume = panel.FindControl<Slider>("VolumeSlider")!;
-            var muteOrigin = mute.TranslatePoint(default, floating)!.Value;
-            var volumeOrigin = volume.TranslatePoint(default, floating)!.Value;
-            Assert.True(volumeOrigin.X >= muteOrigin.X + mute.Bounds.Width);
             var position = panel.FindControl<Slider>("PositionSlider")!;
+            var remaining = panel.FindControl<TextBlock>("RemainingTimeLabel")!;
+            var backward = panel.FindControl<Button>("SeekBackwardButton")!;
+            var forward = panel.FindControl<Button>("SeekForwardButton")!;
+            var play = panel.FindControl<Button>("PlayButton")!;
+            var previousFrame = panel.FindControl<Button>("PreviousFrameButton")!;
+            var nextFrame = panel.FindControl<Button>("NextFrameButton")!;
+            Rect BoundsInRow(Control control) => new(control.TranslatePoint(default, row)!.Value,
+                control.TranslatePoint(new(control.Bounds.Width, control.Bounds.Height), row)!.Value);
+
+            var playBounds = BoundsInRow(play);
+            Assert.InRange(BoundsInRow(mute).Left, -1, 1);
+            Assert.Equal(4, BoundsInRow(volume).Left - BoundsInRow(mute).Right, 5);
+            Assert.True(volume.Bounds.Width >= 44);
+            Assert.InRange(playBounds.Center.X, row.Bounds.Width / 2 - 1, row.Bounds.Width / 2 + 1);
+            Assert.True(BoundsInRow(backward).Right <= playBounds.Left);
+            Assert.True(BoundsInRow(forward).Left >= playBounds.Right);
+            Assert.True(BoundsInRow(previousFrame).Right <= BoundsInRow(nextFrame).Left);
+            Assert.InRange(BoundsInRow(nextFrame).Right, row.Bounds.Width - 1, row.Bounds.Width + 1);
+            Assert.Equal(BoundsInRow(mute).Center.Y, BoundsInRow(previousFrame).Center.Y);
+            if (width == 260)
+            {
+                Assert.True(playBounds.Top >= BoundsInRow(mute).Bottom);
+                Assert.True(BoundsInRow(volume).Right <= BoundsInRow(previousFrame).Left);
+            }
+            else
+            {
+                Assert.Equal(BoundsInRow(mute).Center.Y, playBounds.Center.Y);
+                Assert.True(BoundsInRow(volume).Right <= BoundsInRow(backward).Left);
+                Assert.True(BoundsInRow(forward).Right <= BoundsInRow(previousFrame).Left);
+            }
+            var progressBounds = BoundsInRow(position);
+            Assert.True(progressBounds.Top >= playBounds.Bottom);
+            Assert.True(BoundsInRow(time).Right <= progressBounds.Left);
+            Assert.True(BoundsInRow(remaining).Left >= progressBounds.Right);
+            Assert.Equal(progressBounds.Center.Y, BoundsInRow(time).Center.Y);
+            Assert.Equal(progressBounds.Center.Y, BoundsInRow(remaining).Center.Y);
+            Assert.Equal("-00:20", remaining.Text);
             Assert.Equal(24, position.Bounds.Height);
             foreach (var slider in new[] { position, volume })
             {
@@ -190,12 +285,40 @@ public sealed class PreviewTransportUiTests
                 Assert.Equal(20, thumb.Bounds.Width);
                 Assert.InRange(thumbOrigin.Y, 0, slider.Bounds.Height - thumb.Bounds.Height);
                 Assert.Equal(slider.Bounds.Height / 2, thumbOrigin.Y + thumb.Bounds.Height / 2, 5);
+                var glyph = thumb.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "TransportThumbGlyph");
+                Assert.Equal(slider == position ? new Size(4, 16) : new Size(16, 10), glyph.Bounds.Size);
             }
-            var positionOrigin = position.TranslatePoint(default, floating)!.Value;
-            var rowOrigin = row.TranslatePoint(default, floating)!.Value;
-            Assert.InRange(rowOrigin.Y - positionOrigin.Y - position.Bounds.Height, 0, 2);
-            Assert.Equal(32, row.Bounds.Height);
+            await context.Session.SeekProjectTimeAsync(new(5));
+            await DrainAsync(() => remaining.Text == "-00:15");
+            Assert.Equal(width <= 360 ? "00:05" : "00:00:05.000", time.Text);
+            floating.UpdateLayout();
+            var track = position.GetVisualDescendants().OfType<Track>().Single();
+            var marker = BoundsInRow(track.Thumb!).Center.X;
+            var played = track.DecreaseButton!.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "TrackBackground");
+            var unplayed = track.IncreaseButton!.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "TrackBackground");
+            Assert.InRange(BoundsInRow(played).Right, marker - 1, marker + 1);
+            Assert.InRange(BoundsInRow(unplayed).Left, marker - 1, marker + 1);
+            UiTestActions.Click(floating, mute);
             Capture(floating, $"preview-transport-{width}.png");
+            if (width == 260)
+            {
+                floating.Width = 720;
+                floating.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                floating.UpdateLayout();
+                Assert.Equal(32, row.Bounds.Height);
+                Assert.InRange(BoundsInRow(mute).Center.Y, BoundsInRow(play).Center.Y - 0.5, BoundsInRow(play).Center.Y + 0.5);
+                Assert.Equal("00:00:05.000", time.Text);
+            }
+            context.ViewModel.Preview.Time = new(new(5), new(7200));
+            floating.UpdateLayout();
+            var stableProgress = BoundsInRow(position);
+            foreach (var milliseconds in new[] { 111, 888, 59_999, 60_000, 3_599_999, 3_600_000 })
+            {
+                context.ViewModel.Preview.Time = new(new(milliseconds, 1000), new(7200));
+                floating.UpdateLayout();
+                Assert.Equal(stableProgress, BoundsInRow(position));
+            }
         }
         finally
         {

@@ -3,6 +3,81 @@
     xmlns:controlsCommon="using:AegiNext.Desktop.Controls.Common"
     xmlns:vm="using:AegiNext.Desktop.Panels.Preview" xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:DataType="vm:PreviewPanelViewModel"
     x:Class="AegiNext.Desktop.Panels.Preview.PreviewPanelView" Classes="business-surface">
+  <UserControl.Styles>
+    <Style Selector="Grid#PlaybackButtons">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <ContainerQuery Name="PreviewTransport" Query="max-width: 264">
+      <Style Selector="Grid#PlaybackButtons">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+      </Style>
+    </ContainerQuery>
+    <Style Selector="TextBlock#TimeLabel">
+      <Setter Property="Text" Value="{Binding Time.ElapsedPrecise}" />
+    </Style>
+    <Style Selector="TextBlock#ElapsedMeasure">
+      <Setter Property="Text" Value="{Binding Time.DurationPrecise}" />
+    </Style>
+    <ContainerQuery Name="PreviewTransport" Query="max-width: 400">
+      <Style Selector="TextBlock#ElapsedMeasure">
+        <Setter Property="Text" Value="{Binding Time.DurationClock}" />
+      </Style>
+      <Style Selector="TextBlock#TimeLabel">
+        <Setter Property="Text" Value="{Binding Time.Elapsed}" />
+      </Style>
+    </ContainerQuery>
+    <Style Selector="TextBlock.transport-time">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontFeatures" Value="tnum" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.measure">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+    </Style>
+    <Style Selector="Button.transport">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="controlsCommon|ToolbarToggleButton#MuteButton:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     controlsCommon|ToolbarToggleButton#MuteButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Slider.transport /template/ RepeatButton#PART_DecreaseButton">
+      <Setter Property="Margin" Value="0,0,-10,0" />
+    </Style>
+    <Style Selector="Slider.transport /template/ RepeatButton#PART_DecreaseButton /template/ Border#TrackBackground">
+      <Setter Property="CornerRadius" Value="2,0,0,2" />
+    </Style>
+    <Style Selector="Slider.transport /template/ RepeatButton#PART_IncreaseButton">
+      <Setter Property="Margin" Value="-10,0,0,0" />
+    </Style>
+    <Style Selector="Slider.transport /template/ RepeatButton#PART_IncreaseButton /template/ Border#TrackBackground">
+      <Setter Property="CornerRadius" Value="0,2,2,0" />
+    </Style>
+    <Style Selector="Slider#VolumeSlider /template/ RepeatButton#PART_DecreaseButton /template/ Border#TrackBackground">
+      <Setter Property="Margin" Value="10,0,0,0" />
+    </Style>
+    <Style Selector="Slider#VolumeSlider /template/ RepeatButton#PART_IncreaseButton /template/ Border#TrackBackground">
+      <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <Style Selector="Slider.transport /template/ Thumb">
+      <Setter Property="ZIndex" Value="1" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel Background="Transparent">
+            <Border Name="TransportThumbGlyph" HorizontalAlignment="Center" VerticalAlignment="Center" CornerRadius="8"
+                    Width="{DynamicResource TransportThumbWidth}" Height="{DynamicResource TransportThumbHeight}"
+                    Background="{TemplateBinding Background}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+  </UserControl.Styles>
 <Border Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0" CornerRadius="{DynamicResource WorkbenchPanelCornerRadius}" ClipToBounds="True">
         <controlsCommon:OverflowScrollViewer Name="PreviewPanelScrollViewer">
         <vm:PreviewViewportLayout RowDefinitions="*,Auto">
@@ -29,44 +104,75 @@
             </Border>
             </Grid>
           </Grid>
-          <Grid Grid.Row="1" Margin="6,6" RowDefinitions="Auto,Auto" RowSpacing="2">
-            <Grid.Resources>
-              <GridLength x:Key="SliderPreContentMargin">2</GridLength>
-              <GridLength x:Key="SliderPostContentMargin">2</GridLength>
-              <sys:Double x:Key="SliderHorizontalHeight">24</sys:Double>
-            </Grid.Resources>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-              <Slider Name="PositionSlider" Theme="{StaticResource WorkbenchTransportSliderTheme}" Minimum="0" Maximum="{Binding Duration}" IsEnabled="{Binding CanSeek}"
-                      Value="{Binding Position, Mode=OneWay}" />
-              <TextBlock Name="TimeLabel" Grid.Column="1" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         TextAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TimeLabel}" Text="{Binding TimeLabel, Mode=OneWay}" />
-            </Grid>
-            <Grid Name="TransportRow" Grid.Row="1" Height="32">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="32" />
-                <ColumnDefinition Width="*" MinWidth="28" MaxWidth="82" />
-              </Grid.ColumnDefinitions>
-              <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="2">
-                <Button Name="SeekBackwardButton" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding SeekBackwardCommand}"
-                        ToolTip.Tip="{Loc Key=Settings.SEEK_BACKWARD}" AutomationProperties.Name="{Loc Key=Settings.SEEK_BACKWARD}" />
-                <Button Name="PreviousFrameButton" Grid.Column="1" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding PreviousFrameCommand}"
-                        ToolTip.Tip="{Loc Key=Settings.PREVIOUS_FRAME}" AutomationProperties.Name="{Loc Key=Settings.PREVIOUS_FRAME}" />
-                <Button Name="PlayButton" Grid.Column="2" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding PlayCommand}"
-                        ToolTip.Tip="{Binding PlayLabel}" AutomationProperties.Name="{Binding PlayLabel}" />
-                <Button Name="NextFrameButton" Grid.Column="3" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding NextFrameCommand}"
-                        ToolTip.Tip="{Loc Key=Settings.NEXT_FRAME}" AutomationProperties.Name="{Loc Key=Settings.NEXT_FRAME}" />
-                <Button Name="SeekForwardButton" Grid.Column="4" Classes="icon-button" IsEnabled="{Binding CanPlay}" Command="{Binding SeekForwardCommand}"
-                        ToolTip.Tip="{Loc Key=Settings.SEEK_FORWARD}" AutomationProperties.Name="{Loc Key=Settings.SEEK_FORWARD}" />
+          <Border Name="TransportCard" Grid.Row="1" Margin="4" Padding="5,2" CornerRadius="10" BorderThickness="1"
+                  Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}">
+            <Grid Name="TransportFooter" RowDefinitions="Auto,Auto" Container.Name="PreviewTransport" Container.Sizing="Width">
+              <Grid.Resources>
+                <GridLength x:Key="SliderPreContentMargin">2</GridLength>
+                <GridLength x:Key="SliderPostContentMargin">2</GridLength>
+                <sys:Double x:Key="SliderHorizontalHeight">24</sys:Double>
+                <sys:Double x:Key="SliderTrackThemeHeight">4</sys:Double>
+              </Grid.Resources>
+              <Grid Name="TransportRow" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="4*" MinWidth="44" MaxWidth="76" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <controlsCommon:ToolbarToggleButton Name="MuteButton" Margin="0,0,4,0" Background="Transparent" BorderThickness="0"
+                                IsChecked="{Binding IsMuted, Mode=TwoWay}"
+                                ToolTip.Tip="{Binding MuteLabel}" AutomationProperties.Name="{Binding MuteLabel}" />
+                  <Slider Name="VolumeSlider" Grid.Column="1" Classes="transport" Theme="{StaticResource WorkbenchTransportSliderTheme}"
+                          Minimum="0" Maximum="1" Value="{Binding Volume, Mode=TwoWay}"
+                          ToolTip.Tip="{Binding VolumeLabel}" AutomationProperties.Name="{Binding VolumeLabel}">
+                    <Slider.Resources>
+                      <sys:Double x:Key="TransportThumbWidth">16</sys:Double>
+                      <sys:Double x:Key="TransportThumbHeight">10</sys:Double>
+                    </Slider.Resources>
+                  </Slider>
+                </Grid>
+                <Grid Name="PlaybackButtons" HorizontalAlignment="Center" ColumnDefinitions="Auto,Auto,Auto" ColumnSpacing="3">
+                  <Button Name="SeekBackwardButton" Classes="icon-button transport" IsEnabled="{Binding CanPlay}" Command="{Binding SeekBackwardCommand}"
+                          ToolTip.Tip="{Loc Key=Settings.SEEK_BACKWARD}" AutomationProperties.Name="{Loc Key=Settings.SEEK_BACKWARD}" />
+                  <Button Name="PlayButton" Grid.Column="1" Classes="icon-button transport" IsEnabled="{Binding CanPlay}" Command="{Binding PlayCommand}"
+                          ToolTip.Tip="{Binding PlayLabel}" AutomationProperties.Name="{Binding PlayLabel}" />
+                  <Button Name="SeekForwardButton" Grid.Column="2" Classes="icon-button transport" IsEnabled="{Binding CanPlay}" Command="{Binding SeekForwardCommand}"
+                          ToolTip.Tip="{Loc Key=Settings.SEEK_FORWARD}" AutomationProperties.Name="{Loc Key=Settings.SEEK_FORWARD}" />
+                </Grid>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
+                  <Button Name="PreviousFrameButton" Classes="icon-button transport" IsEnabled="{Binding CanPlay}" Command="{Binding PreviousFrameCommand}"
+                          ToolTip.Tip="{Loc Key=Settings.PREVIOUS_FRAME}" AutomationProperties.Name="{Loc Key=Settings.PREVIOUS_FRAME}" />
+                  <Button Name="NextFrameButton" Classes="icon-button transport" IsEnabled="{Binding CanPlay}" Command="{Binding NextFrameCommand}"
+                          ToolTip.Tip="{Loc Key=Settings.NEXT_FRAME}" AutomationProperties.Name="{Loc Key=Settings.NEXT_FRAME}" />
+                </StackPanel>
               </Grid>
-              <ToggleButton Name="MuteButton" Grid.Column="2" Classes="icon-button" IsChecked="{Binding IsMuted, Mode=TwoWay}"
-                            ToolTip.Tip="{Binding MuteLabel}" AutomationProperties.Name="{Binding MuteLabel}" />
-              <Slider Name="VolumeSlider" Theme="{StaticResource WorkbenchTransportSliderTheme}" Grid.Column="3" Minimum="0" Maximum="1" Margin="4,0,0,0"
-                      VerticalAlignment="Center" Value="{Binding Volume, Mode=TwoWay}"
-                      ToolTip.Tip="{Binding VolumeLabel}" AutomationProperties.Name="{Binding VolumeLabel}" />
+              <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="3" Margin="1,0">
+                <TextBlock Name="ElapsedMeasure" Classes="transport-time measure" />
+                <Border Container.Sizing="Width">
+                  <Viewbox HorizontalAlignment="Left" StretchDirection="DownOnly">
+                    <TextBlock Name="TimeLabel" Classes="transport-time"
+                               ToolTip.Tip="{Binding Time.Full}" AutomationProperties.Name="{Binding Time.ElapsedPrecise}" />
+                  </Viewbox>
+                </Border>
+                <Slider Name="PositionSlider" Grid.Column="1" Classes="transport" Theme="{StaticResource WorkbenchTransportSliderTheme}"
+                        Minimum="0" Maximum="{Binding Duration}" IsEnabled="{Binding CanSeek}" Value="{Binding Position, Mode=OneWay}">
+                  <Slider.Resources>
+                    <sys:Double x:Key="TransportThumbWidth">4</sys:Double>
+                    <sys:Double x:Key="TransportThumbHeight">16</sys:Double>
+                  </Slider.Resources>
+                </Slider>
+                <TextBlock Grid.Column="2" Classes="transport-time measure" Text="{Binding Time.DurationClock, StringFormat='-{0}'}" />
+                <Border Grid.Column="2" Container.Sizing="Width">
+                  <Viewbox HorizontalAlignment="Right" StretchDirection="DownOnly">
+                    <TextBlock Name="RemainingTimeLabel" Classes="transport-time"
+                               Text="{Binding Time.Remaining}" ToolTip.Tip="{Binding Time.RemainingPrecise}"
+                               AutomationProperties.Name="{Binding Time.RemainingPrecise}" />
+                  </Viewbox>
+                </Border>
+              </Grid>
             </Grid>
-          </Grid>
+          </Border>
         </vm:PreviewViewportLayout>
         </controlsCommon:OverflowScrollViewer>
       </Border>
