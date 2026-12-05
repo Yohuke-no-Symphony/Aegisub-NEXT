@@ -10,6 +10,45 @@ namespace AegiNext.Desktop.Tests.Rendering;
 public sealed class ProjectPreviewBackgroundReuseTests
 {
     [Fact]
+    public void PlaybackAndPrecisionKeepSeparateBackgroundsAtTheSameSourceTime()
+    {
+        var document = new ProjectDocument
+        {
+            Width = 1,
+            Height = 1,
+            Layers = [new()
+            {
+                Kind = LayerKind.SHAPE, Shape = new(ShapeKind.RECTANGLE, 1, 1), Fill = new(1, 0, 0), End = new(2)
+            }]
+        };
+        var state = new ProjectPreviewState(document, Path.GetTempPath(), CanComposeOnCanvas: true);
+        var options = new List<SdrPreviewOptions>();
+        var catalog = new PreviewFrameCatalog();
+        using var converter = new ProjectPreviewConverter(() => state, previewFrames: catalog, createConverter: value =>
+        {
+            options.Add(value);
+            return new PreviewTestConverter();
+        });
+        using var source = new PositionedVideoFrame(new PreviewTestFrame(0, 7), MediaTime.Zero, new(1));
+
+        var playing = state with { IsContinuousPlayback = true };
+        var canvasFrame = converter.Convert(source, playing);
+        Assert.True(catalog.FindIdentity(canvasFrame)!.ComposeOnCanvas);
+        Assert.Equal(new byte[] { 7, 0, 0, 255 }, canvasFrame.Pixels.ToArray());
+
+        var paused = converter.Convert(source, state);
+        Assert.False(catalog.FindIdentity(paused)!.ComposeOnCanvas);
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, paused.Pixels.ToArray());
+        Assert.Equal(new[] { true, false }, options.Select(value => value.OptimizeForPlayback));
+        Assert.Equal(0, converter.BackgroundCacheStatistics.Hits);
+
+        var software = converter.Convert(source, playing with { CanComposeOnCanvas = false });
+        Assert.False(catalog.FindIdentity(software)!.ComposeOnCanvas);
+        Assert.Equal(paused.Pixels.ToArray(), software.Pixels.ToArray());
+        Assert.Equal(1, converter.BackgroundCacheStatistics.Hits);
+    }
+
+    [Fact]
     public void CapturedPreciseSeekStateUsesItsExactTargetAndQualityWithoutReadingTheLaterRequest()
     {
         var document = new ProjectDocument

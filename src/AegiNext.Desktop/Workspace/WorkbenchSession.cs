@@ -778,7 +778,14 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
             }
 
             var presented = update.Frame is { } frame
-                ? update with { BackgroundFrame = update.BackgroundFrame ?? identity?.Background ?? frame, CompositionDocument = identity?.Document, CompositionTime = identity?.Time, IsInteractiveComposition = identity?.Interactive ?? false }
+                ? update with
+                {
+                    BackgroundFrame = update.BackgroundFrame ?? identity?.Background ?? frame,
+                    CompositionDocument = identity?.Document,
+                    CompositionTime = identity?.Time,
+                    IsInteractiveComposition = identity?.Interactive ?? false,
+                    ComposeOnCanvas = identity?.ComposeOnCanvas ?? false
+                }
                 : update;
             PreviewUpdated?.Invoke(this, presented);
             if (update.Frame is not null)

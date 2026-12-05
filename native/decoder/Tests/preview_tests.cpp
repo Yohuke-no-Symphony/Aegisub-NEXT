@@ -84,9 +84,10 @@ an_preview_request Request(const FrameOwner &owner, uint32_t width = 0, uint32_t
 }
 
 std::vector<uint8_t> Convert(PreviewConverter &converter, const FrameOwner &owner,
-    uint32_t width = 0, uint32_t height = 0)
+    uint32_t width = 0, uint32_t height = 0, uint32_t flags = 0)
 {
-    const auto request = Request(owner, width, height);
+    auto request = Request(owner, width, height);
+    request.flags = flags;
     std::vector<uint8_t> output(static_cast<size_t>(request.width) * request.height * 4);
     converter.Convert(owner, request, output.data(), output.size());
     return output;
@@ -310,6 +311,56 @@ void SubsampledColorsDoNotAcquireAlternatingRowHues()
     }
 }
 
+void PlaybackDownscalePreservesSdrColorAndPaddedGeometry()
+{
+    PreviewConverter converter;
+    for (const auto format : {AV_PIX_FMT_YUV420P, AV_PIX_FMT_NV12})
+    {
+        auto frame = MakeFrame(format, 192, 112);
+        frame->crop_bottom = 8;
+        frame->color_range = AVCOL_RANGE_MPEG;
+        frame->colorspace = AVCOL_SPC_BT709;
+        frame->color_trc = AVCOL_TRC_BT709;
+        frame->chroma_location = AVCHROMA_LOC_LEFT;
+        for (int y = 0; y < frame->height; ++y)
+        {
+            for (int x = 0; x < frame->width; ++x)
+            {
+                frame->data[0][y * frame->linesize[0] + x] = static_cast<uint8_t>(y < 104 ? 40 + x / 2 + y / 2 : 235);
+            }
+        }
+        for (int y = 0; y < frame->height / 2; ++y)
+        {
+            for (int x = 0; x < frame->width / 2; ++x)
+            {
+                const auto planar = format == AV_PIX_FMT_YUV420P;
+                frame->data[1][y * frame->linesize[1] + (planar ? x : 2 * x)] = static_cast<uint8_t>(105 + x / 4);
+                const auto vPlane = planar ? 2 : 1;
+                frame->data[vPlane][y * frame->linesize[vPlane] + (planar ? x : 2 * x + 1)] = static_cast<uint8_t>(117 + y / 3);
+            }
+        }
+        FramePointer oddCrop(av_frame_clone(frame.get()));
+        oddCrop->crop_top = 1;
+        FrameOwner odd(std::move(oddCrop), {1, 30});
+        FrameOwner owner(std::move(frame), {1, 30});
+        const auto reference = Convert(converter, owner, 95, 51);
+        const auto playback = Convert(converter, owner, 95, 51, AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK);
+        uint64_t totalError = 0;
+        for (size_t index = 0; index < playback.size(); ++index)
+        {
+            const auto difference = std::abs(static_cast<int>(playback[index]) - reference[index]);
+            Require(difference <= 5, "Playback downscale changed a smooth gradient or included coded padding.");
+            Require(index % 4 != 3 || playback[index] == 255, "Playback output must be opaque.");
+            totalError += difference;
+        }
+        const auto rgbChannels = playback.size() / 4 * 3;
+        Require(totalError < rgbChannels * 2.25, "Playback gradient error exceeds the RGB tolerance.");
+        Require(Convert(converter, owner, 95, 51) == reference, "Playback conversion changed the precise reference or the source.");
+        Require(Convert(converter, odd, 95, 51, AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK) == Convert(converter, odd, 95, 51),
+            "Odd chroma crop must retain precise conversion during playback.");
+    }
+}
+
 FramePointer MakeThreadedColorFixture(AVColorTransferCharacteristic transfer)
 {
     auto frame = MakeFrame(AV_PIX_FMT_YUV420P10LE, 129, 139);
@@ -359,6 +410,8 @@ void CmsThreadBudgetsAreBoundedAndPreservePixels()
         FrameOwner owner(MakeThreadedColorFixture(transfer), {1, 30});
         const auto original = Convert(single, owner);
         const auto resized = Convert(single, owner, 67, 73);
+        Require(Convert(single, owner, 67, 73, AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK) == resized,
+            "High-bit-depth and HDR playback must retain precise conversion.");
         for (int budget = 2; budget <= 4; ++budget)
         {
             PreviewConverter parallel(budget);
@@ -392,7 +445,7 @@ void InvalidRequestsAndUnsupportedSourcesFail()
     request.color_transfer = AVCOL_TRC_BT709;
     ExpectError(AN_DECODE_INVALID_ARGUMENT, [&]() { converter.Convert(owner, request, output.data(), output.size()); });
     request = Request(owner);
-    request.flags = 1;
+    request.flags = 2;
     ExpectError(AN_DECODE_INVALID_ARGUMENT, [&]() { converter.Convert(owner, request, output.data(), output.size()); });
     for (const auto format : {AV_PIX_FMT_YA8, AV_PIX_FMT_GBRPF32LE, AV_PIX_FMT_GRAY8, AV_PIX_FMT_PAL8})
     {
@@ -444,6 +497,7 @@ void PreviewAbiAndLifecycle()
     static_assert(offsetof(an_preview_request, color_range) == 16);
     static_assert(offsetof(an_preview_request, flags) == 40);
     Require((an_decode_features() & AN_DECODE_FEATURE_SDR_PREVIEW) != 0, "Preview capability is missing.");
+    Require((an_decode_features() & AN_DECODE_FEATURE_PLAYBACK_PREVIEW) != 0, "Playback preview capability is missing.");
     std::array<char, 512> error{};
     an_preview_backend_info backend{sizeof(backend), AN_DECODE_ABI_VERSION, 0, 0};
     Require(an_preview_get_backend_info(&backend, error.data(), error.size()) == AN_DECODE_OK, error.data());
@@ -495,6 +549,8 @@ void SourceAlphaDisplaysLinearBlackMatteAndKeepsRawBytes()
         FrameOwner owner(std::move(source), {1, 25});
         PreviewConverter converter;
         const auto actual = Convert(converter, owner);
+        Require(Convert(converter, owner, 2, 1, AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK) == Convert(converter, owner, 2, 1),
+            "Source alpha must retain precise black-matte conversion during playback.");
         for (int x = 0; x < owner.NativeFrame()->width; ++x)
         {
             auto expected = encoded;
@@ -527,6 +583,7 @@ int main()
         {"static HDR policy and immutable source", StaticHdrPolicyKeepsSourceUnchanged},
         {"limited range and odd subsampled crop", LimitedRangeAndOddSubsampledCrop},
         {"subsampled colors preserve uniform row hue", SubsampledColorsDoNotAcquireAlternatingRowHues},
+        {"playback downscale preserves SDR color and padded geometry", PlaybackDownscalePreservesSdrColorAndPaddedGeometry},
         {"CMS thread budgets preserve pixels", CmsThreadBudgetsAreBoundedAndPreservePixels},
         {"invalid requests and unsupported sources", InvalidRequestsAndUnsupportedSourcesFail},
         {"preview ABI and lifecycle", PreviewAbiAndLifecycle},

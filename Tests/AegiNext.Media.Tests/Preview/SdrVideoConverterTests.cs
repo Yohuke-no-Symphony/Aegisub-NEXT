@@ -57,15 +57,17 @@ public sealed class SdrVideoConverterTests
     }
 
     [DecoderTheory]
-    [InlineData(false, 32)]
-    [InlineData(true, 16)]
+    [InlineData(false, 32, false)]
+    [InlineData(true, 16, false)]
+    [InlineData(false, 32, true)]
+    [InlineData(true, 16, true)]
     [Trait("Category", "DecoderIntegration")]
-    public async Task Bt709PreviewFitsBoundsUsingDisplayAspectRatherThanCodedPixels(bool anamorphic, int expectedHeight)
+    public async Task Bt709PreviewFitsBoundsUsingDisplayAspectRatherThanCodedPixels(bool anamorphic, int expectedHeight, bool playback)
     {
         using var fixture = await SdrPreviewFixture.CreateAsync(anamorphic);
         using var decoder = FfmpegVideoDecoder.Open(fixture.MediaPath, SdrPreviewFixture.VIDEO_STREAM_INDEX);
         using var frame = Assert.IsType<DecodedVideoFrame>(decoder.ReadFrame());
-        using var converter = new SdrVideoConverter(new(48, 32));
+        using var converter = new SdrVideoConverter(new(48, 32) { OptimizeForPlayback = playback });
         Assert.Equal(1, frame.Info.ColorPrimariesCode);
         Assert.Equal(1, frame.Info.ColorTransferCode);
         Assert.Equal(1, frame.Info.ColorMatrixCode);

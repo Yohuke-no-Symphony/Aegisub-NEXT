@@ -117,7 +117,7 @@ void ValidateInfo(T *info)
 }
 
 uint32_t AN_DECODE_CALL an_decode_abi_version(void) { return AN_DECODE_ABI_VERSION; }
-uint32_t AN_DECODE_CALL an_decode_features(void) { return AN_DECODE_FEATURE_SEEK | AN_DECODE_FEATURE_SDR_PREVIEW | AN_DECODE_FEATURE_MEDIA_CORE | AN_DECODE_FEATURE_SEEK_SELECTION | AN_DECODE_FEATURE_DISPLAY_TIMING | AN_DECODE_FEATURE_SEEK_SUPERSESSION; }
+uint32_t AN_DECODE_CALL an_decode_features(void) { return AN_DECODE_FEATURE_SEEK | AN_DECODE_FEATURE_SDR_PREVIEW | AN_DECODE_FEATURE_MEDIA_CORE | AN_DECODE_FEATURE_SEEK_SELECTION | AN_DECODE_FEATURE_DISPLAY_TIMING | AN_DECODE_FEATURE_SEEK_SUPERSESSION | AN_DECODE_FEATURE_PLAYBACK_PREVIEW; }
 uint32_t AN_DECODE_CALL an_decode_live_decoders(void) { return decoderCount.load(); }
 uint32_t AN_DECODE_CALL an_decode_live_frames(void) { return frameCount.load(); }
 uint32_t AN_DECODE_CALL an_preview_live_converters(void) { return previewCount.load(); }

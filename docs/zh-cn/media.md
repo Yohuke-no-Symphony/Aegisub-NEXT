@@ -42,6 +42,8 @@
 
 SDR 转换借用原始帧，输出独立、不透明、从上到下的 sRGB BGRA8。ProRes 4444 Alpha 保留在原始解码平面中，预览与导出先在线性光下将透明区域合成到黑底，再各自处理颜色；未标注 Alpha 语义时按 straight 处理，明确的预乘标记按预乘解释。导出使用高精度源像素，不使用 SDR 预览。合成保留对应的未叠字背景，避免重复字幕或错帧背景。
 
+连续播放时，符合条件的不透明 BT.709 SDR 视频可先缩至预览尺寸，再做色彩转换。暂停、逐帧或精确定位后，工作台重新显示精确转换的画面。播放帧和精确帧使用独立的缓存条目。Windows 和 macOS 的预览画布支持 GPU 时，会把视频和字幕直接合成到窗口。画布无法提供所需的 GPU 功能时，工作台显示已合成的位图。
+
 控制器结果检查请求、媒体时间、工程修订和画质。工作台选择预览画质，交互时临时限制。呈现帧与派发延迟应和解码耗时分开测量，尤其是长 GOP、高分辨率和反复定位。
 
 绑定媒体后，`AudioAnalysisSession` 在工程 `caches/audio/<identity>/` 构建完整波形与频谱金字塔。`data.bin` 保存无压缩二进制块，`index.bin` 保存版本、精确有理时间、各层索引与 SHA-256 校验。指纹包含算法版本、流索引、文件大小和修改时间及首／中／尾各最多 64 KiB 的内容，媒体移动不改变身份。完整缓存跨启动复用；取消、失败或崩溃留下的临时构建不作为完整缓存使用。
@@ -65,6 +67,12 @@ dotnet test Tests/AegiNext.Media.Tests/AegiNext.Media.Tests.csproj -c Release --
 ```
 
 原生用例所需开关和工具路径见[构建](building.md)。验证实际 PTS/像素、定位、替代、取消、帧生命周期和故障。静音设备测试不证明扬声器延迟，Headless 呈现不证明原生 HDR 或 GPU 验收。
+
+要测量真实桌面窗口的连续播放，请选择带音轨的本地视频。以下命令在低画质下依次播放空工程、静态字幕和动画字幕。报告按源视频时间戳统计合成器实际绘制的不同帧，记录绘制间隔和音频时钟偏差。显示器扫描输出和扬声器延迟需单独测量。
+
+```powershell
+dotnet run --project Tests/AegiNext.Preview.Benchmarks -c Release -- playback "input.mp4" "playback.json" LOW 3 Auto
+```
 
 验证原始 HEVC 4:4:4 10-bit 报错时，将 `AEGINEXT_COMPATIBILITY_MEDIA_PATH` 设为源文件绝对路径，启用原生测试并运行 `OriginalVideoCompatibilityTests`，测试会走实际桌面预览控制器。可选 `AEGINEXT_COMPATIBILITY_REPORT_PATH` 保存帧哈希、显示区间、回退诊断与资源计数。
 

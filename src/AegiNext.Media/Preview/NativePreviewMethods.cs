@@ -12,6 +12,8 @@ internal static partial class NativePreviewMethods
     }
 
     internal const uint FEATURE = 2;
+    internal const uint PLAYBACK_PREVIEW_FEATURE = 64;
+    internal const uint OPTIMIZE_FOR_PLAYBACK = 1;
     private const string LIBRARY = "aeginext_decode";
 
     [LibraryImport(LIBRARY, EntryPoint = "an_preview_get_backend_info")]

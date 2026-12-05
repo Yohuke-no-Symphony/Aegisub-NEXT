@@ -14,7 +14,7 @@ namespace AegiNext.Desktop.Rendering;
 
 internal sealed class ProjectPreviewConverter : IVideoPreviewConverter, ICachedVideoPreviewConverter
 {
-    private readonly Dictionary<PreviewQuality, IVideoPreviewConverter> converters = [];
+    private readonly Dictionary<SdrPreviewOptions, IVideoPreviewConverter> converters = [];
     private readonly PreviewBackgroundCache backgroundCache = new();
     private readonly Func<SdrPreviewOptions, IVideoPreviewConverter> createConverter;
     private readonly Func<ProjectPreviewState> getState;
@@ -139,12 +139,16 @@ internal sealed class ProjectPreviewConverter : IVideoPreviewConverter, ICachedV
         cancellationToken.ThrowIfCancellationRequested();
         var quality = PreviewQualityOptions.GetEffectiveQuality(state.Quality, state.IsInteractive);
         var options = PreviewQualityOptions.Get(quality);
+        if (state.IsContinuousPlayback)
+        {
+            options = options with { OptimizeForPlayback = true };
+        }
         if (!backgroundCache.TryGet(frame.Info, options, out var background))
         {
-            if (!converters.TryGetValue(quality, out var activeConverter))
+            if (!converters.TryGetValue(options, out var activeConverter))
             {
                 activeConverter = createConverter(options);
-                converters.Add(quality, activeConverter);
+                converters.Add(options, activeConverter);
             }
             var measure = StageMeasured;
             var started = measure is null ? 0 : Stopwatch.GetTimestamp();
@@ -165,6 +169,11 @@ internal sealed class ProjectPreviewConverter : IVideoPreviewConverter, ICachedV
         }
         var time = (state.IsInteractive || state.EvaluateAtTarget) && state.TargetTime is { } target ? target :
             sourceTime - (state.Document.Media?.MediaOrigin ?? MediaTime.Zero);
+        if (state.IsContinuousPlayback && state.CanComposeOnCanvas && previewFrames is not null)
+        {
+            reportError(null);
+            return CompleteFrame(background, background, state, time, composeOnCanvas: true);
+        }
         return ComposeBackground(background, state, time, cancellationToken);
     }
 
@@ -277,12 +286,13 @@ internal sealed class ProjectPreviewConverter : IVideoPreviewConverter, ICachedV
             Math.Max(1, (int)Math.Round(document.Height * scale)));
     }
 
-    private SdrVideoFrame CompleteFrame(SdrVideoFrame presented, SdrVideoFrame background, ProjectPreviewState state, MediaTime time)
+    private SdrVideoFrame CompleteFrame(SdrVideoFrame presented, SdrVideoFrame background, ProjectPreviewState state, MediaTime time,
+        bool composeOnCanvas = false)
     {
         var delivered = presented.CreateView();
         previewFrames?.Register(delivered, ReferenceEquals(presented, background) ? delivered : background,
-            ReferenceEquals(state.Document, failedDocument) ? null : state.Document,
-            time, state.IsInteractive, state.QualityRevision);
+            !composeOnCanvas && ReferenceEquals(state.Document, failedDocument) ? null : state.Document,
+            time, state.IsInteractive, state.QualityRevision, composeOnCanvas);
         return delivered;
     }
 

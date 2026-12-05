@@ -628,6 +628,7 @@ public sealed partial class EffectCanvasControl
     {
         CancelDrag();
         DetachBezierCursorHost();
+        ResetPlaybackPresenter();
         base.OnDetachedFromVisualTree(e);
     }
 

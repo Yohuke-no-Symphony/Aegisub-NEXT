@@ -43,7 +43,8 @@ enum an_decode_feature_flags
     AN_DECODE_FEATURE_SDR_PREVIEW = 2,
     AN_DECODE_FEATURE_SEEK_SELECTION = 8,
     AN_DECODE_FEATURE_DISPLAY_TIMING = 16,
-    AN_DECODE_FEATURE_SEEK_SUPERSESSION = 32
+    AN_DECODE_FEATURE_SEEK_SUPERSESSION = 32,
+    AN_DECODE_FEATURE_PLAYBACK_PREVIEW = 64
 };
 
 enum an_frame_flags
@@ -187,6 +188,11 @@ typedef struct an_preview_backend_info
     uint32_t runtime_swscale;
 } an_preview_backend_info;
 
+enum an_preview_request_flags
+{
+    AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK = 1
+};
+
 typedef struct an_preview_request
 {
     uint32_t struct_size;
@@ -311,7 +317,9 @@ AN_DECODE_API void AN_DECODE_CALL an_frame_destroy(void *frame);
  * crop is applied in BGRA before bilinear display resampling to width/height.
  * The caller resolves SAR into the requested square-pixel output dimensions.
  * Request color values must exactly match shared core effective color; overrides are unsupported.
- * flags/reserved must be zero. The fixed CPU CMS uses perceptual mapping and the
+ * With PLAYBACK_PREVIEW, AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK allows an equivalent
+ * output size with a different resampling order for ordinary opaque SDR video.
+ * All other flag bits and reserved must be zero. The fixed CPU CMS uses perceptual mapping and the
  * FFmpeg SDR reference of 203 nits, not measured physical display luminance.
  * PQ static mastering metadata participates in mapping; HLG uses its fixed
  * 1000-nit reference display. CLL is not an exposure.

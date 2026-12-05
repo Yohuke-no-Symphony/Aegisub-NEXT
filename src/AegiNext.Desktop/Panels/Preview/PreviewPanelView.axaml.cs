@@ -63,6 +63,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
                 _ = session.RunCommandAsync(() => session.Assets.PasteAsync(clipboard, true));
             }
         };
+        canvas.RealtimePreviewAvailabilityChanged += OnRealtimePreviewAvailabilityChanged;
         canvas.DrawingCommandStateChanged += OnDrawingCommandStateChanged;
         canvas.AttachedToVisualTree += OnDrawingCanvasAttached;
         canvas.DetachedFromVisualTree += OnDrawingCanvasDetached;
@@ -127,6 +128,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         if (!disposed && !drawingCommandsAttached)
         {
             drawingCommandsAttached = true;
+            UpdatePreviewCanvasAvailability();
             foreach (var visual in canvas.GetSelfAndVisualAncestors())
             {
                 drawingVisibilitySources.Add(visual);
@@ -148,6 +150,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         if (drawingCommandsAttached)
         {
             drawingCommandsAttached = false;
+            UpdatePreviewCanvasAvailability();
             foreach (var visual in drawingVisibilitySources)
             {
                 visual.PropertyChanged -= OnDrawingSurfaceVisibilityChanged;
@@ -170,6 +173,11 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         request.Handled = request.IsQuery || canvas.ExecuteDrawingCommand(request);
     }
 
+    private void OnRealtimePreviewAvailabilityChanged(object? sender, EventArgs e) => UpdatePreviewCanvasAvailability();
+
+    private void UpdatePreviewCanvasAvailability() =>
+        session.SetPreviewCanvasAvailable(drawingCommandsAttached && canvas.CanComposePlaybackOnCanvas && IsDrawingSurfaceVisible());
+
     private void OnDrawingCommandStateChanged(object? sender, EventArgs e) => session.DrawingCommands.RefreshAvailability();
 
     private bool IsDrawingSurfaceVisible() => canvas.GetSelfAndVisualAncestors().All(visual => visual.IsVisible);
@@ -180,6 +188,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         {
             return;
         }
+        UpdatePreviewCanvasAvailability();
         if (!IsDrawingSurfaceVisible())
         {
             canvas.CancelGesture();
@@ -275,7 +284,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
             var start = sourceTime is { } time ? time - origin : (MediaTime?)null;
             var end = sourceEnd is { } next ? next - origin : (MediaTime?)null;
             canvas.PresentComposite(frame, update.BackgroundFrame ?? frame, update.CompositionTime ?? start,
-                update.CompositionDocument, update.IsInteractiveComposition, start, end);
+                update.CompositionDocument, update.IsInteractiveComposition, start, end, update.ComposeOnCanvas, update.PlaybackPresentationLifetime);
         }
         canvas.PlaybackActive = update.Snapshot.State == AegiNext.Media.Playback.VideoPlaybackState.PLAYING;
     }
@@ -332,6 +341,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         {
             disposed = true;
             DetachDrawingCommands();
+            canvas.RealtimePreviewAvailabilityChanged -= OnRealtimePreviewAvailabilityChanged;
             canvas.DrawingCommandStateChanged -= OnDrawingCommandStateChanged;
             canvas.AttachedToVisualTree -= OnDrawingCanvasAttached;
             canvas.DetachedFromVisualTree -= OnDrawingCanvasDetached;

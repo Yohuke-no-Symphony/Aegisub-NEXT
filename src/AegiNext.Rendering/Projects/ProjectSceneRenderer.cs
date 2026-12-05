@@ -237,12 +237,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
 
         Prepare(document);
         cancellationToken.ThrowIfCancellationRequested();
-        var layers = EvaluatePreview(time);
-        var visibleImages = layers.Where(layer => layer.Source.Image is not null).Select(layer => layer.Source.Image!.AssetId).ToHashSet();
-        foreach (var id in previewImageFailures.Keys.Where(id => !visibleImages.Contains(id)).ToArray())
-        {
-            previewImageFailures.Remove(id);
-        }
+        var layers = GetVisiblePreviewLayers(time);
         if (layers.IsEmpty && width == outputWidth && height == outputHeight && IsOpaqueBackground(bgra, width, height, rowBytes))
         {
             var pixels = new byte[checked(outputWidth * outputHeight * 4)];
@@ -252,6 +247,22 @@ public sealed partial class ProjectSceneRenderer : IDisposable
             }
             return pixels;
         }
+        if (previewTarget is null || previewTarget.Info.Width != outputWidth || previewTarget.Info.Height != outputHeight)
+        {
+            previewTarget?.Dispose();
+            previewTarget = new(new(outputWidth, outputHeight, PREVIEW_REFERENCE_WHITE_NITS), graphicsContext);
+        }
+        PreparePreviewOverlay(document, time, layers, outputWidth, outputHeight, cancellationToken);
+        using var srgb = SKColorSpace.CreateSrgb();
+        using var background = SKImage.FromPixelCopy(new(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque, srgb), bgra, rowBytes)
+            ?? throw new InvalidOperationException("The video preview could not be read.");
+        DrawPreviewLayers(previewTarget.Canvas, background, document, outputWidth, outputHeight, projectViewport);
+        return previewTarget.CopySrgbBgra();
+    }
+
+    private void PreparePreviewOverlay(ProjectDocument document, MediaTime time, ImmutableArray<EvaluatedLayer> layers,
+        int outputWidth, int outputHeight, CancellationToken cancellationToken)
+    {
         var scale = Math.Min(1, Math.Min((double)outputWidth / document.Width, (double)outputHeight / document.Height));
         var sceneWidth = Math.Max(1, (int)Math.Round(document.Width * scale));
         var sceneHeight = Math.Max(1, (int)Math.Round(document.Height * scale));
@@ -261,12 +272,6 @@ public sealed partial class ProjectSceneRenderer : IDisposable
             previewScene = new(new(sceneWidth, sceneHeight, (float)document.ReferenceWhiteNits), graphicsContext);
             previewSceneValid = false;
         }
-        if (previewTarget is null || previewTarget.Info.Width != outputWidth || previewTarget.Info.Height != outputHeight)
-        {
-            previewTarget?.Dispose();
-            previewTarget = new(new(outputWidth, outputHeight, PREVIEW_REFERENCE_WHITE_NITS), graphicsContext);
-        }
-
         var imageFrames = ImageFrames(document, layers, time, skipUnavailableImagesInPreview);
         if (!previewSceneValid || !Equivalent(previewLayers, layers) || !previewImageFrames.SequenceEqual(imageFrames))
         {
@@ -287,16 +292,16 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var scene = previewScene;
-        var result = previewTarget;
-        using var srgb = SKColorSpace.CreateSrgb();
-        using var background = SKImage.FromPixelCopy(new(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque, srgb), bgra, rowBytes)
-            ?? throw new InvalidOperationException("The video preview could not be read.");
-        result.Canvas.Clear(SKColors.Black);
+    }
+
+    private void DrawPreviewLayers(SKCanvas canvas, SKImage background, ProjectDocument document, int outputWidth,
+        int outputHeight, bool projectViewport)
+    {
+        canvas.Clear(SKColors.Black);
         var output = new SKRect(0, 0, outputWidth, outputHeight);
-        var videoBounds = projectViewport ? FitPreview(width, height, outputWidth, outputHeight) : output;
-        result.Canvas.DrawImage(background, videoBounds, new SKSamplingOptions(SKFilterMode.Linear));
-        using var layer = scene.Snapshot();
+        var videoBounds = projectViewport ? FitPreview(background.Width, background.Height, outputWidth, outputHeight) : output;
+        canvas.DrawImage(background, videoBounds, new SKSamplingOptions(SKFilterMode.Linear));
+        using var layer = previewScene!.Snapshot();
         if (!document.ReferenceWhiteNits.Equals(PREVIEW_REFERENCE_WHITE_NITS))
         {
             previewWhiteFilter ??= CreatePreviewWhiteFilter((float)(document.ReferenceWhiteNits / PREVIEW_REFERENCE_WHITE_NITS));
@@ -305,8 +310,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         using var layerPaint = new SKPaint();
         layerPaint.ColorFilter = previewWhiteFilter;
         var sceneBounds = projectViewport ? FitPreview(document.Width, document.Height, outputWidth, outputHeight) : output;
-        result.Canvas.DrawImage(layer, sceneBounds, new SKSamplingOptions(SKFilterMode.Linear), layerPaint);
-        return result.CopySrgbBgra();
+        canvas.DrawImage(layer, sceneBounds, new SKSamplingOptions(SKFilterMode.Linear), layerPaint);
     }
 
     private static SKRect FitPreview(int width, int height, int outputWidth, int outputHeight)

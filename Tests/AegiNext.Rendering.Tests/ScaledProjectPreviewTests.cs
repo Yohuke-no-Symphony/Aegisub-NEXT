@@ -1,11 +1,34 @@
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Rendering.Projects;
+using SkiaSharp;
 
 namespace AegiNext.Rendering.Tests;
 
 public sealed class ScaledProjectPreviewTests
 {
+    [Theory]
+    [InlineData(true, 203)]
+    [InlineData(true, 406)]
+    [InlineData(false, 203)]
+    public void CanvasPreviewMatchesComposedPixelsIncludingLetterboxAndReferenceWhite(bool withLayers, double white)
+    {
+        var document = BlurDocument(new(1.5, 0.3, 0.1, 0.7)) with { ReferenceWhiteNits = white };
+        if (!withLayers)
+        {
+            document = document with { Layers = [] };
+        }
+        using var renderer = new ProjectSceneRenderer(new DirectoryProjectAssetResolver(AppContext.BaseDirectory));
+        using var srgb = SKColorSpace.CreateSrgb();
+        byte[] pixels = [35, 76, 127, 255, 187, 154, 52, 255, 12, 32, 45, 255, 156, 96, 15, 255];
+        using var background = SKImage.FromPixelCopy(new(2, 2, SKColorType.Bgra8888, SKAlphaType.Opaque, srgb), pixels, 8);
+        using var output = new SKBitmap(new SKImageInfo(128, 64, SKColorType.Bgra8888, SKAlphaType.Opaque, srgb));
+        using var canvas = new SKCanvas(output);
+        renderer.DrawCanvasPreview(document, MediaTime.Zero, background, 128, 64, canvas, new(0, 0, 128, 64), null);
+        var expected = renderer.ComposePreview(document, MediaTime.Zero, pixels, 2, 2, 8, 128, 64);
+        Assert.Equal(expected, output.Bytes);
+    }
+
     [Theory]
     [InlineData(160, 90)]
     [InlineData(320, 240)]

@@ -28,4 +28,9 @@ public sealed record SdrPreviewOptions
     public int MaximumWidth { get; }
 
     public int MaximumHeight { get; }
+
+    /// <summary>
+    /// 允许连续播放时按预览尺寸转换普通 BT.709 SDR 视频帧。
+    /// </summary>
+    public bool OptimizeForPlayback { get; init; }
 }

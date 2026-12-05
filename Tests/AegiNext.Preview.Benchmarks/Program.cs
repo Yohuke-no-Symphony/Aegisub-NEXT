@@ -10,6 +10,11 @@ using AegiNext.Rendering.Projects;
 using SkiaSharp;
 
 #if !BASELINE_ASSEMBLIES
+if (args.FirstOrDefault() == "playback")
+{
+    PlaybackCanvasBenchmark.Run(args);
+    return;
+}
 if (args.Contains("verify-gpu", StringComparer.Ordinal))
 {
     PreviewBenchmarkGraphics.Run((graphics, feature) => GpuPreviewVerification.Run(graphics, feature,

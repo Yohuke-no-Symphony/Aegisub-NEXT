@@ -11,6 +11,7 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
     private readonly Lock gate = new();
     private readonly VideoPreviewHandle handle;
     private readonly SdrPreviewOptions options;
+    private readonly uint requestFlags;
 
     /// <summary>
     /// 验证原生能力与库版本并创建串行转换器；不读取媒体或修改开发环境。
@@ -19,6 +20,9 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
     {
         this.options = options ?? new();
         _ = GetBackendInfo();
+        requestFlags = this.options.OptimizeForPlayback &&
+            (NativeDecodeMethods.Features() & NativePreviewMethods.PLAYBACK_PREVIEW_FEATURE) != 0
+            ? NativePreviewMethods.OPTIMIZE_FOR_PLAYBACK : 0;
         Span<byte> error = stackalloc byte[NativeDecodeMethods.ERROR_CAPACITY];
         error.Clear();
         fixed (byte* errorPointer = error)
@@ -130,7 +134,8 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
             colorPrimaries = color.Primaries,
             colorTransfer = color.Transfer,
             chromaLocation = color.ChromaLocation,
-            alphaMode = color.AlphaMode
+            alphaMode = color.AlphaMode,
+            flags = requestFlags
         };
         Span<byte> error = stackalloc byte[NativeDecodeMethods.ERROR_CAPACITY];
         error.Clear();

@@ -937,7 +937,11 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
                     }
                 }
 
-                present(new(snapshot, frame, clear));
+                present(new(snapshot, frame, clear)
+                {
+                    PlaybackPresentationLifetime = snapshot.State == VideoPlaybackState.PLAYING && frame is not null && identity is { } accepted
+                        ? accepted.PreparationToken : default
+                });
                 result = VideoPreviewDispatchStatus.PRESENTED;
                 lock (gate)
                 {

@@ -16,6 +16,109 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class CanvasCompositePresentationUiTests
 {
+    [AvaloniaFact]
+    public async Task AcceptedPlaybackKeepsVideoAndOverlayAtSourceTimeWhenTheUiClockHasAdvanced()
+    {
+        using var canvas = new EffectCanvasControl { PlaybackActive = true };
+        using var generation = new CancellationTokenSource();
+        var start = new MediaTime(1);
+        var end = start + new MediaTime(1, 60);
+        var layer = new ProjectLayer
+        {
+            Kind = LayerKind.SHAPE, Shape = new(ShapeKind.RECTANGLE, 40, 40),
+            Transform = new(20, 20), Fill = new(0, 0, 1), Start = start, End = end
+        };
+        var document = new ProjectDocument { Width = 100, Height = 100, Layers = [layer] };
+        var background = Frame(255, 0, 0);
+        canvas.PresentComposite(background, background, start, document, false, start, end, true, generation.Token);
+        canvas.SetScene(document, null, end + new MediaTime(1, 60));
+        Assert.True(canvas.TryGetCanvasPlaybackTime(document, out var sourceTime));
+        Assert.Equal(start, sourceTime);
+        Assert.False(canvas.TryGetCanvasPlaybackTime(document with { Name = "Edited" }, out _));
+        using (var queued = Render(canvas))
+        {
+            await DrainAsync(canvas);
+        }
+        using (var presented = Render(canvas))
+        {
+            Assert.Equal(SKColors.Blue, presented.GetPixel(35, 35));
+        }
+
+        generation.Cancel();
+        Assert.False(canvas.TryGetCanvasPlaybackTime(document, out _));
+        using (var queued = Render(canvas))
+        {
+            await DrainAsync(canvas);
+        }
+        using var replaced = Render(canvas);
+        Assert.Equal(SKColors.Red, replaced.GetPixel(35, 35));
+    }
+
+    [AvaloniaFact]
+    public async Task CpuDrawObservationKeepsTheDisplayedSourceUntilTheAsyncBitmapIsReplaced()
+    {
+        using var canvas = new EffectCanvasControl { PlaybackActive = true };
+        var document = new ProjectDocument { Width = 100, Height = 100 };
+        var first = Frame(0, 255, 0);
+        var next = Frame(255, 0, 0);
+        var observations = new List<SdrVideoFrame>();
+        canvas.FrameDrawn = (frame, path) =>
+        {
+            Assert.Equal("cpu", path);
+            observations.Add(frame);
+        };
+        canvas.SetScene(document, null, new(1));
+        canvas.PresentComposite(first, first, new(1), document, false, new(1), new(2));
+        using (var initial = Render(canvas))
+        {
+            Assert.Equal(SKColors.Lime, initial.GetPixel(50, 50));
+            Assert.Same(first, observations[^1]);
+        }
+
+        canvas.PresentComposite(next, next, new(1), document, false, new(1), new(2), composeOnCanvas: true);
+        using (var pending = Render(canvas))
+        {
+            Assert.Equal(SKColors.Lime, pending.GetPixel(50, 50));
+            Assert.Same(first, observations[^1]);
+            await DrainAsync(canvas);
+        }
+        using (var completed = Render(canvas))
+        {
+            Assert.Equal(SKColors.Red, completed.GetPixel(50, 50));
+            Assert.Same(next, observations[^1]);
+        }
+        canvas.ClearVideo();
+        observations.Clear();
+        using (var empty = Render(canvas))
+        {
+            Assert.Empty(observations);
+            await DrainAsync(canvas);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PlaybackBackgroundWithoutCanvasAccelerationIsRecomposedWithItsVisibleLayer()
+    {
+        using var canvas = new EffectCanvasControl { PlaybackActive = true };
+        var layer = new ProjectLayer
+        {
+            Kind = LayerKind.SHAPE, Shape = new(ShapeKind.RECTANGLE, 40, 40),
+            Transform = new(20, 20), Fill = new(0, 0, 1), End = new(3)
+        };
+        var document = new ProjectDocument { Width = 100, Height = 100, Layers = [layer] };
+        var frame = Frame(255, 0, 0);
+        canvas.SetScene(document, null, new(1));
+        canvas.PresentComposite(frame, frame, new(1), document, false, new(1), new(2), composeOnCanvas: true);
+        using (var submitted = Render(canvas))
+        {
+            await DrainAsync(canvas);
+        }
+        using var rendered = Render(canvas);
+        Assert.False(canvas.CanComposePlaybackOnCanvas);
+        Assert.Equal(SKColors.Blue, rendered.GetPixel(35, 35));
+        Assert.Equal(SKColors.Red, rendered.GetPixel(85, 85));
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

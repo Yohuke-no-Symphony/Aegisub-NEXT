@@ -156,6 +156,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
             renderer?.Dispose();
             renderer = null;
             renderedDocument = null;
+            compositeDocument = null;
             directory = nextDirectory;
             reportedFailures.Clear();
             directoryChanged = true;
@@ -247,11 +248,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         {
             sceneDocument = ReplaceLayer(sceneDocument, cropLayer with { Image = cropImage with { Crop = new(), Fit = ImageFit.STRETCH } });
         }
-        PresentScene(sceneDocument);
-        if (sceneSurface.Bitmap is { } bitmap)
-        {
-            context.DrawImage(bitmap, new Rect(bitmap.Size), board);
-        }
+        DrawScenePresentation(context, board, sceneDocument);
 
         if (selected is not null && (IsMaskMode || selected.Mask is not null))
         {
@@ -658,12 +655,22 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         ProjectDocument? evaluationDocument = null, bool interactive = false, MediaTime? presentationTime = null,
         MediaTime? presentationEnd = null)
     {
+        PresentComposite(frame, background, evaluationTime, evaluationDocument, interactive, presentationTime,
+            presentationEnd, false);
+    }
+
+    internal void PresentComposite(SdrVideoFrame frame, SdrVideoFrame background, MediaTime? evaluationTime,
+        ProjectDocument? evaluationDocument, bool interactive, MediaTime? presentationTime, MediaTime? presentationEnd,
+        bool composeOnCanvas, CancellationToken playbackPresentationLifetime = default)
+    {
         compositeTime = videoTime = evaluationTime ?? position;
         compositePresentationTime = presentationTime;
         compositePresentationEnd = presentationEnd;
         compositeFrame = frame;
         compositeDocument = evaluationDocument;
         compositeInteractive = interactive;
+        compositeOnCanvas = composeOnCanvas;
+        this.playbackPresentationLifetime = playbackPresentationLifetime;
         PresentVideo(background);
     }
 
@@ -713,7 +720,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
     }
 
     internal bool HasVideo => video is not null;
-    internal bool HasPresentation => sceneSurface.Bitmap is not null;
+    internal bool HasPresentation => sceneSurface.Bitmap is not null || compositeOnCanvas && CanComposePlaybackOnCanvas;
     internal bool PlaybackActive
     {
         get => playbackActive;
@@ -722,6 +729,10 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
             if (playbackActive != value)
             {
                 playbackActive = value;
+                if (!value && compositeOnCanvas)
+                {
+                    playbackPresentationLifetime = new(canceled: true);
+                }
                 InvalidateVisual();
             }
         }
@@ -733,9 +744,9 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         ObjectDisposedException.ThrowIf(disposed, this);
         sceneRevision++;
         video = frame;
-        if (sceneSurface.Bitmap is null)
+        if (sceneSurface.Bitmap is null && !compositeOnCanvas)
         {
-            sceneSurface.Present(frame);
+            PresentSceneSurface(frame, frame);
         }
         renderedDocument = null;
         InvalidateVisual();
@@ -778,7 +789,10 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
     /// <summary>清除视频背景和当前呈现资源，工程底板随后重新绘制。</summary>
     public void ClearVideo()
     {
+        ResetPlaybackPresenter();
         video = null;
+        compositeOnCanvas = false;
+        playbackPresentationLifetime = default;
         previewSequence++;
         compositeFrame = null;
         compositeDocument = null;
@@ -787,6 +801,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         renderedVideo = null;
         renderedDocument = null;
         sceneSurface.Clear();
+        displayedSourceFrame = null;
         InvalidateVisual();
     }
 
@@ -802,6 +817,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
             DetachBezierCursorHost();
             bezierCursors?.Dispose();
             bezierCursors = null;
+            ResetPlaybackPresenter();
             compositeFrame = null;
             compositeDocument = null;
             renderedVideo = null;
@@ -810,6 +826,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
             previewScheduler?.Dispose();
             previewScheduler = null;
             sceneSurface.Dispose();
+            displayedSourceFrame = null;
             reportedFailures.Clear();
             renderer?.Dispose();
             renderer = null;
@@ -910,24 +927,25 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
 
     private void PresentScene(ProjectDocument sceneDocument)
     {
-        if (CanReuseComposite(sceneDocument) && compositeFrame is { } presentedFrame)
+        if (!compositeOnCanvas && CanReuseComposite(sceneDocument) && compositeFrame is { } presentedFrame)
         {
             if (!ReferenceEquals(renderedVideo, presentedFrame))
             {
                 previewSequence++;
-                sceneSurface.Present(presentedFrame);
+                PresentSceneSurface(presentedFrame, presentedFrame);
                 presentedPreviewSequence = previewSequence;
                 renderedVideo = presentedFrame;
             }
             return;
         }
         var interactive = interactivePreview || HasActiveDrag;
+        var target = TryGetCanvasPlaybackTime(sceneDocument, out var accepted) ? accepted : position;
         var maximumWidth = interactive ? Math.Min(960, maximumPreviewSize.Width) : maximumPreviewSize.Width;
         var maximumHeight = interactive ? Math.Min(540, maximumPreviewSize.Height) : maximumPreviewSize.Height;
         var scale = Math.Min(1, Math.Min((double)maximumWidth / document.Width, (double)maximumHeight / document.Height));
         var size = new PixelSize(Math.Max(1, (int)Math.Round(document.Width * scale)), Math.Max(1, (int)Math.Round(document.Height * scale)));
         var editingLayerId = editingPose ? selected?.Id : null;
-        if (ReferenceEquals(renderedDocument, document) && ReferenceEquals(scheduledDraft, draft) && ReferenceEquals(scheduledMaskDraft, maskDraft) && renderedPosition == position &&
+        if (ReferenceEquals(renderedDocument, document) && ReferenceEquals(scheduledDraft, draft) && ReferenceEquals(scheduledMaskDraft, maskDraft) && renderedPosition == target &&
             ReferenceEquals(renderedVideo, video) && renderedSize == size && scheduledEditingPose == editingPose &&
             scheduledEditingLayerId == editingLayerId && scheduledInteractive == interactive)
         {
@@ -936,7 +954,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         renderedDocument = document;
         scheduledDraft = draft;
         scheduledMaskDraft = maskDraft;
-        renderedPosition = position;
+        renderedPosition = target;
         renderedVideo = video;
         renderedSize = size;
         scheduledEditingPose = editingPose;
@@ -952,13 +970,13 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
             {
                 if (result.Frame is { } fallback)
                 {
-                    sceneSurface.Present(fallback);
+                    PresentSceneSurface(fallback, result.Request.Background);
                 }
                 ReportRenderingFailure(error);
             }
             else if (result.Frame is { } frame)
             {
-                sceneSurface.Present(frame);
+                PresentSceneSurface(frame, result.Request.Background);
                 if (renderingFaulted)
                 {
                     renderingFaulted = false;
@@ -968,14 +986,17 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
             presentedPreviewSequence = result.Request.Sequence;
             InvalidateVisual();
         }, DispatcherPriority.Render));
-        previewScheduler.Submit(new(++previewSequence, sceneRevision, sceneDocument, position, videoTime, video,
+        previewScheduler.Submit(new(++previewSequence, sceneRevision, sceneDocument, target, videoTime, video,
             size.Width, size.Height, directory, interactive, fontCatalog));
     }
 
+    private bool MatchesCompositeScene(ProjectDocument sceneDocument) =>
+        draft is null && spatialDraftDocument is null && maskDraft is null && !editingPose &&
+        interactivePreview == compositeInteractive && ReferenceEquals(compositeDocument, sceneDocument);
+
     private bool CanReuseComposite(ProjectDocument sceneDocument)
     {
-        if (draft is not null || spatialDraftDocument is not null || maskDraft is not null || editingPose ||
-            interactivePreview != compositeInteractive || !ReferenceEquals(compositeDocument, sceneDocument))
+        if (!MatchesCompositeScene(sceneDocument))
         {
             return false;
         }

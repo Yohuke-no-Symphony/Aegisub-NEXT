@@ -8,6 +8,7 @@ using AegiNext.Media.Decoding;
 using Avalonia.OpenGL;
 using AegiNext.Rendering;
 using System.Numerics;
+using SkiaSharp;
 
 namespace AegiNext.Preview.Benchmarks;
 
@@ -80,22 +81,52 @@ internal static class GpuPreviewVerification
             var expected = cpu.ComposePreview(preview, MediaTime.Zero, background, 2, 1, 8);
             var actual = gpu.ComposePreview(preview, MediaTime.Zero, background, 2, 1, 8);
             CheckByteDifference("reference-white-" + white, expected, actual, 1);
+            CheckByteDifference("canvas-reference-white-" + white, expected, DrawCanvas(preview, background), 1);
             if (!actual.AsSpan(4).SequenceEqual(background.AsSpan(4)))
             {
                 throw new InvalidDataException("GPU composition changed the video background.");
             }
         }
 
+        var font = new ProjectAsset(Guid.NewGuid(), ProjectAssetKind.FONT, "Fixtures/NotoSans.ttf");
         var subtitle = new SubtitleLine { Text = "MMMMMMMM", End = new(2), Style = new()
         {
-            FontFamily = "Arial", FontSize = 32, Alignment = TextAlignment.TOP_LEFT, Margins = new(8, 8, 8),
+            FontAssetId = font.Id, Scaling = new() { ReferenceWidth = 128, ReferenceHeight = 96 },
+            FontSize = 32, Alignment = TextAlignment.TOP_LEFT, Margins = new(8, 8, 8),
             Fill = new(4, 0.5, 0.25), StrokeWidth = 2, ShadowOffset = new(4, 4), ShadowBlur = 2
         } };
-        var masked = new ProjectDocument { Width = 128, Height = 96, Subtitles = [subtitle], Layers = [new ProjectLayer
+        var masked = new ProjectDocument { Width = 128, Height = 96, Assets = [font], Subtitles = [subtitle], Layers = [new ProjectLayer
         {
             Kind = LayerKind.SUBTITLE, SubtitleId = subtitle.Id, End = subtitle.End, Blur = 1,
             Mask = new RectangleClipMask { TopLeft = new(32, 0), BottomRight = new(80, 96) }
         }] };
+        var black = new byte[masked.Width * masked.Height * 4];
+        for (var i = 3; i < black.Length; i += 4)
+        {
+            black[i] = 255;
+        }
+        var maskedReference = cpu.ComposePreview(masked, MediaTime.Zero, black, masked.Width, masked.Height, masked.Width * 4);
+        var visiblePixels = 0;
+        for (var y = 0; y < masked.Height; y++)
+        {
+            for (var x = 0; x < masked.Width; x++)
+            {
+                var offset = (y * masked.Width + x) * 4;
+                if (maskedReference.AsSpan(offset, 3).ContainsAnyExcept((byte)0))
+                {
+                    if (x < 32 || x >= 80)
+                    {
+                        throw new InvalidDataException("CPU reference escaped the subtitle mask.");
+                    }
+                    visiblePixels++;
+                }
+            }
+        }
+        if (visiblePixels == 0)
+        {
+            throw new InvalidDataException("CPU reference does not place any subtitle ink inside the mask.");
+        }
+        CheckByteDifference("canvas-subtitle-mask-blur", maskedReference, DrawCanvas(masked, black), 1);
         Compare("subtitle-plain", masked with { Subtitles = [subtitle with { Style = subtitle.Style with { StrokeWidth = 0, ShadowColor = SceneColor.Transparent } }], Layers = [masked.Layers[0] with { Mask = null, Blur = 0 }] });
         Compare("subtitle-stroke-shadow", masked with { Layers = [masked.Layers[0] with { Mask = null, Blur = 0 }] });
         Compare("subtitle-blur", masked with { Layers = [masked.Layers[0] with { Mask = null }] });
@@ -148,7 +179,6 @@ internal static class GpuPreviewVerification
             throw new InvalidDataException("GPU temporary surfaces were not reused within the retained budget.");
         }
         results.Add(new { Name = "GPU-F32-revision-and-surface-reuse", Passed = true, pooled.Allocations, pooled.Reuses });
-        var black = Enumerable.Range(0, 128 * 96).SelectMany(_ => new byte[] { 0, 0, 0, 255 }).ToArray();
         var composed = gpu.ComposePreview(masked, new(1), black, 128, 96, 128 * 4, 64, 48);
         var same = gpu.ComposePreview(masked, new(1), black, 128, 96, 128 * 4, 64, 48);
         if (!composed.SequenceEqual(same))
@@ -208,6 +238,22 @@ internal static class GpuPreviewVerification
                 throw new InvalidDataException($"{name}: mean error {mean}, maximum {maximum}.");
             }
             results.Add(new { Name = name, MeanError = mean, MaximumError = maximum });
+        }
+
+        byte[] DrawCanvas(ProjectDocument preview, byte[] background)
+        {
+            using var srgb = SKColorSpace.CreateSrgb();
+            var info = new SKImageInfo(preview.Width, preview.Height, SKColorType.Bgra8888, SKAlphaType.Opaque, srgb);
+            using var source = SKImage.FromPixelCopy(info, background, info.RowBytes);
+            using var presentation = SKSurface.Create(graphics.Context, true, info);
+            cpu.DrawCanvasPreview(preview, MediaTime.Zero, source, info.Width, info.Height, presentation.Canvas,
+                new(0, 0, info.Width, info.Height), graphics.Context);
+            using var observed = new SKBitmap(info);
+            if (!presentation.ReadPixels(info, observed.GetPixels(), observed.RowBytes, 0, 0))
+            {
+                throw new InvalidDataException("The verification could not read the canvas presentation.");
+            }
+            return observed.Bytes;
         }
 
         void CheckByteDifference(string name, byte[] expected, byte[] actual, int limit, double meanLimit = 1)

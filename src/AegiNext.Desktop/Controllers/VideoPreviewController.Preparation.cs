@@ -59,6 +59,7 @@ public sealed partial class VideoPreviewController
 
                 VideoPreviewDelivery identity;
                 ProjectPreviewState? seekState;
+                bool continuousPlayback;
                 lock (gate)
                 {
                     seekState = run.SeekPreviewGeneration == presentation.Generation && session.Snapshot.State != VideoPlaybackState.PLAYING
@@ -71,6 +72,7 @@ public sealed partial class VideoPreviewController
                         presentation.PositionedFrame.Time, presentation.PositionedFrame.NextFrameTime,
                         run.PreparationCancellation.Token);
                     var playback = session.Snapshot;
+                    continuousPlayback = playback.State == VideoPlaybackState.PLAYING && !presentation.PositionedFrame.ReachedEnd;
                     run.Diagnostics.Candidates++;
                     RefreshPreparationLeadUnderLock(run, session);
                     var conversionLead = GetExpectedPreparationCostUnderLock(run.ConversionCosts, session.MaximumPreparationAhead);
@@ -99,10 +101,19 @@ public sealed partial class VideoPreviewController
                 try
                 {
                     var started = session.TimeProvider.GetTimestamp();
-                    var frame = await conversionWorker.ExecuteAsync(
-                        () => seekState is not null && converter is ICachedVideoPreviewConverter cached
-                            ? cached.Convert(presentation.PositionedFrame, seekState, conversion.Token)
-                            : converter.Convert(presentation.PositionedFrame, conversion.Token), conversion.Token).ConfigureAwait(false);
+                    var frame = await conversionWorker.ExecuteAsync(() =>
+                    {
+                        if (converter is ICachedVideoPreviewConverter cached && (seekState is not null || continuousPlayback))
+                        {
+                            var state = seekState ?? cached.CaptureState();
+                            if (continuousPlayback && !state.IsInteractive)
+                            {
+                                state = state with { IsContinuousPlayback = true };
+                            }
+                            return cached.Convert(presentation.PositionedFrame, state, conversion.Token);
+                        }
+                        return converter.Convert(presentation.PositionedFrame, conversion.Token);
+                    }, conversion.Token).ConfigureAwait(false);
                     var elapsed = MediaTime.FromTimeSpan(session.TimeProvider.GetElapsedTime(started));
                     PreparedVideoPreview prepared;
                     bool catchup;

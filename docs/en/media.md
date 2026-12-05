@@ -42,6 +42,8 @@ Playback results carry generations. New commands supersede stale deliveries; con
 
 SDR conversion borrows the raw frame and produces independent, opaque, top-down sRGB BGRA8. ProRes 4444 Alpha remains present in the original decoded planes. Preview and export composite transparency onto black in linear light before their separate color pipelines; unspecified alpha is treated as straight, while explicit premultiplication is respected. Export uses high-precision source pixels and never consumes the SDR preview. Composition keeps the corresponding uncomposed background to avoid double subtitles or wrong-frame reuse.
 
+During continuous playback, eligible opaque BT.709 SDR video can be reduced to the preview size before color conversion. Pausing, stepping one frame, or completing a precise seek displays a fresh frame from the precision converter. Playback and precision results use separate cache entries. On Windows and macOS, a GPU-capable preview canvas can composite the video and subtitle scene directly into the window. When that surface is unavailable, the workbench presents the composed bitmap.
+
 Controller results check request, media time, project revision, and quality. Select preview quality in the workbench; interaction uses a temporary cap. Measure presented frames and dispatch latency separately from decode duration, especially for long GOP, high resolution, and repeated seeks.
 
 Binding media starts an `AudioAnalysisSession` that builds complete waveform and spectrum pyramids in the project's `caches/audio/<identity>/`. `data.bin` stores uncompressed binary blocks; `index.bin` stores the version, exact rational timeline, level indexes, and SHA-256 checksums. Identity includes the algorithm version, stream index, file size and modification time, and up to 64 KiB each from the beginning, middle, and end. Moving media preserves identity. Complete caches survive reopening; cancelled, failed, or abandoned temporary builds cannot become cache hits.
@@ -65,6 +67,12 @@ dotnet test Tests/AegiNext.Media.Tests/AegiNext.Media.Tests.csproj -c Release --
 ```
 
 Native cases need the switches and tool paths in [Building](building.md). Test actual PTS/pixels, seeking, supersession, cancellation, frame lifetime, and faults. Silent system-device tests do not establish speaker latency; Headless presentation does not establish native HDR or GPU acceptance.
+
+To measure continuous playback in the real desktop window, run the following command with a local video containing audio. The report compares empty, static-subtitle, and animated-subtitle scenes at the selected preview quality. It counts distinct source timestamps rendered by the compositor and records frame intervals and the audio clock offset. The display's physical scanout and speaker latency require separate measurements.
+
+```powershell
+dotnet run --project Tests/AegiNext.Preview.Benchmarks -c Release -- playback "input.mp4" "playback.json" LOW 3 Auto
+```
 
 To verify the original HEVC 4:4:4 10-bit failure through the real desktop preview controller, set `AEGINEXT_COMPATIBILITY_MEDIA_PATH` to the absolute source path and run `OriginalVideoCompatibilityTests` with native tests enabled. Optional `AEGINEXT_COMPATIBILITY_REPORT_PATH` records frame hashes, intervals, fallback diagnostics, and resource counts.
 

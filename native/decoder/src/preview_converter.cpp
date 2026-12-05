@@ -190,6 +190,18 @@ FramePointer MakeBgraFrame(int width, int height)
     CheckAv(av_frame_get_buffer(frame.get(), 32), AN_DECODE_NATIVE_FAILURE, "av_frame_get_buffer(preview)");
     return frame;
 }
+
+bool CanResizePlaybackSource(const AVFrame *frame, const an_preview_request &request)
+{
+    return (request.flags & AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK) &&
+        (frame->format == AV_PIX_FMT_YUV420P || frame->format == AV_PIX_FMT_NV12) &&
+        frame->color_primaries == AVCOL_PRI_BT709 && frame->colorspace == AVCOL_SPC_BT709 &&
+        frame->color_trc == AVCOL_TRC_BT709 &&
+        !frame->crop_left && !frame->crop_top && (frame->crop_right % 2) == 0 && (frame->crop_bottom % 2) == 0 &&
+        request.width < frame->width - frame->crop_right && request.height < frame->height - frame->crop_bottom &&
+        !av_frame_get_side_data(frame, AV_FRAME_DATA_MASTERING_DISPLAY_METADATA) &&
+        !av_frame_get_side_data(frame, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL);
+}
 }
 
 an_preview_backend_info PreviewConverter::BackendInfo()
@@ -234,13 +246,75 @@ PreviewConverter::~PreviewConverter()
 {
     sws_free_context(&cms_);
     sws_free_context(&resampler_);
+    sws_free_context(&playbackResampler_);
+}
+
+const AVFrame *PreviewConverter::TryResizePlaybackSource(const AVFrame *source, const an_preview_request &request)
+{
+    if (!CanResizePlaybackSource(source, request))
+    {
+        return nullptr;
+    }
+    const auto width = static_cast<int>(request.width);
+    const auto height = static_cast<int>(request.height);
+    if (!playbackSource_ || playbackSource_->width != width || playbackSource_->height != height)
+    {
+        FramePointer resized(av_frame_alloc());
+        if (!resized)
+        {
+            throw std::bad_alloc();
+        }
+        resized->format = AV_PIX_FMT_YUV444P;
+        resized->width = width;
+        resized->height = height;
+        CheckAv(av_frame_get_buffer(resized.get(), 32), AN_DECODE_NATIVE_FAILURE, "av_frame_get_buffer(playback preview)");
+        playbackSource_ = std::move(resized);
+    }
+    if (!playbackResampler_)
+    {
+        playbackResampler_ = sws_alloc_context();
+        if (!playbackResampler_)
+        {
+            throw std::bad_alloc();
+        }
+        playbackResampler_->flags = SWS_ACCURATE_RND | SWS_BITEXACT;
+        playbackResampler_->backends = SWS_BACKEND_LEGACY;
+        playbackResampler_->scaler = SWS_SCALE_BILINEAR;
+        playbackResampler_->scaler_sub = SWS_SCALE_BILINEAR;
+        playbackResampler_->threads = cms_->threads;
+    }
+    auto *resized = playbackSource_.get();
+    resized->color_range = source->color_range;
+    resized->colorspace = source->colorspace;
+    resized->color_primaries = source->color_primaries;
+    resized->color_trc = source->color_trc;
+    resized->chroma_location = AVCHROMA_LOC_UNSPECIFIED;
+    CheckAv(av_frame_make_writable(resized), AN_DECODE_NATIVE_FAILURE, "av_frame_make_writable(playback preview)");
+    FramePointer cropped;
+    if (source->crop_right || source->crop_bottom)
+    {
+        cropped.reset(av_frame_clone(source));
+        if (!cropped)
+        {
+            throw std::bad_alloc();
+        }
+        CheckAv(av_frame_apply_cropping(cropped.get(), 0), AN_DECODE_NATIVE_FAILURE, "av_frame_apply_cropping(playback preview)");
+        source = cropped.get();
+    }
+    const auto result = sws_scale_frame(playbackResampler_, resized, source);
+    if (result == AVERROR(ENOSYS) || result == AVERROR(EINVAL) || result == AVERROR(ENOTSUP))
+    {
+        return nullptr;
+    }
+    CheckAv(result, AN_DECODE_NATIVE_FAILURE, "sws_scale_frame(playback preview)");
+    return resized;
 }
 
 void PreviewConverter::Convert(const FrameOwner &owner, const an_preview_request &request,
     uint8_t *destination, uint64_t capacity)
 {
     if (request.struct_size != sizeof(request) || request.abi_version != AN_DECODE_ABI_VERSION ||
-        request.flags != 0 || request.reserved != 0 || request.width == 0 || request.height == 0 ||
+        (request.flags & ~AN_PREVIEW_OPTIMIZE_FOR_PLAYBACK) != 0 || request.reserved != 0 || request.width == 0 || request.height == 0 ||
         static_cast<uint64_t>(request.width) * request.height > MAX_OUTPUT_PIXELS)
     {
         throw Error(AN_DECODE_INVALID_ARGUMENT, "Invalid preview request ABI, dimensions, flags or reserved value.");
@@ -267,18 +341,22 @@ void PreviewConverter::Convert(const FrameOwner &owner, const an_preview_request
     {
         av_frame_remove_side_data(source.get(), AV_FRAME_DATA_MASTERING_DISPLAY_METADATA);
     }
+    const auto *playbackSource = TryResizePlaybackSource(source.get(), request);
     source->crop_left = source->crop_top = source->crop_right = source->crop_bottom = 0;
-    const auto *opaqueSource = sourceAlpha_.Composite(source.get());
-    if (!converted_ || converted_->width != source->width || converted_->height != source->height)
+    const auto *opaqueSource = playbackSource ? playbackSource : sourceAlpha_.Composite(source.get());
+    const int convertedWidth = opaqueSource->width;
+    const int convertedHeight = opaqueSource->height;
+    if (!converted_ || converted_->width != convertedWidth || converted_->height != convertedHeight)
     {
-        converted_ = MakeBgraFrame(source->width, source->height);
+        converted_ = MakeBgraFrame(convertedWidth, convertedHeight);
     }
     CheckAv(av_frame_make_writable(converted_.get()), AN_DECODE_NATIVE_FAILURE, "av_frame_make_writable(preview CMS)");
     CheckAv(sws_frame_setup(cms_, converted_.get(), opaqueSource), AN_DECODE_UNSUPPORTED, "sws_frame_setup(preview CMS)");
     CheckAv(sws_scale_frame(cms_, converted_.get(), opaqueSource), AN_DECODE_NATIVE_FAILURE, "sws_scale_frame(preview CMS)");
-    const auto visibleWidth = original->width - static_cast<int>(original->crop_left + original->crop_right);
-    const auto visibleHeight = original->height - static_cast<int>(original->crop_top + original->crop_bottom);
-    const uint8_t *croppedData[4]{converted_->data[0] + original->crop_top * converted_->linesize[0] + original->crop_left * 4};
+    const auto *geometry = playbackSource ? playbackSource : original;
+    const auto visibleWidth = geometry->width - static_cast<int>(geometry->crop_left + geometry->crop_right);
+    const auto visibleHeight = geometry->height - static_cast<int>(geometry->crop_top + geometry->crop_bottom);
+    const uint8_t *croppedData[4]{converted_->data[0] + geometry->crop_top * converted_->linesize[0] + geometry->crop_left * 4};
     const int croppedStride[4]{converted_->linesize[0]};
     if (request.width == static_cast<uint32_t>(visibleWidth) && request.height == static_cast<uint32_t>(visibleHeight))
     {
