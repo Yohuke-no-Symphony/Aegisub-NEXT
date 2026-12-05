@@ -1,11 +1,20 @@
 #pragma once
 #include "core_audio_clock_observation.h"
+#include <chrono>
 #include <cstdint>
+#include <optional>
 
 class CoreAudioClockContinuity
 {
 public:
-    CoreAudioClockObservation observe(int64_t sample_frame, bool discontinuity, bool route_matches, bool within_startup_grace)
+    using Clock = std::chrono::steady_clock;
+
+    CoreAudioClockContinuity(int buffer_frames, int sample_rate)
+        : buffer_frames(buffer_frames), buffer_duration(1'000'000'000LL * buffer_frames / sample_rate)
+    {
+    }
+
+    CoreAudioClockObservation observe(int64_t sample_frame, bool route_matches, Clock::time_point now)
     {
         if (!route_matches)
         {
@@ -13,43 +22,51 @@ public:
         }
         if (awaiting_start && sample_frame <= last_frame)
         {
-            return within_startup_grace ? CoreAudioClockObservation::WAITING : CoreAudioClockObservation::INVALID;
+            return now < startup_deadline ? CoreAudioClockObservation::WAITING : CoreAudioClockObservation::INVALID;
         }
-        if (observed && sample_frame < last_frame)
+        if (sample_frame < last_frame || (regression_deadline && sample_frame == last_frame))
         {
-            return CoreAudioClockObservation::INVALID;
+            if (sample_frame < last_frame - buffer_frames)
+            {
+                return CoreAudioClockObservation::INVALID;
+            }
+            if (!regression_deadline)
+            {
+                regression_deadline = now + buffer_duration;
+            }
+            return now < *regression_deadline ? CoreAudioClockObservation::WAITING : CoreAudioClockObservation::INVALID;
         }
-        observed = true;
+        regression_deadline.reset();
         last_frame = sample_frame;
         awaiting_start = false;
-        if (discontinuity)
-        {
-            ++discontinuities;
-        }
         return CoreAudioClockObservation::ACCEPTED;
     }
 
-    bool can_wait_for_timestamp(bool queue_not_running, bool paused) const
+    bool can_wait_for_timestamp(bool queue_not_running, bool paused, Clock::time_point now) const
     {
-        return queue_not_running && (paused || awaiting_start);
+        return queue_not_running && (paused || (awaiting_start && now < startup_deadline));
     }
 
-    void begin_run()
+    void begin_run(Clock::time_point now)
     {
         awaiting_start = true;
+        startup_deadline = now + std::chrono::seconds(1);
+        regression_deadline.reset();
     }
 
     void reset()
     {
-        observed = false;
         last_frame = 0;
         awaiting_start = true;
-        discontinuities = 0;
+        startup_deadline = {};
+        regression_deadline.reset();
     }
 
 private:
-    bool observed = false;
+    const int buffer_frames;
+    const std::chrono::nanoseconds buffer_duration;
+    Clock::time_point startup_deadline{};
+    std::optional<Clock::time_point> regression_deadline;
     bool awaiting_start = true;
     int64_t last_frame = 0;
-    uint64_t discontinuities = 0;
 };

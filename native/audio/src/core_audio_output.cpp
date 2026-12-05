@@ -137,8 +137,7 @@ public:
                 std::scoped_lock state(gate);
                 require_valid();
                 if (!paused.load()) { return; }
-                clock_continuity.begin_run();
-                clock_start_host_time = AudioGetCurrentHostTime();
+                clock_continuity.begin_run(CoreAudioClockContinuity::Clock::now());
                 paused.store(false);
                 for (size_t index = 0; index < output_buffers.size(); ++index)
                 {
@@ -213,6 +212,7 @@ public:
 private:
     static constexpr int CAPACITY = 12000;
     static constexpr int BUFFER_FRAMES = 1024;
+    static constexpr int QUEUE_SAMPLE_RATE = 48000;
     AudioQueueRef queue = nullptr;
     AudioQueueTimelineRef queue_timeline = nullptr;
     AudioDeviceID device = kAudioObjectUnknown;
@@ -223,7 +223,7 @@ private:
     std::array<bool, 3> buffer_queued{};
     std::array<float, CAPACITY * 2> pcm{};
     AudioOutputTimeline timeline;
-    CoreAudioClockContinuity clock_continuity;
+    CoreAudioClockContinuity clock_continuity{BUFFER_FRAMES, QUEUE_SAMPLE_RATE};
     std::mutex api_gate;
     std::mutex gate;
     std::atomic_bool paused{true};
@@ -241,12 +241,11 @@ private:
     int64_t played = 0;
     uint64_t epoch = 0;
     uint64_t clock_host_time = AudioGetCurrentHostTime();
-    uint64_t clock_start_host_time = 0;
 
     void create_queue()
     {
         AudioStreamBasicDescription format{};
-        format.mSampleRate = 48000;
+        format.mSampleRate = QUEUE_SAMPLE_RATE;
         format.mFormatID = kAudioFormatLinearPCM;
         format.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
         format.mBytesPerPacket = format.mBytesPerFrame = 8;
@@ -377,11 +376,10 @@ private:
         AudioTimeStamp time{};
         Boolean discontinuity = false;
         const auto status = AudioQueueGetCurrentTime(queue, queue_timeline, &time, &discontinuity);
-        const auto within_startup_grace = AudioGetCurrentHostTime() - clock_start_host_time < AudioConvertNanosToHostTime(1'000'000'000);
+        const auto now = CoreAudioClockContinuity::Clock::now();
         if (status != noErr)
         {
-            if (clock_continuity.can_wait_for_timestamp(status == kAudioQueueErr_InvalidRunState, paused.load()) &&
-                (paused.load() || within_startup_grace))
+            if (clock_continuity.can_wait_for_timestamp(status == kAudioQueueErr_InvalidRunState, paused.load(), now))
             {
                 return;
             }
@@ -401,7 +399,7 @@ private:
             return;
         }
         const auto sample_frame = static_cast<int64_t>(std::floor(time.mSampleTime));
-        const auto observation = clock_continuity.observe(sample_frame, discontinuity, true, within_startup_grace);
+        const auto observation = clock_continuity.observe(sample_frame, true, now);
         if (observation == CoreAudioClockObservation::WAITING)
         {
             return;

@@ -26,6 +26,56 @@ static void require_gain(void *output, float expected, const char *message)
     const auto actual = static_cast<AudioOutput *>(output)->gain();
     require(std::abs(actual - expected) < 0.000001F, message);
 }
+static void verify_core_audio_clock_continuity()
+{
+    AudioOutputTimeline timeline;
+    using namespace std::chrono_literals;
+    const CoreAudioClockContinuity::Clock::time_point start{};
+    CoreAudioClockContinuity queue_clock(1024, 48000);
+    queue_clock.begin_run(start);
+    require(queue_clock.can_wait_for_timestamp(true, false, start), "A new queue may not yet have a hardware timestamp");
+    require(queue_clock.observe(-1, true, start) == CoreAudioClockObservation::WAITING, "A new queue waits for a future start without observing negative PCM");
+    require(queue_clock.observe(0, true, start) == CoreAudioClockObservation::WAITING, "A new queue waits until the sample clock advances");
+    require(queue_clock.observe(-1, true, start + 1s) == CoreAudioClockObservation::INVALID, "A negative initial timestamp cannot outlive startup grace");
+    require(queue_clock.observe(0, true, start + 1s) == CoreAudioClockObservation::INVALID, "A clock that never starts must expire");
+    require(!queue_clock.can_wait_for_timestamp(true, false, start + 1s), "Missing timestamps must also expire");
+    require(queue_clock.observe(100, true, start + 2s) == CoreAudioClockObservation::ACCEPTED, "Initial advancing sample");
+    require(queue_clock.observe(150, true, start + 2s) == CoreAudioClockObservation::ACCEPTED, "Monotonic timestamps on the same route are accepted");
+    require(!queue_clock.can_wait_for_timestamp(true, false, start + 2s), "A running observed clock cannot hide a missing timestamp");
+    require(queue_clock.can_wait_for_timestamp(true, true, start + 2s), "A paused queue may lack a running timestamp");
+
+    const auto resume = start + 3s;
+    queue_clock.begin_run(resume);
+    require(queue_clock.can_wait_for_timestamp(true, false, resume), "Resume waits for the queue to restart");
+    require(queue_clock.observe(149, true, resume) == CoreAudioClockObservation::WAITING, "Resume holds an initial stale sample");
+    require(queue_clock.observe(150, true, resume) == CoreAudioClockObservation::WAITING, "An unchanged resume timestamp does not end startup grace");
+    require(queue_clock.observe(149, true, resume + 1s) == CoreAudioClockObservation::INVALID, "A stale resume timestamp expires");
+    require(queue_clock.observe(150, true, resume + 1s) == CoreAudioClockObservation::INVALID, "An unchanged resume timestamp expires");
+    require(queue_clock.observe(151, true, resume + 1s) == CoreAudioClockObservation::ACCEPTED, "Resume retains the previous sample origin");
+    require(!queue_clock.can_wait_for_timestamp(true, false, resume + 1s), "An advancing resume timestamp ends startup ownership");
+    require(queue_clock.observe(151, true, resume + 1s) == CoreAudioClockObservation::ACCEPTED, "Repeated steady timestamps are valid at high polling rates");
+
+    const auto playing = resume + 2s;
+    require(queue_clock.observe(54650, true, playing) == CoreAudioClockObservation::ACCEPTED, "Playback establishes a hardware sample position");
+    require(queue_clock.observe(54604, true, playing + 1ms) == CoreAudioClockObservation::WAITING, "A brief backwards sample holds the last hardware position");
+    require(queue_clock.observe(54632, true, playing + 2ms) == CoreAudioClockObservation::WAITING, "Partial recovery cannot move the accepted position backwards");
+    require(queue_clock.observe(54659, true, playing + 3ms) == CoreAudioClockObservation::ACCEPTED, "A recovered clock continues on the same queue");
+    require(queue_clock.observe(53000, true, playing + 4ms) == CoreAudioClockObservation::INVALID, "A large sample clock reset requires immediate recovery");
+    require(queue_clock.observe(54658, true, playing + 50ms) == CoreAudioClockObservation::WAITING, "A later regression receives its own deadline");
+    require(queue_clock.observe(54659, true, playing + 65ms) == CoreAudioClockObservation::WAITING, "Returning to the same sample does not renew the deadline");
+    require(queue_clock.observe(54658, true, playing + 72ms) == CoreAudioClockObservation::INVALID, "Regression lasting longer than a buffer requires recovery");
+    require(queue_clock.observe(54660, false, playing + 74ms) == CoreAudioClockObservation::INVALID, "A real route change fails even with a monotonic sample");
+
+    queue_clock.reset();
+    queue_clock.begin_run(playing);
+    require(queue_clock.observe(0, true, playing) == CoreAudioClockObservation::WAITING && timeline.read(0) == 0, "Clear begins a new queue sample timeline without reusing old PCM");
+    require(queue_clock.observe(0, false, playing) == CoreAudioClockObservation::INVALID, "A real route change fails while waiting for restart");
+    timeline.append(0, 0, 100, 200);
+    require(queue_clock.observe(150, true, playing) == CoreAudioClockObservation::ACCEPTED && timeline.read(150) == 100, "Underflow silence does not invent media PCM");
+    timeline.append(300, 100, 60, 100);
+    require(queue_clock.observe(330, true, playing) == CoreAudioClockObservation::ACCEPTED && timeline.read(330) == 130, "Real PCM retains exact queue-to-media mapping");
+}
+
 static void verify_seek_phase(int input_rate)
 {
     const auto path = std::filesystem::temp_directory_path() / ("aeginext-audio-seek-" + std::to_string(input_rate) + ".wav");
@@ -129,37 +179,7 @@ int main()
         require(timeline.read(330) == 130 && timeline.read(400) == 160, "Device position maps to real PCM after underflow");
         timeline.reset();
         require(timeline.read(10000) == 0, "Seek clears device-to-media mapping");
-        CoreAudioClockContinuity queue_clock;
-        require(queue_clock.can_wait_for_timestamp(true, false), "A newly started queue may not yet have a hardware timestamp");
-        require(queue_clock.observe(-1, false, true, true) == CoreAudioClockObservation::WAITING, "A new queue waits for a future start timestamp without observing negative PCM");
-        require(queue_clock.observe(0, false, true, true) == CoreAudioClockObservation::WAITING, "A new queue waits until its hardware sample clock advances");
-        require(queue_clock.observe(-1, false, true, false) == CoreAudioClockObservation::INVALID, "A negative initial timestamp cannot outlive the startup grace period");
-        require(queue_clock.observe(0, false, true, false) == CoreAudioClockObservation::INVALID, "An initial clock that never advances must fail after the startup grace period");
-        require(queue_clock.observe(100, false, true, true) == CoreAudioClockObservation::ACCEPTED, "Initial observed CoreAudio sample frame");
-        require(queue_clock.observe(150, true, true, false) == CoreAudioClockObservation::ACCEPTED, "An overload discontinuity with an unchanged route and monotonic sample time must retain the system clock");
-        require(!queue_clock.can_wait_for_timestamp(true, false), "A running observed clock cannot hide a missing timestamp");
-        require(queue_clock.can_wait_for_timestamp(true, true), "A paused queue may lack a running timestamp without changing the device");
-        queue_clock.begin_run();
-        require(queue_clock.can_wait_for_timestamp(true, false), "Resume waits for the queue to restart without resetting its media sample mapping");
-        require(queue_clock.observe(149, false, true, true) == CoreAudioClockObservation::WAITING, "A resumed queue must wait for its initial stale timestamp instead of invalidating the device");
-        require(queue_clock.observe(150, false, true, true) == CoreAudioClockObservation::WAITING, "An unchanged resume timestamp must not prematurely end the startup grace period");
-        require(queue_clock.can_wait_for_timestamp(true, false), "Stale resume observations retain startup ownership");
-        require(queue_clock.observe(149, false, true, false) == CoreAudioClockObservation::INVALID, "A stale resume timestamp must fail after the startup grace period");
-        require(queue_clock.observe(150, false, true, false) == CoreAudioClockObservation::INVALID, "An unchanged resume timestamp must fail after the startup grace period");
-        require(queue_clock.observe(151, false, true, true) == CoreAudioClockObservation::ACCEPTED, "An advancing resume timestamp retains the previous sample origin");
-        require(!queue_clock.can_wait_for_timestamp(true, false), "An advancing resume timestamp ends startup ownership");
-        require(queue_clock.observe(151, false, true, true) == CoreAudioClockObservation::ACCEPTED, "Repeated steady timestamps remain valid for high-frequency reads");
-        require(queue_clock.observe(150, true, true, true) == CoreAudioClockObservation::INVALID, "A steady clock regression must fail even within the original startup grace period");
-        queue_clock.begin_run();
-        require(queue_clock.observe(150, true, false, true) == CoreAudioClockObservation::INVALID, "A real route change must fail immediately while waiting for resume");
-        require(queue_clock.observe(160, true, false, true) == CoreAudioClockObservation::INVALID, "A real route change must fail closed despite a monotonic timestamp");
-        require(queue_clock.observe(160, false, false, true) == CoreAudioClockObservation::INVALID, "A real route change must fail closed without a discontinuity flag");
-        queue_clock.reset();
-        require(queue_clock.observe(0, false, true, true) == CoreAudioClockObservation::WAITING && timeline.read(0) == 0, "Clear begins a new queue sample timeline without reusing old PCM");
-        timeline.append(0, 0, 100, 200);
-        require(queue_clock.observe(150, true, true, true) == CoreAudioClockObservation::ACCEPTED && timeline.read(150) == 100, "Overload and underflow silence do not invent media PCM");
-        timeline.append(300, 100, 60, 100);
-        require(queue_clock.observe(330, true, true, false) == CoreAudioClockObservation::ACCEPTED && timeline.read(330) == 130, "Real PCM after a discontinuity retains exact queue-to-media mapping");
+        verify_core_audio_clock_continuity();
         require(an_audio_decoder_create(&decoder, error, sizeof(error)) == 0, error);
         require(an_audio_decoder_open(decoder, path.string().c_str(), 0, 16000, 1, error, sizeof(error)) == 0, error);
         std::vector<float> samples(4096);
