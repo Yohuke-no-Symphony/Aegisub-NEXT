@@ -188,6 +188,23 @@ internal sealed class MaskPanelViewModel : ObservableObject
         }
     }
 
+    internal void RefreshPointPositions(ProjectLayer layer)
+    {
+        if (Points.Length == 0 || session.EvaluateMask(layer, session.AnimationTarget?.LocalTime ?? new(0)) is not VectorClipMask vector)
+        {
+            return;
+        }
+        var contour = vector.Contours.FirstOrDefault(item => item.Id == session.SceneEditing.MaskContourId);
+        if (contour is null || contour.Nodes.Length != Points.Length)
+        {
+            return;
+        }
+        for (var index = 0; index < Points.Length; index++)
+        {
+            Points[index].Update(index + 1, contour.Nodes[index].Position);
+        }
+    }
+
     internal void CommitDrafts() => session.TryCommitDrafts(false);
 
     internal void RestoreField(string? key)

@@ -38,6 +38,9 @@ public sealed class AegiTaskService : IAegiTaskService
     /// <inheritdoc />
     public event EventHandler? Changed;
 
+    /// <summary>Notifies observers of scheduling, task state and editing lease changes.</summary>
+    public event EventHandler? StateChanged;
+
     /// <inheritdoc />
     public int MaximumConcurrentTasks
     {
@@ -479,7 +482,7 @@ public sealed class AegiTaskService : IAegiTaskService
             Update(entry, entry.Snapshot with { Progress = new(stage) });
         }
 
-        NotifyChanged();
+        NotifyChanged(progressOnly: true);
     }
 
     private AegiTaskHandle SubmitCore(AegiTask task, string? finalizationScope, long? generation,
@@ -1086,12 +1089,12 @@ public sealed class AegiTaskService : IAegiTaskService
             progressDirty = false;
         }
 
-        NotifyChanged();
+        NotifyChanged(progressOnly: true);
     }
 
-    private void NotifyChanged()
+    private void NotifyChanged(bool progressOnly = false)
     {
-        var handlers = Changed;
+        var handlers = progressOnly ? Changed : StateChanged + Changed;
         if (handlers is null)
         {
             return;

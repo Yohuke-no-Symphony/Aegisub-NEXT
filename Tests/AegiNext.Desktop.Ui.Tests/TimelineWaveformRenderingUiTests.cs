@@ -186,6 +186,70 @@ public sealed class TimelineWaveformRenderingUiTests
     }
 
     [AvaloniaFact]
+    public void ScrollingReusesAlignedWaveformColumnsAndResamplesFractionalPixelsAtDoubleScaling()
+    {
+        using var environment = new UiTestEnvironment();
+        using var timeline = CreateTimeline();
+        var request = new WaveformAnalysisRequest(new(1, 2), 16, 8192);
+        var peaks = new float[request.BucketCount * 2];
+        for (var index = 0; index < request.BucketCount; index++)
+        {
+            peaks[index * 2] = -(index % 17) / 16f;
+            peaks[index * 2 + 1] = (index % 29) / 28f;
+        }
+        var detail = new WaveformData(request, peaks);
+        var legacy = new SpectrogramData(32, 1, new(4), new byte[32],
+            [.. Enumerable.Range(0, 32).SelectMany(index => new[] { -0.2f, (index % 5 + 1) * 0.1f })]);
+        timeline.SetSpectrogram(legacy);
+        var mediaEnd = new MediaTime(3277, 1024);
+        timeline.SetWaveform(detail, null, mediaEnd);
+        var window = CreateWindow(timeline);
+        try
+        {
+            window.SetRenderScaling(2);
+            Prepare(window);
+            timeline.SetViewport(new(0.25, 128), 60);
+            using var initial = Capture(timeline, 2);
+            var initialWork = timeline.WaveformColumnAggregationCount;
+
+            const double ALIGNED_START = 0.25 + 24d / 256;
+            timeline.SetViewport(new(ALIGNED_START, 128), 60);
+            using var aligned = Capture(timeline, 2);
+            var alignedWork = timeline.WaveformColumnAggregationCount - initialWork;
+            Assert.InRange(alignedWork, 1, 256);
+            timeline.SetWaveform(null, null, MediaTime.Zero);
+            timeline.SetWaveform(detail, null, mediaEnd);
+            using var coldAligned = Capture(timeline, 2);
+            Assert.Equal(coldAligned.Pixels, aligned.Pixels);
+
+            var beforeFraction = timeline.WaveformColumnAggregationCount;
+            timeline.SetViewport(new(ALIGNED_START + 0.25 / 256, 128), 60);
+            using var fractional = Capture(timeline, 2);
+            Assert.True(timeline.WaveformColumnAggregationCount - beforeFraction > alignedWork);
+            timeline.SetWaveform(null, null, MediaTime.Zero);
+            timeline.SetWaveform(detail, null, mediaEnd);
+            using var coldFractional = Capture(timeline, 2);
+            Assert.Equal(coldFractional.Pixels, fractional.Pixels);
+
+            timeline.SetViewport(new(ALIGNED_START + 33.5 / 256, 128), 60);
+            using var firstPan = Capture(timeline, 2);
+            var initialPaths = timeline.WaveformGeometryBuildCount;
+            timeline.SetViewport(new(ALIGNED_START + 67.75 / 256, 128), 60);
+            using var continuousPan = Capture(timeline, 2);
+            Assert.Equal(initialPaths + 1, timeline.WaveformGeometryBuildCount);
+
+            timeline.SetWaveform(null, null, MediaTime.Zero);
+            timeline.SetWaveform(detail, null, mediaEnd);
+            using var coldPan = Capture(timeline, 2);
+            Assert.Equal(coldPan.Pixels, continuousPan.Pixels);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void DensePeaksDoNotAccumulateWaveformOpacityWhenTheySharePixels()
     {
         using var environment = new UiTestEnvironment();
@@ -377,9 +441,10 @@ public sealed class TimelineWaveformRenderingUiTests
 
     private static bool IsRed(SKColor color) => color.Red > 180 && color.Green < 80 && color.Blue < 80;
 
-    private static SKBitmap Capture(SubtitleTimelineControl timeline)
+    private static SKBitmap Capture(SubtitleTimelineControl timeline, double scaling = 1)
     {
-        using var target = new RenderTargetBitmap(new((int)timeline.Bounds.Width, (int)timeline.Bounds.Height), new(96, 96));
+        using var target = new RenderTargetBitmap(new((int)Math.Ceiling(timeline.Bounds.Width * scaling),
+            (int)Math.Ceiling(timeline.Bounds.Height * scaling)), new(96 * scaling, 96 * scaling));
         target.Render(timeline);
         using var stream = new MemoryStream();
         target.Save(stream, PngBitmapEncoderOptions.Default);

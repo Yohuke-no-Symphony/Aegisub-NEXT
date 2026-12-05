@@ -10,6 +10,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controllers;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Workspace;
@@ -24,6 +25,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
@@ -46,6 +48,7 @@ public sealed class TimelinePlaybackPerformanceTests
     {
         var reportPath = Environment.GetEnvironmentVariable("AEGINEXT_TIMELINE_PERFORMANCE_OUTPUT")
             ?? throw new InvalidOperationException("AEGINEXT_TIMELINE_PERFORMANCE_OUTPUT must name an absolute JSON path.");
+        var compareSpectrum = Environment.GetEnvironmentVariable("AEGINEXT_TIMELINE_PERFORMANCE_SCENARIO") == "spectrum";
         Assert.True(Path.IsPathFullyQualified(reportPath));
         using var environment = new UiTestEnvironment();
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
@@ -66,6 +69,7 @@ public sealed class TimelinePlaybackPerformanceTests
         var exitMilliseconds = new List<double>();
         bool? playbackFollowEnabledAfterScroll = null;
         object? playingTimingEntry = null;
+        object? spectrumFixture = null;
         VideoFrameNavigator? navigator = null;
         VideoPreviewController? controller = null;
         VideoPreviewSnapshot? endingSnapshot = null;
@@ -108,7 +112,7 @@ public sealed class TimelinePlaybackPerformanceTests
             Assert.Equal(ProjectOpenStatus.OPENED, openingProject.Result.Status);
             window = new(session) { Width = 1440, Height = 900 };
             window.Show();
-            Render(window, timeline);
+            PulseWindow(window);
             timeline = UiTestActions.Find<SubtitleTimelineControl>(window, "Timeline");
             session.ViewModel.Timeline.PixelsPerSecond = 160;
             await PumpUntilCompletedAsync(window.OpenMediaAsync(mediaPath, true));
@@ -116,9 +120,16 @@ public sealed class TimelinePlaybackPerformanceTests
             await PumpUntilCompletedAsync(session.WaitForProjectIdleAsync());
             Assert.True(session.SelectTrack(document.Tracks[0].Id));
             Assert.True(timeline.Focus());
-            Render(window, timeline);
+            PulseWindow(window);
             var point = timeline.TranslatePoint(new(timeline.HeaderWidth + 100, timeline.RulerHeight + 25), window)!.Value;
             Assert.Same(timeline, window.InputHitTest(point));
+            if (compareSpectrum)
+            {
+                await MeasureSpectrumComparisonAsync();
+                Assert.Null(controller!.Snapshot.Error);
+                Assert.Null(session.LastError);
+                return;
+            }
             await PumpUntilCompletedAsync(controller!.PlayAsync());
             await Task.Delay(300, TestContext.Current.CancellationToken);
             await MeasurePlaybackPhaseAsync("PlayingStationary", false);
@@ -141,7 +152,7 @@ public sealed class TimelinePlaybackPerformanceTests
             {
                 window.SetRenderScaling(scaling);
                 model.Viewport = timeline.Viewport with { StartSeconds = 0, PixelsPerSecond = 160 };
-                Render(window, timeline);
+                PulseWindow(window);
                 point = timeline.TranslatePoint(new(timeline.HeaderWidth + 100, timeline.RulerHeight + 25), window)!.Value;
                 Assert.Same(timeline, window.InputHitTest(point));
                 await MeasurePlaybackPhaseAsync($"PlayingSelectedScrollWithAudioGraphs{scaling:0}x", true, oscillate: true);
@@ -158,21 +169,29 @@ public sealed class TimelinePlaybackPerformanceTests
             Assert.True(session.SelectTrack(document.Tracks[0].Id));
 
             await PumpUntilCompletedAsync(controller.PauseAsync());
-            Volatile.Write(ref currentPhase, "TimingEntryPaused");
-            for (var index = 0; index <= TIMING_SAMPLE_COUNT; index++)
+            using (var pausedTarget = CreateTimelineTarget(window, timeline))
             {
-                await PumpUntilCompletedAsync(controller.SeekAsync(new MediaTime(4 + index, 4)));
-                session.Tick();
-                Render(window, timeline);
-                await Task.Delay(25, TestContext.Current.CancellationToken);
-                Assert.Equal(VideoPlaybackState.PAUSED, controller.Snapshot.State);
-                await MeasureTimingEntryAsync(index > 0, false);
+                Render(window, timeline, pausedTarget);
+                Volatile.Write(ref currentPhase, "TimingEntryPaused");
+                for (var index = 0; index <= TIMING_SAMPLE_COUNT; index++)
+                {
+                    await PumpUntilCompletedAsync(controller.SeekAsync(new MediaTime(4 + index, 4)));
+                    session.Tick();
+                    Render(window, timeline, pausedTarget);
+                    await Task.Delay(25, TestContext.Current.CancellationToken);
+                    Assert.Equal(VideoPlaybackState.PAUSED, controller.Snapshot.State);
+                    await MeasureTimingEntryAsync(index > 0, false, pausedTarget);
+                }
             }
             await PumpUntilCompletedAsync(controller.SeekAsync(new(1)));
             await PumpUntilCompletedAsync(controller.PlayAsync());
             await Task.Delay(80, TestContext.Current.CancellationToken);
-            Volatile.Write(ref currentPhase, "TimingEntryPlaying");
-            playingTimingEntry = await MeasureTimingEntryAsync(false, true);
+            using (var playingTarget = CreateTimelineTarget(window, timeline))
+            {
+                Render(window, timeline, playingTarget);
+                Volatile.Write(ref currentPhase, "TimingEntryPlaying");
+                playingTimingEntry = await MeasureTimingEntryAsync(false, true, playingTarget);
+            }
             await PumpUntilCompletedAsync(controller.PauseAsync());
             session.InvalidateTimingSession();
             endingSnapshot = controller.Snapshot;
@@ -186,11 +205,87 @@ public sealed class TimelinePlaybackPerformanceTests
                 Assert.True(sample.Snapshot.PresentedAtPosition < sample.Snapshot.PresentedFrameEnd);
             });
 
-            async Task MeasurePlaybackPhaseAsync(string phase, bool scroll, bool zoom = false, bool oscillate = false)
+            async Task MeasureSpectrumComparisonAsync()
             {
+                var comparisonModel = session.ViewModel.Timeline;
+                window.SetRenderScaling(2);
+                var initialViewport = timeline.Viewport with { StartSeconds = 3, PixelsPerSecond = 160 };
+                var request = WaveformViewportPlanner.Create(initialViewport, window.RenderScaling, new(30))!.Analysis;
+                var recipe = new AudioAnalysisRecipe();
+                var columnDuration = new MediaTime(recipe.HopSize, recipe.SpectrumSampleRate);
+                var columnTimeBase = new MediaTimeBase(recipe.HopSize, recipe.SpectrumSampleRate);
+                var columns = (int)request.Duration.ToTimestamp(columnTimeBase, MediaTimeRounding.CEILING).Value;
+                var levels = new byte[columns * recipe.FrequencyBins];
+                var overviewColumns = (int)new MediaTime(30).ToTimestamp(columnTimeBase, MediaTimeRounding.CEILING).Value;
+                var overviewLevels = new byte[overviewColumns * recipe.FrequencyBins];
+                new Random(54).NextBytes(overviewLevels);
+                var overview = new SpectrogramData(overviewColumns, recipe.FrequencyBins, MediaTime.Zero, columnDuration, overviewLevels);
+                var windows = new SpectrogramData[10];
+                for (var index = 0; index < windows.Length; index++)
+                {
+                    new Random(55 + index).NextBytes(levels);
+                    windows[index] = new(columns, recipe.FrequencyBins, request.Start + columnDuration * index, columnDuration, levels);
+                }
+                comparisonModel.AudioDuration = new(30);
+                comparisonModel.Waveform = new(new(MediaTime.Zero, 1024, 2048),
+                    [.. Enumerable.Range(0, 2048).SelectMany(index => new[] { -0.2f - index % 5 * 0.1f, 0.3f + index % 7 * 0.1f })]);
+                comparisonModel.IsWaveformVisible = true;
+                session.SelectCue(document.Subtitles[0].Id);
+                spectrumFixture = new
+                {
+                    DetailColumns = columns, OverviewColumns = overviewColumns, Rows = recipe.FrequencyBins, RenderScaling = 2,
+                    Description = "Precomputed analysis windows sized by the actual viewport planner on the default FFT hop grid, " +
+                        "published through the timeline panel view model over a stable full-duration overview. " +
+                        "Warm steady-state alternates horizontal wheel direction every 20 events. Loading keeps the viewport stationary, " +
+                        "with nine local results scheduled 250 ms apart. Hidden skips publication as the real coordinator does. " +
+                        "Identical playback seek, waveform, project and initial viewport in forward and reverse order. Excludes FFT and disk reads."
+                };
+                (bool Visible, bool Loading)[] scenarios = [(false, false), (true, false), (false, true), (true, true)];
+                for (var pass = 0; pass < 2; pass++)
+                {
+                    foreach (var (visible, loading) in pass == 0 ? scenarios : scenarios.Reverse())
+                    {
+                        Volatile.Write(ref currentPhase, "SpectrumWarmup");
+                        await PumpUntilCompletedAsync(controller!.SeekAsync(new(4)));
+                        comparisonModel.IsSpectrumVisible = visible;
+                        comparisonModel.SpectrogramOverview = visible ? overview : null;
+                        comparisonModel.Spectrogram = visible ? windows[0] : null;
+                        comparisonModel.Viewport = initialViewport;
+                        await timeline.SpectrumDrawingCompletion;
+                        if (visible)
+                        {
+                            Assert.Same(windows[0], timeline.DisplayedSpectrum);
+                            Assert.Same(overview, timeline.DisplayedSpectrumOverview);
+                        }
+                        PulseWindow(window);
+                        point = timeline.TranslatePoint(new(timeline.HeaderWidth + 100, timeline.RulerHeight + 25), window)!.Value;
+                        Assert.Same(timeline, window.InputHitTest(point));
+                        await PumpUntilCompletedAsync(controller.PlayAsync());
+                        comparisonModel.SuspendPlaybackFollow();
+                        var warmup = Stopwatch.GetTimestamp();
+                        await WaitUntilAsync(() => Stopwatch.GetElapsedTime(warmup).TotalMilliseconds >= 350, TimeSpan.FromSeconds(5), PumpUi);
+                        await MeasurePlaybackPhaseAsync($"Spectrum{(visible ? "On" : "Off")}{(loading ? "Loading" : "Scroll")}Pass{pass + 1}",
+                            !loading, oscillate: true, publications: loading ? windows : null);
+                        await PumpUntilCompletedAsync(controller.PauseAsync());
+                        await timeline.SpectrumDrawingCompletion;
+                        if (visible && loading)
+                        {
+                            Assert.Same(windows[^1], timeline.DisplayedSpectrum);
+                        }
+                    }
+                }
+            }
+
+            async Task MeasurePlaybackPhaseAsync(string phase, bool scroll, bool zoom = false, bool oscillate = false,
+                SpectrogramData[]? publications = null)
+            {
+                using var target = CreateTimelineTarget(window, timeline);
+                Render(window, timeline, target);
+                PumpUi();
                 Volatile.Write(ref currentPhase, phase);
                 var beforeDiagnostics = controller.PipelineDiagnostics;
                 var wheelMilliseconds = new List<double>();
+                var inputToViewportDrawMilliseconds = new List<double>();
                 var renderMilliseconds = new List<double>();
                 var headlessRenderMilliseconds = new List<double>();
                 var timelineRasterMilliseconds = new List<double>();
@@ -199,15 +294,42 @@ public sealed class TimelinePlaybackPerformanceTests
                 var wheelAllocatedBytes = new List<long>();
                 var refreshAllocatedBytes = new List<long>();
                 var uiAllocatedBytes = new List<long>();
+                var uiWorkMilliseconds = new List<double>();
+                var publicationMilliseconds = new List<double>();
+                var publicationAllocatedBytes = new List<long>();
+                var publicationToRenderMilliseconds = new List<double>();
+                var publishedIndex = 0;
+                long? pendingPublication = null;
+                var initialBitmaps = timeline.SpectrumBitmapBuildCount;
+                var phaseSeconds = compareSpectrum ? 3 : 2;
                 var started = Stopwatch.GetTimestamp();
                 var processAllocatedBefore = GC.GetTotalAllocatedBytes(true);
                 var iteration = 0;
-                while (Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(2))
+                while (Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(phaseSeconds))
                 {
                     var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
                     var dispatchStarted = Stopwatch.GetTimestamp();
                     PumpUi();
                     dispatchMilliseconds.Add(Stopwatch.GetElapsedTime(dispatchStarted).TotalMilliseconds);
+                    if (publications is not null)
+                    {
+                        var due = Math.Min((int)(Stopwatch.GetElapsedTime(started).TotalMilliseconds / 250), publications.Length - 1);
+                        if (due > publishedIndex)
+                        {
+                            publishedIndex = due;
+                            if (timeline.IsSpectrumVisible)
+                            {
+                                var allocated = GC.GetAllocatedBytesForCurrentThread();
+                                var publicationStarted = Stopwatch.GetTimestamp();
+                                session.ViewModel.Timeline.Spectrogram = publications[due];
+                                publicationMilliseconds.Add(Stopwatch.GetElapsedTime(publicationStarted).TotalMilliseconds);
+                                publicationAllocatedBytes.Add(GC.GetAllocatedBytesForCurrentThread() - allocated);
+                                pendingPublication = publicationStarted;
+                            }
+                        }
+                    }
+                    long? inputStarted = null;
+                    var targetViewport = timeline.Viewport;
                     if (scroll || zoom)
                     {
                         var wheelAllocatedBefore = GC.GetAllocatedBytesForCurrentThread();
@@ -221,24 +343,47 @@ public sealed class TimelinePlaybackPerformanceTests
                         timeline.RaiseEvent(wheel);
                         wheelMilliseconds.Add(Stopwatch.GetElapsedTime(wheelStarted).TotalMilliseconds);
                         wheelAllocatedBytes.Add(GC.GetAllocatedBytesForCurrentThread() - wheelAllocatedBefore);
+                        if (targetViewport != timeline.Viewport)
+                        {
+                            inputStarted = wheelStarted;
+                            targetViewport = timeline.Viewport;
+                        }
                         Assert.True(wheel.Handled);
                     }
                     var refreshStarted = Stopwatch.GetTimestamp();
                     var refreshAllocatedBefore = GC.GetAllocatedBytesForCurrentThread();
-                    session.Tick();
+                    session.TickPlaybackClock();
                     refreshMilliseconds.Add(Stopwatch.GetElapsedTime(refreshStarted).TotalMilliseconds);
                     refreshAllocatedBytes.Add(GC.GetAllocatedBytesForCurrentThread() - refreshAllocatedBefore);
                     var renderStarted = Stopwatch.GetTimestamp();
-                    var render = Render(window, timeline);
+                    var render = Render(window, timeline, target);
                     renderMilliseconds.Add(Stopwatch.GetElapsedTime(renderStarted).TotalMilliseconds);
+                    if (pendingPublication is { } publication && ReferenceEquals(publications![publishedIndex], timeline.DisplayedSpectrum))
+                    {
+                        publicationToRenderMilliseconds.Add(Stopwatch.GetElapsedTime(publication).TotalMilliseconds);
+                        pendingPublication = null;
+                    }
+                    if (inputStarted is { } input)
+                    {
+                        inputToViewportDrawMilliseconds.Add(Stopwatch.GetElapsedTime(input).TotalMilliseconds);
+                        Assert.Equal(targetViewport, timeline.Viewport);
+                    }
                     headlessRenderMilliseconds.Add(render.HeadlessMilliseconds);
                     timelineRasterMilliseconds.Add(render.TimelineMilliseconds);
                     uiAllocatedBytes.Add(GC.GetAllocatedBytesForCurrentThread() - allocatedBefore);
+                    if (compareSpectrum)
+                    {
+                        uiWorkMilliseconds.Add(Stopwatch.GetElapsedTime(dispatchStarted).TotalMilliseconds);
+                    }
                     iteration++;
                     var remaining = TimeSpan.FromMilliseconds(iteration * 1000d / 60) - Stopwatch.GetElapsedTime(started);
                     if (remaining > TimeSpan.Zero)
                     {
                         await Task.Delay(remaining, TestContext.Current.CancellationToken);
+                    }
+                    else if (compareSpectrum)
+                    {
+                        await Task.Delay(1, TestContext.Current.CancellationToken);
                     }
                 }
                 var ended = Stopwatch.GetTimestamp();
@@ -248,7 +393,7 @@ public sealed class TimelinePlaybackPerformanceTests
                     sample.Timestamp >= started && sample.Timestamp <= ended &&
                     sample.Snapshot.State == VideoPlaybackState.PLAYING).ToArray();
                 var intervals = playing.Zip(playing.Skip(1), (first, second) =>
-                    Stopwatch.GetElapsedTime(first.Timestamp, second.Timestamp).TotalMilliseconds);
+                    Stopwatch.GetElapsedTime(first.Timestamp, second.Timestamp).TotalMilliseconds).ToArray();
                 phaseReports.Add(new
                 {
                     Phase = phase,
@@ -264,6 +409,7 @@ public sealed class TimelinePlaybackPerformanceTests
                     WheelAllocatedBytes = wheelAllocatedBytes.Sum(),
                     SessionRefreshAllocatedBytes = refreshAllocatedBytes.Sum(),
                     WheelDispatch = Summarize(wheelMilliseconds),
+                    InputToViewportDraw = Summarize(inputToViewportDrawMilliseconds),
                     SessionRefresh = Summarize(refreshMilliseconds),
                     DispatchPump = Summarize(dispatchMilliseconds),
                     RenderTick = Summarize(renderMilliseconds),
@@ -272,6 +418,20 @@ public sealed class TimelinePlaybackPerformanceTests
                     UiQueue = Summarize(dispatches.Where(sample => sample.Phase == phase &&
                         sample.Timestamp >= started && sample.Timestamp <= ended).Select(sample => sample.Milliseconds)),
                     PresentedFrameInterval = Summarize(intervals),
+                    PresentedIntervalsOverTwoFramesPercent = intervals.Length == 0 ? (double?)null
+                        : 100d * intervals.Count(interval => interval > 1000d / 30) / intervals.Length,
+                    SpectrumComparison = compareSpectrum ? new
+                    {
+                        UiWork = Summarize(uiWorkMilliseconds),
+                        UiBytesPerIteration = uiAllocatedBytes.Average(),
+                        PresentedIntervalsOverTwoFrames = intervals.Count(interval => interval > 1000d / 30),
+                        PresentedIntervals = intervals.Length,
+                        LastScheduledIndex = publishedIndex,
+                        SpectrumBitmapBuilds = timeline.SpectrumBitmapBuildCount - initialBitmaps,
+                        ViewModelPublication = Summarize(publicationMilliseconds),
+                        ViewModelPublicationBytes = publicationAllocatedBytes.Sum(),
+                        PublicationToTimelineDraw = Summarize(publicationToRenderMilliseconds)
+                    } : null,
                     PipelineBefore = beforeDiagnostics,
                     PipelineAfter = afterDiagnostics
                 });
@@ -279,7 +439,7 @@ public sealed class TimelinePlaybackPerformanceTests
                 Assert.True(playing.Length >= 10, $"{phase} only presented {playing.Length} frames in {elapsed:F2} seconds. {afterDiagnostics}");
             }
 
-            async Task<object> MeasureTimingEntryAsync(bool record, bool playing)
+            async Task<object> MeasureTimingEntryAsync(bool record, bool playing, RenderTargetBitmap target)
             {
                 await PumpUntilCompletedAsync(session.WaitForProjectIdleAsync());
                 var subtitleCount = session.DocumentSnapshot.Subtitles.Length;
@@ -294,7 +454,7 @@ public sealed class TimelinePlaybackPerformanceTests
                 await PumpUntilCompletedAsync(session.WaitForProjectIdleAsync());
                 var completionElapsed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
                 var renderStarted = Stopwatch.GetTimestamp();
-                Render(window, timeline);
+                Render(window, timeline, target);
                 var renderElapsed = Stopwatch.GetElapsedTime(renderStarted).TotalMilliseconds;
                 var stateAfterEntry = controller.Snapshot.State;
                 var positionAfterEntry = controller.Snapshot.Position;
@@ -360,9 +520,10 @@ public sealed class TimelinePlaybackPerformanceTests
                 RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
                 OperatingSystem = RuntimeInformation.OSDescription,
                 Configuration = "Run the same harness in Release before and after the change.",
-                MeasurementBoundary = "Real FFmpeg/native decoder and SDR converter, system playback clock, actual MainWindow with hit-tested timeline and routed PointerWheelEventArgs, and explicit timeline drawing into a RenderTargetBitmap at the window render scaling on each measured iteration. A Headless render pulse is also recorded, but is not guaranteed to compose the whole window without a dispatcher drain. Measured playback loops do not use Headless MouseWheel, whose pre/post input pumps repeatedly drain dispatcher jobs and render the whole window. Controller and workspace callbacks use a test-owned queue drained on the real UI thread, bounded to queue.Count captured at each pump entry. Setup and F8/F9 measurements use Headless helpers. This is a manually pumped Headless bridge, not macOS DispatcherPriority.Render scheduling. Does not measure physical touchpad, OS window compositor, complete window rendering or native display refresh. Subtitle scene composition is not included in the injected SDR converter.",
+                MeasurementBoundary = "Real FFmpeg/native decoder and SDR converter, system playback clock, actual MainWindow with hit-tested timeline and routed PointerWheelEventArgs. Each playback or timing phase allocates one full-viewport RenderTargetBitmap at the current physical pixel dimensions and draws a warmup frame with the window scale applied explicitly before measurement. Each measured timeline raster includes creating a drawing context, clearing that same target to transparent, drawing the timeline and its overlay children, and disposing the drawing context. Target allocation, warmup and release are outside the measured interval. A Headless render pulse is also recorded, but is not guaranteed to compose the whole window without a dispatcher drain. Measured playback loops do not use Headless MouseWheel, whose pre/post input pumps repeatedly drain dispatcher jobs and render the whole window. Controller and workspace callbacks use a test-owned queue drained on the real UI thread, bounded to queue.Count captured at each pump entry. Setup and F8/F9 measurements use Headless helpers. This is a manually pumped Headless bridge, not macOS DispatcherPriority.Render scheduling. Does not measure physical touchpad, OS window compositor, complete window rendering or native display refresh. Subtitle scene composition is not included in the injected SDR converter.",
                 Fixture = new { Codec = "h264", Width = 1920, Height = 1080, FramesPerSecond = 60, DurationSeconds = 30, AudioStreams = 0 },
                 AudioGraphFixture = "Selected navigation phases use synthetic 2048-bucket waveform and 2048x128 spectrogram data over the visible media range, at 1x and 2x render scaling. These measure audio graph drawing, not PCM decoding or FFT analysis.",
+                SpectrumComparisonFixture = spectrumFixture,
                 Project = new { SubtitleCount = SUBTITLE_COUNT, TrackCount = TRACK_COUNT, WindowWidth = 1440, WindowHeight = 900, TimelinePixelsPerSecond = 160 },
                 NativeBackend = endingDecoder,
                 PlaybackPhases = phaseReports,
@@ -486,21 +647,34 @@ public sealed class TimelinePlaybackPerformanceTests
         return path;
     }
 
-    private static (double HeadlessMilliseconds, double TimelineMilliseconds) Render(MainWindow window, SubtitleTimelineControl? timeline)
+    private static RenderTargetBitmap CreateTimelineTarget(MainWindow window, SubtitleTimelineControl timeline)
     {
         window.UpdateLayout();
-        var headlessStarted = Stopwatch.GetTimestamp();
+        var scaling = window.RenderScaling;
+        return new(new((int)Math.Ceiling(timeline.Bounds.Width * scaling), (int)Math.Ceiling(timeline.Bounds.Height * scaling)));
+    }
+
+    private static double PulseWindow(MainWindow window)
+    {
+        window.UpdateLayout();
+        var started = Stopwatch.GetTimestamp();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        var headlessMilliseconds = Stopwatch.GetElapsedTime(headlessStarted).TotalMilliseconds;
+        return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    }
+
+    private static (double HeadlessMilliseconds, double TimelineMilliseconds) Render(MainWindow window,
+        SubtitleTimelineControl timeline, RenderTargetBitmap target)
+    {
+        var headlessMilliseconds = PulseWindow(window);
         var timelineStarted = Stopwatch.GetTimestamp();
-        if (timeline is not null)
+        using (var drawing = target.CreateDrawingContext(clear: true))
         {
-            var scaling = window.RenderScaling;
-            using var bitmap = new RenderTargetBitmap(new((int)Math.Ceiling(timeline.Bounds.Width * scaling),
-                (int)Math.Ceiling(timeline.Bounds.Height * scaling)));
-            using var drawing = bitmap.CreateDrawingContext();
-            using var transform = drawing.PushTransform(Matrix.CreateScale(scaling, scaling));
+            using var scale = drawing.PushTransform(Matrix.CreateScale(window.RenderScaling, window.RenderScaling));
             timeline.Render(drawing);
+            foreach (var overlay in timeline.GetVisualChildren())
+            {
+                overlay.Render(drawing);
+            }
         }
         return (headlessMilliseconds, Stopwatch.GetElapsedTime(timelineStarted).TotalMilliseconds);
     }

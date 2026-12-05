@@ -8,8 +8,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Reactive;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Styling;
 using AegiNext.Core.Editing;
 using AegiNext.Core.Projects;
@@ -38,14 +36,9 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     private Dictionary<TimelineEffectClipId, TimelineEffectClip> effectClipsByTarget = [];
     private readonly Dictionary<Guid, Dictionary<AnimationTrackTarget, AnimationTrack>> trackIndexes = [];
     private readonly Dictionary<(Guid LayerId, AnimationTrackTarget Target), (double Minimum, double Maximum)> valueRanges = [];
-    private SpectrogramData? spectrum;
-    private WriteableBitmap? spectrumBitmap;
-    private SpectrogramData? spectrumOverview;
-    private WriteableBitmap? spectrumOverviewBitmap;
     private AudioGraphPalette audioGraphPalette = new();
     private AudioAnalysisDisplayOptions audioAnalysisDisplay = new();
     private TimelineDrawingPalette drawingPalette = new(false);
-    private Color[] spectrumColors = AudioGraphColorRamp.Create(new());
     private IBrush waveformBrush = new SolidColorBrush(AudioGraphColorRamp.Parse(new AudioGraphPalette().Waveform));
     private Guid? selectedCue;
     private Guid? selectedTrack;
@@ -96,6 +89,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     /// <summary>创建可交互时间线。</summary>
     public SubtitleTimelineControl()
     {
+        playheadOverlay = new(DrawPlayhead);
+        interactionOverlay = new(DrawInteractionOverlay);
+        VisualChildren.Add(playheadOverlay);
+        VisualChildren.Add(interactionOverlay);
         InitializeTrackReorder();
         viewportCacheTimer.Tick += OnViewportDrawingSettled;
         Focusable = true;
@@ -105,7 +102,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         SizeChanged += (_, _) => RefreshMetrics();
         ResourcesChanged += (_, _) =>
         {
+            ReleaseTextLayouts();
+            trackHeaderDrawing.Dispose();
             InvalidateSceneDrawing();
+            interactionOverlay.InvalidateVisual();
             InvalidateVisual();
         };
         AddHandler(PointerTouchPadGestureMagnifyEvent, OnMagnify);
@@ -202,7 +202,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             }
 
             position = value;
-            InvalidateVisual();
+            playheadOverlay.InvalidateVisual();
         }
     }
 
@@ -239,6 +239,8 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             InvalidateSceneDrawing();
             markersDirty = true;
             ClearHover();
+            playheadOverlay.InvalidateVisual();
+            interactionOverlay.InvalidateVisual();
             InvalidateVisual();
         }
     }
@@ -267,6 +269,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         ValidateTrackSoloDocument(value);
         if (documentChanged)
         {
+            ReleaseTextLayouts();
             clipIndex = new(value);
             layersById = value.Layers.ToDictionary(item => item.Id);
             cuesById = value.Subtitles.ToDictionary(item => item.Id);
@@ -297,37 +300,6 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             SetViewport(viewport, duration);
         }
         InvalidateVisual();
-    }
-
-    internal long SpectrumBitmapBuildCount { get; private set; }
-    internal long SpectrumOverviewBitmapBuildCount { get; private set; }
-
-    /// <summary>按引用替换变化的显示位图，高频率在顶端。</summary>
-    public void SetSpectrogram(SpectrogramData? value, SpectrogramData? overview = null)
-    {
-        var changed = false;
-        if (!ReferenceEquals(spectrum, value))
-        {
-            spectrumBitmap?.Dispose();
-            spectrum = value;
-            spectrumBitmap = CreateSpectrogramBitmap(value);
-            SpectrumBitmapBuildCount++;
-            changed = true;
-        }
-        if (!ReferenceEquals(spectrumOverview, overview))
-        {
-            spectrumOverviewBitmap?.Dispose();
-            spectrumOverview = overview;
-            spectrumOverviewBitmap = CreateSpectrogramBitmap(overview);
-            SpectrumOverviewBitmapBuildCount++;
-            changed = true;
-        }
-        if (changed)
-        {
-            waveformGeometryDirty = true;
-            audioDrawing.Dispose();
-            InvalidateVisual();
-        }
     }
 
     /// <summary>替换独立颜色映射，不重新分析媒体或改变时间线视口。</summary>
@@ -361,7 +333,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         if (spectrumChanged)
         {
             RefreshSpectrumColors();
-            RebuildSpectrogramBitmap();
+            UpdateSpectrumBitmaps();
         }
         audioDrawing.Dispose();
         InvalidateVisual();
@@ -369,9 +341,13 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void RefreshTheme()
     {
+        ReleaseTextLayouts();
+        trackHeaderDrawing.Dispose();
         drawingPalette = new(ActualThemeVariant == ThemeVariant.Dark);
         RefreshClipAppearance();
         RefreshAudioGraph();
+        playheadOverlay.InvalidateVisual();
+        interactionOverlay.InvalidateVisual();
     }
 
     private void RefreshAudioGraph()
@@ -379,7 +355,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         var effective = AudioGraphPalettes.Resolve(audioGraphPalette, ActualThemeVariant != ThemeVariant.Dark);
         RefreshSpectrumColors();
         waveformBrush = new SolidColorBrush(AudioGraphColorRamp.Parse(effective.Waveform));
-        RebuildSpectrogramBitmap();
+        UpdateSpectrumBitmaps();
         InvalidateSceneDrawing();
         InvalidateVisual();
     }
@@ -388,50 +364,36 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         var effective = AudioGraphPalettes.Resolve(audioGraphPalette, ActualThemeVariant != ThemeVariant.Dark);
         var ramp = AudioGraphColorRamp.Create(effective);
-        spectrumColors = new Color[ramp.Length];
+        var colors = new uint[ramp.Length];
         for (var index = 0; index < ramp.Length; index++)
         {
             var level = Math.Pow(index / (double)(ramp.Length - 1), audioAnalysisDisplay.SpectrumContrast) *
                 audioAnalysisDisplay.SpectrumBrightness;
             var mapped = (int)Math.Round(Math.Clamp(level, 0, 1) * (ramp.Length - 1));
-            spectrumColors[index] = ramp[mapped];
+            var color = ramp[mapped];
+            colors[index] = 0xff000000u | (uint)color.R << 16 | (uint)color.G << 8 | color.B;
+        }
+        if (!colors.AsSpan().SequenceEqual(spectrumColors))
+        {
+            spectrumColors = colors;
         }
     }
 
-    private void RebuildSpectrogramBitmap()
+    /// <inheritdoc />
+    protected override Size MeasureOverride(Size availableSize)
     {
-        spectrumBitmap?.Dispose();
-        spectrumOverviewBitmap?.Dispose();
-        spectrumBitmap = CreateSpectrogramBitmap(spectrum);
-        spectrumOverviewBitmap = CreateSpectrogramBitmap(spectrumOverview);
-        SpectrumBitmapBuildCount++;
-        SpectrumOverviewBitmapBuildCount++;
+        playheadOverlay.Measure(availableSize);
+        interactionOverlay.Measure(availableSize);
+        return default;
     }
 
-    private unsafe WriteableBitmap? CreateSpectrogramBitmap(SpectrogramData? value)
+    /// <inheritdoc />
+    protected override Size ArrangeOverride(Size finalSize)
     {
-        if (value is null)
-        {
-            return null;
-        }
-        var bitmap = new WriteableBitmap(new(value.Width, value.Height), new Vector(96, 96), PixelFormat.Bgra8888,
-            AlphaFormat.Opaque);
-        using var target = bitmap.Lock();
-        var levels = value.Levels.Span;
-        for (var y = 0; y < value.Height; y++)
-        {
-            var row = new Span<byte>((void*)(target.Address + y * target.RowBytes), value.Width * 4);
-            for (var x = 0; x < value.Width; x++)
-            {
-                var color = spectrumColors[levels[(value.Height - 1 - y) * value.Width + x]];
-                var offset = x * 4;
-                row[offset] = color.B;
-                row[offset + 1] = color.G;
-                row[offset + 2] = color.R;
-                row[offset + 3] = 255;
-            }
-        }
-        return bitmap;
+        var area = new Rect(finalSize);
+        playheadOverlay.Arrange(area);
+        interactionOverlay.Arrange(area);
+        return finalSize;
     }
 
     /// <inheritdoc />
@@ -549,6 +511,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             dragOperationId = hit.Identity.OperationId;
             dragOperationStart = hit.Identity.IsOperationStart;
             hover = new(point, hit);
+            interactionOverlay.InvalidateVisual();
             if (HasActiveDrag)
             {
                 capturedPointer = e.Pointer;
@@ -769,7 +732,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             }
         }
 
-        if (dragMode != TimelineDragMode.NONE)
+        if (dragMode is not (TimelineDragMode.NONE or TimelineDragMode.SEEK))
         {
             InvalidateVisual();
         }
@@ -887,13 +850,12 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         Localization.LanguageChanged -= OnLanguageChanged;
         CancelDrag();
         DisposeDrawingCaches();
-        spectrumBitmap?.Dispose();
-        spectrumBitmap = null;
-        spectrumOverviewBitmap?.Dispose();
-        spectrumOverviewBitmap = null;
-        spectrum = null;
-        spectrumOverview = null;
-        waveformGeometry = null;
+        ReleaseTextLayouts();
+        spectrumDisposed = true;
+        detailSpectrumLayer.SetSource(null);
+        overviewSpectrumLayer.SetSource(null);
+        DetachSpectrumDrawing();
+        ReleaseWaveformDrawing();
         waveform = null;
         waveformOverview = null;
     }
@@ -902,6 +864,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        AttachSpectrumDrawing();
         Localization.LanguageChanged += OnLanguageChanged;
         InvalidateSceneDrawing();
         InvalidateVisual();
@@ -910,6 +873,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        DetachSpectrumDrawing();
         ResetTrimAlt();
         ClearTrackButtonHover();
         viewportCacheTimer.Stop();
@@ -917,11 +881,16 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         Localization.LanguageChanged -= OnLanguageChanged;
         CancelGesture();
         DisposeDrawingCaches();
+        ReleaseTextLayouts();
+        ReleaseWaveformDrawing();
         base.OnDetachedFromVisualTree(e);
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
+        ReleaseTextLayouts();
+        trackHeaderDrawing.Dispose();
+        interactionOverlay.InvalidateVisual();
         RefreshTrackButtonTooltip();
         InvalidateSceneDrawing();
         if (hoveredMaskClipId.HasValue)
@@ -1068,7 +1037,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     private void RequestSeek(MediaTime target)
     {
         position = target;
-        InvalidateVisual();
+        playheadOverlay.InvalidateVisual();
         if (lastSeekRequest != target)
         {
             lastSeekRequest = target;
@@ -1504,7 +1473,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         hover = next;
         if (changed)
         {
-            InvalidateVisual();
+            interactionOverlay.InvalidateVisual();
         }
     }
 
@@ -1520,7 +1489,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         if (hover is not null)
         {
             hover = null;
-            InvalidateVisual();
+            interactionOverlay.InvalidateVisual();
         }
     }
 
@@ -1697,6 +1666,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         effectClipsByTarget = result.SelectMany(row => row.Effects.Layers.Values.SelectMany(blocks => blocks))
             .ToDictionary(block => block.Id);
         contentHeight = top;
+        interactionOverlay.InvalidateVisual();
     }
 
     private bool IsSelectedMaskTarget(Guid layerId, AnimationTrackTarget target) => target.NodeId is { } node &&
@@ -2052,15 +2022,13 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void DrawText(DrawingContext context, string text, Point origin, IBrush foreground, double size)
     {
-        TextLayoutBuildCount++;
-        using var layout = WorkbenchTextFormatting.CreateLayout(this, text, size, foreground);
+        var layout = GetTextLayout(text, size, foreground);
         layout.Draw(context, origin);
     }
 
     private void DrawCenteredText(DrawingContext context, string text, Rect rectangle, IBrush brush, double size)
     {
-        TextLayoutBuildCount++;
-        using var layout = WorkbenchTextFormatting.CreateLayout(this, text, size, brush,
+        var layout = GetTextLayout(text, size, brush,
             rectangle.Height, Math.Max(0.01, rectangle.Width));
         layout.Draw(context, WorkbenchTextFormatting.CenteredOrigin(layout, rectangle));
     }

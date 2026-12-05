@@ -334,16 +334,23 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
             var first = AudioSpectrumWindowAnalyzer.Floor(start + stride / 2, stride) / stride;
             var after = AudioSpectrumWindowAnalyzer.Floor(end + stride / 2 - 1, stride) / stride + 1;
             var width = checked((int)(after - first));
-            var levels = new byte[checked(width * recipe.FrequencyBins)];
+            byte[]? levels = null;
             var count = 0;
-            AudioAnalysisCacheEntry? previous = null;
-            byte[]? payload = null;
-            for (; count < width; count++)
+            var mediaStart = MediaStart;
+            var mediaEnd = MediaEnd;
+            var sourceEnd = Math.Min(mediaEnd, ConfirmedSourceEnd ?? mediaEnd);
+            while (count < width)
             {
                 var center = checked((first + count) * stride * recipe.Decimation);
-                if (center < MediaStart || complete && center >= Math.Min(MediaEnd, ConfirmedSourceEnd ?? MediaEnd))
+                if (center < mediaStart)
                 {
+                    count++;
                     continue;
+                }
+                if (complete && center >= sourceEnd)
+                {
+                    count = width;
+                    break;
                 }
                 var entry = Find(AudioAnalysisTileKind.SPECTRUM, stride, first + count);
                 if (entry is null)
@@ -359,21 +366,29 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                     break;
                 }
                 var offset = checked((int)(first + count - entry.FirstColumn));
-                if (!ReferenceEquals(previous, entry))
+                var columns = Math.Min(width - count, entry.Columns - offset);
+                if (complete)
                 {
-                    payload = ReadPayload(entry);
-                    previous = entry;
+                    var samplesPerColumn = (long)stride * recipe.Decimation;
+                    columns = (int)Math.Min(columns, 1 + (sourceEnd - 1 - center) / samplesPerColumn);
                 }
+                var payload = ReadPayload(entry);
+                levels ??= new byte[checked(width * recipe.FrequencyBins)];
                 for (var row = 0; row < recipe.FrequencyBins; row++)
                 {
-                    levels[row * width + count] = payload![row * entry.Columns + offset];
+                    payload.AsSpan(row * entry.Columns + offset, columns).CopyTo(levels.AsSpan(row * width + count));
                 }
+                count += columns;
             }
             if (count == 0)
             {
                 return null;
             }
-            if (count != width)
+            if (levels is null)
+            {
+                levels = new byte[checked(count * recipe.FrequencyBins)];
+            }
+            else if (count != width)
             {
                 var cropped = new byte[count * recipe.FrequencyBins];
                 for (var row = 0; row < recipe.FrequencyBins; row++)
@@ -382,7 +397,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                 }
                 levels = cropped;
             }
-            return new(count, recipe.FrequencyBins,
+            return SpectrogramData.FromOwnedLevels(count, recipe.FrequencyBins,
                 mapping.ToProjectTime(new(first * stride - stride / 2, recipe.SpectrumSampleRate)),
                 new(stride, recipe.SpectrumSampleRate), levels);
         }

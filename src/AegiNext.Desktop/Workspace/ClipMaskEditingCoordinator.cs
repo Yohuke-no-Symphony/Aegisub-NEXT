@@ -119,6 +119,12 @@ internal sealed class ClipMaskEditingCoordinator(WorkbenchSession session)
         session.ViewModel.Effects.RefreshMaskPropertyGrid();
     }
 
+    internal void RefreshAtTime(ProjectLayer layer)
+    {
+        positionEditing.Refresh(layer);
+        session.ViewModel.Masks.RefreshPointPositions(layer);
+    }
+
     private static bool HaveSameFieldTargets(MaskNumericField[] left, MaskNumericField[] right)
     {
         return left.Length == right.Length && left.Zip(right).All(pair =>

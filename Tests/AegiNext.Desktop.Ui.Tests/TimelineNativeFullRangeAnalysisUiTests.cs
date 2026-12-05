@@ -137,6 +137,7 @@ public sealed class TimelineNativeFullRangeAnalysisUiTests
             UseClassicSpectrum = false, AdaptToTheme = false,
             Low = "#000000", Mid = "#0000FF", High = "#0000FF", Waveform = "#FF0000FF"
         });
+        await timeline.SpectrumDrawingCompletion.WaitAsync(TestContext.Current.CancellationToken);
         using var image = Capture(timeline);
         var firstPixel = (int)Math.Ceiling((timeline.HeaderWidth + 3) * 2);
         var lastPixel = (int)Math.Floor((timeline.HeaderWidth + seconds * timeline.PixelsPerSecond - 3) * 2);

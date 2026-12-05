@@ -1,9 +1,11 @@
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Editing;
+using AegiNext.Desktop.Styling;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.Threading;
 
@@ -12,13 +14,18 @@ namespace AegiNext.Desktop.Controls;
 public sealed partial class SubtitleTimelineControl
 {
     private const int VIEWPORT_CACHE_IDLE_MILLISECONDS = 100;
+    private const int MAX_TEXT_LAYOUTS = 256;
+    private readonly TimelineDrawingOverlay playheadOverlay;
+    private readonly TimelineDrawingOverlay interactionOverlay;
+    private readonly Dictionary<(string Text, double Size, IBrush Brush, double Height, double Width), TextLayout> textLayouts = [];
+    private readonly Queue<(string Text, double Size, IBrush Brush, double Height, double Width)> textLayoutOrder = new();
     private readonly DispatcherTimer viewportCacheTimer = new()
     {
         Interval = TimeSpan.FromMilliseconds(VIEWPORT_CACHE_IDLE_MILLISECONDS)
     };
     private readonly TimelineDrawingCache audioDrawing = new();
     private readonly TimelineDrawingCache clipDrawing = new();
-    private readonly TimelineDrawingCache chromeDrawing = new();
+    private readonly TimelineDrawingCache trackHeaderDrawing = new();
     private readonly TimelineDrawingCache markerDrawing = new();
     private readonly TimelineDrawingCache previewDrawing = new();
     private Dictionary<Guid, TimelineVisibleClipIndex> rowClipIndexes = [];
@@ -29,6 +36,7 @@ public sealed partial class SubtitleTimelineControl
     private Guid? drawingPreviewLayerId;
     private Guid[] drawingSelection = [];
     private double drawingOrigin;
+    private (IReadOnlyList<TimelineRow> Rows, double Offset, double Width, Guid? Selection, Guid? Solo)? trackHeaderState;
     private (TimelineDragMode Mode, Guid Id, MediaTime Start, MediaTime End, MediaTime Key, Guid? Track,
         Guid? Operation, bool OperationStart, bool Valid, bool Stretching) drawingDrag;
 
@@ -36,10 +44,12 @@ public sealed partial class SubtitleTimelineControl
     internal long StaticDrawingBuildCount { get; private set; }
     internal long TextLayoutBuildCount { get; private set; }
     internal long CurveSampleCount { get; private set; }
+    internal long TrackHeaderDrawingBuildCount { get; private set; }
+    internal long TrackHeaderDrawingBytes => trackHeaderDrawing.AllocatedBytes;
     internal int VisibleClipProjectionCount { get; private set; }
     internal long VisibleClipQueryWorkCount { get; private set; }
     internal bool IsViewportDrawingDeferred => viewportCacheTimer.IsEnabled;
-    internal long CachedDrawingBytes => audioDrawing.AllocatedBytes + clipDrawing.AllocatedBytes + chromeDrawing.AllocatedBytes +
+    internal long CachedDrawingBytes => audioDrawing.AllocatedBytes + clipDrawing.AllocatedBytes + TrackHeaderDrawingBytes +
         markerDrawing.AllocatedBytes + previewDrawing.AllocatedBytes;
 
     private Guid? PreviewLayerId => timingPreview is { } preview
@@ -57,7 +67,7 @@ public sealed partial class SubtitleTimelineControl
         RefreshDrawingState();
         RefreshClipRangeProjection();
         RefreshVisibleClipRanges();
-        var scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        var scaling = host?.RenderScaling ?? 1;
         var cacheEnabled = !IsViewportDrawingDeferred && TimelineDrawingCache.CanCache(Bounds.Size, scaling, 5);
         var body = BodyRectangle();
         audioDrawing.Draw(context, Bounds.Size, scaling, cacheEnabled, drawing =>
@@ -66,8 +76,7 @@ public sealed partial class SubtitleTimelineControl
             using var clip = drawing.PushClip(body);
             if (IsSpectrumVisible)
             {
-                DrawSpectrogram(drawing, body, spectrumOverview, spectrumOverviewBitmap);
-                DrawSpectrogram(drawing, body, spectrum, spectrumBitmap);
+                DrawSpectrograms(drawing, body);
             }
             DrawMediaRangeFill(drawing, body);
             if (IsWaveformVisible)
@@ -88,16 +97,34 @@ public sealed partial class SubtitleTimelineControl
         {
             previewDrawing.Draw(context, Bounds.Size, scaling, cacheEnabled, drawing => DrawTimelineRows(drawing, true));
         }
-        chromeDrawing.Draw(context, Bounds.Size, scaling, cacheEnabled, DrawTimelineChrome);
+        var headerState = (Rows: (IReadOnlyList<TimelineRow>)rows, viewport.VerticalOffset, HeaderWidth, selectedTrack, SoloTrackId);
+        var scrollingVertically = trackHeaderState is { } previous && !previous.Offset.Equals(viewport.VerticalOffset);
+        if (trackHeaderState != headerState)
+        {
+            trackHeaderDrawing.Dispose();
+            trackHeaderState = headerState;
+        }
+        var headerSize = new Size(Math.Min(Bounds.Width, Math.Ceiling(HeaderWidth * scaling) / scaling), Bounds.Height);
+        var cacheHeader = (!scrollingVertically || !IsViewportDrawingDeferred) && TimelineDrawingCache.CanCache(headerSize, scaling, 1);
+        trackHeaderDrawing.Draw(context, headerSize, scaling, cacheHeader, DrawTrackHeaders);
+        DrawTimelineRuler(context);
         DrawClipBoundaries(context);
         DrawSnapIndicator(context);
         markerDrawing.Draw(context, Bounds.Size, scaling, cacheEnabled, drawing => DrawKeyframeMarkers(drawing, false));
         DrawKeyframeMarkers(context, true);
+    }
+
+    private void DrawPlayhead(DrawingContext context)
+    {
         var playhead = X(Seconds(position));
-        if (playhead >= HeaderWidth)
+        if (playhead >= HeaderWidth && playhead <= Bounds.Width + drawingPalette.Playhead.Thickness / 2)
         {
             context.DrawLine(drawingPalette.Playhead, new(playhead, 0), new(playhead, Bounds.Height));
         }
+    }
+
+    private void DrawInteractionOverlay(DrawingContext context)
+    {
         if (ContentHeight > viewport.Height && viewport.Height > 0)
         {
             var thumbHeight = Math.Max(12, viewport.Height * viewport.Height / ContentHeight);
@@ -141,7 +168,10 @@ public sealed partial class SubtitleTimelineControl
 
     private void InvalidateSceneDrawing()
     {
-        DisposeDrawingCaches();
+        audioDrawing.Dispose();
+        clipDrawing.Dispose();
+        markerDrawing.Dispose();
+        previewDrawing.Dispose();
         visibleClipsByRow.Clear();
         VisibleClipProjectionCount = 0;
         markersDirty = true;
@@ -150,11 +180,39 @@ public sealed partial class SubtitleTimelineControl
 
     private void DisposeDrawingCaches()
     {
-        audioDrawing.Dispose();
-        clipDrawing.Dispose();
-        chromeDrawing.Dispose();
-        markerDrawing.Dispose();
-        previewDrawing.Dispose();
+        InvalidateSceneDrawing();
+        trackHeaderDrawing.Dispose();
+        trackHeaderState = null;
+    }
+
+    private TextLayout GetTextLayout(string text, double size, IBrush foreground,
+        double lineHeight = double.NaN, double maximumWidth = double.PositiveInfinity)
+    {
+        var key = (text, size, foreground, lineHeight, maximumWidth);
+        if (textLayouts.TryGetValue(key, out var layout))
+        {
+            return layout;
+        }
+        if (textLayouts.Count == MAX_TEXT_LAYOUTS)
+        {
+            textLayouts.Remove(textLayoutOrder.Dequeue(), out var expired);
+            expired!.Dispose();
+        }
+        layout = WorkbenchTextFormatting.CreateLayout(this, text, size, foreground, lineHeight, maximumWidth);
+        TextLayoutBuildCount++;
+        textLayouts.Add(key, layout);
+        textLayoutOrder.Enqueue(key);
+        return layout;
+    }
+
+    private void ReleaseTextLayouts()
+    {
+        foreach (var layout in textLayouts.Values)
+        {
+            layout.Dispose();
+        }
+        textLayouts.Clear();
+        textLayoutOrder.Clear();
     }
 
     private IReadOnlyList<ProjectLayer> VisibleClipsForRow(TimelineRow row)
@@ -322,10 +380,10 @@ public sealed partial class SubtitleTimelineControl
         }
     }
 
-    private void DrawTimelineChrome(DrawingContext context)
+    private void DrawTrackHeaders(DrawingContext context)
     {
+        TrackHeaderDrawingBuildCount++;
         var foreground = drawingPalette.Foreground;
-        var grid = drawingPalette.Grid;
         foreach (var row in rows)
         {
             var y = RowY(row);
@@ -361,7 +419,11 @@ public sealed partial class SubtitleTimelineControl
                 }
             }
         }
+    }
 
+    private void DrawTimelineRuler(DrawingContext context)
+    {
+        var grid = drawingPalette.Grid;
         context.DrawRectangle(drawingPalette.Surface, null,
             new(0, 0, Bounds.Width, RulerHeight));
         context.DrawLine(grid, new(HeaderWidth - 0.5, 0), new(HeaderWidth - 0.5, Bounds.Height));
@@ -383,9 +445,8 @@ public sealed partial class SubtitleTimelineControl
             if (x >= HeaderWidth)
             {
                 context.DrawLine(grid, new(x, RulerHeight - 6), new(x, Bounds.Height));
-                DrawText(context, TimelineTimeScale.Label(tick, step), new(x + 3, 2), foreground, 10);
+                DrawText(context, TimelineTimeScale.Label(tick, step), new(x + 3, 2), drawingPalette.Foreground, 10);
             }
         }
-
     }
 }

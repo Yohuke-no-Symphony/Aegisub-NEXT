@@ -170,7 +170,7 @@ public sealed class AnalysisCoordinatorRecoveryTests
             await coordinator.StartAsync("late-analysis-continuation.mkv");
             await coordinator.Completion.WaitAsync(TimeSpan.FromSeconds(10));
             var reads = source.FramesRead;
-            deferred.Capture(() => timeline.Viewport = timeline.Viewport with { StartSeconds = 2 });
+            deferred.Capture(() => timeline.Viewport = timeline.Viewport with { StartSeconds = 2, PixelsPerSecond = 160 });
             await deferred.Posted.WaitAsync(TimeSpan.FromSeconds(5));
             timeline.Viewport = timeline.Viewport with { StartSeconds = 4, PixelsPerSecond = 20 };
             deferred.RunCallbacks();

@@ -53,6 +53,7 @@ public sealed class AudioAnalysisSession : IAsyncDisposable
     }
 
     public MediaTime Duration { get; }
+    public MediaTime AvailableDuration => store.AvailableDuration;
     public bool IsCacheComplete => store.IsComplete;
     public string CacheDirectory => store.DirectoryPath;
     public AudioAnalysisOptions Options

@@ -6,6 +6,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
     private const int MAXIMUM_FOREGROUND_STREAK = 3;
     private readonly Lock gate = new();
     private readonly LinkedList<AudioAnalysisWorkerRequest> pending = new();
+    private readonly HashSet<object> playbackOwners = new(ReferenceEqualityComparer.Instance);
     private readonly int processorCount;
     private int maximumWorkers;
     private int activeWorkers;
@@ -32,7 +33,27 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
         {
             lock (gate)
             {
-                return maximumWorkers;
+                return EffectiveMaximum;
+            }
+        }
+    }
+
+    private int EffectiveMaximum => playbackOwners.Count == 0 ? maximumWorkers : 1;
+
+    /// <summary>有窗口播放时保留一个分析工作位，最后一个窗口停止后恢复配置的并行度。</summary>
+    public void SetPlaybackActive(object owner, bool active)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (active)
+            {
+                playbackOwners.Add(owner);
+            }
+            else if (playbackOwners.Remove(owner))
+            {
+                GrantPending();
             }
         }
     }
@@ -93,6 +114,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
                 request.Completion.TrySetCanceled(new(true));
             }
             pending.Clear();
+            playbackOwners.Clear();
             lastForegroundOwner = null;
             lastBackgroundOwner = null;
         }
@@ -137,7 +159,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
 
     private void GrantPending()
     {
-        while (activeWorkers < maximumWorkers && pending.Count != 0)
+        while (activeWorkers < EffectiveMaximum && pending.Count != 0)
         {
             var foreground = pending.Any(static request => request.Foreground) &&
                 (foregroundStreak < MAXIMUM_FOREGROUND_STREAK || pending.All(static request => request.Foreground));

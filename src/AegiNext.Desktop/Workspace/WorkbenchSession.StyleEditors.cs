@@ -25,23 +25,47 @@ internal sealed partial class WorkbenchSession
         vm.LoadFont(style);
         vm.FontSize = (decimal)style.FontSize;
         vm.FontSizeText = vm.FontSize.Value.ToString(InterfaceCulture);
-        vm.StrokeWidth = (decimal)InspectorValue(layer, AnimationProperty.STROKE_WIDTH, style.StrokeWidth);
-        vm.StrokeWidthText = vm.StrokeWidth.Value.ToString(InterfaceCulture);
-        vm.FillDraft.Load(InspectorColor(layer, style.Fill, false));
-        vm.StrokeDraft.Load(InspectorColor(layer, style.Stroke, true));
-        vm.LoadStyleNumbers(style with
-        {
-            LetterSpacing = InspectorValue(layer, AnimationProperty.LETTER_SPACING, style.LetterSpacing),
-            FillBlur = InspectorValue(layer, AnimationProperty.FILL_BLUR, style.FillBlur),
-            StrokeBlur = InspectorValue(layer, AnimationProperty.STROKE_BLUR, style.StrokeBlur)
-        }, InterfaceCulture);
+        vm.LoadStyleNumbers(style, InterfaceCulture);
         vm.WrapMode = (int)style.WrapMode;
         vm.ShadowDraft.Load(style.ShadowColor);
         vm.Bold = style.Bold;
         vm.Italic = style.Italic;
         vm.LoadAlignment(style.Alignment);
+        LoadSubtitleStyleAtTime(vm, layer, style, placement);
+    }
+
+    private void LoadSubtitleStyleAtTime(SubtitleStyleViewModel vm, ProjectLayer layer, SubtitleStyle style,
+        Rendering.LayerPlacementResolution placement)
+    {
+        vm.StrokeWidth = (decimal)InspectorValue(layer, AnimationProperty.STROKE_WIDTH, style.StrokeWidth);
+        vm.StrokeWidthText = vm.StrokeWidth.Value.ToString(InterfaceCulture);
+        vm.FillDraft.Load(InspectorColor(layer, style.Fill, false));
+        vm.StrokeDraft.Load(InspectorColor(layer, style.Stroke, true));
+        vm.LoadStyleNumber("LetterSpacingInput", InspectorValue(layer, AnimationProperty.LETTER_SPACING, style.LetterSpacing), InterfaceCulture);
+        vm.LoadStyleNumber("FillBlurInput", InspectorValue(layer, AnimationProperty.FILL_BLUR, style.FillBlur), InterfaceCulture);
+        vm.LoadStyleNumber("StrokeBlurInput", InspectorValue(layer, AnimationProperty.STROKE_BLUR, style.StrokeBlur), InterfaceCulture);
         vm.Position.Load(style, placement.Position, placement.BasePosition is not null,
             PreparePositionGeometry(placement.Geometry, layer));
+    }
+
+    private void RefreshAnimatedStyleValues(ProjectLayer layer, Rendering.LayerPlacementResolution placement)
+    {
+        switch (ViewModel.Styles.ActiveEditor)
+        {
+            case SubtitleStyleViewModel subtitle when layer.SubtitleId is { } id:
+                var style = GetSubtitle(DocumentSnapshot, id).Style;
+                LoadSubtitleStyleAtTime(subtitle, layer, style, placement);
+                break;
+            case GraphicStyleEditorViewModel graphic:
+                graphic.Position.Load(layer.Position ?? new(), GraphicPositionGeometry(DocumentSnapshot, layer, graphic.PositionSize(layer)));
+                if (graphic is ShapeStyleViewModel shape)
+                {
+                    shape.FillDraft.Load(EvaluateStyleColor(layer, layer.Fill, false));
+                    shape.StrokeDraft.Load(EvaluateStyleColor(layer, layer.Stroke, true));
+                    shape.StrokeWidth.Load(EvaluateStyleStrokeWidth(layer));
+                }
+                break;
+        }
     }
 
     internal double ReadStyleNumber(string text, double original, string label, string fieldKey) => ReadNumber(text, original, label, fieldKey);

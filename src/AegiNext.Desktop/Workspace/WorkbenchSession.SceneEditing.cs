@@ -11,6 +11,7 @@ internal sealed partial class WorkbenchSession
 {
     private MediaTime? inspectorTime;
     private Guid? inspectorLayerId;
+    private bool? inspectorCanAddKeyframe;
     private ProjectDocument? canvasGestureSource;
 
     internal SceneEditingState SceneEditing { get; } = new();
@@ -115,29 +116,50 @@ internal sealed partial class WorkbenchSession
 
     private void RefreshAnimatedInspectorAtTime()
     {
-        if (effectsDirty || stylesDirty || inspectorTime == EditingPosition && inspectorLayerId == SelectedLayerId)
+        var layer = SelectedLayer;
+        if (layer is null || AnimationTarget is not { } target)
+        {
+            inspectorTime = null;
+            inspectorLayerId = null;
+            inspectorCanAddKeyframe = null;
+            return;
+        }
+        var canAdd = CanAddEffectPropertyKeyframe(layer.Id);
+        var boundaryChanged = inspectorCanAddKeyframe != canAdd || inspectorLayerId != layer.Id;
+        var timeChanged = inspectorTime != target.LocalTime || inspectorLayerId != layer.Id;
+        if (effectsDirty || stylesDirty || !timeChanged && !boundaryChanged)
         {
             return;
         }
-        inspectorTime = EditingPosition;
-        inspectorLayerId = SelectedLayerId;
-        using var updateLease = BeginWorkbenchUpdate();
-        try
+        inspectorTime = target.LocalTime;
+        inspectorLayerId = layer.Id;
+        inspectorCanAddKeyframe = canAdd;
+        using var update = BeginWorkbenchUpdate();
+        var animated = !layer.Tracks.IsEmpty || !layer.Effects.IsEmpty || layer.MotionPath is not null;
+        if (timeChanged && animated)
         {
-            RefreshInspector();
+            var placement = ResolvePlacement(editor.Snapshot, layer);
+            RefreshAnimatedStyleValues(layer, placement);
+            RefreshInspectorValues(layer, placement);
+            layerEditing.RefreshPlaybackKeyframeValue(layer);
+            if (layer.Mask is not null)
+            {
+                MaskEditing.RefreshAtTime(layer);
+            }
         }
-        finally
+        if (boundaryChanged || timeChanged && animated)
         {
-            updateLease.Dispose();
+            ViewModel.Effects.RefreshPlaybackRows(layer, canAdd, boundaryChanged);
         }
     }
 
     internal void RefreshMaskPreview() => RefreshEditingPreview();
 
-    private void RefreshEditingPreview()
+    private void RefreshEditingPreview(bool refreshDrawingTools = true)
     {
         var document = PreviewDocument;
-        var layer = document.Layers.FirstOrDefault(value => value.Id == SelectedLayerId);
+        var layer = ReferenceEquals(document, DocumentSnapshot) ? SelectedLayer :
+            SelectedLayerId is { } id ? document.Layers.FirstOrDefault(value => value.Id == id) : null;
         if (layer is not null && document.Tracks.Any(track => track.Id == layer.TrackId && track.IsHidden))
         {
             layer = null;
@@ -146,7 +168,10 @@ internal sealed partial class WorkbenchSession
         ViewModel.Preview.Scene = new(document, layer, editingPose ? EditingPosition : ProjectPosition, SceneEditing.Mode,
             ProjectDirectory, editingPose, playback.UsesInteractiveQuality,
             preferences.PreviewQuality, SceneEditing.CreationShapeKind, SceneEditing.Target);
-        ViewModel.DrawingTools.RefreshState();
+        if (refreshDrawingTools)
+        {
+            ViewModel.DrawingTools.RefreshState();
+        }
         Volatile.Write(ref previewState, CreatePreviewState(document));
     }
 
@@ -158,7 +183,7 @@ internal sealed partial class WorkbenchSession
              identity.State != SubtitleAnimationState.NORMAL && Panels.Effects.EffectsPanelViewModel.IsAppearanceProperty(property)) &&
             layer.SubtitleId is { } id)
         {
-            fallback = SubtitleAnimationEvaluation.GetBaseValue(layer, DocumentSnapshot.Subtitles.Single(line => line.Id == id), identity).Scalar;
+            fallback = SubtitleAnimationEvaluation.GetBaseValue(layer, GetSubtitle(DocumentSnapshot, id), identity).Scalar;
         }
         return AnimationTarget is { } target ? AnimationEditOperations.Value(layer, property, target, fallback) : fallback;
     }
@@ -169,7 +194,7 @@ internal sealed partial class WorkbenchSession
             State = AnimationPropertyMetadata.IsSubtitleVisualProperty(property) ? SceneEditing.Target.State : SubtitleAnimationState.NORMAL };
         if (identity.TextRangeId is not null && Panels.Effects.EffectsPanelViewModel.IsRangeProperty(property) && layer.SubtitleId is { } id)
         {
-            fallback = SubtitleAnimationEvaluation.GetBaseValue(layer, DocumentSnapshot.Subtitles.Single(line => line.Id == id), identity).Vector;
+            fallback = SubtitleAnimationEvaluation.GetBaseValue(layer, GetSubtitle(DocumentSnapshot, id), identity).Vector;
         }
         return AnimationTarget is { } target ? AnimationEditOperations.Value(layer, property, target, fallback) : fallback;
     }

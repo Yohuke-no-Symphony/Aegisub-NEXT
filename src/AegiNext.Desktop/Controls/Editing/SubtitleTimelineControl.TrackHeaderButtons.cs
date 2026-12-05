@@ -80,8 +80,7 @@ public sealed partial class SubtitleTimelineControl
         if (TrackHeaderButtonRectangle(rowY, 0) is { } solo)
         {
             DrawTrackButtonBackground(context, solo, SoloTrackId == row.TrackId);
-            TextLayoutBuildCount++;
-            using var layout = WorkbenchTextFormatting.CreateLayout(this, "S", 11, drawingPalette.Foreground, solo.Height);
+            var layout = GetTextLayout("S", 11, drawingPalette.Foreground, solo.Height);
             var origin = WorkbenchTextFormatting.CenteredOrigin(layout, solo);
             layout.Draw(context, new(origin.X + (solo.Width - layout.Width) / 2, origin.Y));
         }

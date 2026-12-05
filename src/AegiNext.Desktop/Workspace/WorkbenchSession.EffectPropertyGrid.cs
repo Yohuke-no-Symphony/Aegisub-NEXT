@@ -40,7 +40,6 @@ internal sealed partial class WorkbenchSession
 
     internal AnimationValue EffectPropertyValue(ProjectLayer layer, AnimationTrackTarget target)
     {
-        var subtitle = layer.SubtitleId is { } id ? DocumentSnapshot.Subtitles.FirstOrDefault(line => line.Id == id) : null;
         target = RotationTargetCompatibility.Canonicalize(target);
         var track = InspectorTrack(layer, target);
         if (track is not null && AnimationTarget is { } edit)
@@ -53,15 +52,19 @@ internal sealed partial class WorkbenchSession
                 ? current.LocalTime : LayerAnimationTiming.ClampTime(layer, ProjectPosition - layer.Start + layer.AnimationOffset);
             return MotionPathProgress.EvaluateNatural(motion, time);
         }
+        var subtitle = layer.SubtitleId is { } id ? FindSubtitle(DocumentSnapshot, id) : null;
         return SubtitleAnimationEvaluation.GetBaseValue(layer, subtitle, target);
     }
 
     internal AnimationTrack? InspectorTrack(ProjectLayer layer, AnimationTrackTarget target)
     {
         target = RotationTargetCompatibility.Canonicalize(target);
-        var subtitle = layer.SubtitleId is { } id ? DocumentSnapshot.Subtitles.FirstOrDefault(line => line.Id == id) : null;
-        var tracks = target.Property == AnimationProperty.ROTATION_3D
-            ? RotationAnimationTrackMigration.Normalize(layer, subtitle) : layer.Tracks;
+        var tracks = layer.Tracks;
+        if (target.Property == AnimationProperty.ROTATION_3D)
+        {
+            var subtitle = layer.SubtitleId is { } id ? FindSubtitle(DocumentSnapshot, id) : null;
+            tracks = RotationAnimationTrackMigration.Normalize(layer, subtitle);
+        }
         return tracks.FirstOrDefault(track => track.Target == target);
     }
 

@@ -16,7 +16,7 @@ internal sealed class LayerPlacementResolver : IDisposable
     private SystemFontCatalog? fontCatalog;
     private ProjectDocument? cachedDocument;
     private readonly EffectCompilationCache effectPlans = new();
-    private readonly Dictionary<Guid, (ImmutableDictionary<AnimationTrackTarget, AnimationValue> Typography,
+    private readonly Dictionary<Guid, (SubtitleLine Subtitle, ImmutableDictionary<AnimationTrackTarget, AnimationValue> Typography,
         ImmutableArray<EffectStyleOperation> Effects, LayerPlacementResolution Result)> cache = [];
 
     internal LayerPlacementResolution Resolve(ProjectDocument document, string projectDirectory, ProjectLayer? layer,
@@ -53,13 +53,14 @@ internal sealed class LayerPlacementResolver : IDisposable
             cache.Clear();
         }
 
-        var subtitle = document.Subtitles.Single(line => line.Id == id);
+        var hasCached = cache.TryGetValue(id, out var cached);
+        var subtitle = hasCached ? cached.Subtitle : document.Subtitles.Single(line => line.Id == id);
         var evaluated = contentTime.HasValue ? SceneEvaluator.EvaluateLayer(layer, subtitle, contentTime.Value, effectPlans) : null;
         var typography = evaluated?.AnimationValues.Where(pair => pair.Key.Property is AnimationProperty.FONT_SIZE or AnimationProperty.LETTER_SPACING)
             .ToImmutableDictionary() ?? ImmutableDictionary<AnimationTrackTarget, AnimationValue>.Empty;
         var typographyEffects = evaluated?.EffectStyleOperations.Where(operation =>
             operation.Target.Property is AnimationProperty.FONT_SIZE or AnimationProperty.LETTER_SPACING).ToImmutableArray() ?? [];
-        if (cache.TryGetValue(id, out var cached) && typography.Count == cached.Typography.Count &&
+        if (hasCached && typography.Count == cached.Typography.Count &&
             typography.All(pair => cached.Typography.TryGetValue(pair.Key, out var previous) && previous == pair.Value) &&
             typographyEffects.SequenceEqual(cached.Effects))
         {
@@ -87,7 +88,7 @@ internal sealed class LayerPlacementResolver : IDisposable
             result = new(null, null, error);
         }
 
-        cache[id] = (typography, typographyEffects, result);
+        cache[id] = (subtitle, typography, typographyEffects, result);
         return result;
     }
 

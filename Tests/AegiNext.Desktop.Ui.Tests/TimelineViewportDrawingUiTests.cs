@@ -50,12 +50,13 @@ public sealed class TimelineViewportDrawingUiTests
             window.SetRenderScaling(scaling);
             window.UpdateLayout();
             timeline.SetViewport(new(0, 100), 120);
-            using (Capture(timeline, scaling))
+            using (Capture(window, scaling))
             {
                 Assert.InRange(timeline.CachedDrawingBytes, 1, TimelineDrawingCache.MAX_CONTROL_BYTES);
             }
 
             var point = new Point(timeline.HeaderWidth + 100, timeline.RulerHeight + 10);
+            var headerBuilds = timeline.TrackHeaderDrawingBuildCount;
             for (var index = 0; index < 6; index++)
             {
                 var previous = timeline.Viewport;
@@ -63,23 +64,25 @@ public sealed class TimelineViewportDrawingUiTests
                     index % 2 == 0 ? RawInputModifiers.None : RawInputModifiers.Control);
                 await Task.Delay(30, TestContext.Current.CancellationToken);
                 Dispatcher.UIThread.RunJobs();
-                using var frame = Capture(timeline, scaling);
+                using var frame = Capture(window, scaling);
                 Assert.NotEqual(previous, timeline.Viewport);
-                Assert.Equal(0, timeline.CachedDrawingBytes);
+                Assert.Equal(headerBuilds, timeline.TrackHeaderDrawingBuildCount);
+                Assert.Equal(timeline.TrackHeaderDrawingBytes, timeline.CachedDrawingBytes);
+                Assert.InRange(timeline.CachedDrawingBytes, 1, TimelineDrawingCache.MAX_CONTROL_BYTES);
                 timeline.Position = new(index + 1, 10);
             }
 
-            using var navigating = Capture(timeline, scaling);
+            using var navigating = Capture(window, scaling);
             await Task.Delay(150, TestContext.Current.CancellationToken);
             Dispatcher.UIThread.RunJobs();
-            using var settled = Capture(timeline, scaling);
+            using var settled = Capture(window, scaling);
             Assert.InRange(timeline.CachedDrawingBytes, 1, TimelineDrawingCache.MAX_CONTROL_BYTES);
             AssertEquivalent(navigating, settled);
             var builds = timeline.StaticDrawingBuildCount;
             for (var frame = 0; frame < 4; frame++)
             {
                 timeline.Position = new(frame + 1);
-                using var image = Capture(timeline, scaling);
+                using var image = Capture(window, scaling);
                 Assert.Equal(builds, timeline.StaticDrawingBuildCount);
             }
         }
@@ -101,23 +104,24 @@ public sealed class TimelineViewportDrawingUiTests
             window.UpdateLayout();
             timeline.SetViewport(new(0, 100), 120);
             window.MouseWheel(new(timeline.HeaderWidth + 100, timeline.RulerHeight + 10), new(-1, 0));
-            using (Capture(timeline, 1))
+            using (Capture(window, 1))
             {
-                Assert.Equal(0, timeline.CachedDrawingBytes);
+                Assert.Equal(timeline.TrackHeaderDrawingBytes, timeline.CachedDrawingBytes);
+                Assert.InRange(timeline.CachedDrawingBytes, 1, TimelineDrawingCache.MAX_CONTROL_BYTES);
             }
             window.Content = null;
             Assert.Equal(0, timeline.CachedDrawingBytes);
             Assert.False(timeline.IsViewportDrawingDeferred);
             window.Content = timeline;
             window.UpdateLayout();
-            using (Capture(timeline, 1))
+            using (Capture(window, 1))
             {
                 Assert.InRange(timeline.CachedDrawingBytes, 1, TimelineDrawingCache.MAX_CONTROL_BYTES);
             }
             var builds = timeline.StaticDrawingBuildCount;
             await Task.Delay(150, TestContext.Current.CancellationToken);
             Dispatcher.UIThread.RunJobs();
-            using var settled = Capture(timeline, 1);
+            using var settled = Capture(window, 1);
             Assert.Equal(builds, timeline.StaticDrawingBuildCount);
             window.Content = null;
             Assert.Equal(0, timeline.CachedDrawingBytes);
@@ -152,17 +156,14 @@ public sealed class TimelineViewportDrawingUiTests
         }
     }
 
-    private static SKBitmap Capture(SubtitleTimelineControl timeline, double scaling)
+    private static SKBitmap Capture(Window window, double scaling)
     {
-        using var target = new RenderTargetBitmap(new((int)Math.Ceiling(timeline.Bounds.Width * scaling),
-            (int)Math.Ceiling(timeline.Bounds.Height * scaling)));
-        using (var drawing = target.CreateDrawingContext())
-        {
-            using var transform = drawing.PushTransform(Matrix.CreateScale(scaling, scaling));
-            timeline.Render(drawing);
-        }
+        using var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        Assert.Equal(new PixelSize((int)Math.Ceiling(window.ClientSize.Width * scaling),
+            (int)Math.Ceiling(window.ClientSize.Height * scaling)), frame.PixelSize);
         using var stream = new MemoryStream();
-        target.Save(stream, PngBitmapEncoderOptions.Default);
+        frame.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         return SKBitmap.Decode(stream);
     }

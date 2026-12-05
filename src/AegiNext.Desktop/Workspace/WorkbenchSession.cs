@@ -79,6 +79,8 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
     private Task? disposeTask;
     private Task documentChangeTask = Task.CompletedTask;
     private TimingSession timingSession = new();
+    private VideoPreviewSnapshot? lastPlaybackRefresh;
+    private VideoPreviewSnapshot? activePlaybackRefresh;
     private ProjectClipIndex? clipIndex;
 
     internal WorkbenchSession(IWorkbenchDialogService dialogs,
@@ -135,7 +137,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
             action => this.dispatch(action, CancellationToken.None), CapturePersistenceState,
             OnProjectAutomaticallySaved, error => ShowError(error, false), persistenceStorage, this.applicationContext.Tasks, TaskScope);
         persistence.UpdatePreferences(preferences.Projects);
-        this.applicationContext.Tasks.Changed += OnTaskStateChanged;
+        this.applicationContext.Tasks.StateChanged += OnTaskStateChanged;
         this.applicationContext.Fonts.Changed += OnFontsChanged;
         this.applicationContext.PreferencesChanged += OnApplicationPreferencesChanged;
         this.applicationContext.AudioAnalysisRebuildRequested += OnAudioAnalysisRebuildRequested;
@@ -223,9 +225,36 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
     internal string ProjectDisplayName => WorkbenchProjectTitle.GetDisplayName(editor.Snapshot, projectPath,
         Localization.Get("Workbench.Untitled"));
     internal string ScratchDirectory => scratchDirectory;
-    internal MediaTime ProjectPosition => (playback.PendingPosition ?? controller.Snapshot.Position) - (controller.Snapshot.Start ?? MediaTime.Zero);
+    internal MediaTime ProjectPosition
+    {
+        get
+        {
+            var snapshot = activePlaybackRefresh is { } active && Dispatcher.UIThread.CheckAccess() ? active : controller.Snapshot;
+            return RelativePosition(snapshot);
+        }
+    }
+
+    private MediaTime RelativePosition(VideoPreviewSnapshot snapshot) =>
+        (playback.PendingPosition ?? snapshot.Position) - (snapshot.Start ?? MediaTime.Zero);
     internal ProjectLayer? SelectedLayer => SelectedLayerId is { } id && ClipIndex.TryGetClip(id, out var clip) ? clip : null;
-    internal SubtitleLine? SelectedCue => editor.Snapshot.Subtitles.FirstOrDefault(value => value.Id == SelectedCueId);
+    internal SubtitleLine? SelectedCue => SelectedCueId is { } id ? FindSubtitle(editor.Snapshot, id) : null;
+
+    private SubtitleLine? FindSubtitle(ProjectDocument document, Guid id)
+    {
+        if (ViewModel.Subtitles.SelectedRow is { } selected && selected.Id == id)
+        {
+            var index = selected.Number - 1;
+            if ((uint)index < (uint)document.Subtitles.Length && document.Subtitles[index].Id == id)
+            {
+                return document.Subtitles[index];
+            }
+        }
+        return document.Subtitles.FirstOrDefault(line => line.Id == id);
+    }
+
+    private SubtitleLine GetSubtitle(ProjectDocument document, Guid id) =>
+        FindSubtitle(document, id) ?? throw new InvalidOperationException($"Unknown subtitle {id}.");
+
     internal AnalysisCoordinator Analysis => analysis;
     internal ExportCoordinator Export => export;
     internal StyleLibraryCoordinator Styles => styles;
@@ -616,7 +645,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         InvalidateTimingSession();
         closing = true;
         DisposeTaskInputTracking();
-        applicationContext.Tasks.Changed -= OnTaskStateChanged;
+        applicationContext.Tasks.StateChanged -= OnTaskStateChanged;
         applicationContext.Fonts.Changed -= OnFontsChanged;
         await projectOperationsCancellation.CancelAsync();
         koumoriSnapCancellation?.Cancel();
@@ -800,60 +829,110 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
             }
             else
             {
-                Tick();
+                RefreshPlayback(controller.Snapshot, false, false);
             }
         }
     }
 
-    internal void Tick()
+    internal void TickPlaybackClock() => RefreshPlayback(controller.Snapshot, false, true);
+
+    internal void Tick() => RefreshPlayback(controller.Snapshot, true, true);
+
+    private void RefreshPlayback(VideoPreviewSnapshot snapshot, bool force, bool pollServices)
     {
         InteractionDiagnostics.Record("refresh");
-        export.RefreshSourceAudio();
-        RefreshAudioClockStatus();
-        var snapshot = controller.Snapshot;
-        ViewModel.VideoInfo.Refresh(snapshot);
-        RefreshPreviewDecodeSessionInfo(snapshot.DecodeSessionInfo);
+        var previous = lastPlaybackRefresh;
+        var full = force || snapshot.State != VideoPlaybackState.PLAYING || previous is null ||
+            previous.State != snapshot.State || previous.Epoch != snapshot.Epoch ||
+            previous.IsOpening != snapshot.IsOpening || previous.Error != snapshot.Error ||
+            previous.AudioError != snapshot.AudioError || previous.AudioAvailable != snapshot.AudioAvailable ||
+            previous.AudioAuditionActive != snapshot.AudioAuditionActive ||
+            previous.PlaybackRangeInstalled != snapshot.PlaybackRangeInstalled ||
+            !ReferenceEquals(previous.MediaInfo, snapshot.MediaInfo);
+        lastPlaybackRefresh = snapshot;
+        var outer = activePlaybackRefresh;
+        activePlaybackRefresh = snapshot;
+        try
+        {
+            if (pollServices || full)
+            {
+                var clockChanged = RefreshAudioClockStatus(snapshot.AudioError);
+                full |= clockChanged;
+                QueueKoumoriSnapAnalysis();
+                RefreshPreviewDecodeSessionInfo(snapshot.DecodeSessionInfo);
+                RefreshPlaybackErrors(snapshot);
+            }
+            if (full)
+            {
+                export.RefreshSourceAudio();
+                ViewModel.VideoInfo.Refresh(snapshot);
+                RefreshTransportState(snapshot);
+            }
+            RefreshPlaybackPosition(snapshot, full);
+            if (full)
+            {
+                ViewModel.RefreshCommands();
+            }
+        }
+        finally
+        {
+            activePlaybackRefresh = outer;
+        }
+    }
+
+    private void RefreshTransportState(VideoPreviewSnapshot snapshot)
+    {
         var preview = ViewModel.Preview;
-        var relative = ProjectPosition;
-        UpdateTimingPreview(snapshot.State, relative);
         preview.FileTitle = snapshot.FilePath is { } path ? Path.GetFileName(path) : Localization.Get("Preview.Preview");
         preview.IsOpening = snapshot.IsOpening || switchingPreviewDecodeMode || switchingAudioDevice;
         preview.CanPlay = !closing && !switchingPreviewDecodeMode && !switchingAudioDevice && snapshot.Error is null && snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED;
         preview.IsPlaying = snapshot.State == VideoPlaybackState.PLAYING || snapshot.AudioAuditionActive;
-        preview.IsCatchingUp = snapshot.State == VideoPlaybackState.PLAYING && preview.HasFrame &&
-            snapshot.PresentationLateness is { } lateness && lateness >= new MediaTime(1, 4);
         preview.PlayLabel = Localization.Get("Preview." + (preview.IsPlaying ? "Pause" : "Play"));
         preview.MuteLabel = Localization.Get("Preview." + (preview.IsMuted ? "Unmute" : "Mute"));
         preview.VolumeLabel = Localization.Get("Preview.Volume");
         preview.CanSeek = preview.CanPlay && snapshot.Duration is { } duration && duration > MediaTime.Zero;
         preview.Duration = snapshot.Duration is { } known ? Math.Max(0.001, ToSeconds(known)) : 1;
+        ViewModel.Timeline.MediaDuration = snapshot.Duration is { } mediaDuration ? ToSeconds(mediaDuration) : 0;
+    }
+
+    private void RefreshPlaybackPosition(VideoPreviewSnapshot snapshot, bool full)
+    {
+        var preview = ViewModel.Preview;
+        var timeline = ViewModel.Timeline;
+        var relative = RelativePosition(snapshot);
+        preview.IsCatchingUp = snapshot.State == VideoPlaybackState.PLAYING && preview.HasFrame &&
+            snapshot.PresentationLateness is { } lateness && lateness >= new MediaTime(1, 4);
+        if (!full && relative == timeline.Position)
+        {
+            return;
+        }
+
+        UpdateTimingPreview(snapshot.State, relative);
         if (!preview.IsScrubbing)
         {
             preview.Position = Math.Clamp(ToSeconds(relative), 0, preview.Duration);
         }
 
         preview.TimeLabel = $"{FormatTime(relative)} / {(snapshot.Duration is { } end ? FormatTime(end) : "--:--")}";
-        var timeline = ViewModel.Timeline;
-        timeline.MediaDuration = snapshot.Duration is { } mediaDuration ? ToSeconds(mediaDuration) : 0;
-        QueueKoumoriSnapAnalysis();
         timeline.Position = relative;
         ViewModel.Effects.Position = EditingPosition;
-        MaskEditing.Refresh();
+        if (full)
+        {
+            MaskEditing.Refresh();
+        }
         RefreshAnimatedInspectorAtTime();
         RefreshEditingTargetLabel();
-        RefreshEditingPreview();
+        RefreshEditingPreview(full);
         layerEditing.RefreshKeyframeAvailability();
-        var durationSeconds = Math.Max(snapshot.Duration is { } value ? ToSeconds(value) : 60,
-            editor.Snapshot.Subtitles.Select(line => ToSeconds(line.End)).DefaultIfEmpty(60).Max());
-        timeline.ScrollMaximum = Math.Max(0, durationSeconds - timeline.VisibleDuration);
-        timeline.ViewportSize = Math.Max(1, timeline.VisibleDuration);
         if (timeline.IsPlaybackFollowEnabled && playback.PendingPosition is null && !timeline.IsSeeking && snapshot.State == VideoPlaybackState.PLAYING &&
             (ToSeconds(relative) < timeline.ViewStart || ToSeconds(relative) > timeline.ViewStart + timeline.VisibleDuration))
         {
             timeline.ViewStart = Math.Max(0, ToSeconds(relative) - timeline.VisibleDuration / 5);
         }
+    }
 
-        var diagnostics = controller.Snapshot;
+    private void RefreshPlaybackErrors(VideoPreviewSnapshot diagnostics)
+    {
         var renderError = Volatile.Read(ref previewRenderError);
         SetDiagnosticError("Video playback", diagnostics.Error);
         SetDiagnosticError("Audio playback", diagnostics.AudioError);
@@ -862,8 +941,6 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         {
             ShowError(error, false);
         }
-
-        ViewModel.RefreshCommands();
     }
 
     private void OnDocumentChanged(object? sender, EventArgs e)

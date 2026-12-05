@@ -121,6 +121,27 @@ internal sealed class AnimationPropertyRowViewModel : ObservableObject
         ((IRelayCommand)AnimationOptionsCommand).NotifyCanExecuteChanged();
         ((IRelayCommand)ResetCommand).NotifyCanExecuteChanged();
         RefreshLabels();
+        LoadValue(value);
+    }
+
+    internal void RefreshAtTime(ProjectLayer layer, bool withinLayer)
+    {
+        var canAdd = withinLayer && canUseAnimationActions && !IsOrdered;
+        if (CanAddKeyframe != canAdd)
+        {
+            CanAddKeyframe = canAdd;
+            OnPropertyChanged(nameof(CanToggleAnimation));
+            ((IRelayCommand)ToggleAnimationCommand).NotifyCanExecuteChanged();
+            ((IRelayCommand)AddKeyframeCommand).NotifyCanExecuteChanged();
+        }
+        if (IsAnimated || Target.Property == AnimationProperty.PATH_PROGRESS && layer.MotionPath is not null)
+        {
+            LoadValue(session.EffectPropertyValue(layer, Target));
+        }
+    }
+
+    private void LoadValue(AnimationValue value)
+    {
         if (HasDraft)
         {
             return;

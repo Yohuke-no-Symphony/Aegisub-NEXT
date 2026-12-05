@@ -68,6 +68,10 @@ public sealed partial class SubtitleTimelineControl
         {
             audioDrawing.Dispose();
         }
+        if (change.Property == IsSpectrumVisibleProperty)
+        {
+            UpdateSpectrumBitmaps();
+        }
         if (change.Property != TimelineViewStateProperty)
         {
             return;

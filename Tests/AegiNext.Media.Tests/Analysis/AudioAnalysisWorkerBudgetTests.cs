@@ -110,6 +110,26 @@ public sealed class AudioAnalysisWorkerBudgetTests
     }
 
     [Fact]
+    public async Task AnalysisContinuesDuringPlaybackAndRestoresTheLatestLimitAfterAllPlayersStop()
+    {
+        using var budget = new AudioAnalysisWorkerBudget(3, 8);
+        var first = new object();
+        var second = new object();
+        budget.SetPlaybackActive(first, true);
+        budget.SetPlaybackActive(first, true);
+        budget.SetPlaybackActive(second, true);
+        using var worker = await budget.AcquireAsync(first);
+        var next = budget.AcquireAsync(second).AsTask();
+        budget.UpdateMaximumWorkers(2);
+        budget.SetPlaybackActive(first, false);
+        Assert.False(next.IsCompleted);
+        Assert.Equal(1, budget.MaximumWorkers);
+        budget.SetPlaybackActive(second, false);
+        using var resumed = await next.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(2, budget.MaximumWorkers);
+    }
+
+    [Fact]
     public async Task DisposalCancelsQueuedRequestsAndAllowsOutstandingLeaseRelease()
     {
         var budget = new AudioAnalysisWorkerBudget(1, 8);

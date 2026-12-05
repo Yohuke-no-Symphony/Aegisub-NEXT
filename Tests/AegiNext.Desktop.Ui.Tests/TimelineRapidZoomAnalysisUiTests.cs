@@ -45,6 +45,8 @@ public sealed class TimelineRapidZoomAnalysisUiTests
             videoSourceFactory: () => video,
             mediaProbe: (_, _) => Task.FromResult(new VideoPreviewMedia(0, MediaTime.Zero, new(duration), 1,
                 VideoWidth: 1, VideoHeight: 1)));
+        await context.Session.ApplicationContext.Initialization;
+        await context.Session.Fonts.EnsureLoadedAsync();
         context.Window.Width = scaling > 1 ? 1464 : 760;
         context.Window.Height = scaling > 1 ? 650 : 680;
         context.Window.SetRenderScaling(scaling);
@@ -157,6 +159,7 @@ public sealed class TimelineRapidZoomAnalysisUiTests
                 High = "#0000FF",
                 Waveform = "#FF0000FF"
             });
+            await timeline.SpectrumDrawingCompletion.WaitAsync(TestContext.Current.CancellationToken);
             using var image = Capture(timeline, scaling);
             Assert.InRange(timeline.CachedDrawingBytes, 1, TimelineDrawingCache.MAX_CONTROL_BYTES);
             var coverage = CountCoverage(image, timeline, duration, scaling);

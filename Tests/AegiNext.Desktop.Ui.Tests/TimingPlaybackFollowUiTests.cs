@@ -17,6 +17,65 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class TimingPlaybackFollowUiTests
 {
+    [AvaloniaFact]
+    public async Task PlaybackClockUpdatesSelectedAnimationAndClipBoundaryWithoutRebuildingTheInspector()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        var session = context.Session;
+        var cue = session.Editor.AddSubtitle(MediaTime.Zero, new(2), "Selected");
+        var layer = Assert.Single(session.DocumentSnapshot.Layers);
+        session.Editor.UpdateLayer(layer.Id, current => current with
+        {
+            Tracks =
+            [
+                new(AnimationProperty.OPACITY, [new(MediaTime.Zero, 0.25), new(new(2), 0.75)]),
+                new(AnimationProperty.ROTATION_3D,
+                    [new(MediaTime.Zero, AnimationValue.FromVector3(new(0, 0, 0))), new(new(2), AnimationValue.FromVector3(new(0, 0, 60)))])
+            ]
+        });
+        await session.WaitForProjectIdleAsync();
+        session.SelectCue(cue);
+        await session.WaitForProjectIdleAsync();
+        await context.Controller.PlayAsync();
+        session.TickPlaybackClock();
+
+        var effects = context.ViewModel.Effects;
+        var document = session.DocumentSnapshot;
+        var structureNotifications = 0;
+        var rotationNotified = false;
+        var commandNotifications = 0;
+        effects.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(effects.TransformExpanded))
+            {
+                structureNotifications++;
+            }
+            if (args.PropertyName == nameof(effects.Rotation))
+            {
+                rotationNotified = true;
+            }
+        };
+        var command = context.Window.GetCommand(WorkbenchCommand.UNDO);
+        command.CanExecuteChanged += (_, _) => commandNotifications++;
+
+        context.Clock.Advance(TimeSpan.FromSeconds(1));
+        session.TickPlaybackClock();
+        Assert.Equal(new MediaTime(1), context.ViewModel.Timeline.Position);
+        Assert.Equal(0.5m, effects.Opacity);
+        Assert.Equal(30m, effects.Rotation);
+        Assert.True(rotationNotified);
+        Assert.True(effects.CanAddOpacityKeyframe);
+        context.Clock.Advance(TimeSpan.FromSeconds(2));
+        session.TickPlaybackClock();
+        Assert.Equal(3d, context.ViewModel.Preview.Position);
+        Assert.Equal(0.75m, effects.Opacity);
+        Assert.False(effects.CanAddOpacityKeyframe);
+        Assert.Equal(0, structureNotifications);
+        Assert.Equal(0, commandNotifications);
+        Assert.Same(document, session.DocumentSnapshot);
+    }
+
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(3)]
@@ -38,7 +97,7 @@ public sealed class TimingPlaybackFollowUiTests
         for (var tick = 1; tick <= 8; tick++)
         {
             context.Clock.Advance(TimeSpan.FromMilliseconds(125));
-            context.Session.Tick();
+            context.Session.TickPlaybackClock();
             var expectedEnd = new MediaTime(tick, 8);
             var preview = context.ViewModel.Timeline.TimingPreview;
             Assert.NotNull(preview);

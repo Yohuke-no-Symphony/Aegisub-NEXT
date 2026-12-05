@@ -153,7 +153,8 @@ public sealed class TimelineDrawingCacheScalingUiTests
             Assert.False(TimelineDrawingCache.CanCache(timeline.Bounds.Size, scaling, 5));
             using var large = Capture(timeline.Bounds.Size, scaling, timeline.Render);
             SaveCapture(large, $"timeline-cache-large-{scaling}x-{(dark ? "dark" : "light")}.png");
-            Assert.Equal(0, timeline.CachedDrawingBytes);
+            Assert.Equal(timeline.TrackHeaderDrawingBytes, timeline.CachedDrawingBytes);
+            Assert.InRange(timeline.CachedDrawingBytes, 1, TimelineDrawingCache.MAX_CONTROL_BYTES);
             foreach (var region in regions)
             {
                 AssertEquivalent(large, small, region, scaling);

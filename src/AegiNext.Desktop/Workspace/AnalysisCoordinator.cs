@@ -3,6 +3,7 @@ using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Panels.Preview;
 using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Media.Analysis;
 
@@ -27,6 +28,11 @@ internal sealed class AnalysisCoordinator : IDisposable
     private string? mediaPath;
     private bool desiredWaveform;
     private bool desiredSpectrum;
+    private bool needsWaveform;
+    private bool needsSpectrum;
+    private bool windowReadPending;
+    private bool cacheChangedDuringRead;
+    private bool cacheComplete;
     private bool isAnalyzing;
     private bool analysisBatchPending;
     private long epoch;
@@ -41,6 +47,11 @@ internal sealed class AnalysisCoordinator : IDisposable
         this.session = session;
         this.createSession = createSession ?? AudioAnalysisSession.Open;
         session.ViewModel.Timeline.PropertyChanged += OnTimelineChanged;
+        session.ViewModel.Preview.PropertyChanged += OnPreviewChanged;
+        if (session.ViewModel.Preview.IsPlaying)
+        {
+            session.ApplicationContext.AudioAnalysisBudget.SetPlaybackActive(this, true);
+        }
     }
 
     internal void Cancel()
@@ -76,6 +87,14 @@ internal sealed class AnalysisCoordinator : IDisposable
         }
     }
 
+    private void OnPreviewChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(PreviewPanelViewModel.IsPlaying))
+        {
+            session.ApplicationContext.AudioAnalysisBudget.SetPlaybackActive(this, session.ViewModel.Preview.IsPlaying);
+        }
+    }
+
     private void RefreshWindow(bool immediate = false)
     {
         if (analysis is not { } current || cancellation is null)
@@ -93,33 +112,66 @@ internal sealed class AnalysisCoordinator : IDisposable
         }
         var plan = timeline.IsWaveformVisible || timeline.IsSpectrumVisible
             ? WaveformViewportPlanner.Create(timeline.Viewport, timeline.RenderScaling, current.Duration) : null;
-        if (!immediate && plan == desired && desiredWaveform == timeline.IsWaveformVisible &&
-            desiredSpectrum == timeline.IsSpectrumVisible)
+        if (!immediate && desiredWaveform == timeline.IsWaveformVisible && desiredSpectrum == timeline.IsSpectrumVisible &&
+            (plan is null ? desired is null : desired?.Covers(plan.Visible) == true))
         {
             return;
         }
         desired = plan;
         desiredWaveform = timeline.IsWaveformVisible;
         desiredSpectrum = timeline.IsSpectrumVisible;
+        needsWaveform = plan is not null && desiredWaveform;
+        needsSpectrum = plan is not null && desiredSpectrum;
+        windowReadPending = false;
+        cacheChangedDuringRead = false;
         revision++;
         windowCancellation?.Cancel();
         windowCancellation?.Dispose();
         windowCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
-        isAnalyzing = plan is not null;
-        if (plan is null)
+        isAnalyzing = plan is not null && !cacheComplete;
+        if (!isAnalyzing)
         {
             timeline.AnalysisStatus = string.Empty;
         }
-        else
+        if (plan is not null)
         {
             RefreshLanguage();
-            Track(AnalyzeWindowAsync(current, plan.Analysis, desiredWaveform, desiredSpectrum,
-                epoch, revision, immediate, windowCancellation.Token));
+            StartWindowRead(current, plan.Analysis, immediate);
         }
-        if (!analysisBatchPending && !current.IsCacheComplete)
+        if (!analysisBatchPending && !cacheComplete)
         {
             ScheduleBuild(current);
         }
+    }
+
+    private void StartWindowRead(AudioAnalysisSession current, WaveformAnalysisRequest request, bool immediate)
+    {
+        windowReadPending = true;
+        cacheChangedDuringRead = false;
+        Track(AnalyzeWindowAsync(current, request, needsWaveform, needsSpectrum,
+            epoch, revision, immediate, windowCancellation!.Token));
+    }
+
+    private void RefreshPublishedWindow(AudioAnalysisSession current, MediaTime available)
+    {
+        if (desired is null)
+        {
+            if (needsWaveform || needsSpectrum)
+            {
+                RefreshWindow(true);
+            }
+            return;
+        }
+        if ((!needsWaveform && !needsSpectrum) || (!cacheComplete && available <= desired.Analysis.Start))
+        {
+            return;
+        }
+        if (windowReadPending)
+        {
+            cacheChangedDuringRead = true;
+            return;
+        }
+        StartWindowRead(current, desired.Analysis, true);
     }
 
     private void ScheduleBuild(AudioAnalysisSession current)
@@ -217,11 +269,12 @@ internal sealed class AnalysisCoordinator : IDisposable
             context.ReportProgress(new("Tasks.AudioAnalysis"));
             await current.PrepareCacheAsync(async token =>
             {
+                var available = current.AvailableDuration;
                 await session.DispatchTaskCompletionAsync(() =>
                 {
                     if (IsCurrent(requestEpoch, token) && ReferenceEquals(analysis, current))
                     {
-                        RefreshWindow(true);
+                        RefreshPublishedWindow(current, available);
                     }
                 });
                 await context.YieldIfWorkIsQueuedAsync();
@@ -235,7 +288,10 @@ internal sealed class AnalysisCoordinator : IDisposable
                 if (IsCurrent(requestEpoch, lifetime.Token) && ReferenceEquals(analysis, current))
                 {
                     analysisBatchPending = false;
-                    RefreshWindow(true);
+                    cacheComplete = true;
+                    isAnalyzing = false;
+                    session.ViewModel.Timeline.AnalysisStatus = string.Empty;
+                    RefreshPublishedWindow(current, current.Duration);
                     ScheduleMigration(current, requestEpoch);
                 }
             });
@@ -306,6 +362,7 @@ internal sealed class AnalysisCoordinator : IDisposable
                     if (IsCurrent(requestEpoch, token) && requestRevision == revision && ReferenceEquals(analysis, current) &&
                         result.Spectrogram is { } spectrogram)
                     {
+                        needsSpectrum = spectrogram.End < request.End;
                         session.ViewModel.Timeline.Spectrogram = spectrogram;
                     }
                 });
@@ -318,11 +375,17 @@ internal sealed class AnalysisCoordinator : IDisposable
                     return;
                 }
                 var timeline = session.ViewModel.Timeline;
+                windowReadPending = false;
                 if (waveformResult?.Waveform is { } waveformData)
                 {
+                    needsWaveform = waveformData.BucketCount < request.BucketCount;
                     timeline.Waveform = waveformData;
                 }
-                if (current.IsCacheComplete)
+                if (cacheChangedDuringRead && (needsWaveform || needsSpectrum))
+                {
+                    StartWindowRead(current, request, true);
+                }
+                if (cacheComplete)
                 {
                     isAnalyzing = false;
                     timeline.AnalysisStatus = string.Empty;
@@ -344,10 +407,12 @@ internal sealed class AnalysisCoordinator : IDisposable
                 if (requestRevision == revision && IsCurrent(requestEpoch, token) && ReferenceEquals(analysis, current))
                 {
                     desired = null;
+                    windowReadPending = false;
                     isAnalyzing = false;
                     ReportFailure(error, requestEpoch, token);
                     if (error is AudioAnalysisCacheCorruptionException && !analysisBatchPending)
                     {
+                        cacheComplete = false;
                         QueueCacheRebuild(current, requestEpoch, requestRevision, token);
                     }
                 }
@@ -495,6 +560,7 @@ internal sealed class AnalysisCoordinator : IDisposable
             return;
         }
         analysis = current;
+        cacheComplete = current.IsCacheComplete;
         mediaPath = path;
         desiredCacheRoot = Path.Combine(session.ProjectDirectory, "caches", "audio");
         session.ViewModel.Timeline.AudioDuration = duration;
@@ -561,6 +627,7 @@ internal sealed class AnalysisCoordinator : IDisposable
         cancellation?.Dispose();
         cancellation = new();
         analysis = current;
+        cacheComplete = false;
         desired = null;
         desiredCacheRoot ??= directory;
         analysisBatchPending = true;
@@ -622,6 +689,8 @@ internal sealed class AnalysisCoordinator : IDisposable
     public void Dispose()
     {
         session.ViewModel.Timeline.PropertyChanged -= OnTimelineChanged;
+        session.ViewModel.Preview.PropertyChanged -= OnPreviewChanged;
+        session.ApplicationContext.AudioAnalysisBudget.SetPlaybackActive(this, false);
         Cancel();
         windowCancellation?.Dispose();
         migrationCancellation?.Dispose();

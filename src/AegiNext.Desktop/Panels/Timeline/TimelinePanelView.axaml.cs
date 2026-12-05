@@ -15,8 +15,6 @@ using AegiNext.Desktop.Styling;
 using Material.Icons.Avalonia;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Windowing;
-using AegiNext.Core.Timing;
-using AegiNext.Media.Analysis;
 
 namespace AegiNext.Desktop.Panels.Timeline;
 
@@ -38,11 +36,6 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     private readonly ToolbarToggleButton stepButton;
     private readonly ToolbarToggleButton spectrumButton;
     private readonly ToolbarToggleButton waveformButton;
-    private AegiNext.Media.Analysis.SpectrogramData? spectrum;
-    private SpectrogramData? spectrumOverview;
-    private WaveformData? waveform;
-    private WaveformData? waveformOverview;
-    private MediaTime? audioDuration;
     private TopLevel? scalingHost;
     private IPointer? animationRowCollapsePointer;
     private bool disposed;
@@ -318,6 +311,27 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
                 timeline.SetTimingPreview(viewModel.TimingPreview);
                 overview.SetScene(viewModel.Document, viewModel.Viewport, viewModel.FullDuration, viewModel.Position, viewModel.TimingPreview);
                 break;
+            case nameof(viewModel.IsSpectrumVisible):
+            case nameof(viewModel.IsWaveformVisible):
+            case nameof(viewModel.Spectrogram):
+            case nameof(viewModel.SpectrogramOverview):
+            case nameof(viewModel.Waveform):
+            case nameof(viewModel.WaveformOverview):
+            case nameof(viewModel.AudioDuration):
+                ApplyAudioGraphs();
+                break;
+            case nameof(viewModel.Viewport):
+            case nameof(viewModel.FullDuration):
+                applying = true;
+                try
+                {
+                    ApplyViewport();
+                }
+                finally
+                {
+                    applying = false;
+                }
+                break;
             case null:
             case "":
             case nameof(viewModel.Document):
@@ -330,8 +344,6 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             case nameof(viewModel.SelectedMaskNodeId):
             case nameof(viewModel.EffectTarget):
             case nameof(viewModel.SelectedEffectClipId):
-            case nameof(viewModel.Viewport):
-            case nameof(viewModel.FullDuration):
             case nameof(viewModel.MediaDuration):
             case nameof(viewModel.IsKoumoriAvailable):
             case nameof(viewModel.IsKoumoriSnapEnabled):
@@ -339,14 +351,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             case nameof(viewModel.KoumoriMaximumSnapMilliseconds):
             case nameof(viewModel.IsSnapEnabled):
             case nameof(viewModel.IsStepEnabled):
-            case nameof(viewModel.IsSpectrumVisible):
-            case nameof(viewModel.IsWaveformVisible):
             case nameof(viewModel.IsClassicTimingEnabled):
-            case nameof(viewModel.Spectrogram):
-            case nameof(viewModel.SpectrogramOverview):
-            case nameof(viewModel.Waveform):
-            case nameof(viewModel.WaveformOverview):
-            case nameof(viewModel.AudioDuration):
                 ApplyState();
                 break;
         }
@@ -436,8 +441,6 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             timeline.KoumoriMaximumSnapMilliseconds = viewModel.KoumoriMaximumSnapMilliseconds;
             timeline.KoumoriBoundaries = viewModel.KoumoriBoundaries;
             timeline.IsStepEnabled = viewModel.IsStepEnabled;
-            timeline.IsSpectrumVisible = viewModel.IsSpectrumVisible;
-            timeline.IsWaveformVisible = viewModel.IsWaveformVisible;
             timeline.IsClassicTimingEnabled = viewModel.IsClassicTimingEnabled;
             timeline.SetMediaDuration(viewModel.MediaDuration);
             timeline.SetTimingPreview(viewModel.TimingPreview);
@@ -446,44 +449,46 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
                 viewModel.SelectedTrackId);
             timeline.SoloTrackId = viewModel.SoloTrackId;
             timeline.TimelineViewState = viewModel.TimelineViewState;
-            timeline.SetViewport(viewModel.Viewport, viewModel.FullDuration);
-            if (!ReferenceEquals(spectrum, viewModel.Spectrogram) || !ReferenceEquals(spectrumOverview, viewModel.SpectrogramOverview))
-            {
-                spectrum = viewModel.Spectrogram;
-                spectrumOverview = viewModel.SpectrogramOverview;
-                timeline.SetSpectrogram(spectrum, spectrumOverview);
-            }
-
-            if (!ReferenceEquals(waveform, viewModel.Waveform) ||
-                !ReferenceEquals(waveformOverview, viewModel.WaveformOverview) || audioDuration != viewModel.AudioDuration)
-            {
-                waveform = viewModel.Waveform;
-                waveformOverview = viewModel.WaveformOverview;
-                audioDuration = viewModel.AudioDuration;
-                timeline.SetWaveform(waveform, waveformOverview, viewModel.AudioDuration);
-            }
-
-            viewModel.Viewport = timeline.Viewport;
-            if (viewModel.ApplyPendingSubtitleCenter())
-            {
-                timeline.SetViewport(viewModel.Viewport, viewModel.FullDuration);
-                viewModel.Viewport = timeline.Viewport;
-            }
-            overview.SetScene(viewModel.Document, viewModel.Viewport, viewModel.FullDuration, viewModel.Position, viewModel.TimingPreview);
+            ApplyAudioGraphs();
+            ApplyViewport();
         }
         finally
         {
             applying = false;
         }
     }
+
+    private void ApplyAudioGraphs()
+    {
+        timeline.IsSpectrumVisible = viewModel.IsSpectrumVisible;
+        timeline.IsWaveformVisible = viewModel.IsWaveformVisible;
+        timeline.SetSpectrogram(viewModel.Spectrogram, viewModel.SpectrogramOverview);
+        timeline.SetWaveform(viewModel.Waveform, viewModel.WaveformOverview, viewModel.AudioDuration);
+    }
+
+    private void ApplyViewport()
+    {
+        timeline.SetViewport(viewModel.Viewport, viewModel.FullDuration);
+        viewModel.Viewport = timeline.Viewport;
+        if (viewModel.ApplyPendingSubtitleCenter())
+        {
+            timeline.SetViewport(viewModel.Viewport, viewModel.FullDuration);
+            viewModel.Viewport = timeline.Viewport;
+        }
+        overview.SetScene(viewModel.Document, timeline.Viewport, viewModel.FullDuration, viewModel.Position, viewModel.TimingPreview);
+    }
+
     private void OnViewportChanged(object? sender, TimelineViewportEventArgs e)
     {
         if (!applying && e.IsUserInitiated)
         {
             viewModel.SuspendPlaybackFollow();
         }
-        timeline.SetViewport(e.Viewport, viewModel.FullDuration, !applying && e.IsUserInitiated);
-        viewModel.Viewport = e.Viewport;
+        if (sender == overview)
+        {
+            timeline.SetViewport(e.Viewport, viewModel.FullDuration, !applying && e.IsUserInitiated);
+        }
+        viewModel.Viewport = timeline.Viewport;
     }
     private void OnTrackContextRequested(object? sender, TimelineTrackContextEventArgs e)
     {

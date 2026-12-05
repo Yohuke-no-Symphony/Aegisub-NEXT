@@ -107,7 +107,7 @@ public sealed partial class SubtitleTimelineControl
             effectInsertionY = null;
         }
         RefreshTrackReorderScroll();
-        InvalidateVisual();
+        interactionOverlay.InvalidateVisual();
     }
 
     private TimelineEffectClipReorderEventArgs? CompleteEffectReorder(Point point, KeyModifiers modifiers)
@@ -127,6 +127,7 @@ public sealed partial class SubtitleTimelineControl
         effectInsertionY = null;
         effectReorderStarted = false;
         effectReorderHorizontal = false;
+        interactionOverlay.InvalidateVisual();
     }
 
     private void ScrollEffectReorder()

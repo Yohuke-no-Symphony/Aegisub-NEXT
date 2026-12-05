@@ -17,6 +17,45 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class TimelineRenderingWorkBudgetUiTests
 {
     [AvaloniaFact]
+    public void PlayheadMovesWithoutRepaintingTracksWhenFullSizeBitmapsExceedTheBudget()
+    {
+        using var environment = new UiTestEnvironment();
+        using var timeline = new SubtitleTimelineControl();
+        var window = new Window { Width = 1200, Height = 500, Content = timeline };
+        window.Show();
+        try
+        {
+            window.SetRenderScaling(2);
+            window.UpdateLayout();
+            timeline.SetViewport(new(0, 100), 60);
+            Assert.False(TimelineDrawingCache.CanCache(timeline.Bounds.Size, 2, 5));
+            timeline.Position = new(1);
+            using var before = window.CaptureRenderedFrame();
+            Assert.NotNull(before);
+            var builds = timeline.StaticDrawingBuildCount;
+            Assert.True(builds > 0);
+            timeline.Position = new(2);
+            using var after = window.CaptureRenderedFrame();
+            Assert.NotNull(after);
+            Assert.Equal(builds, timeline.StaticDrawingBuildCount);
+            using var firstStream = new MemoryStream();
+            using var lastStream = new MemoryStream();
+            before.Save(firstStream, PngBitmapEncoderOptions.Default);
+            after.Save(lastStream, PngBitmapEncoderOptions.Default);
+            using var first = SkiaSharp.SKBitmap.Decode(firstStream.ToArray());
+            using var last = SkiaSharp.SKBitmap.Decode(lastStream.ToArray());
+            var firstX = (int)((timeline.HeaderWidth + 100) * window.RenderScaling);
+            var lastX = (int)((timeline.HeaderWidth + 200) * window.RenderScaling);
+            Assert.NotEqual(first.GetPixel(firstX, 100), last.GetPixel(firstX, 100));
+            Assert.Equal(first.GetPixel(firstX, 100), last.GetPixel(lastX, 100));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task HeaderReorderAcrossScreensQueriesOnlyVisibleClipsAndNeverRebuildsTheirIndexesWhileHeld()
     {
         using var environment = new UiTestEnvironment();
@@ -252,21 +291,63 @@ public sealed class TimelineRenderingWorkBudgetUiTests
     }
 
     [AvaloniaFact]
-    public void ReplacingLocalSpectrumRetainsTheUnchangedOverviewBitmap()
+    public async Task ReplacingLocalSpectrumRetainsTheUnchangedOverviewBitmap()
     {
         using var environment = new UiTestEnvironment();
         using var timeline = new SubtitleTimelineControl();
         var overview = new SpectrogramData(8, 128, MediaTime.Zero, new(1), new byte[8 * 128]);
         var detail = new SpectrogramData(2, 128, new(1), new(1, 2), new byte[2 * 128]);
+        var replacement = new SpectrogramData(1024, 128, new(2), new(1, 512), new byte[1024 * 128]);
+        var latest = new SpectrogramData(1024, 128, new(3), new(1, 512), new byte[1024 * 128]);
         timeline.SetSpectrogram(null, overview);
-        var overviewBuilds = timeline.SpectrumOverviewBitmapBuildCount;
-        timeline.SetSpectrogram(detail, overview);
-        Assert.Equal(overviewBuilds, timeline.SpectrumOverviewBitmapBuildCount);
-        var detailBuilds = timeline.SpectrumBitmapBuildCount;
-        timeline.SetSpectrogram(detail, overview);
-        Assert.Equal(detailBuilds, timeline.SpectrumBitmapBuildCount);
-        timeline.SetSpectrogram(null, overview);
-        Assert.Equal(overviewBuilds, timeline.SpectrumOverviewBitmapBuildCount);
+        var window = new Window { Width = 640, Height = 240, Content = timeline };
+        window.Show();
+        try
+        {
+            Assert.Same(overview, timeline.DisplayedSpectrumOverview);
+            var overviewBuilds = timeline.SpectrumOverviewBitmapBuildCount;
+            timeline.SetSpectrogram(detail, overview);
+            var detailBuilds = timeline.SpectrumBitmapBuildCount;
+            timeline.SetSpectrogram(detail, overview);
+            Assert.Equal(detailBuilds, timeline.SpectrumBitmapBuildCount);
+            timeline.SetSpectrogram(replacement, overview);
+            timeline.SetSpectrogram(latest, overview);
+            Assert.Same(detail, timeline.DisplayedSpectrum);
+            Assert.False(timeline.SpectrumDrawingCompletion.IsCompleted);
+            await timeline.SpectrumDrawingCompletion.WaitAsync(TestContext.Current.CancellationToken);
+            Assert.Same(latest, timeline.DisplayedSpectrum);
+            Assert.Equal(detailBuilds + 1, timeline.SpectrumBitmapBuildCount);
+            Assert.Equal(overviewBuilds, timeline.SpectrumOverviewBitmapBuildCount);
+
+            timeline.SetAudioAnalysisDisplay(new() { SpectrumContrast = 2 });
+            Assert.Equal(overviewBuilds, timeline.SpectrumOverviewBitmapBuildCount);
+            Assert.Equal(detailBuilds + 1, timeline.SpectrumBitmapBuildCount);
+            await timeline.SpectrumDrawingCompletion.WaitAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(overviewBuilds + 1, timeline.SpectrumOverviewBitmapBuildCount);
+            Assert.Equal(detailBuilds + 2, timeline.SpectrumBitmapBuildCount);
+
+            timeline.SetSpectrogram(replacement, overview);
+            window.Content = null;
+            await timeline.SpectrumDrawingCompletion.WaitAsync(TestContext.Current.CancellationToken);
+            Assert.Null(timeline.DisplayedSpectrum);
+            Assert.Null(timeline.DisplayedSpectrumOverview);
+            window.Content = timeline;
+            await timeline.SpectrumDrawingCompletion.WaitAsync(TestContext.Current.CancellationToken);
+            Assert.Same(replacement, timeline.DisplayedSpectrum);
+
+            timeline.SetSpectrogram(latest, overview);
+            timeline.IsSpectrumVisible = false;
+            await timeline.SpectrumDrawingCompletion.WaitAsync(TestContext.Current.CancellationToken);
+            Assert.Null(timeline.DisplayedSpectrum);
+            timeline.SetSpectrogram(null, overview);
+            timeline.IsSpectrumVisible = true;
+            Assert.Null(timeline.DisplayedSpectrum);
+            Assert.Same(overview, timeline.DisplayedSpectrumOverview);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static ProjectDocument CreateDocument(int count)

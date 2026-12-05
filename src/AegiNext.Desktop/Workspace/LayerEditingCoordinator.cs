@@ -278,6 +278,24 @@ internal sealed class LayerEditingCoordinator(WorkbenchSession session, IWorkben
         }
     }
 
+    internal void RefreshPlaybackKeyframeValue(ProjectLayer layer)
+    {
+        if (SelectedKeyframe is not null || session.InspectorTrack(layer, ActiveTarget) is null &&
+            (ActiveProperty != AnimationProperty.PATH_PROGRESS || layer.MotionPath is null))
+        {
+            return;
+        }
+        var value = session.EffectPropertyValue(layer, ActiveTarget);
+        if (value.IsColor)
+        {
+            session.ViewModel.Effects.KeyframeColorDraft.Load(value.Color, !session.HasEffectDrafts);
+        }
+        else
+        {
+            session.ViewModel.Effects.LoadKeyframeNumbers(value);
+        }
+    }
+
     internal void RefreshKeyframeCurveInspector()
     {
         if (SelectedKeyframe is not { } frame)

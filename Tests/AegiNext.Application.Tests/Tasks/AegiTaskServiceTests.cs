@@ -8,6 +8,40 @@ public sealed class AegiTaskServiceTests
     private static readonly TimeSpan timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task ProgressUpdatesNotifyTaskDisplaysWithoutInvalidatingWorkspaceState()
+    {
+        await using var service = new AegiTaskService();
+        var entered = Gate();
+        var release = Gate();
+        var measured = Gate();
+        var handle = service.Submit(Held(entered, release));
+        try
+        {
+            await entered.Task.WaitAsync(timeout);
+            var stateChanges = 0;
+            service.StateChanged += (_, _) => Interlocked.Increment(ref stateChanges);
+            service.Changed += (_, _) =>
+            {
+                if (handle.Snapshot.Progress.Completed == 1)
+                {
+                    measured.TrySetResult();
+                }
+            };
+            service.SetStage(handle.Snapshot.Id, "analysis");
+            service.ReportProgress(handle.Snapshot.Id, new("analysis", 1, 2));
+            await measured.Task.WaitAsync(timeout);
+            Assert.Equal(0, Volatile.Read(ref stateChanges));
+            service.RegisterScope("next", "Next project");
+            Assert.Equal(1, Volatile.Read(ref stateChanges));
+        }
+        finally
+        {
+            release.TrySetResult();
+            await handle.Completion.WaitAsync(timeout);
+        }
+    }
+
+    [Fact]
     public async Task DynamicLimitDoesNotStopRunningWorkAndBarrierCannotBeOvertaken()
     {
         await using var service = new AegiTaskService { MaximumConcurrentTasks = 2 };

@@ -141,7 +141,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ViewModel.DraftErrorFocusRequested += OnDraftErrorFocusRequested;
         ViewModel.PanelActivationRequested += OnPanelActivationRequested;
         Session.PreferencesChanged += OnPreferencesChanged;
-        clockTimer.Tick += (_, _) => Session.Tick();
+        clockTimer.Tick += (_, _) => Session.TickPlaybackClock();
         Opened += (_, _) => clockTimer.Start();
         Opened += InitializePreviewGraphics;
         Closed += (_, _) => clockTimer.Stop();

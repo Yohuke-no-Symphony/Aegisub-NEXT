@@ -13,6 +13,30 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class TimelinePlaybackNavigationUiTests
 {
+    [AvaloniaFact]
+    public async Task ClickImmediatelyAfterPanningDuringPlaybackSelectsTheVisibleCue()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        var session = context.Session;
+        var first = session.Editor.AddSubtitle(MediaTime.Zero, new(1), "First");
+        var next = session.Editor.AddSubtitle(new(4), new(5), "Next");
+        await session.WaitForProjectIdleAsync();
+        session.SelectCue(first);
+        var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
+        context.ViewModel.Timeline.PixelsPerSecond = 200;
+        context.ViewModel.Timeline.ViewStart = 0;
+        await context.Controller.PlayAsync();
+        var layer = session.ClipIndex.GetSubtitleClip(next);
+        var point = timeline.TranslatePoint(new(timeline.HeaderWidth + 100, timeline.GetClipRectangle(layer.Id)!.Value.Center.Y), context.Window)!.Value;
+        context.Window.MouseWheel(point, new(-16, 0), RawInputModifiers.None);
+        Assert.True(timeline.ViewStart > 0);
+        Assert.Same(timeline, context.Window.InputHitTest(point));
+        context.Window.MouseDown(point, MouseButton.Left);
+        context.Window.MouseUp(point, MouseButton.Left);
+        Assert.Equal(next, session.SelectedCueId);
+    }
+
     [AvaloniaTheory]
     [InlineData("Horizontal")]
     [InlineData("Vertical")]
@@ -61,7 +85,8 @@ public sealed class TimelinePlaybackNavigationUiTests
         using (var image = new RenderTargetBitmap(new((int)timeline.Bounds.Width, (int)timeline.Bounds.Height)))
         {
             image.Render(timeline);
-            Assert.Equal(0, timeline.CachedDrawingBytes);
+            Assert.Equal(timeline.TrackHeaderDrawingBytes, timeline.CachedDrawingBytes);
+            Assert.InRange(timeline.CachedDrawingBytes, 0, TimelineDrawingCache.MAX_CONTROL_BYTES);
         }
         for (var tick = 0; tick < 4; tick++)
         {

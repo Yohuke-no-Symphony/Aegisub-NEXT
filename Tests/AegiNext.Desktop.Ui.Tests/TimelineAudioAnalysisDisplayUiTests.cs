@@ -100,7 +100,9 @@ public sealed class TimelineAudioAnalysisDisplayUiTests
         var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
         var document = context.Session.DocumentSnapshot;
         var viewport = timeline.Viewport;
-        var spectrum = context.ViewModel.Timeline.Spectrogram;
+        var spectrum = new SpectrogramData(4, 1, new(10), [0, 64, 128, 255], []);
+        context.ViewModel.Timeline.Spectrogram = spectrum;
+        Assert.Same(spectrum, timeline.DisplayedSpectrum);
         var builds = timeline.SpectrumBitmapBuildCount;
         context.Session.UpdatePreferences(value => value with
         {

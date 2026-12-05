@@ -458,45 +458,47 @@ internal sealed partial class WorkbenchSession
     private void RefreshInspector()
     {
         var layer = SelectedLayer;
-        var placement = ResolvePlacement(editor.Snapshot, layer);
         ViewModel.Styles.Load(editor.Snapshot, layer, TimelineClipIds().Length);
-
-        var effects = ViewModel.Effects;
         if (!effectsDirty)
         {
-            var transform = layer?.Transform ?? new();
-            if (layer is not null)
-            {
-                transform = transform with
-                {
-                    Position = InspectorVector(layer, AnimationProperty.POSITION, transform.Position),
-                    Scale = InspectorVector(layer, AnimationProperty.SCALE, transform.Scale)
-                };
-            }
-            var position = InspectorPosition(layer, placement);
-            effects.CanEditPosition = position is not null;
-            if (position is { } displayedPosition)
-            {
-                effects.PositionXDraft.Load(displayedPosition.X);
-                effects.PositionYDraft.Load(displayedPosition.Y);
-            }
-            else
-            {
-                effects.PositionXDraft.RawText = string.Empty;
-                effects.PositionYDraft.RawText = string.Empty;
-            }
-            effects.ScaleXDraft.Load(transform.ScaleX);
-            effects.ScaleYDraft.Load(transform.ScaleY);
-            effects.OpacityDraft.Load(layer is null ? 1 : InspectorValue(layer, AnimationProperty.OPACITY, layer.Opacity));
-            effects.BlurDraft.Load(layer is null ? 0 : InspectorValue(layer, AnimationProperty.BLUR, layer.Blur));
-            effects.Blend = (int)(layer?.Blend ?? BlendMode.NORMAL);
-            effects.OrientPath = layer?.MotionPath?.OrientToPath ?? false;
+            RefreshInspectorValues(layer, ResolvePlacement(editor.Snapshot, layer));
             RefreshKeyframeInspector();
         }
-
-        effects.RefreshPropertyGrid();
+        ViewModel.Effects.RefreshPropertyGrid();
         RefreshEditingTargetLabel();
         effectScripts?.RefreshChoices();
+    }
+
+    private void RefreshInspectorValues(ProjectLayer? layer, Rendering.LayerPlacementResolution placement)
+    {
+        var effects = ViewModel.Effects;
+        var transform = layer?.Transform ?? new();
+        if (layer is not null)
+        {
+            transform = transform with
+            {
+                Position = InspectorVector(layer, AnimationProperty.POSITION, transform.Position),
+                Scale = InspectorVector(layer, AnimationProperty.SCALE, transform.Scale)
+            };
+        }
+        var position = InspectorPosition(layer, placement);
+        effects.CanEditPosition = position is not null;
+        if (position is { } displayedPosition)
+        {
+            effects.PositionXDraft.Load(displayedPosition.X);
+            effects.PositionYDraft.Load(displayedPosition.Y);
+        }
+        else
+        {
+            effects.PositionXDraft.RawText = string.Empty;
+            effects.PositionYDraft.RawText = string.Empty;
+        }
+        effects.ScaleXDraft.Load(transform.ScaleX);
+        effects.ScaleYDraft.Load(transform.ScaleY);
+        effects.OpacityDraft.Load(layer is null ? 1 : InspectorValue(layer, AnimationProperty.OPACITY, layer.Opacity));
+        effects.BlurDraft.Load(layer is null ? 0 : InspectorValue(layer, AnimationProperty.BLUR, layer.Blur));
+        effects.Blend = (int)(layer?.Blend ?? BlendMode.NORMAL);
+        effects.OrientPath = layer?.MotionPath?.OrientToPath ?? false;
     }
 
     private LayerPositionDraftGeometry? PreparePositionGeometry(LayerPositionDraftGeometry? geometry, ProjectLayer? layer)

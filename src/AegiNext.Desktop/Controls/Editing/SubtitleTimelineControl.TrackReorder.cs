@@ -73,7 +73,7 @@ public sealed partial class SubtitleTimelineControl
             ? RowY(trackReorderRows[^1]) + trackReorderRows[^1].Height
             : RowY(trackReorderRows[slot]);
         RefreshTrackReorderScroll();
-        InvalidateVisual();
+        interactionOverlay.InvalidateVisual();
     }
 
     private TimelineTrackReorderEventArgs? CompleteTrackReorder(Point point)
@@ -91,6 +91,7 @@ public sealed partial class SubtitleTimelineControl
         trackReorderRows = [];
         trackInsertionY = null;
         trackReorderStarted = false;
+        interactionOverlay.InvalidateVisual();
     }
 
     private double TrackReorderScrollStep()

@@ -10,7 +10,7 @@ internal sealed partial class WorkbenchSession
 
     internal ClipMask? EvaluateMask(ProjectLayer layer, MediaTime contentTime)
     {
-        var subtitle = layer.SubtitleId is { } id ? DocumentSnapshot.Subtitles.Single(line => line.Id == id) : null;
+        var subtitle = layer.SubtitleId is { } id ? GetSubtitle(DocumentSnapshot, id) : null;
         return SceneEvaluator.EvaluateMask(layer, contentTime, subtitle, geometryEffectPlans);
     }
 
@@ -19,7 +19,7 @@ internal sealed partial class WorkbenchSession
         var localTime = AnimationTarget is { } target && target.LayerId == layer.Id
             ? target.LocalTime
             : LayerAnimationTiming.ClampTime(layer, ProjectPosition - layer.Start + layer.AnimationOffset);
-        var subtitle = layer.SubtitleId is { } id ? DocumentSnapshot.Subtitles.Single(line => line.Id == id) : null;
+        var subtitle = layer.SubtitleId is { } id ? GetSubtitle(DocumentSnapshot, id) : null;
         return SceneEvaluator.EvaluateLayer(layer, subtitle, localTime, geometryEffectPlans).Transform;
     }
 }

@@ -11,6 +11,61 @@ namespace AegiNext.Desktop.Tests.Workspace;
 public sealed class AnalysisCoordinatorTests
 {
     [Fact]
+    public async Task CoveredViewportKeepsItsLayersAcrossBackgroundCompletionAndSmallScrolls()
+    {
+        await using var context = CreateContext(8);
+        await context.Session.Controller.OpenAsync("covered-window-analysis.mkv");
+        var timeline = context.Session.ViewModel.Timeline;
+        timeline.Viewport = new(0, 80, Width: 80);
+        using var release = new ManualResetEventSlim();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new AnalysisBudgetSource(8L * WaveformAnalyzer.SAMPLE_RATE);
+        using var coordinator = new AnalysisCoordinator(context.Session, (path, _, mapping, duration, directory, _, _) =>
+        {
+            var current = new AudioAnalysisSession(_ => source, mapping, duration, cacheDirectory: directory,
+                cacheIdentity: path, maximumWorkers: 1);
+            current.CacheUpdated += (_, _) =>
+            {
+                if (current.AvailableDuration >= new MediaTime(6) && !current.IsCacheComplete)
+                {
+                    release.Wait();
+                }
+            };
+            return current;
+        });
+        timeline.PropertyChanged += (_, _) =>
+        {
+            if (timeline.Waveform?.End >= new MediaTime(3, 2) && timeline.Spectrogram?.End >= new MediaTime(3, 2))
+            {
+                ready.TrySetResult();
+            }
+        };
+        try
+        {
+            await coordinator.StartAsync("covered-window-analysis.mkv");
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var waveform = timeline.Waveform;
+            var spectrum = timeline.Spectrogram;
+            release.Set();
+            await coordinator.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+            timeline.Viewport = timeline.Viewport with { StartSeconds = 0.25 };
+            await coordinator.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Same(waveform, timeline.Waveform);
+            Assert.Same(spectrum, timeline.Spectrogram);
+            timeline.Viewport = timeline.Viewport with { StartSeconds = 4 };
+            await coordinator.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.NotSame(spectrum, timeline.Spectrogram);
+            Assert.True(timeline.Spectrogram?.End >= new MediaTime(5));
+            Assert.Equal(8L * WaveformAnalyzer.SAMPLE_RATE, source.FramesRead);
+        }
+        finally
+        {
+            release.Set();
+            await coordinator.ClearAsync();
+        }
+    }
+
+    [Fact]
     public async Task HidingOnlyWaveformReusesThePersistentLayersWithoutFurtherMediaReads()
     {
         await using var context = CreateContext(8);
@@ -157,11 +212,11 @@ public sealed class AnalysisCoordinatorTests
     public async Task StartingWithBothLayersHiddenStillBuildsBothLayersForLaterVisibility()
     {
         await using var context = CreateContext(8);
+        await context.Session.ApplicationContext.Initialization;
         await context.Session.Controller.OpenAsync("hidden-analysis.mkv");
         var timeline = context.Session.ViewModel.Timeline;
         timeline.Viewport = new(0, 80, Width: 640);
-        timeline.IsWaveformVisible = false;
-        timeline.IsSpectrumVisible = false;
+        context.Session.UpdatePreferences(value => value with { TimelineWaveformVisible = false, TimelineSpectrumVisible = false });
         var source = new AnalysisBudgetSource(8L * WaveformAnalyzer.SAMPLE_RATE);
         using var coordinator = CreateCoordinator(context, source);
         await coordinator.StartAsync("hidden-analysis.mkv");
@@ -170,8 +225,7 @@ public sealed class AnalysisCoordinatorTests
         Assert.Null(timeline.Waveform);
         Assert.Null(timeline.Spectrogram);
         var reads = source.FramesRead;
-        timeline.IsWaveformVisible = true;
-        timeline.IsSpectrumVisible = true;
+        context.Session.UpdatePreferences(value => value with { TimelineWaveformVisible = true, TimelineSpectrumVisible = true });
         await coordinator.Completion.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.NotNull(timeline.Waveform);
         Assert.NotNull(timeline.Spectrogram);
@@ -185,11 +239,11 @@ public sealed class AnalysisCoordinatorTests
     public async Task HiddenLayersAreNotPublishedAndRepeatedViewportReusesTheCache(bool waveform, bool spectrum)
     {
         await using var context = CreateContext(8);
+        await context.Session.ApplicationContext.Initialization;
         await context.Session.Controller.OpenAsync("one-analysis-layer.mkv");
         var timeline = context.Session.ViewModel.Timeline;
         timeline.Viewport = new(0, 80, Width: 640);
-        timeline.IsWaveformVisible = waveform;
-        timeline.IsSpectrumVisible = spectrum;
+        context.Session.UpdatePreferences(value => value with { TimelineWaveformVisible = waveform, TimelineSpectrumVisible = spectrum });
         var source = new AnalysisBudgetSource(8L * WaveformAnalyzer.SAMPLE_RATE);
         using var coordinator = CreateCoordinator(context, source);
         await coordinator.StartAsync("one-analysis-layer.mkv");

@@ -31,8 +31,6 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
     private double mediaDuration;
     private double documentDuration = 10;
     private IReadOnlyList<Guid> selectedLayerIds = [];
-    private double scrollMaximum = 1;
-    private double viewportSize = 10;
     private bool isSeeking;
     private bool isSnapEnabled = true;
     private double headerWidth = WorkbenchPreferences.DEFAULT_TIMELINE_HEADER_WIDTH;
@@ -406,18 +404,6 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
 
     public double FullDuration => Math.Max(Math.Max(Math.Max(1, mediaDuration), documentDuration),
         timingPreview is { } preview ? Seconds(preview.End) : 0);
-
-    public double ScrollMaximum
-    {
-        get => scrollMaximum;
-        set => SetProperty(ref scrollMaximum, value);
-    }
-
-    public double ViewportSize
-    {
-        get => viewportSize;
-        set => SetProperty(ref viewportSize, value);
-    }
 
     public bool IsSeeking
     {

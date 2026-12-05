@@ -193,6 +193,39 @@ internal sealed partial class EffectsPanelViewModel
         }
     }
 
+    internal void RefreshPlaybackRows(ProjectLayer layer, bool withinLayer, bool boundaryChanged)
+    {
+        var previousRotation = RotationText;
+        RefreshRows(rotationRows);
+        if (previousRotation != RotationText)
+        {
+            OnPropertyChanged(nameof(RotationText));
+            OnPropertyChanged(nameof(Rotation));
+        }
+        RefreshRows(perspectiveRows);
+        RefreshRows(typographyRows);
+        RefreshRows(fillRows);
+        RefreshRows(strokeRows);
+        RefreshRows(shadowRows);
+        RefreshRows(pathRows);
+        RefreshRows(maskRows);
+        if (boundaryChanged)
+        {
+            OnPropertyChanged(nameof(CanAddPositionKeyframe));
+            OnPropertyChanged(nameof(CanAddScaleKeyframe));
+            OnPropertyChanged(nameof(CanAddOpacityKeyframe));
+            OnPropertyChanged(nameof(CanAddBlurKeyframe));
+        }
+
+        void RefreshRows(AnimationPropertyRowViewModel[] rows)
+        {
+            foreach (var row in rows)
+            {
+                row.RefreshAtTime(layer, withinLayer);
+            }
+        }
+    }
+
     private AnimationPropertyRowViewModel[] Rows(params AnimationProperty[] properties)
     {
         if (SelectedLayer is not { } layer)

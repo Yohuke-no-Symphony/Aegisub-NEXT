@@ -133,23 +133,24 @@ internal sealed partial class WorkbenchSession
         await audioCalibrationCompletion;
     }
 
-    private void RefreshAudioClockStatus()
+    private bool RefreshAudioClockStatus(Exception? error)
     {
         var clock = AudioClock;
         var previous = lastAudioClock;
         lastAudioClock = clock;
-        if (previous?.DeviceId != clock?.DeviceId || previous?.Backend != clock?.Backend || previous?.SampleRate != clock?.SampleRate ||
-            previous?.Channels != clock?.Channels || previous?.Quality != clock?.Quality)
+        var changed = previous?.DeviceId != clock?.DeviceId || previous?.Backend != clock?.Backend || previous?.SampleRate != clock?.SampleRate ||
+            previous?.Channels != clock?.Channels || previous?.Quality != clock?.Quality;
+        if (changed)
         {
             AudioClockChanged?.Invoke(this, EventArgs.Empty);
         }
-        var error = controller.Snapshot.AudioError;
         if (!closing && !IsProjectBusy && !switchingAudioDevice && clock?.Quality == AudioClockQuality.UNAVAILABLE &&
             error is not null && !ReferenceEquals(error, recoveredAudioError) && audioCalibrationCompletion.IsCompleted)
         {
             recoveredAudioError = error;
             QueueAudioDeviceTask(new RebuildAudioOutputTask(this));
         }
+        return changed;
     }
 
     internal async Task RebuildAudioDeviceCoreAsync(AegiTaskExecutionContext context)
