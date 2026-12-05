@@ -16,6 +16,7 @@ internal sealed partial class WorkbenchSession
 
     private void ApplyTimelinePreferences()
     {
+        ViewModel.Timeline.HeaderWidth = preferences.TimelineHeaderWidth;
         ViewModel.Timeline.IsSnapEnabled = preferences.TimelineSnapEnabled;
         ViewModel.Timeline.IsKoumoriAvailable = preferences.Koumori.Enabled;
         ViewModel.Timeline.IsKoumoriSnapEnabled = preferences.Koumori.SnapEnabled;
@@ -36,6 +37,9 @@ internal sealed partial class WorkbenchSession
 
         switch (e.PropertyName)
         {
+            case nameof(ViewModel.Timeline.HeaderWidth):
+                UpdatePreferences(current => current with { TimelineHeaderWidth = ViewModel.Timeline.HeaderWidth });
+                break;
             case nameof(ViewModel.Timeline.IsClassicTimingEnabled):
                 InvalidateTimingSession();
                 UpdatePreferences(current => current with { TimelineClassicTimingEnabled = ViewModel.Timeline.IsClassicTimingEnabled });

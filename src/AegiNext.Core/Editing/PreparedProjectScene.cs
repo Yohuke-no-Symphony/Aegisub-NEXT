@@ -15,6 +15,9 @@ public sealed class PreparedProjectScene
         Document = document;
         Subtitles = document.Subtitles.ToFrozenDictionary(line => line.Id);
         Clips = new(document);
+        var hiddenTracks = document.Tracks.Where(track => track.IsHidden).Select(track => track.Id).ToHashSet();
+        VisibleLayersInDrawingOrder = hiddenTracks.Count == 0 ? Clips.LayersInDrawingOrder :
+            Clips.LayersInDrawingOrder.Where(layer => !hiddenTracks.Contains(layer.TrackId)).ToImmutableArray();
         Layers = document.Layers.ToFrozenDictionary(layer => layer.Id);
         effectCache ??= new();
         Effects = document.Layers.Where(layer => !layer.Tracks.IsEmpty || !layer.Effects.IsEmpty).ToFrozenDictionary(layer => layer.Id,
@@ -23,6 +26,7 @@ public sealed class PreparedProjectScene
 
     public ProjectDocument Document { get; }
     public ProjectClipIndex Clips { get; }
+    internal ImmutableArray<ProjectLayer> VisibleLayersInDrawingOrder { get; }
 
     /// <summary>读取指定片段的只读特效计划，供外部字幕格式构造临时导出投影。</summary>
     public ImmutableArray<CompiledEffectScript> GetEffectPlans(Guid layerId)

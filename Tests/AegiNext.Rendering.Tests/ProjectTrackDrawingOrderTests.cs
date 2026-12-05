@@ -9,7 +9,7 @@ public sealed class ProjectTrackDrawingOrderTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void TrackReorderUpdatesPreviewCachedFrameAndExportPixelsRegardlessOfClipStorageOrder(bool reverseClips)
+    public void TrackOrderAndVisibilityUpdatePreviewAndExportPixelsRegardlessOfClipStorageOrder(bool reverseClips)
     {
         var front = new ProjectTrack();
         var back = new ProjectTrack();
@@ -41,7 +41,20 @@ public sealed class ProjectTrackDrawingOrderTests
         Assert.Equal(new float[] { 0, 0, 1, 1 }, pixels[..4]);
         AssertPixels(renderer, reordered, [(Half)0, (Half)0, (Half)1, (Half)1], [255, 0, 0, 255]);
 
-        renderer.UpdateCachedFramePixels(document, MediaTime.Zero, pixels, changed.Revision);
+        var hiddenFront = document with { Tracks = [front with { IsHidden = true }, back] };
+        var revealBack = renderer.UpdateCachedFramePixels(hiddenFront, MediaTime.Zero, pixels, changed.Revision);
+        Assert.Equal(new float[] { 0, 0, 1, 1 }, pixels[..4]);
+        AssertPixels(renderer, hiddenFront, [(Half)0, (Half)0, (Half)1, (Half)1], [255, 0, 0, 255]);
+
+        var allHidden = hiddenFront with { Tracks = hiddenFront.Tracks.SetItem(1, back with { IsHidden = true }) };
+        var cleared = renderer.UpdateCachedFramePixels(allHidden, MediaTime.Zero, pixels, revealBack.Revision);
+        Assert.True(cleared.Updated);
+        Assert.True(cleared.Empty);
+        Assert.False(renderer.HasPreviewLayers(allHidden, MediaTime.Zero));
+        AssertPixels(renderer, allHidden, [(Half)0, (Half)0, (Half)0, (Half)0], [255, 255, 255, 255]);
+
+        renderer.UpdateCachedFramePixels(document, MediaTime.Zero, pixels, cleared.Revision);
+        AssertPixels(renderer, document, [(Half)1, (Half)0, (Half)0, (Half)1], [0, 0, 255, 255]);
         Assert.Equal(new float[] { 1, 0, 0, 1 }, pixels[..4]);
     }
 
@@ -51,6 +64,8 @@ public sealed class ProjectTrackDrawingOrderTests
         var pixels = new Half[surface.Info.ChannelCount];
         surface.CopyPixels(pixels);
         Assert.Equal(exportPixel, pixels[..4]);
-        Assert.Equal(previewPixel, renderer.ComposePreview(document, MediaTime.Zero, new byte[16], 2, 2, 8)[..4]);
+        var background = new byte[16];
+        Array.Fill(background, byte.MaxValue);
+        Assert.Equal(previewPixel, renderer.ComposePreview(document, MediaTime.Zero, background, 2, 2, 8)[..4]);
     }
 }

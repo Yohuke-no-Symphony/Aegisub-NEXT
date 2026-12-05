@@ -990,6 +990,8 @@
     "Settings.DiscardPresetDraftConfirmation": "この未保存のプリセットを破棄しますか？",
     "Workbench.ClearClipAnimationTracks": "すべてのエフェクトを消去",
     "Workbench.ClearAnimationPropertyTracks": "この種類のエフェクトをすべて消去",
+    "Workbench.HideTrack": "プレビューと動画書き出しでこのトラックを非表示にする",
+    "Workbench.ShowTrack": "プレビューと動画書き出しでこのトラックを表示する",
     "Workbench.SoloSubtitleTrack": "このトラックだけ表示",
     "Workbench.ClearClipAnimationPropertyTracks": "クリップからこの種類のエフェクトを消去",
     "Workbench.LineHeight": "行の高さ",

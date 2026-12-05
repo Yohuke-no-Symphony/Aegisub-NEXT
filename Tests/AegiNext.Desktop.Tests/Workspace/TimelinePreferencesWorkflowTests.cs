@@ -20,6 +20,7 @@ public sealed class TimelinePreferencesWorkflowTests
         var path = Path.Combine(directory.Path, "preferences.json");
         var expected = existingSettings ? new WorkbenchPreferences
         {
+            TimelineHeaderWidth = 230,
             TimelineSnapEnabled = false,
             TimelineStepEnabled = true,
             TimelineAutoSeekEnabled = true,
@@ -70,6 +71,8 @@ public sealed class TimelinePreferencesWorkflowTests
         var notifications = 0;
         application.PreferencesChanged += (_, _) => notifications++;
 
+        first.ViewModel.Timeline.HeaderWidth = 265;
+        AssertOptions(application.Preferences, second.ViewModel.Timeline);
         first.ViewModel.Timeline.IsSnapEnabled = false;
         AssertOptions(application.Preferences, second.ViewModel.Timeline);
         first.ViewModel.Timeline.IsStepEnabled = true;
@@ -84,12 +87,13 @@ public sealed class TimelinePreferencesWorkflowTests
         await application.Completion;
 
         var expected = application.Preferences;
+        Assert.Equal(265, expected.TimelineHeaderWidth);
         Assert.False(expected.TimelineSnapEnabled);
         Assert.True(expected.TimelineStepEnabled);
         Assert.True(expected.TimelineAutoSeekEnabled);
         Assert.False(expected.TimelineSpectrumVisible);
         Assert.False(expected.TimelineWaveformVisible);
-        Assert.Equal(6, notifications);
+        Assert.Equal(7, notifications);
         AssertOptions(expected, first.ViewModel.Timeline);
         AssertOptions(expected, second.ViewModel.Timeline);
         Assert.Same(firstDocument, first.DocumentSnapshot);
@@ -117,6 +121,7 @@ public sealed class TimelinePreferencesWorkflowTests
 
         application.UpdatePreferences(current => current with
         {
+            TimelineHeaderWidth = 190,
             TimelineSnapEnabled = false,
             TimelineStepEnabled = true,
             TimelineAutoSeekEnabled = true,
@@ -147,6 +152,7 @@ public sealed class TimelinePreferencesWorkflowTests
             application.PreferencesChanged += (_, _) => notifications++;
 
             session.ViewModel.Timeline.IsSnapEnabled = false;
+            session.ViewModel.Timeline.HeaderWidth = 221;
             session.ViewModel.Timeline.IsStepEnabled = true;
             session.ViewModel.Timeline.IsAutoSeekEnabled = true;
             session.ViewModel.Timeline.IsSpectrumVisible = false;
@@ -165,6 +171,7 @@ public sealed class TimelinePreferencesWorkflowTests
 
     private static void AssertOptions(WorkbenchPreferences expected, TimelinePanelViewModel timeline)
     {
+        Assert.Equal(expected.TimelineHeaderWidth, timeline.HeaderWidth);
         Assert.Equal(expected.TimelineSnapEnabled, timeline.IsSnapEnabled);
         Assert.Equal(expected.TimelineStepEnabled, timeline.IsStepEnabled);
         Assert.Equal(expected.TimelineAutoSeekEnabled, timeline.IsAutoSeekEnabled);

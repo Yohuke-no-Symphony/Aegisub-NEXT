@@ -53,6 +53,17 @@ public sealed partial class SubtitleTimelineControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == PreferredHeaderWidthProperty)
+        {
+            if (dragMode == TimelineDragMode.HEADER_RESIZE)
+            {
+                FinishHeaderResize(false);
+            }
+            else
+            {
+                PublishViewport(viewport, false);
+            }
+        }
         if (change.Property == IsSpectrumVisibleProperty || change.Property == IsWaveformVisibleProperty)
         {
             audioDrawing.Dispose();

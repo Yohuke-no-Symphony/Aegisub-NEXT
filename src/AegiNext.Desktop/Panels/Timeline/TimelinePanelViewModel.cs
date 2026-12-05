@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Settings;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Media.Analysis;
@@ -34,6 +35,7 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
     private double viewportSize = 10;
     private bool isSeeking;
     private bool isSnapEnabled = true;
+    private double headerWidth = WorkbenchPreferences.DEFAULT_TIMELINE_HEADER_WIDTH;
     private bool isStepEnabled;
     private bool isAutoSeekEnabled;
     private bool isSpectrumVisible = true;
@@ -179,6 +181,9 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
             }
         }
     }
+
+    internal Task SetTrackHiddenAsync(Guid trackId, bool isHidden) =>
+        session.RunCommandAsync(() => session.EditAsync(() => session.Editor.SetTrackHidden(trackId, isHidden)));
 
     private void BeginRenameTrack()
     {
@@ -424,6 +429,12 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
                 session.SetInteractiveSeeking(value);
             }
         }
+    }
+
+    public double HeaderWidth
+    {
+        get => headerWidth;
+        set => SetProperty(ref headerWidth, value);
     }
 
     public bool IsSnapEnabled

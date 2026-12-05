@@ -5,7 +5,7 @@ namespace AegiNext.Desktop.Controls;
 
 internal sealed record TimelineRow(Guid TrackId, string Name, IReadOnlyList<ProjectLayer> Clips,
     bool IsCollapsed, double Top, double Height, TimelineEffectClipLayout Effects,
-    string? StylePresetName = null, bool AutoApplyStyle = true)
+    string? StylePresetName = null, bool AutoApplyStyle = true, bool IsHidden = false)
 {
     private const double STYLE_BADGE_GAP = 2;
     internal double HeaderContentHeight => Height - CurveHeight;

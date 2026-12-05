@@ -166,7 +166,7 @@ public sealed partial class SubtitleTimelineControl
         var padding = 9 / PixelsPerSecond;
         var start = new MediaTime((long)Math.Floor((ViewStart - padding) * 1000000), 1000000);
         var end = new MediaTime((long)Math.Ceiling((ViewStart + VisibleDuration + padding) * 1000000), 1000000);
-        if (dragMode is not (TimelineDragMode.NONE or TimelineDragMode.SEEK or TimelineDragMode.TRACK_REORDER or TimelineDragMode.EFFECT_REORDER))
+        if (dragMode is not (TimelineDragMode.NONE or TimelineDragMode.SEEK or TimelineDragMode.HEADER_RESIZE or TimelineDragMode.TRACK_REORDER or TimelineDragMode.EFFECT_REORDER))
         {
             result = ClipsForRow(row).Where(clip =>
             {
@@ -342,12 +342,12 @@ public sealed partial class SubtitleTimelineControl
                 var headerY = TrackHeaderContentY(row);
                 DrawExpander(context, TimelineRow.ExpanderRectangle(headerY), row.IsCollapsed);
 
-                var nameRectangle = GetTrackHeaderNameRectangle(row, headerY);
+                var nameRectangle = GetTrackHeaderNameRectangle(headerY);
                 using (context.PushClip(nameRectangle))
                 {
                     DrawCenteredText(context, row.Name, nameRectangle, foreground, 11);
                 }
-                DrawTrackSoloToggle(context, row, headerY);
+                DrawTrackHeaderButtons(context, row, headerY);
                 if (row.StyleBadgeRectangle(headerY, HeaderWidth) is { } badge)
                 {
                     using (context.PushOpacity(row.AutoApplyStyle ? 1 : 0.5))
@@ -364,6 +364,7 @@ public sealed partial class SubtitleTimelineControl
 
         context.DrawRectangle(drawingPalette.Surface, null,
             new(0, 0, Bounds.Width, RulerHeight));
+        context.DrawLine(grid, new(HeaderWidth - 0.5, 0), new(HeaderWidth - 0.5, Bounds.Height));
         var step = TimelineTimeScale.MajorStep(PixelsPerSecond);
         var minor = Seconds(TimelineTimeScale.MinorStep(PixelsPerSecond));
         for (var index = Math.Ceiling(ViewStart / minor); index * minor <= ViewStart + VisibleDuration; index++)

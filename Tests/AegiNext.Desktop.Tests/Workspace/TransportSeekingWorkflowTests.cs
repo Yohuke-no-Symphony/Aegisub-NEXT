@@ -1,3 +1,4 @@
+using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controllers;
 using AegiNext.Desktop.Tests.Controllers;
@@ -9,6 +10,33 @@ namespace AegiNext.Desktop.Tests.Workspace;
 [Collection("Workspace session")]
 public sealed class TransportSeekingWorkflowTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HidingTrackKeepsPlaybackPositionAndTransportState(bool playing)
+    {
+        var clock = new ManualPlaybackTimeProvider();
+        var media = new ProjectAsset(Guid.NewGuid(), ProjectAssetKind.MEDIA, "test.mkv");
+        var document = new ProjectDocument { Assets = [media], Media = new(media.Id, 0, null, new(3)) };
+        await using var context = CreateContext(clock, new PreviewTestSource(10, 3000, 4000, 6000, 10000), document);
+        await context.InitializeAsync();
+        var session = context.Session;
+        await session.Controller.OpenAsync(ProjectAssetLocation.Resolve(media, session.ProjectDirectory));
+        await session.Controller.SeekAsync(new(4));
+        if (playing)
+        {
+            await session.Controller.PlayAsync();
+        }
+
+        await session.ViewModel.Timeline.SetTrackHiddenAsync(ProjectTrack.DEFAULT_TRACK_ID, true);
+        await session.WaitForProjectIdleAsync();
+
+        Assert.True(Assert.Single(session.GetPreviewState().Document.Tracks).IsHidden);
+        AssertPlayback(session.Controller, new(4), playing);
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+        AssertPlayback(session.Controller, playing ? new(21, 5) : new(4), playing);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -70,9 +98,9 @@ public sealed class TransportSeekingWorkflowTests
     }
 
     private static WorkspaceSessionTestContext CreateContext(ManualPlaybackTimeProvider clock,
-        IVideoFrameSource source)
+        IVideoFrameSource source, ProjectDocument? document = null)
     {
-        return new(controllerFactory: update => new VideoPreviewController(
+        return new(document, controllerFactory: update => new VideoPreviewController(
             (_, _) => Task.FromResult(new VideoPreviewMedia(0, new(3), new(20))),
             (_, _) => new(_ => source, clock), () => new PreviewTestConverter(), Dispatch, update));
     }

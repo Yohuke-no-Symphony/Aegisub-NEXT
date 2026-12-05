@@ -9,6 +9,30 @@ namespace AegiNext.Application.Tests;
 public sealed class SubtitleTrackEditingTests
 {
     [Fact]
+    public void HiddenTrackKeepsItsClipsAndPersistsAsOneUndoableEdit()
+    {
+        var editor = new ProjectEditor();
+        var track = ProjectTrack.DEFAULT_TRACK_ID;
+        editor.AddSubtitle(new(0), new(2), "one");
+        var before = editor.Snapshot;
+        editor.SetTrackHidden(track, true);
+        var hidden = editor.Snapshot;
+        var saved = ProjectStore.Deserialize(ProjectStore.Serialize(hidden));
+        Assert.True(Assert.Single(saved.Tracks).IsHidden);
+        Assert.Equal(before.Subtitles, hidden.Subtitles);
+        Assert.Equal(before.Layers, hidden.Layers);
+        Assert.Empty(SceneEvaluator.Evaluate(saved, MediaTime.Zero));
+
+        editor.SetTrackHidden(track, true);
+        Assert.True(editor.Undo());
+        Assert.Same(before, editor.Snapshot);
+        Assert.True(editor.Redo());
+        Assert.Same(hidden, editor.Snapshot);
+        editor.SetTrackHidden(track, false);
+        Assert.Single(SceneEvaluator.Evaluate(editor.Snapshot, MediaTime.Zero));
+    }
+
+    [Fact]
     public void TrackCrudAndDisplayReorderingPreserveCompositionAndUndoHistory()
     {
         var editor = new ProjectEditor();

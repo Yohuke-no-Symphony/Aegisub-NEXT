@@ -96,7 +96,6 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     /// <summary>创建可交互时间线。</summary>
     public SubtitleTimelineControl()
     {
-        InitializeTrackSolo();
         InitializeTrackReorder();
         viewportCacheTimer.Tick += OnViewportDrawingSettled;
         Focusable = true;
@@ -221,7 +220,6 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     public double VisibleDuration => viewport.VisibleDuration;
     public TimelineViewport Viewport => viewport;
-    internal double HeaderWidth => Math.Min(128, Bounds.Width * 0.25);
     internal double RulerHeight => Math.Min(24, Bounds.Height * 0.2);
     internal double ContentHeight => contentHeight;
 
@@ -466,6 +464,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         base.OnPointerPressed(e);
         clipPastePointer = e.GetPosition(this);
+        if (TryBeginHeaderResize(e))
+        {
+            return;
+        }
         if (TryRequestClassicTiming(e))
         {
             return;
@@ -495,7 +497,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
         var point = e.GetPosition(this);
         var row = RowAt(point.Y);
-        if (TryRequestTrackSolo(point) || TryRequestTrackCollapse(point))
+        if (TryRequestTrackHeaderButton(point) || TryRequestTrackCollapse(point))
         {
             e.Handled = true;
             return;
@@ -686,6 +688,15 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
         clipPastePointer = point;
+        if (dragMode == TimelineDragMode.HEADER_RESIZE)
+        {
+            if (e.Pointer == capturedPointer)
+            {
+                UpdateHeaderResize(point.X);
+            }
+            e.Handled = true;
+            return;
+        }
         ObserveTrimAlt(e.KeyModifiers);
         if (clipMovePressedAt is { } pressedAt)
         {
@@ -768,7 +779,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             InvalidateSceneDrawing();
         }
         UpdateHover(point);
-        UpdateTrackSoloHover(point);
+        UpdateTrackButtonHover(point);
         UpdateCursor(point);
     }
 
@@ -778,6 +789,16 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerReleased(e);
         clipPastePointer = e.GetPosition(this);
         var mode = dragMode;
+        if (mode == TimelineDragMode.HEADER_RESIZE)
+        {
+            if (e.Pointer == capturedPointer && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                UpdateHeaderResize(e.GetPosition(this).X);
+                FinishHeaderResize(true);
+            }
+            e.Handled = true;
+            return;
+        }
         if (mode == TimelineDragMode.SEEK)
         {
             RequestSeek(TimeAt(e.GetPosition(this).X, e.KeyModifiers));
@@ -858,7 +879,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         ResetTrimAlt();
         clipPasteDisposed = true;
-        DisposeTrackSolo();
+        ClearTrackButtonHover();
         DisposeTrackReorder();
         viewportCacheTimer.Stop();
         viewportCacheTimer.Tick -= OnViewportDrawingSettled;
@@ -890,6 +911,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ResetTrimAlt();
+        ClearTrackButtonHover();
         viewportCacheTimer.Stop();
         clipPastePointer = null;
         Localization.LanguageChanged -= OnLanguageChanged;
@@ -900,7 +922,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        RefreshTrackSoloTooltip();
+        RefreshTrackButtonTooltip();
         InvalidateSceneDrawing();
         if (hoveredMaskClipId.HasValue)
         {
@@ -1009,6 +1031,11 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void CancelDrag()
     {
+        if (dragMode == TimelineDragMode.HEADER_RESIZE)
+        {
+            FinishHeaderResize(false);
+            return;
+        }
         var wasDragging = HasActiveDrag;
         clickPending = false;
         clipMovePressedAt = null;
@@ -1655,10 +1682,11 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
                 TimelineEffectClipProjection.Create(displayedClips, cuesById, expandedEffectClips);
             var height = (track.StylePresetName is null ? 28 : 48) + effects.Height;
             result.Add(new(track.Id, track.Name, clips, collapsed, top, height, effects,
-                track.StylePresetName, track.AutoApplyStyle));
+                track.StylePresetName, track.AutoApplyStyle, track.IsHidden));
             top += height;
         }
         rows = result;
+        RefreshTrackButtonTooltip();
         rowClipIndexes = result.ToDictionary(row => row.TrackId, row => new TimelineVisibleClipIndex(row.Clips));
         VisibleClipIndexBuildCount++;
         InvalidateSceneDrawing();
@@ -1676,6 +1704,11 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void UpdateCursor(Point point)
     {
+        if (dragMode == TimelineDragMode.NONE && IsHeaderResizePoint(point))
+        {
+            Cursor = resizeCursor;
+            return;
+        }
         if (dragMode == TimelineDragMode.EFFECT_REORDER)
         {
             Cursor = effectReorderHorizontal ? null :
@@ -1727,6 +1760,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
+        ClearTrackButtonHover();
         clipPastePointer = null;
         ClearHover();
         if (!HasActiveDrag)

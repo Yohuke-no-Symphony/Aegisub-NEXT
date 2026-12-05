@@ -100,6 +100,8 @@ internal static class WorkbenchIcon
             "Subtitles" or "VIEW_SUBTITLES" or "Karaoke" or "ClearKaraoke" => MaterialIconKind.SubtitlesOutline,
             "SubtitleEditor" or "OPEN_SUBTITLE_DETAILS" => MaterialIconKind.TextBoxEditOutline,
             "View" => MaterialIconKind.Eye,
+            "ShowTrack" => MaterialIconKind.EyeOutline,
+            "HideTrack" => MaterialIconKind.EyeOffOutline,
             "VIEW_PREVIEW" => MaterialIconKind.Monitor,
             "Timeline" or "VIEW_TIMELINE" => MaterialIconKind.Timeline,
             "Magnet" => MaterialIconKind.Magnet,

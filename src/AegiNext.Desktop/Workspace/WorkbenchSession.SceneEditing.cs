@@ -138,8 +138,13 @@ internal sealed partial class WorkbenchSession
     {
         var document = PreviewDocument;
         var layer = document.Layers.FirstOrDefault(value => value.Id == SelectedLayerId);
-        ViewModel.Preview.Scene = new(document, layer, EditingPosition, SceneEditing.Mode,
-            ProjectDirectory, SelectedKeyTime is not null || SceneEditing.GestureTarget is not null, playback.UsesInteractiveQuality,
+        if (layer is not null && document.Tracks.Any(track => track.Id == layer.TrackId && track.IsHidden))
+        {
+            layer = null;
+        }
+        var editingPose = layer is not null && (SelectedKeyTime is not null || SceneEditing.GestureTarget is not null);
+        ViewModel.Preview.Scene = new(document, layer, editingPose ? EditingPosition : ProjectPosition, SceneEditing.Mode,
+            ProjectDirectory, editingPose, playback.UsesInteractiveQuality,
             preferences.PreviewQuality, SceneEditing.CreationShapeKind, SceneEditing.Target);
         ViewModel.DrawingTools.RefreshState();
         Volatile.Write(ref previewState, CreatePreviewState(document));

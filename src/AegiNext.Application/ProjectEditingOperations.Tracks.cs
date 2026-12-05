@@ -100,6 +100,18 @@ public static partial class ProjectEditingOperations
         });
     }
 
+    /// <summary>设置轨道的合成可见性，保留轨道上的所有片段。</summary>
+    public static ProjectDocument SetTrackHidden(ProjectDocument document, Guid trackId, bool hidden)
+    {
+        ProjectValidator.Validate(document);
+        var index = TrackIndex(document, trackId);
+        var track = document.Tracks[index];
+        return track.IsHidden == hidden ? document : document with
+        {
+            Tracks = document.Tracks.SetItem(index, track with { IsHidden = hidden })
+        };
+    }
+
     /// <summary>删除轨道及其全部类型片段；允许删除最后一条轨道，保留其他轨道和共享资源。</summary>
     public static ProjectDocument RemoveTrack(ProjectDocument document, Guid trackId)
     {

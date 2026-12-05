@@ -20,6 +20,12 @@ public sealed partial class ProjectEditor
         Apply("Rename track", document => ProjectEditingOperations.RenameTrack(document, trackId, name));
     }
 
+    /// <summary>设置轨道在预览和视频压制中的隐藏状态，支持撤销。</summary>
+    public void SetTrackHidden(Guid trackId, bool hidden)
+    {
+        Apply(hidden ? "Hide track" : "Show track", document => ProjectEditingOperations.SetTrackHidden(document, trackId, hidden));
+    }
+
     /// <summary>设置轨道后续创建默认样式；明确启用时才同步轨道现有字幕。</summary>
     public void SetSubtitleTrackStyle(Guid trackId, Guid presetId, string presetName, SubtitleStyle style, bool updateExisting = false)
     {

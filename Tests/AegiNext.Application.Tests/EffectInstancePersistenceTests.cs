@@ -12,6 +12,22 @@ public sealed class EffectInstancePersistenceTests
     private static readonly JsonSerializerOptions wireOptions = CreateWireOptions();
 
     [Fact]
+    public void VersionTwentyKeepsVisibleTracksAndExistingEffectInstances()
+    {
+        var editor = new ProjectEditor(EffectInstanceTestSources.Document());
+        editor.AddEffectInstances(editor.Snapshot.Layers[0].Id, "Fade", EffectInstanceTestSources.SOURCE);
+        var expected = ProjectStore.Serialize(editor.Snapshot);
+        var previous = JsonNode.Parse(expected)!.AsObject();
+        previous["version"] = 20;
+        previous["tracks"]![0]!.AsObject().Remove("isHidden");
+
+        var restored = ProjectStore.Deserialize(Encoding.UTF8.GetBytes(previous.ToJsonString()));
+
+        Assert.False(Assert.Single(restored.Tracks).IsHidden);
+        Assert.Equal(expected, ProjectStore.Serialize(restored));
+    }
+
+    [Fact]
     public void VersionNineteenRoundTripsSourceAndAllParameterKindsWithoutDerivedContent()
     {
         var source = EffectInstanceTestSources.SOURCE.Replace("scope clip current", """

@@ -9,6 +9,40 @@ namespace AegiNext.Desktop.Tests.Workspace;
 public sealed class MixedTrackWorkflowTests
 {
     [Fact]
+    public async Task HiddenTrackClearsPreviewHandlesAndKeepsTheTimelineSelectionAcrossUndo()
+    {
+        var document = CreateDocument();
+        var keyTime = new MediaTime(1);
+        var subtitle = document.Layers[0] with { Tracks = [new(AnimationProperty.OPACITY, [new(keyTime, 0.5)])] };
+        document = document with { Layers = document.Layers.SetItem(0, subtitle) };
+        await using var context = new WorkspaceSessionTestContext(document);
+        await context.InitializeAsync();
+        var shape = document.Layers[1];
+        var session = context.Session;
+        Assert.True(session.ViewModel.Timeline.SelectKeyframe(new(subtitle.Id, AnimationProperty.OPACITY, keyTime, keyTime)));
+        var target = session.AnimationTarget;
+        Assert.NotNull(target);
+        Assert.Equal(subtitle.Id, session.ViewModel.Preview.Scene.SelectedLayer?.Id);
+        Assert.True(session.ViewModel.Preview.Scene.IsEditingPose);
+
+        await session.ViewModel.Timeline.SetTrackHiddenAsync(subtitle.TrackId, true);
+
+        Assert.Null(session.ViewModel.Preview.Scene.SelectedLayer);
+        Assert.False(session.ViewModel.Preview.Scene.IsEditingPose);
+        Assert.Equal(target, session.AnimationTarget);
+        Assert.Equal(subtitle.Id, session.ViewModel.Timeline.SelectedLayer?.Id);
+        Assert.True(session.GetPreviewState().Document.Tracks.Single(track => track.Id == subtitle.TrackId).IsHidden);
+        Assert.True(context.Editor.Undo());
+        Assert.Equal(target, session.AnimationTarget);
+        Assert.Equal(subtitle.Id, session.ViewModel.Preview.Scene.SelectedLayer?.Id);
+        Assert.True(session.ViewModel.Preview.Scene.IsEditingPose);
+
+        Assert.True(context.Editor.Redo());
+        session.SelectLayer(shape.Id, [shape.Id]);
+        Assert.Equal(shape.Id, session.ViewModel.Preview.Scene.SelectedLayer?.Id);
+    }
+
+    [Fact]
     public async Task ShapeSelectionSynchronizesTheTrackAndSubtitleListWithoutSelectingATextPayload()
     {
         var document = CreateDocument();

@@ -19,6 +19,7 @@ public sealed class TimelinePreferencesTests
 
         Assert.Null(store.LoadError);
         Assert.Equal(1, preferences.Version);
+        Assert.Equal(128, preferences.TimelineHeaderWidth);
         Assert.True(preferences.TimelineSnapEnabled);
         Assert.False(preferences.TimelineStepEnabled);
         Assert.False(preferences.TimelineAutoSeekEnabled);
@@ -73,6 +74,7 @@ public sealed class TimelinePreferencesTests
             TimelineSpectrumVisible = (combination & 4) != 0,
             TimelineWaveformVisible = (combination & 8) != 0,
             TimelineAutoSeekEnabled = (combination & 16) != 0,
+            TimelineHeaderWidth = 200.5,
             Language = "zh-CN",
             Volume = 0.375f,
             PreviewQuality = PreviewQuality.HIGH
@@ -101,6 +103,7 @@ public sealed class TimelinePreferencesTests
         var original = new WorkbenchPreferences();
         var changes = new[]
         {
+            original with { TimelineHeaderWidth = 250 },
             original with { TimelineSnapEnabled = false },
             original with { TimelineStepEnabled = true },
             original with { TimelineAutoSeekEnabled = true },
@@ -123,10 +126,12 @@ public sealed class TimelinePreferencesTests
     {
         var json = JsonNode.Parse(WorkbenchPreferencesStore.Serialize(new()))!.AsObject();
         Assert.True(json.Remove(nameof(WorkbenchPreferences.TimelineAutoSeekEnabled)));
+        Assert.True(json.Remove(nameof(WorkbenchPreferences.TimelineHeaderWidth)));
 
         var restored = WorkbenchPreferencesStore.Deserialize(Encoding.UTF8.GetBytes(json.ToJsonString()));
 
         Assert.False(restored.TimelineAutoSeekEnabled);
+        Assert.Equal(128, restored.TimelineHeaderWidth);
         Assert.True(restored.TimelineSnapEnabled);
     }
 }

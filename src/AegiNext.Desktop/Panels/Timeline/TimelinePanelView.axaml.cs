@@ -28,6 +28,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     private readonly SubtitleTimelineControl timeline;
     private readonly TimelineOverviewControl overview;
     private readonly MenuItem collapseTrackItem;
+    private readonly MenuItem visibilityTrackItem;
     private readonly MenuItem trackStyleItem;
     private readonly MenuItem autoTrackStyleItem;
     private readonly MenuItem animationClearItem;
@@ -84,6 +85,15 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             }
         };
         TrackMenu.Items.Add(collapseTrackItem);
+        visibilityTrackItem = new() { Name = "ToggleTrackVisibilityMenuItem" };
+        visibilityTrackItem.Click += async (_, _) =>
+        {
+            if (viewModel.Document.Tracks.FirstOrDefault(track => track.Id == viewModel.SelectedTrackId) is { } track)
+            {
+                await viewModel.SetTrackHiddenAsync(track.Id, !track.IsHidden);
+            }
+        };
+        TrackMenu.Items.Add(visibilityTrackItem);
         TrackMenu.Items.Add(new Separator());
         trackStyleItem = CreateMenuItem("SubtitleTrackStyleMenuItem", "TrackSubtitleStyle");
         autoTrackStyleItem = new()
@@ -119,6 +129,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.EffectInstanceTimingChanged += OnEffectInstanceTimingChanged;
         timeline.EffectClipReorderCompleted += OnEffectClipReorderCompleted;
         timeline.TrackSoloRequested += OnTrackSoloRequested;
+        timeline.TrackVisibilityRequested += OnTrackVisibilityRequested;
         timeline.TrackCollapseRequested += OnTrackCollapseRequested;
         timeline.SeekRequested += async (_, e) =>
         {
@@ -374,9 +385,14 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         {
             animationRowCollapsePointer = null;
         }
+        if (ReferenceEquals(e.Source, timeline) && timeline.IsHeaderResizePoint(e.GetPosition(timeline)) &&
+            e.GetCurrentPoint(timeline).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
 
         if (ReferenceEquals(e.Source, timeline) && e.GetCurrentPoint(timeline).Properties.IsLeftButtonPressed &&
-            (timeline.TryRequestTrackSolo(e.GetPosition(timeline)) || timeline.TryRequestTrackCollapse(e.GetPosition(timeline)) ||
+            (timeline.TryRequestTrackHeaderButton(e.GetPosition(timeline)) || timeline.TryRequestTrackCollapse(e.GetPosition(timeline)) ||
                 timeline.TryRequestEffectClipCollapse(e.GetPosition(timeline))))
         {
             animationRowCollapsePointer = e.Pointer;
@@ -488,6 +504,9 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         viewModel.ToggleTrackSolo(e.TrackId);
     }
 
+    private async void OnTrackVisibilityRequested(object? sender, TimelineTrackVisibilityEventArgs e) =>
+        await viewModel.SetTrackHiddenAsync(e.TrackId, e.IsHidden);
+
     private void OnTrackCollapseRequested(object? sender, TimelineTrackCollapseEventArgs e) => viewModel.SetTrackCollapsed(e);
     private void OnClipContextRequested(object? sender, TimelineClipContextEventArgs e)
     {
@@ -525,6 +544,11 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             ? "ExpandTrack" : "CollapseTrack";
         collapseTrackItem.Header = Localization.Get("Workbench." + collapseKey);
         collapseTrackItem.Icon = WorkbenchIcon.Create(collapseKey);
+        var track = viewModel.Document.Tracks.FirstOrDefault(track => track.Id == viewModel.SelectedTrackId);
+        visibilityTrackItem.IsEnabled = track is not null;
+        var visibilityKey = track?.IsHidden == true ? "ShowTrack" : "HideTrack";
+        visibilityTrackItem.Header = Localization.Get("Workbench." + visibilityKey);
+        visibilityTrackItem.Icon = WorkbenchIcon.Create(visibilityKey);
         RefreshStylePresets();
     }
     private void RefreshStylePresets()
@@ -643,6 +667,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             timeline.EffectInstanceTimingChanged -= OnEffectInstanceTimingChanged;
             timeline.EffectClipReorderCompleted -= OnEffectClipReorderCompleted;
             timeline.TrackSoloRequested -= OnTrackSoloRequested;
+            timeline.TrackVisibilityRequested -= OnTrackVisibilityRequested;
             timeline.TrackCollapseRequested -= OnTrackCollapseRequested;
             timeline.EffectClipCollapseRequested -= OnEffectClipCollapseRequested;
             RemoveHandler(PointerPressedEvent, OnPreviewPointerPressed);

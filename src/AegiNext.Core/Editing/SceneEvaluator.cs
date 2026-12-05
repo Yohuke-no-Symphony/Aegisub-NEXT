@@ -18,7 +18,7 @@ public static class SceneEvaluator
     public static ImmutableArray<EvaluatedLayer> Evaluate(PreparedProjectScene scene, MediaTime time)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        return EvaluateLayers(scene.Clips.LayersInDrawingOrder, scene.Subtitles, scene.Effects, time);
+        return EvaluateLayers(scene.VisibleLayersInDrawingOrder, scene.Subtitles, scene.Effects, time);
     }
 
     /// <summary>求关键帧插值或按源顺序叠加原生变换，所有面板、脚本、预览及压制共用此结果。</summary>

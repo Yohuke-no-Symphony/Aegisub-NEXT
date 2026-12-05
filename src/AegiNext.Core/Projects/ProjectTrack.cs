@@ -7,6 +7,7 @@ public sealed record ProjectTrack
     public static ProjectTrack Default { get; } = new() { Id = DEFAULT_TRACK_ID, Name = "Track" };
     public Guid Id { get; init; } = Guid.NewGuid();
     public string Name { get; init; } = "Track";
+    public bool IsHidden { get; init; }
     public SubtitleStyle? DefaultStyle { get; init; }
     public Guid? StylePresetId { get; init; }
     public string? StylePresetName { get; init; }

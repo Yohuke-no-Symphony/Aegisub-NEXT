@@ -90,7 +90,8 @@
         </controlsCommon:OverflowScrollViewer>
       </Border>
       <controls:TimelineOverviewControl Name="TimelineMinimap" Grid.Column="1" Margin="4,2" />
-      <controls:SubtitleTimelineControl Name="Timeline" Grid.Row="1" Grid.Column="1" />
+      <controls:SubtitleTimelineControl Name="Timeline" Grid.Row="1" Grid.Column="1"
+                                       PreferredHeaderWidth="{Binding HeaderWidth, Mode=TwoWay}" />
       <Grid Name="TrackRenameViewport" Grid.Row="1" Grid.Column="1" Margin="8" IsVisible="{Binding IsRenamingTrack}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" MaxWidth="260" />

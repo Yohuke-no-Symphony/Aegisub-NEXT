@@ -1066,6 +1066,8 @@
     "Workbench.CollapseEffectClip": "Collapse effect",
     "Workbench.ClearClipAnimationTracks": "Clear all effects",
     "Workbench.ClearAnimationPropertyTracks": "Clear all effects of this type",
+    "Workbench.HideTrack": "Hide this track in preview and video export",
+    "Workbench.ShowTrack": "Show this track in preview and video export",
     "Workbench.SoloSubtitleTrack": "Show only this track",
     "Workbench.ClearClipAnimationPropertyTracks": "Clear this effect type from clip",
     "Workbench.LetterSpacing": "Letter spacing",

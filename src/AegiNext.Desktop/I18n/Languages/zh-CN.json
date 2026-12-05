@@ -1066,6 +1066,8 @@
     "Workbench.CollapseEffectClip": "收起特效",
     "Workbench.ClearClipAnimationTracks": "清除全部特效",
     "Workbench.ClearAnimationPropertyTracks": "清除此类型的全部特效",
+    "Workbench.HideTrack": "在预览和视频压制中隐藏此轨道",
+    "Workbench.ShowTrack": "在预览和视频压制中显示此轨道",
     "Workbench.SoloSubtitleTrack": "只显示此轨道",
     "Workbench.ClearClipAnimationPropertyTracks": "清除此片段的该类型特效",
     "Workbench.LetterSpacing": "字距",

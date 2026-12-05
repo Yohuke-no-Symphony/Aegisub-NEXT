@@ -16,6 +16,8 @@ namespace AegiNext.Desktop.Settings;
 /// <summary>可持久化并立即应用的桌面偏好。</summary>
 public sealed record WorkbenchPreferences
 {
+    internal const double DEFAULT_TIMELINE_HEADER_WIDTH = 128;
+    internal const double MINIMUM_TIMELINE_HEADER_WIDTH = 88;
     private static readonly SearchValues<char> hexadecimalCharacters = SearchValues.Create("0123456789abcdefABCDEF");
     public int Version { get; init; } = 1;
     public string Language { get; init; } = "system";
@@ -35,6 +37,7 @@ public sealed record WorkbenchPreferences
     public bool AutoCheckUpdates { get; init; } = true;
     public UpdateChannel UpdateChannel { get; init; } = UpdateChannel.INCLUDE_PRERELEASE;
     public bool TimelineClassicTimingEnabled { get; init; }
+    public double TimelineHeaderWidth { get; init; } = DEFAULT_TIMELINE_HEADER_WIDTH;
     public bool TimelineSnapEnabled { get; init; } = true;
     public bool TimelineStepEnabled { get; init; }
     public bool TimelineAutoSeekEnabled { get; init; }
@@ -53,6 +56,7 @@ public sealed record WorkbenchPreferences
     public void Validate()
     {
         if (Version != 1 || !IsValidLanguage(Language) ||
+            !double.IsFinite(TimelineHeaderWidth) || TimelineHeaderWidth < MINIMUM_TIMELINE_HEADER_WIDTH ||
             !Enum.IsDefined(Theme) || !Enum.IsDefined(PreviewQuality) || !Enum.IsDefined(PreviewDecodeMode) || !Enum.IsDefined(UpdateChannel) || !float.IsFinite(Volume) || Volume is < 0 or > 1 ||
             SubtitleAuditionMilliseconds < 1 || MaximumConcurrentTasks is < 1 or > 32 || AccentColor is null || AccentColor.Length != 7 || AccentColor[0] != '#' ||
             AccentColor.AsSpan(1).ContainsAnyExcept(hexadecimalCharacters) || ShortcutBindings.IsDefault || AudioGraph is null || AudioAnalysis is null || Koumori is null || TimelineClips is null || Projects is null || AssetBrowser is null || TimingPostProcessor is null)
@@ -117,6 +121,7 @@ public sealed record WorkbenchPreferences
                AccentColor == other.AccentColor && AudioGraph == other.AudioGraph && AudioAnalysis == other.AudioAnalysis && Koumori == other.Koumori && TimelineClips == other.TimelineClips && Volume.Equals(other.Volume) && WindowMenuOnMac == other.WindowMenuOnMac && PreviewQuality == other.PreviewQuality && PreviewDecodeMode == other.PreviewDecodeMode &&
                SubtitleAuditionMilliseconds == other.SubtitleAuditionMilliseconds && MaximumConcurrentTasks == other.MaximumConcurrentTasks && TimelineClassicTimingEnabled == other.TimelineClassicTimingEnabled &&
                AutoCheckUpdates == other.AutoCheckUpdates && UpdateChannel == other.UpdateChannel &&
+               TimelineHeaderWidth.Equals(other.TimelineHeaderWidth) &&
                TimelineSnapEnabled == other.TimelineSnapEnabled && TimelineStepEnabled == other.TimelineStepEnabled &&
                TimelineAutoSeekEnabled == other.TimelineAutoSeekEnabled &&
                TimelineSpectrumVisible == other.TimelineSpectrumVisible && TimelineWaveformVisible == other.TimelineWaveformVisible &&
@@ -149,6 +154,7 @@ public sealed record WorkbenchPreferences
         hash.Add(AutoCheckUpdates);
         hash.Add(UpdateChannel);
         hash.Add(TimelineClassicTimingEnabled);
+        hash.Add(TimelineHeaderWidth);
         hash.Add(TimelineSnapEnabled);
         hash.Add(TimelineStepEnabled);
         hash.Add(TimelineAutoSeekEnabled);

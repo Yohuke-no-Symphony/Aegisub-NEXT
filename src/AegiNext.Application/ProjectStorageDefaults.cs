@@ -13,6 +13,7 @@ internal static class ProjectStorageDefaults
             ? RestoreTimeline(document.TimelineViewState, timelineJson) : new TimelineViewState();
         return document with
         {
+            Version = ProjectDocument.CURRENT_VERSION,
             ColorTags = Has(root, "colorTags") ? document.ColorTags : [],
             TimelineViewState = timeline!,
             Tracks = Map(document.Tracks, root, "tracks", static (track, item) => !Has(item, "autoApplyStyle")
