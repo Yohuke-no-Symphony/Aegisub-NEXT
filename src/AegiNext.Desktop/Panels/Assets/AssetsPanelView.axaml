@@ -1,29 +1,62 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:icons="using:Material.Icons.Avalonia" xmlns:vm="using:AegiNext.Desktop.Panels.Assets"
+             xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:controls="using:AegiNext.Desktop.Controls" xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Panels.Assets.AssetsPanelView" x:DataType="vm:AssetsPanelViewModel" Classes="business-surface">
   <UserControl.Resources>
     <DataTemplate x:Key="AssetListTemplate" x:DataType="vm:AssetLibraryRow">
-      <Grid ColumnDefinitions="24,*,Auto,Auto" ColumnSpacing="8" Height="24" ToolTip.Tip="{Binding DetailsTooltip}">
-        <controls:AssetThumbnail Width="{Binding ListThumbnailSize}" Height="{Binding ListThumbnailSize}" VerticalAlignment="Center"
-                                 ThumbnailPixelSize="{Binding ListThumbnailPixelSize}" Asset="{Binding Asset}" Directory="{Binding Directory}" Stretch="Uniform" />
-        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-        <icons:MaterialIcon Grid.Column="2" Kind="AlertCircleOutline" Width="16" Height="16" VerticalAlignment="Center"
+      <Grid ColumnDefinitions="24,*,Auto,Auto" Height="24" ToolTip.Tip="{Binding DetailsTooltip}">
+        <Panel VerticalAlignment="Center">
+          <controls:AssetThumbnail x:Name="ListThumbnail" Width="{Binding ListThumbnailSize}" Height="{Binding ListThumbnailSize}"
+                                   ThumbnailPixelSize="{Binding ListThumbnailPixelSize}" Asset="{Binding Asset}" Directory="{Binding Directory}" Stretch="Uniform" />
+          <icons:MaterialIcon Kind="ImageOutline" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}"
+                              IsVisible="{Binding Source, ElementName=ListThumbnail, Converter={x:Static converters:ObjectConverters.IsNull}}" />
+        </Panel>
+        <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <icons:MaterialIcon Grid.Column="2" Margin="4,0,0,0" Kind="AlertCircleOutline" Width="16" Height="16" VerticalAlignment="Center"
                             IsVisible="{Binding HasStatus}" ToolTip.Tip="{Binding Status}" Foreground="{DynamicResource PreviewMuted}" />
-        <TextBlock Grid.Column="3" Text="{Binding UsageLabel}" Classes="field" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="3" Margin="8,0,0,0" Text="{Binding UsageLabel}" Classes="field asset-usage" VerticalAlignment="Center" />
       </Grid>
     </DataTemplate>
     <DataTemplate x:Key="AssetIconTemplate" x:DataType="vm:AssetLibraryRow">
       <StackPanel Width="{Binding IconItemWidth}" Spacing="2" ToolTip.Tip="{Binding DetailsTooltip}">
-        <controls:AssetThumbnail Width="{Binding ThumbnailSize}" Height="{Binding ThumbnailSize}"
-                                 ThumbnailPixelSize="{Binding ThumbnailPixelSize}" Asset="{Binding Asset}" Directory="{Binding Directory}" Stretch="Uniform" />
+        <Border Background="{DynamicResource PreviewBackground}" CornerRadius="4" ClipToBounds="True">
+          <Panel Height="{Binding ThumbnailSize}">
+            <controls:AssetThumbnail x:Name="IconThumbnail" Width="{Binding ThumbnailSize}" Height="{Binding ThumbnailSize}"
+                                     ThumbnailPixelSize="{Binding ThumbnailPixelSize}" Asset="{Binding Asset}" Directory="{Binding Directory}" Stretch="Uniform" />
+            <icons:MaterialIcon Kind="ImageOutline" Width="24" Height="24" Foreground="{DynamicResource PreviewMuted}"
+                                IsVisible="{Binding Source, ElementName=IconThumbnail, Converter={x:Static converters:ObjectConverters.IsNull}}" />
+          </Panel>
+        </Border>
         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
         <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}" TextTrimming="CharacterEllipsis" TextAlignment="Center" Classes="field" />
       </StackPanel>
     </DataTemplate>
   </UserControl.Resources>
-  <common:OverflowScrollViewer Name="AssetsPanelScrollViewer" Margin="6">
-    <common:OverflowGrid Name="AssetBrowserColumns" RowSpacing="4">
+  <UserControl.Styles>
+    <ContainerQuery Name="AssetContents" Query="max-width: 180">
+      <Style Selector="TextBlock.asset-usage">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+    </ContainerQuery>
+    <Style Selector="StackPanel#AssetToolbar">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Margin" Value="8,0,0,0" />
+    </Style>
+    <ContainerQuery Name="AssetToolbarArea" Query="max-width: 300">
+      <Style Selector="TextBox#AssetSearchInput">
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+      <Style Selector="StackPanel#AssetToolbar">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <common:OverflowScrollViewer Name="AssetsPanelScrollViewer">
+    <common:OverflowGrid Name="AssetBrowserColumns" Background="{DynamicResource PreviewSurface}">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
@@ -34,45 +67,94 @@
         <ColumnDefinition Width="6" />
         <ColumnDefinition Width="*" MinWidth="88" />
       </Grid.ColumnDefinitions>
-      <Grid Grid.ColumnSpan="3" ColumnDefinitions="*,Auto" ColumnSpacing="4">
-        <TextBox Name="AssetSearchInput" PlaceholderText="{Loc Key=Workbench.SearchAssets}" Text="{Binding Search, Mode=TwoWay}" />
-        <StackPanel Grid.Column="1" Name="AssetToolbar" Orientation="Horizontal" Spacing="4">
-          <Button Name="ImportAssetsButton" Classes="icon-button" Command="{Binding ImportCommand}"
-                  ToolTip.Tip="{Loc Key=Workbench.ImportImages}" AutomationProperties.Name="{Loc Key=Workbench.ImportImages}">
-            <icons:MaterialIcon Kind="Import" />
-          </Button>
-          <Button Classes="icon-button" Command="{Binding CollectCommand}"
-                  ToolTip.Tip="{Loc Key=Workbench.CollectAssets}" AutomationProperties.Name="{Loc Key=Workbench.CollectAssets}">
-            <icons:MaterialIcon Kind="FolderDownload" />
-          </Button>
-          <common:ToolbarToggleButton Name="AssetListViewButton" Command="{Binding ListViewCommand}" IsChecked="{Binding IsListView, Mode=OneWay}"
-                                      ToolTip.Tip="{Loc Key=Workbench.AssetListView}" AutomationProperties.Name="{Loc Key=Workbench.AssetListView}">
-            <icons:MaterialIcon Kind="ViewList" />
-          </common:ToolbarToggleButton>
-          <common:ToolbarToggleButton Name="AssetIconViewButton" Command="{Binding IconViewCommand}" IsChecked="{Binding IsIconView, Mode=OneWay}"
-                                      ToolTip.Tip="{Loc Key=Workbench.AssetIconView}" AutomationProperties.Name="{Loc Key=Workbench.AssetIconView}">
-            <icons:MaterialIcon Kind="ViewGrid" />
-          </common:ToolbarToggleButton>
-        </StackPanel>
-      </Grid>
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-        <TextBlock Classes="field" Text="{Loc Key=Workbench.AssetFolders}" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Classes="icon-button" Command="{Binding AddFolderCommand}"
+      <Border Grid.ColumnSpan="3" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1" Padding="8,6">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Container.Name="AssetToolbarArea" Container.Sizing="Width">
+          <TextBox Name="AssetSearchInput" MinWidth="0" Height="{StaticResource WorkbenchControlHeight}" VerticalAlignment="Center"
+                   PlaceholderText="{Loc Key=Workbench.SearchAssets}" AutomationProperties.Name="{Loc Key=Workbench.SearchAssets}"
+                   Text="{Binding Search, Mode=TwoWay}">
+            <TextBox.InnerLeftContent>
+              <icons:MaterialIcon Kind="Magnify" Width="16" Height="16" Margin="8,0,0,0"
+                                  Foreground="{DynamicResource PreviewMuted}" IsHitTestVisible="False" />
+            </TextBox.InnerLeftContent>
+            <TextBox.InnerRightContent>
+              <Button Name="ClearAssetSearchButton" Classes="icon-button" Focusable="False" Background="Transparent" BorderThickness="0"
+                      Command="{Binding ClearSearchCommand}" IsVisible="{Binding Search, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                      ToolTip.Tip="{Loc Key=Workbench.ClearAssetSearch}" AutomationProperties.Name="{Loc Key=Workbench.ClearAssetSearch}">
+                <icons:MaterialIcon Kind="Close" Width="14" Height="14" />
+              </Button>
+            </TextBox.InnerRightContent>
+          </TextBox>
+          <StackPanel Name="AssetToolbar" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="6">
+            <Button Name="ImportAssetsButton" Classes="icon-button" Command="{Binding ImportCommand}"
+                    ToolTip.Tip="{Loc Key=Workbench.ImportImages}" AutomationProperties.Name="{Loc Key=Workbench.ImportImages}">
+              <icons:MaterialIcon Kind="ImagePlus" Width="18" Height="18" />
+            </Button>
+            <StackPanel Orientation="Horizontal" AutomationProperties.Name="{Loc Key=Workbench.AssetViewMode}">
+              <common:ToolbarToggleButton Name="AssetListViewButton" CornerRadius="6,0,0,6"
+                                          Command="{Binding ListViewCommand}" IsChecked="{Binding IsListView, Mode=OneWay}"
+                                          ToolTip.Tip="{Loc Key=Workbench.AssetListView}" AutomationProperties.Name="{Loc Key=Workbench.AssetListView}">
+                <icons:MaterialIcon Kind="ViewList" Width="16" Height="16" />
+              </common:ToolbarToggleButton>
+              <common:ToolbarToggleButton Name="AssetIconViewButton" CornerRadius="0,6,6,0"
+                                          Command="{Binding IconViewCommand}" IsChecked="{Binding IsIconView, Mode=OneWay}"
+                                          ToolTip.Tip="{Loc Key=Workbench.AssetIconView}" AutomationProperties.Name="{Loc Key=Workbench.AssetIconView}">
+                <icons:MaterialIcon Kind="ViewGrid" Width="16" Height="16" />
+              </common:ToolbarToggleButton>
+            </StackPanel>
+            <Button Name="AssetActionsButton" Classes="icon-button"
+                    ToolTip.Tip="{Loc Key=Workbench.AssetActions}" AutomationProperties.Name="{Loc Key=Workbench.AssetActions}">
+              <icons:MaterialIcon Kind="DotsHorizontal" Width="18" Height="18" />
+              <Button.Flyout>
+                <MenuFlyout>
+                  <MenuItem Header="{Loc Key=Workbench.AddAssetFolder}" Command="{Binding AddFolderCommand}">
+                    <MenuItem.Icon><icons:MaterialIcon Kind="FolderPlus" /></MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="{Loc Key=Workbench.CollectAssets}" Command="{Binding CollectCommand}">
+                    <MenuItem.Icon><icons:MaterialIcon Kind="FolderDownload" /></MenuItem.Icon>
+                  </MenuItem>
+                  <Separator />
+                  <MenuItem Header="{Loc Key=Settings.CopyImportedAssetsToSources}" ToggleType="CheckBox"
+                            IsChecked="{Binding CopyImportedAssetsToSources, Mode=TwoWay}" />
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Grid.Row="1" Grid.RowSpan="2" Background="{DynamicResource PreviewBackground}" />
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="8,4,2,2">
+        <TextBlock Classes="field" Text="{Loc Key=Workbench.AssetFolders}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="icon-button" Command="{Binding AddFolderCommand}" Background="Transparent" BorderThickness="0"
                 ToolTip.Tip="{Loc Key=Workbench.AddAssetFolder}" AutomationProperties.Name="{Loc Key=Workbench.AddAssetFolder}">
-          <icons:MaterialIcon Kind="FolderPlus" />
+          <icons:MaterialIcon Kind="FolderPlus" Width="16" Height="16" />
         </Button>
       </Grid>
-      <TreeView Grid.Row="2" Name="FolderTree" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder, Mode=TwoWay}" DragDrop.AllowDrop="True">
+      <TreeView Grid.Row="2" Name="FolderTree" Margin="4,0,0,0" Padding="0" Background="Transparent" BorderThickness="0"
+                ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder, Mode=TwoWay}" DragDrop.AllowDrop="True"
+                AutomationProperties.Name="{Loc Key=Workbench.AssetFolders}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <TreeView.Resources>
+          <Thickness x:Key="TreeViewItemExpandCollapseChevronMargin">4,0</Thickness>
+          <StaticResource x:Key="TreeViewItemBackgroundSelected" ResourceKey="WorkbenchDockTabSelectedBackground" />
+          <StaticResource x:Key="TreeViewItemBackgroundSelectedPointerOver" ResourceKey="WorkbenchDockTabSelectedBackground" />
+          <StaticResource x:Key="TreeViewItemBackgroundPointerOver" ResourceKey="WorkbenchSectionHover" />
+        </TreeView.Resources>
         <TreeView.Styles>
           <Style Selector="TreeViewItem">
             <Setter Property="IsExpanded" Value="True" />
             <Setter Property="MinHeight" Value="28" />
             <Setter Property="Padding" Value="4,2" />
+            <Setter Property="CornerRadius" Value="4" />
+          </Style>
+          <Style Selector="TreeViewItem[Level=0][ItemCount=0] /template/ Panel#PART_ExpandCollapseChevronContainer">
+            <Setter Property="IsVisible" Value="False" />
           </Style>
         </TreeView.Styles>
         <TreeView.ItemTemplate>
           <TreeDataTemplate x:DataType="vm:AssetFolderNode" ItemsSource="{Binding Children}">
-            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <Grid ColumnDefinitions="16,*" ColumnSpacing="6" ToolTip.Tip="{Binding Name}">
+              <icons:MaterialIcon Kind="FolderOutline" Width="16" Height="16" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </Grid>
           </TreeDataTemplate>
         </TreeView.ItemTemplate>
         <TreeView.ContextMenu>
@@ -86,10 +168,13 @@
           </ContextMenu>
         </TreeView.ContextMenu>
       </TreeView>
+      <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Background="{DynamicResource PreviewBackground}"
+              BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,1,0" />
       <GridSplitter Name="AssetFolderSplitter" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" />
       <ListBox Grid.Row="1" Grid.RowSpan="2" Grid.Column="2" Name="AssetList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-               Background="Transparent" BorderThickness="0"
+               Background="Transparent" BorderThickness="0" Padding="0" Margin="4,0"
+               Container.Name="AssetContents" Container.Sizing="Width"
                Classes.list-mode="{Binding IsListView}" Classes.icon-mode="{Binding IsIconView}"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" DragDrop.AllowDrop="True">
         <ListBox.Styles>
@@ -97,10 +182,17 @@
             <Setter Property="Padding" Value="4" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="MinWidth" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
           </Style>
           <Style Selector="ListBox.list-mode ListBoxItem">
             <Setter Property="Height" Value="32" />
+          </Style>
+          <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource WorkbenchSectionHover}" />
+          </Style>
+          <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
           </Style>
         </ListBox.Styles>
         <ListBox.ContextMenu>
@@ -125,6 +217,9 @@
           </ContextMenu>
         </ListBox.ContextMenu>
       </ListBox>
+      <TextBlock Grid.Row="1" Grid.RowSpan="2" Grid.Column="2" Name="AssetEmptyMessage" Text="{Binding EmptyMessage}"
+                 IsVisible="{Binding !Items.Count}" IsHitTestVisible="False" Margin="8" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 Foreground="{DynamicResource PreviewMuted}" TextAlignment="Center" TextWrapping="Wrap" />
     </common:OverflowGrid>
   </common:OverflowScrollViewer>
 </UserControl>

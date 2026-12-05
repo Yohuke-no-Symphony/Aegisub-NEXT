@@ -28,6 +28,7 @@ internal sealed class AssetsPanelViewModel : ObservableObject, IDisposable
         ImportCommand = Command(() => session.Assets.PickImportAsync(false, SelectedFolder?.Id));
         PlaceCommand = Command(() => SelectedItem is { } item ? session.Assets.PlaceAsync(item.Id) : Task.CompletedTask);
         CollectCommand = Command(() => session.Assets.CollectAsync());
+        ClearSearchCommand = new RelayCommand(() => Search = string.Empty);
         AddFolderCommand = Command(() => session.EditAsync(() =>
         {
             var id = Guid.NewGuid();
@@ -48,6 +49,7 @@ internal sealed class AssetsPanelViewModel : ObservableObject, IDisposable
     public ICommand ImportCommand { get; }
     public ICommand PlaceCommand { get; }
     public ICommand CollectCommand { get; }
+    public ICommand ClearSearchCommand { get; }
     public ICommand AddFolderCommand { get; }
     public ICommand ListViewCommand { get; }
     public ICommand IconViewCommand { get; }
@@ -57,6 +59,23 @@ internal sealed class AssetsPanelViewModel : ObservableObject, IDisposable
     public bool IsIconView => !IsListView;
     public double ThumbnailSize => session.Preferences.AssetBrowser.ThumbnailSize;
     public double FolderPaneWidth => session.Preferences.AssetBrowser.FolderPaneWidth;
+    public string EmptyMessage => Localization.Get(string.IsNullOrWhiteSpace(Search)
+        ? "Workbench.AssetFolderEmpty" : "Workbench.AssetSearchEmpty");
+
+    public bool CopyImportedAssetsToSources
+    {
+        get => session.Preferences.Projects.CopyImportedAssetsToSources;
+        set
+        {
+            if (CopyImportedAssetsToSources != value)
+            {
+                session.UpdatePreferences(current => current with
+                {
+                    Projects = current.Projects with { CopyImportedAssetsToSources = value }
+                });
+            }
+        }
+    }
 
     public AssetFolderNode? SelectedFolder
     {
@@ -91,6 +110,7 @@ internal sealed class AssetsPanelViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref search, value))
             {
+                OnPropertyChanged(nameof(EmptyMessage));
                 RefreshItems();
             }
         }
@@ -184,7 +204,11 @@ internal sealed class AssetsPanelViewModel : ObservableObject, IDisposable
     private AsyncRelayCommand Command(Func<Task> execute) => new(() => session.RunCommandAsync(execute));
 
     private void OnDocumentChanged(object? sender, ProjectEditorChangedEventArgs e) => Refresh();
-    private void OnLanguageChanged(object? sender, EventArgs e) => Refresh();
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(EmptyMessage));
+        Refresh();
+    }
 
     private void OnPreferencesChanged(object? sender, EventArgs e)
     {
@@ -192,6 +216,7 @@ internal sealed class AssetsPanelViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsIconView));
         OnPropertyChanged(nameof(ThumbnailSize));
         OnPropertyChanged(nameof(FolderPaneWidth));
+        OnPropertyChanged(nameof(CopyImportedAssetsToSources));
         foreach (var item in Items)
         {
             item.ThumbnailSize = ThumbnailSize;
