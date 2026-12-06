@@ -9,6 +9,7 @@ internal enum TimelineDragMode
     TRIM_END,
     TRACK_REORDER,
     HEADER_RESIZE,
+    AUDIO_TRACK_RESIZE,
     EFFECT_REORDER,
     KEYFRAME,
     EFFECT_MOVE,

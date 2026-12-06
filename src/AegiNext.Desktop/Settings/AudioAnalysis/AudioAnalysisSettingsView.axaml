@@ -31,6 +31,18 @@
           <CheckBox Name="AudioSeparateTracksCheckBox" Content="{Loc Key=Settings.AudioSeparateTracks}"
                     IsChecked="{Binding ShowAudioOnSeparateTracks, Mode=TwoWay}" />
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
+            <inputs:NumericDragLabel Name="SpectrogramTrackHeightInputTitle" Text="{Loc Key=Settings.SpectrogramTrackHeight}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrogramTrackHeightInput}" />
+            <inputs:NumericDraftInput Name="SpectrogramTrackHeightInput" Grid.Column="1" RawText="{Binding SpectrogramTrackHeightText, Mode=TwoWay}"
+                Minimum="{Binding MinimumTrackHeight}" Maximum="{Binding MaximumTrackHeight}" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
+                AutomationProperties.Name="{Loc Key=Settings.SpectrogramTrackHeight}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
+            <inputs:NumericDragLabel Name="WaveformTrackHeightInputTitle" Text="{Loc Key=Settings.WaveformTrackHeight}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #WaveformTrackHeightInput}" />
+            <inputs:NumericDraftInput Name="WaveformTrackHeightInput" Grid.Column="1" RawText="{Binding WaveformTrackHeightText, Mode=TwoWay}"
+                Minimum="{Binding MinimumTrackHeight}" Maximum="{Binding MaximumTrackHeight}" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
+                AutomationProperties.Name="{Loc Key=Settings.WaveformTrackHeight}" />
+          </Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
             <inputs:NumericDragLabel Name="WaveformGainInputTitle" Text="{Loc Key=Settings.AudioWaveformGain}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #WaveformGainInput}" />
             <inputs:NumericDraftInput Name="WaveformGainInput" Grid.Column="1" RawText="{Binding WaveformGainText, Mode=TwoWay}"
                 Minimum="0.25" Maximum="8" Increment="0.25" FormatString="0.###" PreserveDoublePrecision="True"

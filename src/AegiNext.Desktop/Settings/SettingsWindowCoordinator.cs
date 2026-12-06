@@ -58,6 +58,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         }
 
         var window = new SettingsWindow(applicationContext.Preferences);
+        window.ViewModel.AudioAnalysis.UpdateAudioTrackHeights(applicationContext.AudioTrackHeights.Current);
         window.ViewModel.Mcp.Attach(applicationContext.McpAutomation, applicationContext.PreferencesStore.DirectoryPath);
         Window = window;
         this.session = session;
@@ -139,6 +140,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.ViewModel.ColorTags.ConfirmLeaveAsync = () => dialogs!.ConfirmColorTagChangesAsync();
         window.ViewModel.Mcp.ConfirmSkillReplacementAsync = dialogs!.ConfirmMcpSkillReplacementAsync;
         applicationContext.PreferencesChanged += OnPreferencesChanged;
+        applicationContext.AudioTrackHeights.Changed += OnAudioTrackHeightsChanged;
         applicationContext.StylesChanged += OnStylesChanged;
         applicationContext.ColorTagsChanged += OnColorTagsChanged;
         applicationContext.BusyChanged += OnBusyChanged;
@@ -153,6 +155,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.TasksChanged += OnTasksChanged;
         window.UpdatesChanged += OnUpdatesChanged;
         window.AudioAnalysisChanged += OnAudioAnalysisChanged;
+        window.ViewModel.AudioAnalysis.AudioTrackHeightChanged += OnAudioTrackHeightChanged;
         window.KoumoriChanged += OnKoumoriChanged;
         window.AudioAnalysisRebuildRequested += OnAudioAnalysisRebuildRequested;
         window.TimingPreferencesChanged += OnTimingPreferencesChanged;
@@ -172,6 +175,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.ViewModel.ColorTags.ConfirmLeaveAsync = null;
         window.ViewModel.Mcp.ConfirmSkillReplacementAsync = null;
         applicationContext.PreferencesChanged -= OnPreferencesChanged;
+        applicationContext.AudioTrackHeights.Changed -= OnAudioTrackHeightsChanged;
         applicationContext.StylesChanged -= OnStylesChanged;
         applicationContext.ColorTagsChanged -= OnColorTagsChanged;
         applicationContext.BusyChanged -= OnBusyChanged;
@@ -186,6 +190,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.TasksChanged -= OnTasksChanged;
         window.UpdatesChanged -= OnUpdatesChanged;
         window.AudioAnalysisChanged -= OnAudioAnalysisChanged;
+        window.ViewModel.AudioAnalysis.AudioTrackHeightChanged -= OnAudioTrackHeightChanged;
         window.KoumoriChanged -= OnKoumoriChanged;
         window.AudioAnalysisRebuildRequested -= OnAudioAnalysisRebuildRequested;
         window.TimingPreferencesChanged -= OnTimingPreferencesChanged;
@@ -338,6 +343,12 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     {
         UpdatePreferences(value => value with { AudioAnalysis = e.Preferences });
     }
+
+    private void OnAudioTrackHeightsChanged(object? sender, EventArgs e) =>
+        Window?.ViewModel.AudioAnalysis.UpdateAudioTrackHeights(applicationContext.AudioTrackHeights.Current);
+
+    private void OnAudioTrackHeightChanged(object? sender, TimelineAudioTrackHeightChangedEventArgs e) =>
+        applicationContext.AudioTrackHeights.SetHeight(e.Track, e.Height);
 
     private void OnAudioAnalysisRebuildRequested(object? sender, AudioAnalysisRebuildRequestedEventArgs e)
     {

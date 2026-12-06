@@ -1044,6 +1044,8 @@
     "Settings.AudioSegmentSamples": "区間ごとのサンプル数",
     "Settings.AudioDisplay": "表示",
     "Settings.AudioSeparateTracks": "波形とスペクトログラムを別々のトラックに表示",
+    "Settings.SpectrogramTrackHeight": "スペクトログラムトラックの高さ",
+    "Settings.WaveformTrackHeight": "波形トラックの高さ",
     "Settings.AudioWaveformGain": "波形のゲイン",
     "Settings.AudioSpectrumBrightness": "スペクトログラムの明るさ",
     "Settings.AudioSpectrumContrast": "スペクトログラムのコントラスト",

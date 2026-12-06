@@ -53,6 +53,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         InitializeAssetDrop();
         timeline.SetAudioGraphPalette(session.Preferences.AudioGraph);
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
+        timeline.SetAudioTrackHeights(session.ApplicationContext.AudioTrackHeights.Current);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
         timeline.SetClipPalette(session.Preferences.TimelineClips);
         overview = this.FindControl<TimelineOverviewControl>("TimelineMinimap")!;
@@ -170,6 +171,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         };
         viewModel.PropertyChanged += OnViewModelChanged;
         session.PreferencesChanged += OnPreferencesChanged;
+        session.ApplicationContext.AudioTrackHeights.Changed += OnAudioTrackHeightsChanged;
+        timeline.AudioTrackHeightChanged += OnAudioTrackHeightChanged;
         Localization.LanguageChanged += OnLanguageChanged;
         session.StyleLibraryChanged += OnStyleLibraryChanged;
         session.ViewModel.GesturesCancelled += OnGesturesCancelled;
@@ -600,6 +603,12 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.SetClipPalette(session.Preferences.TimelineClips);
         timeline.InvalidateVisual();
     }
+    private void OnAudioTrackHeightsChanged(object? sender, EventArgs e) =>
+        timeline.SetAudioTrackHeights(session.ApplicationContext.AudioTrackHeights.Current);
+
+    private void OnAudioTrackHeightChanged(object? sender, TimelineAudioTrackHeightChangedEventArgs e) =>
+        session.ApplicationContext.AudioTrackHeights.SetHeight(e.Track, e.Height);
+
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         viewModel.RefreshKoumoriStatus();
@@ -662,6 +671,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             DetachScalingHost();
             viewModel.PropertyChanged -= OnViewModelChanged;
             session.PreferencesChanged -= OnPreferencesChanged;
+            session.ApplicationContext.AudioTrackHeights.Changed -= OnAudioTrackHeightsChanged;
+            timeline.AudioTrackHeightChanged -= OnAudioTrackHeightChanged;
             Localization.LanguageChanged -= OnLanguageChanged;
             session.StyleLibraryChanged -= OnStyleLibraryChanged;
             session.ViewModel.GesturesCancelled -= OnGesturesCancelled;

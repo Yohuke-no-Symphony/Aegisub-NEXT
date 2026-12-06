@@ -21,6 +21,8 @@ public sealed partial class AudioAnalysisSettingsView : UserControl
                  {
                      ("MaximumWorkersInput", AudioAnalysisSettingsField.MAXIMUM_WORKERS),
                      ("MemoryBudgetInput", AudioAnalysisSettingsField.MEMORY_BUDGET),
+                     ("SpectrogramTrackHeightInput", AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT),
+                     ("WaveformTrackHeightInput", AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT),
                      ("WaveformGainInput", AudioAnalysisSettingsField.WAVEFORM_GAIN),
                      ("SpectrumBrightnessInput", AudioAnalysisSettingsField.SPECTRUM_BRIGHTNESS),
                      ("SpectrumContrastInput", AudioAnalysisSettingsField.SPECTRUM_CONTRAST),

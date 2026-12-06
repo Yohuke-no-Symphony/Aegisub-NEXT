@@ -1,4 +1,5 @@
 using System.Globalization;
+using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Media.Analysis;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,6 +13,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
     private readonly Dictionary<AudioAnalysisSettingsField, string> drafts = [];
     private readonly HashSet<AudioAnalysisSettingsField> invalidFields = [];
     private AudioAnalysisPreferences preferences;
+    private TimelineAudioTrackHeights audioTrackHeights = new();
     private AudioAnalysisRecipe draftRecipe;
     private bool recipeInvalid;
 
@@ -32,11 +34,14 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
 
     public event EventHandler<AudioAnalysisPreferencesChangedEventArgs>? Changed;
     public event EventHandler<AudioAnalysisRebuildRequestedEventArgs>? RebuildRequested;
+    internal event EventHandler<TimelineAudioTrackHeightChangedEventArgs>? AudioTrackHeightChanged;
     public RelayCommand ApplyCommand { get; }
     public RelayCommand ResetCommand { get; }
     public AudioAnalysisPreferences Preferences => preferences;
     public int MaximumWorkersLimit { get; } = AudioAnalysisExecutionOptions.HardwareMaximumWorkers;
     public bool CanEditMaximumWorkers => !UseAutomaticWorkers;
+    public decimal MinimumTrackHeight => (decimal)TimelineAudioTrackHeights.MINIMUM;
+    public decimal MaximumTrackHeight => (decimal)TimelineAudioTrackHeights.MAXIMUM;
     public double MaximumFrequencyLimit => draftRecipe.SpectrumSampleRate / 2.0;
     public IReadOnlyList<int> SegmentSizes { get; } = [49152, 98304, 196608, 393216, 786432];
     public IReadOnlyList<int> SampleRates { get; } = [8000, 16000, 24000, 48000];
@@ -170,6 +175,18 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         set => SetDraft(AudioAnalysisSettingsField.MEMORY_BUDGET, value);
     }
 
+    public string SpectrogramTrackHeightText
+    {
+        get => drafts[AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT];
+        set => SetDraft(AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT, value);
+    }
+
+    public string WaveformTrackHeightText
+    {
+        get => drafts[AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT];
+        set => SetDraft(AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT, value);
+    }
+
     public string WaveformGainText
     {
         get => drafts[AudioAnalysisSettingsField.WAVEFORM_GAIN];
@@ -235,6 +252,12 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
             case AudioAnalysisSettingsField.MEMORY_BUDGET:
                 ApplyPreferences(preferences with { Execution = preferences.Execution with { MemoryBudgetMiB = (int)value } });
                 break;
+            case AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT:
+                ApplyAudioTrackHeight(TimelineAudioTrack.SPECTROGRAM, value);
+                break;
+            case AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT:
+                ApplyAudioTrackHeight(TimelineAudioTrack.WAVEFORM, value);
+                break;
             case AudioAnalysisSettingsField.WAVEFORM_GAIN:
                 ApplyPreferences(preferences with { Display = preferences.Display with { WaveformGain = value } });
                 break;
@@ -294,6 +317,9 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
     public void Reset()
     {
         var defaults = new AudioAnalysisPreferences();
+        var defaultHeights = new TimelineAudioTrackHeights();
+        ApplyAudioTrackHeight(TimelineAudioTrack.SPECTROGRAM, defaultHeights.Spectrogram);
+        ApplyAudioTrackHeight(TimelineAudioTrack.WAVEFORM, defaultHeights.Waveform);
         ApplyPreferences(preferences with
         {
             Execution = defaults.Execution,
@@ -306,6 +332,21 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
             Restore(field);
         }
         RefreshRecipe();
+    }
+
+    internal void UpdateAudioTrackHeights(TimelineAudioTrackHeights heights)
+    {
+        var restoreSpectrogram = SpectrogramTrackHeightText == Format(audioTrackHeights.Spectrogram);
+        var restoreWaveform = WaveformTrackHeightText == Format(audioTrackHeights.Waveform);
+        audioTrackHeights = heights;
+        if (restoreSpectrogram)
+        {
+            Restore(AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT);
+        }
+        if (restoreWaveform)
+        {
+            Restore(AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT);
+        }
     }
 
     /// <summary>回填共享偏好，保留未确认原文及尚未应用的高级草稿。</summary>
@@ -356,6 +397,15 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         preferences = value;
         RefreshPreferences();
         Changed?.Invoke(this, new(value));
+    }
+
+    private void ApplyAudioTrackHeight(TimelineAudioTrack track, double height)
+    {
+        if (!audioTrackHeights.HeightFor(track).Equals(height))
+        {
+            audioTrackHeights = audioTrackHeights.WithHeight(track, height);
+            AudioTrackHeightChanged?.Invoke(this, new(track, height));
+        }
     }
 
     private void RefreshPreferences()
@@ -415,6 +465,8 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
             {
                 AudioAnalysisSettingsField.MAXIMUM_WORKERS => nameof(MaximumWorkersText),
                 AudioAnalysisSettingsField.MEMORY_BUDGET => nameof(MemoryBudgetText),
+                AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT => nameof(SpectrogramTrackHeightText),
+                AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT => nameof(WaveformTrackHeightText),
                 AudioAnalysisSettingsField.WAVEFORM_GAIN => nameof(WaveformGainText),
                 AudioAnalysisSettingsField.SPECTRUM_BRIGHTNESS => nameof(SpectrumBrightnessText),
                 AudioAnalysisSettingsField.SPECTRUM_CONTRAST => nameof(SpectrumContrastText),
@@ -433,6 +485,8 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         {
             AudioAnalysisSettingsField.MAXIMUM_WORKERS => Math.Max(1, preferences.Execution.MaximumWorkers),
             AudioAnalysisSettingsField.MEMORY_BUDGET => preferences.Execution.MemoryBudgetMiB,
+            AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT => audioTrackHeights.Spectrogram,
+            AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT => audioTrackHeights.Waveform,
             AudioAnalysisSettingsField.WAVEFORM_GAIN => preferences.Display.WaveformGain,
             AudioAnalysisSettingsField.SPECTRUM_BRIGHTNESS => preferences.Display.SpectrumBrightness,
             AudioAnalysisSettingsField.SPECTRUM_CONTRAST => preferences.Display.SpectrumContrast,
@@ -451,6 +505,8 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
             AudioAnalysisSettingsField.MAXIMUM_WORKERS => value.Equals(Math.Truncate(value)) && value >= 1 &&
                 (value <= MaximumWorkersLimit || value.Equals(preferences.Execution.MaximumWorkers)),
             AudioAnalysisSettingsField.MEMORY_BUDGET => value.Equals(Math.Truncate(value)) && value is >= 32 and <= 512,
+            AudioAnalysisSettingsField.SPECTROGRAM_TRACK_HEIGHT or AudioAnalysisSettingsField.WAVEFORM_TRACK_HEIGHT =>
+                TimelineAudioTrackHeights.IsValidHeight(value),
             AudioAnalysisSettingsField.WAVEFORM_GAIN => value is >= 0.25 and <= 8,
             AudioAnalysisSettingsField.SPECTRUM_BRIGHTNESS or AudioAnalysisSettingsField.SPECTRUM_CONTRAST => value is >= 0.25 and <= 4,
             AudioAnalysisSettingsField.MINIMUM_FREQUENCY => value >= 10 && value < MaximumFrequencyLimit,

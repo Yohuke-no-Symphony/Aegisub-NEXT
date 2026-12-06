@@ -1100,6 +1100,8 @@
     "Settings.AudioSegmentSamples": "每段采样数",
     "Settings.AudioDisplay": "显示",
     "Settings.AudioSeparateTracks": "在独立轨道显示波形和语谱",
+    "Settings.SpectrogramTrackHeight": "语谱轨道高度",
+    "Settings.WaveformTrackHeight": "波形轨道高度",
     "Settings.AudioWaveformGain": "波形增益",
     "Settings.AudioSpectrumBrightness": "语谱亮度",
     "Settings.AudioSpectrumContrast": "语谱对比度",

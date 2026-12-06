@@ -426,7 +426,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         base.OnPointerPressed(e);
         clipPastePointer = e.GetPosition(this);
-        if (TryBeginHeaderResize(e))
+        if (TryBeginAudioTrackResize(e) || TryBeginHeaderResize(e))
         {
             return;
         }
@@ -618,7 +618,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
         if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
         {
-            Zoom(Math.Exp(Math.Clamp(e.Delta.Y, -20, 20) * 0.12), e.GetPosition(this).X);
+            if (!TryResizeAudioTrackWithWheel(e))
+            {
+                Zoom(Math.Exp(Math.Clamp(e.Delta.Y, -20, 20) * 0.12), e.GetPosition(this).X);
+            }
         }
         else
         {
@@ -656,6 +659,15 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
         clipPastePointer = point;
+        if (dragMode == TimelineDragMode.AUDIO_TRACK_RESIZE)
+        {
+            if (e.Pointer == capturedPointer)
+            {
+                UpdateAudioTrackResize(point.Y);
+            }
+            e.Handled = true;
+            return;
+        }
         if (dragMode == TimelineDragMode.HEADER_RESIZE)
         {
             if (e.Pointer == capturedPointer)
@@ -757,6 +769,16 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerReleased(e);
         clipPastePointer = e.GetPosition(this);
         var mode = dragMode;
+        if (mode == TimelineDragMode.AUDIO_TRACK_RESIZE)
+        {
+            if (e.Pointer == capturedPointer && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                UpdateAudioTrackResize(e.GetPosition(this).Y);
+                FinishAudioTrackResize(true);
+            }
+            e.Handled = true;
+            return;
+        }
         if (mode == TimelineDragMode.HEADER_RESIZE)
         {
             if (e.Pointer == capturedPointer && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -1005,6 +1027,11 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void CancelDrag()
     {
+        if (dragMode == TimelineDragMode.AUDIO_TRACK_RESIZE)
+        {
+            FinishAudioTrackResize(false);
+            return;
+        }
         if (dragMode == TimelineDragMode.HEADER_RESIZE)
         {
             FinishHeaderResize(false);
@@ -1679,6 +1706,11 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void UpdateCursor(Point point)
     {
+        if (dragMode == TimelineDragMode.NONE && AudioTrackGripAt(point).HasValue)
+        {
+            Cursor = audioTrackResizeCursor;
+            return;
+        }
         if (dragMode == TimelineDragMode.NONE && IsHeaderResizePoint(point))
         {
             Cursor = resizeCursor;

@@ -44,6 +44,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         IUpdateReleaseSource? updateReleaseSource = null)
     {
         PreferencesStore = preferencesStore ?? new(Environment.GetEnvironmentVariable("AEGINEXT_PREFERENCES_DIRECTORY"));
+        AudioTrackHeights = new(PreferencesStore.DirectoryPath);
         LibraryPaths = new(PreferencesStore.DirectoryPath);
         this.initialPreferences = initialPreferences;
         preferences = initialPreferences ?? new();
@@ -85,6 +86,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal event EventHandler? ErrorChanged;
     internal event Action<PersonalLibraryKind, Exception>? LibraryOperationFailed;
     internal WorkbenchPreferencesStore PreferencesStore { get; }
+    internal TimelineAudioTrackHeightStore AudioTrackHeights { get; }
     internal AegiNext.Desktop.Automation.McpDesktopAutomation? McpAutomation { get; set; }
     internal PersonalLibraryPaths LibraryPaths { get; }
     internal EffectLibraryRepository EffectLibrary { get; }
@@ -590,6 +592,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         ExportPresetLibrary.Dispose();
         ColorTagLibrary.Dispose();
         SettingsRestore.Dispose();
+        AudioTrackHeights.Dispose();
         PreferencesStore.Dispose();
         PreferencesChanged = null;
         AudioAnalysisRebuildRequested = null;

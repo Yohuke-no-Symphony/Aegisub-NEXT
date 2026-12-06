@@ -1100,6 +1100,8 @@
     "Settings.AudioSegmentSamples": "Samples per segment",
     "Settings.AudioDisplay": "Display",
     "Settings.AudioSeparateTracks": "Show waveform and spectrogram on separate tracks",
+    "Settings.SpectrogramTrackHeight": "Spectrogram track height",
+    "Settings.WaveformTrackHeight": "Waveform track height",
     "Settings.AudioWaveformGain": "Waveform gain",
     "Settings.AudioSpectrumBrightness": "Spectrum brightness",
     "Settings.AudioSpectrumContrast": "Spectrum contrast",
