@@ -41,9 +41,9 @@ public sealed class RangePositionDraftWorkflowTests
         Assert.Equal(-7, effects.PositionY);
     }
 
-    /// <summary>无效范围位移阻止切换，恢复 X 保留未提交 Y 且不引入整层坐标。</summary>
+    /// <summary>切换范围时只恢复无效 X，有效 Y 仍以本地坐标提交。</summary>
     [Fact]
-    public async Task InvalidLocalComponentBlocksScopeChangeAndRestoreKeepsTheOtherRawDraft()
+    public async Task ScopeChangeRestoresInvalidLocalComponentAndCommitsTheOtherComponentOnce()
     {
         var document = Document();
         await using var context = new WorkspaceSessionTestContext(document);
@@ -59,18 +59,14 @@ public sealed class RangePositionDraftWorkflowTests
         effects.SelectedScope = effects.Scopes.Single(scope => scope.Id is null);
         session.RefreshEffectsInspectorTarget();
 
-        Assert.Equal(range.Id, effects.Target.TextRangeId);
-        Assert.Equal("7e-", effects.PositionXText);
-        Assert.Equal("-12", effects.PositionYText);
-        Assert.Equal("PositionXInput", effects.InvalidFieldKey);
-        Assert.Same(document, context.Editor.Snapshot);
-        Assert.False(context.Editor.CanUndo);
-        effects.RestoreField("PositionXInput");
-        Assert.Equal("5", effects.PositionXText);
-        Assert.Equal("-12", effects.PositionYText);
-        Assert.True(session.TryCommitDrafts(false));
+        Assert.Null(effects.Target.TextRangeId);
+        Assert.Null(effects.InvalidFieldKey);
+        Assert.False(session.HasProjectDrafts);
         Assert.Equal(new ScenePoint(5, -12), context.Editor.Snapshot.Subtitles[0].AnimationRanges[0].Offset);
         Assert.Equal(document.Layers[0].Transform, context.Editor.Snapshot.Layers[0].Transform);
+        Assert.True(context.Editor.Undo());
+        Assert.Same(document, context.Editor.Snapshot);
+        Assert.False(context.Editor.CanUndo);
     }
 
     /// <summary>选中范围关键帧后，位置字段只更新该向量并保留反向曲线。</summary>

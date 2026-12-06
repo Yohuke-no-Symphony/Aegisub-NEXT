@@ -1,4 +1,5 @@
 using AegiNext.Application;
+using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Editing;
 using AegiNext.Desktop.Editing;
@@ -161,6 +162,27 @@ internal sealed partial class EffectsPanelViewModel
         }
     }
 
+    internal void RestoreInvalidInstanceNumbers(List<string> restored)
+    {
+        if (loadingInstance || instanceParameters is not { IsDirty: true } drafts ||
+            selectedEffectInstance is not { } instance || SelectedLayer is not { } layer || session.SelectedLayerId != layer.Id ||
+            !ReferenceEquals(session.DocumentSnapshot.Layers.FirstOrDefault(value => value.Id == layer.Id)?.Effects
+                .FirstOrDefault(value => value.Id == instance.Id), instance))
+        {
+            return;
+        }
+
+        loadingInstance = true;
+        try
+        {
+            drafts.RestoreInvalidNumbers(restored);
+        }
+        finally
+        {
+            loadingInstance = false;
+        }
+    }
+
     internal ProjectDocument PrepareInstanceDraft(ProjectDocument project)
     {
         if (!HasInstanceDrafts || SelectedLayer is not { } layer || selectedEffectInstance is not { } instance)
@@ -168,6 +190,7 @@ internal sealed partial class EffectsPanelViewModel
             return project;
         }
         session.ViewModel.InvalidPanelId = "effects";
+        session.ViewModel.InvalidFieldKey = null;
         var current = project.Layers.Single(value => value.Id == layer.Id).Effects.Single(value => value.Id == instance.Id);
         var parameters = current.Parameters;
         if (instanceParameters is not null && !instanceParameters.TryCapture(out parameters))
@@ -189,15 +212,23 @@ internal sealed partial class EffectsPanelViewModel
             endTime = InstanceEnd.RawText == originalInstanceEnd ? endTime :
                 new(decimal.ToInt64(decimal.Round(end * TimeSpan.TicksPerSecond)), TimeSpan.TicksPerSecond);
         }
-        return ProjectEditingOperations.UpdateEffectInstances(project, [new(layer.Id, instance.Id)], value => value with
+        try
         {
-            Parameters = parameters, Start = startTime, End = endTime
-        });
+            return ProjectEditingOperations.UpdateEffectInstances(project, [new(layer.Id, instance.Id)], value => value with
+            {
+                Parameters = parameters, Start = startTime, End = endTime
+            });
+        }
+        catch (EffectScriptException)
+        {
+            session.ViewModel.InvalidFieldKey = null;
+            throw;
+        }
     }
 
     internal void AcceptInstanceDraft(ProjectDocument project)
     {
-        if (selectedEffectInstance is { } instance && SelectedLayer is { } layer &&
+        if (HasInstanceDrafts && selectedEffectInstance is { } instance && SelectedLayer is { } layer &&
             project.Layers.FirstOrDefault(value => value.Id == layer.Id)?.Effects.FirstOrDefault(value => value.Id == instance.Id) is { } accepted)
         {
             loadingInstance = true;

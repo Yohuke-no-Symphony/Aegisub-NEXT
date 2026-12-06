@@ -41,7 +41,6 @@ public sealed class RangePositionEditingUiTests
             UiTestActions.Press(window, Key.A, RawInputModifiers.Control);
             window.KeyTextInput("7e-");
             effects.PositionYText = "9";
-            Assert.False(context.Session.TryCommitDrafts(false));
             Assert.Same(source, context.Session.DocumentSnapshot);
             Assert.Equal("7e-", x.RawText);
             UiTestActions.Press(window, Key.Escape);

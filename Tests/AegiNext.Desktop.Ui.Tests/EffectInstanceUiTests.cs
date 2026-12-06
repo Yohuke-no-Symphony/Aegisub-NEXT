@@ -3,7 +3,9 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Editing;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Shortcuts;
+using AegiNext.Desktop.Workspace.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -100,6 +102,87 @@ public sealed class EffectInstanceUiTests
         Flush(context.Window);
         Assert.Equal(instance.Id, Assert.IsType<EffectInstance>(selector.SelectedItem).Id);
         Assert.Contains(selector.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == instance.Name);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidInstanceNumberRestoresOnEnterOrLostFocusAndAllowsInstanceSwitch(bool pressEnter)
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        await UiTestActions.CreateSubtitleAsync(context, new(4));
+        var session = context.Session;
+        var window = context.Window;
+        var layerId = Assert.Single(session.DocumentSnapshot.Layers).Id;
+        var firstAdded = ProjectEditingOperations.AddEffectInstances(session.DocumentSnapshot, [layerId], "First", SOURCE);
+        var baseline = ProjectEditingOperations.AddEffectInstances(firstAdded, [layerId], "Second", SOURCE);
+        session.Editor.Reset(baseline);
+        var layer = Assert.Single(baseline.Layers);
+        var first = layer.Effects[0];
+        var second = layer.Effects[1];
+        Assert.True(context.ViewModel.Timeline.SelectEffectClip(new(new(layerId, new(AnimationProperty.OPACITY), first.Id))));
+        Flush(window);
+        var editor = UiTestActions.Find<EffectScriptParameterEditor>(window, "InstanceParameterEditor");
+        var selector = UiTestActions.Find<ComboBox>(window, "EffectInstancesCombo");
+        var firstNumber = UiTestActions.Find<NumericDraftInput>(editor, "EffectParameter_amount");
+        var firstDraft = Assert.Single(editor.Drafts!.Rows, row => row.Name == "amount");
+        var original = firstDraft.RawText;
+        var lastLogged = session.Journal.Entries.LastOrDefault()?.Sequence ?? 0;
+        try
+        {
+            Assert.True(firstNumber.FocusInput());
+            UiTestActions.Press(window, Key.A, RawInputModifiers.Control);
+            window.KeyTextInput("1e-");
+            Assert.Equal("1e-", firstDraft.RawText);
+
+            if (pressEnter)
+            {
+                UiTestActions.Press(window, Key.Enter);
+                Flush(window);
+                Assert.Equal(original, firstDraft.RawText);
+                Assert.Equal(original, firstNumber.RawText);
+            }
+
+            selector.BringIntoView();
+            Assert.True(selector.Focus());
+            Flush(window);
+            Assert.Equal(original, firstDraft.RawText);
+            Assert.Equal(original, firstNumber.RawText);
+            Assert.Same(selector, window.FocusManager!.GetFocusedElement());
+            UiTestActions.Press(window, Key.F4);
+            Assert.True(selector.IsDropDownOpen);
+            UiTestActions.Press(window, Key.End);
+            UiTestActions.Press(window, Key.Enter);
+            Flush(window);
+
+            Assert.Equal(second.Id, Assert.IsType<EffectInstance>(selector.SelectedItem).Id);
+            Assert.Equal(second.Id, context.ViewModel.Effects.SelectedEffectInstance!.Id);
+            Assert.Same(baseline, session.DocumentSnapshot);
+            Assert.False(session.Editor.CanUndo);
+            Assert.False(session.HasProjectDrafts);
+            Assert.Null(session.LastError);
+            Assert.Single(session.Journal.Entries, entry => entry.Sequence > lastLogged && entry.Level == WorkbenchLogLevel.WARNING &&
+                entry.Message == Localization.Get("Workbench.EffectNumericInputRestored"));
+
+            var secondNumber = UiTestActions.Find<NumericDraftInput>(editor, "EffectParameter_amount");
+            Assert.True(secondNumber.FocusInput());
+            UiTestActions.Press(window, Key.A, RawInputModifiers.Control);
+            window.KeyTextInput(0.75m.ToString(System.Globalization.CultureInfo.CurrentCulture));
+            UiTestActions.Press(window, Key.Enter);
+            Flush(window);
+            var edited = Assert.Single(session.DocumentSnapshot.Layers).Effects;
+            Assert.Equal(0.5m, edited.Single(instance => instance.Id == first.Id).Parameters["amount"].Number);
+            Assert.Equal(0.75m, edited.Single(instance => instance.Id == second.Id).Parameters["amount"].Number);
+            Assert.True(session.Editor.Undo());
+            Assert.Same(baseline, session.DocumentSnapshot);
+            Assert.False(session.Editor.CanUndo);
+        }
+        finally
+        {
+            editor.Drafts?.Rows.Single(row => row.Name == "amount").Restore();
+            session.TryCommitDrafts(false);
+        }
     }
 
     [AvaloniaFact]

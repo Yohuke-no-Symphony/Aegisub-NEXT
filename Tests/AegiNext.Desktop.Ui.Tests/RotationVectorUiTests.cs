@@ -118,7 +118,7 @@ public sealed class RotationVectorUiTests
     }
 
     [AvaloniaFact]
-    public async Task AllAxesReloadRoundTripPrecisionAndEscapeRestoresOnlyTheInvalidComponent()
+    public async Task AllAxesReloadRoundTripPrecisionAndEnterRestoresOnlyTheInvalidComponent()
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
@@ -140,19 +140,18 @@ public sealed class RotationVectorUiTests
         UiTestActions.Press(context.Window, Key.A, RawInputModifiers.Control);
         context.Window.KeyTextInput("7e-");
         inputs[1].RawText = "19";
-        Assert.False(context.Session.TryCommitDrafts());
-        Dispatcher.UIThread.RunJobs();
-        Assert.True(xBox.IsFocused);
         Assert.Equal("7e-", xBox.Text);
-        UiTestActions.Press(context.Window, Key.Escape);
+        Assert.Same(source, context.Session.DocumentSnapshot);
+        UiTestActions.Press(context.Window, Key.Enter);
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(angle, double.Parse(inputs[0].RawText, CultureInfo.CurrentCulture));
         Assert.Equal("19", inputs[1].RawText);
-        Assert.Same(source, context.Session.DocumentSnapshot);
-        Assert.True(context.Session.TryCommitDrafts(false));
         Assert.Equal(angle, context.Session.SelectedLayer!.Transform.RotationX);
         Assert.Equal(19, context.Session.SelectedLayer.Transform.RotationY);
         Assert.Equal(angle, context.Session.SelectedLayer.Transform.Rotation);
+        Assert.False(context.Session.HasProjectDrafts);
+        Assert.True(context.Session.Editor.Undo());
+        Assert.Same(source, context.Session.DocumentSnapshot);
     }
 
     private static NumericDraftInput[] RotationInputs(Control panel)

@@ -19,7 +19,7 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class EffectsPropertyGridUiTests
 {
     [AvaloniaFact]
-    public async Task CollapsingTypographyKeepsInvalidDraftAndReopensForError()
+    public async Task CollapsingTypographyDoesNotReopenForAnInvalidNumber()
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
@@ -33,6 +33,7 @@ public sealed class EffectsPropertyGridUiTests
         input.BringIntoView();
         context.Window.UpdateLayout();
         var text = Assert.Single(input.GetVisualDescendants().OfType<TextBox>());
+        var previousText = row.X.RawText;
         try
         {
             Assert.True(text.Focus());
@@ -60,14 +61,18 @@ public sealed class EffectsPropertyGridUiTests
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(category.IsExpanded);
-            Assert.Equal("unfinished", row.X.RawText);
-            Assert.Same(source, context.Session.DocumentSnapshot);
-            Assert.False(context.Session.TryCommitDrafts());
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(category.IsExpanded, $"Panel={context.ViewModel.InvalidPanelId}; Field={context.ViewModel.InvalidFieldKey}; Error={context.Session.LastError}; Ancestors={string.Join(",", view.GetVisualAncestors().Select(parent => parent.GetType().Name))}");
-            Assert.Equal("unfinished", row.X.RawText);
-            row.X.RawText = "72";
             Assert.True(context.Session.TryCommitDrafts());
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.False(category.IsExpanded);
+            Assert.Equal(previousText, row.X.RawText);
+            Assert.Equal(previousText, input.RawText);
+            Assert.Same(source, context.Session.DocumentSnapshot);
+            Assert.Null(context.Session.LastError);
+            Assert.False(context.Session.HasProjectDrafts);
+            var notice = UiTestActions.Find<TextBlock>(context.Window, "NumericInputRecoveryNotice");
+            Assert.True(notice.IsVisible);
+            Assert.Equal(Localization.Get("Workbench.EffectNumericInputRestored"), notice.Text);
         }
         finally
         {

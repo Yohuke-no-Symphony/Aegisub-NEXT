@@ -51,19 +51,21 @@ internal sealed partial class WorkbenchSession
 
         var document = editor.Snapshot;
         var prepared = document;
-        if (!Details.TryPrepare(document, out prepared))
-        {
-            ViewModel.InvalidPanelId = "subtitleDetails";
-            ViewModel.InvalidFieldKey = Details.InvalidFieldKey;
-            if (focusInvalid)
-            {
-                ViewModel.FocusDraftError();
-            }
-            return false;
-        }
         Guid? invalidRow = null;
         try
         {
+            RestoreInvalidEffectNumbers();
+            if (!Details.TryPrepare(document, out prepared))
+            {
+                ViewModel.InvalidPanelId = "subtitleDetails";
+                ViewModel.InvalidFieldKey = Details.InvalidFieldKey;
+                if (focusInvalid)
+                {
+                    ViewModel.FocusDraftError();
+                }
+                return false;
+            }
+
             var changes = new Dictionary<Guid, SubtitleLine>();
             foreach (var row in ViewModel.Subtitles.Rows.Where(value => value.IsDirty))
             {
@@ -131,12 +133,12 @@ internal sealed partial class WorkbenchSession
                     ProjectValidator.Validate(prepared);
                     InvalidateTimingSession();
                     editor.Apply("Commit workspace drafts", _ => prepared);
-                    ViewModel.Effects.AcceptInstanceDraft(prepared);
                 }
                 else
                 {
                     RefreshCommittedDrafts(changes, originalStylesDirty, originalEffectsDirty, originalFields);
                 }
+                ViewModel.Effects.AcceptInstanceDraft(prepared);
             }
             catch
             {
@@ -355,6 +357,7 @@ internal sealed partial class WorkbenchSession
 
         if (effectDraftProperties.Contains(e.PropertyName))
         {
+            ViewModel.Effects.HasNumericInputRecoveryNotice = false;
             effectsDirty = true;
             draftRevision++;
             NotifyTaskInputChanged();

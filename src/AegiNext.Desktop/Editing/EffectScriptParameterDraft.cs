@@ -24,8 +24,7 @@ public sealed class EffectScriptParameterDraft : ObservableObject
             {
                 if (!loading && args.PropertyName == nameof(NumericValueDraft.RawText))
                 {
-                    var parts = HasZ ? new[] { X.RawText, Y.RawText, Z.RawText } : new[] { X.RawText, Y.RawText };
-                    RawText = (HasZ ? "vec3(" : "vec2(") + string.Join(", ", parts.Select(NormalizeNumber)) + ")";
+                    RawText = FormatVectorComponents();
                 }
             };
         }
@@ -134,6 +133,34 @@ public sealed class EffectScriptParameterDraft : ObservableObject
         draft.Load(original.Animation!.Value.GetComponent(component));
     }
 
+    internal void RestoreInvalidNumber(List<string> restored)
+    {
+        if (!IsDirty || Definition.Kind is not (EffectScriptParameterKind.NUMBER or EffectScriptParameterKind.DURATION or
+            EffectScriptParameterKind.VECTOR2 or EffectScriptParameterKind.VECTOR3) || TryGetValue(out _))
+        {
+            return;
+        }
+        if (IsStrictChoice || Definition.Kind is EffectScriptParameterKind.NUMBER or EffectScriptParameterKind.DURATION)
+        {
+            Restore();
+            restored.Add(Label);
+            return;
+        }
+
+        var componentText = FormatVectorComponents();
+        if (RawText != componentText)
+        {
+            RawText = componentText;
+            restored.Add(Label);
+        }
+        RestoreInvalidVectorComponent(X, 0, nameof(X), restored);
+        RestoreInvalidVectorComponent(Y, 1, nameof(Y), restored);
+        if (HasZ)
+        {
+            RestoreInvalidVectorComponent(Z, 2, nameof(Z), restored);
+        }
+    }
+
     /// <summary>载入一个明确选择，不改变其他字段。</summary>
     public void Choose(EffectScriptParameterChoice choice)
     {
@@ -202,6 +229,36 @@ public sealed class EffectScriptParameterDraft : ObservableObject
         EffectScriptParameterKind.NUMBER => value.Number.ToString(CultureInfo.CurrentCulture),
         _ => value.ToSource()
     };
+
+    private string FormatVectorComponents()
+    {
+        var parts = HasZ ? new[] { X.RawText, Y.RawText, Z.RawText } : new[] { X.RawText, Y.RawText };
+        return (HasZ ? "vec3(" : "vec2(") + string.Join(", ", parts.Select(NormalizeNumber)) + ")";
+    }
+
+    private void RestoreInvalidVectorComponent(NumericValueDraft draft, int component, string axis, List<string> restored)
+    {
+        var baseline = original.Animation!.Value.GetComponent(component).ToString("R", CultureInfo.CurrentCulture);
+        if (draft.RawText == baseline || IsValidDslComponent(draft.RawText))
+        {
+            return;
+        }
+        RestoreComponent(component);
+        restored.Add(Label + " " + axis);
+    }
+
+    private static bool IsValidDslComponent(string text)
+    {
+        try
+        {
+            // A vector accepts finite components beyond the decimal range of a standalone number parameter.
+            return EffectScriptParameterValue.Parse("vec2((" + NormalizeNumber(text) + "), 0)").Kind == EffectScriptParameterKind.VECTOR2;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
 
     private static string NormalizeNumber(string value)
     {

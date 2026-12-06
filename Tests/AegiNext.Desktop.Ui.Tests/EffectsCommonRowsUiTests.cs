@@ -152,13 +152,13 @@ public sealed class EffectsCommonRowsUiTests
         }
     }
 
-    /// <summary>真实非法输入与既有别名同步，语言、主题和焦点刷新不提交草稿，Esc 保留其他字段。</summary>
+    /// <summary>语言和主题刷新保留原文，失焦只恢复错误字段并提交其他有效输入。</summary>
     [AvaloniaTheory]
     [InlineData("PositionXInput")]
     [InlineData("ScaleXInput")]
     [InlineData("OpacityInput")]
     [InlineData("BlurInput")]
-    public async Task InvalidCommonRowInputPreservesItsRawAliasThroughLanguageThemeAndFocusChanges(string inputName)
+    public async Task InvalidCommonRowInputSurvivesLanguageAndThemeChangesUntilLostFocus(string inputName)
     {
         await using var context = new MainWindowTestContext();
         var originalLanguage = Localization.SelectedLanguageID;
@@ -180,8 +180,6 @@ public sealed class EffectsCommonRowsUiTests
             context.Window.KeyTextInput("7e-");
             var other = UiTestActions.Find<NumericDraftInput>(context.Window, "RotationInput");
             other.RawText = "35";
-            Assert.True(UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline").Focus());
-            Flush(context.Window);
             foreach (var language in new[] { "zh-CN", "en-US" })
             {
                 Localization.SetLanguage(language);
@@ -193,14 +191,18 @@ public sealed class EffectsCommonRowsUiTests
                 Assert.Equal("7e-", RawAlias(effects, inputName));
                 Assert.Equal("35", other.RawText);
                 Assert.Same(source, context.Session.DocumentSnapshot);
-                Assert.False(text.IsFocused);
             }
-            Assert.True(text.Focus());
-            UiTestActions.Press(context.Window, Key.Escape);
+            Assert.True(UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline").Focus());
             Flush(context.Window);
+
             Assert.Equal(originalText, input.RawText);
+            Assert.Equal(originalText, text.Text);
             Assert.Equal(originalText, RawAlias(effects, inputName));
             Assert.Equal("35", other.RawText);
+            Assert.False(text.IsFocused);
+            Assert.Equal(35, context.Session.SelectedLayer!.Transform.Rotation);
+            Assert.False(context.Session.HasProjectDrafts);
+            Assert.True(context.Session.Editor.Undo());
             Assert.Same(source, context.Session.DocumentSnapshot);
         }
         finally
@@ -212,9 +214,9 @@ public sealed class EffectsCommonRowsUiTests
         }
     }
 
-    /// <summary>合成模糊使用正式 512 上限，合法值提交一次，超限原始输入留在同一草稿。</summary>
+    /// <summary>合成模糊使用正式 512 上限，超限输入在提交时恢复上次有效值。</summary>
     [AvaloniaFact]
-    public async Task BlurAcceptsTheMetadataMaximumAndRejectsValuesBeyondItWithoutChangingTheProject()
+    public async Task BlurAcceptsTheMetadataMaximumAndRestoresItAfterAnOutOfRangeEdit()
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
@@ -236,15 +238,13 @@ public sealed class EffectsCommonRowsUiTests
             Assert.Equal(512, context.Session.SelectedLayer!.Blur);
             var committed = context.Session.DocumentSnapshot;
             Type(context.Window, text, "512.5");
+            Assert.Equal("512.5", input.RawText);
             UiTestActions.Press(context.Window, Key.Enter);
             Flush(context.Window);
-            Assert.False(context.Session.TryCommitDrafts(false));
-            Assert.Equal("512.5", input.RawText);
-            Assert.Equal("512.5", context.ViewModel.Effects.BlurText);
-            Assert.Same(committed, context.Session.DocumentSnapshot);
-            UiTestActions.Press(context.Window, Key.Escape);
-            Flush(context.Window);
             Assert.Equal("512", input.RawText);
+            Assert.Equal("512", context.ViewModel.Effects.BlurText);
+            Assert.False(context.Session.HasProjectDrafts);
+            Assert.Same(committed, context.Session.DocumentSnapshot);
             Assert.True(context.Session.Editor.Undo());
             Assert.Same(source, context.Session.DocumentSnapshot);
         }

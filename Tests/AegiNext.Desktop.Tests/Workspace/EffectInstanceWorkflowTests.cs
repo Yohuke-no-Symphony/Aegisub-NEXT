@@ -4,6 +4,8 @@ using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Workspace.Diagnostics;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
@@ -48,7 +50,7 @@ public sealed class EffectInstanceWorkflowTests
     }
 
     [Fact]
-    public async Task InspectorDraftParticipatesInAtomicValidationAndInvalidInputBlocksSelection()
+    public async Task InspectorRecoversInvalidInputWithoutUndoAndThenCommitsAValidEdit()
     {
         var document = Document();
         await using var context = new WorkspaceSessionTestContext(document);
@@ -61,13 +63,18 @@ public sealed class EffectInstanceWorkflowTests
         var instance = added.Layers[0].Effects[0];
         Assert.True(session.ViewModel.Timeline.SelectEffectClip(new(new(layerId, new(AnimationProperty.OPACITY), instance.Id))));
         var drafts = session.ViewModel.Effects.InstanceParameters!;
+        var originalText = drafts.Rows[0].RawText;
         drafts.Rows[0].RawText = "unfinished";
         Assert.True(session.HasProjectDrafts);
-        Assert.False(session.TryCommitDrafts(false));
+        Assert.True(session.TryCommitDrafts(false));
         Assert.Same(added, context.Editor.Snapshot);
-        session.SelectLayer(layerId, [layerId]);
+        Assert.True(session.TryCommitDrafts(false));
+        Assert.False(session.HasProjectDrafts);
         Assert.Equal(instance.Id, session.ViewModel.Effects.SelectedEffectInstance!.Id);
-        Assert.Equal("unfinished", drafts.Rows[0].RawText);
+        Assert.Equal(originalText, drafts.Rows[0].RawText);
+        Assert.Null(session.LastError);
+        Assert.Single(session.Journal.Entries, entry => entry.Level == WorkbenchLogLevel.WARNING &&
+            entry.Message == Localization.Get("Workbench.EffectNumericInputRestored"));
         drafts.Rows[0].RawText = "0.25";
         Assert.True(session.TryCommitDrafts(false));
         Assert.False(session.HasProjectDrafts);
@@ -76,6 +83,40 @@ public sealed class EffectInstanceWorkflowTests
         Assert.True(context.Editor.Undo());
         Assert.Same(added, context.Editor.Snapshot);
         Assert.Equal(0.5m, session.ViewModel.Effects.SelectedEffectInstance!.Parameters["amount"].Number);
+        Assert.True(context.Editor.Undo());
+        Assert.Same(document, context.Editor.Snapshot);
+        Assert.False(context.Editor.CanUndo);
+    }
+
+    [Fact]
+    public async Task ValidNumericDraftThatFailsCompilationRemainsEditableAndLogsSourceLocationOnce()
+    {
+        var document = Document();
+        await using var context = new WorkspaceSessionTestContext(document);
+        await context.InitializeAsync();
+        var session = context.Session;
+        var layerId = document.Layers[0].Id;
+        session.SelectLayer(layerId, [layerId]);
+        var source = SOURCE.Replace("factor(amount)", "factor(0.5 / amount)", StringComparison.Ordinal);
+        await session.EffectScripts.ApplyAsync(source);
+        var added = context.Editor.Snapshot;
+        var instance = Assert.Single(added.Layers[0].Effects);
+        Assert.True(session.ViewModel.Timeline.SelectEffectClip(new(new(layerId, new(AnimationProperty.OPACITY), instance.Id))));
+        var parameter = Assert.Single(session.ViewModel.Effects.InstanceParameters!.Rows);
+        parameter.RawText = "0";
+
+        Assert.False(session.TryCommitDrafts(false));
+        Assert.False(session.TryCommitDrafts(false));
+
+        var error = Assert.IsType<EffectScriptException>(session.LastError);
+        Assert.True(error.Line > 0);
+        Assert.True(error.Column > 0);
+        var entry = Assert.Single(session.Journal.Entries, entry => entry.Level == WorkbenchLogLevel.ERROR && entry.Message == error.Message);
+        Assert.Contains(error.Message, entry.Details);
+        Assert.Equal("0", parameter.RawText);
+        Assert.Null(session.ViewModel.Effects.InvalidFieldKey);
+        Assert.True(session.HasProjectDrafts);
+        Assert.Same(added, context.Editor.Snapshot);
     }
 
     [Fact]

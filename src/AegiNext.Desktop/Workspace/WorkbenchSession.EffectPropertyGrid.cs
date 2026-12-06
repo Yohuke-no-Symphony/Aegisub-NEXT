@@ -15,6 +15,10 @@ internal sealed partial class WorkbenchSession
 
     internal void NotifyEffectPropertyDraftChanged()
     {
+        if (!IsUpdating)
+        {
+            ViewModel.Effects.HasNumericInputRecoveryNotice = false;
+        }
         draftRevision++;
         NotifyTaskInputChanged();
     }

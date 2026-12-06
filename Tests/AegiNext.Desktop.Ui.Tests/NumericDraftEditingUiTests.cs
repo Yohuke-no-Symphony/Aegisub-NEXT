@@ -1,9 +1,13 @@
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Shortcuts;
+using AegiNext.Desktop.Workspace.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -13,8 +17,6 @@ public sealed class NumericDraftEditingUiTests
 {
     [AvaloniaTheory]
     [InlineData("styles", "FontSizeInput")]
-    [InlineData("effects", "PositionXInput")]
-    [InlineData("effects", "OpacityInput")]
     [InlineData("export", "QualityInput")]
     public async Task InvalidRawNumericInputPreventsPresetSwitchAndPreservesInput(string panelId, string fieldName)
     {
@@ -25,9 +27,7 @@ public sealed class NumericDraftEditingUiTests
         window.Layouts.Activate(panelId);
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
-        var input = fieldName == "OpacityInput"
-            ? UiTestActions.PropertyInput(window, AnimationProperty.OPACITY)
-            : UiTestActions.Find<NumericDraftInput>(window, fieldName);
+        var input = UiTestActions.Find<NumericDraftInput>(window, fieldName);
         input.BringIntoView();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
@@ -49,9 +49,60 @@ public sealed class NumericDraftEditingUiTests
         Assert.Equal("7e-", box.Text);
         Assert.Equal(panelId, window.ViewModel.InvalidPanelId);
         Assert.Equal(fieldName, window.ViewModel.InvalidFieldKey);
-        input.RawText = fieldName is "FontSizeInput" ? "64" : fieldName is "QualityInput" ? "20" : "0";
+        input.RawText = fieldName == "FontSizeInput" ? "64" : "20";
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.ViewModel.TryCommitDrafts());
+    }
+
+    [AvaloniaTheory]
+    [InlineData("PositionXInput", "7e-")]
+    [InlineData("OpacityInput", "2")]
+    public async Task InvalidEffectNumberRestoresCommittedValueAndAllowsLayoutSwitch(string fieldName, string invalidText)
+    {
+        await using var context = new MainWindowTestContext();
+        await context.OpenMediaAsync();
+        var window = context.Window;
+        var cue = await UiTestActions.CreateSubtitleAsync(context);
+        var snapshot = context.Session.DocumentSnapshot;
+        context.Session.Editor.Reset(snapshot);
+        context.Session.SelectCue(cue);
+        window.Layouts.Activate(WorkbenchPanelIds.EFFECTS);
+        var input = fieldName == "OpacityInput"
+            ? UiTestActions.PropertyInput(window, AnimationProperty.OPACITY)
+            : UiTestActions.Find<NumericDraftInput>(window, fieldName);
+        input.BringIntoView();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        var box = Assert.Single(input.GetVisualDescendants().OfType<TextBox>());
+        var previousText = input.RawText;
+        var lastLogged = context.Session.Journal.Entries.LastOrDefault()?.Sequence ?? 0;
+
+        try
+        {
+            Assert.True(box.Focus());
+            UiTestActions.Press(window, Key.A, RawInputModifiers.Control);
+            window.KeyTextInput(invalidText);
+            Assert.Equal(invalidText, input.RawText);
+            Assert.True(await window.Layouts.ApplyPresetAsync(WorkspaceLayoutPresets.TIMING));
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(WorkspaceLayoutPresets.TIMING, window.Layouts.CurrentPresetId);
+            Assert.Same(snapshot, context.Session.DocumentSnapshot);
+            Assert.False(context.Session.Editor.CanUndo);
+            Assert.False(context.Session.HasProjectDrafts);
+            Assert.Equal(previousText, input.RawText);
+            Assert.Equal(previousText, box.Text);
+            Assert.False(box.IsFocused);
+            Assert.Null(context.Session.LastError);
+            Assert.Null(context.ViewModel.InvalidFieldKey);
+            Assert.Single(context.Session.Journal.Entries, entry => entry.Sequence > lastLogged && entry.Level == WorkbenchLogLevel.WARNING &&
+                entry.Message == Localization.Get("Workbench.EffectNumericInputRestored"));
+        }
+        finally
+        {
+            input.RawText = previousText;
+            context.Session.TryCommitDrafts(false);
+        }
     }
 
     [AvaloniaFact]

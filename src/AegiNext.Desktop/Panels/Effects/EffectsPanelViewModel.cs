@@ -16,6 +16,7 @@ internal sealed partial class EffectsPanelViewModel : ObservableObject
     private string keyframeValueText = "1";
     private string? validationError;
     private string? invalidFieldKey;
+    private bool hasNumericInputRecoveryNotice;
     private readonly WorkbenchSession session;
     private ProjectDocument document = new();
     private ProjectLayer? selectedLayer;
@@ -73,6 +74,12 @@ internal sealed partial class EffectsPanelViewModel : ObservableObject
     {
         get => invalidFieldKey;
         internal set => SetProperty(ref invalidFieldKey, value);
+    }
+
+    public bool HasNumericInputRecoveryNotice
+    {
+        get => hasNumericInputRecoveryNotice;
+        internal set => SetProperty(ref hasNumericInputRecoveryNotice, value);
     }
 
     public ProjectDocument Document

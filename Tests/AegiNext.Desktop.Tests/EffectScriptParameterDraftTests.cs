@@ -49,6 +49,84 @@ public sealed class EffectScriptParameterDraftTests
     }
 
     [Fact]
+    public void InvalidStrictOptionRestoresTheAcceptedValueAndPreservesAnotherParameter()
+    {
+        var drafts = new EffectScriptParameterDraftSet(SOURCE, new Dictionary<string, EffectScriptParameterValue>
+        {
+            ["amount"] = EffectScriptParameterValue.FromNumber(2m)
+        });
+        drafts.Rows[0].RawText = "3";
+        drafts.Rows[1].RawText = "0.75s";
+        var restored = new List<string>();
+
+        drafts.RestoreInvalidNumbers(restored);
+
+        Assert.Equal("幅度", Assert.Single(restored));
+        Assert.Equal("2", drafts.Rows[0].RawText);
+        Assert.Null(drafts.Rows[0].Error);
+        Assert.True(drafts.IsDirty);
+        Assert.True(drafts.TryCapture(out var values));
+        Assert.Equal(2m, values["amount"].Number);
+        Assert.Equal(new AegiNext.Core.Timing.MediaTime(3, 4), values["duration"].Duration);
+        drafts.Accept(values);
+        drafts.Rows[1].RawText = "1";
+        restored.Clear();
+
+        drafts.RestoreInvalidNumbers(restored);
+        drafts.RestoreInvalidNumbers(restored);
+
+        Assert.Equal("duration", Assert.Single(restored));
+        Assert.Equal("0.75s", drafts.Rows[1].RawText);
+        Assert.Null(drafts.Rows[1].Error);
+        Assert.False(drafts.IsDirty);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("7e-")]
+    [InlineData("NaN")]
+    [InlineData("1e101")]
+    [InlineData("2s")]
+    public void InvalidVectorComponentRestoresOnlyThatAxis(string invalid)
+    {
+        var source = SOURCE.Replace("short-clip compress", "var vector = vec3(1e-40, 1e40, 3)\nshort-clip compress", StringComparison.Ordinal);
+        var drafts = new EffectScriptParameterDraftSet(source);
+        var vector = drafts.Rows.Single(row => row.Name == "vector");
+        vector.Y.RawText = "1 / 3";
+        vector.Z.RawText = invalid;
+        var restored = new List<string>();
+
+        drafts.RestoreInvalidNumbers(restored);
+
+        Assert.Equal("vector Z", Assert.Single(restored));
+        Assert.Equal("1 / 3", vector.Y.RawText);
+        Assert.Equal("3", vector.Z.RawText);
+        Assert.Null(vector.Error);
+        Assert.True(drafts.TryCapture(out var values));
+        var value = values["vector"].Animation!.Value.Vector3;
+        Assert.Equal(1e-40, value.X);
+        Assert.Equal(1d / 3d, value.Y);
+        Assert.Equal(3d, value.Z);
+    }
+
+    [Fact]
+    public void NumericRecoveryLeavesOtherParameterKindsUnderStrictValidation()
+    {
+        var source = SOURCE.Replace("short-clip compress", "var active = true\nshort-clip compress", StringComparison.Ordinal);
+        var drafts = new EffectScriptParameterDraftSet(source);
+        var active = drafts.Rows.Single(row => row.Name == "active");
+        active.RawText = "invalid";
+        var restored = new List<string>();
+
+        drafts.RestoreInvalidNumbers(restored);
+
+        Assert.Empty(restored);
+        Assert.False(drafts.TryCapture(out _));
+        Assert.Equal("invalid", active.RawText);
+        Assert.Equal("active", drafts.InvalidFieldKey);
+    }
+
+    [Fact]
     public void VectorBooleanStringAndLinearHdrColorRemainStronglyTyped()
     {
         var source = SOURCE.Replace("short-clip compress", """

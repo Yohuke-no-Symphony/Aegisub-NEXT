@@ -12,6 +12,8 @@
       <TextBlock Name="ValidationMessage" Text="{Binding ValidationError}"
                  IsVisible="{Binding ValidationError, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                  Foreground="Tomato" TextWrapping="Wrap" />
+      <TextBlock Name="NumericInputRecoveryNotice" Text="{Loc Key=Workbench.EffectNumericInputRestored}"
+                 IsVisible="{Binding HasNumericInputRecoveryNotice}" Classes="field" TextWrapping="Wrap" />
       <TextBlock Name="EditingTarget" Text="{Binding EditTargetLabel}" IsVisible="{Binding EditTargetLabel, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Classes="field" />
       <controlsCommon:PropertyRowControl Name="EffectInstancesRow" Header="{Loc Key=Workbench.EffectInstances}" IsVisible="{Binding HasSelectedEffectInstance}">
         <ComboBox Name="EffectInstancesCombo" ItemsSource="{Binding EffectInstances}" SelectedItem="{Binding SelectedEffectInstance, Mode=TwoWay}" HorizontalAlignment="Stretch">

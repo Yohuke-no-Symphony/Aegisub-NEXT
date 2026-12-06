@@ -129,7 +129,7 @@ internal sealed partial class EffectsPanelView : UserControl, IWorkbenchPanelVie
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         AddHandler(LostFocusEvent, (_, e) =>
         {
-            if (e.Source is TextBox or NumericUpDown)
+            if (e.Source is Control source && source is TextBox or NumericUpDown && !IsInstanceParameterInput(source))
             {
                 if (this.GetVisualDescendants().OfType<NumericDraftInput>().Any(input => input.IsTitleDragging))
                 {
@@ -239,7 +239,7 @@ internal sealed partial class EffectsPanelView : UserControl, IWorkbenchPanelVie
         suppressFocusCommit = false;
         if (e.Key == Key.Escape && e.Source is Control source &&
             !source.GetSelfAndVisualAncestors().OfType<ColorDraftInput>().Any() &&
-            !source.GetSelfAndVisualAncestors().OfType<EffectScriptParameterEditor>().Any())
+            !IsInstanceParameterInput(source))
         {
             var propertyRow = source.GetSelfAndVisualAncestors().OfType<EffectPropertyRowView>().FirstOrDefault();
             if (propertyRow?.RestoreInput(source) == true)
@@ -276,12 +276,15 @@ internal sealed partial class EffectsPanelView : UserControl, IWorkbenchPanelVie
     private void OnCommitKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && e.Source is Control source &&
-            source.GetSelfAndVisualAncestors().OfType<NumericDraftInput>().Any())
+            source.GetSelfAndVisualAncestors().OfType<NumericDraftInput>().Any() && !IsInstanceParameterInput(source))
         {
             viewModel.CommitDrafts();
             e.Handled = true;
         }
     }
+
+    private static bool IsInstanceParameterInput(Control source) =>
+        source.GetSelfAndVisualAncestors().OfType<EffectScriptParameterEditor>().Any();
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

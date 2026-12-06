@@ -255,7 +255,35 @@ internal sealed class AnimationPropertyRowViewModel : ObservableObject
         InvalidFieldKey = null;
     }
 
-    internal void Restore(string field)
+    internal void RestoreInvalidEffectNumbers(List<string> restored)
+    {
+        if (IsColor || AnimationPropertyMetadata.IsMaskProperty(Target.Property) || !HasDraft ||
+            !ReferenceEquals(draftSource, session.DocumentSnapshot) || draftTarget is null)
+        {
+            return;
+        }
+
+        RestoreIfInvalid(X, originalX, xEditingPanel, XFieldKey, 0, IsScalar ? null : "X");
+        if (IsVector)
+        {
+            RestoreIfInvalid(Y, originalY, yEditingPanel, YFieldKey, 1, "Y");
+        }
+        if (HasZ)
+        {
+            RestoreIfInvalid(Z, originalZ, zEditingPanel, ZFieldKey, 2, "Z");
+        }
+
+        void RestoreIfInvalid(NumericValueDraft draft, string original, string panel, string field, int component, string? axis)
+        {
+            if (panel == "effects" && draft.RawText != original && !TryReadNumber(draft, component, out _))
+            {
+                Restore(field, refreshPreview: false);
+                restored.Add(axis is null ? Name : $"{Name} {axis}");
+            }
+        }
+    }
+
+    internal void Restore(string field, bool refreshPreview = true)
     {
         loading = true;
         try
@@ -284,16 +312,17 @@ internal sealed class AnimationPropertyRowViewModel : ObservableObject
         }
         Error = null;
         InvalidFieldKey = null;
-        session.NotifyEffectPropertyDraftChanged();
         session.ClearEffectPropertyDraftError(field);
-        session.RefreshMaskPreview();
+        if (refreshPreview)
+        {
+            session.NotifyEffectPropertyDraftChanged();
+            session.RefreshMaskPreview();
+        }
     }
 
     private double Read(NumericValueDraft draft, string field, int component)
     {
-        if (double.TryParse(draft.RawText, NumberStyles.Float, CultureInfo.CurrentCulture, out var value) &&
-            double.IsFinite(value) && value >= AnimationPropertyMetadata.GetMinimum(Target.Property, component) &&
-            value <= AnimationPropertyMetadata.GetMaximum(Target.Property, component))
+        if (TryReadNumber(draft, component, out var value))
         {
             return value;
         }
@@ -303,6 +332,11 @@ internal sealed class AnimationPropertyRowViewModel : ObservableObject
         Error = Localization.Get("Workbench.InvalidValue");
         throw new InvalidDataException(Error);
     }
+
+    private bool TryReadNumber(NumericValueDraft draft, int component, out double value) =>
+        double.TryParse(draft.RawText, NumberStyles.Float, CultureInfo.CurrentCulture, out value) &&
+        double.IsFinite(value) && value >= AnimationPropertyMetadata.GetMinimum(Target.Property, component) &&
+        value <= AnimationPropertyMetadata.GetMaximum(Target.Property, component);
 
     private void OnNumberChanged(object? sender, PropertyChangedEventArgs e)
     {

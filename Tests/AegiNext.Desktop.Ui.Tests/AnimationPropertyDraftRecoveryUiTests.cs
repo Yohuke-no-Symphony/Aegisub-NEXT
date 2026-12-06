@@ -42,7 +42,6 @@ public sealed class AnimationPropertyDraftRecoveryUiTests
             Assert.True(text.Focus());
             UiTestActions.Press(host, Key.A, RawInputModifiers.Control);
             host.KeyTextInput("unfinished");
-            UiTestActions.Press(host, Key.Enter);
             Assert.Equal("unfinished", row.X.RawText);
             Assert.True(row.HasDraft);
 
@@ -52,6 +51,7 @@ public sealed class AnimationPropertyDraftRecoveryUiTests
             var originalFontSize = session.SelectedCue!.Style.FontSize;
             Assert.Equal("Edited Subtitle", session.SelectedCue.Text);
             Assert.False(session.TryCommitDrafts(false));
+            Assert.Equal("unfinished", row.X.RawText);
 
             Assert.True(text.Focus());
             UiTestActions.Press(host, Key.Escape);

@@ -135,7 +135,7 @@ public sealed class TimelineEffectReorderWorkflowTests
     }
 
     [Fact]
-    public async Task InvalidInstanceParameterDraftBlocksReorderWithoutLosingTheRawInput()
+    public async Task ReorderRestoresInvalidInstanceParameterAndCreatesOnlyAReorderUndo()
     {
         var first = Instance("offset(10, 0)") with { Source = "effect \"parameter\" version 3\nshort-clip compress\nvar amount = 1\nscope clip current\nsegment all flex 1\nat 0 position factor(amount, amount)\nat 1 position factor(amount, amount)\nend\nend" };
         var layer = Shape() with { Effects = [first, Instance("factor(2, 1)")] };
@@ -150,9 +150,14 @@ public sealed class TimelineEffectReorderWorkflowTests
 
         await model.CommitEffectClipReorderAsync(new(id, null, document));
 
+        var layerAfterReorder = context.Editor.Snapshot.Layers[0];
+        Assert.Equal(first.Id, TimelineEffectRowOrdering.GetOrder(layerAfterReorder, null)[^1].InstanceId);
+        Assert.Same(first, layerAfterReorder.Effects[0]);
+        Assert.Equal("1", drafts.Rows[0].RawText);
+        Assert.False(context.Session.HasProjectDrafts);
+        Assert.True(context.Editor.Undo());
         Assert.Same(document, context.Editor.Snapshot);
         Assert.False(context.Editor.CanUndo);
-        Assert.Equal("7e-", drafts.Rows[0].RawText);
     }
 
     private static ProjectLayer Shape() => new()

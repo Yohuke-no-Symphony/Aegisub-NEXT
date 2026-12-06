@@ -259,6 +259,7 @@
     "Workbench.Text": "字幕内容",
     "Workbench.Subtitles": "字幕",
     "Workbench.Effects": "特效",
+    "Workbench.EffectNumericInputRestored": "无效的数值已恢复为上次有效值。",
     "Workbench.Style": "样式",
     "Workbench.Layers": "图层",
     "Workbench.Font": "字体",

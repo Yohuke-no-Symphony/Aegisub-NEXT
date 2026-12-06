@@ -44,7 +44,7 @@ public sealed class EffectsPanelCleanupUiTests
     }
 
     [AvaloniaFact]
-    public async Task EmptyEditingMessagesDoNotReserveRowsAndValidationRemainsVisible()
+    public async Task EmptyEditingMessagesDoNotReserveRowsAndNumericRecoveryNoticeClearsOnEdit()
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
@@ -53,17 +53,22 @@ public sealed class EffectsPanelCleanupUiTests
         context.ViewModel.Effects.EditTargetLabel = string.Empty;
         Dispatcher.UIThread.RunJobs();
         context.Window.UpdateLayout();
+        var validation = panel.FindControl<TextBlock>("ValidationMessage")!;
+        var notice = panel.FindControl<TextBlock>("NumericInputRecoveryNotice")!;
         Assert.False(panel.FindControl<TextBlock>("EditingTarget")!.IsVisible);
-        Assert.False(panel.FindControl<TextBlock>("ValidationMessage")!.IsVisible);
+        Assert.False(validation.IsVisible);
+        Assert.False(notice.IsVisible);
         context.ViewModel.Effects.BlurText = "unfinished";
-        Assert.False(context.Session.TryCommitDrafts(false));
+        Assert.True(context.Session.TryCommitDrafts(false));
         Dispatcher.UIThread.RunJobs();
         context.Window.UpdateLayout();
-        var validation = panel.FindControl<TextBlock>("ValidationMessage")!;
-        Assert.True(validation.IsVisible);
-        Assert.False(string.IsNullOrEmpty(validation.Text));
-        context.ViewModel.Effects.RestoreField("BlurInput");
+        Assert.False(validation.IsVisible);
+        Assert.True(notice.IsVisible);
+        Assert.False(string.IsNullOrEmpty(notice.Text));
+
+        context.ViewModel.Effects.BlurText = "2";
         Dispatcher.UIThread.RunJobs();
         Assert.False(validation.IsVisible);
+        Assert.False(notice.IsVisible);
     }
 }

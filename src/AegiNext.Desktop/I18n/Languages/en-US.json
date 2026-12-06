@@ -259,6 +259,7 @@
     "Workbench.Text": "Subtitle text",
     "Workbench.Subtitles": "Subtitles",
     "Workbench.Effects": "Effects",
+    "Workbench.EffectNumericInputRestored": "Invalid numbers were reset to their last valid values.",
     "Workbench.Style": "Style",
     "Workbench.Layers": "Layers",
     "Workbench.Font": "Font",

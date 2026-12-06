@@ -265,6 +265,7 @@
     "Workbench.Text": "字幕テキスト",
     "Workbench.Subtitles": "字幕",
     "Workbench.Effects": "エフェクト",
+    "Workbench.EffectNumericInputRestored": "無効な数値を前回の有効な値に戻しました。",
     "Workbench.Style": "スタイル",
     "Workbench.Layers": "レイヤー",
     "Workbench.Font": "フォント",

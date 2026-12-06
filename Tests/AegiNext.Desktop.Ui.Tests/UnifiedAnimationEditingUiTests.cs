@@ -72,7 +72,7 @@ public sealed class UnifiedAnimationEditingUiTests
     }
 
     [AvaloniaFact]
-    public async Task InvalidRawDraftPreventsFrameSelectionAndVideoGestureAndRemainsVisible()
+    public async Task InvalidOpacityRestoresBeforeFrameSelectionAndBeforeStartingAVideoGesture()
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
@@ -85,12 +85,17 @@ public sealed class UnifiedAnimationEditingUiTests
         var before = session.DocumentSnapshot;
         context.ViewModel.Effects.OpacityText = "unfinished";
         session.SelectKeyframe(new(id, AnimationProperty.OPACITY, new(2), new(2)));
-        Assert.Equal(new MediaTime(1), session.SelectedKeyTime);
-        Assert.Equal("unfinished", context.ViewModel.Effects.OpacityText);
+        Assert.Equal(new MediaTime(2), session.SelectedKeyTime);
+        var secondFrameText = 0.75m.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        Assert.Equal(secondFrameText, context.ViewModel.Effects.OpacityText);
         Assert.Same(before, session.DocumentSnapshot);
-        Assert.False(session.BeginCanvasGesture());
-        context.ViewModel.Effects.OpacityText = "0.25";
-        Assert.True(session.TryCommitDrafts());
+
+        context.ViewModel.Effects.OpacityText = "unfinished";
+        Assert.True(session.BeginCanvasGesture());
+        session.CancelCanvasGesture();
+        Assert.Equal(secondFrameText, context.ViewModel.Effects.OpacityText);
+        Assert.False(session.HasProjectDrafts);
+        Assert.Same(before, session.DocumentSnapshot);
     }
 
     [AvaloniaFact]

@@ -25,6 +25,14 @@ public sealed class EffectScriptParameterDraftSet
     public bool IsDirty => Rows.Any(row => row.IsDirty);
     public string? InvalidFieldKey => Rows.FirstOrDefault(row => row.Error is not null)?.InvalidFieldKey;
 
+    internal void RestoreInvalidNumbers(List<string> restored)
+    {
+        foreach (var row in Rows)
+        {
+            row.RestoreInvalidNumber(restored);
+        }
+    }
+
     /// <summary>全部字段有效时返回带默认值的不可变参数，失败时保留原文。</summary>
     public bool TryCapture(out ImmutableDictionary<string, EffectScriptParameterValue> values)
     {
@@ -50,7 +58,7 @@ public sealed class EffectScriptParameterDraftSet
     {
         foreach (var row in Rows)
         {
-            row.Accept(values[row.Name]);
+            row.Accept(values.TryGetValue(row.Name, out var value) ? value : row.Definition.DefaultValue);
         }
     }
 

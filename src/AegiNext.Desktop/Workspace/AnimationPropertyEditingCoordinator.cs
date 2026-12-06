@@ -73,6 +73,14 @@ internal sealed class AnimationPropertyEditingCoordinator(WorkbenchSession sessi
         }
     }
 
+    internal void RestoreInvalidEffectNumbers(List<string> restored)
+    {
+        foreach (var row in rows.Values)
+        {
+            row.RestoreInvalidEffectNumbers(restored);
+        }
+    }
+
     internal ProjectDocument Prepare(ProjectDocument document)
     {
         foreach (var row in rows.Values.Where(row => row.HasDraft))

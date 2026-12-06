@@ -97,7 +97,7 @@ public sealed class ThreeDimensionalEffectUiTests
     }
 
     [AvaloniaFact]
-    public async Task SpatialRowsTranslateLiveKeepRawDraftAndExpandTheCorrectCategoryForErrors()
+    public async Task SpatialRowsKeepRawDraftUntilCommitAndRecoveryNoticeTranslatesLive()
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
@@ -105,13 +105,12 @@ public sealed class ThreeDimensionalEffectUiTests
         var effects = context.ViewModel.Effects;
         var row = Assert.Single(effects.RotationRows);
         var source = context.Session.DocumentSnapshot;
+        var originalText = row.X.RawText;
+        var originalLanguage = Localization.SelectedLanguageID;
         try
         {
             row.X.RawText = "7e-";
             effects.TransformExpanded = false;
-            Assert.False(context.Session.TryCommitDrafts());
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(effects.TransformExpanded);
             Localization.SetLanguage("zh-CN");
             Dispatcher.UIThread.RunJobs();
             context.Window.UpdateLayout();
@@ -122,20 +121,23 @@ public sealed class ThreeDimensionalEffectUiTests
             var distance = Assert.Single(effects.PerspectiveRows);
             Assert.Equal("透视距离", distance.Name);
             Assert.Equal(Localization.Get("Workbench.PerspectiveDistanceHint"), distance.EditingHint);
-            var view = FindRow(context, row);
-            var input = view.GetVisualDescendants().OfType<AnimationPropertyRowControl>().Single().FindFieldInput(row.XFieldKey)!;
-            var box = Assert.Single(input.GetVisualDescendants().OfType<TextBox>());
-            input.BringIntoView();
-            context.Window.UpdateLayout();
-            Assert.True(box.Focus());
-            UiTestActions.Press(context.Window, Key.Escape);
+
+            Assert.True(context.Session.TryCommitDrafts());
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("0", row.X.RawText);
+            Assert.False(effects.TransformExpanded);
+            Assert.Equal(originalText, row.X.RawText);
+            Assert.Same(source, context.Session.DocumentSnapshot);
             Assert.False(context.Session.HasProjectDrafts);
+            var notice = UiTestActions.Find<TextBlock>(context.Window, "NumericInputRecoveryNotice");
+            Assert.Equal(Localization.Get("Workbench.EffectNumericInputRestored"), notice.Text);
+            Localization.SetLanguage("en-US");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Localization.Get("Workbench.EffectNumericInputRestored"), notice.Text);
         }
         finally
         {
             effects.RestorePropertyField(row.XFieldKey);
+            Localization.SetLanguage(originalLanguage);
         }
     }
 

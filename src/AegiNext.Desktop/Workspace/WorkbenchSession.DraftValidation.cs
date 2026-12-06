@@ -1,3 +1,4 @@
+using System.Globalization;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Editing;
 using AegiNext.Core.Effects;
@@ -50,6 +51,16 @@ internal sealed partial class WorkbenchSession
         {
             return original;
         }
+        ViewModel.InvalidFieldKey = field;
+        if (!TryReadEffectNumber(text, field, out var number))
+        {
+            throw new InvalidDataException(Localization.Get("Workbench." + label));
+        }
+        return number;
+    }
+
+    private bool TryReadEffectNumber(string text, string field, out double number)
+    {
         var animationProperty = field switch
         {
             "PositionXInput" or "PositionYInput" => AnimationProperty.POSITION,
@@ -60,16 +71,58 @@ internal sealed partial class WorkbenchSession
         };
         var minimum = animationProperty == AnimationProperty.POSITION ? -2000032768 : AnimationPropertyMetadata.GetMinimum(animationProperty);
         var maximum = animationProperty == AnimationProperty.POSITION ? 2000032768 : AnimationPropertyMetadata.GetMaximum(animationProperty);
-        ViewModel.InvalidFieldKey = field;
-        if (!double.TryParse(text, System.Globalization.NumberStyles.Float, InterfaceCulture, out var number) || !double.IsFinite(number) ||
-            number < minimum || number > maximum)
-        {
-            throw new InvalidDataException(Localization.Get("Workbench." + label));
-        }
-        return number;
+        return double.TryParse(text, NumberStyles.Float, InterfaceCulture, out number) && double.IsFinite(number) &&
+            number >= minimum && number <= maximum;
     }
 
-    internal void RestoreEffectDraftField(string fieldKey)
+    private void RestoreInvalidEffectNumbers()
+    {
+        if (!HasEffectDrafts)
+        {
+            return;
+        }
+
+        var effects = ViewModel.Effects;
+        List<string> restored = [];
+        if (effectsDirty && SelectedLayer is { } layer && AnimationTarget?.LayerId == layer.Id)
+        {
+            RestoreIfInvalid(nameof(effects.PositionXText), effects.PositionXText, "PositionX");
+            RestoreIfInvalid(nameof(effects.PositionYText), effects.PositionYText, "PositionY");
+            RestoreIfInvalid(nameof(effects.ScaleXText), effects.ScaleXText, "ScaleX");
+            RestoreIfInvalid(nameof(effects.ScaleYText), effects.ScaleYText, "ScaleY");
+            RestoreIfInvalid(nameof(effects.OpacityText), effects.OpacityText, "Opacity");
+            RestoreIfInvalid(nameof(effects.BlurText), effects.BlurText, "Blur");
+        }
+        PropertyEditing.RestoreInvalidEffectNumbers(restored);
+        effects.RestoreInvalidInstanceNumbers(restored);
+        if (restored.Count == 0)
+        {
+            return;
+        }
+
+        if (!effectsDirty && !stylesDirty && !PropertyEditing.HasDrafts && !MaskEditing.HasDrafts)
+        {
+            SceneEditing.DraftTarget = null;
+        }
+        NotifyEffectPropertyDraftChanged();
+        effects.HasNumericInputRecoveryNotice = true;
+        LogWarning("Effects", Localization.Get("Workbench.EffectNumericInputRestored"), string.Join(Environment.NewLine, restored));
+        ClearInspectorPreview();
+        QueueInspectorPreview();
+        RefreshEditingPreview();
+
+        void RestoreIfInvalid(string property, string text, string label)
+        {
+            var field = label + "Input";
+            if (changedEffectFields.Contains(property) && !TryReadEffectNumber(text, field, out _))
+            {
+                RestoreEffectDraftField(field, refreshPreview: false);
+                restored.Add(Localization.Get("Workbench." + label));
+            }
+        }
+    }
+
+    internal void RestoreEffectDraftField(string fieldKey, bool refreshPreview = true)
     {
         if (fieldKey == "RotationInput" && ViewModel.Effects.RotationRow is { } rotationRow)
         {
@@ -147,7 +200,7 @@ internal sealed partial class WorkbenchSession
             changedEffectFields.Remove(propertyName);
             changedEffectFields.Remove(propertyName + "Text");
             effectsDirty = changedEffectFields.Count > 0;
-            if (!effectsDirty && !stylesDirty)
+            if (!effectsDirty && !stylesDirty && !PropertyEditing.HasDrafts && !MaskEditing.HasDrafts)
             {
                 SceneEditing.DraftTarget = null;
             }
@@ -164,7 +217,10 @@ internal sealed partial class WorkbenchSession
         {
             updateLease.Dispose();
         }
-        QueueInspectorPreview(true);
+        if (refreshPreview)
+        {
+            QueueInspectorPreview(true);
+        }
     }
 
 }
