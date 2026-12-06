@@ -3,6 +3,7 @@ using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Fonts;
 using AegiNext.Application.Fonts;
+using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Presets;
 
@@ -28,7 +29,8 @@ public sealed class EffectLibraryTransferService
     }
 
     /// <summary>读取多个独立文件和包，生成绑定到当前修订的完整冲突预览，不提交任何导入内容。</summary>
-    public async Task<EffectLibraryImportPlan> AnalyzeImportAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default)
+    public async Task<EffectLibraryImportPlan> AnalyzeImportAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default,
+        IAssFontSizeResolver? assFontSizeResolver = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         var inputs = paths.ToArray();
@@ -46,7 +48,7 @@ public sealed class EffectLibraryTransferService
             switch (Path.GetExtension(path).ToLowerInvariant())
             {
                 case ".ass":
-                    var assStyles = await AssStylePresetImporter.LoadAsync(path, cancellationToken).ConfigureAwait(false);
+                    var assStyles = await AssStylePresetImporter.LoadAsync(path, assFontSizeResolver, cancellationToken).ConfigureAwait(false);
                     foreach (var entry in assStyles)
                     {
                         AddInput(entries, entry, ref inputBytes);

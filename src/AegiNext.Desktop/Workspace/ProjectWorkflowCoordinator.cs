@@ -902,8 +902,10 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             var result = await Task.Run(() =>
             {
                 using var measurer = new AssSubtitlePlacementMeasurer(projectDirectory, fontCatalog);
+                using var fontSizes = new AssFontSizeResolver(projectDirectory, fontCatalog);
                 return AssSubtitleFormat.Parse(text, captured.Width, captured.Height, fontWeightResolver,
-                    placementMeasurer: measurer, maskGeometryCombiner: new AssMaskGeometryCombiner());
+                    placementMeasurer: measurer, maskGeometryCombiner: new AssMaskGeometryCombiner(),
+                    fontSizeResolver: fontSizes);
             }, context.CancellationToken);
             if (!await ConfirmConversionAsync(result.Diagnostics.AddRange(timingDiagnostics), result.Lines, result.Layers, automation))
             {
@@ -1011,12 +1013,14 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         var mapping = SubtitleTimelineExchange.GetMapping(document.Media);
         var timeOffset = mapping?.Origin ?? MediaTime.Zero;
         var projectDirectory = session.ProjectDirectory;
+        var fontCatalog = session.Fonts.Catalog;
         var result = await Task.Run(() =>
         {
             if (format == SubtitleExchangeFormat.ASS)
             {
-                using var measurer = new AssSubtitlePlacementMeasurer(projectDirectory);
-                return AssSubtitleFormat.Write(document, timeOffset, measurer);
+                using var measurer = new AssSubtitlePlacementMeasurer(projectDirectory, fontCatalog);
+                using var fontSizes = new AssFontSizeResolver(projectDirectory, fontCatalog, document.Assets);
+                return AssSubtitleFormat.Write(document, timeOffset, measurer, fontSizes);
             }
             if (format is SubtitleExchangeFormat.LRC or SubtitleExchangeFormat.ENHANCED_LRC)
             {

@@ -6,6 +6,7 @@ using AegiNext.Core.Fonts;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.SubtitleFormats;
 using Spectre.Console.Testing;
 
 namespace AegiNext.Cli.Tests;
@@ -75,20 +76,37 @@ public sealed class CliFontLibraryTests
     {
         using var directory = new CliTestDirectory();
         var root = directory.File("preferences");
-        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "NotoSans.ttf"));
-        var font = new EmbeddedSubtitleFont("NotoSans.ttf", Convert.ToHexStringLower(SHA256.HashData(bytes)), [.. bytes]);
-        using (var repository = new EffectLibraryRepository(Path.Combine(root, "effect-library"), Path.Combine(root, "fonts")))
-        {
-            await repository.LoadAsync();
-            await repository.UpdateAsync(repository.Snapshot.Revision,
-                current => current with { FontFamilies = [new("Noto Sans", [font])] });
-        }
+        var font = await InstallNotoSansAsync(root);
         await File.WriteAllBytesAsync(Path.Combine(root, "fonts", "unpublished.ttf"), [1, 2, 3]);
 
         var catalog = await new CliFontLibrary(root).LoadCatalogAsync(CancellationToken.None);
 
         Assert.Equal(font.Sha256, Assert.Single(Assert.Single(catalog.ApplicationFonts).Files).Sha256);
         Assert.Contains(catalog.Faces, face => face.FamilyName == "Noto Sans" && face.Variant.Weight == 900);
+    }
+
+    [Fact]
+    public async Task AssConversionUsesThePublishedPrivateFontsSizeMetricsInBothDirections()
+    {
+        using var directory = new CliTestDirectory();
+        var root = directory.File("preferences");
+        await InstallNotoSansAsync(root);
+        var document = ProjectEditingOperations.ImportSubtitleLines(new(), [new SubtitleLine
+        {
+            Start = new(1), End = new(2), Text = "MMMM", Style = new() { FontFamily = "Noto Sans", FontSize = 48 }
+        }], "Imported");
+        var projectPath = directory.File("input.aeginext");
+        await ProjectStore.CreateAsync(document, projectPath);
+        var service = new SubtitleConversionService(new(root));
+
+        var exported = await service.ConvertAsync(projectPath, "ass", CancellationToken.None);
+        var style = Assert.Single(AssSubtitleFormat.ParseAtSourceResolution(exported.Text).Result.Lines).Style;
+        Assert.Equal(72.912, style.FontSize, 6);
+
+        var assPath = await directory.InputAsync("input.ass", AssSubtitleFormat.Write(document).Text);
+        var converted = await service.ConvertAsync(assPath, "ass", CancellationToken.None);
+        var result = Assert.Single(AssSubtitleFormat.ParseAtSourceResolution(converted.Text).Result.Lines);
+        Assert.Equal(48, result.Style.FontSize, 6);
     }
 
     [Fact]
@@ -127,5 +145,16 @@ public sealed class CliFontLibraryTests
         await repository.LoadAsync();
         await repository.UpdateAsync(repository.Snapshot.Revision, current => current with { FontFamilies = families });
         return families;
+    }
+
+    private static async Task<EmbeddedSubtitleFont> InstallNotoSansAsync(string root)
+    {
+        var bytes = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "NotoSans.ttf"));
+        var font = new EmbeddedSubtitleFont("NotoSans.ttf", Convert.ToHexStringLower(SHA256.HashData(bytes)), [.. bytes]);
+        using var repository = new EffectLibraryRepository(Path.Combine(root, "effect-library"), Path.Combine(root, "fonts"));
+        await repository.LoadAsync();
+        await repository.UpdateAsync(repository.Snapshot.Revision,
+            current => current with { FontFamilies = [new("Noto Sans", [font])] });
+        return font;
     }
 }

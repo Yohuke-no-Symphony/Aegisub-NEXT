@@ -9,7 +9,8 @@ internal static class AssStylePresetImporter
 {
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
 
-    internal static async Task<ImmutableArray<EffectLibraryImportEntry>> LoadAsync(string path, CancellationToken cancellationToken)
+    internal static async Task<ImmutableArray<EffectLibraryImportEntry>> LoadAsync(string path,
+        IAssFontSizeResolver? fontSizeResolver, CancellationToken cancellationToken)
     {
         var sourceName = Path.GetFileName(path);
         try
@@ -17,7 +18,7 @@ internal static class AssStylePresetImporter
             var bytes = await PresetFileReader.ReadAsync(path, SubtitleStylePresetMetadataStore.MAXIMUM_FILE_BYTES, cancellationToken).ConfigureAwait(false);
             var source = strictUtf8.GetString(bytes);
             cancellationToken.ThrowIfCancellationRequested();
-            var parsed = AssSubtitleFormat.ParseStyles(source);
+            var parsed = AssSubtitleFormat.ParseStyles(source, fontSizeResolver);
             cancellationToken.ThrowIfCancellationRequested();
             var entries = ImmutableArray.CreateBuilder<EffectLibraryImportEntry>(parsed.Styles.Length);
             foreach (var imported in parsed.Styles)

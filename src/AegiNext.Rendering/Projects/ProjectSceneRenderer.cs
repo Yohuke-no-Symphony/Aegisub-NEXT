@@ -714,9 +714,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
     {
         if (style.FontAssetId is { } id)
         {
-            using var stream = assets.Open(document.Assets.Single(value => value.Id == id));
-            using var data = SKData.Create(stream);
-            return SKTypeface.FromData(data) ?? throw new InvalidDataException("The project font could not be opened.");
+            return SystemFontResolver.OpenProjectTypeface(assets, document.Assets.Single(value => value.Id == id));
         }
         return SKTypeface.FromFamilyName(style.FontFamily, FontStyle(style));
     }

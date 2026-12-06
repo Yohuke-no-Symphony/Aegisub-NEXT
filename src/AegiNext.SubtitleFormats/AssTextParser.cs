@@ -12,7 +12,8 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
     int wrapStyle = 0, double? blurScaleX = null, double? blurScaleY = null, bool blurUsesPlayRes = true,
     AssResolutionContext? resolution = null, bool projectAnimations = false, IAssFontWeightResolver? fontWeightResolver = null,
     SubtitleMargins? dialogueMargins = null, ISubtitlePlacementMeasurer? placementMeasurer = null,
-    ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null, double perspectiveDistance = SceneProjection.DEFAULT_DISTANCE)
+    ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null, double perspectiveDistance = SceneProjection.DEFAULT_DISTANCE,
+    AssFontSizeConversion? fontSizeImport = null)
 {
     private readonly AssResolutionContext borderResolution = resolution ?? new(scaleX, scaleY);
     private readonly AssMaskParser maskParser = new(original.End - original.Start, scaleX, scaleY, canvasWidth, canvasHeight, maskGeometryCombiner);
@@ -45,6 +46,7 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
     private int fontWeightSourceLength;
     private readonly HashSet<(string Family, int Weight, int Width, bool Italic)> reportedFontWeights = [];
     private readonly HashSet<string> typographyDiagnostics = [];
+    private readonly HashSet<string> missingFontSizeMetrics = new(StringComparer.OrdinalIgnoreCase);
     private readonly int defaultWrapStyle = wrapStyle;
     private int currentWrapStyle = wrapStyle;
     private double edgeBlur;
@@ -131,7 +133,7 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
                         kind != KaraokeHighlightKind.SWEEP ? instantCandidate : 0);
                     textAnimation.Observe(offset, content.Length, segmentDuration > MediaTime.Zero,
                         segmentDuration > MediaTime.Zero && instantVisualTime == karaokeTime &&
-                        kind != KaraokeHighlightKind.SWEEP ? instantCandidate : 0);
+                        kind != KaraokeHighlightKind.SWEEP ? instantCandidate : 0, ResolveFontSizeScale(current, index, count));
                 }
                 if (segmentDuration > MediaTime.Zero)
                 {
@@ -203,7 +205,8 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
         }
         var line = original with
         {
-            Text = text.ToString(), Style = lineStyle, InlineSpans = spans.ToImmutable(), KaraokeStyleSpans = karaokeStyles.ToImmutable(),
+            Text = text.ToString(), Style = ConvertFontSize(lineStyle), InlineSpans = spans.ToImmutable(),
+            KaraokeStyleSpans = karaokeStyles.ToImmutable(),
             Karaoke = karaoke.ToImmutable(), InactiveKaraoke = []
         };
         var firstContentTime = line.Karaoke.IsEmpty ? MediaTime.Zero : line.Karaoke.Min(clip => clip.Start);
@@ -292,6 +295,7 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
             diagnostics.AddRange(textAnimation.Diagnostics);
         }
         ValidateLine(line);
+        ReportFontSizeFallback(line);
         if (!projectSource)
         {
             AssShadowComposition.AddDiagnostics(line, contentOffset, diagnostics);
@@ -1187,7 +1191,7 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
         if (variant is { } matched && matched.Weight == weight && matched.Width == requestedFontWidth && matched.Italic == current.Italic)
         {
             var resolved = current with { FontVariant = matched, Bold = weight >= 700 };
-            ProjectValidator.ValidateSubtitleStyle(resolved);
+            AssFontSizeConversion.ValidateSourceStyle(resolved, fontSizeImport is not null);
             current = resolved;
             return;
         }
@@ -1209,6 +1213,7 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
         {
             return;
         }
+        visibleStyle = ConvertFontSize(visibleStyle);
         var style = SubtitleInlineStyleOverride.FromStyle(visibleStyle);
         if (spans.Count > 0 && spans[^1].Utf16Start + spans[^1].Utf16Length == start && spans[^1].Style == style)
         {
@@ -1217,6 +1222,59 @@ internal sealed class AssTextParser(SubtitleLine original, IReadOnlyDictionary<s
         else
         {
             spans.Add(new(start, length, style));
+        }
+    }
+
+    private double ResolveFontSizeScale(SubtitleStyle style, int sourceStart, int sourceLength)
+    {
+        if (fontSizeImport is null)
+        {
+            return 1;
+        }
+        if (fontSizeImport.ResolveScale(style) is { } scale)
+        {
+            return scale;
+        }
+        if (missingFontSizeMetrics.Add(style.FontFamily))
+        {
+            diagnostics.Add(new("Ass.FontSizeMetricsUnavailable", AssFontSizeConversion.MissingMetricsMessage(style.FontFamily),
+                sourceStart, sourceLength, original.Id) { FontFamily = style.FontFamily });
+        }
+        return 1;
+    }
+
+    private SubtitleStyle ConvertFontSize(SubtitleStyle style)
+    {
+        var scale = ResolveFontSizeScale(style, 0, 0);
+        return scale == 1 ? style : style with { FontSize = AssFontSizeConversion.ToNativeSize(style.FontSize, scale) };
+    }
+
+    private void ReportFontSizeFallback(SubtitleLine line)
+    {
+        if (fontSizeImport is not { } conversion)
+        {
+            return;
+        }
+        var offset = 0;
+        var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var span in line.InlineSpans)
+        {
+            ReportRange(line.Style, offset, span.Utf16Start);
+            offset = span.Utf16Start + span.Utf16Length;
+            ReportRange(span.Style.ApplyTo(line.Style), span.Utf16Start, offset);
+        }
+        ReportRange(line.Style, offset, line.Text.Length);
+
+        void ReportRange(SubtitleStyle style, int start, int end)
+        {
+            if (start < end && !reported.Contains(style.FontFamily) &&
+                conversion.RequiresFallback(style, line.Text[start..end]))
+            {
+                reported.Add(style.FontFamily);
+                diagnostics.Add(new("Ass.FontSizeFontFallback",
+                    $"Some characters in '{style.FontFamily}' require fallback fonts. Their displayed size may differ from the ASS source.",
+                    SubtitleId: original.Id) { FontFamily = style.FontFamily });
+            }
         }
     }
 

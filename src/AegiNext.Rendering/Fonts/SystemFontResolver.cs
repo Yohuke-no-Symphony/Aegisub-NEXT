@@ -1,4 +1,5 @@
 using AegiNext.Core.Projects;
+using AegiNext.Rendering.Projects;
 using SkiaSharp;
 
 namespace AegiNext.Rendering.Fonts;
@@ -210,10 +211,24 @@ internal sealed class SystemFontResolver
         }
     }
 
-    private static bool MatchesFamily(SystemFontFace face, string familyName)
+    internal static bool MatchesFamily(SystemFontFace face, string familyName)
     {
         return string.Equals(face.FamilyName, familyName, StringComparison.OrdinalIgnoreCase)
             || face.Aliases.Contains(familyName, StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static SKTypeface OpenProjectTypeface(IProjectAssetResolver assets, ProjectAsset asset)
+    {
+        using var stream = assets.Open(asset);
+        using var data = SKData.Create(stream);
+        return SKTypeface.FromData(data) ?? throw new InvalidDataException("The project font could not be opened.");
+    }
+
+    internal static bool IsGenericFamily(string name)
+    {
+        return name.Equals("sans-serif", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("serif", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("monospace", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NormalizeName(string value)

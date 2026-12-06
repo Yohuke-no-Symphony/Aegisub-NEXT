@@ -244,9 +244,11 @@ internal sealed class AssEventConversionContext
         "\\frx" + AssFormatValues.Number(rotationX == 0 ? 0 : -rotationX) +
         "\\fry" + AssFormatValues.Number(rotationY == 0 ? 0 : -rotationY);
 
-    internal string TextAnimationTags(int offset, SubtitleStyle style, bool karaoke, MediaTime origin, SubtitleStyle? sharedStyle = null)
+    internal string TextAnimationTags(int offset, SubtitleStyle style, bool karaoke, MediaTime origin,
+        SubtitleStyle? sharedStyle = null, double fontSizeMultiplier = 1)
     {
-        return textAnimation.Write(offset, style, karaoke, origin, scale, rotation, sharedStyle, rotationX, rotationY);
+        return textAnimation.Write(offset, style, karaoke, origin, scale, rotation, sharedStyle, rotationX, rotationY,
+            fontSizeMultiplier);
     }
 
     internal ImmutableHashSet<AnimationProperty> SharedVisualProperties(int offset, bool karaoke)

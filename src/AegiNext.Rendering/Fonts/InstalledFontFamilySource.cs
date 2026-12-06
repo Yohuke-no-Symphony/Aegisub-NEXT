@@ -39,7 +39,7 @@ public sealed class InstalledFontFamilySource : IFontFamilySource
         var target = FontFamilyCapture.ResolvePrimaryFamily(familyName, primaryFont);
         var snapshot = catalog ?? new SystemFontCatalog(SKFontManager.Default, cancellationToken: cancellationToken);
         var candidates = snapshot.InstalledFaces.Where(face => FontFamilyCapture.Matches(face, target)).ToArray();
-        if (candidates.Length == 0 && primaryFont is null && IsGenericFamily(target))
+        if (candidates.Length == 0 && primaryFont is null && SystemFontResolver.IsGenericFamily(target))
         {
             var resolved = new SystemFontResolver(snapshot).Resolve(new SubtitleStyle { FontFamily = target });
             using var typeface = resolved.Typeface;
@@ -141,11 +141,5 @@ public sealed class InstalledFontFamilySource : IFontFamilySource
             result.Add(OpenTypeFontFingerprint.Read(typeface, cancellationToken));
         }
         return result;
-    }
-
-    private static bool IsGenericFamily(string name)
-    {
-        return name.Equals("sans-serif", StringComparison.OrdinalIgnoreCase) || name.Equals("serif", StringComparison.OrdinalIgnoreCase) ||
-            name.Equals("monospace", StringComparison.OrdinalIgnoreCase);
     }
 }

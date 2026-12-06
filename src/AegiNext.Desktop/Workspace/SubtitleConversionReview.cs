@@ -60,7 +60,7 @@ internal sealed record SubtitleConversionReview(ImmutableArray<SubtitleFormatDia
             }
             foreach (var diagnostic in group)
             {
-                result.Append("  ").Append(diagnostic.Code).Append(": ").AppendLine(diagnostic.Message);
+                result.Append("  ").Append(diagnostic.Code).Append(": ").AppendLine(SubtitleFormatDiagnosticLocalization.Get(diagnostic));
             }
         }
         return result.ToString().TrimEnd();

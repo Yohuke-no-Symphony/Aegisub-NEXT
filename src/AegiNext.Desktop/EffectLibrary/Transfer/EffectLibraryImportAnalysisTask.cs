@@ -16,7 +16,7 @@ internal sealed class EffectLibraryImportAnalysisTask(DesktopApplicationContext 
     protected override Task<EffectLibraryImportPlan> ExecuteResultAsync(AegiTaskExecutionContext context)
     {
         context.ReportProgress(new(Name));
-        return Task.Run(() => owner.EffectLibraryTransfer.AnalyzeImportAsync(inputs, context.CancellationToken),
+        return Task.Run(() => owner.AnalyzeEffectLibraryImportAsync(inputs, context.CancellationToken),
             context.CancellationToken);
     }
 }

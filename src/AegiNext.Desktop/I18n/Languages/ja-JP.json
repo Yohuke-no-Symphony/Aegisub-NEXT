@@ -1213,6 +1213,8 @@
     "EffectLibrary.AssStyleRotation": "スタイルの回転角度（Angle）は取り込まれません。プリセットでは回転なしの文字を使用します。",
     "EffectLibrary.AssStyleGeometry": "ASS スタイルの背景ボックスは取り込まれません。",
     "EffectLibrary.AssStyleSecondaryColor": "カラオケの副色（SecondaryColour）はスタイルプリセットに保存されません。",
+    "Workbench.AssFontSizeMetricsUnavailable": "「{0}」のフォント情報を取得できなかったため、元の文字サイズを使用しました。",
+    "Workbench.AssFontSizeFontFallback": "「{0}」にない文字は別のフォントで表示されます。文字の大きさが異なることがあります。",
     "EffectLibrary.AssLetterSpacingRange": "文字間隔が対応範囲を超えているため、0 に戻しました。他のスタイル属性は保持されます。",
     "EffectLibrary.AssBorderResampling": "縁取りの横方向と縦方向の拡大率が異なるため、単一の縁取り幅で近似しました。",
     "EffectLibrary.AssYCbCrMatrix": "ASS の YCbCr 色合わせ情報は取り込まれません。RGB 値は保持されますが、元のプレーヤーとは色が異なる場合があります。",

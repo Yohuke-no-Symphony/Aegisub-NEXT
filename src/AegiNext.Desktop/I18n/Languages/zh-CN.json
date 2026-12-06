@@ -1449,6 +1449,8 @@
     "EffectLibrary.AssStyleRotation": "样式旋转角度（Angle）未导入，预设将使用未旋转的文字。",
     "EffectLibrary.AssStyleGeometry": "ASS 样式的背景框未导入。",
     "EffectLibrary.AssStyleSecondaryColor": "卡拉 OK 副颜色（SecondaryColour）未保存到样式预设。",
+    "Workbench.AssFontSizeMetricsUnavailable": "找不到“{0}”的字号换算数据，已保留原字号。",
+    "Workbench.AssFontSizeFontFallback": "“{0}”缺少部分字符，替代字体显示的大小可能不同。",
     "EffectLibrary.AssLetterSpacingRange": "字间距超出支持范围，已还原为 0；其他样式属性保留。",
     "EffectLibrary.AssBorderResampling": "描边的横向与纵向缩放比例不同，已近似为单一描边宽度。",
     "EffectLibrary.AssYCbCrMatrix": "ASS 的 YCbCr 色彩匹配信息未导入。将保留 RGB 颜色值，与原播放器显示可能存在差异。",

@@ -15,6 +15,7 @@ using AegiNext.Desktop.Updates;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Media.Analysis;
 using AegiNext.Rendering.Fonts;
+using AegiNext.Rendering.SubtitleFormats;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -220,6 +221,13 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal Task RunEffectOperationAsync(Func<Task> operation)
     {
         return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT, true);
+    }
+
+    internal async Task<EffectLibraryImportPlan> AnalyzeEffectLibraryImportAsync(IEnumerable<string> paths,
+        CancellationToken cancellationToken)
+    {
+        using var fontSizes = new AssFontSizeResolver(catalog: fonts.Catalog);
+        return await EffectLibraryTransfer.AnalyzeImportAsync(paths, cancellationToken, fontSizes).ConfigureAwait(false);
     }
 
     internal Task RunEffectLibraryOperationAsync(Func<Task> operation, bool reportError = true)

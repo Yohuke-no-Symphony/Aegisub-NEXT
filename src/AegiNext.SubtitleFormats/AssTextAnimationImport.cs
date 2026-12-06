@@ -16,6 +16,7 @@ internal sealed class AssTextAnimationImport
     private int observedRevision = -1;
     private int observedCandidate;
     private bool observedKaraoke;
+    private double observedFontSizeScale = 1;
     private bool normalizedScale;
     private bool normalizedProjection;
     private readonly bool sourceConstraints;
@@ -93,10 +94,11 @@ internal sealed class AssTextAnimationImport
         return true;
     }
 
-    internal void Observe(int offset, int length, bool karaoke, int excludedCandidate)
+    internal void Observe(int offset, int length, bool karaoke, int excludedCandidate, double fontSizeScale)
     {
         if (runs.Count > 0 && observedRevision == revision && observedCandidate == excludedCandidate &&
-            observedKaraoke == karaoke && runs[^1].Utf16Start + runs[^1].Utf16Length == offset)
+            observedKaraoke == karaoke && observedFontSizeScale == fontSizeScale &&
+            runs[^1].Utf16Start + runs[^1].Utf16Length == offset)
         {
             runs[^1] = runs[^1] with { Utf16Length = runs[^1].Utf16Length + length };
             return;
@@ -104,8 +106,11 @@ internal sealed class AssTextAnimationImport
         observedRevision = revision;
         observedCandidate = excludedCandidate;
         observedKaraoke = karaoke;
+        observedFontSizeScale = fontSizeScale;
         var next = new AssTextAnimationRun(offset, length, karaoke,
-            channels.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.Snapshot(excludedCandidate)));
+            channels.ToImmutableDictionary(pair => pair.Key, pair => pair.Key == "fs" && fontSizeScale != 1
+                ? ScaleFontSize(pair.Value.Snapshot(excludedCandidate), fontSizeScale)
+                : pair.Value.Snapshot(excludedCandidate)));
         if (runs.Count > 0 && runs[^1].Utf16Start + runs[^1].Utf16Length == offset && runs[^1].Equivalent(next))
         {
             runs[^1] = runs[^1] with { Utf16Length = runs[^1].Utf16Length + length };
@@ -114,6 +119,16 @@ internal sealed class AssTextAnimationImport
         {
             runs.Add(next);
         }
+    }
+
+    private static AssTextAnimationSnapshot ScaleFontSize(AssTextAnimationSnapshot snapshot, double scale)
+    {
+        return new(AssFontSizeConversion.ToNativeSize(snapshot.Initial.Scalar, scale), snapshot.Operations.Select(operation => operation with
+        {
+            Value = operation.Mode == AnimationTransformMode.MULTIPLY_BY ? operation.Value :
+                AssFontSizeConversion.ToNativeSize(operation.Value.Scalar, scale),
+            NonPositiveFallback = operation.NonPositiveFallback is { } fallback ? AssFontSizeConversion.ToNativeSize(fallback, scale) : null
+        }).ToImmutableArray());
     }
 
     internal void Set(string name, SubtitleStyle style, SceneColor secondary, ScenePoint scale, double rotation, double blur,

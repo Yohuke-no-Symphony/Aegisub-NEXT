@@ -22,6 +22,6 @@ internal static class EffectLibraryImportDiagnosticLocalization
             "Ass.WrapModeApproximation" => "EffectLibrary.AssWrapModeApproximation",
             _ => null
         };
-        return key is null ? diagnostic.Message : Localization.Get(key);
+        return key is null ? SubtitleFormatDiagnosticLocalization.Get(diagnostic) : Localization.Get(key);
     }
 }

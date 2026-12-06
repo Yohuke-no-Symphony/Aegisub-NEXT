@@ -189,7 +189,7 @@ internal sealed partial class McpProjectTools
         CancellationToken cancellationToken)
     {
         var paths = PathArray(arguments, "paths").Select(path => Path.GetFullPath(path, session.ProjectDirectory)).ToArray();
-        var plan = await session.ApplicationContext.EffectLibraryTransfer.AnalyzeImportAsync(paths, cancellationToken);
+        var plan = await session.ApplicationContext.AnalyzeEffectLibraryImportAsync(paths, cancellationToken);
         return Result(new { libraryRevision = plan.ExpectedRevision, rows = plan.Rows });
     }
 
@@ -202,7 +202,7 @@ internal sealed partial class McpProjectTools
         var paths = PathArray(arguments, "paths").Select(path => Path.GetFullPath(path, session.ProjectDirectory)).ToArray();
         var revision = ReadLibraryRevision(arguments);
         var replace = Boolean(arguments, "replaceConflicts");
-        var plan = await context.EffectLibraryTransfer.AnalyzeImportAsync(paths, cancellationToken);
+        var plan = await context.AnalyzeEffectLibraryImportAsync(paths, cancellationToken);
         if (plan.ExpectedRevision != revision)
         {
             throw LibraryChanged();

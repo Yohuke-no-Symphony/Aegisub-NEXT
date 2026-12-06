@@ -6,7 +6,7 @@ namespace AegiNext.SubtitleFormats;
 public static partial class AssSubtitleFormat
 {
     /// <summary>仅提取 ASS v4+ 样式及脚本信息，保留全部声明的样式和源参考尺寸，不读取对白。</summary>
-    public static AssStyleImportResult ParseStyles(string source)
+    public static AssStyleImportResult ParseStyles(string source, IAssFontSizeResolver? fontSizeResolver = null)
     {
         AssFormatValues.CheckText(source);
         var info = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -37,6 +37,7 @@ public static partial class AssSubtitleFormat
             diagnostics.Add(new("Ass.WrapModeApproximation", "ASS balanced smart wrapping was converted to native natural wrapping. Line-width distribution may differ."));
         }
         var names = new HashSet<string>(StringComparer.Ordinal);
+        var fontSizeImport = fontSizeResolver is null ? null : new AssFontSizeConversion(fontSizeResolver);
         var styles = ImmutableArray.CreateBuilder<AssImportedStyle>();
         foreach (var row in rows)
         {
@@ -50,7 +51,22 @@ public static partial class AssSubtitleFormat
                 }
                 var styleDiagnostics = ImmutableArray.CreateBuilder<SubtitleFormatDiagnostic>();
                 var definition = ParseStyle(row.Fields, script.ScaleX, script.ScaleY, script.WrapStyle,
-                    script.Resolution, styleDiagnostics, scaling);
+                    script.Resolution, styleDiagnostics, scaling, fontSizeImport is not null);
+                if (fontSizeImport is not null)
+                {
+                    var style = definition.Style;
+                    if (fontSizeImport.ResolveScale(style) is { } scale)
+                    {
+                        var scaledStyle = style with { FontSize = AssFontSizeConversion.ToNativeSize(style.FontSize, scale) };
+                        definition = definition with { Style = scaledStyle };
+                    }
+                    else
+                    {
+                        styleDiagnostics.Add(new("Ass.FontSizeMetricsUnavailable",
+                            AssFontSizeConversion.MissingMetricsMessage(style.FontFamily)) { FontFamily = style.FontFamily });
+                    }
+                    ProjectValidator.ValidateSubtitleStyle(definition.Style);
+                }
                 AddStyleLossDiagnostics(row.Fields, definition, styleDiagnostics);
                 styles.Add(new(name, definition.Style, styleDiagnostics.Select(diagnostic => diagnostic with
                 {

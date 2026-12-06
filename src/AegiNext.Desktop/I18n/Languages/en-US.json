@@ -1449,6 +1449,8 @@
     "EffectLibrary.AssStyleRotation": "ASS style rotation (Angle) was omitted. The preset uses unrotated text.",
     "EffectLibrary.AssStyleGeometry": "The ASS style background box was omitted.",
     "EffectLibrary.AssStyleSecondaryColor": "The karaoke secondary color (SecondaryColour) was omitted from the style preset.",
+    "Workbench.AssFontSizeMetricsUnavailable": "Font size for “{0}” could not be converted because font metrics are unavailable. The original value was used.",
+    "Workbench.AssFontSizeFontFallback": "Some characters use a fallback for “{0}”. Their displayed size may differ.",
     "EffectLibrary.AssLetterSpacingRange": "Letter spacing exceeds the supported range and was reset to 0. Other style properties are preserved.",
     "EffectLibrary.AssBorderResampling": "The stroke has different horizontal and vertical scaling ratios and was approximated by a single stroke width.",
     "EffectLibrary.AssYCbCrMatrix": "ASS YCbCr color matching was omitted. RGB values are preserved; colors may differ from the original player.",

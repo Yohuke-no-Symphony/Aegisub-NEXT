@@ -49,7 +49,7 @@ internal sealed class AssTextAnimationExport(SubtitleLine line, ProjectLayer sou
     }
 
     internal string Write(int offset, SubtitleStyle style, bool karaoke, MediaTime origin, ScenePoint scale, double rotation,
-        SubtitleStyle? sharedStyle = null, double rotationX = 0, double rotationY = 0)
+        SubtitleStyle? sharedStyle = null, double rotationX = 0, double rotationY = 0, double fontSizeMultiplier = 1)
     {
         var selected = SelectTracks(offset);
         var matching = line.AnimationRanges.Where(range => range.Utf16Start <= offset && offset < range.Utf16Start + range.Utf16Length).ToArray();
@@ -227,8 +227,12 @@ internal sealed class AssTextAnimationExport(SubtitleLine line, ProjectLayer sou
             }
             var rangeGeometry = track.Target.TextRangeId is { } rangeId ? matching.FirstOrDefault(range => range.Id == rangeId) : null;
             var shadowRotation = rotation + (rangeGeometry?.Rotation ?? 0);
-            AnimationValue OutputValue(AnimationValue value)
+            AnimationValue OutputValue(AnimationValue value, AnimationTransformMode mode)
             {
+                if (track.Property == AnimationProperty.FONT_SIZE && mode != AnimationTransformMode.MULTIPLY_BY)
+                {
+                    return value.Scalar * fontSizeMultiplier;
+                }
                 if (track.Property != AnimationProperty.SHADOW_OFFSET)
                 {
                     return value;
@@ -238,13 +242,13 @@ internal sealed class AssTextAnimationExport(SubtitleLine line, ProjectLayer sou
                 var y = value.Vector.Y * scale.Y * (rangeGeometry?.Scale.Y ?? 1);
                 return new ScenePoint(parts.Cosine * x - parts.Sine * y, parts.Sine * x + parts.Cosine * y);
             }
-            string Tags(AnimationValue value, int mask, AnimationTransformMode mode) => ValueTags(track.Property, OutputValue(value),
+            string Tags(AnimationValue value, int mask, AnimationTransformMode mode) => ValueTags(track.Property, OutputValue(value, mode),
                 mask, mode, channel, track.Target.TextRangeId is null ? new(1, 1) : scale,
                 track.Target.TextRangeId is null ? 0 : rotation,
                 track.Property == AnimationProperty.SHADOW_OFFSET ? 1 : Math.Sqrt(Math.Abs(scale.X * scale.Y)));
             double[] Components(AnimationValue value)
             {
-                value = OutputValue(value);
+                value = OutputValue(value, AnimationTransformMode.INTERPOLATE_TO);
                 return Enumerable.Range(0, value.ComponentCount)
                     .Select(component => value.IsColor && component < 3 ? Encode(value.GetComponent(component)) : value.GetComponent(component)).ToArray();
             }

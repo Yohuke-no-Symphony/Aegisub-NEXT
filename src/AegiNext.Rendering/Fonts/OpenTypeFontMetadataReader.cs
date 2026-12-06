@@ -69,7 +69,7 @@ internal static class OpenTypeFontMetadataReader
         }
     }
 
-    private static byte[] ReadTable(SKTypeface typeface, uint tag)
+    internal static byte[] ReadTable(SKTypeface typeface, uint tag)
     {
         var size = typeface.GetTableSize(tag);
         ValidateNativeTableSize(size);

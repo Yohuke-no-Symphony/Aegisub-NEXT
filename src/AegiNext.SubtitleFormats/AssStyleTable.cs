@@ -8,15 +8,20 @@ namespace AegiNext.SubtitleFormats;
 internal static class AssStyleTable
 {
     internal static Dictionary<Guid, AssExportStyle> Write(ImmutableArray<SubtitleLine> lines, StringBuilder output,
-        ImmutableArray<SubtitleFormatDiagnostic>.Builder diagnostics)
+        ImmutableArray<SubtitleFormatDiagnostic>.Builder diagnostics, AssExportFontSizes? fontSizes = null)
     {
         var reserved = lines.Select(line => SafeName(line.StyleName)).ToHashSet(StringComparer.Ordinal);
         var originalNames = lines.Select(line => line.StyleName).ToHashSet(StringComparer.Ordinal);
         var used = new HashSet<string>(StringComparer.Ordinal);
         var nextSuffix = new Dictionary<string, int>(StringComparer.Ordinal);
         var names = new Dictionary<Guid, AssExportStyle>();
+        SubtitleStyle ExportStyle(SubtitleLine line, SubtitleMargins margins)
+        {
+            var fontSize = line.Style.FontSize * (fontSizes?.GetMultiplier(line.Style, line.Id) ?? 1);
+            return line.Style with { Margins = margins, FontSize = fontSize };
+        }
         var groups = lines.GroupBy(line => (line.StyleName,
-            Fields: AssExportStyle.Create(line.StyleName, line.Style with { Margins = default }).Fields));
+            Fields: AssExportStyle.Create(line.StyleName, ExportStyle(line, default)).Fields));
         foreach (var group in groups)
         {
             var first = group.First();
@@ -41,7 +46,7 @@ internal static class AssStyleTable
                 nextSuffix[basis] = suffix;
             }
             used.Add(name);
-            var style = AssExportStyle.Create(name, first.Style with { Margins = sharedMargins });
+            var style = AssExportStyle.Create(name, ExportStyle(first, sharedMargins));
             output.Append("Style: ").Append(name).Append(',').AppendLine(style.Fields);
             left = AssFormatValues.Number(sharedMargins.Left);
             right = AssFormatValues.Number(sharedMargins.Right);

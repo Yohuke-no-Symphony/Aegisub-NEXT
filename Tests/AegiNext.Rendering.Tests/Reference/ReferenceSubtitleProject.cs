@@ -27,9 +27,9 @@ internal static class ReferenceSubtitleProject
             """;
     }
 
-    internal static ProjectDocument Import(string source)
+    internal static ProjectDocument Import(string source, IAssFontSizeResolver? fontSizeResolver = null)
     {
-        var imported = AssSubtitleFormat.Parse(source, 640, 360);
+        var imported = AssSubtitleFormat.Parse(source, 640, 360, fontSizeResolver: fontSizeResolver);
         var font = new ProjectAsset(Guid.NewGuid(), ProjectAssetKind.FONT, "Fixtures/NotoSans.ttf");
         var lines = imported.Clips.Select(clip => clip.Line with
             { Style = clip.Line.Style with { FontAssetId = font.Id } }).ToImmutableArray();

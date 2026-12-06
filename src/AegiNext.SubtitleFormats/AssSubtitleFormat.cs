@@ -13,21 +13,23 @@ public static partial class AssSubtitleFormat
     /// <summary>以目标画布重采样静态字幕布局，保留对白来源的稳定顺序。</summary>
     public static AssImportResult Parse(string source, int targetWidth = 1920, int targetHeight = 1080,
         IAssFontWeightResolver? fontWeightResolver = null, ISubtitlePlacementMeasurer? placementMeasurer = null,
-        ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null)
+        ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null, IAssFontSizeResolver? fontSizeResolver = null)
     {
-        return ParseCore(source, targetWidth, targetHeight, fontWeightResolver, placementMeasurer, maskGeometryCombiner).Result;
+        return ParseCore(source, targetWidth, targetHeight, fontWeightResolver, placementMeasurer, maskGeometryCombiner,
+            fontSizeResolver).Result;
     }
 
     /// <summary>按源 PlayRes 导入，不重采样已声明的轴；缺失的宽、高分别采用 1920、1080 并报告诊断。</summary>
     public static AssSourceImportResult ParseAtSourceResolution(string source, IAssFontWeightResolver? fontWeightResolver = null,
-        ISubtitlePlacementMeasurer? placementMeasurer = null, ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null)
+        ISubtitlePlacementMeasurer? placementMeasurer = null, ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null,
+        IAssFontSizeResolver? fontSizeResolver = null)
     {
-        return ParseCore(source, null, null, fontWeightResolver, placementMeasurer, maskGeometryCombiner);
+        return ParseCore(source, null, null, fontWeightResolver, placementMeasurer, maskGeometryCombiner, fontSizeResolver);
     }
 
     private static AssSourceImportResult ParseCore(string source, int? requestedWidth, int? requestedHeight,
         IAssFontWeightResolver? fontWeightResolver, ISubtitlePlacementMeasurer? placementMeasurer,
-        ISubtitleMaskGeometryCombiner? maskGeometryCombiner)
+        ISubtitleMaskGeometryCombiner? maskGeometryCombiner, IAssFontSizeResolver? fontSizeResolver)
     {
         AssFormatValues.CheckText(source);
         var targetWidth = requestedWidth ?? 1920;
@@ -128,12 +130,13 @@ public static partial class AssSubtitleFormat
         var blurScaleY = script.BlurScaleY;
         var perspectiveDistance = script.PerspectiveDistance;
         var resolution = script.Resolution;
+        var fontSizeImport = fontSizeResolver is null ? null : new AssFontSizeConversion(fontSizeResolver);
         var styles = new Dictionary<string, AssStyleDefinition>(StringComparer.Ordinal);
         var unsupportedGeometry = new HashSet<string>(StringComparer.Ordinal);
         foreach (var fields in styleRows)
         {
             var style = ParseStyle(fields, scaleX, scaleY, wrapStyle, resolution, diagnostics,
-                new() { ReferenceWidth = targetWidth, ReferenceHeight = targetHeight });
+                new() { ReferenceWidth = targetWidth, ReferenceHeight = targetHeight }, fontSizeImport is not null);
             if (!styles.TryAdd(style.Name, style))
             {
                 throw new InvalidDataException("ASS style names are duplicated.");
@@ -191,7 +194,7 @@ public static partial class AssSubtitleFormat
                 blurUsesPlayRes: blurUsesPlayRes, resolution: resolution, fontWeightResolver: fontWeightResolver,
                 dialogueMargins: new(marginL * scaleX, marginR * scaleX, marginV * scaleY),
                 placementMeasurer: placementMeasurer, maskGeometryCombiner: maskGeometryCombiner,
-                perspectiveDistance: perspectiveDistance).Parse(body);
+                perspectiveDistance: perspectiveDistance, fontSizeImport: fontSizeImport).Parse(body);
             var drawing = AssShapeImport.Convert(body, line, definition, parsed, scaleX, scaleY);
             var importedLine = parsed.Line;
             var keepSubtitle = !drawing.HasDrawing || importedLine.Text.Length > 0;
@@ -249,10 +252,11 @@ public static partial class AssSubtitleFormat
 
     /// <summary>按工程合成层顺序导出字幕及可表达的静态形状，静态样式去重，时间显式量化到厘秒。</summary>
     public static SubtitleFormatWriteResult Write(ProjectDocument document, MediaTime timeOffset = default,
-        ISubtitlePlacementMeasurer? placementMeasurer = null)
+        ISubtitlePlacementMeasurer? placementMeasurer = null, IAssFontSizeResolver? fontSizeResolver = null)
     {
         ProjectValidator.Validate(document);
         var diagnostics = ImmutableArray.CreateBuilder<SubtitleFormatDiagnostic>();
+        var fontSizes = fontSizeResolver is null ? null : new AssExportFontSizes(fontSizeResolver, diagnostics);
         document = AssEffectInstanceProjection.Create(document, diagnostics);
         var sourceDocument = document;
         document = CanvasProjection(document);
@@ -264,7 +268,7 @@ public static partial class AssSubtitleFormat
             .AppendLine("LayoutResY: " + document.Height.ToString(CultureInfo.InvariantCulture))
             .AppendLine("YCbCr Matrix: None").AppendLine("WrapStyle: 1").AppendLine("ScaledBorderAndShadow: yes").AppendLine();
         result.AppendLine("[V4+ Styles]").AppendLine("Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding");
-        var styles = AssStyleTable.Write(document.Subtitles, result, diagnostics);
+        var styles = AssStyleTable.Write(document.Subtitles, result, diagnostics, fontSizes);
         var graphicStyle = document.Layers.Any(layer => layer.Kind == LayerKind.SHAPE)
             ? AssShapeWriter.WriteStyle(styles.Values.Select(style => style.Name), result) : string.Empty;
         var reportedDiagnostics = new HashSet<(Guid? SubtitleId, string Code)>();
@@ -307,7 +311,8 @@ public static partial class AssSubtitleFormat
             {
                 diagnostics.Add(new("Ass.LineHeight", "ASS does not support custom project line heights.", SubtitleId: line.Id));
             }
-            AssExportPrecision.AddStyle(line.Style, line.Id, diagnostics, includeBlur: false);
+            var exportedFontSize = line.Style.FontSize * (fontSizes?.GetMultiplier(line.Style, line.Id) ?? 1);
+            AssExportPrecision.AddStyle(line.Style with { FontSize = exportedFontSize }, line.Id, diagnostics, includeBlur: false);
             AssExportPrecision.AddTime(line.Start + timeOffset, line.End + timeOffset, line.Id, diagnostics);
             if (layer.Blur > 0)
             {
@@ -323,7 +328,8 @@ public static partial class AssSubtitleFormat
                 }
                 var sampleLine = line with { Start = sample.Start, End = sample.End };
                 var body = AssTextWriter.Write(sampleLine, sample.ContentTime, conversion: conversion,
-                    eventOrigin: conversion.EventOrigin(sample, timeOffset), canvasUnits: true, exportStyle: styles[line.Id]);
+                    eventOrigin: conversion.EventOrigin(sample, timeOffset), canvasUnits: true, exportStyle: styles[line.Id],
+                    fontSizes: fontSizes);
                 foreach (var diagnostic in body.Diagnostics)
                 {
                     if (reportedDiagnostics.Add((diagnostic.SubtitleId, diagnostic.Code)))
@@ -363,7 +369,7 @@ public static partial class AssSubtitleFormat
 
     private static AssStyleDefinition ParseStyle(Dictionary<string, string> row, double sx, double sy, int wrapStyle,
         AssResolutionContext resolution, ImmutableArray<SubtitleFormatDiagnostic>.Builder diagnostics,
-        SubtitleScalingSettings scaling)
+        SubtitleScalingSettings scaling, bool convertFontSize)
     {
         var spacing = Math.Max(AssFormatValues.Number(Get(row, "Spacing", "0")), 0) * sx;
         if (!double.IsFinite(spacing) || spacing is < -4096 or > 4096)
@@ -392,7 +398,7 @@ public static partial class AssSubtitleFormat
         {
             diagnostics.Add(new("Ass.BorderResampling", "ASS stroke has different horizontal and vertical resampling ratios. It was approximated as a single native stroke width using their geometric mean."));
         }
-        ProjectValidator.ValidateSubtitleStyle(style);
+        AssFontSizeConversion.ValidateSourceStyle(style, convertFontSize);
         return new(Required(row, "Name"), style, AssFormatValues.Color(Get(row, "SecondaryColour", "&H000000FF")))
         {
             Scale = new(Math.Max(AssFormatValues.Number(Get(row, "ScaleX", "100")), 0) / 100,

@@ -10,11 +10,13 @@ internal static class AssTextWriter
 {
     internal static AssBodyWriteResult Write(SubtitleLine line, MediaTime origin, bool projection = false,
         AssEventConversionContext? conversion = null, MediaTime? eventOrigin = null,
-        AssTextAnimationExport? textAnimation = null, bool canvasUnits = false, AssExportStyle? exportStyle = null)
+        AssTextAnimationExport? textAnimation = null, bool canvasUnits = false, AssExportStyle? exportStyle = null,
+        AssExportFontSizes? fontSizes = null)
     {
         AssTextParser.ValidateLine(line, canvasUnits);
         var result = new StringBuilder();
         var diagnostics = ImmutableArray.CreateBuilder<SubtitleFormatDiagnostic>();
+        var glyphCheck = fontSizes?.BeginGlyphCheck(line.Id) == true ? fontSizes : null;
         if (!projection)
         {
             SubtitleFormatLossAnalysis.AddAssKaraokeLoss(line, diagnostics);
@@ -72,6 +74,8 @@ internal static class AssTextWriter
             var span = spanIndex < line.InlineSpans.Length && line.InlineSpans[spanIndex].Utf16Start <= offset ? line.InlineSpans[spanIndex] : null;
             var style = span?.Style.ApplyTo(line.Style) ?? line.Style;
             style = conversion?.ApplyTypographyAnimations(style) ?? style;
+            var text = line.Text[offset..offsets[index + 1]];
+            glyphCheck?.CheckGlyphs(style, text, line.Id);
             var styleChanged = style != previous;
             while (clipIndex < line.Karaoke.Length && line.Karaoke[clipIndex].Utf16Start + line.Karaoke[clipIndex].Utf16Length <= offset)
             {
@@ -114,6 +118,11 @@ internal static class AssTextWriter
                     textAnimation?.SharedVisualProperties(offset, clip is not null) ?? ImmutableHashSet<AnimationProperty>.Empty;
                 CheckTagBoundary(result);
                 var outputStyle = conversion?.ConvertStyle(style) ?? style;
+                var fontSizeMultiplier = fontSizes?.GetMultiplier(style, line.Id) ?? 1;
+                if (!fontSizeMultiplier.Equals(1d))
+                {
+                    outputStyle = outputStyle with { FontSize = outputStyle.FontSize * fontSizeMultiplier };
+                }
                 var delta = !projection && exportStyle is not null ? new AssStyleDeltaWriter(exportStyle) : null;
                 if (delta is not null)
                 {
@@ -175,7 +184,8 @@ internal static class AssTextWriter
                         "\\2c" + AssFormatValues.Color(style.Fill, false) + "\\2a" + AssFormatValues.Alpha(style.Fill));
                 }
                 var animationTags = conversion?.AnimationTags(style, eventOrigin ?? origin, sharedVisual);
-                animationTags += conversion?.TextAnimationTags(offset, style, clip is not null, eventOrigin ?? origin, nativeInactive);
+                animationTags += conversion?.TextAnimationTags(offset, style, clip is not null, eventOrigin ?? origin, nativeInactive,
+                    fontSizeMultiplier);
                 animationTags += textAnimation?.Write(offset, style, clip is not null, eventOrigin ?? origin, new(1, 1), 0, nativeInactive);
                 if (!string.IsNullOrEmpty(animationTags))
                 {
@@ -207,7 +217,7 @@ internal static class AssTextWriter
             }
             previousInactive = nativeInactive;
             previousActive = nativeActive;
-            result.Append(Escape(line.Text[offset..offsets[index + 1]]));
+            result.Append(Escape(text));
             if (OutOfGamut(style.Fill) || OutOfGamut(style.Stroke) || OutOfGamut(style.ShadowColor))
             {
                 diagnostics.Add(new("Ass.ColorRange", "ASS 8-bit sRGB colors limit linear HDR or negative colors.", SubtitleId: line.Id));

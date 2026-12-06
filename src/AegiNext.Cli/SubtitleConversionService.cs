@@ -46,8 +46,10 @@ public sealed class SubtitleConversionService : ISubtitleConversionService
             {
                 fonts = await fontLibrary.LoadCatalogAsync(cancellationToken).ConfigureAwait(false);
                 using var importMeasurer = new AssSubtitlePlacementMeasurer(Path.GetDirectoryName(inputPath)!, fonts);
+                using var fontSizes = new AssFontSizeResolver(catalog: fonts);
                 var imported = AssSubtitleFormat.ParseAtSourceResolution(source, new AssFontWeightResolver(fonts.Faces),
-                    placementMeasurer: importMeasurer, maskGeometryCombiner: new AssMaskGeometryCombiner());
+                    placementMeasurer: importMeasurer, maskGeometryCombiner: new AssMaskGeometryCombiner(),
+                    fontSizeResolver: fontSizes);
                 document = ProjectEditingOperations.ImportSubtitleLines(new()
                 {
                     Width = imported.Width,
@@ -82,8 +84,10 @@ public sealed class SubtitleConversionService : ISubtitleConversionService
         if (target.Equals("ass", StringComparison.OrdinalIgnoreCase))
         {
             fonts ??= await fontLibrary.LoadCatalogAsync(cancellationToken).ConfigureAwait(false);
-            using var measurer = new AssSubtitlePlacementMeasurer(Path.GetDirectoryName(inputPath)!, fonts);
-            result = AssSubtitleFormat.Write(document, timeOffset, measurer);
+            var projectDirectory = Path.GetDirectoryName(inputPath)!;
+            using var measurer = new AssSubtitlePlacementMeasurer(projectDirectory, fonts);
+            using var fontSizes = new AssFontSizeResolver(projectDirectory, fonts, document.Assets);
+            result = AssSubtitleFormat.Write(document, timeOffset, measurer, fontSizes);
         }
         else if (target.Equals("srt", StringComparison.OrdinalIgnoreCase))
         {
