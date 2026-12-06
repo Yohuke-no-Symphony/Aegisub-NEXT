@@ -53,7 +53,6 @@
       <Border Classes="card" IsVisible="{Binding AdvancedMode}">
         <StackPanel Spacing="12">
           <TextBlock Classes="heading" Text="{Loc Key=Settings.AudioRecipe}" />
-          <TextBlock Classes="field" Text="{Loc Key=Settings.AudioRecipeHelp}" TextWrapping="Wrap" />
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
             <TextBlock Text="{Loc Key=Settings.AudioSegmentSamples}" VerticalAlignment="Center" TextWrapping="Wrap" />
             <ComboBox Name="SegmentSamplesCombo" Grid.Column="1" ItemsSource="{Binding SegmentSizes}"
@@ -129,7 +128,6 @@
         </StackPanel>
       </Border>
       <Button Name="ResetAudioAnalysisButton" Content="{Loc Key=Settings.AudioReset}" Command="{Binding ResetCommand}" HorizontalAlignment="Left" />
-      <TextBlock Classes="field" Text="{Loc Key=Settings.AudioResetHelp}" TextWrapping="Wrap" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

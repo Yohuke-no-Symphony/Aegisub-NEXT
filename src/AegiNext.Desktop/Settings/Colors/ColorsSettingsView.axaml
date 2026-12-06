@@ -22,7 +22,6 @@
               <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:AudioGraphPaletteChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
             </ComboBox>
           </Grid>
-          <TextBlock Text="{Loc Key=Settings.AudioPaletteHint}" Classes="field" TextWrapping="Wrap" />
           <controls:AudioGraphPreviewControl Name="AudioPalettePreview" Palette="{Binding AudioGraph}" Height="100" />
           <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
             <TextBlock Text="{Loc Key=Settings.AudioLow}" VerticalAlignment="Center" />

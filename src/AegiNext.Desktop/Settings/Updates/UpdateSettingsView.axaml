@@ -12,29 +12,23 @@
         </Grid>
       </Border>
       <Border Classes="card">
-        <StackPanel Spacing="12">
-          <CheckBox Name="AutoCheckUpdatesInput" Content="{Loc Key=Settings.AutoCheckUpdates}"
-                    IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}"
-                    AutomationProperties.Name="{Loc Key=Settings.AutoCheckUpdates}" />
-          <TextBlock Text="{Loc Key=Settings.AutoCheckUpdatesHelp}" Classes="field" TextWrapping="Wrap" />
-        </StackPanel>
+        <CheckBox Name="AutoCheckUpdatesInput" Content="{Loc Key=Settings.AutoCheckUpdates}"
+                  IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}"
+                  AutomationProperties.Name="{Loc Key=Settings.AutoCheckUpdates}" />
       </Border>
       <Border Classes="card">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.UpdateChannel}" VerticalAlignment="Center" />
-            <ComboBox Name="UpdateChannelInput" Grid.Column="1" ItemsSource="{Binding Channels}"
-                      SelectedItem="{Binding SelectedChannel, Mode=TwoWay}"
-                      AutomationProperties.Name="{Loc Key=Settings.UpdateChannel}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="updates:UpdateChannelChoice">
-                  <TextBlock Text="{Binding Label}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <TextBlock Text="{Loc Key=Settings.UpdateChannelHelp}" Classes="field" TextWrapping="Wrap" />
-        </StackPanel>
+        <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
+          <TextBlock Text="{Loc Key=Settings.UpdateChannel}" VerticalAlignment="Center" />
+          <ComboBox Name="UpdateChannelInput" Grid.Column="1" ItemsSource="{Binding Channels}"
+                    SelectedItem="{Binding SelectedChannel, Mode=TwoWay}"
+                    AutomationProperties.Name="{Loc Key=Settings.UpdateChannel}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="updates:UpdateChannelChoice">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
       </Border>
     </StackPanel>
   </ScrollViewer>

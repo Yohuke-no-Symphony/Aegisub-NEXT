@@ -35,7 +35,6 @@
           </Grid>
           <TextBlock Text="{Binding AudioCalibrationError}" Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
           <TextBlock Text="{Binding AudioCalibrationStatus}" Classes="field" />
-          <TextBlock Text="{Loc Key=Settings.AudioCalibrationDescription}" Classes="field" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
     </StackPanel>
