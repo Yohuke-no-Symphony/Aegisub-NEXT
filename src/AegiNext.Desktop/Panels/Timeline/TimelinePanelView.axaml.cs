@@ -53,6 +53,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         InitializeAssetDrop();
         timeline.SetAudioGraphPalette(session.Preferences.AudioGraph);
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
+        timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
         timeline.SetClipPalette(session.Preferences.TimelineClips);
         overview = this.FindControl<TimelineOverviewControl>("TimelineMinimap")!;
         snapButton = this.FindControl<ToolbarToggleButton>("TimelineSnapButton")!;
@@ -595,6 +596,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     {
         timeline.SetAudioGraphPalette(session.Preferences.AudioGraph);
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
+        timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
         timeline.SetClipPalette(session.Preferences.TimelineClips);
         timeline.InvalidateVisual();
     }

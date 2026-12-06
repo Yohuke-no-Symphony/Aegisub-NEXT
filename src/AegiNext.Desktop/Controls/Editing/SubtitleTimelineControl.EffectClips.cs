@@ -72,6 +72,11 @@ public sealed partial class SubtitleTimelineControl
         {
             UpdateSpectrumBitmaps();
         }
+        if (change.Property == ShowAudioOnSeparateTracksProperty ||
+            change.Property == IsSpectrumVisibleProperty || change.Property == IsWaveformVisibleProperty)
+        {
+            RefreshAudioTrackLayout();
+        }
         if (change.Property != TimelineViewStateProperty)
         {
             return;

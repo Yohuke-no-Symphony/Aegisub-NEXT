@@ -67,7 +67,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     private Guid? pendingTrackId;
     private Guid? originalTrackId;
     private bool validDrop = true;
-    private double contentHeight;
+    private double subtitleTracksHeight;
     private TimelineDragMode dragMode;
     private Guid dragId;
     private double dragPointer;
@@ -221,7 +221,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     public double VisibleDuration => viewport.VisibleDuration;
     public TimelineViewport Viewport => viewport;
     internal double RulerHeight => Math.Min(24, Bounds.Height * 0.2);
-    internal double ContentHeight => contentHeight;
+    internal double ContentHeight => AudioTracksHeight + subtitleTracksHeight;
 
     /// <summary>接收同一编辑视口和工程范围；用户导航期间延后建立绘制缓存，不操作播放控制器。</summary>
     public void SetViewport(TimelineViewport value, double totalDuration, bool isUserInitiated = false)
@@ -440,6 +440,11 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             CancelDrag();
             Focus();
             var contextPoint = e.GetPosition(this);
+            if (IsAudioTrackAt(contextPoint.Y))
+            {
+                e.Handled = true;
+                return;
+            }
             if (contextPoint.X < HeaderWidth)
             {
                 TrackContextRequested?.Invoke(this, new(RowAt(contextPoint.Y)?.TrackId));
@@ -579,7 +584,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             }
         }
 
-        if (point.Y >= RulerHeight)
+        if (point.Y >= RulerHeight && !IsAudioTrackAt(point.Y))
         {
             if (row?.TrackId is { } trackId)
             {
@@ -1665,7 +1670,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             .ToDictionary(value => value.Id, value => value.Row);
         effectClipsByTarget = result.SelectMany(row => row.Effects.Layers.Values.SelectMany(blocks => blocks))
             .ToDictionary(block => block.Id);
-        contentHeight = top;
+        subtitleTracksHeight = top;
         interactionOverlay.InvalidateVisual();
     }
 
@@ -1783,19 +1788,17 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         }
 
         var offset = viewport.VerticalOffset;
-        if (row.Top + row.Height <= offset)
+        var top = TrackTop(row);
+        if (top + row.Height <= offset || top >= offset + viewport.Height)
         {
-            offset = row.Top;
-        }
-        else if (row.Top >= offset + viewport.Height)
-        {
-            offset = row.Top;
+            offset = top;
         }
 
         PublishViewport(viewport with { VerticalOffset = offset }, false);
     }
 
-    private double RowY(TimelineRow row) => RulerHeight + row.Top - viewport.VerticalOffset;
+    private double TrackTop(TimelineRow row) => AudioTracksHeight + row.Top;
+    private double RowY(TimelineRow row) => RulerHeight + TrackTop(row) - viewport.VerticalOffset;
     private double TrackHeaderContentY(TimelineRow row)
     {
         var top = RowY(row);

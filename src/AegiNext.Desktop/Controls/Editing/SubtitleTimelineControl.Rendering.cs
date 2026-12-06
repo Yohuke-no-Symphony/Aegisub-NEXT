@@ -74,14 +74,22 @@ public sealed partial class SubtitleTimelineControl
         {
             drawing.DrawRectangle(drawingPalette.Surface, null, new(Bounds.Size));
             using var clip = drawing.PushClip(body);
-            if (IsSpectrumVisible)
+            if (ShowAudioOnSeparateTracks)
             {
-                DrawSpectrograms(drawing, body);
+                DrawMediaRangeFill(drawing, body);
+                DrawAudioTracks(drawing, body);
             }
-            DrawMediaRangeFill(drawing, body);
-            if (IsWaveformVisible)
+            else
             {
-                DrawWaveform(drawing, body);
+                if (IsSpectrumVisible)
+                {
+                    DrawSpectrograms(drawing, body);
+                }
+                DrawMediaRangeFill(drawing, body);
+                if (IsWaveformVisible)
+                {
+                    DrawWaveform(drawing, body);
+                }
             }
         });
         using (context.PushClip(body))
@@ -383,6 +391,7 @@ public sealed partial class SubtitleTimelineControl
     private void DrawTrackHeaders(DrawingContext context)
     {
         TrackHeaderDrawingBuildCount++;
+        DrawAudioTrackHeaders(context);
         var foreground = drawingPalette.Foreground;
         foreach (var row in rows)
         {

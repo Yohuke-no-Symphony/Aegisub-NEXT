@@ -28,6 +28,8 @@
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Classes="heading" Text="{Loc Key=Settings.AudioDisplay}" />
+          <CheckBox Name="AudioSeparateTracksCheckBox" Content="{Loc Key=Settings.AudioSeparateTracks}"
+                    IsChecked="{Binding ShowAudioOnSeparateTracks, Mode=TwoWay}" />
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
             <inputs:NumericDragLabel Name="WaveformGainInputTitle" Text="{Loc Key=Settings.AudioWaveformGain}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #WaveformGainInput}" />
             <inputs:NumericDraftInput Name="WaveformGainInput" Grid.Column="1" RawText="{Binding WaveformGainText, Mode=TwoWay}"

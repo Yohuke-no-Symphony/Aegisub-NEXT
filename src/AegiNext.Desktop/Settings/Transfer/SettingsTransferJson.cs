@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using AegiNext.Desktop.Settings.AudioAnalysis;
 using AegiNext.Desktop.Settings.Koumori;
 using AegiNext.Desktop.Settings.Projects;
 
@@ -58,7 +59,8 @@ internal static class SettingsTransferJson
                             nameof(WorkbenchPreferences.AssetBrowser) or nameof(WorkbenchPreferences.TimelineAutoSeekEnabled) or
                             nameof(WorkbenchPreferences.TimelineHeaderWidth) ||
                         info.Type == typeof(ProjectPreferences) && property.Name == nameof(ProjectPreferences.CopyImportedAssetsToSources) ||
-                        info.Type == typeof(KoumoriPreferences) && property.Name == nameof(KoumoriPreferences.ModelSource);
+                        info.Type == typeof(KoumoriPreferences) && property.Name == nameof(KoumoriPreferences.ModelSource) ||
+                        info.Type == typeof(AudioAnalysisPreferences) && property.Name == nameof(AudioAnalysisPreferences.ShowAudioOnSeparateTracks);
                     property.IsRequired = property.Get is not null && property.Set is not null && !optionalPreference;
                 }
             }

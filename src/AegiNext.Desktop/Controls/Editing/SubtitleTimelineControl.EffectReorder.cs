@@ -139,8 +139,9 @@ public sealed partial class SubtitleTimelineControl
         }
         var step = TrackReorderScrollStep();
         var next = viewport.Pan(0, step, duration, ContentHeight);
-        var first = Math.Max(0, row.Top + effectReorderRows[0].Top);
-        var last = Math.Max(0, row.Top + effectReorderRows[^1].Top + effectReorderRows[^1].Height - viewport.Height);
+        var rowTop = TrackTop(row);
+        var first = Math.Max(0, rowTop + effectReorderRows[0].Top);
+        var last = Math.Max(0, rowTop + effectReorderRows[^1].Top + effectReorderRows[^1].Height - viewport.Height);
         next = next with
         {
             VerticalOffset = step < 0 ? Math.Max(next.VerticalOffset, Math.Min(first, viewport.VerticalOffset)) :

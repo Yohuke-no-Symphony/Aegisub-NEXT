@@ -58,6 +58,12 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         set => ApplyPreferences(preferences with { AdvancedMode = value });
     }
 
+    public bool ShowAudioOnSeparateTracks
+    {
+        get => preferences.ShowAudioOnSeparateTracks;
+        set => ApplyPreferences(preferences with { ShowAudioOnSeparateTracks = value });
+    }
+
     public bool UseAutomaticWorkers
     {
         get => preferences.Execution.MaximumWorkers == 0;
@@ -288,7 +294,12 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
     public void Reset()
     {
         var defaults = new AudioAnalysisPreferences();
-        ApplyPreferences(preferences with { Execution = defaults.Execution, Display = defaults.Display });
+        ApplyPreferences(preferences with
+        {
+            Execution = defaults.Execution,
+            Display = defaults.Display,
+            ShowAudioOnSeparateTracks = defaults.ShowAudioOnSeparateTracks
+        });
         draftRecipe = defaults.Recipe;
         foreach (var field in Enum.GetValues<AudioAnalysisSettingsField>())
         {
@@ -351,6 +362,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Preferences));
         OnPropertyChanged(nameof(AdvancedMode));
+        OnPropertyChanged(nameof(ShowAudioOnSeparateTracks));
         OnPropertyChanged(nameof(UseAutomaticWorkers));
         OnPropertyChanged(nameof(CanEditMaximumWorkers));
         OnPropertyChanged(nameof(SegmentSamples));

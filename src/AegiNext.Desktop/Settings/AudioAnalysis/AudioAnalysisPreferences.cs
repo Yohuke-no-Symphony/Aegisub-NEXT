@@ -6,6 +6,7 @@ namespace AegiNext.Desktop.Settings.AudioAnalysis;
 public sealed record AudioAnalysisPreferences
 {
     public bool AdvancedMode { get; init; }
+    public bool ShowAudioOnSeparateTracks { get; init; }
     public AudioAnalysisExecutionOptions Execution { get; init; } = new();
     public AudioAnalysisRecipe Recipe { get; init; } = new();
     public AudioAnalysisDisplayOptions Display { get; init; } = new();

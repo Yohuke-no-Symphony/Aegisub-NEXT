@@ -3,6 +3,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Shortcuts;
 using AegiNext.Media.Analysis;
 using Avalonia;
 using Avalonia.Controls;
@@ -18,6 +19,101 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class TimelineDisplayOptionsUiTests
 {
+    [AvaloniaFact]
+    public async Task AudioAnalysisSettingUpdatesTheTimelineImmediatelyWithoutEditingTheProject()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
+        var originalDocument = context.Session.DocumentSnapshot;
+        var originalHeight = timeline.ContentHeight;
+        var originalViewport = timeline.Viewport;
+        context.Window.GetCommand(WorkbenchCommand.OPEN_SETTINGS).Execute(null);
+        var settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
+        try
+        {
+            settings.SelectPage(SettingsPage.AUDIO_ANALYSIS);
+            var checkBox = UiTestActions.Find<CheckBox>(settings, "AudioSeparateTracksCheckBox");
+            Assert.False(checkBox.IsChecked);
+            var rebuilds = 0;
+            settings.AudioAnalysisRebuildRequested += (_, _) => rebuilds++;
+
+            UiTestActions.Click(settings, "AudioSeparateTracksCheckBox");
+            Assert.True(context.Session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks);
+            Assert.True(timeline.ShowAudioOnSeparateTracks);
+            Assert.True(timeline.ContentHeight > originalHeight);
+            Assert.Equal(originalViewport, timeline.Viewport);
+
+            UiTestActions.Click(settings, "ResetAudioAnalysisButton");
+            Assert.False(checkBox.IsChecked);
+            Assert.False(timeline.ShowAudioOnSeparateTracks);
+            Assert.Equal(originalHeight, timeline.ContentHeight);
+            Assert.Equal(0, rebuilds);
+            Assert.Same(originalDocument, context.Session.DocumentSnapshot);
+            Assert.False(context.Session.Editor.CanUndo);
+        }
+        finally
+        {
+            settings.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SeparateTracksDrawEachGraphInItsOwnBandAndScrollWithTheSubtitleTracks()
+    {
+        using var environment = new UiTestEnvironment();
+        using var timeline = new SubtitleTimelineControl { ShowAudioOnSeparateTracks = true, PixelsPerSecond = 40 };
+        var cue = new SubtitleLine { Start = new(5), End = new(8), Text = "Subtitle" };
+        var layer = Layer(cue);
+        timeline.SetDocument(new()
+        {
+            Tracks = [ProjectTrack.Default, .. Enumerable.Range(1, 8).Select(index => new ProjectTrack { Name = $"Track {index}" })],
+            Subtitles = [cue], Layers = [layer]
+        }, null, null);
+        timeline.SetSpectrogram(new SpectrogramData(2, 1, new MediaTime(10), [255, 255], [-0.5f, 0.5f, -0.5f, 0.5f]));
+        timeline.SetAudioGraphPalette(new() { Waveform = "#F01234FF" });
+        var window = new Window { Width = 520, Height = 240, Content = timeline, RequestedThemeVariant = ThemeVariant.Dark };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            var trackTop = timeline.GetTrackHeaderRectangle(ProjectTrack.Default.Id)!.Value.Top;
+            var x = timeline.HeaderWidth + 100;
+            var spectrumPoint = new Point(x, timeline.RulerHeight + 34);
+            var wavePoint = new Point(x, trackTop - 22);
+            var subtitlePoint = new Point(x, trackTop + 14);
+            using var initial = Capture(timeline);
+            Assert.NotEqual(Pixel(initial, subtitlePoint), Pixel(initial, spectrumPoint));
+            Assert.True(HasRed(initial, wavePoint));
+            Assert.False(HasRed(initial, subtitlePoint));
+
+            var waveGeometryBuilds = timeline.WaveformGeometryBuildCount;
+            var viewport = timeline.Viewport;
+            timeline.SetViewport(viewport with { VerticalOffset = 36 }, 60);
+            using var scrolled = Capture(timeline);
+            Assert.Equal(trackTop - 36, timeline.GetTrackHeaderRectangle(ProjectTrack.Default.Id)!.Value.Top);
+            Assert.True(HasRed(scrolled, wavePoint - new Vector(0, 36)));
+            Assert.Equal(waveGeometryBuilds, timeline.WaveformGeometryBuildCount);
+
+            MediaTime? seek = null;
+            timeline.SeekRequested += (_, args) => seek = args.Time;
+            window.MouseDown(wavePoint - new Vector(0, 36), MouseButton.Left);
+            window.MouseUp(wavePoint - new Vector(0, 36), MouseButton.Left);
+            Assert.Equal(new MediaTime(5, 2), seek);
+
+            timeline.SetViewport(viewport, 60);
+            timeline.IsSpectrumVisible = false;
+            Assert.True(timeline.GetTrackHeaderRectangle(ProjectTrack.Default.Id)!.Value.Top < trackTop);
+            timeline.IsWaveformVisible = false;
+            Assert.Equal(timeline.RulerHeight, timeline.GetTrackHeaderRectangle(ProjectTrack.Default.Id)!.Value.Top);
+            Assert.Equal(viewport, timeline.Viewport);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task AudioVisibilityButtonsAreIndependentAndSurviveFloatingTheFixedPanel()
     {

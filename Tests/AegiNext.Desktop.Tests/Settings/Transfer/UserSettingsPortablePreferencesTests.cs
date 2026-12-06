@@ -29,6 +29,19 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.False(document.RootElement.GetProperty("AudioCalibrations")[0].TryGetProperty("Delay", out _));
     }
 
+    [Fact]
+    public void AudioTrackDisplayRoundTripsAndOlderPreferencesUseTheOverlay()
+    {
+        var expected = new WorkbenchPreferences { AudioAnalysis = new() { ShowAudioOnSeparateTracks = true } };
+        var saved = WorkbenchPreferencesStore.Serialize(expected);
+        Assert.Equal(expected, WorkbenchPreferencesStore.Deserialize(saved));
+
+        var older = JsonNode.Parse(saved)!.AsObject();
+        Assert.True(older["AudioAnalysis"]!.AsObject().Remove("ShowAudioOnSeparateTracks"));
+        var restored = WorkbenchPreferencesStore.Deserialize(Encoding.UTF8.GetBytes(older.ToJsonString()));
+        Assert.Equal(new WorkbenchPreferences(), restored);
+    }
+
     /// <summary>偏好文档拒绝缺失、未知或重复字段及非法版本、枚举和嵌套校准数据。</summary>
     [Theory]
     [InlineData("missing")]
