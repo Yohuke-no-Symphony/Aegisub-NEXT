@@ -15,6 +15,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Material.Icons.Avalonia;
@@ -203,22 +204,39 @@ public sealed class LocalizationUiTests
     {
         using var environment = new UiTestEnvironment();
         const string SOURCE = "at 0 po";
-        var english = Assert.Single(EffectScriptLanguage.Complete(SOURCE, SOURCE.Length));
-        var englishProperties = Enum.GetValues<AnimationProperty>().Select(AnimationPropertyLocalization.Get).ToArray();
-        Localization.SetLanguage("zh-CN");
-        var chinese = Assert.Single(EffectScriptLanguage.Complete(SOURCE, SOURCE.Length));
-        var chineseProperties = Enum.GetValues<AnimationProperty>().Select(AnimationPropertyLocalization.Get).ToArray();
-
-        Assert.Equal("position", chinese.Insertion);
-        Assert.Equal(chinese.Insertion, english.Insertion);
-        Assert.Contains("向量", chinese.Hint, StringComparison.Ordinal);
-        Assert.Contains("Vector", english.Hint, StringComparison.Ordinal);
-        Assert.Equal(englishProperties.Length, chineseProperties.Length);
-        for (var index = 0; index < englishProperties.Length; index++)
+        var window = new Window { Width = 600, Height = 300, Content = new EffectScriptEditor { Source = SOURCE } };
+        try
         {
-            Assert.False(string.IsNullOrWhiteSpace(englishProperties[index]));
-            Assert.False(string.IsNullOrWhiteSpace(chineseProperties[index]));
-            Assert.NotEqual(englishProperties[index], chineseProperties[index]);
+            window.Show();
+            var input = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
+            input.Focus();
+            input.CaretIndex = SOURCE.Length;
+            UiTestActions.Press(window, Key.Space, RawInputModifiers.Control);
+            Dispatcher.UIThread.RunJobs();
+
+            var list = UiTestActions.Find<ListBox>(window, "ScriptCompletions");
+            var english = Assert.IsType<EffectScriptCompletion>(list.SelectedItem);
+            var englishProperties = Enum.GetValues<AnimationProperty>().Select(AnimationPropertyLocalization.Get).ToArray();
+            Localization.SetLanguage("zh-CN");
+            Dispatcher.UIThread.RunJobs();
+            var chinese = Assert.IsType<EffectScriptCompletion>(list.SelectedItem);
+            var chineseProperties = Enum.GetValues<AnimationProperty>().Select(AnimationPropertyLocalization.Get).ToArray();
+
+            Assert.Equal("position", chinese.Insertion);
+            Assert.Equal(chinese.Insertion, english.Insertion);
+            Assert.Contains("向量", chinese.Hint, StringComparison.Ordinal);
+            Assert.Contains("Vector", english.Hint, StringComparison.Ordinal);
+            Assert.Equal(englishProperties.Length, chineseProperties.Length);
+            for (var index = 0; index < englishProperties.Length; index++)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(englishProperties[index]));
+                Assert.False(string.IsNullOrWhiteSpace(chineseProperties[index]));
+                Assert.NotEqual(englishProperties[index], chineseProperties[index]);
+            }
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

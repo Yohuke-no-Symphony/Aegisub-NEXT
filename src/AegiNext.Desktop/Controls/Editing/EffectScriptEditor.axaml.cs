@@ -1,3 +1,4 @@
+using AegiNext.Core.Effects;
 using AegiNext.Desktop.I18n;
 using Avalonia;
 using Avalonia.Controls;
@@ -228,6 +229,12 @@ public sealed partial class EffectScriptEditor : UserControl
         }
     }
 
+    private static string CompletionHint(EffectScriptCompletionHint hint)
+    {
+        return Localization.Get("Settings.ScriptHint" + string.Concat(hint.ToString().Split('_')
+            .Select(part => char.ToUpperInvariant(part[0]) + part[1..].ToLowerInvariant())));
+    }
+
     private void ShowCompletions()
     {
         if (IsReadOnly || !input.IsFocused || !string.IsNullOrEmpty(presenter?.PreeditText) || input.SelectionStart != input.SelectionEnd)
@@ -236,7 +243,9 @@ public sealed partial class EffectScriptEditor : UserControl
             return;
         }
 
-        var items = EffectScriptLanguage.Complete(input.Text ?? string.Empty, input.CaretIndex);
+        IReadOnlyList<EffectScriptCompletion> items = EffectScriptLanguage.Complete(input.Text ?? string.Empty, input.CaretIndex)
+            .Select(item => new EffectScriptCompletion(item.Start, item.Length, item.Insertion, item.Label, CompletionHint(item.Hint)))
+            .ToArray();
         var selectedInsertion = (completions.SelectedItem as EffectScriptCompletion)?.Insertion;
         completions.ItemsSource = items;
         var selectedIndex = items.Count > 0 ? 0 : -1;

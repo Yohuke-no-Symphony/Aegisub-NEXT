@@ -1,11 +1,10 @@
 using System.Text.RegularExpressions;
-using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
-using AegiNext.Desktop.I18n;
 
-namespace AegiNext.Desktop.Controls;
+namespace AegiNext.Core.Effects;
 
-internal static class EffectScriptLanguage
+/// <summary>Provides syntax highlighting and contextual completions for effect-script editors.</summary>
+public static class EffectScriptLanguage
 {
     private static readonly Regex tokens = new("#[^\\r\\n]*|\"(?:\\\\[^\\r\\n]|[^\"\\\\\\r\\n])*\"?|mask-node\\(\\s*\\d+\\s*,\\s*\\d+\\s*\\)\\.(?:position|in-handle|out-handle)|[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:ms|s)?|[A-Za-z_][A-Za-z0-9_-]*|\\s+|.",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
@@ -21,22 +20,24 @@ internal static class EffectScriptLanguage
     private static readonly string[] units = ["group", "grapheme", "chunk(2)", "word", "line", "paragraph", "split(\"、\", \",\")"];
     private static readonly string[] interpolation = ["linear", "hold", "ease-in", "ease-out", "ease-in-out", "power(2)"];
 
-    internal static IReadOnlyList<SyntaxToken> Tokenize(string source)
+    /// <summary>Classifies the source by UTF-16 range, including incomplete drafts.</summary>
+    public static IReadOnlyList<EffectScriptSyntaxToken> Tokenize(string source)
     {
-        var result = new List<SyntaxToken>();
+        ArgumentNullException.ThrowIfNull(source);
+        var result = new List<EffectScriptSyntaxToken>();
         foreach (Match match in tokens.Matches(source))
         {
             var value = match.Value;
             var kind = value[0] switch
             {
-                '#' => SyntaxTokenKind.COMMENT,
-                '"' => SyntaxTokenKind.STRING,
-                _ when keywords.Contains(value) => SyntaxTokenKind.KEYWORD,
-                _ when EffectScriptPropertyMetadata.TryGetProperty(value, out _) || value == "mask-node" => SyntaxTokenKind.PROPERTY,
-                _ when value is "base" or "offset" or "factor" or "rgba" or "vec2" or "vec3" or "range" or "chunk" or "split" => SyntaxTokenKind.FUNCTION,
-                _ when interpolation.Contains(value, StringComparer.Ordinal) || value == "power" => SyntaxTokenKind.INTERPOLATION,
-                _ when char.IsDigit(value[0]) || value[0] is '+' or '-' or '.' && value.Length > 1 => SyntaxTokenKind.NUMBER,
-                _ => SyntaxTokenKind.TEXT
+                '#' => EffectScriptSyntaxKind.COMMENT,
+                '"' => EffectScriptSyntaxKind.STRING,
+                _ when keywords.Contains(value) => EffectScriptSyntaxKind.KEYWORD,
+                _ when EffectScriptPropertyMetadata.TryGetProperty(value, out _) || value == "mask-node" => EffectScriptSyntaxKind.PROPERTY,
+                _ when value is "base" or "offset" or "factor" or "rgba" or "vec2" or "vec3" or "range" or "chunk" or "split" => EffectScriptSyntaxKind.FUNCTION,
+                _ when interpolation.Contains(value, StringComparer.Ordinal) || value == "power" => EffectScriptSyntaxKind.INTERPOLATION,
+                _ when char.IsDigit(value[0]) || value[0] is '+' or '-' or '.' && value.Length > 1 => EffectScriptSyntaxKind.NUMBER,
+                _ => EffectScriptSyntaxKind.TEXT
             };
             result.Add(new(match.Index, match.Length, kind));
         }
@@ -44,8 +45,10 @@ internal static class EffectScriptLanguage
         return result;
     }
 
-    internal static IReadOnlyList<EffectScriptCompletion> Complete(string source, int caret)
+    /// <summary>Returns candidates and replacement ranges at a UTF-16 caret offset.</summary>
+    public static IReadOnlyList<EffectScriptCompletionCandidate> Complete(string source, int caret)
     {
+        ArgumentNullException.ThrowIfNull(source);
         caret = Math.Clamp(caret, 0, source.Length);
         var lineStart = source.LastIndexOf('\n', Math.Max(0, caret - 1), Math.Min(caret, source.Length));
         lineStart++;
@@ -92,7 +95,7 @@ internal static class EffectScriptLanguage
                 }
 
                 return propertyCandidates.Where(name => name.StartsWith(partialProperty, StringComparison.Ordinal))
-                    .Select(name => new EffectScriptCompletion(lineStart + propertyStart, partialProperty.Length, name, name,
+                    .Select(name => new EffectScriptCompletionCandidate(lineStart + propertyStart, partialProperty.Length, name, name,
                         ValueHint(name))).ToArray();
             }
         }
@@ -107,31 +110,31 @@ internal static class EffectScriptLanguage
         var before = source[lineStart..replacementStart].Trim();
         var words = selectorWhitespace.Replace(before, "mask-node($1,$2)")
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var candidates = new List<(string Text, string Hint)>();
+        var candidates = new List<(string Text, EffectScriptCompletionHint Hint)>();
         if (words.Length == 0)
         {
             if (!context.HasHeader)
             {
-                candidates.Add(("effect \"my-effect\" version 3", Localization.Get("Settings.ScriptHintHeader")));
+                candidates.Add(("effect \"my-effect\" version 3", EffectScriptCompletionHint.HEADER));
             }
             else
             {
                 if (context.Block == "segment")
                 {
-                    candidates.Add(("at 0 ", Localization.Get("Settings.ScriptHintAt")));
-                    candidates.Add(("at 1 ", Localization.Get("Settings.ScriptHintEndpoints")));
-                    candidates.Add(("end", Localization.Get("Settings.ScriptHintEnd")));
+                    candidates.Add(("at 0 ", EffectScriptCompletionHint.AT));
+                    candidates.Add(("at 1 ", EffectScriptCompletionHint.ENDPOINTS));
+                    candidates.Add(("end", EffectScriptCompletionHint.END));
                 }
                 else if (!context.HasShortClip)
                 {
-                    candidates.Add(("short-clip compress", Localization.Get("Settings.ScriptHintCompress")));
-                    candidates.Add(("short-clip reject", Localization.Get("Settings.ScriptHintReject")));
+                    candidates.Add(("short-clip compress", EffectScriptCompletionHint.COMPRESS));
+                    candidates.Add(("short-clip reject", EffectScriptCompletionHint.REJECT));
                 }
                 else if (context.VersionTwo && context.Block is null)
                 {
-                    candidates.Add(("scope letters current", Localization.Get("Settings.ScriptHintScope")));
-                    candidates.Add(("scope whole subtitle", Localization.Get("Settings.ScriptHintScope")));
-                    candidates.Add(("scope part range(1,1)", Localization.Get("Settings.ScriptHintScope")));
+                    candidates.Add(("scope letters current", EffectScriptCompletionHint.SCOPE));
+                    candidates.Add(("scope whole subtitle", EffectScriptCompletionHint.SCOPE));
+                    candidates.Add(("scope part range(1,1)", EffectScriptCompletionHint.SCOPE));
                 }
                 else
                 {
@@ -139,11 +142,11 @@ internal static class EffectScriptLanguage
                     {
                         AddScopeFields(candidates, context);
                     }
-                    candidates.Add(("segment enter fixed 300ms", Localization.Get("Settings.ScriptHintFixed")));
-                    candidates.Add(("segment stay flex 1", Localization.Get("Settings.ScriptHintFlex")));
+                    candidates.Add(("segment enter fixed 300ms", EffectScriptCompletionHint.FIXED));
+                    candidates.Add(("segment stay flex 1", EffectScriptCompletionHint.FLEX));
                     if (context.VersionTwo)
                     {
-                        candidates.Add(("end", Localization.Get("Settings.ScriptHintScopeEnd")));
+                        candidates.Add(("end", EffectScriptCompletionHint.SCOPE_END));
                     }
                 }
             }
@@ -151,14 +154,14 @@ internal static class EffectScriptLanguage
 
         else if (words[0] == "short-clip")
         {
-            candidates.Add(("compress", Localization.Get("Settings.ScriptHintCompress")));
-            candidates.Add(("reject", Localization.Get("Settings.ScriptHintReject")));
+            candidates.Add(("compress", EffectScriptCompletionHint.COMPRESS));
+            candidates.Add(("reject", EffectScriptCompletionHint.REJECT));
         }
         else if (context.VersionTwo && words[0] == "scope" && words.Length == 2 && context.Block is null)
         {
-            candidates.Add(("current", Localization.Get("Settings.ScriptHintTarget")));
-            candidates.Add(("subtitle", Localization.Get("Settings.ScriptHintTarget")));
-            candidates.Add(("range(1,1)", Localization.Get("Settings.ScriptHintTarget")));
+            candidates.Add(("current", EffectScriptCompletionHint.TARGET));
+            candidates.Add(("subtitle", EffectScriptCompletionHint.TARGET));
+            candidates.Add(("range(1,1)", EffectScriptCompletionHint.TARGET));
         }
         else if (context.VersionTwo && context.Block == "scope" && !context.ScopeHasSegments && words.Length == 1 &&
                  !context.ScopeFields.Contains(words[0]))
@@ -167,8 +170,8 @@ internal static class EffectScriptLanguage
         }
         else if (words[0] == "segment" && words.Length == 2 && (!context.VersionTwo || context.Block == "scope"))
         {
-            candidates.Add(("fixed 300ms", Localization.Get("Settings.ScriptHintFixed")));
-            candidates.Add(("flex 1", Localization.Get("Settings.ScriptHintFlex")));
+            candidates.Add(("fixed 300ms", EffectScriptCompletionHint.FIXED));
+            candidates.Add(("flex 1", EffectScriptCompletionHint.FLEX));
         }
         else if (context.VersionTwo && words[0] == "segment" && words.Length >= 4 && context.Block == "scope")
         {
@@ -185,59 +188,59 @@ internal static class EffectScriptLanguage
             if (EffectScriptPropertyMetadata.TryGetProperty(words[2], out var colorProperty) &&
                 AnimationPropertyMetadata.GetValueKind(EffectScriptPropertyMetadata.GetAnimationProperty(colorProperty)) == AnimationValueKind.COLOR)
             {
-                candidates.Add(("base", Localization.Get("Settings.ScriptHintBase")));
-                candidates.Add(("rgba(1, 1, 1, 1)", Localization.Get("Settings.ScriptHintColor")));
+                candidates.Add(("base", EffectScriptCompletionHint.BASE));
+                candidates.Add(("rgba(1, 1, 1, 1)", EffectScriptCompletionHint.COLOR));
             }
             else if (words[2] == "path-progress")
             {
-                candidates.Add(("0", Localization.Get("Settings.ScriptHintPath")));
-                candidates.Add(("1", Localization.Get("Settings.ScriptHintPath")));
+                candidates.Add(("0", EffectScriptCompletionHint.PATH));
+                candidates.Add(("1", EffectScriptCompletionHint.PATH));
             }
             else
             {
-                candidates.Add(("base", Localization.Get("Settings.ScriptHintBase")));
-                candidates.Add((vector ? "offset(0, 0)" : "offset(0)", Localization.Get("Settings.ScriptHintOffset")));
-                candidates.Add((vector ? "factor(1, 1)" : "factor(1)", Localization.Get("Settings.ScriptHintFactor")));
-                candidates.Add((vector ? "(0, 0)" : "0", Localization.Get("Settings.ScriptHintAbsolute")));
+                candidates.Add(("base", EffectScriptCompletionHint.BASE));
+                candidates.Add((vector ? "offset(0, 0)" : "offset(0)", EffectScriptCompletionHint.OFFSET));
+                candidates.Add((vector ? "factor(1, 1)" : "factor(1)", EffectScriptCompletionHint.FACTOR));
+                candidates.Add((vector ? "(0, 0)" : "0", EffectScriptCompletionHint.ABSOLUTE));
             }
         }
         else if (words[0] == "at" && words.Length >= 4 && (!before.Contains('(', StringComparison.Ordinal) || before.Contains(')', StringComparison.Ordinal)))
         {
-            candidates.AddRange(interpolation.Select(value => (value, Localization.Get("Settings.ScriptHintInterpolation"))));
+            candidates.AddRange(interpolation.Select(value => (value, EffectScriptCompletionHint.INTERPOLATION)));
         }
 
         if (context.VersionThree && words.Length == 0)
         {
-            candidates.Add(("if true", Localization.Get("Settings.ScriptHintIf")));
-            candidates.Add(("elif false", Localization.Get("Settings.ScriptHintIf")));
-            candidates.Add(("else", Localization.Get("Settings.ScriptHintIf")));
-            candidates.Add(("for i in range(0, 3)", Localization.Get("Settings.ScriptHintFor")));
+            candidates.Add(("if true", EffectScriptCompletionHint.IF));
+            candidates.Add(("elif false", EffectScriptCompletionHint.IF));
+            candidates.Add(("else", EffectScriptCompletionHint.IF));
+            candidates.Add(("for i in range(0, 3)", EffectScriptCompletionHint.FOR));
             if (context.Block is null)
             {
-                candidates.Add(("var duration = 0.1s", Localization.Get("Settings.ScriptHintParameter")));
+                candidates.Add(("var duration = 0.1s", EffectScriptCompletionHint.PARAMETER));
             }
         }
         if (context.VersionThree && words.FirstOrDefault() == "var")
         {
-            candidates.Add(("label \"Name\"", Localization.Get("Settings.ScriptHintParameter")));
-            candidates.Add(("options [\"Fast\": 50ms, \"Slow\": 200ms]", Localization.Get("Settings.ScriptHintOptions")));
-            candidates.Add(("suggest [\"Fast\": 50ms, \"Slow\": 200ms]", Localization.Get("Settings.ScriptHintSuggest")));
+            candidates.Add(("label \"Name\"", EffectScriptCompletionHint.PARAMETER));
+            candidates.Add(("options [\"Fast\": 50ms, \"Slow\": 200ms]", EffectScriptCompletionHint.OPTIONS));
+            candidates.Add(("suggest [\"Fast\": 50ms, \"Slow\": 200ms]", EffectScriptCompletionHint.SUGGEST));
         }
         if (context.VersionThree && words.FirstOrDefault() is "at" or "if" or "elif" or "for" or "delay" or "stagger" or "segment")
         {
             candidates.AddRange(Regex.Matches(source[..lineStart], @"(?m)^\s*var\s+([A-Za-z_][A-Za-z0-9_]*)")
-                .Select(match => (match.Groups[1].Value, Localization.Get("Settings.ScriptHintParameter"))));
-            candidates.Add(("clip.duration", Localization.Get("Settings.ScriptHintContext")));
-            candidates.Add(("effect.duration", Localization.Get("Settings.ScriptHintContext")));
+                .Select(match => (match.Groups[1].Value, EffectScriptCompletionHint.PARAMETER)));
+            candidates.Add(("clip.duration", EffectScriptCompletionHint.CONTEXT));
+            candidates.Add(("effect.duration", EffectScriptCompletionHint.CONTEXT));
             if (context.Block is not null)
             {
-                candidates.Add(("group.index", Localization.Get("Settings.ScriptHintContext")));
-                candidates.Add(("group.count", Localization.Get("Settings.ScriptHintContext")));
+                candidates.Add(("group.index", EffectScriptCompletionHint.CONTEXT));
+                candidates.Add(("group.count", EffectScriptCompletionHint.CONTEXT));
             }
         }
 
         return candidates.Where(item => item.Text.StartsWith(partial, StringComparison.Ordinal))
-            .Select(item => new EffectScriptCompletion(replacementStart, caret - replacementStart, item.Text, item.Text, item.Hint)).ToArray();
+            .Select(item => new EffectScriptCompletionCandidate(replacementStart, caret - replacementStart, item.Text, item.Text, item.Hint)).ToArray();
     }
 
     private static string StripComment(string line, out bool inString)
@@ -354,101 +357,101 @@ internal static class EffectScriptLanguage
         });
     }
 
-    private static void AddScopeFields(List<(string Text, string Hint)> candidates, EffectScriptLanguageContext context)
+    private static void AddScopeFields(List<(string Text, EffectScriptCompletionHint Hint)> candidates, EffectScriptLanguageContext context)
     {
         if (!context.ScopeFields.Contains("unit"))
         {
-            candidates.Add(("unit grapheme", Localization.Get("Settings.ScriptHintUnit")));
-            candidates.Add(("unit group", Localization.Get("Settings.ScriptHintUnit")));
+            candidates.Add(("unit grapheme", EffectScriptCompletionHint.UNIT));
+            candidates.Add(("unit group", EffectScriptCompletionHint.UNIT));
         }
         if (!context.ScopeFields.Contains("delay"))
         {
-            candidates.Add(("delay 0ms", Localization.Get("Settings.ScriptHintDelay")));
+            candidates.Add(("delay 0ms", EffectScriptCompletionHint.DELAY));
         }
         if (!context.ScopeFields.Contains("stagger"))
         {
-            candidates.Add(("stagger 60ms", Localization.Get("Settings.ScriptHintStagger")));
+            candidates.Add(("stagger 60ms", EffectScriptCompletionHint.STAGGER));
         }
         if (!context.ScopeFields.Contains("order"))
         {
-            candidates.Add(("order forward", Localization.Get("Settings.ScriptHintOrder")));
+            candidates.Add(("order forward", EffectScriptCompletionHint.ORDER));
         }
         if (!context.ScopeFields.Contains("state"))
         {
-            candidates.Add(("state normal", Localization.Get("Settings.ScriptHintState")));
+            candidates.Add(("state normal", EffectScriptCompletionHint.STATE));
         }
     }
 
-    private static void AddScopeFieldValues(List<(string Text, string Hint)> candidates, string field)
+    private static void AddScopeFieldValues(List<(string Text, EffectScriptCompletionHint Hint)> candidates, string field)
     {
         switch (field)
         {
             case "unit":
-                candidates.AddRange(units.Select(value => (value, Localization.Get("Settings.ScriptHintUnit"))));
+                candidates.AddRange(units.Select(value => (value, EffectScriptCompletionHint.UNIT)));
                 break;
             case "delay":
-                candidates.Add(("0ms", Localization.Get("Settings.ScriptHintDelay")));
-                candidates.Add(("100ms", Localization.Get("Settings.ScriptHintDelay")));
+                candidates.Add(("0ms", EffectScriptCompletionHint.DELAY));
+                candidates.Add(("100ms", EffectScriptCompletionHint.DELAY));
                 break;
             case "stagger":
-                candidates.Add(("60ms", Localization.Get("Settings.ScriptHintStagger")));
-                candidates.Add(("300ms", Localization.Get("Settings.ScriptHintStagger")));
+                candidates.Add(("60ms", EffectScriptCompletionHint.STAGGER));
+                candidates.Add(("300ms", EffectScriptCompletionHint.STAGGER));
                 break;
             case "order":
-                candidates.Add(("forward", Localization.Get("Settings.ScriptHintOrder")));
-                candidates.Add(("reverse", Localization.Get("Settings.ScriptHintOrder")));
+                candidates.Add(("forward", EffectScriptCompletionHint.ORDER));
+                candidates.Add(("reverse", EffectScriptCompletionHint.ORDER));
                 break;
             case "state":
-                candidates.Add(("normal", Localization.Get("Settings.ScriptHintState")));
-                candidates.Add(("active", Localization.Get("Settings.ScriptHintState")));
-                candidates.Add(("inactive", Localization.Get("Settings.ScriptHintState")));
+                candidates.Add(("normal", EffectScriptCompletionHint.STATE));
+                candidates.Add(("active", EffectScriptCompletionHint.STATE));
+                candidates.Add(("inactive", EffectScriptCompletionHint.STATE));
                 break;
         }
     }
 
-    private static void AddSegmentModifiers(List<(string Text, string Hint)> candidates, string[] words)
+    private static void AddSegmentModifiers(List<(string Text, EffectScriptCompletionHint Hint)> candidates, string[] words)
     {
         if (words[^1] == "repeat" && words[2] == "fixed")
         {
-            candidates.Add(("1", Localization.Get("Settings.ScriptHintRepeat")));
+            candidates.Add(("1", EffectScriptCompletionHint.REPEAT));
         }
         else if (words[^1] == "cycle" && words[2] == "flex")
         {
-            candidates.Add(("300ms", Localization.Get("Settings.ScriptHintCycle")));
+            candidates.Add(("300ms", EffectScriptCompletionHint.CYCLE));
         }
         else if (words[2] == "fixed")
         {
             if (!words.Contains("repeat", StringComparer.Ordinal))
             {
-                candidates.Add(("repeat 1", Localization.Get("Settings.ScriptHintRepeat")));
+                candidates.Add(("repeat 1", EffectScriptCompletionHint.REPEAT));
             }
             if (!words.Contains("pingpong", StringComparer.Ordinal))
             {
-                candidates.Add(("pingpong", Localization.Get("Settings.ScriptHintPingPong")));
+                candidates.Add(("pingpong", EffectScriptCompletionHint.PING_PONG));
             }
         }
         else if (words[2] == "flex")
         {
             if (!words.Contains("cycle", StringComparer.Ordinal))
             {
-                candidates.Add(("cycle 300ms", Localization.Get("Settings.ScriptHintCycle")));
+                candidates.Add(("cycle 300ms", EffectScriptCompletionHint.CYCLE));
             }
             else if (!words.Contains("pingpong", StringComparer.Ordinal))
             {
-                candidates.Add(("pingpong", Localization.Get("Settings.ScriptHintPingPong")));
+                candidates.Add(("pingpong", EffectScriptCompletionHint.PING_PONG));
             }
         }
     }
 
-    private static string ValueHint(string propertyName)
+    private static EffectScriptCompletionHint ValueHint(string propertyName)
     {
         var kind = EffectScriptPropertyMetadata.TryGetProperty(propertyName, out var property)
             ? AnimationPropertyMetadata.GetValueKind(EffectScriptPropertyMetadata.GetAnimationProperty(property)) : AnimationValueKind.SCALAR;
-        return Localization.Get("Settings." + (kind switch
+        return kind switch
         {
-            AnimationValueKind.VECTOR => "ScriptHintVector",
-            AnimationValueKind.COLOR => "ScriptHintColor",
-            _ => "ScriptHintScalar"
-        }));
+            AnimationValueKind.VECTOR => EffectScriptCompletionHint.VECTOR,
+            AnimationValueKind.COLOR => EffectScriptCompletionHint.COLOR,
+            _ => EffectScriptCompletionHint.SCALAR
+        };
     }
 }

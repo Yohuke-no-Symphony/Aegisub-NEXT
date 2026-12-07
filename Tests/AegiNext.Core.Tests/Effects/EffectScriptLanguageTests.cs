@@ -1,10 +1,21 @@
-using AegiNext.Desktop.Controls;
-using System.Globalization;
+using AegiNext.Core.Effects;
 
-namespace AegiNext.Desktop.Tests;
+namespace AegiNext.Core.Tests.Effects;
 
 public sealed class EffectScriptLanguageTests
 {
+    [Fact]
+    public void CompletionsUseUtf16OffsetsAndSemanticHintsAfterCrLf()
+    {
+        const string SOURCE = "effect \"sample\" version 3 # 字幕🎬\r\nshort-clip compress\r\nsco";
+
+        var comment = Assert.Single(EffectScriptLanguage.Tokenize(SOURCE), token => token.Kind == EffectScriptSyntaxKind.COMMENT);
+        Assert.Equal("# 字幕🎬", SOURCE.Substring(comment.Start, comment.Length));
+        var completion = Assert.Single(EffectScriptLanguage.Complete(SOURCE, SOURCE.Length), item => item.Insertion == "scope letters current");
+        Assert.Equal("sco", SOURCE.Substring(completion.Start, completion.Length));
+        Assert.Equal(EffectScriptCompletionHint.SCOPE, completion.Hint);
+    }
+
     [Theory]
     [InlineData("v", "var duration = 0.1s")]
     [InlineData("var duration = 0.1s l", "label \"Name\"")]
@@ -16,7 +27,7 @@ public sealed class EffectScriptLanguageTests
 
         Assert.Contains(EffectScriptLanguage.Complete(source, source.Length), item => item.Insertion == insertion);
         var keyword = insertion[..insertion.IndexOf(' ', StringComparison.Ordinal)];
-        Assert.Equal(SyntaxTokenKind.KEYWORD, Assert.Single(EffectScriptLanguage.Tokenize(keyword)).Kind);
+        Assert.Equal(EffectScriptSyntaxKind.KEYWORD, Assert.Single(EffectScriptLanguage.Tokenize(keyword)).Kind);
     }
 
     [Fact]
@@ -35,9 +46,9 @@ public sealed class EffectScriptLanguageTests
         var completions = EffectScriptLanguage.Complete(SOURCE, SOURCE.Length);
         Assert.Contains(completions, item => item.Insertion == "amount_value");
         Assert.Contains(EffectScriptLanguage.Tokenize(SOURCE), token =>
-            SOURCE.Substring(token.Start, token.Length) == "var" && token.Kind == SyntaxTokenKind.KEYWORD);
+            SOURCE.Substring(token.Start, token.Length) == "var" && token.Kind == EffectScriptSyntaxKind.KEYWORD);
         Assert.Contains(EffectScriptLanguage.Tokenize(SOURCE), token =>
-            SOURCE.Substring(token.Start, token.Length) == "options" && token.Kind == SyntaxTokenKind.KEYWORD);
+            SOURCE.Substring(token.Start, token.Length) == "options" && token.Kind == EffectScriptSyntaxKind.KEYWORD);
         var properties = SOURCE[..SOURCE.LastIndexOf("opacity", StringComparison.Ordinal)] + "op";
         Assert.Contains(EffectScriptLanguage.Complete(properties, properties.Length), item => item.Insertion == "opacity");
     }
@@ -51,8 +62,8 @@ public sealed class EffectScriptLanguageTests
         const string SOURCE = "effect \"personal\" version 1\n# comment\nsegment enter fixed 300ms\n at 0 position offset(-20, 0) ease-out\nend";
         var tokens = EffectScriptLanguage.Tokenize(SOURCE);
         Assert.Equal(SOURCE, string.Concat(tokens.Select(token => SOURCE.Substring(token.Start, token.Length))));
-        foreach (var expected in new[] { SyntaxTokenKind.KEYWORD, SyntaxTokenKind.PROPERTY, SyntaxTokenKind.NUMBER,
-                     SyntaxTokenKind.STRING, SyntaxTokenKind.COMMENT, SyntaxTokenKind.FUNCTION, SyntaxTokenKind.INTERPOLATION })
+        foreach (var expected in new[] { EffectScriptSyntaxKind.KEYWORD, EffectScriptSyntaxKind.PROPERTY, EffectScriptSyntaxKind.NUMBER,
+                     EffectScriptSyntaxKind.STRING, EffectScriptSyntaxKind.COMMENT, EffectScriptSyntaxKind.FUNCTION, EffectScriptSyntaxKind.INTERPOLATION })
         {
             Assert.Contains(tokens, token => token.Kind == expected);
         }
@@ -139,8 +150,8 @@ public sealed class EffectScriptLanguageTests
             item.Insertion.StartsWith("factor", StringComparison.Ordinal));
         var syntax = $"at 0 {property} rgba(2.5, -0.1, 0.25, 0.5) ease-out";
         var tokens = EffectScriptLanguage.Tokenize(syntax);
-        Assert.Equal(SyntaxTokenKind.PROPERTY, tokens.Single(token => syntax.Substring(token.Start, token.Length) == property).Kind);
-        Assert.Equal(SyntaxTokenKind.FUNCTION, tokens.Single(token => syntax.Substring(token.Start, token.Length) == "rgba").Kind);
+        Assert.Equal(EffectScriptSyntaxKind.PROPERTY, tokens.Single(token => syntax.Substring(token.Start, token.Length) == property).Kind);
+        Assert.Equal(EffectScriptSyntaxKind.FUNCTION, tokens.Single(token => syntax.Substring(token.Start, token.Length) == "rgba").Kind);
     }
 
     [Theory]
@@ -155,7 +166,7 @@ public sealed class EffectScriptLanguageTests
         var source = $"at 0 {property} offset(2) linear";
         var token = Assert.Single(EffectScriptLanguage.Tokenize(source), value =>
             source.Substring(value.Start, value.Length) == property);
-        Assert.Equal(SyntaxTokenKind.PROPERTY, token.Kind);
+        Assert.Equal(EffectScriptSyntaxKind.PROPERTY, token.Kind);
     }
 
     [Fact]
@@ -165,8 +176,8 @@ public sealed class EffectScriptLanguageTests
         var tokens = EffectScriptLanguage.Tokenize(SOURCE);
 
         Assert.Equal(SOURCE, string.Concat(tokens.Select(token => SOURCE.Substring(token.Start, token.Length))));
-        Assert.Equal(SyntaxTokenKind.PROPERTY, tokens.Single(token => SOURCE.Substring(token.Start, token.Length) == "mask-node(2, 3).out-handle").Kind);
-        Assert.Equal(SyntaxTokenKind.INTERPOLATION, tokens.Single(token => SOURCE.Substring(token.Start, token.Length) == "power").Kind);
+        Assert.Equal(EffectScriptSyntaxKind.PROPERTY, tokens.Single(token => SOURCE.Substring(token.Start, token.Length) == "mask-node(2, 3).out-handle").Kind);
+        Assert.Equal(EffectScriptSyntaxKind.INTERPOLATION, tokens.Single(token => SOURCE.Substring(token.Start, token.Length) == "power").Kind);
     }
 
     [Fact]
@@ -182,13 +193,13 @@ public sealed class EffectScriptLanguageTests
         var tokens = EffectScriptLanguage.Tokenize(SOURCE);
 
         Assert.Equal(SOURCE, string.Concat(tokens.Select(token => SOURCE.Substring(token.Start, token.Length))));
-        var comment = Assert.Single(tokens, token => token.Kind == SyntaxTokenKind.COMMENT);
+        var comment = Assert.Single(tokens, token => token.Kind == EffectScriptSyntaxKind.COMMENT);
         Assert.Equal("# real comment", SOURCE.Substring(comment.Start, comment.Length));
-        Assert.Equal(4, tokens.Count(token => token.Kind == SyntaxTokenKind.STRING));
-        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "scope" && token.Kind == SyntaxTokenKind.KEYWORD);
-        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "range" && token.Kind == SyntaxTokenKind.FUNCTION);
-        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "split" && token.Kind == SyntaxTokenKind.FUNCTION);
-        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "pingpong" && token.Kind == SyntaxTokenKind.KEYWORD);
+        Assert.Equal(4, tokens.Count(token => token.Kind == EffectScriptSyntaxKind.STRING));
+        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "scope" && token.Kind == EffectScriptSyntaxKind.KEYWORD);
+        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "range" && token.Kind == EffectScriptSyntaxKind.FUNCTION);
+        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "split" && token.Kind == EffectScriptSyntaxKind.FUNCTION);
+        Assert.Contains(tokens, token => SOURCE.Substring(token.Start, token.Length) == "pingpong" && token.Kind == EffectScriptSyntaxKind.KEYWORD);
     }
 
     [Theory]
