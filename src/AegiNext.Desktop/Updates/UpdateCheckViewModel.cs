@@ -20,7 +20,8 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
         this.channel = channel;
         this.launchUri = launchUri;
         RetryCommand = new(retry, () => CanRetry && !disposed);
-        OpenReleaseCommand = new(() => OpenLinkAsync(this.result.Release?.PageUri.AbsoluteUri), () => HasRelease && !disposed);
+        OpenReleaseCommand = new(() => OpenLinkAsync((this.result.Release?.PageUri ?? GitHubReleaseSource.ReleasesPageUri).AbsoluteUri),
+            () => CanOpenRelease && !disposed);
         OpenLinkCommand = new(OpenLinkAsync);
         Localization.LanguageChanged += OnLanguageChanged;
     }
@@ -29,16 +30,21 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
     public string AvailableVersion => result.Release is { } release ? $"{release.Name} ({release.TagName})" : string.Empty;
     public string ReleaseNotesMarkdown => result.Release?.ReleaseNotesMarkdown ?? string.Empty;
     public bool HasRelease => result.Status == UpdateCheckStatus.UPDATE_AVAILABLE && result.Release is not null;
+    public bool CanOpenRelease => HasRelease || result.Error is UpdateRateLimitException;
     public bool CanRetry => result.Status == UpdateCheckStatus.FAILED;
     public bool HasError => linkErrorKey is not null;
     public string? Error => linkErrorKey is { } key ? Localization.Get(key) : null;
-    public string Message => Localization.Get(result.Status switch
+    public string Message => result switch
     {
-        UpdateCheckStatus.UPDATE_AVAILABLE => "Updates.Available",
-        UpdateCheckStatus.UP_TO_DATE => "Updates.UpToDate",
-        UpdateCheckStatus.NO_RELEASE => channel == UpdateChannel.STABLE ? "Updates.NoStableRelease" : "Updates.NoRelease",
-        _ => GetFailureKey(result.Error)
-    });
+        { Status: UpdateCheckStatus.UPDATE_AVAILABLE } => Localization.Get("Updates.Available"),
+        { Status: UpdateCheckStatus.UP_TO_DATE } => Localization.Get("Updates.UpToDate"),
+        { Status: UpdateCheckStatus.NO_RELEASE } => Localization.Get(channel == UpdateChannel.STABLE ? "Updates.NoStableRelease" : "Updates.NoRelease"),
+        { Error: UpdateRateLimitException limit } => Localization.Format("Updates.RateLimitedUntil", limit.RetryAt.LocalDateTime),
+        { Error: TimeoutException } => Localization.Get("Updates.TimedOut"),
+        { Error: HttpRequestException { StatusCode: HttpStatusCode.Forbidden } } => Localization.Get("Updates.AccessDenied"),
+        { Error: InvalidDataException } => Localization.Get("Updates.InvalidRelease"),
+        _ => Localization.Get("Updates.CheckFailed")
+    };
     public AsyncRelayCommand RetryCommand { get; }
     public AsyncRelayCommand OpenReleaseCommand { get; }
     public AsyncRelayCommand<string> OpenLinkCommand { get; }
@@ -97,12 +103,4 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Message));
         OnPropertyChanged(nameof(Error));
     }
-
-    private static string GetFailureKey(Exception? error) => error switch
-    {
-        TimeoutException => "Updates.TimedOut",
-        HttpRequestException { StatusCode: HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests } => "Updates.RateLimited",
-        InvalidDataException => "Updates.InvalidRelease",
-        _ => "Updates.CheckFailed"
-    };
 }

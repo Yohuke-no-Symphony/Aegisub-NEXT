@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 
@@ -9,16 +10,22 @@ internal sealed class GitHubReleaseSource : IUpdateReleaseSource
     private const string RELEASES_PATH = "/repos" + REPOSITORY_PATH + "/releases";
     private static readonly Uri latestUri = new("https://api.github.com" + RELEASES_PATH + "/latest");
     private static readonly Uri releasesUri = new("https://api.github.com" + RELEASES_PATH + "?per_page=100");
+    private readonly Lock rateLimitGate = new();
     private readonly HttpClient client;
     private readonly TimeSpan timeout;
+    private readonly TimeProvider timeProvider;
+    private (DateTimeOffset RetryAt, HttpStatusCode StatusCode) rateLimit;
 
-    internal GitHubReleaseSource(HttpClient client, TimeSpan? timeout = null)
+    internal GitHubReleaseSource(HttpClient client, TimeSpan? timeout = null, TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         this.client = client;
         this.timeout = timeout ?? TimeSpan.FromSeconds(15);
+        this.timeProvider = timeProvider ?? TimeProvider.System;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(this.timeout, TimeSpan.Zero);
     }
+
+    internal static Uri ReleasesPageUri { get; } = new("https://github.com" + REPOSITORY_PATH + "/releases");
 
     /// <inheritdoc />
     public async Task<UpdateRelease?> GetLatestAsync(UpdateChannel channel, CancellationToken cancellationToken)
@@ -117,6 +124,14 @@ internal sealed class GitHubReleaseSource : IUpdateReleaseSource
 
     private async Task<HttpResponseMessage> SendAsync(Uri uri, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (rateLimitGate)
+        {
+            if (rateLimit.RetryAt > timeProvider.GetUtcNow())
+            {
+                throw new UpdateRateLimitException(rateLimit.RetryAt, rateLimit.StatusCode);
+            }
+        }
         using var request = new HttpRequestMessage(HttpMethod.Get, uri);
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         request.Headers.UserAgent.ParseAdd("AegiNext");
@@ -124,12 +139,69 @@ internal sealed class GitHubReleaseSource : IUpdateReleaseSource
         return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    private async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {
+        if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests &&
+            await GetRetryAtAsync(response, cancellationToken).ConfigureAwait(false) is { } retryAt)
+        {
+            lock (rateLimitGate)
+            {
+                if (retryAt > rateLimit.RetryAt)
+                {
+                    rateLimit = (retryAt, response.StatusCode);
+                }
+                throw new UpdateRateLimitException(rateLimit.RetryAt, rateLimit.StatusCode);
+            }
+        }
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         return await JsonSerializer.DeserializeAsync<T>(stream, cancellationToken: cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidDataException("GitHub returned an empty release response.");
+    }
+
+    private async Task<DateTimeOffset?> GetRetryAtAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var retryAfter = response.Headers.RetryAfter;
+        var retryAt = retryAfter?.Date ?? now.Add(retryAfter?.Delta ?? TimeSpan.Zero);
+        var exhausted = response.Headers.TryGetValues("X-RateLimit-Remaining", out var remaining) && remaining.Contains("0");
+        if (exhausted && response.Headers.TryGetValues("X-RateLimit-Reset", out var resets) &&
+            long.TryParse(resets.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) &&
+            seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+        {
+            var resetAt = DateTimeOffset.FromUnixTimeSeconds(seconds);
+            if (resetAt > retryAt)
+            {
+                retryAt = resetAt;
+            }
+        }
+        if (response.StatusCode == HttpStatusCode.TooManyRequests || exhausted || retryAfter is not null ||
+            await IsRateLimitErrorAsync(response, cancellationToken).ConfigureAwait(false))
+        {
+            return retryAt > now ? retryAt : now.AddMinutes(1);
+        }
+        return null;
+    }
+
+    private static async Task<bool> IsRateLimitErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.Content.Headers.ContentType?.MediaType is not "application/json")
+        {
+            return false;
+        }
+        try
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var body = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return body.RootElement.ValueKind == JsonValueKind.Object && body.RootElement.TryGetProperty("message", out var message) &&
+                message.ValueKind == JsonValueKind.String && message.GetString() is { } text &&
+                (text.Contains("secondary rate limit", StringComparison.OrdinalIgnoreCase) ||
+                 text.Contains("API rate limit exceeded", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static Uri? GetNextPage(HttpResponseMessage response)

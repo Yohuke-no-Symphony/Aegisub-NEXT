@@ -1,3 +1,4 @@
+using System.Net;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Updates;
 using Avalonia;
@@ -249,6 +250,47 @@ public sealed class UpdateCheckWindowUiTests
             Assert.NotEqual(initialMessage, message.Text);
             Assert.False(string.IsNullOrWhiteSpace(window.Title));
             Assert.Contains("2026.10.11", UiTestActions.Find<TextBlock>(window, "CurrentVersionText").Text!, StringComparison.Ordinal);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RateLimitedWindowShowsRetryTimeAndOpensPublicReleasesPage()
+    {
+        using var environment = new UiTestEnvironment();
+        var retryAt = new DateTimeOffset(2026, 12, 7, 2, 0, 0, TimeSpan.Zero);
+        Uri? launched = null;
+        var model = new UpdateCheckViewModel(new(UpdateCheckStatus.FAILED, "0.1.0-dev",
+            Error: new UpdateRateLimitException(retryAt, HttpStatusCode.Forbidden)),
+            UpdateChannel.INCLUDE_PRERELEASE, () => Task.CompletedTask, uri =>
+            {
+                launched = uri;
+                return Task.FromResult(true);
+            });
+        var window = new UpdateCheckWindow(model);
+        try
+        {
+            window.Show();
+            var releaseButton = UiTestActions.Find<Button>(window, "UpdateReleaseButton");
+            Assert.True(releaseButton.IsVisible);
+            Assert.False(UiTestActions.Find<MarkdownScrollViewer>(window, "ReleaseNotesViewer").IsEffectivelyVisible);
+
+            Localization.SetLanguage("zh-CN");
+            Dispatcher.UIThread.RunJobs();
+            var message = UiTestActions.Find<TextBlock>(window, "UpdateMessageText");
+            Assert.Equal(Localization.Format("Updates.RateLimitedUntil", retryAt.LocalDateTime), message.Text);
+            Assert.Contains("GitHub 暂时限制了更新请求", message.Text!, StringComparison.Ordinal);
+            UiTestActions.Click(window, "UpdateReleaseButton");
+            await model.OpenReleaseCommand.ExecutionTask!;
+            Assert.Equal("https://github.com/Yohuke-no-Symphony/Aegisub-NEXT/releases", launched?.AbsoluteUri);
+
+            model.Update(new(UpdateCheckStatus.FAILED, "0.1.0-dev",
+                Error: new HttpRequestException("Forbidden", null, HttpStatusCode.Forbidden)), UpdateChannel.INCLUDE_PRERELEASE);
+            Assert.Equal(Localization.Get("Updates.AccessDenied"), message.Text);
+            Assert.False(releaseButton.IsVisible);
         }
         finally
         {

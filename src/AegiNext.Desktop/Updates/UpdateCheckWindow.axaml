@@ -32,7 +32,7 @@
         <Button Name="UpdateRetryButton" Content="{Loc Key=Updates.Retry}" Command="{Binding RetryCommand}"
                 IsVisible="{Binding CanRetry}" MinWidth="88" />
         <Button Name="UpdateReleaseButton" Content="{Loc Key=Updates.OpenRelease}" Command="{Binding OpenReleaseCommand}"
-                IsVisible="{Binding HasRelease}" IsDefault="True" />
+                IsVisible="{Binding CanOpenRelease}" IsDefault="True" />
         <Button Name="UpdateCloseButton" Content="{Loc Key=Updates.Close}" MinWidth="88"
                 IsCancel="True" Click="OnCloseClick" />
       </StackPanel>

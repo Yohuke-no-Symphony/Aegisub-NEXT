@@ -1,4 +1,6 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using AegiNext.Desktop.Updates;
 
 namespace AegiNext.Desktop.Tests.Updates;
@@ -119,7 +121,6 @@ public sealed class GitHubReleaseSourceTests
 
     [Theory]
     [InlineData(403)]
-    [InlineData(429)]
     [InlineData(500)]
     public async Task HttpFailuresKeepStatusAndAreNotRetried(int status)
     {
@@ -130,6 +131,74 @@ public sealed class GitHubReleaseSourceTests
             new GitHubReleaseSource(client).GetLatestAsync(UpdateChannel.STABLE, CancellationToken.None));
 
         Assert.Equal((HttpStatusCode)status, error.StatusCode);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task ExhaustedQuotaBlocksBothChannelsUntilReset()
+    {
+        var clock = new ManualPlaybackTimeProvider();
+        var resetAt = clock.GetUtcNow().AddMinutes(20);
+        using var handler = new UpdateHttpMessageHandler((_, _) =>
+        {
+            if (clock.GetUtcNow() >= resetAt)
+            {
+                return Task.FromResult(UpdateTestData.Response(UpdateTestData.Json("v0.8.0", prerelease: false)));
+            }
+            var response = new HttpResponseMessage(HttpStatusCode.Forbidden);
+            response.Headers.Add("X-RateLimit-Remaining", "0");
+            response.Headers.Add("X-RateLimit-Reset", "1200");
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromMinutes(2));
+            return Task.FromResult(response);
+        });
+        using var client = new HttpClient(handler);
+        var source = new GitHubReleaseSource(client, timeProvider: clock);
+
+        var initial = await Assert.ThrowsAsync<UpdateRateLimitException>(() =>
+            source.GetLatestAsync(UpdateChannel.INCLUDE_PRERELEASE, CancellationToken.None));
+        clock.Advance(TimeSpan.FromMinutes(19));
+        var retry = await Assert.ThrowsAsync<UpdateRateLimitException>(() =>
+            source.GetLatestAsync(UpdateChannel.STABLE, CancellationToken.None));
+
+        Assert.Equal(HttpStatusCode.Forbidden, initial.StatusCode);
+        Assert.Equal(resetAt, initial.RetryAt);
+        Assert.Equal(resetAt, retry.RetryAt);
+        Assert.Single(handler.Requests);
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var release = await source.GetLatestAsync(UpdateChannel.STABLE, CancellationToken.None);
+        Assert.Equal("v0.8.0", release?.TagName);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, null, 60)]
+    [InlineData(HttpStatusCode.TooManyRequests, 125, 125)]
+    [InlineData(HttpStatusCode.Forbidden, null, 60)]
+    public async Task SecondaryRateLimitUsesRetryAfterOrWaitsOneMinute(HttpStatusCode status, int? retrySeconds, int expectedSeconds)
+    {
+        var clock = new ManualPlaybackTimeProvider();
+        using var handler = new UpdateHttpMessageHandler((_, _) =>
+        {
+            var response = new HttpResponseMessage(status);
+            if (retrySeconds is { } seconds)
+            {
+                response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds));
+            }
+            if (status == HttpStatusCode.Forbidden)
+            {
+                response.Content = new StringContent("""{"message":"You have exceeded a secondary rate limit."}""", Encoding.UTF8, "application/json");
+            }
+            return Task.FromResult(response);
+        });
+        using var client = new HttpClient(handler);
+        var source = new GitHubReleaseSource(client, timeProvider: clock);
+
+        var result = await Assert.ThrowsAsync<UpdateRateLimitException>(() =>
+            source.GetLatestAsync(UpdateChannel.STABLE, CancellationToken.None));
+
+        Assert.Equal(clock.GetUtcNow().AddSeconds(expectedSeconds), result.RetryAt);
+        Assert.Equal(status, result.StatusCode);
         Assert.Single(handler.Requests);
     }
 
