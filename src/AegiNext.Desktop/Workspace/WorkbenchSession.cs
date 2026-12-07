@@ -1,5 +1,4 @@
 using AegiNext.Desktop.EffectLibrary;
-using System.Collections.Immutable;
 using System.Globalization;
 using AegiNext.Application;
 using AegiNext.Application.Tasks;
@@ -8,7 +7,6 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Core.Media;
 using AegiNext.Desktop.Controllers;
-using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Rendering;
 using AegiNext.Desktop.Settings;

@@ -56,6 +56,14 @@ internal static partial class MacOsCaptionButtons
         }
     }
 
+    internal static void RemoveToolbar(nint window)
+    {
+        if (GetObject(window, toolbarSelector) != 0)
+        {
+            SetValue(window, setToolbarSelector, 0);
+        }
+    }
+
     internal static Rect MeasureBounds(nint window)
     {
         var content = GetObject(window, contentViewSelector);

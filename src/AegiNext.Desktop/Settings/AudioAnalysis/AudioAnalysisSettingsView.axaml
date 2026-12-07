@@ -60,7 +60,6 @@
                 Minimum="0.25" Maximum="4" Increment="0.25" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioSpectrumContrast}" />
           </Grid>
-          <TextBlock Classes="field" Text="{Loc Key=Settings.AudioDisplayHelp}" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
       <CheckBox Name="AudioAdvancedCheckBox" Content="{Loc Key=Settings.AudioAdvanced}" IsChecked="{Binding AdvancedMode, Mode=TwoWay}" />

@@ -111,9 +111,22 @@ internal sealed class MacOsWindowChrome : IWindowChrome
 
     private void RefreshLayout()
     {
-        if (disposed || window.WindowState == WindowState.FullScreen ||
-            window.TryGetPlatformHandle() is not { HandleDescriptor: "NSWindow", Handle: not 0 } handle ||
-            MacOsCaptionButtons.IsFullScreen(handle.Handle))
+        if (disposed || window.TryGetPlatformHandle() is not { HandleDescriptor: "NSWindow", Handle: not 0 } handle)
+        {
+            return;
+        }
+
+        if (MacOsCaptionButtons.IsFullScreen(handle.Handle))
+        {
+            // AppKit shows the native toolbar over the extended client area in full screen.
+            MacOsCaptionButtons.RemoveToolbar(handle.Handle);
+            titleBar.CaptionInsets = default;
+            appliedTitleBarHeight = minimumTitleBarHeight;
+            titleBar.SetCurrentValue(Layoutable.HeightProperty, appliedTitleBarHeight);
+            return;
+        }
+
+        if (window.WindowState == WindowState.FullScreen)
         {
             return;
         }
