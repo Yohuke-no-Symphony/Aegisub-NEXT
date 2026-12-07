@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Reflection;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
@@ -10,10 +11,12 @@ using AegiNext.Media.Audio;
 using AegiNext.Media.Playback;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -457,6 +460,175 @@ public sealed class SubtitleAuditionUiTests
             Assert.False(floating.IsVisible);
             Assert.DoesNotContain(floating, context.WindowRegistry.Windows);
         }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HeldShiftPairLoopsThePrimarySubtitleAndRewindsOnEitherRelease(bool rightFirst)
+    {
+        var source = new UiAuditionAudioSource();
+        var output = new UiAuditionAudioOutput();
+        await using var context = CreateContext(source, output, new(3));
+        await PrepareAsync(context, multiple: rightFirst);
+        var cue = context.Session.SelectedCue!;
+        await FreezeVideoAsync(context);
+        var list = UiTestActions.Find<ListBox>(context.Window, "SubtitleList");
+        var row = context.ViewModel.Subtitles.Rows.Single(row => row.Id == cue.Id);
+        var input = list.GetVisualDescendants().OfType<TextBox>().Single(control =>
+            ReferenceEquals(control.DataContext, row) && Grid.GetColumn(control) == 4);
+        Assert.True(rightFirst ? input.GetVisualAncestors().OfType<ListBoxItem>().Single().Focus() : input.Focus());
+        Assert.Equal(rightFirst ? 2 : 1, context.ViewModel.Subtitles.SelectedIds.Count);
+        var focused = context.Window.FocusManager!.GetFocusedElement();
+        row.StartText = "invalid time draft";
+        row.Text = "Uncommitted preview text";
+        Dispatcher.UIThread.RunJobs();
+        var original = context.Session.DocumentSnapshot;
+        var positionBeforePress = context.Controller.Snapshot.Position;
+        if (!rightFirst)
+        {
+            var presenter = Assert.Single(input.GetVisualDescendants().OfType<TextPresenter>());
+            presenter.PreeditText = "字幕候选";
+            PressShiftPair(context.Window);
+            ReleaseShiftPair(context.Window);
+            Assert.Equal("字幕候选", presenter.PreeditText);
+            Assert.False(context.Controller.IsRangePlaybackActive);
+            Assert.Equal(0, output.PlaybackStartCount);
+            presenter.PreeditText = null;
+        }
+
+        var first = rightFirst ? (Key.RightShift, PhysicalKey.ShiftRight) : (Key.LeftShift, PhysicalKey.ShiftLeft);
+        var second = rightFirst ? (Key.LeftShift, PhysicalKey.ShiftLeft) : (Key.RightShift, PhysicalKey.ShiftRight);
+        context.Window.KeyPress(first.Item1, RawInputModifiers.Shift, first.Item2, null);
+        context.Window.KeyPress(first.Item1, RawInputModifiers.Shift, first.Item2, null);
+        Assert.Equal(positionBeforePress, context.Controller.Snapshot.Position);
+        Assert.False(context.Controller.IsRangePlaybackActive);
+        Assert.Equal(0, output.PlaybackStartCount);
+        context.Window.KeyPress(second.Item1, RawInputModifiers.Shift, second.Item2, null);
+        context.Window.KeyPress(second.Item1, RawInputModifiers.Shift, second.Item2, null);
+        var start = new MediaTime(3) + cue.Start;
+        await WaitForAudioStartAsync(source, output, start, 1);
+        await AdvanceAuditionAsync(context, output, start + new MediaTime(1, 10));
+        await EventuallyAsync(() =>
+        {
+            output.ConsumeAvailable(whilePlaybackStartCount: 1);
+            context.Clock.Advance(TimeSpan.FromMilliseconds(5));
+            return output.PlaybackStartCount == 2;
+        });
+        await WaitForAudioStartAsync(source, output, start, 2);
+        await WaitForLinkedPositionAsync(context, start);
+        await AdvanceAuditionAsync(context, output, start + new MediaTime(1, 10));
+
+        context.Window.KeyRelease(first.Item1, RawInputModifiers.Shift, first.Item2, null);
+        await WaitForLinkedPositionAsync(context, start);
+        Assert.False(context.Controller.IsRangePlaybackActive);
+        Assert.True(output.Paused);
+        Assert.Equal(start, source.LastSeek);
+        Assert.Equal(VideoPlaybackState.PAUSED, context.Controller.Snapshot.State);
+        context.Window.KeyRelease(second.Item1, RawInputModifiers.None, second.Item2, null);
+        Assert.Equal(2, output.PlaybackStartCount);
+        Assert.Same(original, context.Session.DocumentSnapshot);
+        Assert.Same(focused, context.Window.FocusManager.GetFocusedElement());
+        Assert.Equal("invalid time draft", row.StartText);
+        Assert.Equal("Uncommitted preview text", context.Session.PreviewDocument.Subtitles.Single(line => line.Id == cue.Id).Text);
+    }
+
+    [AvaloniaFact]
+    public async Task ModifierPairCanRunAnotherCommandOnceAndRebindingEndsAHeldPreview()
+    {
+        var source = new UiAuditionAudioSource();
+        var output = new UiAuditionAudioOutput();
+        await using var context = CreateContext(source, output);
+        var timeline = await PrepareAsync(context);
+        await FreezeVideoAsync(context);
+        context.Session.UpdatePreferences(current => current with
+        {
+            ShortcutBindings = current.ShortcutBindings.Select(binding => binding.Command == WorkbenchCommand.AUDITION_SUBTITLE
+                ? binding with { Gesture = "LeftAlt+RightAlt" } : binding).ToImmutableArray()
+        });
+        Assert.True(timeline.Focus());
+
+        PressShiftPair(context.Window);
+        Assert.Equal(new MediaTime(10), context.Controller.Snapshot.Position);
+        Assert.False(context.Controller.IsRangePlaybackActive);
+        Assert.Equal(0, output.PlaybackStartCount);
+        ReleaseShiftPair(context.Window);
+
+        context.Window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+        context.Window.KeyPress(Key.RightAlt, RawInputModifiers.Alt, PhysicalKey.AltRight, null);
+        context.Window.KeyPress(Key.RightAlt, RawInputModifiers.Alt, PhysicalKey.AltRight, null);
+        await WaitForAudioStartAsync(source, output, new(2), 1);
+        await DrainAuditionAsync(context, output);
+        await AssertEndedAtAsync(context, new(3));
+        context.Window.KeyRelease(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+        context.Window.KeyRelease(Key.RightAlt, RawInputModifiers.None, PhysicalKey.AltRight, null);
+
+        Assert.True(FocusSelectedSubtitleRow(context));
+        PressShiftPair(context.Window);
+        await WaitForAudioStartAsync(source, output, new(2), 2);
+        await AdvanceAuditionAsync(context, output, new(21, 10));
+        context.Session.UpdatePreferences(current => current with
+        {
+            ShortcutBindings = current.ShortcutBindings.Select(binding => binding.Command == WorkbenchCommand.HOLD_SUBTITLE_PREVIEW
+                ? binding with { Gesture = "" } : binding).ToImmutableArray()
+        });
+        await WaitForLinkedPositionAsync(context, new(2));
+        Assert.True(output.Paused);
+        Assert.False(context.Controller.IsRangePlaybackActive);
+        ReleaseShiftPair(context.Window);
+        PressShiftPair(context.Window);
+        ReleaseShiftPair(context.Window);
+        Assert.Equal(2, output.PlaybackStartCount);
+    }
+
+    [AvaloniaFact]
+    public async Task DeactivationRewindsAndClearsTheKeysBeforeTheNextHold()
+    {
+        var source = new UiAuditionAudioSource();
+        var output = new UiAuditionAudioOutput();
+        await using var context = CreateContext(source, output);
+        await PrepareAsync(context);
+        await FreezeVideoAsync(context);
+        Assert.True(FocusSelectedSubtitleRow(context));
+        PressShiftPair(context.Window);
+        await WaitForAudioStartAsync(source, output, new(2), 1);
+        await AdvanceAuditionAsync(context, output, new(21, 10));
+
+        var deactivate = Assert.IsType<Action>(typeof(IWindowBaseImpl)
+            .GetProperty("Deactivated", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .GetValue(context.Window.PlatformImpl));
+        deactivate();
+        await WaitForLinkedPositionAsync(context, new(2));
+        Assert.False(context.Controller.IsRangePlaybackActive);
+        Assert.True(output.Paused);
+
+        context.Window.Activate();
+        Assert.True(FocusSelectedSubtitleRow(context));
+        context.Window.KeyPress(Key.RightShift, RawInputModifiers.Shift, PhysicalKey.ShiftRight, null);
+        Assert.False(context.Controller.IsRangePlaybackActive);
+        context.Window.KeyPress(Key.LeftShift, RawInputModifiers.Shift, PhysicalKey.ShiftLeft, null);
+        await WaitForAudioStartAsync(source, output, new(2), 2);
+        ReleaseShiftPair(context.Window);
+        await EventuallyAsync(() => output.Paused && !context.Controller.IsRangePlaybackActive);
+    }
+
+    private static bool FocusSelectedSubtitleRow(MainWindowTestContext context)
+    {
+        var list = UiTestActions.Find<ListBox>(context.Window, "SubtitleList");
+        return list.GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(item => item.DataContext is SubtitleRow row && row.Id == context.Session.SelectedCueId).Focus();
+    }
+
+    private static void PressShiftPair(Window window)
+    {
+        window.KeyPress(Key.LeftShift, RawInputModifiers.Shift, PhysicalKey.ShiftLeft, null);
+        window.KeyPress(Key.RightShift, RawInputModifiers.Shift, PhysicalKey.ShiftRight, null);
+    }
+
+    private static void ReleaseShiftPair(Window window)
+    {
+        window.KeyRelease(Key.LeftShift, RawInputModifiers.Shift, PhysicalKey.ShiftLeft, null);
+        window.KeyRelease(Key.RightShift, RawInputModifiers.None, PhysicalKey.ShiftRight, null);
     }
 
     private static MainWindowTestContext CreateContext(UiAuditionAudioSource source, UiAuditionAudioOutput output,

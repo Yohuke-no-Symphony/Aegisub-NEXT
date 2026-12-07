@@ -126,6 +126,7 @@ public sealed class WorkbenchPreferencesTests
     [InlineData(WorkbenchCommand.VIEW_TIMELINE)]
     [InlineData(WorkbenchCommand.AUDITION_SUBTITLE_END)]
     [InlineData(WorkbenchCommand.NEXT_FRAME)]
+    [InlineData(WorkbenchCommand.VIEW_VIDEO_INFO)]
     public async Task PreviousCommandSetUpgradesWithoutChangingCustomizedOrDisabledGestures(WorkbenchCommand lastCommand)
     {
         using var directory = new TemporaryWorkbenchDirectory();

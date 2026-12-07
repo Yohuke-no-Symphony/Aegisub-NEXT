@@ -16,6 +16,7 @@ public sealed class ShortcutConfigurationTests
         Assert.Equal(bindings.Length, bindings.Select(binding => binding.Command).Distinct().Count());
         Assert.Equal(string.Empty, bindings.Single(binding => binding.Command == WorkbenchCommand.SEEK_BACKWARD).Gesture);
         Assert.Equal(string.Empty, bindings.Single(binding => binding.Command == WorkbenchCommand.SEEK_FORWARD).Gesture);
+        Assert.Equal("LeftShift+RightShift", bindings.Single(binding => binding.Command == WorkbenchCommand.HOLD_SUBTITLE_PREVIEW).Gesture);
     }
 
     [Theory]
@@ -111,6 +112,44 @@ public sealed class ShortcutConfigurationTests
             [new(WorkbenchCommand.SAVE_PROJECT, "Control+S"), new(WorkbenchCommand.OPEN_PROJECT, "Ctrl+S")], false));
         Assert.True(router.TryResolve(Key.S, KeyModifiers.Control, false, out var command));
         Assert.Equal(WorkbenchCommand.SAVE_PROJECT, command);
+    }
+
+    [Theory]
+    [InlineData("rightctrl + leftctrl", "LeftCtrl+RightCtrl", KeyModifiers.Control)]
+    [InlineData("RightMeta+LeftMeta", "LeftMeta+RightMeta", KeyModifiers.Meta)]
+    [InlineData("RightAlt+LeftAlt", "LeftAlt+RightAlt", KeyModifiers.Alt)]
+    [InlineData("RightShift+LeftShift", "LeftShift+RightShift", KeyModifiers.Shift)]
+    public void ModifierPairsHaveOneCanonicalBindingAndResolveApartFromOrdinaryShortcuts(
+        string input, string canonical, KeyModifiers modifier)
+    {
+        Assert.Equal(canonical, ShortcutConfiguration.NormalizeGesture(input));
+        Assert.Null(ShortcutConfiguration.Parse(input, true));
+        var router = new ShortcutRouter([new(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, input),
+            new(WorkbenchCommand.OPEN_PROJECT, "Alt+R")]);
+        Assert.True(router.TryResolveModifierPair(modifier, out var command));
+        Assert.Equal(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, command);
+        Assert.False(router.TryResolve(Key.None, modifier, false, out _));
+        Assert.True(router.TryResolve(Key.R, KeyModifiers.Alt, false, out command));
+        Assert.Equal(WorkbenchCommand.OPEN_PROJECT, command);
+        Assert.Throws<InvalidDataException>(() => ShortcutConfiguration.Validate(
+            [new(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, input), new(WorkbenchCommand.OPEN_PROJECT, canonical)]));
+    }
+
+    [Theory]
+    [InlineData("LeftCtrl+RightAlt")]
+    [InlineData("LeftAlt+LeftAlt")]
+    [InlineData("LeftAlt+RightAlt+F8")]
+    public void OnlyTheTwoSidesOfOneModifierMakeAValidPair(string input)
+    {
+        Assert.Throws<InvalidDataException>(() => ShortcutConfiguration.NormalizeGesture(input));
+    }
+
+    [Fact]
+    public void HeldPreviewOnlyAcceptsAPairOrAnEmptyBinding()
+    {
+        ShortcutConfiguration.Validate([new(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, "")]);
+        Assert.Throws<InvalidDataException>(() => ShortcutConfiguration.Validate(
+            [new(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, "F8")]));
     }
 
     [Fact]

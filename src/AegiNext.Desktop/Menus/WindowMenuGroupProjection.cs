@@ -66,7 +66,9 @@ internal sealed class WindowMenuGroupProjection
         }
         foreach (var pair in commands)
         {
-            pair.Value.Header = catalog.GetDisplayLabel(pair.Key);
+            var label = catalog.GetDisplayLabel(pair.Key);
+            var modifierPair = catalog.GetModifierPairLabel(pair.Key);
+            pair.Value.Header = modifierPair.Length == 0 ? label : label + "    " + modifierPair;
             pair.Value.InputGesture = catalog.GetGesture(pair.Key);
         }
         if (definition.Key != "Layouts")

@@ -138,6 +138,14 @@ public sealed class ShortcutSettingsViewModel : ObservableObject
     /// <summary>录入适配器提交规范化后的语义手势。</summary>
     public void CaptureGesture(string gesture)
     {
+        if (SelectedRow?.Command == WorkbenchCommand.HOLD_SUBTITLE_PREVIEW &&
+            ShortcutConfiguration.ParseBinding(gesture, OperatingSystem.IsMacOS()) is not { IsModifierPair: true })
+        {
+            IsRecording = false;
+            Error = Localization.Get("Settings.ShortcutModifierPairRequired");
+            return;
+        }
+
         Gesture = gesture;
         IsRecording = false;
     }

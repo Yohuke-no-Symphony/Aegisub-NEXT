@@ -5,7 +5,7 @@ namespace AegiNext.Desktop.Shortcuts;
 /// <summary>应用内精确快捷键路由，保留文本输入控件的编辑按键。</summary>
 public sealed class ShortcutRouter
 {
-    private readonly Dictionary<(Key Key, KeyModifiers Modifiers), WorkbenchCommand> commands = [];
+    private readonly Dictionary<ShortcutGesture, WorkbenchCommand> commands = [];
 
     /// <summary>验证并复制绑定；此后修改设置不会改变现有路由实例。</summary>
     public ShortcutRouter(IEnumerable<ShortcutBinding> bindings, bool? isMacOs = null)
@@ -15,9 +15,9 @@ public sealed class ShortcutRouter
         ShortcutConfiguration.Validate(copy, isMacOs);
         foreach (var binding in copy)
         {
-            if (ShortcutConfiguration.Parse(binding.Gesture, isMacOs ?? OperatingSystem.IsMacOS()) is { } gesture)
+            if (ShortcutConfiguration.ParseBinding(binding.Gesture, isMacOs ?? OperatingSystem.IsMacOS()) is { } gesture)
             {
-                commands.Add((gesture.Key, gesture.KeyModifiers), binding.Command);
+                commands.Add(gesture, binding.Command);
             }
         }
     }
@@ -25,13 +25,17 @@ public sealed class ShortcutRouter
     /// <summary>匹配完整键与修饰键；返回 false 时调用者不应标记事件已处理。</summary>
     public bool TryResolve(Key key, KeyModifiers modifiers, bool isTextInput, out WorkbenchCommand command)
     {
-        if (!commands.TryGetValue((key, modifiers), out command))
+        command = default;
+        if (key == Key.None || !commands.TryGetValue(new(key, modifiers), out command))
         {
             return false;
         }
         return command is WorkbenchCommand.END_TEXT_INPUT or WorkbenchCommand.ADVANCE_SUBTITLE_ROW or
                    WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK || !isTextInput || !ProtectsTextInput(key, modifiers);
     }
+
+    internal bool TryResolveModifierPair(KeyModifiers modifier, out WorkbenchCommand command)
+        => commands.TryGetValue(new(Key.None, modifier), out command);
 
     private static bool ProtectsTextInput(Key key, KeyModifiers modifiers)
     {

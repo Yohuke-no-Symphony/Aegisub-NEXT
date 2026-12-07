@@ -1,4 +1,6 @@
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Shortcuts;
+using Avalonia.Input;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -20,6 +22,20 @@ public sealed class ShortcutGestureDisplay : UserControl
         Content = keys;
         VerticalContentAlignment = VerticalAlignment.Center;
         ClipToBounds = true;
+        AttachedToVisualTree += (_, _) =>
+        {
+            Localization.LanguageChanged += OnLanguageChanged;
+            OnLanguageChanged(null, EventArgs.Empty);
+        };
+        DetachedFromVisualTree += (_, _) => Localization.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (ShortcutModifierPair.Parse(Gesture) != KeyModifiers.None)
+        {
+            UpdateKeys();
+        }
     }
 
     public string Gesture
@@ -40,21 +56,22 @@ public sealed class ShortcutGestureDisplay : UserControl
 
     private void UpdateKeys()
     {
-        IReadOnlyList<string> labels;
+        IReadOnlyList<string> keycaps;
+        string accessibleName;
         try
         {
-            labels = ShortcutGestureFormatter.GetKeyLabels(Gesture);
+            keycaps = ShortcutGestureFormatter.GetKeycaps(Gesture);
+            accessibleName = ShortcutGestureFormatter.Format(Gesture);
         }
         catch (InvalidDataException)
         {
-            labels = [Gesture];
+            keycaps = [Gesture];
+            accessibleName = Gesture;
         }
 
         keys.Children.Clear();
-        for (var index = 0; index < labels.Count; index++)
+        foreach (var keycap in keycaps)
         {
-            var label = labels[index];
-            var keycap = index < labels.Count - 1 ? ShortcutGestureFormatter.FormatKeycap(label) : label;
             keys.Children.Add(new Border
             {
                 Classes = { "shortcut-key" },
@@ -62,6 +79,6 @@ public sealed class ShortcutGestureDisplay : UserControl
             });
         }
 
-        AutomationProperties.SetName(this, string.Join('+', labels));
+        AutomationProperties.SetName(this, accessibleName);
     }
 }

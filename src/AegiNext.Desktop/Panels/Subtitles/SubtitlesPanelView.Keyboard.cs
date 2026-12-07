@@ -1,6 +1,7 @@
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Shortcuts;
+using AegiNext.Desktop.Windowing;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -13,6 +14,7 @@ namespace AegiNext.Desktop.Panels.Subtitles;
 internal sealed partial class SubtitlesPanelView
 {
     private TopLevel? keyboardRoot;
+    private Action? endHeldSubtitlePreview;
     private bool advancingRow;
     private int rowNavigationRevision;
     private ProjectDocument? rowNavigationDocument;
@@ -125,6 +127,30 @@ internal sealed partial class SubtitlesPanelView
             _ = AdvanceRowAndFocusAsync((SubtitleRow)box.DataContext!, box);
         }
         return true;
+    }
+
+    Action? IWorkbenchHeldShortcutTarget.TryBeginHeldShortcut(WorkbenchCommand command, IInputElement focusedElement)
+    {
+        if (command != WorkbenchCommand.HOLD_SUBTITLE_PREVIEW || disposed || advancingRow || keyboardRoot is null ||
+            list.ContextMenu?.IsOpen == true || focusedElement is not Visual focused ||
+            !(ReferenceEquals(focused, list) || focused.GetVisualAncestors().Contains(list)) ||
+            viewModel.SelectedRow is not { } selected || selected.Id != session.SelectedCueId ||
+            !viewModel.SelectedIds.Contains(selected.Id) || !viewModel.VisibleRows.Any(row => row.Id == selected.Id) ||
+            session.BeginHeldSubtitlePreview() is not { } finish)
+        {
+            return null;
+        }
+
+        endHeldSubtitlePreview = finish;
+        return () =>
+        {
+            if (ReferenceEquals(endHeldSubtitlePreview, finish))
+            {
+                endHeldSubtitlePreview = null;
+            }
+
+            finish();
+        };
     }
 
     private bool IsListSelectionFocused(IInputElement focusedElement) => ReferenceEquals(focusedElement, list) ||
@@ -267,6 +293,8 @@ internal sealed partial class SubtitlesPanelView
 
     private void ReleaseKeyboardRoot()
     {
+        endHeldSubtitlePreview?.Invoke();
+        endHeldSubtitlePreview = null;
         rowNavigationRevision++;
         if (keyboardRoot is { } root)
         {

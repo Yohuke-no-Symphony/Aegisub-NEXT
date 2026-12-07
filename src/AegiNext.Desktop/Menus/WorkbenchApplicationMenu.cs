@@ -57,13 +57,19 @@ internal sealed class WorkbenchApplicationMenu : IDisposable
 
     private void Refresh()
     {
-        settings.Header = Localization.Get("Settings." + (WorkbenchCommand.OPEN_SETTINGS.ToString()));
+        settings.Header = WithModifierPair(Localization.Get("Settings." + WorkbenchCommand.OPEN_SETTINGS), WorkbenchCommand.OPEN_SETTINGS);
         settings.Gesture = catalog.GetGesture(WorkbenchCommand.OPEN_SETTINGS);
         effectLibrary.Header = Localization.Get(effectLibraryDefinition.LabelKey);
         foreach (var entry in libraryItems)
         {
-            entry.Value.Header = WorkbenchMenuCatalog.GetLabel(entry.Key);
+            entry.Value.Header = WithModifierPair(WorkbenchMenuCatalog.GetLabel(entry.Key), entry.Key);
             entry.Value.Gesture = catalog.GetGesture(entry.Key);
         }
+    }
+
+    private string WithModifierPair(string label, WorkbenchCommand command)
+    {
+        var modifierPair = catalog.GetModifierPairLabel(command);
+        return modifierPair.Length == 0 ? label : label + "    " + modifierPair;
     }
 }

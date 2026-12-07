@@ -45,11 +45,11 @@ internal sealed class UiAuditionAudioOutput : IAudioOutput
         }
     }
 
-    internal void ConsumeAvailable()
+    internal void ConsumeAvailable(int? whilePlaybackStartCount = null)
     {
         lock (gate)
         {
-            if (!paused)
+            if (!paused && (whilePlaybackStartCount is null || playbackStartCount == whilePlaybackStartCount))
             {
                 queuedFrames = 0;
             }
@@ -82,10 +82,10 @@ internal sealed class UiAuditionAudioOutput : IAudioOutput
         lock (gate)
         {
             paused = value;
-        }
-        if (!value)
-        {
-            Interlocked.Increment(ref playbackStartCount);
+            if (!value)
+            {
+                Interlocked.Increment(ref playbackStartCount);
+            }
         }
     }
 

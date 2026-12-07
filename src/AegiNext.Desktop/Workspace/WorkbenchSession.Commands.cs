@@ -30,7 +30,7 @@ internal sealed partial class WorkbenchSession
             WorkbenchCommand.AUDITION_BEFORE_SUBTITLE or WorkbenchCommand.AUDITION_AFTER_SUBTITLE or
                 WorkbenchCommand.AUDITION_SUBTITLE_BEGIN or WorkbenchCommand.AUDITION_SUBTITLE_END or
                 WorkbenchCommand.AUDITION_SUBTITLE => CanAuditionSubtitle,
-            WorkbenchCommand.ADVANCE_SUBTITLE_ROW or WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK => false,
+            WorkbenchCommand.ADVANCE_SUBTITLE_ROW or WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK or WorkbenchCommand.HOLD_SUBTITLE_PREVIEW => false,
             WorkbenchCommand.SEEK_CLIP_START or WorkbenchCommand.SEEK_CLIP_END => SelectedLayer is not null &&
                 controller.Snapshot.Error is null && controller.Snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED,
             WorkbenchCommand.PREVIOUS_FRAME or WorkbenchCommand.NEXT_FRAME => !switchingPreviewDecodeMode &&

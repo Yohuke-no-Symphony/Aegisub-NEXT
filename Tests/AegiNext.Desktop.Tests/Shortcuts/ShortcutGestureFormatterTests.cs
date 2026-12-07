@@ -5,14 +5,40 @@ namespace AegiNext.Desktop.Tests.Shortcuts;
 public sealed class ShortcutGestureFormatterTests
 {
     [Theory]
-    [InlineData(true, "CmdOrCtrl+Control+Alt+Shift+K", "⌘ cmd|⌃ control|⌥ option|⇧ shift|K")]
-    [InlineData(false, "CmdOrCtrl+Meta+Alt+Shift+K", "Ctrl|⊞ Win|Alt|⇧ Shift|K")]
-    [InlineData(true, "meta+OemComma", "⌘ cmd|,")]
-    [InlineData(false, "shift+ctrl+s", "Ctrl|⇧ Shift|S")]
-    public void KeycapsUseTheSymbolsAndNamesPrintedOnPlatformModifiers(bool mac, string gesture, string expected)
+    [InlineData(true, "CmdOrCtrl+Control+Alt+Shift+K", "⌘cmd|⌃control|⌥option|⇧shift|K")]
+    [InlineData(false, "CmdOrCtrl+Meta+Alt+Shift+K", "Ctrl|⊞Win|Alt|⇧Shift|K")]
+    [InlineData(true, "meta+OemComma", "⌘cmd|,")]
+    [InlineData(false, "shift+ctrl+s", "Ctrl|⇧Shift|S")]
+    [InlineData(true, "Cmd+Left", "⌘cmd|←")]
+    [InlineData(true, "Escape", "⎋Esc")]
+    [InlineData(true, "Back", "⌫Backspace")]
+    [InlineData(true, "Delete", "⌦Delete")]
+    [InlineData(true, "Return", "⏎Return")]
+    [InlineData(true, "PageDown", "⇟Page Down")]
+    [InlineData(false, "Meta+Right", "⊞Win|→")]
+    [InlineData(false, "Alt+Tab", "Alt|⇥Tab")]
+    [InlineData(false, "Enter", "↵Enter")]
+    [InlineData(false, "Apps", "☰Menu")]
+    public void KeycapsUsePlatformSymbolsIncludingTheFinalKey(bool mac, string gesture, string expected)
     {
-        var labels = ShortcutGestureFormatter.GetKeyLabels(gesture, mac);
-        Assert.Equal(expected.Split('|'), labels.Select(label => ShortcutGestureFormatter.FormatKeycap(label, mac)));
+        Assert.Equal(expected.Split('|'), ShortcutGestureFormatter.GetKeycaps(gesture, mac));
+    }
+
+    [Theory]
+    [InlineData(true, "RightMeta+LeftMeta", "⌘cmd")]
+    [InlineData(false, "LeftMeta+RightMeta", "⊞Win")]
+    [InlineData(true, "LeftCtrl+RightCtrl", "⌃control")]
+    [InlineData(false, "LeftCtrl+RightCtrl", "Ctrl")]
+    [InlineData(true, "LeftAlt+RightAlt", "⌥option")]
+    [InlineData(false, "LeftAlt+RightAlt", "Alt")]
+    [InlineData(true, "LeftShift+RightShift", "⇧shift")]
+    [InlineData(false, "LeftShift+RightShift", "⇧Shift")]
+    public void BothSidesOfAPairUseTheSamePlatformSymbol(bool mac, string gesture, string label)
+    {
+        var keycaps = ShortcutGestureFormatter.GetKeycaps(gesture, mac);
+        Assert.Equal(2, keycaps.Count);
+        Assert.NotEqual(keycaps[0], keycaps[1]);
+        Assert.All(keycaps, keycap => Assert.EndsWith(label, keycap, StringComparison.Ordinal));
     }
 
     [Theory]

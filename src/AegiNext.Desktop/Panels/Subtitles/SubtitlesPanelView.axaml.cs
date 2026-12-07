@@ -13,7 +13,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Panels.Subtitles;
 
-internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelView, IWorkbenchFocusCommandTarget
+internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelView, IWorkbenchFocusCommandTarget, IWorkbenchHeldShortcutTarget
 {
     private readonly WorkbenchSession session;
     private readonly ListBox list;

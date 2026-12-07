@@ -3,6 +3,7 @@ using System.Globalization;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -108,6 +109,56 @@ public sealed class ShortcutSettingsRecordingUiTests
             window.KeyTextInput("escape");
             Assert.False(window.IsShortcutCaptureActive);
             Assert.Equal(string.Empty, input.Gesture);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void RecordsEitherOrderAsTheSameModifierPairAndWaitsForBothReleases()
+    {
+        using var environment = new UiTestEnvironment();
+        var window = new SettingsWindow(new() { Language = "en-US" });
+        try
+        {
+            window.Show();
+            window.SelectPage(SettingsPage.SHORTCUTS);
+            UiTestActions.SelectShortcut(window, WorkbenchCommand.HOLD_SUBTITLE_PREVIEW);
+            var input = UiTestActions.Find<ShortcutGestureDisplay>(window, "GestureInput");
+            Assert.Equal("LeftShift+RightShift", input.Gesture);
+
+            UiTestActions.Click(window, "RecordShortcutButton");
+            UiTestActions.Press(window, Key.F6);
+            Assert.Equal("LeftShift+RightShift", input.Gesture);
+            Assert.Equal(Localization.Get("Settings.ShortcutModifierPairRequired"), window.ViewModel.Shortcuts.Error);
+
+            UiTestActions.Click(window, "RecordShortcutButton");
+            window.KeyPress(Key.RightCtrl, RawInputModifiers.Control, PhysicalKey.ControlRight, null);
+            window.KeyPress(Key.RightCtrl, RawInputModifiers.Control, PhysicalKey.ControlRight, null);
+            Assert.True(window.ViewModel.Shortcuts.IsRecording);
+            window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            Assert.Equal("LeftCtrl+RightCtrl", input.Gesture);
+            Assert.Equal(new[] { "Left Ctrl", "Right Ctrl" }, ShortcutGestureFormatter.GetKeyLabels(input.Gesture));
+            Assert.False(window.ViewModel.Shortcuts.IsRecording);
+            Assert.True(window.IsShortcutCaptureActive);
+            window.KeyRelease(Key.RightCtrl, RawInputModifiers.Control, PhysicalKey.ControlRight, null);
+            Assert.True(window.IsShortcutCaptureActive);
+            window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, null);
+            Assert.False(window.IsShortcutCaptureActive);
+            Localization.SetLanguage("zh-CN");
+            Assert.Equal("左Ctrl+右Ctrl", AutomationProperties.GetName(input));
+            Localization.SetLanguage("en-US");
+
+            UiTestActions.SelectShortcut(window, WorkbenchCommand.OPEN_PROJECT);
+            UiTestActions.Click(window, "RecordShortcutButton");
+            window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            window.KeyPress(Key.RightCtrl, RawInputModifiers.Control, PhysicalKey.ControlRight, null);
+            window.KeyRelease(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, null);
+            window.KeyRelease(Key.RightCtrl, RawInputModifiers.None, PhysicalKey.ControlRight, null);
+            Assert.Equal("LeftCtrl+RightCtrl", input.Gesture);
+            Assert.Contains(Localization.Get("Settings.HOLD_SUBTITLE_PREVIEW"), window.ViewModel.Shortcuts.Error);
         }
         finally
         {

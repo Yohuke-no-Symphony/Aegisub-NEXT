@@ -86,6 +86,12 @@ internal sealed class WorkbenchMenuCatalog(Func<WorkbenchCommand, ICommand> comm
         return ShortcutGestureFormatter.Format(text);
     }
 
+    internal string GetModifierPairLabel(WorkbenchCommand command)
+    {
+        var text = preferences.ShortcutBindings.Single(value => value.Command == command).Gesture;
+        return ShortcutModifierPair.Parse(text) != KeyModifiers.None ? ShortcutGestureFormatter.Format(text) : string.Empty;
+    }
+
     internal void Update(WorkbenchPreferences value)
     {
         preferences = value;

@@ -50,6 +50,21 @@ public sealed partial class VideoPreviewController
         }
     }
 
+    internal Task StopPlaybackRangeAndRewindAsync(CancellationToken ownerToken)
+    {
+        lock (gate)
+        {
+            if (!ownerToken.CanBeCanceled || rangeOwnerToken != ownerToken ||
+                rangeCancellation is not { IsCancellationRequested: false } || playbackScopeRange is not { } range ||
+                closed || opening || current is not { Error: null, Token.IsCancellationRequested: false, Session: not null })
+            {
+                return Task.CompletedTask;
+            }
+
+            return SeekCoreAsync(range.Start, false);
+        }
+    }
+
     private async Task PlayRangeCoreAsync(MediaTime start, MediaTime end, bool loop, bool audioOnly,
         CancellationToken cancellationToken)
     {

@@ -81,6 +81,10 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
         var entry = new WorkbenchWindowEntry(window, titleBar, WindowChrome.Attach(window, titleBar),
             new(catalog), native, titleProvider, [], role);
         windows.Add(window, entry);
+        if (window is not SettingsWindow)
+        {
+            entry.PlatformModifierInput = PlatformModifierInput.Attach(window, (key, isDown) => UpdateModifierKey(entry, key, isDown));
+        }
         window.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel, true);
         window.AddHandler(InputElement.KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel, true);
         window.AddHandler(InputElement.PointerPressedEvent, OnPointer, RoutingStrategies.Tunnel, true);
@@ -98,8 +102,16 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
 
     internal void UpdatePreferences(WorkbenchPreferences value)
     {
+        if (!preferences.ShortcutBindings.SequenceEqual(value.ShortcutBindings))
+        {
+            router = new(value.ShortcutBindings);
+            foreach (var entry in windows.Values)
+            {
+                entry.ResetModifierKeys();
+            }
+        }
+
         preferences = value;
-        router = new(value.ShortcutBindings);
         catalog.Update(value);
         foreach (var entry in windows.Values)
         {
@@ -205,6 +217,17 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
             return;
         }
 
+        var physicalKey = ShortcutModifierPair.GetPhysicalKey(e);
+        if (ShortcutModifierPair.GetModifier(physicalKey) != KeyModifiers.None)
+        {
+            if (!e.Handled && window is not SettingsWindow && entry.PlatformModifierInput is null &&
+                UpdateModifierKey(entry, physicalKey, true))
+            {
+                e.Handled = true;
+            }
+            return;
+        }
+
         var visual = e.Source as Visual;
         if (e.Handled || window.IsDialog || window is SettingsWindow { IsShortcutCaptureActive: true } ||
             HasOpenKeyboardSurface(window, visual))
@@ -222,27 +245,85 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
         var textInput = visual is TextBox or AegiNext.Desktop.Controls.RichSubtitleEditor || visual?.GetVisualAncestors().Any(value => value is TextBox or AegiNext.Desktop.Controls.RichSubtitleEditor) == true;
         if (!router.TryResolve(e.Key, e.KeyModifiers, textInput, out var id))
         {
-            if (e.Key is not (Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or
-                Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
-            {
-                invalidateTiming();
-            }
-
+            invalidateTiming();
             return;
         }
 
+        ExecuteShortcut(entry, id, e);
+    }
+
+    private bool UpdateModifierKey(WorkbenchWindowEntry entry, PhysicalKey key, bool isDown)
+    {
+        if (key == PhysicalKey.None)
+        {
+            entry.ResetModifierKeys();
+            return false;
+        }
+
+        if (!isDown)
+        {
+            entry.ModifierKeys.Release(key);
+            if (entry.HeldModifier != KeyModifiers.None && entry.HeldModifier == ShortcutModifierPair.GetModifier(key))
+            {
+                entry.EndHeldShortcut();
+            }
+            return entry.ConsumedModifierKeys.Remove(key);
+        }
+
+        var modifier = entry.ModifierKeys.Press(key);
+        var window = entry.Window;
+        if (modifier == KeyModifiers.None || !router.TryResolveModifierPair(modifier, out var command) ||
+            window.IsDialog || window.FocusManager.GetFocusedElement() is not Visual focused ||
+            HasOpenKeyboardSurface(window, focused) || HasActiveComposition(focused))
+        {
+            return entry.ConsumedModifierKeys.Contains(key);
+        }
+
+        if (command == WorkbenchCommand.HOLD_SUBTITLE_PREVIEW)
+        {
+            var target = focused.GetSelfAndVisualAncestors().OfType<IWorkbenchHeldShortcutTarget>().FirstOrDefault();
+            if (target?.TryBeginHeldShortcut(command, (IInputElement)focused) is not { } release)
+            {
+                return false;
+            }
+
+            invalidateTiming();
+            entry.HeldModifier = modifier;
+            entry.ReleaseHeldShortcut = release;
+        }
+        else if (entry.PlatformModifierInput is not null)
+        {
+            var currentRouter = router;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!disposed && ReferenceEquals(router, currentRouter) && window.IsActive &&
+                    windows.TryGetValue(window, out var registered) && ReferenceEquals(registered, entry) &&
+                    ReferenceEquals(window.FocusManager.GetFocusedElement(), focused) &&
+                    !HasOpenKeyboardSurface(window, focused) && !HasActiveComposition(focused))
+                {
+                    ExecuteShortcut(entry, command, null);
+                }
+            }, DispatcherPriority.Input);
+        }
+        else if (!ExecuteShortcut(entry, command, null))
+        {
+            return false;
+        }
+
+        entry.ConsumedModifierKeys.UnionWith(entry.ModifierKeys.PressedKeys);
+        return true;
+    }
+
+    private bool ExecuteShortcut(WorkbenchWindowEntry entry, WorkbenchCommand id, KeyEventArgs? e)
+    {
+        var window = entry.Window;
         if (id is WorkbenchCommand.AUDITION_BEFORE_SUBTITLE or WorkbenchCommand.AUDITION_AFTER_SUBTITLE or
             WorkbenchCommand.AUDITION_SUBTITLE_BEGIN or WorkbenchCommand.AUDITION_SUBTITLE_END or
             WorkbenchCommand.AUDITION_SUBTITLE or
             WorkbenchCommand.ADVANCE_SUBTITLE_ROW or WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK)
         {
             invalidateTiming();
-            if (TryExecuteFocusCommand(id, window))
-            {
-                e.Handled = true;
-                entry.PressedKeys.Add(e.Key);
-            }
-            return;
+            return TryExecuteFocusCommand(id, window) && ConsumeShortcutKey(entry, e);
         }
 
         if (id is WorkbenchCommand.COPY_CLIPS or WorkbenchCommand.PASTE_CLIPS or WorkbenchCommand.DELETE_SUBTITLE or WorkbenchCommand.MERGE_SUBTITLE)
@@ -250,13 +331,11 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
             if (TryExecuteFocusCommand(id, window))
             {
                 invalidateTiming();
-                e.Handled = true;
-                entry.PressedKeys.Add(e.Key);
-                return;
+                return ConsumeShortcutKey(entry, e);
             }
             if (id is WorkbenchCommand.COPY_CLIPS or WorkbenchCommand.PASTE_CLIPS)
             {
-                return;
+                return false;
             }
         }
 
@@ -265,10 +344,9 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
             if (TryExecuteFocusCommand(id, window))
             {
                 invalidateTiming();
-                e.Handled = true;
-                entry.PressedKeys.Add(e.Key);
+                return ConsumeShortcutKey(entry, e);
             }
-            return;
+            return false;
         }
 
         if (id is not (WorkbenchCommand.TIMING_ENTER or WorkbenchCommand.TIMING_EXIT))
@@ -276,24 +354,42 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
             invalidateTiming();
         }
 
-        if (e.Key is Key.Left or Key.Right && visual is Slider)
+        if (e is { Key: Key.Left or Key.Right, Source: Slider })
         {
-            return;
+            return false;
         }
 
-        e.Handled = true;
-        entry.PressedKeys.Add(e.Key);
+        ConsumeShortcutKey(entry, e);
         var command = catalog.GetCommand(id);
         if (command.CanExecute(null))
         {
             command.Execute(null);
         }
+        return true;
+    }
+
+    private static bool ConsumeShortcutKey(WorkbenchWindowEntry entry, KeyEventArgs? e)
+    {
+        if (e is not null)
+        {
+            e.Handled = true;
+            entry.PressedKeys.Add(e.Key);
+        }
+        return true;
     }
 
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
-        if (sender is Window window && windows.ContainsKey(window))
+        if (sender is Window window && windows.TryGetValue(window, out var windowEntry))
         {
+            var physicalKey = ShortcutModifierPair.GetPhysicalKey(e);
+            if (window is not SettingsWindow && windowEntry.PlatformModifierInput is null &&
+                ShortcutModifierPair.GetModifier(physicalKey) != KeyModifiers.None &&
+                UpdateModifierKey(windowEntry, physicalKey, false))
+            {
+                e.Handled = true;
+            }
+
             foreach (var entry in windows.Values)
             {
                 if (entry.PressedKeys.Remove(e.Key))
@@ -439,6 +535,7 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
         if (sender is Window window && windows.TryGetValue(window, out var entry))
         {
             entry.PressedKeys.Clear();
+            entry.ResetModifierKeys();
         }
 
         invalidateTiming();
@@ -500,6 +597,8 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
             return;
         }
 
+        entry.PlatformModifierInput?.Dispose();
+        entry.ResetModifierKeys();
         window.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
         window.RemoveHandler(InputElement.KeyUpEvent, OnKeyUp);
         window.RemoveHandler(InputElement.PointerPressedEvent, OnPointer);

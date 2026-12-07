@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Avalonia.Input;
 
 namespace AegiNext.Desktop.Shortcuts;
 
@@ -77,7 +78,8 @@ public static class ShortcutDefaults
             new(WorkbenchCommand.AUDITION_SUBTITLE_END, ""),
             new(WorkbenchCommand.PREVIOUS_FRAME, "Left"),
             new(WorkbenchCommand.NEXT_FRAME, "Right"),
-            new(WorkbenchCommand.VIEW_VIDEO_INFO, "")
+            new(WorkbenchCommand.VIEW_VIDEO_INFO, ""),
+            new(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, ShortcutModifierPair.Format(KeyModifiers.Shift))
         ];
     }
 }

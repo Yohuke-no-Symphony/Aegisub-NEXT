@@ -1,5 +1,6 @@
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Menus;
+using AegiNext.Desktop.Shortcuts;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia;
@@ -11,4 +12,24 @@ internal sealed record WorkbenchWindowEntry(Window Window, WindowTitleBar TitleB
     WorkbenchWindowRole Role)
 {
     internal Visual? CommandFocus { get; set; }
+    internal ModifierPairTracker ModifierKeys { get; } = new();
+    internal HashSet<PhysicalKey> ConsumedModifierKeys { get; } = [];
+    internal IDisposable? PlatformModifierInput { get; set; }
+    internal KeyModifiers HeldModifier { get; set; }
+    internal Action? ReleaseHeldShortcut { get; set; }
+
+    internal void EndHeldShortcut()
+    {
+        var release = ReleaseHeldShortcut;
+        ReleaseHeldShortcut = null;
+        HeldModifier = KeyModifiers.None;
+        release?.Invoke();
+    }
+
+    internal void ResetModifierKeys()
+    {
+        ModifierKeys.Clear();
+        ConsumedModifierKeys.Clear();
+        EndHeldShortcut();
+    }
 }

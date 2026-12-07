@@ -1,6 +1,7 @@
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controllers;
 using AegiNext.Media.Audio;
+using AegiNext.Media.Decoding;
 using AegiNext.Media.Playback;
 
 namespace AegiNext.Desktop.Tests.Controllers;
@@ -70,6 +71,93 @@ public sealed class VideoPreviewRangeTests
     }
 
     [Fact]
+    public async Task RewindDuringTheFirstRangeSeekPreventsPlaybackFromStarting()
+    {
+        var source = new BlockingPreviewSeekSource(new(10, 3000, 3040, 3100, 3160));
+        var audioSource = new PreviewAudioSource();
+        var output = new PreviewAudioOutput();
+        var clock = new ManualPlaybackTimeProvider();
+        await using var controller = CreateController(source, audioSource, output, clock, new(3));
+        await controller.OpenAsync("rewind-start.mkv");
+        var start = new MediaTime(3040, 1000);
+        using var owner = new CancellationTokenSource();
+        source.BlockNextSeek();
+        var playback = controller.PlayRangeAsync(start, new(3160, 1000), true, owner.Token);
+        try
+        {
+            await source.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var rewind = controller.StopPlaybackRangeAndRewindAsync(owner.Token);
+            Assert.False(controller.IsRangePlaybackActive);
+            source.Release();
+            await rewind.WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => playback.WaitAsync(TimeSpan.FromSeconds(5)));
+            await EventuallyAsync(() => controller.Snapshot.PresentedFrameTime == start, clock);
+
+            Assert.Equal(VideoPlaybackState.PAUSED, controller.Snapshot.State);
+            Assert.Equal(start, controller.Snapshot.Position);
+            Assert.Equal(start, audioSource.LastSeek);
+            Assert.True(output.Paused);
+            Assert.False(controller.Snapshot.PlaybackRangeInstalled);
+        }
+        finally
+        {
+            source.Release();
+        }
+    }
+
+    [Fact]
+    public async Task RewindFromSupersededOwnersLeavesNewPlaybackAndManualSeekIntact()
+    {
+        var source = new PreviewTestSource(10, 0, 40, 100, 160);
+        var output = new PreviewAudioOutput();
+        await using var controller = CreateController(source, new(), output, new());
+        await controller.OpenAsync("rewind-owned.mkv");
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        await controller.PlayRangeAsync(MediaTime.Zero, new(40, 1000), true, first.Token);
+        await controller.PlayRangeAsync(new(40, 1000), new(1, 10), true, second.Token);
+
+        await controller.StopPlaybackRangeAndRewindAsync(first.Token);
+        Assert.True(controller.IsPlaybackRangeOwnedBy(second.Token));
+        Assert.Equal(new MediaTime(40, 1000), controller.Snapshot.Position);
+        Assert.False(output.Paused);
+
+        var manualPosition = new MediaTime(150, 1000);
+        await controller.SeekAsync(manualPosition);
+        await controller.StopPlaybackRangeAndRewindAsync(second.Token);
+        Assert.False(controller.Snapshot.PlaybackRangeInstalled);
+        Assert.Equal(manualPosition, controller.Snapshot.Position);
+        Assert.True(output.Paused);
+    }
+
+    [Fact]
+    public async Task RewindFromThePreviousMediaLeavesTheReplacementAtItsOwnPosition()
+    {
+        var clock = new ManualPlaybackTimeProvider();
+        await using var controller = new VideoPreviewController(
+            (_, _) => Task.FromResult(new VideoPreviewMedia(0, MediaTime.Zero, new(1))),
+            (_, _) => new VideoPlaybackSession(_ => new PreviewTestSource(10, 0, 40, 100, 160), clock),
+            () => new PreviewTestConverter(),
+            (action, _) =>
+            {
+                action();
+                return Task.CompletedTask;
+            }, _ => { });
+        await controller.OpenAsync("original.mkv");
+        using var owner = new CancellationTokenSource();
+        await controller.PlayRangeAsync(new(40, 1000), new(1, 10), true, owner.Token);
+
+        await controller.OpenAsync("replacement.mkv");
+        var newPosition = new MediaTime(150, 1000);
+        await controller.SeekAsync(newPosition);
+        await controller.StopPlaybackRangeAndRewindAsync(owner.Token);
+
+        Assert.Equal("replacement.mkv", Path.GetFileName(controller.Snapshot.FilePath));
+        Assert.Equal(newPosition, controller.Snapshot.Position);
+        Assert.False(controller.Snapshot.PlaybackRangeInstalled);
+    }
+
+    [Fact]
     public async Task CancellingTheRangeTokenPausesAudioAndVideoWithoutClosingMedia()
     {
         var source = new PreviewTestSource(10, 0, 40, 100);
@@ -94,7 +182,7 @@ public sealed class VideoPreviewRangeTests
     {
         var output = new PreviewAudioOutput();
         var clock = new ManualPlaybackTimeProvider();
-        await using var controller = CreateController(new(10, 0, 40, 100), new(), output, clock);
+        await using var controller = CreateController(new PreviewTestSource(10, 0, 40, 100), new(), output, clock);
         await controller.OpenAsync("cancel-start.mkv");
         using var cancellation = new CancellationTokenSource();
         output.PlaybackStarted = cancellation.Cancel;
@@ -207,7 +295,7 @@ public sealed class VideoPreviewRangeTests
         Assert.False(controller.Snapshot.PlaybackRangeInstalled);
     }
 
-    private static VideoPreviewController CreateController(PreviewTestSource source, PreviewAudioSource audioSource,
+    private static VideoPreviewController CreateController(IVideoFrameSource source, PreviewAudioSource audioSource,
         PreviewAudioOutput output, ManualPlaybackTimeProvider clock, MediaTime? start = null)
     {
         return new((_, _) => Task.FromResult(new VideoPreviewMedia(0, start ?? MediaTime.Zero, new(1), 1)),

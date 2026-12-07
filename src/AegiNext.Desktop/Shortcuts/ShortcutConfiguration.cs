@@ -22,7 +22,7 @@ public static class ShortcutConfiguration
     {
         ArgumentNullException.ThrowIfNull(bindings);
         var commands = new HashSet<WorkbenchCommand>();
-        var gestures = new Dictionary<(Key Key, KeyModifiers Modifiers), WorkbenchCommand>();
+        var gestures = new Dictionary<ShortcutGesture, WorkbenchCommand>();
         ShortcutConflict? conflict = null;
         foreach (var binding in bindings)
         {
@@ -36,11 +36,19 @@ public static class ShortcutConfiguration
                 throw new InvalidDataException("快捷键文本不能为空引用；禁用命令请使用空字符串。");
             }
 
-            var gesture = Parse(binding.Gesture, isMacOs ?? OperatingSystem.IsMacOS());
-            if (gesture is not null && !gestures.TryAdd((gesture.Key, gesture.KeyModifiers), binding.Command))
+            if (ParseBinding(binding.Gesture, isMacOs ?? OperatingSystem.IsMacOS()) is not { } gesture)
             {
-                conflict ??= new(NormalizeGesture(binding.Gesture, isMacOs),
-                    gestures[(gesture.Key, gesture.KeyModifiers)], binding.Command);
+                continue;
+            }
+
+            if (binding.Command == WorkbenchCommand.HOLD_SUBTITLE_PREVIEW && !gesture.IsModifierPair)
+            {
+                throw new InvalidDataException("按住循环预览需绑定同类左右修饰键。");
+            }
+
+            if (!gestures.TryAdd(gesture, binding.Command))
+            {
+                conflict ??= new(NormalizeGesture(binding.Gesture, isMacOs), gestures[gesture], binding.Command);
             }
         }
 
@@ -52,8 +60,12 @@ public static class ShortcutConfiguration
     {
         ArgumentNullException.ThrowIfNull(gesture);
         var mac = isMacOs ?? OperatingSystem.IsMacOS();
-        var parsed = Parse(gesture, mac);
-        return parsed is null ? string.Empty : FormatGesture(parsed.Key, parsed.KeyModifiers, mac);
+        return ParseBinding(gesture, mac) switch
+        {
+            null => string.Empty,
+            { IsModifierPair: true } pair => ShortcutModifierPair.Format(pair.Modifiers),
+            { } key => FormatGesture(key.Key, key.Modifiers, mac)
+        };
     }
 
     /// <summary>将按键捕获结果规范化；纯修饰键或未定义键明确拒绝。</summary>
@@ -92,7 +104,9 @@ public static class ShortcutConfiguration
         return string.Join('+', parts);
     }
 
-    internal static KeyGesture? Parse(string text, bool isMacOs)
+    internal static KeyGesture? Parse(string text, bool isMacOs) => ParseBinding(text, isMacOs)?.ToKeyGesture();
+
+    internal static ShortcutGesture? ParseBinding(string text, bool isMacOs)
     {
         if (text.Length > 128 || text.Any(char.IsControl))
         {
@@ -106,10 +120,16 @@ public static class ShortcutConfiguration
 
         try
         {
-            var resolved = ResolveModifiers(text.Trim(), isMacOs);
-            var gesture = KeyGesture.Parse(resolved);
+            var trimmed = text.Trim();
+            var modifier = ShortcutModifierPair.Parse(trimmed);
+            if (modifier != KeyModifiers.None)
+            {
+                return new(Key.None, modifier);
+            }
+
+            var gesture = KeyGesture.Parse(ResolveModifiers(trimmed, isMacOs));
             ValidateKey(gesture.Key, gesture.KeyModifiers);
-            return gesture;
+            return new(gesture.Key, gesture.KeyModifiers);
         }
         catch (Exception error) when (error is ArgumentException or FormatException or OverflowException)
         {

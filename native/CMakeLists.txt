@@ -49,7 +49,7 @@ target_include_directories(aeginext_frame_conversion PUBLIC include src)
 set_target_properties(aeginext_frame_conversion PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
 target_compile_options(aeginext_frame_conversion PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(aeginext_media SHARED src/hdr_api.mm src/hdr_context.mm src/hdr_view.mm)
+add_library(aeginext_media SHARED src/hdr_api.mm src/hdr_context.mm src/hdr_view.mm src/modifier_input.mm)
 target_include_directories(aeginext_media PUBLIC include PRIVATE src)
 # libplacebo also adds the locked Vulkan include as a system path, so keep both SDK paths in that group.
 target_include_directories(aeginext_media SYSTEM PRIVATE "${VULKAN_INCLUDE_DIR}" "${MOLTENVK_INCLUDE_DIR}")

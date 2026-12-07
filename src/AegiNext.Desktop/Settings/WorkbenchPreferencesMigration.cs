@@ -54,16 +54,14 @@ internal static class WorkbenchPreferencesMigration
         var openAudioCommands = commands.Where(command => command <= WorkbenchCommand.OPEN_AUDIO);
         var auditionEndCommands = commands.Where(command => command <= WorkbenchCommand.AUDITION_SUBTITLE_END);
         var frameCommands = commands.Where(command => command <= WorkbenchCommand.NEXT_FRAME);
-        if (present.SetEquals(frameCommands))
-        {
-            return value with { ShortcutBindings = value.ShortcutBindings.Add(new(WorkbenchCommand.VIEW_VIDEO_INFO, string.Empty)) };
-        }
-        if (!present.SetEquals(auditionEndCommands) && !present.SetEquals(openAudioCommands) && !present.SetEquals(lrcCommands) && !present.SetEquals(autoTimingCommands) && !present.SetEquals(effectLibraryCommands) && !present.SetEquals(drawingCommands) && !present.SetEquals(imageCommands) && !present.SetEquals(updateCommands) && !present.SetEquals(clipBoundaryCommands) && !present.SetEquals(mergeCommands) && !present.SetEquals(processorCommands) && !present.SetEquals(timingCommands) && !present.SetEquals(clipCommands) && !present.SetEquals(maskCommands) && !present.SetEquals(aboutCommands) && !present.SetEquals(legacy) && !present.SetEquals(previous) && !present.SetEquals(current) && !present.SetEquals(subtitleDetails) && !present.SetEquals(focusCommands) && !present.SetEquals(projectCommands))
+        var videoInfoCommands = commands.Where(command => command <= WorkbenchCommand.VIEW_VIDEO_INFO);
+        var preserveFrameBindings = present.SetEquals(frameCommands) || present.SetEquals(videoInfoCommands);
+        if (!preserveFrameBindings && !present.SetEquals(auditionEndCommands) && !present.SetEquals(openAudioCommands) && !present.SetEquals(lrcCommands) && !present.SetEquals(autoTimingCommands) && !present.SetEquals(effectLibraryCommands) && !present.SetEquals(drawingCommands) && !present.SetEquals(imageCommands) && !present.SetEquals(updateCommands) && !present.SetEquals(clipBoundaryCommands) && !present.SetEquals(mergeCommands) && !present.SetEquals(processorCommands) && !present.SetEquals(timingCommands) && !present.SetEquals(clipCommands) && !present.SetEquals(maskCommands) && !present.SetEquals(aboutCommands) && !present.SetEquals(legacy) && !present.SetEquals(previous) && !present.SetEquals(current) && !present.SetEquals(subtitleDetails) && !present.SetEquals(focusCommands) && !present.SetEquals(projectCommands))
         {
             return value;
         }
 
-        var existing = value.ShortcutBindings.Select(binding => binding.Command switch
+        var existing = preserveFrameBindings ? value.ShortcutBindings : value.ShortcutBindings.Select(binding => binding.Command switch
         {
             WorkbenchCommand.SEEK_BACKWARD when ShortcutConfiguration.NormalizeGesture(binding.Gesture) == "Left" =>
                 binding with { Gesture = string.Empty },
@@ -71,13 +69,13 @@ internal static class WorkbenchPreferencesMigration
                 binding with { Gesture = string.Empty },
             _ => binding
         }).ToImmutableArray();
-        var occupied = existing.Select(binding => ShortcutConfiguration.Parse(binding.Gesture, OperatingSystem.IsMacOS()))
-            .Where(gesture => gesture is not null).Select(gesture => (gesture!.Key, gesture.KeyModifiers)).ToHashSet();
+        var occupied = existing.Select(binding => ShortcutConfiguration.ParseBinding(binding.Gesture, OperatingSystem.IsMacOS()))
+            .OfType<ShortcutGesture>().ToHashSet();
         var additions = ShortcutDefaults.CreateBindings().Where(binding => !present.Contains(binding.Command))
             .Select(binding =>
             {
-                var gesture = ShortcutConfiguration.Parse(binding.Gesture, OperatingSystem.IsMacOS());
-                return gesture is not null && !occupied.Add((gesture.Key, gesture.KeyModifiers))
+                return ShortcutConfiguration.ParseBinding(binding.Gesture, OperatingSystem.IsMacOS()) is { } gesture &&
+                       !occupied.Add(gesture)
                     ? binding with { Gesture = string.Empty }
                     : binding;
             });

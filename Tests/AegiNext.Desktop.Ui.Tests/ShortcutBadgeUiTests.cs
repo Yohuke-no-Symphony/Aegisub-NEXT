@@ -1,4 +1,5 @@
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Menus;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
@@ -70,6 +71,7 @@ public sealed class ShortcutBadgeUiTests
         {
             window.Show();
             window.SelectPage(SettingsPage.SHORTCUTS);
+            Localization.SetLanguage(language);
             UiTestActions.SelectShortcut(window, WorkbenchCommand.SAVE_PROJECT_AS);
             var list = UiTestActions.Find<ListBox>(window, "ShortcutList");
             list.ScrollIntoView(list.SelectedIndex);
@@ -79,7 +81,7 @@ public sealed class ShortcutBadgeUiTests
             var row = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(list.SelectedIndex));
             var labels = row.GetVisualDescendants().OfType<TextBlock>()
                 .Where(text => text.IsEffectivelyVisible).ToArray();
-            string[] expected = OperatingSystem.IsMacOS() ? ["⌘ cmd", "⇧ shift", "S"] : ["Ctrl", "⇧ Shift", "S"];
+            string[] expected = OperatingSystem.IsMacOS() ? ["⌘cmd", "⇧shift", "S"] : ["Ctrl", "⇧Shift", "S"];
             Assert.Equal(expected, labels.Skip(1).Select(text => text.Text));
             var recorder = UiTestActions.Find<Control>(window, "GestureInput");
             AssertBadges(recorder, expected);
@@ -107,11 +109,25 @@ public sealed class ShortcutBadgeUiTests
             window.ViewModel.Shortcuts.Gesture = mac ? "CmdOrCtrl+Control+Alt+Shift+K" : "CmdOrCtrl+Meta+Alt+Shift+K";
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            string[] allModifiers = mac ? ["⌘ cmd", "⌃ control", "⌥ option", "⇧ shift", "K"] : ["Ctrl", "⊞ Win", "Alt", "⇧ Shift", "K"];
+            string[] allModifiers = mac ? ["⌘cmd", "⌃control", "⌥option", "⇧shift", "K"] : ["Ctrl", "⊞Win", "Alt", "⇧Shift", "K"];
             var selectedRow = Assert.IsType<ListBoxItem>(list.ContainerFromIndex(list.SelectedIndex));
             var rowBadges = Assert.Single(selectedRow.GetVisualDescendants().OfType<ShortcutGestureDisplay>());
             AssertBadges(rowBadges, allModifiers);
             AssertBadges(recorder, allModifiers);
+
+            window.ViewModel.Shortcuts.Gesture = "LeftMeta+RightMeta";
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var modifier = mac ? "⌘cmd" : "⊞Win";
+            string[] bothSides = language == "en-US" ? [$"Left {modifier}", $"Right {modifier}"] : [$"左{modifier}", $"右{modifier}"];
+            AssertBadges(rowBadges, bothSides);
+            AssertBadges(recorder, bothSides);
+
+            window.ViewModel.Shortcuts.Gesture = "CmdOrCtrl+Left";
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            AssertBadges(rowBadges, [mac ? "⌘cmd" : "Ctrl", "←"]);
+            AssertBadges(recorder, [mac ? "⌘cmd" : "Ctrl", "←"]);
         }
         finally
         {

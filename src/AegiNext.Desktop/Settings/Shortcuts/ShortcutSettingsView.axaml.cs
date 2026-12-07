@@ -13,9 +13,11 @@ namespace AegiNext.Desktop.Settings.Shortcuts;
 public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalKeyboardTarget
 {
     private readonly HashSet<Key> capturedKeys = [];
+    private readonly ModifierPairTracker modifierKeys = new();
     private readonly ShortcutGestureDisplay gestureInput;
     private ShortcutSettingsViewModel? model;
     private Window? window;
+    private IDisposable? platformModifierInput;
 
     /// <summary>先隔离父级上下文，再加载编译绑定并接线局部键盘输入。</summary>
     public ShortcutSettingsView()
@@ -44,6 +46,7 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
         }
 
         capturedKeys.Clear();
+        modifierKeys.Clear();
         model = DataContext as ShortcutSettingsViewModel;
         if (model is not null)
         {
@@ -69,6 +72,19 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
 
     private void RecordShortcut(object? sender, KeyEventArgs e)
     {
+        var physicalKey = ShortcutModifierPair.GetPhysicalKey(e);
+        if (ShortcutModifierPair.GetModifier(physicalKey) != KeyModifiers.None)
+        {
+            if (platformModifierInput is not null)
+            {
+                e.Handled = model?.IsCaptureActive == true;
+                return;
+            }
+
+            e.Handled = RecordModifier(physicalKey, true);
+            return;
+        }
+
         if (capturedKeys.Contains(e.Key))
         {
             e.Handled = true;
@@ -89,11 +105,6 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
             return;
         }
 
-        if (e.Key is Key.LeftAlt or Key.RightAlt or Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
-        {
-            return;
-        }
-
         try
         {
             model.CaptureGesture(ShortcutConfiguration.FormatGesture(e.Key, e.KeyModifiers));
@@ -104,15 +115,63 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
         }
     }
 
+    private bool RecordModifier(PhysicalKey key, bool isDown)
+    {
+        if (key == PhysicalKey.None)
+        {
+            ResetCapture();
+            return false;
+        }
+
+        if (!isDown)
+        {
+            if (!modifierKeys.Release(key))
+            {
+                return false;
+            }
+
+            UpdateWaitingForKeyRelease();
+            return true;
+        }
+
+        if (modifierKeys.IsPressed(key))
+        {
+            return true;
+        }
+
+        if (model?.IsRecording != true)
+        {
+            return false;
+        }
+
+        var pair = modifierKeys.Press(key);
+        UpdateWaitingForKeyRelease();
+        if (pair != KeyModifiers.None)
+        {
+            model.CaptureGesture(ShortcutModifierPair.Format(pair));
+        }
+
+        return true;
+    }
+
     private void ReleaseShortcut(object? sender, KeyEventArgs e)
     {
-        if (capturedKeys.Remove(e.Key))
+        var physicalKey = ShortcutModifierPair.GetPhysicalKey(e);
+        var keyReleased = capturedKeys.Remove(e.Key);
+        var modifierReleased = platformModifierInput is null &&
+            ShortcutModifierPair.GetModifier(physicalKey) != KeyModifiers.None && modifierKeys.Release(physicalKey);
+        if (keyReleased || modifierReleased)
         {
             e.Handled = true;
-            if (model is not null)
-            {
-                model.IsWaitingForKeyRelease = capturedKeys.Count != 0;
-            }
+            UpdateWaitingForKeyRelease();
+        }
+    }
+
+    private void UpdateWaitingForKeyRelease()
+    {
+        if (model is not null)
+        {
+            model.IsWaitingForKeyRelease = capturedKeys.Count != 0 || modifierKeys.HasPressedKeys;
         }
     }
 
@@ -126,6 +185,7 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
         window = TopLevel.GetTopLevel(this) as Window;
         if (window is not null)
         {
+            platformModifierInput = PlatformModifierInput.Attach(window, (key, isDown) => RecordModifier(key, isDown));
             window.Deactivated += OnWindowDeactivated;
             window.AddHandler(KeyUpEvent, ReleaseShortcut, RoutingStrategies.Tunnel, true);
         }
@@ -133,6 +193,8 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
 
     private void DetachWindow()
     {
+        platformModifierInput?.Dispose();
+        platformModifierInput = null;
         if (window is not null)
         {
             window.Deactivated -= OnWindowDeactivated;
@@ -151,6 +213,7 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
     private void ResetCapture()
     {
         capturedKeys.Clear();
+        modifierKeys.Clear();
         if (model is not null)
         {
             model.IsRecording = false;
