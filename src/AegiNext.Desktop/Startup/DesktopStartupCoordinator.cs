@@ -133,7 +133,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
             await context.Initialization.WaitAsync(cancellation.Token);
             if (!closing)
             {
-                await updates.CheckAutomaticallyAsync();
+                await updates.CheckAutomaticallyAsync(new(context.PreferencesStore.DirectoryPath), cancellation.Token);
             }
         }
         catch (OperationCanceledException)

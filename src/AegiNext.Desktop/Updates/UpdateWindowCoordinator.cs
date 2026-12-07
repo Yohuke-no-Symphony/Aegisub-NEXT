@@ -60,8 +60,16 @@ internal sealed class UpdateWindowCoordinator : IDisposable
         return CheckAsync(UpdateCheckTrigger.MANUAL);
     }
 
-    internal Task CheckAutomaticallyAsync() => disposed || !preferences().AutoCheckUpdates
-        ? Task.CompletedTask : CheckAsync(UpdateCheckTrigger.AUTOMATIC);
+    internal async Task CheckAutomaticallyAsync(AutomaticUpdateCheckSchedule schedule, CancellationToken cancellationToken = default)
+    {
+        if (disposed || !preferences().AutoCheckUpdates || !await Task.Run(schedule.TryReserveToday, cancellationToken))
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        await CheckAsync(UpdateCheckTrigger.AUTOMATIC);
+    }
 
     internal void BeginOwnerTransition()
     {

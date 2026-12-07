@@ -24,7 +24,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         {
             owner.Show();
             coordinator.SetOwner(owner);
-            await coordinator.CheckAutomaticallyAsync();
+            await coordinator.CheckAutomaticallyAsync(new(environment.DirectoryPath));
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(0, source.CallCount);
@@ -38,7 +38,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    /// <summary>自动检查无新版本或失败保持静默，随后手动检查仍给出反馈。</summary>
+    /// <summary>自动检查无新版本或失败保持静默，同日跳过自动检查，手动检查仍给出反馈。</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -49,6 +49,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         var source = new UpdateUiReleaseSource((_, _) => fail
             ? Task.FromException<UpdateRelease?>(new IOException("Offline fixture"))
             : Task.FromResult<UpdateRelease?>(null));
+        var clock = new ManualPlaybackTimeProvider();
         await using var service = new UpdateCheckService(tasks, source, "2026.10.11");
         using var coordinator = new UpdateWindowCoordinator(service, () => new() { AutoCheckUpdates = true });
         var owner = new Window();
@@ -56,10 +57,14 @@ public sealed class UpdateWindowCoordinatorUiTests
         {
             owner.Show();
             coordinator.SetOwner(owner);
-            await coordinator.CheckAutomaticallyAsync();
+            await coordinator.CheckAutomaticallyAsync(new(environment.DirectoryPath, clock));
             Dispatcher.UIThread.RunJobs();
             Assert.Null(coordinator.CurrentWindow);
             Assert.Empty(owner.OwnedWindows);
+
+            await coordinator.CheckAutomaticallyAsync(new(environment.DirectoryPath, clock));
+            Assert.Equal(1, source.CallCount);
+            Assert.Single(tasks.GetSnapshots());
 
             await coordinator.CheckManuallyAsync();
             await WaitUntilAsync(() => coordinator.CurrentWindow is not null);
@@ -68,6 +73,7 @@ public sealed class UpdateWindowCoordinatorUiTests
             Assert.False(window.ViewModel.HasRelease);
             Assert.False(string.IsNullOrWhiteSpace(window.ViewModel.Message));
             Assert.Equal(fail, window.ViewModel.CanRetry);
+            Assert.Equal(2, source.CallCount);
         }
         finally
         {
@@ -101,7 +107,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         {
             owner.Show();
             coordinator.SetOwner(owner);
-            var automatic = coordinator.CheckAutomaticallyAsync();
+            var automatic = coordinator.CheckAutomaticallyAsync(new(environment.DirectoryPath));
             await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             var manual = coordinator.CheckManuallyAsync();
             Assert.Null(coordinator.CurrentWindow);
@@ -182,7 +188,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         {
             welcome.Show();
             coordinator.SetOwner(welcome);
-            var check = coordinator.CheckAutomaticallyAsync();
+            var check = coordinator.CheckAutomaticallyAsync(new(environment.DirectoryPath));
             await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             coordinator.BeginOwnerTransition();
             welcome.Hide();
@@ -224,7 +230,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         {
             firstOwner.Show();
             coordinator.SetOwner(firstOwner);
-            await coordinator.CheckAutomaticallyAsync();
+            await coordinator.CheckAutomaticallyAsync(new(environment.DirectoryPath));
             await WaitUntilAsync(() => coordinator.CurrentWindow is not null);
             var original = Assert.IsType<UpdateCheckWindow>(coordinator.CurrentWindow);
             coordinator.BeginOwnerTransition();
@@ -267,7 +273,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         {
             owner.Show();
             coordinator.SetOwner(owner);
-            var check = coordinator.CheckAutomaticallyAsync();
+            var check = coordinator.CheckAutomaticallyAsync(new(environment.DirectoryPath));
             await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             coordinator.Dispose();
             result.TrySetResult(CreateRelease());
