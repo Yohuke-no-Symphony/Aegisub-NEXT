@@ -1,15 +1,7 @@
-using System.Text.Json;
-
 namespace AegiNext.Application.Workspace;
 
 internal static class WorkspaceStateFile
 {
-    internal const int MAXIMUM_BYTES = 32 * 1024 * 1024;
-    internal static JsonDocumentOptions DocumentOptions { get; } = new()
-    {
-        MaxDepth = 32,
-        AllowDuplicateProperties = false
-    };
     private static readonly SemaphoreSlim[] gates =
         Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
 
@@ -20,15 +12,14 @@ internal static class WorkspaceStateFile
         {
             await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
                 FileShare.Read | FileShare.Delete, 4096, FileOptions.Asynchronous);
-            ValidateSize(stream.Length);
-            var bytes = new byte[(int)stream.Length];
-            await stream.ReadExactlyAsync(bytes, cancellationToken).ConfigureAwait(false);
-            if (bytes.Length == 0)
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (buffer.Length == 0)
             {
                 throw new InvalidDataException("Empty workspace state file.");
             }
 
-            return bytes;
+            return buffer.ToArray();
         }
         catch (FileNotFoundException)
         {
@@ -56,7 +47,6 @@ internal static class WorkspaceStateFile
                 return;
             }
 
-            ValidateSize(desired.Length);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -73,14 +63,6 @@ internal static class WorkspaceStateFile
         finally
         {
             gate.Release();
-        }
-    }
-
-    internal static void ValidateSize(long bytes)
-    {
-        if (bytes > MAXIMUM_BYTES)
-        {
-            throw new InvalidDataException("Workspace state exceeds its size limit.");
         }
     }
 }

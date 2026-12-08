@@ -8,7 +8,6 @@ public sealed class ProjectWorkspaceStateStore
 {
     public const string DIRECTORY_NAME = ".aegn";
     public const string FILE_NAME = "config.user.json";
-    public const int MAXIMUM_FILE_BYTES = WorkspaceStateFile.MAXIMUM_BYTES;
     private readonly string path;
     private readonly string fileName;
     private readonly Guid projectId;
@@ -16,8 +15,6 @@ public sealed class ProjectWorkspaceStateStore
     private static readonly WorkspaceStateJsonContext context = new(new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        MaxDepth = 32,
-        AllowDuplicateProperties = false,
         Converters = { new MediaTimeJsonConverter() }
     });
 
@@ -129,13 +126,12 @@ public sealed class ProjectWorkspaceStateStore
 
     private static JsonObject Decode(ReadOnlySpan<byte> bytes)
     {
-        WorkspaceStateFile.ValidateSize(bytes.Length);
         if (bytes.IsEmpty)
         {
             return new() { ["version"] = 1, ["projects"] = new JsonObject() };
         }
 
-        using var document = JsonDocument.Parse(bytes.ToArray(), WorkspaceStateFile.DocumentOptions);
+        using var document = JsonDocument.Parse(bytes.ToArray());
         if (document.RootElement.ValueKind != JsonValueKind.Object ||
             !document.RootElement.TryGetProperty("version", out var version) ||
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) || number != 1 ||
@@ -144,7 +140,7 @@ public sealed class ProjectWorkspaceStateStore
             throw new InvalidDataException("Unsupported project workspace state.");
         }
 
-        return JsonNode.Parse(bytes, documentOptions: WorkspaceStateFile.DocumentOptions)!.AsObject();
+        return JsonNode.Parse(bytes)!.AsObject();
     }
 
     private static JsonObject? MatchingEntry(JsonObject root, string fileName, Guid projectId) =>
@@ -219,9 +215,7 @@ public sealed class ProjectWorkspaceStateStore
             root.WriteTo(writer);
         }
 
-        var bytes = buffer.ToArray();
-        WorkspaceStateFile.ValidateSize(bytes.Length);
-        return bytes;
+        return buffer.ToArray();
     }
 
     private static void ValidateIdentity(string fileName, Guid projectId, string platform)

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using AegiNext.Application.Workspace;
 using AegiNext.Core.Projects;
@@ -73,7 +74,25 @@ public sealed class ProjectWorkspaceStateStoreTests
         Assert.Equal(effect, Assert.Single(result.Timeline.ExpandedAnimationClips));
         Assert.Throws<InvalidDataException>(() =>
             ProjectWorkspaceStateStore.Write("{\"version\":2,\"projects\":{}}"u8, "Project.aeginext", id, pending));
-        Assert.Throws<JsonException>(() =>
-            ProjectWorkspaceStateStore.Read("{\"version\":1,\"version\":1,\"projects\":{}}"u8, "Project.aeginext", id));
+    }
+
+    [Fact]
+    public void PreservesDeepExtensionDataWhenUpdatingProjectState()
+    {
+        var id = Guid.NewGuid();
+        const int EXTENSION_DEPTH = 40;
+        var extension = new string('[', EXTENSION_DEPTH) + "0" + new string(']', EXTENSION_DEPTH);
+        var input = Encoding.UTF8.GetBytes($$"""{"version":1,"projects":{},"extension":{{extension}}}""");
+        var next = ProjectWorkspaceStateStore.Write(input, "Project.aeginext", id, new() { LoopPlayback = true });
+
+        Assert.True(ProjectWorkspaceStateStore.Read(next, "Project.aeginext", id)?.LoopPlayback);
+        using var document = JsonDocument.Parse(next);
+        var value = document.RootElement.GetProperty("extension");
+        for (var index = 0; index < EXTENSION_DEPTH; index++)
+        {
+            value = value[0];
+        }
+
+        Assert.Equal(0, value.GetInt32());
     }
 }

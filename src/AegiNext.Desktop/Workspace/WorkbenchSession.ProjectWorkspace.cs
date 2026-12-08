@@ -234,5 +234,5 @@ internal sealed partial class WorkbenchSession
     }
 
     private static bool IsWorkspaceStorageError(Exception error) =>
-        error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException;
+        error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException;
 }

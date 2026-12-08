@@ -15,9 +15,7 @@ public sealed class WorkspaceStateStore<T> where T : class, new()
         this.typeInfo = typeInfo ?? (JsonTypeInfo<T>)new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
-            AllowDuplicateProperties = false,
-            MaxDepth = 32
+            TypeInfoResolver = new DefaultJsonTypeInfoResolver()
         }.GetTypeInfo(typeof(T));
     }
 
@@ -66,7 +64,7 @@ public sealed class WorkspaceStateStore<T> where T : class, new()
             return null;
         }
 
-        using var document = JsonDocument.Parse(bytes, WorkspaceStateFile.DocumentOptions);
+        using var document = JsonDocument.Parse(bytes);
         if (document.RootElement.ValueKind != JsonValueKind.Object ||
             !document.RootElement.TryGetProperty("version", out var version) ||
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) ||
