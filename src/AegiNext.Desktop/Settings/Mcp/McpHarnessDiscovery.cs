@@ -17,10 +17,14 @@ internal static class McpHarnessDiscovery
         var dshSkills = Path.Combine(dsh, "skills");
         var desktop = Path.Combine(dsh, "profiles", "desktop");
         var web = Path.Combine(dsh, "profiles", "web");
+        var googleHome = Path.Combine(home, ".gemini");
+        var antigravityConfig = Path.Combine(googleHome, "config");
+        var antigravityMcp = Path.Combine(antigravityConfig, "mcp_config.json");
+        var workBuddyHome = Path.Combine(home, ".workbuddy");
         return
         [
             new(McpHarnessKind.CODEX, "codex", "ChatGPT / Codex", Path.Combine(codexHome, "config.toml"),
-                Path.Combine(home, ".agents", "skills"),
+                Path.Combine(codexHome, "skills"),
                 Directory.Exists(codexHome) || ExistsOnPath("codex", home, path) ||
                 ExistsApplication("ChatGPT", home, local) || ExistsApplication("Codex", home, local)),
             new(McpHarnessKind.CLAUDE_CODE, "claude", "Claude Code", claude,
@@ -29,7 +33,17 @@ internal static class McpHarnessDiscovery
             new(McpHarnessKind.DEEPSEEK_DESKTOP, "dsh-desktop", "DeepSeek Harness Desktop", Path.Combine(desktop, "cordis.patch.yml"), dshSkills,
                 File.Exists(Path.Combine(desktop, "package.json")) || ExistsApplication("DeepSeek Harness", home, local)),
             new(McpHarnessKind.DEEPSEEK_WEB, "dsh-web", "DeepSeek Harness CLI / Web", Path.Combine(web, "cordis.patch.yml"), dshSkills,
-                File.Exists(Path.Combine(web, "package.json")) || ExistsOnPath("dsh", home, path))
+                File.Exists(Path.Combine(web, "package.json")) || ExistsOnPath("dsh", home, path)),
+            new(McpHarnessKind.ANTIGRAVITY, "antigravity", "Google Antigravity", antigravityMcp,
+                Path.Combine(antigravityConfig, "skills"),
+                File.Exists(antigravityMcp) || Directory.Exists(Path.Combine(googleHome, "antigravity")) ||
+                Directory.Exists(Path.Combine(googleHome, "antigravity-cli")) ||
+                ExistsApplication("Antigravity", home, local) || ExistsApplication("Antigravity IDE", home, local) ||
+                ExistsOnPath("agy", home, path) || ExistsOnPath("antigravity", home, path)),
+            new(McpHarnessKind.WORKBUDDY, "workbuddy", "WorkBuddy", Path.Combine(workBuddyHome, "mcp.json"),
+                Path.Combine(workBuddyHome, "skills"),
+                Directory.Exists(workBuddyHome) || ExistsApplication("WorkBuddy", home, local) ||
+                ExistsOnPath("workbuddy", home, path))
         ];
     }
 

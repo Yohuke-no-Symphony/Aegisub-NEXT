@@ -5,5 +5,7 @@ internal enum McpHarnessKind
     CODEX,
     CLAUDE_CODE,
     DEEPSEEK_DESKTOP,
-    DEEPSEEK_WEB
+    DEEPSEEK_WEB,
+    ANTIGRAVITY,
+    WORKBUDDY
 }

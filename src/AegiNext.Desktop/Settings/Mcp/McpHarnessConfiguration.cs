@@ -43,8 +43,11 @@ internal static partial class McpHarnessConfiguration
             result = installation.Kind switch
             {
                 McpHarnessKind.CODEX => ChangeCodex(source, installation.Id, endpoint, token),
-                McpHarnessKind.CLAUDE_CODE => ChangeClaude(source, installation.Id, endpoint, token),
-                _ => ChangeDeepSeek(source, endpoint, token)
+                McpHarnessKind.CLAUDE_CODE => ChangeJson(source, installation.Id, endpoint, token, "url", "http"),
+                McpHarnessKind.DEEPSEEK_DESKTOP or McpHarnessKind.DEEPSEEK_WEB => ChangeDeepSeek(source, endpoint, token),
+                McpHarnessKind.ANTIGRAVITY => ChangeJson(source, installation.Id, endpoint, token, "serverUrl", transport: null),
+                McpHarnessKind.WORKBUDDY => ChangeJson(source, installation.Id, endpoint, token, "url", "streamableHttp"),
+                _ => throw new ArgumentOutOfRangeException(nameof(installation))
             };
         }
         catch (Exception error) when (error is JsonException or YamlException or ArgumentException or InvalidOperationException)
@@ -76,7 +79,8 @@ internal static partial class McpHarnessConfiguration
         return next;
     }
 
-    private static string ChangeClaude(string source, string clientId, string? endpoint, string? token)
+    private static string ChangeJson(string source, string clientId, string? endpoint, string? token,
+        string urlProperty, string? transport)
     {
         var root = string.IsNullOrWhiteSpace(source) ? new JsonObject() : JsonNode.Parse(source)?.AsObject()
             ?? throw new JsonException();
@@ -90,6 +94,10 @@ internal static partial class McpHarnessConfiguration
             }
             servers.Remove(SERVER_NAME);
         }
+        else if (endpoint is null)
+        {
+            return source;
+        }
         if (endpoint is not null)
         {
             if (servers is null)
@@ -97,12 +105,16 @@ internal static partial class McpHarnessConfiguration
                 servers = new JsonObject();
                 root["mcpServers"] = servers;
             }
-            servers[SERVER_NAME] = new JsonObject
+            var server = new JsonObject
             {
-                ["type"] = "http",
-                ["url"] = endpoint,
+                [urlProperty] = endpoint,
                 ["headers"] = new JsonObject { ["Authorization"] = "Bearer " + token }
             };
+            if (transport is not null)
+            {
+                server["type"] = transport;
+            }
+            servers[SERVER_NAME] = server;
         }
         return root.ToJsonString(new JsonSerializerOptions(McpJson.Options) { WriteIndented = true }) + "\n";
     }

@@ -31,6 +31,25 @@ public sealed class McpHarnessConfigurationTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original), JsonNode.Parse(McpHarnessConfiguration.Change(installation, next, null, null))));
     }
 
+    [Theory]
+    [InlineData("antigravity", "serverUrl", null)]
+    [InlineData("workbuddy", "url", "streamableHttp")]
+    public void JsonHarnessUpdatesAndRevokesItsOwnStreamableHttpServer(string id, string urlProperty, string? transport)
+    {
+        var kind = Enum.Parse<McpHarnessKind>(id, ignoreCase: true);
+        var installation = new McpHarnessInstallation(kind, id, id, "mcp.json", "skills", true);
+        var original = """{"mcpServers":{"other":{"command":"example","args":["one"]}},"custom":true}"""u8.ToArray();
+        var first = McpHarnessConfiguration.Change(installation, original, "http://127.0.0.1:17865/mcp", id + ".first");
+        var updated = McpHarnessConfiguration.Change(installation, first, "http://127.0.0.1:17866/mcp", id + ".second");
+        var server = JsonNode.Parse(updated)!["mcpServers"]!["aeginext"]!;
+        Assert.Equal("http://127.0.0.1:17866/mcp", server[urlProperty]?.GetValue<string>());
+        Assert.Equal(transport, server["type"]?.GetValue<string>());
+        Assert.Equal($"Bearer {id}.second", server["headers"]!["Authorization"]?.GetValue<string>());
+
+        var revoked = McpHarnessConfiguration.Change(installation, updated, null, null);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original), JsonNode.Parse(revoked)));
+    }
+
     [Fact]
     public void DeepSeekRegistersAnIndependentClientWithoutReplacingOtherRows()
     {
@@ -46,6 +65,8 @@ public sealed class McpHarnessConfigurationTests
     [Theory]
     [InlineData("codex", "[mcp_servers.aeginext]\nurl='http://127.0.0.1:1234/mcp'\n")]
     [InlineData("claude", "{\"mcpServers\":{\"aeginext\":{\"type\":\"http\"}}}")]
+    [InlineData("antigravity", "{\"mcpServers\":{\"aeginext\":{\"serverUrl\":\"http://127.0.0.1:1234/mcp\"}}}")]
+    [InlineData("workbuddy", "{\"mcpServers\":{\"aeginext\":{\"url\":\"http://127.0.0.1:1234/mcp\"}}}")]
     [InlineData("dsh-web", "- id: mcp\n  config:\n    servers:\n      aeginext: {}\n")]
     public void ExistingUserManagedEntryIsRejected(string clientId, string source)
     {
@@ -53,6 +74,8 @@ public sealed class McpHarnessConfigurationTests
         {
             "codex" => McpHarnessKind.CODEX,
             "claude" => McpHarnessKind.CLAUDE_CODE,
+            "antigravity" => McpHarnessKind.ANTIGRAVITY,
+            "workbuddy" => McpHarnessKind.WORKBUDDY,
             _ => McpHarnessKind.DEEPSEEK_WEB
         };
         var installation = new McpHarnessInstallation(kind, clientId, clientId, "configuration", "skills", true);

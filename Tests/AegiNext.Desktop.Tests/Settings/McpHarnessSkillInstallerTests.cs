@@ -19,11 +19,15 @@ public sealed class McpHarnessSkillInstallerTests : IDisposable
         var rows = McpHarnessDiscovery.Read(scratch.FullName, scratch.FullName, _ => path)
             .ToDictionary(row => row.Kind);
 
-        Assert.Equal(Path.Combine(scratch.FullName, ".agents", "skills"), rows[McpHarnessKind.CODEX].SkillDirectory);
+        Assert.Equal(Path.Combine(scratch.FullName, ".codex", "skills"), rows[McpHarnessKind.CODEX].SkillDirectory);
         Assert.Equal(Path.Combine(scratch.FullName, ".claude", "skills"), rows[McpHarnessKind.CLAUDE_CODE].SkillDirectory);
         Assert.Equal(Path.Combine(scratch.FullName, ".claude.json"), rows[McpHarnessKind.CLAUDE_CODE].ConfigPath);
         Assert.Equal(Path.Combine(scratch.FullName, ".dsh", "skills"), rows[McpHarnessKind.DEEPSEEK_DESKTOP].SkillDirectory);
         Assert.Equal(rows[McpHarnessKind.DEEPSEEK_DESKTOP].SkillDirectory, rows[McpHarnessKind.DEEPSEEK_WEB].SkillDirectory);
+        Assert.Equal(Path.Combine(scratch.FullName, ".gemini", "config", "skills"), rows[McpHarnessKind.ANTIGRAVITY].SkillDirectory);
+        Assert.Equal(Path.Combine(scratch.FullName, ".gemini", "config", "mcp_config.json"), rows[McpHarnessKind.ANTIGRAVITY].ConfigPath);
+        Assert.Equal(Path.Combine(scratch.FullName, ".workbuddy", "skills"), rows[McpHarnessKind.WORKBUDDY].SkillDirectory);
+        Assert.Equal(Path.Combine(scratch.FullName, ".workbuddy", "mcp.json"), rows[McpHarnessKind.WORKBUDDY].ConfigPath);
     }
 
     [Theory]
@@ -43,16 +47,21 @@ public sealed class McpHarnessSkillInstallerTests : IDisposable
 
         var web = Directory.CreateDirectory(Path.Combine(scratch.FullName, ".dsh", "profiles", "web"));
         File.WriteAllText(Path.Combine(web.FullName, "package.json"), "{}");
+        var antigravity = Directory.CreateDirectory(Path.Combine(scratch.FullName, ".gemini", "config"));
+        File.WriteAllText(Path.Combine(antigravity.FullName, "mcp_config.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(scratch.FullName, ".workbuddy"));
 
         var rows = McpHarnessDiscovery.Read(scratch.FullName, scratch.FullName, _ => null).ToDictionary(row => row.Kind);
 
         Assert.True(rows[McpHarnessKind.CODEX].Installed);
         Assert.True(rows[McpHarnessKind.CLAUDE_CODE].Installed);
         Assert.True(rows[McpHarnessKind.DEEPSEEK_WEB].Installed);
+        Assert.True(rows[McpHarnessKind.ANTIGRAVITY].Installed);
+        Assert.True(rows[McpHarnessKind.WORKBUDDY].Installed);
     }
 
     [Fact]
-    public void DiscoveryUsesAbsoluteClaudeAndDeepSeekOverridesAndKeepsCodexSkillsInAgentsHome()
+    public void DiscoveryUsesAbsoluteCodexClaudeAndDeepSeekOverrides()
     {
         var codex = Path.Combine(scratch.FullName, "codex-config");
         var claude = Path.Combine(scratch.FullName, "claude-config");
@@ -70,7 +79,7 @@ public sealed class McpHarnessSkillInstallerTests : IDisposable
         }).ToDictionary(row => row.Kind);
 
         Assert.Equal(Path.Combine(codex, "config.toml"), rows[McpHarnessKind.CODEX].ConfigPath);
-        Assert.Equal(Path.Combine(scratch.FullName, ".agents", "skills"), rows[McpHarnessKind.CODEX].SkillDirectory);
+        Assert.Equal(Path.Combine(codex, "skills"), rows[McpHarnessKind.CODEX].SkillDirectory);
         Assert.Equal(Path.Combine(claude, ".claude.json"), rows[McpHarnessKind.CLAUDE_CODE].ConfigPath);
         Assert.Equal(Path.Combine(claude, "skills"), rows[McpHarnessKind.CLAUDE_CODE].SkillDirectory);
         Assert.Equal(Path.Combine(deepSeek, "skills"), rows[McpHarnessKind.DEEPSEEK_DESKTOP].SkillDirectory);

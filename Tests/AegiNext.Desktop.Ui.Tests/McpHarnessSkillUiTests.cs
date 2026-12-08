@@ -23,11 +23,15 @@ public sealed class McpHarnessSkillUiTests
     public async Task DetectedClientInstallsWhileServiceIsUnavailableAndConfirmsReplacement()
     {
         using var environment = new UiTestEnvironment();
-        var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
-        var model = window.ViewModel.Mcp;
-        var codex = Path.Combine(environment.DirectoryPath, ".agents", "skills");
+        var codex = Path.Combine(environment.DirectoryPath, ".codex", "skills");
         var claude = Path.Combine(environment.DirectoryPath, ".claude", "skills");
         var target = Path.Combine(codex, "aeginext-mcp", "SKILL.md");
+        var legacyDirectory = Path.Combine(environment.DirectoryPath, ".agents", "skills");
+        await McpHarnessSkillInstaller.InstallAsync(legacyDirectory, null, TestContext.Current.CancellationToken);
+        var legacySkill = Path.Combine(legacyDirectory, "aeginext-mcp", "SKILL.md");
+        var legacyWriteTime = File.GetLastWriteTimeUtc(legacySkill);
+        var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
+        var model = window.ViewModel.Mcp;
         var statusStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pendingStatus = new TaskCompletionSource<McpServiceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         var confirmation = new TaskCompletionSource<McpSkillReplacementDialog>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -37,11 +41,10 @@ public sealed class McpHarnessSkillUiTests
         {
             model.Attach(null, environment.DirectoryPath);
             model.ConfirmSkillReplacementAsync = dialogs.ConfirmMcpSkillReplacementAsync;
-            model.ReadInstallations = () =>
-            [
-                new(McpHarnessKind.CODEX, "codex", "ChatGPT / Codex", Path.Combine(environment.DirectoryPath, "config.toml"), codex, true),
-                new(McpHarnessKind.CLAUDE_CODE, "claude", "Claude Code", Path.Combine(environment.DirectoryPath, ".claude.json"), claude, false)
-            ];
+            model.ReadInstallations = () => McpHarnessDiscovery.Read(environment.DirectoryPath, environment.DirectoryPath, _ => null)
+                .Where(installation => installation.Kind is McpHarnessKind.CODEX or McpHarnessKind.CLAUDE_CODE)
+                .Select(installation => installation with { Installed = installation.Kind == McpHarnessKind.CODEX })
+                .ToArray();
             model.ReadStatusAsync = token =>
             {
                 statusStarted.TrySetResult();
@@ -104,6 +107,8 @@ public sealed class McpHarnessSkillUiTests
             UiTestActions.Click(prompt, "McpSkillReplaceButton");
             await AwaitInstallAsync(model);
             Assert.Equal(bundled, await File.ReadAllTextAsync(target));
+            Assert.Equal(bundled, await File.ReadAllTextAsync(legacySkill));
+            Assert.Equal(legacyWriteTime, File.GetLastWriteTimeUtc(legacySkill));
             Assert.Equal(Localization.Get("Settings.McpSkillInstalled"), model.Feedback);
             AssertSkillButton(window, McpHarnessKind.CODEX, "Skill はインストール済み", "Check", enabled: false);
             Assert.Empty(window.OwnedWindows.OfType<McpSkillReplacementDialog>());
