@@ -312,7 +312,8 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         {
             Theme = e.Theme, Language = e.Language, WindowMenuOnMac = e.WindowMenuOnMac,
             TimelineDragOffsetTooltipEnabled = e.TimelineDragOffsetTooltipEnabled,
-            TimelineDragTimestampTooltipEnabled = e.TimelineDragTimestampTooltipEnabled
+            TimelineDragTimestampTooltipEnabled = e.TimelineDragTimestampTooltipEnabled,
+            TimelineDragTimestampTooltipOnClick = e.TimelineDragTimestampTooltipOnClick
         });
     }
 

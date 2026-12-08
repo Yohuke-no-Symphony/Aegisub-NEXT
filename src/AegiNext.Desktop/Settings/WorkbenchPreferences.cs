@@ -43,6 +43,7 @@ public sealed record WorkbenchPreferences
     public bool TimelineAutoSeekEnabled { get; init; }
     public bool TimelineDragOffsetTooltipEnabled { get; init; } = true;
     public bool TimelineDragTimestampTooltipEnabled { get; init; } = true;
+    public bool TimelineDragTimestampTooltipOnClick { get; init; } = true;
     public bool TimelineSpectrumVisible { get; init; } = true;
     public bool TimelineWaveformVisible { get; init; } = true;
     public bool MaskSnapEnabled { get; init; } = true;
@@ -128,6 +129,7 @@ public sealed record WorkbenchPreferences
                TimelineAutoSeekEnabled == other.TimelineAutoSeekEnabled &&
                TimelineDragOffsetTooltipEnabled == other.TimelineDragOffsetTooltipEnabled &&
                TimelineDragTimestampTooltipEnabled == other.TimelineDragTimestampTooltipEnabled &&
+               TimelineDragTimestampTooltipOnClick == other.TimelineDragTimestampTooltipOnClick &&
                TimelineSpectrumVisible == other.TimelineSpectrumVisible && TimelineWaveformVisible == other.TimelineWaveformVisible &&
                MaskSnapEnabled == other.MaskSnapEnabled &&
                SubtitleListHideTimes == other.SubtitleListHideTimes && SubtitleListHideDuration == other.SubtitleListHideDuration &&
@@ -164,6 +166,7 @@ public sealed record WorkbenchPreferences
         hash.Add(TimelineAutoSeekEnabled);
         hash.Add(TimelineDragOffsetTooltipEnabled);
         hash.Add(TimelineDragTimestampTooltipEnabled);
+        hash.Add(TimelineDragTimestampTooltipOnClick);
         hash.Add(TimelineSpectrumVisible);
         hash.Add(TimelineWaveformVisible);
         hash.Add(MaskSnapEnabled);

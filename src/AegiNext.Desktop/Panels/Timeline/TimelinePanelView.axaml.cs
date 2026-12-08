@@ -58,6 +58,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.SetClipPalette(session.Preferences.TimelineClips);
         timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
         timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
+        timeline.ShowTimestampOnClick = session.Preferences.TimelineDragTimestampTooltipOnClick;
         overview = this.FindControl<TimelineOverviewControl>("TimelineMinimap")!;
         snapButton = this.FindControl<ToolbarToggleButton>("TimelineSnapButton")!;
         stepButton = this.FindControl<ToolbarToggleButton>("TimelineStepButton")!;
@@ -139,7 +140,13 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             await viewModel.SeekAsync(e.Time);
         };
         timeline.ClipSelectionChanged += (_, e) => e.SelectionAccepted = viewModel.SelectLayers(e);
-        timeline.ClipClicked += (_, _) => session.SeekSelectedClipAfterClick();
+        timeline.ClipClicked += (_, _) =>
+        {
+            if (session.SeekSelectedClipAfterClick() is { } time)
+            {
+                timeline.ShowClickedTimestamp(time);
+            }
+        };
         timeline.TrackSelected += (_, e) => e.SelectionAccepted = viewModel.SelectTrack(e.Id);
         timeline.TrackReorderCompleted += async (_, e) => await viewModel.CommitTrackReorderAsync(e);
         timeline.ViewportChanged += OnViewportChanged;
@@ -611,6 +618,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.SetClipPalette(session.Preferences.TimelineClips);
         timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
         timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
+        timeline.ShowTimestampOnClick = session.Preferences.TimelineDragTimestampTooltipOnClick;
         timeline.InvalidateVisual();
     }
     private void OnAudioTrackHeightsChanged(object? sender, EventArgs e) =>

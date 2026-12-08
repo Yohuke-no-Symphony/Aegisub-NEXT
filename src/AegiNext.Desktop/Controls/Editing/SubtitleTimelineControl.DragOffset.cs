@@ -2,6 +2,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.Editing;
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Controls;
 
@@ -11,16 +12,23 @@ public sealed partial class SubtitleTimelineControl
     private Point dragOffsetPointer;
     private MediaTime? dragOffset;
     private bool showDragTimestampTooltip = true;
+    private bool showTimestampOnClick = true;
+    private MediaTime? clickedTimestamp;
+    private IDisposable? clickedTimestampTimer;
     private Point? dragTimestampPressPoint;
     private bool dragTimestampMoved;
 
-    internal MediaTime? DragTimestamp
+    internal MediaTime? TimestampTooltipTime
     {
         get
         {
-            if (!showDragTimestampTooltip || !dragTimestampMoved)
+            if (!showDragTimestampTooltip)
             {
                 return null;
+            }
+            if (!dragTimestampMoved)
+            {
+                return clickedTimestamp;
             }
             if (IsSeeking)
             {
@@ -58,6 +66,47 @@ public sealed partial class SubtitleTimelineControl
         set
         {
             showDragTimestampTooltip = value;
+            if (!value)
+            {
+                ClearClickedTimestamp();
+            }
+            interactionOverlay.InvalidateVisual();
+        }
+    }
+
+    internal bool ShowTimestampOnClick
+    {
+        get => showTimestampOnClick;
+        set
+        {
+            showTimestampOnClick = value;
+            if (!value)
+            {
+                ClearClickedTimestamp();
+            }
+        }
+    }
+
+    internal void ShowClickedTimestamp(MediaTime time)
+    {
+        if (!showDragTimestampTooltip || !showTimestampOnClick)
+        {
+            return;
+        }
+
+        clickedTimestampTimer?.Dispose();
+        clickedTimestamp = time;
+        clickedTimestampTimer = DispatcherTimer.RunOnce(ClearClickedTimestamp, TimeSpan.FromSeconds(1));
+        interactionOverlay.InvalidateVisual();
+    }
+
+    private void ClearClickedTimestamp()
+    {
+        clickedTimestampTimer?.Dispose();
+        clickedTimestampTimer = null;
+        if (clickedTimestamp.HasValue)
+        {
+            clickedTimestamp = null;
             interactionOverlay.InvalidateVisual();
         }
     }
@@ -129,7 +178,7 @@ public sealed partial class SubtitleTimelineControl
 
     private void DrawDragTimestamp(DrawingContext context)
     {
-        if (DragTimestamp is not { } time)
+        if (TimestampTooltipTime is not { } time)
         {
             return;
         }

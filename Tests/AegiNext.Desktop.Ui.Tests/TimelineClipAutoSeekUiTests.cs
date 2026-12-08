@@ -102,6 +102,7 @@ public sealed class TimelineClipAutoSeekUiTests
         {
             case "timeline":
                 ClickTimelineClip(context, primary.Id, RawInputModifiers.Control);
+                Assert.Equal(primary.Start, UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline").TimestampTooltipTime);
                 break;
             case "subtitle-list":
                 ClickSubtitleRow(context, primary.SubtitleId!.Value, RawInputModifiers.Shift);

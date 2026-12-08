@@ -435,6 +435,33 @@ public sealed class SettingsWindowUiTests
     }
 
     [AvaloniaFact]
+    public void TimelineTimestampTriggerAlignsWithTheOtherAppearanceSelectors()
+    {
+        using var environment = new UiTestEnvironment();
+        var window = new SettingsWindow(new() { Language = "en-US" });
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var theme = UiTestActions.Find<ComboBox>(window, "ThemeCombo");
+            var trigger = UiTestActions.Find<ComboBox>(window, "TimelineTimestampTriggerCombo");
+            var row = Assert.IsType<Grid>(trigger.Parent);
+            var label = Assert.Single(row.Children.OfType<TextBlock>());
+            var themeLeft = theme.TranslatePoint(default, window)!.Value.X;
+            var triggerLeft = trigger.TranslatePoint(default, window)!.Value.X;
+
+            Assert.True(label.Bounds.Width > 0);
+            Assert.True(trigger.Bounds.Left > label.Bounds.Right);
+            Assert.Equal(themeLeft, triggerLeft, 2);
+            Assert.Equal(theme.Bounds.Width, trigger.Bounds.Width, 2);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void MenuLocationUsesBoundPageModelAndReloadRetainsSelection()
     {
         using var environment = new UiTestEnvironment();

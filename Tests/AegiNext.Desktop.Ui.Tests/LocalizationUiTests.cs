@@ -34,11 +34,17 @@ public sealed class LocalizationUiTests
         {
             window.Show();
             var heading = UiTestActions.Find<TextBlock>(window, "TimelineSettingsHeading");
+            var trigger = UiTestActions.Find<ComboBox>(window, "TimelineTimestampTriggerCombo");
             Assert.Equal("Timeline", heading.Text);
+            Assert.Equal(0, trigger.SelectedIndex);
             Localization.SetLanguage("zh-CN");
             Assert.Equal("时间线", heading.Text);
+            Assert.Equal(new[] { "点击和拖动", "仅拖动" }, trigger.Items.Cast<ComboBoxItem>().Select(item => item.Content));
+            trigger.SelectedIndex = 1;
             Localization.SetLanguage("ja-JP");
             Assert.Equal("タイムライン", heading.Text);
+            Assert.Equal(1, trigger.SelectedIndex);
+            Assert.Equal("ドラッグのみ", Assert.IsType<ComboBoxItem>(trigger.SelectedItem).Content);
         }
         finally
         {

@@ -10,6 +10,7 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
     private bool updating;
     private bool timelineDragOffsetTooltipEnabled;
     private bool timelineDragTimestampTooltipEnabled;
+    private bool timelineDragTimestampTooltipOnClick;
     private int themeIndex;
     private string languageId = "system";
     private int menuLocationIndex;
@@ -48,6 +49,18 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
         set
         {
             if (SetProperty(ref timelineDragTimestampTooltipEnabled, value))
+            {
+                NotifyChanged();
+            }
+        }
+    }
+
+    public int TimelineTimestampTriggerIndex
+    {
+        get => timelineDragTimestampTooltipOnClick ? 0 : 1;
+        set
+        {
+            if (value is 0 or 1 && SetProperty(ref timelineDragTimestampTooltipOnClick, value == 0))
             {
                 NotifyChanged();
             }
@@ -123,6 +136,7 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
             menuLocationIndex = value.WindowMenuOnMac ? 1 : 0;
             TimelineDragOffsetTooltipEnabled = value.TimelineDragOffsetTooltipEnabled;
             TimelineDragTimestampTooltipEnabled = value.TimelineDragTimestampTooltipEnabled;
+            TimelineTimestampTriggerIndex = value.TimelineDragTimestampTooltipOnClick ? 0 : 1;
             RefreshLanguage();
         }
         finally
@@ -174,11 +188,13 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
             Theme = (WorkbenchTheme)ThemeIndex, Language = languageId,
             WindowMenuOnMac = MenuLocationIndex == 1,
             TimelineDragOffsetTooltipEnabled = TimelineDragOffsetTooltipEnabled,
-            TimelineDragTimestampTooltipEnabled = TimelineDragTimestampTooltipEnabled
+            TimelineDragTimestampTooltipEnabled = TimelineDragTimestampTooltipEnabled,
+            TimelineDragTimestampTooltipOnClick = timelineDragTimestampTooltipOnClick
         };
         preferences.Validate();
         Changed?.Invoke(this,
             new(preferences.Theme, preferences.Language, preferences.WindowMenuOnMac,
-                preferences.TimelineDragOffsetTooltipEnabled, preferences.TimelineDragTimestampTooltipEnabled));
+                preferences.TimelineDragOffsetTooltipEnabled, preferences.TimelineDragTimestampTooltipEnabled,
+                preferences.TimelineDragTimestampTooltipOnClick));
     }
 }

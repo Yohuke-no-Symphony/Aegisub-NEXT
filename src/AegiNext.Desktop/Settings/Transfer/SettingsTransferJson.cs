@@ -58,7 +58,8 @@ internal static class SettingsTransferJson
                         (WorkspaceSettingsTransfer.IsLocalPreference(property.Name) ||
                             property.Name is nameof(WorkbenchPreferences.AutoCheckUpdates) or nameof(WorkbenchPreferences.UpdateChannel) or
                                 nameof(WorkbenchPreferences.TimelineDragOffsetTooltipEnabled) or
-                                nameof(WorkbenchPreferences.TimelineDragTimestampTooltipEnabled)) ||
+                                nameof(WorkbenchPreferences.TimelineDragTimestampTooltipEnabled) or
+                                nameof(WorkbenchPreferences.TimelineDragTimestampTooltipOnClick)) ||
                         info.Type == typeof(ProjectPreferences) && property.Name == nameof(ProjectPreferences.CopyImportedAssetsToSources) ||
                         info.Type == typeof(KoumoriPreferences) &&
                             property.Name is nameof(KoumoriPreferences.ModelSource) or nameof(KoumoriPreferences.SnapEnabled) ||

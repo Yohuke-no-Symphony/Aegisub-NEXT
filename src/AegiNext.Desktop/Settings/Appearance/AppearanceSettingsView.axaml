@@ -43,6 +43,16 @@
           <CheckBox Name="TimelineDragTimestampTooltipCheckBox"
                     Content="{Loc Key=Settings.TimelineDragTimestampTooltip}"
                     IsChecked="{Binding TimelineDragTimestampTooltipEnabled, Mode=TwoWay}" />
+          <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
+            <TextBlock Text="{Loc Key=Settings.TimelineTimestampTrigger}" VerticalAlignment="Center" />
+            <ComboBox Name="TimelineTimestampTriggerCombo" Grid.Column="1"
+                      SelectedIndex="{Binding TimelineTimestampTriggerIndex, Mode=TwoWay}"
+                      IsEnabled="{Binding TimelineDragTimestampTooltipEnabled}"
+                      AutomationProperties.Name="{Loc Key=Settings.TimelineTimestampTrigger}">
+              <ComboBoxItem Content="{Loc Key=Settings.TimelineTimestampClickAndDrag}" />
+              <ComboBoxItem Content="{Loc Key=Settings.TimelineTimestampDragOnly}" />
+            </ComboBox>
+          </Grid>
         </StackPanel>
       </Border>
     </StackPanel>

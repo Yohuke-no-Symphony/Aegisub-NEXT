@@ -29,9 +29,19 @@ public sealed class SettingsViewModelTests
         var change = Assert.Single(changes);
         Assert.False(change.TimelineDragTimestampTooltipEnabled);
         Assert.True(change.TimelineDragOffsetTooltipEnabled);
-        model.UpdatePreferences(preferences with { TimelineDragTimestampTooltipEnabled = false });
+        Assert.Equal(0, model.TimelineTimestampTriggerIndex);
+        Assert.True(change.TimelineDragTimestampTooltipOnClick);
+
+        model.TimelineTimestampTriggerIndex = 1;
+        Assert.False(changes[^1].TimelineDragTimestampTooltipOnClick);
+        model.UpdatePreferences(preferences with
+        {
+            TimelineDragTimestampTooltipEnabled = false,
+            TimelineDragTimestampTooltipOnClick = false
+        });
         Assert.False(model.TimelineDragTimestampTooltipEnabled);
-        Assert.Single(changes);
+        Assert.Equal(1, model.TimelineTimestampTriggerIndex);
+        Assert.Equal(2, changes.Count);
     }
 
     [Fact]

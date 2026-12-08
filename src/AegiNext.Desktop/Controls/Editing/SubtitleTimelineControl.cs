@@ -425,6 +425,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        ClearClickedTimestamp();
         clipPastePointer = e.GetPosition(this);
         if (TryBeginAudioTrackResize(e) || TryBeginHeaderResize(e))
         {
@@ -589,7 +590,9 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         if (point.Y >= RulerHeight && !IsAudioTrackAt(point.Y))
         {
             lastSeekRequest = null;
-            RequestSeek(TimeAt(point.X, e.KeyModifiers));
+            var time = TimeAt(point.X, e.KeyModifiers);
+            RequestSeek(time);
+            ShowClickedTimestamp(time);
             e.Handled = true;
             return;
         }
@@ -812,9 +815,20 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             e.Handled = true;
             return;
         }
+        MediaTime? clickedSeekTime = null;
         if (mode == TimelineDragMode.SEEK)
         {
-            RequestSeek(TimeAt(e.GetPosition(this).X, e.KeyModifiers));
+            var point = e.GetPosition(this);
+            var time = TimeAt(point.X, e.KeyModifiers);
+            if (e.Pointer == capturedPointer && e.InitialPressMouseButton == MouseButton.Left)
+            {
+                ObserveDragTimestampMovement(point);
+                if (!dragTimestampMoved)
+                {
+                    clickedSeekTime = time;
+                }
+            }
+            RequestSeek(time);
         }
 
         var trackReorder = mode == TimelineDragMode.TRACK_REORDER ? CompleteTrackReorder(e.GetPosition(this)) : null;
@@ -834,6 +848,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             : null;
         var effectTiming = CompleteEffectInstanceDrag();
         CancelDrag();
+        if (clickedSeekTime is { } clickedTime)
+        {
+            ShowClickedTimestamp(clickedTime);
+        }
         if (clicked)
         {
             ClipClicked?.Invoke(this, EventArgs.Empty);
@@ -890,6 +908,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        ClearClickedTimestamp();
         ResetTrimAlt();
         clipPasteDisposed = true;
         ClearTrackButtonHover();
@@ -1044,6 +1063,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     internal void CancelGesture()
     {
+        ClearClickedTimestamp();
         ClearHover();
         CancelDrag();
     }

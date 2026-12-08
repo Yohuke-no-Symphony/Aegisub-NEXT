@@ -44,9 +44,9 @@ public sealed class TimelineClipTimingUiTests
         var preview = timeline.GetClipRectangle(before.Layers[0].Id)!.Value;
         Assert.Equal(left ? clip.Left + 80 : clip.Left, preview.Left, 6);
         Assert.Equal(left ? clip.Right : clip.Right - 56, preview.Right, 6);
-        Assert.Equal(left ? new MediaTime(5, 4) : new MediaTime(33, 8), timeline.DragTimestamp);
+        Assert.Equal(left ? new MediaTime(5, 4) : new MediaTime(33, 8), timeline.TimestampTooltipTime);
         context.Window.MouseUp(destination, MouseButton.Left);
-        Assert.Null(timeline.DragTimestamp);
+        Assert.Null(timeline.TimestampTooltipTime);
         await context.Session.WaitForProjectIdleAsync();
         Flush(context.Window);
 
