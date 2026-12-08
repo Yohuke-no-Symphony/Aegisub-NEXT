@@ -1,5 +1,7 @@
 using AegiNext.Application;
+using AegiNext.Application.Workspace;
 using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Workspace;
 
@@ -8,6 +10,42 @@ namespace AegiNext.Desktop.Tests.Workspace;
 [Collection("Workspace session")]
 public sealed class TimelineTrackCollapseWorkflowTests
 {
+    [Fact]
+    public async Task FirstSaveCopiesTheWindowStateAndLaterMergesCollapseCollectionsIndependently()
+    {
+        var document = CreateDocument();
+        await using var context = new WorkspaceSessionTestContext(document);
+        await context.InitializeAsync();
+        var session = context.Session;
+        session.ViewModel.Preview.IsLoopPlaybackEnabled = true;
+        session.ViewModel.Timeline.IsPlaybackFollowRequested = false;
+        session.ViewModel.Timeline.Viewport = new(2, 60, 10);
+        Assert.True(session.SelectTrack(document.Tracks[1].Id));
+        await session.SetTimelinePlaybackRangeAsync(new(new MediaTime(1), new MediaTime(2)));
+        Assert.False(session.HasUnsavedChanges);
+
+        var path = Path.Combine(context.DirectoryPath, "first-save.aeginext");
+        Assert.True(await session.SaveProjectFromMcpAsync(path, false, CancellationToken.None));
+        var store = new ProjectWorkspaceStateStore(path, document.Id);
+        var saved = (await store.ReadAsync())!;
+        Assert.True(saved.LoopPlayback);
+        Assert.False(saved.FollowPlayback);
+        Assert.Equal(document.Tracks[1].Id, saved.TrackId);
+        Assert.Equal(new WorkspaceTimelineViewport(2, 60, 10), saved.Viewport);
+
+        var effect = new TimelineEffectClipId(document.Layers[0].Id, new(AnimationProperty.OPACITY));
+        await store.UpdateAsync(state => state with
+        {
+            Timeline = state.Timeline with { ExpandedAnimationClips = [effect] }
+        });
+        session.SetTimelineTrackCollapsed(document.Tracks[0].Id, true);
+        await session.FlushProjectWorkspaceAsync();
+        var merged = (await store.ReadAsync())!;
+        Assert.Equal(effect, Assert.Single(merged.Timeline.ExpandedAnimationClips));
+        Assert.Equal(document.Tracks[0].Id, Assert.Single(merged.Timeline.CollapsedTrackIds));
+        Assert.False(session.HasUnsavedChanges);
+    }
+
     [Fact]
     public async Task OverallAndAnimationCollapseKeepEachOthersStateAndDoNotChangeContentHistory()
     {
@@ -25,7 +63,7 @@ public sealed class TimelineTrackCollapseWorkflowTests
         Assert.Equal(new[] { track, child.TrackId }.Order(), context.Session.TimelineViewState.CollapsedTrackIds);
         Assert.Equal(row, Assert.Single(context.Session.TimelineViewState.ExpandedAnimationClips));
         Assert.Same(document, context.Editor.Snapshot);
-        Assert.True(context.Session.HasUnsavedChanges);
+        Assert.False(context.Session.HasUnsavedChanges);
         Assert.False(context.Editor.HasUnsavedChanges);
         Assert.False(context.Editor.CanUndo);
         Assert.False(context.Editor.CanRedo);
@@ -93,7 +131,8 @@ public sealed class TimelineTrackCollapseWorkflowTests
         await context.Session.ExecuteCommandAsync(WorkbenchCommand.SAVE_PROJECT);
 
         Assert.Null(context.Session.LastError);
-        Assert.Equal(track, Assert.Single((await ProjectStore.LoadAsync(path)).TimelineViewState.CollapsedTrackIds));
+        Assert.Empty((await ProjectStore.LoadAsync(path)).TimelineViewState.CollapsedTrackIds);
+        Assert.Equal(track, Assert.Single((await new ProjectWorkspaceStateStore(path, snapshot.Id).ReadAsync())!.Timeline.CollapsedTrackIds));
         Assert.False(context.Session.HasUnsavedChanges);
         Assert.Same(snapshot, context.Editor.Snapshot);
         context.Session.SetTimelineTrackCollapsed(child, true);
@@ -101,11 +140,12 @@ public sealed class TimelineTrackCollapseWorkflowTests
         await context.Session.ExecuteCommandAsync(WorkbenchCommand.SAVE_PROJECT_AS);
         Assert.Null(context.Session.LastError);
         Assert.Equal(new[] { track, child }.Order(),
-            (await ProjectStore.LoadAsync(context.Dialogs.SavePath)).TimelineViewState.CollapsedTrackIds);
+            (await new ProjectWorkspaceStateStore(context.Dialogs.SavePath, snapshot.Id).ReadAsync())!.Timeline.CollapsedTrackIds);
+        Assert.Empty((await ProjectStore.LoadAsync(context.Dialogs.SavePath)).TimelineViewState.CollapsedTrackIds);
         Assert.False(context.Session.HasUnsavedChanges);
 
         Assert.Equal(ProjectOpenStatus.OPENED, (await context.Session.OpenProjectAsync(path)).Status);
-        Assert.Equal(track, Assert.Single(context.Session.TimelineViewState.CollapsedTrackIds));
+        Assert.Equal(new[] { track, child }.Order(), context.Session.TimelineViewState.CollapsedTrackIds);
         Assert.Equal(ProjectOpenStatus.OPENED, (await context.Session.OpenProjectAsync(context.Dialogs.SavePath)).Status);
         Assert.Equal(new[] { track, child }.Order(), context.Session.TimelineViewState.CollapsedTrackIds);
         Assert.Equal(context.Session.TimelineViewState, context.Session.ViewModel.Timeline.TimelineViewState);
@@ -114,48 +154,25 @@ public sealed class TimelineTrackCollapseWorkflowTests
     }
 
     [Fact]
-    public async Task AutoSaveWritesOverallViewOnlyAndANewerCollapseRemainsDirtyUntilTheNextTick()
+    public async Task ViewOnlyChangesWriteTheSidecarWithoutEnteringContentAutoSave()
     {
         var clock = new ManualPlaybackTimeProvider();
         var storage = new ProjectPersistenceStorageStub();
         await using var context = new WorkspaceSessionTestContext(persistenceTimeProvider: clock, persistenceStorage: storage);
         await context.InitializeAsync();
-        await OpenFixtureAsync(context, CreateDocument());
+        var path = await OpenFixtureAsync(context, CreateDocument());
         var snapshot = context.Editor.Snapshot;
         var track = snapshot.Tracks[0].Id;
-        var child = snapshot.Tracks[1].Id;
         context.Session.SetTimelineTrackCollapsed(track, true);
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        storage.SaveWork = async cancellationToken =>
-        {
-            entered.TrySetResult();
-            await release.Task.WaitAsync(cancellationToken);
-        };
-        clock.Advance(TimeSpan.FromMinutes(2));
-        try
-        {
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            context.Session.SetTimelineTrackCollapsed(child, true);
-            release.TrySetResult();
-            await context.Session.Persistence.Completion.WaitAsync(TimeSpan.FromSeconds(5));
 
-            Assert.Equal(track, Assert.Single(Assert.Single(storage.SavedSnapshots).TimelineViewState.CollapsedTrackIds));
-            Assert.True(context.Session.HasUnsavedChanges);
-            Assert.Same(snapshot, context.Editor.Snapshot);
-            Assert.False(context.Editor.HasUnsavedChanges);
-            Assert.False(context.Editor.CanUndo);
-            storage.SaveWork = null;
-            clock.Advance(TimeSpan.FromMinutes(2));
-            await context.Session.Persistence.Completion.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Equal(2, storage.SavedSnapshots.Count);
-            Assert.Equal(new[] { track, child }.Order(), storage.SavedSnapshots[1].TimelineViewState.CollapsedTrackIds);
-            Assert.False(context.Session.HasUnsavedChanges);
-        }
-        finally
-        {
-            release.TrySetResult();
-        }
+        clock.Advance(TimeSpan.FromMinutes(2));
+        await context.Session.Persistence.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        await context.Session.FlushProjectWorkspaceAsync();
+
+        Assert.Empty(storage.SavedSnapshots);
+        Assert.Equal(track, Assert.Single((await new ProjectWorkspaceStateStore(path, snapshot.Id).ReadAsync())!.Timeline.CollapsedTrackIds));
+        Assert.False(context.Session.HasUnsavedChanges);
+        Assert.Same(snapshot, context.Editor.Snapshot);
     }
 
     [Fact]

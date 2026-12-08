@@ -89,8 +89,8 @@ public sealed class UserSettingsRestoreV3Tests
         Assert.False(restore.HasPending);
         var backup = SettingsTransferJson.Deserialize<UserSettingsRestoreBackup>(
             File.ReadAllBytes(Path.Combine(restore.RetentionBackupPath!, "backup.json")), 65536);
-        Assert.Equal(3, backup.Version);
-        Assert.Equal(4, backup.Files.Length);
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, backup.Version);
+        Assert.Equal(UserSettingsBundleStore.GetFiles(backup.Version).Length, backup.Files.Length);
         Assert.DoesNotContain(backup.Files, file => file.Name is "subtitle-styles.aegistyles" or "effect-scripts.json");
     }
 

@@ -4,6 +4,7 @@ internal enum TimelineDragMode
 {
     NONE,
     SEEK,
+    PLAYBACK_RANGE,
     MOVE,
     TRIM_START,
     TRIM_END,

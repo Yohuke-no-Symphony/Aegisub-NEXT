@@ -35,6 +35,9 @@ public sealed partial class VideoPreviewController
         await PlayRangeCoreAsync(start, end, loop, false, cancellationToken).ConfigureAwait(false);
     }
 
+    internal Task PlayTransportRangeAsync(MediaTimeRange range, MediaTime position, bool loop, CancellationToken ownerToken) =>
+        PlayRangeCoreAsync(range.Start, range.End, loop, false, ownerToken, position);
+
     /// <summary>在原始媒体范围内独立试听音频，视频保持暂停位置与当前画面。</summary>
     public async Task PlayAudioRangeAsync(MediaTime start, MediaTime end, CancellationToken cancellationToken = default)
     {
@@ -66,7 +69,7 @@ public sealed partial class VideoPreviewController
     }
 
     private async Task PlayRangeCoreAsync(MediaTime start, MediaTime end, bool loop, bool audioOnly,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, MediaTime? initialPosition = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var requested = new MediaTimeRange(start, end);
@@ -99,7 +102,9 @@ public sealed partial class VideoPreviewController
             rangeInterruptedByAudioFailure = false;
             rangeLoop = loop;
             var owner = ++rangeRevision;
-            rangeWorker = RunPlaybackRangeAsync(run, range, owner, cancellation, started, audioOnly);
+            var firstPosition = initialPosition is { } position && range.Contains(position) ? position : range.Start;
+            rangeWorker = RunPlaybackRangeAsync(run, range, owner, cancellation, started, audioOnly,
+                initialPosition: firstPosition);
         }
         await started.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -204,7 +209,8 @@ public sealed partial class VideoPreviewController
     }
 
     private async Task RunPlaybackRangeAsync(VideoPreviewRun run, MediaTimeRange range, long owner,
-        CancellationTokenSource cancellation, TaskCompletionSource started, bool audioOnly, bool alreadyStarted = false)
+        CancellationTokenSource cancellation, TaskCompletionSource started, bool audioOnly, bool alreadyStarted = false,
+        MediaTime? initialPosition = null)
     {
         var token = cancellation.Token;
         try
@@ -221,6 +227,8 @@ public sealed partial class VideoPreviewController
                 }
                 else
                 {
+                    var seekPosition = initialPosition ?? range.Start;
+                    initialPosition = null;
                     await ExecuteAsync(async (ready, session, operationRevision) =>
                     {
                         Task installAudio;
@@ -239,7 +247,10 @@ public sealed partial class VideoPreviewController
                         {
                             RequireRangeOwnerUnderLock(run, owner, token);
                             ThrowIfCommandObsoleteUnderLock(ready, operationRevision);
-                            seek = session.SeekAsync(range.Start, token);
+                            var videoSeek = session.SeekAsync(seekPosition, token);
+                            var audioSeek = seekPosition == range.Start ? Task.CompletedTask
+                                : SubmitAudioCommandAsync(ready, operationRevision, audio => audio.SeekAsync(seekPosition));
+                            seek = Task.WhenAll(videoSeek, audioSeek);
                         }
                         await seek.ConfigureAwait(false);
                         Task audioPlay;

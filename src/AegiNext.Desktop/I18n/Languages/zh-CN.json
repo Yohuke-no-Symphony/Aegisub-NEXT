@@ -2,6 +2,11 @@
   "LanguageName": "简体中文",
   "LanguageID": "zh-CN",
   "Strings": {
+    "Workbench.TimelineFollowPlayback": "时间线跟随播放",
+    "Preview.LoopPlayback": "循环播放",
+    "Settings.Timeline": "时间线",
+    "Settings.TimelineDragOffsetTooltip": "显示拖动偏移提示",
+    "Settings.TimelineDragTimestampTooltip": "显示时间线拖动时码",
     "Menus.Cut": "剪切",
     "Menus.Copy": "复制",
     "Menus.Paste": "粘贴",

@@ -1,5 +1,7 @@
 using AegiNext.Core.Presets;
 using AegiNext.Desktop.Startup;
+using AegiNext.Desktop.Settings;
+using System.Text.Json;
 using AegiNext.Application.Tasks;
 using AegiNext.Desktop.Tests.Workspace;
 using AegiNext.Desktop.Workspace;
@@ -9,6 +11,37 @@ namespace AegiNext.Desktop.Tests.Startup;
 [Collection("Workspace session")]
 public sealed class DesktopApplicationContextTests
 {
+    [Fact]
+    public async Task MigratedWorkspacePreferencesRemainLocalAfterRestart()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        using (var store = new WorkbenchPreferencesStore(directory.Path))
+        {
+            await store.SaveAsync(new() { TimelineHeaderWidth = 190, TimelineSnapEnabled = false });
+        }
+
+        await using (var initial = new DesktopApplicationContext(new(directory.Path)))
+        {
+            await initial.Initialization;
+            Assert.Equal(190, initial.Preferences.TimelineHeaderWidth);
+            Assert.False(initial.Preferences.TimelineSnapEnabled);
+            initial.UpdatePreferences(value => value with
+            {
+                TimelineSnapEnabled = true, TimelineDragOffsetTooltipEnabled = false
+            });
+            await initial.Completion;
+        }
+
+        using var formal = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(directory.Path, "preferences.json")));
+        Assert.False(formal.RootElement.TryGetProperty("TimelineHeaderWidth", out _));
+        Assert.False(formal.RootElement.GetProperty("TimelineDragOffsetTooltipEnabled").GetBoolean());
+        await using var reopened = new DesktopApplicationContext(new(directory.Path));
+        await reopened.Initialization;
+        Assert.Equal(190, reopened.Preferences.TimelineHeaderWidth);
+        Assert.True(reopened.Preferences.TimelineSnapEnabled);
+        Assert.False(reopened.Preferences.TimelineDragOffsetTooltipEnabled);
+    }
+
     [Fact]
     public async Task PreferencePatchesUseTheLatestSnapshotAndPersistTogether()
     {

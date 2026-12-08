@@ -124,7 +124,13 @@ public sealed class WorkbenchPreferencesStore : IDisposable
     }
 
     /// <summary>串行写入同目录临时文件后替换，取消不提交未完成的设置。</summary>
-    public async Task SaveAsync(WorkbenchPreferences value, CancellationToken cancellationToken = default)
+    public Task SaveAsync(WorkbenchPreferences value, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(value, false, cancellationToken);
+
+    internal Task SaveFormalPreferencesAsync(WorkbenchPreferences value, CancellationToken cancellationToken = default) =>
+        SaveCoreAsync(value, true, cancellationToken);
+
+    private async Task SaveCoreAsync(WorkbenchPreferences value, bool projectFormalPreferences, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(value);
         value.Validate();
@@ -133,7 +139,12 @@ public sealed class WorkbenchPreferencesStore : IDisposable
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllBytesAsync(temporary, Serialize(value), cancellationToken)
+            var bytes = Serialize(value);
+            if (projectFormalPreferences)
+            {
+                bytes = WorkspaceSettingsTransfer.ExportPreferences(bytes);
+            }
+            await File.WriteAllBytesAsync(temporary, bytes, cancellationToken)
                 .ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, path, true);

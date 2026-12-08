@@ -7,12 +7,12 @@ namespace AegiNext.Desktop.Tests.Settings.Transfer;
 public sealed class UserSettingsBundleV3Tests
 {
     [Fact]
-    public void NewExportContainsOnlySettingsAndVersionThreeManifest()
+    public void NewExportContainsPortableSettingsAndCurrentManifest()
     {
         var files = UserSettingsTransferTestData.ReadArchive(
             UserSettingsBundleStore.Serialize(UserSettingsTransferTestData.CreateBundle()));
 
-        Assert.Equal(3, JsonNode.Parse(files["manifest.json"])!["version"]!.GetValue<int>());
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(files["manifest.json"])!["version"]!.GetValue<int>());
         Assert.Equal(["export-presets.aegiexports", "layouts.json", "manifest.json", "preferences.json", "subtitle-color-tags.json"],
             files.Keys.Order(StringComparer.Ordinal).ToArray());
     }
@@ -20,7 +20,7 @@ public sealed class UserSettingsBundleV3Tests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void ManualLegacyImportIgnoresMaterialDocumentsAndRestagesAsVersionThree(int version)
+    public void ManualLegacyImportIgnoresMaterialDocumentsAndRestagesAsCurrentVersion(int version)
     {
         var files = UserSettingsTransferTestData.ReadArchive(UserSettingsTransferTestData.CreateLegacyArchive(version));
         files["subtitle-styles.aegistyles"] = "not a style document"u8.ToArray();
@@ -29,9 +29,9 @@ public sealed class UserSettingsBundleV3Tests
         var imported = UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(files));
         var restaged = UserSettingsTransferTestData.ReadArchive(UserSettingsBundleStore.Serialize(imported));
 
-        Assert.Equal(3, JsonNode.Parse(restaged["manifest.json"])!["version"]!.GetValue<int>());
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(restaged["manifest.json"])!["version"]!.GetValue<int>());
         Assert.Equal(version, imported.SourceVersion);
-        Assert.Equal(3, UserSettingsBundleStore.Deserialize(UserSettingsBundleStore.Serialize(imported)).SourceVersion);
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, UserSettingsBundleStore.Deserialize(UserSettingsBundleStore.Serialize(imported)).SourceVersion);
         Assert.DoesNotContain("subtitle-styles.aegistyles", restaged.Keys);
         Assert.DoesNotContain("effect-scripts.json", restaged.Keys);
         Assert.Equal(version == 2, restaged.ContainsKey("subtitle-color-tags.json"));
@@ -53,13 +53,13 @@ public sealed class UserSettingsBundleV3Tests
     }
 
     [Fact]
-    public void OmittedTagLibraryStillUsesVersionThreeAndPreservesItsOmission()
+    public void OmittedTagLibraryUsesCurrentVersionAndPreservesItsOmission()
     {
         var bundle = UserSettingsTransferTestData.CreateBundle() with { ColorTags = null };
         var bytes = UserSettingsBundleStore.Serialize(bundle);
         var files = UserSettingsTransferTestData.ReadArchive(bytes);
 
-        Assert.Equal(3, JsonNode.Parse(files["manifest.json"])!["version"]!.GetValue<int>());
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(files["manifest.json"])!["version"]!.GetValue<int>());
         Assert.Equal(4, files.Count);
         Assert.False(files.ContainsKey("subtitle-color-tags.json"));
         Assert.Null(UserSettingsBundleStore.Deserialize(bytes).ColorTags);
@@ -83,7 +83,7 @@ public sealed class UserSettingsBundleV3Tests
     }
 
     [Fact]
-    public void VersionThreeRejectsLegacyMaterialEntries()
+    public void CurrentVersionRejectsLegacyMaterialEntries()
     {
         var files = UserSettingsTransferTestData.ReadArchive(UserSettingsBundleStore.Serialize(new()));
         files.Add("effect-scripts.json", "ignored content"u8.ToArray());

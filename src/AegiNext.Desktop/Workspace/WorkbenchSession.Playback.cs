@@ -11,6 +11,21 @@ internal sealed partial class WorkbenchSession
     internal void CancelInteractiveSeeking() => playback.Cancel();
     internal bool IsTransportPlaybackRequested => playback.IsPlaybackRequested;
 
+    internal Task SetTimelinePlaybackRangeAsync(MediaTimeRange range)
+    {
+        ViewModel.Timeline.PlaybackRange = range;
+        return RunCommandAsync(() => playback.UpdateTransportRangeAsync(selectionChanged: true));
+    }
+
+    internal void OnTimelinePlaybackLoopChanged()
+    {
+        if (!IsUpdating && !closing)
+        {
+            QueueProjectWorkspaceSave();
+            _ = RunCommandAsync(() => playback.UpdateTransportRangeAsync(selectionChanged: false));
+        }
+    }
+
     internal Task SeekForEditingAsync(MediaTime time) => playback.SeekForEditingAsync((controller.Snapshot.Start ?? MediaTime.Zero) + time);
 
     internal Task SeekFromUserAsync(MediaTime position) => playback.SeekFromUserAsync(position);

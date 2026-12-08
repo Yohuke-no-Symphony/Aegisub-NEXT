@@ -15,7 +15,7 @@ public sealed class UserSettingsBundleMcpTests
         var bytes = UserSettingsBundleStore.Serialize(UserSettingsTransferTestData.CreateBundle() with { Mcp = mcp });
         var archived = UserSettingsTransferTestData.ReadArchive(bytes);
         Assert.DoesNotContain("clients.json", archived.Keys);
-        Assert.Equal(4, UserSettingsBundleStore.Deserialize(bytes).SourceVersion);
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, UserSettingsBundleStore.Deserialize(bytes).SourceVersion);
         Assert.Equal(mcp, UserSettingsBundleStore.Deserialize(bytes).Mcp);
         Assert.Equal(mcp, UserSettingsBundleStore.DeserializeForRestore(bytes).Settings.Mcp);
     }
@@ -31,11 +31,11 @@ public sealed class UserSettingsBundleMcpTests
     }
 
     [Fact]
-    public void OldSettingsBundleDoesNotReplaceLocalMcpPreferences()
+    public void PackageWithoutMcpSettingsDoesNotReplaceLocalMcpPreferences()
     {
         var bytes = UserSettingsBundleStore.Serialize(UserSettingsTransferTestData.CreateBundle());
         var restored = UserSettingsBundleStore.DeserializeForRestore(bytes);
-        Assert.Equal(3, restored.Settings.SourceVersion);
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, restored.Settings.SourceVersion);
         Assert.Null(restored.Settings.Mcp);
         Assert.DoesNotContain(restored.Files, file => file.Name == "mcp-settings.json");
     }

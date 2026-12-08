@@ -161,6 +161,41 @@ public sealed class PreviewTransportUiTests
     }
 
     [AvaloniaFact]
+    public async Task LoopToggleUsesTheSameTransparentAppearanceAsMute()
+    {
+        await using var context = new MainWindowTestContext();
+        var mute = UiTestActions.Find<ToolbarToggleButton>(context.Window, "MuteButton");
+        var loop = UiTestActions.Find<ToolbarToggleButton>(context.Window, "LoopPlaybackButton");
+        var muteIcon = Assert.IsType<MaterialIcon>(mute.Content);
+        var loopIcon = Assert.IsType<MaterialIcon>(loop.Content);
+        Assert.Equal(muteIcon.Width, loopIcon.Width);
+        var presenter = loop.GetVisualDescendants().OfType<ContentPresenter>()
+            .Single(item => item.Name == "PART_ContentPresenter");
+        void AssertTransparent()
+        {
+            Assert.Equal(new Thickness(0), presenter.BorderThickness);
+            Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(presenter.Background).Color.A);
+        }
+
+        Assert.False(loop.IsChecked);
+        Assert.Equal(MaterialIconKind.RepeatOff, loopIcon.Kind);
+        AssertTransparent();
+        var center = loop.TranslatePoint(new Rect(loop.Bounds.Size).Center, context.Window)!.Value;
+        context.Window.MouseMove(center);
+        AssertTransparent();
+        context.Window.MouseDown(center, MouseButton.Left);
+        AssertTransparent();
+        context.Window.MouseUp(center, MouseButton.Left);
+        Assert.True(context.ViewModel.Preview.IsLoopPlaybackEnabled);
+        Assert.True(loop.IsChecked);
+        Assert.Equal(MaterialIconKind.Repeat, loopIcon.Kind);
+        AssertTransparent();
+        UiTestActions.Click(context.Window, "LoopPlaybackButton");
+        Assert.False(loop.IsChecked);
+        Assert.Equal(MaterialIconKind.RepeatOff, loopIcon.Kind);
+    }
+
+    [AvaloniaFact]
     public async Task ClickingVolumeTrackEndsAlignsTheThumbCenterWithZeroAndFullVolume()
     {
         await using var context = new MainWindowTestContext();
@@ -243,6 +278,7 @@ public sealed class PreviewTransportUiTests
             var backward = panel.FindControl<Button>("SeekBackwardButton")!;
             var forward = panel.FindControl<Button>("SeekForwardButton")!;
             var play = panel.FindControl<Button>("PlayButton")!;
+            var loop = panel.FindControl<ToggleButton>("LoopPlaybackButton")!;
             var previousFrame = panel.FindControl<Button>("PreviousFrameButton")!;
             var nextFrame = panel.FindControl<Button>("NextFrameButton")!;
             Rect BoundsInRow(Control control) => new(control.TranslatePoint(default, row)!.Value,
@@ -255,6 +291,8 @@ public sealed class PreviewTransportUiTests
             Assert.InRange(playBounds.Center.X, row.Bounds.Width / 2 - 1, row.Bounds.Width / 2 + 1);
             Assert.True(BoundsInRow(backward).Right <= playBounds.Left);
             Assert.True(BoundsInRow(forward).Left >= playBounds.Right);
+            Assert.True(BoundsInRow(loop).Right <= BoundsInRow(previousFrame).Left);
+            Assert.Equal(BoundsInRow(loop).Center.Y, BoundsInRow(previousFrame).Center.Y);
             Assert.True(BoundsInRow(previousFrame).Right <= BoundsInRow(nextFrame).Left);
             Assert.InRange(BoundsInRow(nextFrame).Right, row.Bounds.Width - 1, row.Bounds.Width + 1);
             Assert.Equal(BoundsInRow(mute).Center.Y, BoundsInRow(previousFrame).Center.Y);

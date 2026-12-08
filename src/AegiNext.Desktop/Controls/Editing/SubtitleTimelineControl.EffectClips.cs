@@ -233,6 +233,7 @@ public sealed partial class SubtitleTimelineControl
         timingDragDocument = document;
         dragId = layer.Id;
         dragPointer = point.X;
+        validDrop = true;
         originalStart = pendingStart = instance.Start;
         originalEnd = pendingEnd = instance.End;
     }

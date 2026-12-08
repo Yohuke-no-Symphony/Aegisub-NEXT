@@ -14,7 +14,7 @@ public sealed class UserSettingsBundleStoreTests
         "export-presets.aegiexports", "layouts.json", "manifest.json", "preferences.json", "subtitle-color-tags.json"
     ];
 
-    /// <summary>四种设置通过 v3 条目完整往返，所有个人参数保持原值。</summary>
+    /// <summary>正式设置和命名布局预设通过当前设置包格式完整往返。</summary>
     [Fact]
     public async Task CompleteBundleRoundTripsThroughMemoryAndAtomicFile()
     {
@@ -24,7 +24,7 @@ public sealed class UserSettingsBundleStoreTests
         var entries = UserSettingsTransferTestData.ReadArchive(bytes);
 
         Assert.Equal(5, entries.Count);
-        Assert.Equal(3, JsonNode.Parse(entries["manifest.json"])!["version"]!.GetValue<int>());
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(entries["manifest.json"])!["version"]!.GetValue<int>());
         Assert.Equal(archiveFileNames,
             entries.Keys.Order(StringComparer.Ordinal).ToArray());
         UserSettingsTransferTestData.AssertBundleEqual(bundle, UserSettingsBundleStore.Deserialize(bytes));
@@ -54,7 +54,7 @@ public sealed class UserSettingsBundleStoreTests
     {
         var bundle = UserSettingsBundleStore.Deserialize(UserSettingsBundleStore.Serialize(new()));
 
-        Assert.Equal(3, bundle.SourceVersion);
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, bundle.SourceVersion);
         Assert.Empty(bundle.ExportPresets.Presets);
         Assert.NotNull(bundle.ColorTags);
         Assert.Empty(bundle.ColorTags.Tags);
@@ -133,7 +133,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(entries)));
     }
 
-    /// <summary>旧版包重新序列化为 v3，标签缺失状态继续表示保留本地库。</summary>
+    /// <summary>旧版包重新序列化为当前版本，标签缺失状态继续表示保留本地库。</summary>
     [Fact]
     public void VersionOneBundleRetainsMissingTagLibraryAcrossReserialization()
     {
@@ -145,8 +145,8 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Equal(1, legacy.SourceVersion);
         Assert.Null(UserSettingsBundleStore.Deserialize(restaged).ColorTags);
         Assert.False(restagedEntries.ContainsKey("subtitle-color-tags.json"));
-        Assert.Equal(3, JsonNode.Parse(restagedEntries["manifest.json"])!["version"]!.GetValue<int>());
-        Assert.Equal(3, UserSettingsBundleStore.Deserialize(restaged).SourceVersion);
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(restagedEntries["manifest.json"])!["version"]!.GetValue<int>());
+        Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, UserSettingsBundleStore.Deserialize(restaged).SourceVersion);
         Assert.False(UserSettingsBundleStore.SerializeFiles(legacy).ContainsKey("subtitle-color-tags.json"));
     }
 

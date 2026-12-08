@@ -1,9 +1,12 @@
 namespace AegiNext.Desktop.Settings;
 
 /// <summary>用户选择的即时外观与语言设置。</summary>
-public sealed class SettingsAppearanceChangedEventArgs(WorkbenchTheme theme, string language, bool windowMenuOnMac = false) : EventArgs
+public sealed class SettingsAppearanceChangedEventArgs(WorkbenchTheme theme, string language, bool windowMenuOnMac = false,
+    bool timelineDragOffsetTooltipEnabled = true, bool timelineDragTimestampTooltipEnabled = true) : EventArgs
 {
     public WorkbenchTheme Theme { get; } = theme;
     public string Language { get; } = language;
     public bool WindowMenuOnMac { get; } = windowMenuOnMac;
+    public bool TimelineDragOffsetTooltipEnabled { get; } = timelineDragOffsetTooltipEnabled;
+    public bool TimelineDragTimestampTooltipEnabled { get; } = timelineDragTimestampTooltipEnabled;
 }

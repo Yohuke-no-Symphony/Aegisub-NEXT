@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using AegiNext.Application.ColorTags;
+using AegiNext.Application.Workspace;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Export.Presets;
@@ -28,6 +30,8 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     private readonly SubtitleFontSelectionService fonts;
     private readonly FontNamePreviewCache fontNamePreviews;
     private readonly WorkbenchPreferences? initialPreferences;
+    private readonly WorkspaceStateStore<DesktopGlobalWorkspaceState> globalWorkspace;
+    private DesktopWorkspacePreferences? savedWorkspacePreferences;
     private readonly HttpClient updateHttpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
     private WorkbenchPreferences preferences;
     private Task? disposeTask;
@@ -37,6 +41,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     private int queuedColorTags;
     private bool closing;
     private Exception? preferencesLoadError;
+    private Exception? workspaceLoadError;
     private readonly Dictionary<PersonalLibraryKind, Exception> libraryLoadErrors = [];
 
     internal DesktopApplicationContext(WorkbenchPreferencesStore? preferencesStore = null,
@@ -44,6 +49,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         IUpdateReleaseSource? updateReleaseSource = null)
     {
         PreferencesStore = preferencesStore ?? new(Environment.GetEnvironmentVariable("AEGINEXT_PREFERENCES_DIRECTORY"));
+        globalWorkspace = DesktopGlobalWorkspaceState.Open(PreferencesStore.DirectoryPath);
         AudioTrackHeights = new(PreferencesStore.DirectoryPath);
         LibraryPaths = new(PreferencesStore.DirectoryPath);
         this.initialPreferences = initialPreferences;
@@ -127,7 +133,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         {
             lock (lifetime)
             {
-                return preferencesLoadError ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.EXPORT)
+                return preferencesLoadError ?? workspaceLoadError ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.EXPORT)
                     ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.COLOR_TAG);
             }
         }
@@ -321,6 +327,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         });
         var loaded = initialPreferences ?? await Task.Run(PreferencesStore.Load);
         loaded.Validate();
+        loaded = await InitializeGlobalWorkspaceAsync(loaded);
         lock (lifetime)
         {
             preferences = loaded;
@@ -336,7 +343,8 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             using var layoutStore = new WorkspaceLayoutStore(PreferencesStore.DirectoryPath);
             return layoutStore.Load();
         });
-        LastError = SettingsRestoreStartup.GetError(PreferencesStore.DirectoryPath) ?? PreferencesStore.LoadError ?? RecentProjects.LastError;
+        LastError = SettingsRestoreStartup.GetError(PreferencesStore.DirectoryPath) ?? PreferencesStore.LoadError ??
+            workspaceLoadError ?? RecentProjects.LastError;
         await context.RunStageAsync("Tasks.EffectLibrary", _ => ExecuteLibraryOperationAsync(
             () => EffectLibrary.LoadAsync(), PersonalLibraryKind.EFFECT_LIBRARY, false));
         await context.RunStageAsync("Tasks.ExportPresetLibrary", _ => ExecuteLibraryOperationAsync(() => ExportPresetLibrary.LoadAsync(), PersonalLibraryKind.EXPORT, false));
@@ -344,7 +352,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             () => ColorTagLibrary.LoadAsync(CreateDefaultColorTags()), PersonalLibraryKind.COLOR_TAG, false));
         var recoveryErrors = new List<Exception>();
         foreach (var error in new[] { SettingsRestoreStartup.GetError(PreferencesStore.DirectoryPath), preferencesLoadError,
-                     RecentProjects.LastError })
+                     workspaceLoadError, RecentProjects.LastError })
         {
             if (error is not null)
             {
@@ -477,11 +485,69 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         };
     }
 
+    private async Task<WorkbenchPreferences> InitializeGlobalWorkspaceAsync(WorkbenchPreferences loaded)
+    {
+        try
+        {
+            if ((await globalWorkspace.ReadAsync())?.Preferences is { } stored)
+            {
+                var effective = stored.Apply(loaded);
+                effective.Validate();
+                savedWorkspacePreferences = stored;
+                return effective;
+            }
+
+            var workspace = DesktopWorkspacePreferences.Capture(loaded);
+            var saved = await globalWorkspace.UpdateAsync(state => state.Preferences is null
+                ? state with { Preferences = workspace } : state);
+            var applied = (saved.Preferences ?? workspace).Apply(loaded);
+            applied.Validate();
+            savedWorkspacePreferences = saved.Preferences;
+            if (File.Exists(Path.Combine(PreferencesStore.DirectoryPath, "preferences.json")) &&
+                PreferencesStore.LoadError is null)
+            {
+                await PreferencesStore.SaveFormalPreferencesAsync(loaded);
+            }
+            return applied;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            lock (lifetime)
+            {
+                workspaceLoadError = error;
+            }
+            return loaded;
+        }
+    }
+
     internal async Task SavePreferencesAsync(WorkbenchPreferences value)
     {
         try
         {
-            await PreferencesStore.SaveAsync(value);
+            var workspace = DesktopWorkspacePreferences.Capture(value);
+            if (workspace != savedWorkspacePreferences)
+            {
+                try
+                {
+                    await globalWorkspace.UpdateAsync(state => state with { Preferences = workspace });
+                    savedWorkspacePreferences = workspace;
+                    lock (lifetime)
+                    {
+                        workspaceLoadError = null;
+                    }
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+                {
+                    lock (lifetime)
+                    {
+                        workspaceLoadError = error;
+                    }
+                    await PreferencesStore.SaveAsync(value);
+                    ReportError(error);
+                    return;
+                }
+            }
+            await PreferencesStore.SaveFormalPreferencesAsync(value);
             lock (lifetime)
             {
                 preferencesLoadError = null;

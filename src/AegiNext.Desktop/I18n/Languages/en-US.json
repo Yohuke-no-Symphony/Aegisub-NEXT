@@ -2,6 +2,11 @@
   "LanguageName": "English",
   "LanguageID": "en-US",
   "Strings": {
+    "Workbench.TimelineFollowPlayback": "Follow playback",
+    "Preview.LoopPlayback": "Loop playback",
+    "Settings.Timeline": "Timeline",
+    "Settings.TimelineDragOffsetTooltip": "Show drag offset tooltip",
+    "Settings.TimelineDragTimestampTooltip": "Show timeline timecode while dragging",
     "Menus.Cut": "Cut",
     "Menus.Copy": "Copy",
     "Menus.Paste": "Paste",

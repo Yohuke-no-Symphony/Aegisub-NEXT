@@ -56,6 +56,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.SetAudioTrackHeights(session.ApplicationContext.AudioTrackHeights.Current);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
         timeline.SetClipPalette(session.Preferences.TimelineClips);
+        timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
+        timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
         overview = this.FindControl<TimelineOverviewControl>("TimelineMinimap")!;
         snapButton = this.FindControl<ToolbarToggleButton>("TimelineSnapButton")!;
         stepButton = this.FindControl<ToolbarToggleButton>("TimelineStepButton")!;
@@ -126,6 +128,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.TrackSoloRequested += OnTrackSoloRequested;
         timeline.TrackVisibilityRequested += OnTrackVisibilityRequested;
         timeline.TrackCollapseRequested += OnTrackCollapseRequested;
+        timeline.PlaybackRangeCleared += (_, _) => viewModel.PlaybackRange = null;
+        timeline.PlaybackRangeSelected += async range => await session.SetTimelinePlaybackRangeAsync(range);
         timeline.SeekRequested += async (_, e) =>
         {
             if (timeline.IsSeeking && !viewModel.IsSeeking)
@@ -311,6 +315,9 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
                 timeline.Position = viewModel.Position;
                 overview.Position = viewModel.Position;
                 break;
+            case nameof(viewModel.PlaybackRange):
+                timeline.PlaybackRange = viewModel.PlaybackRange;
+                break;
             case nameof(viewModel.TimingPreview):
                 timeline.SetTimingPreview(viewModel.TimingPreview);
                 overview.SetScene(viewModel.Document, viewModel.Viewport, viewModel.FullDuration, viewModel.Position, viewModel.TimingPreview);
@@ -436,6 +443,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         try
         {
             timeline.Position = viewModel.Position;
+            timeline.PlaybackRange = viewModel.PlaybackRange;
             timeline.EffectTarget = viewModel.EffectTarget;
             timeline.SelectedEffectClipId = viewModel.SelectedEffectClipId;
             timeline.SelectedMaskNodeId = viewModel.SelectedMaskNodeId;
@@ -601,6 +609,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
         timeline.SetClipPalette(session.Preferences.TimelineClips);
+        timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
+        timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
         timeline.InvalidateVisual();
     }
     private void OnAudioTrackHeightsChanged(object? sender, EventArgs e) =>

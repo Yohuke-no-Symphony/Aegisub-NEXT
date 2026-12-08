@@ -25,6 +25,27 @@ namespace AegiNext.Desktop.Ui.Tests;
 /// <summary>Exercises dynamic localization in actual compiled markup and open windows.</summary>
 public sealed class LocalizationUiTests
 {
+    [AvaloniaFact]
+    public void AppearanceTimelineHeadingUsesTheActiveLanguage()
+    {
+        using var environment = new UiTestEnvironment();
+        var window = new SettingsWindow(new() { Language = "en-US" });
+        try
+        {
+            window.Show();
+            var heading = UiTestActions.Find<TextBlock>(window, "TimelineSettingsHeading");
+            Assert.Equal("Timeline", heading.Text);
+            Localization.SetLanguage("zh-CN");
+            Assert.Equal("时间线", heading.Text);
+            Localization.SetLanguage("ja-JP");
+            Assert.Equal("タイムライン", heading.Text);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     /// <summary>Loc refreshes every supported text property while business bindings keep their owner and draft.</summary>
     [AvaloniaFact]
     public void CompiledLocBindingsRefreshPropertiesTemplatesMenusAndFlyoutsWithoutChangingBusinessState()

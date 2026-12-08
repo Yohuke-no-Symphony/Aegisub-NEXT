@@ -17,6 +17,24 @@ namespace AegiNext.Desktop.Tests;
 public sealed class SettingsViewModelTests
 {
     [Fact]
+    public void AppearanceDragTimestampCanBeDisabledIndependentlyOfDragOffset()
+    {
+        var preferences = new WorkbenchPreferences();
+        var model = new AppearanceSettingsViewModel(preferences);
+        var changes = new List<SettingsAppearanceChangedEventArgs>();
+        model.Changed += (_, change) => changes.Add(change);
+
+        Assert.True(model.TimelineDragTimestampTooltipEnabled);
+        model.TimelineDragTimestampTooltipEnabled = false;
+        var change = Assert.Single(changes);
+        Assert.False(change.TimelineDragTimestampTooltipEnabled);
+        Assert.True(change.TimelineDragOffsetTooltipEnabled);
+        model.UpdatePreferences(preferences with { TimelineDragTimestampTooltipEnabled = false });
+        Assert.False(model.TimelineDragTimestampTooltipEnabled);
+        Assert.Single(changes);
+    }
+
+    [Fact]
     public void AppearanceMenuLocationEmitsImmediateSemanticChangeAndReloadDoesNotEmit()
     {
         var model = new AppearanceSettingsViewModel(new() { Language = "en-US" }, true);

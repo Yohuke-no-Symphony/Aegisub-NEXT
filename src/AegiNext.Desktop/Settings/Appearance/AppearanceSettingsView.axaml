@@ -34,6 +34,17 @@
                     SelectedIndex="{Binding MenuLocationIndex, Mode=TwoWay}" />
         </Grid>
       </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="8">
+          <TextBlock Name="TimelineSettingsHeading" Text="{Loc Key=Settings.Timeline}" />
+          <CheckBox Name="TimelineDragOffsetTooltipCheckBox"
+                    Content="{Loc Key=Settings.TimelineDragOffsetTooltip}"
+                    IsChecked="{Binding TimelineDragOffsetTooltipEnabled, Mode=TwoWay}" />
+          <CheckBox Name="TimelineDragTimestampTooltipCheckBox"
+                    Content="{Loc Key=Settings.TimelineDragTimestampTooltip}"
+                    IsChecked="{Binding TimelineDragTimestampTooltipEnabled, Mode=TwoWay}" />
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

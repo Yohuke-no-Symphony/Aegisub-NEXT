@@ -82,6 +82,7 @@ internal static class WorkbenchIcon
             "Play" or "PLAY_PAUSE" or "Playback" => MaterialIconKind.Play,
             "Pause" => MaterialIconKind.Pause,
             "Loop" => MaterialIconKind.Repeat,
+            "LoopOff" => MaterialIconKind.RepeatOff,
             "EnableHighlight" => MaterialIconKind.FormatColorHighlight,
             "HighlightStyle" => MaterialIconKind.FormatText,
             "AppearanceNormal" => MaterialIconKind.CircleOutline,

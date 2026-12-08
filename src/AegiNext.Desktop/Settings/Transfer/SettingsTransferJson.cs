@@ -55,11 +55,13 @@ internal static class SettingsTransferJson
                 foreach (var property in info.Properties)
                 {
                     var optionalPreference = info.Type == typeof(WorkbenchPreferences) &&
-                        property.Name is nameof(WorkbenchPreferences.AutoCheckUpdates) or nameof(WorkbenchPreferences.UpdateChannel) or
-                            nameof(WorkbenchPreferences.AssetBrowser) or nameof(WorkbenchPreferences.TimelineAutoSeekEnabled) or
-                            nameof(WorkbenchPreferences.TimelineHeaderWidth) ||
+                        (WorkspaceSettingsTransfer.IsLocalPreference(property.Name) ||
+                            property.Name is nameof(WorkbenchPreferences.AutoCheckUpdates) or nameof(WorkbenchPreferences.UpdateChannel) or
+                                nameof(WorkbenchPreferences.TimelineDragOffsetTooltipEnabled) or
+                                nameof(WorkbenchPreferences.TimelineDragTimestampTooltipEnabled)) ||
                         info.Type == typeof(ProjectPreferences) && property.Name == nameof(ProjectPreferences.CopyImportedAssetsToSources) ||
-                        info.Type == typeof(KoumoriPreferences) && property.Name == nameof(KoumoriPreferences.ModelSource) ||
+                        info.Type == typeof(KoumoriPreferences) &&
+                            property.Name is nameof(KoumoriPreferences.ModelSource) or nameof(KoumoriPreferences.SnapEnabled) ||
                         info.Type == typeof(AudioAnalysisPreferences) && property.Name == nameof(AudioAnalysisPreferences.ShowAudioOnSeparateTracks);
                     property.IsRequired = property.Get is not null && property.Set is not null && !optionalPreference;
                 }

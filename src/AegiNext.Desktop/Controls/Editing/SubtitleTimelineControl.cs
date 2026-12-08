@@ -430,7 +430,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         {
             return;
         }
-        if (TryRequestClassicTiming(e))
+        if (TryBeginPlaybackRange(e) || TryRequestClassicTiming(e))
         {
             return;
         }
@@ -578,20 +578,19 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
                 originalTrackId = pendingTrackId = clip.TrackId;
                 capturedPointer = e.Pointer;
                 e.Pointer.Capture(this);
+                BeginDragTimestamp(point);
                 UpdateCursor(point);
                 e.Handled = true;
                 return;
             }
         }
 
+        ClearPlaybackRange();
         if (point.Y >= RulerHeight && !IsAudioTrackAt(point.Y))
         {
-            if (row?.TrackId is { } trackId)
-            {
-                TrackSelected?.Invoke(this, new(trackId));
-                e.Handled = true;
-            }
-
+            lastSeekRequest = null;
+            RequestSeek(TimeAt(point.X, e.KeyModifiers));
+            e.Handled = true;
             return;
         }
 
@@ -602,6 +601,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         {
             capturedPointer = e.Pointer;
             e.Pointer.Capture(this);
+            BeginDragTimestamp(point);
         }
 
         e.Handled = true;
@@ -659,6 +659,15 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
         clipPastePointer = point;
+        if (dragMode == TimelineDragMode.PLAYBACK_RANGE)
+        {
+            if (e.Pointer == capturedPointer)
+            {
+                UpdatePlaybackRange(point, e.KeyModifiers);
+            }
+            e.Handled = true;
+            return;
+        }
         if (dragMode == TimelineDragMode.AUDIO_TRACK_RESIZE)
         {
             if (e.Pointer == capturedPointer)
@@ -758,6 +767,11 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         {
             InvalidateSceneDrawing();
         }
+        UpdateDragOffset(point);
+        if (e.Pointer == capturedPointer)
+        {
+            ObserveDragTimestampMovement(point);
+        }
         UpdateHover(point);
         UpdateTrackButtonHover(point);
         UpdateCursor(point);
@@ -769,6 +783,15 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerReleased(e);
         clipPastePointer = e.GetPosition(this);
         var mode = dragMode;
+        if (mode == TimelineDragMode.PLAYBACK_RANGE)
+        {
+            if (e.Pointer == capturedPointer && e.InitialPressMouseButton == MouseButton.Left)
+            {
+                CompletePlaybackRange(e.GetPosition(this), e.KeyModifiers);
+            }
+            e.Handled = true;
+            return;
+        }
         if (mode == TimelineDragMode.AUDIO_TRACK_RESIZE)
         {
             if (e.Pointer == capturedPointer && !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
@@ -1043,6 +1066,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         rollPartner = null;
         snapTarget = null;
         dragMode = TimelineDragMode.NONE;
+        playbackRangeDraft = null;
+        ClearDragOffset();
+        ClearDragTimestamp();
+        interactionOverlay.InvalidateVisual();
         if (!consumeTrimAlt)
         {
             ResetTrimAlt();
@@ -1073,6 +1100,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         if (lastSeekRequest != target)
         {
             lastSeekRequest = target;
+            interactionOverlay.InvalidateVisual();
             SeekRequested?.Invoke(this, new(target));
         }
     }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using AegiNext.Application;
+using AegiNext.Application.Workspace;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
@@ -85,7 +86,7 @@ public sealed class TimelineAnimationRowCollapseWorkflowUiTests
             Assert.Equal(40, timeline.GetEffectClipRectangle(row)!.Value.Height);
             Assert.Empty(session.TimelineViewState.ExpandedAnimationClips);
             Assert.Same(original, session.DocumentSnapshot);
-            Assert.True(session.HasUnsavedChanges);
+            Assert.False(session.HasUnsavedChanges);
             Assert.False(session.Editor.HasUnsavedChanges);
             Assert.False(session.Editor.CanUndo);
             Assert.True(session.Editor.CanRedo);
@@ -103,7 +104,7 @@ public sealed class TimelineAnimationRowCollapseWorkflowUiTests
             Flush(window);
             Assert.Same(original, session.DocumentSnapshot);
             Assert.True(timeline.IsEffectClipCollapsed(row));
-            Assert.True(session.HasUnsavedChanges);
+            Assert.False(session.HasUnsavedChanges);
 
             ClickAnimationExpander(window, timeline, row);
 
@@ -341,7 +342,7 @@ public sealed class TimelineAnimationRowCollapseWorkflowUiTests
         {
             var timeline = UiTestActions.Find<SubtitleTimelineControl>(window, "Timeline");
             ClickAnimationExpander(window, timeline, row);
-            Assert.True(session.HasUnsavedChanges);
+            Assert.False(session.HasUnsavedChanges);
 
             await session.ExecuteCommandAsync(WorkbenchCommand.SAVE_PROJECT);
             Flush(window);
@@ -350,7 +351,10 @@ public sealed class TimelineAnimationRowCollapseWorkflowUiTests
             Assert.False(session.HasUnsavedChanges);
             Assert.False(session.Editor.CanUndo);
             Assert.Same(original, session.DocumentSnapshot);
-            Assert.Equal(row, Assert.Single((await ProjectStore.LoadAsync(originalPath)).TimelineViewState.ExpandedAnimationClips));
+            await session.FlushProjectWorkspaceAsync();
+            var workspace = await new ProjectWorkspaceStateStore(originalPath, original.Id).ReadAsync();
+            Assert.Equal(row, Assert.Single(workspace!.Timeline.ExpandedAnimationClips));
+            Assert.Empty((await ProjectStore.LoadAsync(originalPath)).TimelineViewState.ExpandedAnimationClips);
 
             Assert.Equal(ProjectOpenStatus.OPENED, (await session.OpenProjectAsync(secondPath)).Status);
             await session.WaitForProjectIdleAsync();
@@ -399,7 +403,7 @@ public sealed class TimelineAnimationRowCollapseWorkflowUiTests
             Assert.True(timeline.IsTrackCollapsed(original.Layers[0].TrackId));
             Assert.Null(timeline.GetEffectClipRectangle(row));
             Assert.Empty(session.TimelineViewState.ExpandedAnimationClips);
-            Assert.True(session.HasUnsavedChanges);
+            Assert.False(session.HasUnsavedChanges);
             Assert.Same(original, session.DocumentSnapshot);
 
             ClickOuterTrackExpander(window, timeline, original.Layers[0].TrackId);
@@ -472,7 +476,7 @@ public sealed class TimelineAnimationRowCollapseWorkflowUiTests
             Assert.Equal(row, Assert.Single(disposedTimeline.TimelineViewState.ExpandedAnimationClips));
             Assert.Same(original, session.DocumentSnapshot);
             Assert.False(session.Editor.CanUndo);
-            Assert.True(session.HasUnsavedChanges);
+            Assert.False(session.HasUnsavedChanges);
         }
         finally
         {

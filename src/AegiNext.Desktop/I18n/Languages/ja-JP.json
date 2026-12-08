@@ -2,6 +2,11 @@
   "LanguageName": "日本語",
   "LanguageID": "ja-JP",
   "Strings": {
+    "Workbench.TimelineFollowPlayback": "タイムラインを再生位置に追従",
+    "Preview.LoopPlayback": "ループ再生",
+    "Settings.Timeline": "タイムライン",
+    "Settings.TimelineDragOffsetTooltip": "ドラッグ時に移動量を表示",
+    "Settings.TimelineDragTimestampTooltip": "ドラッグ中にタイムライン時刻を表示",
     "Workbench.AssetActions": "素材の操作",
     "Workbench.AssetViewMode": "素材の表示",
     "Workbench.ClearAssetSearch": "検索をクリア",

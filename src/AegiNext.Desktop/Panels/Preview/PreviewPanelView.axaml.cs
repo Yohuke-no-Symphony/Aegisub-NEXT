@@ -28,6 +28,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
     private readonly Slider positionSlider;
     private readonly MaterialIcon playIcon = WorkbenchIcon.Create("Play", 28);
     private readonly MaterialIcon volumeIcon = WorkbenchIcon.Create("Volume", 18);
+    private readonly MaterialIcon loopIcon = WorkbenchIcon.Create("LoopOff", 18);
     private double synchronizedPosition;
     private bool disposed;
     private bool drawingCommandsAttached;
@@ -49,6 +50,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         this.FindControl<Button>("SeekForwardButton")!.Content = WorkbenchIcon.Create(nameof(WorkbenchCommand.SEEK_FORWARD), 24);
         this.FindControl<Button>("PlayButton")!.Content = playIcon;
         this.FindControl<Button>("MuteButton")!.Content = volumeIcon;
+        this.FindControl<Button>("LoopPlaybackButton")!.Content = loopIcon;
         ApplyTransportIcons();
         canvas.GestureStarting += (_, e) => e.Cancel = !viewModel.BeginCanvasGesture();
         canvas.SpatialGestureStarting += (_, e) => e.Cancel = !session.BeginSpatialGesture(e);
@@ -303,7 +305,8 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
         {
             canvas.IsMaskSnapEnabled = viewModel.IsMaskSnapEnabled;
         }
-        else if (e.PropertyName is nameof(PreviewPanelViewModel.IsPlaying) or nameof(PreviewPanelViewModel.IsMuted) or nameof(PreviewPanelViewModel.Volume))
+        else if (e.PropertyName is nameof(PreviewPanelViewModel.IsPlaying) or nameof(PreviewPanelViewModel.IsMuted)
+                 or nameof(PreviewPanelViewModel.Volume) or nameof(PreviewPanelViewModel.IsLoopPlaybackEnabled))
         {
             ApplyTransportIcons();
         }
@@ -312,6 +315,7 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
     {
         playIcon.Kind = WorkbenchIcon.ResolveKind(viewModel.IsPlaying ? "Pause" : "Play");
         volumeIcon.Kind = WorkbenchIcon.ResolveKind(viewModel.IsMuted || viewModel.Volume <= 0 ? "Mute" : "Volume");
+        loopIcon.Kind = WorkbenchIcon.ResolveKind(viewModel.IsLoopPlaybackEnabled ? "Loop" : "LoopOff");
     }
     private void ApplyScene()
     {

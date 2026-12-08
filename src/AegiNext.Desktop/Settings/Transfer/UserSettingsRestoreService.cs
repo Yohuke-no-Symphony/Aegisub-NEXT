@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Startup;
 
 namespace AegiNext.Desktop.Settings.Transfer;
@@ -140,8 +142,34 @@ internal sealed class UserSettingsRestoreService : IDisposable
             {
                 throw new InvalidOperationException(Localization.Get("Settings.TransferLegacyPendingConflict"));
             }
-            var content = payload.Content;
+            var content = payload.Content.ToDictionary(StringComparer.Ordinal);
             var files = payload.Files;
+            _ = RegularFileExists(Path.Combine(directory, "preferences.json"));
+            using (var localPreferences = new WorkbenchPreferencesStore(directory))
+            {
+                content["preferences.json"] = WorkspaceSettingsTransfer.RestorePreferences(content["preferences.json"],
+                    localPreferences.Load());
+            }
+            if (payload.Settings.Layouts.Presets.Count == 0)
+            {
+                files = files.RemoveAll(file => file.Name == "layouts.json");
+            }
+            else
+            {
+                _ = RegularFileExists(Path.Combine(directory, "layouts.json"));
+                using var layoutStore = new WorkspaceLayoutStore(directory);
+                WorkspaceLayoutFile local;
+                try
+                {
+                    local = layoutStore.LoadStrict();
+                }
+                catch (Exception error) when (error is InvalidDataException or JsonException)
+                {
+                    local = new();
+                }
+                content["layouts.json"] = WorkspaceLayoutStore.Serialize(
+                    WorkspaceSettingsTransfer.MergeLayouts(local, payload.Settings.Layouts));
+            }
             var backup = CreateBackup(payload.Settings.SourceVersion);
             var journal = new UserSettingsRestoreJournal
             {
@@ -215,7 +243,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
         }
         var journal = SettingsTransferJson.Deserialize<UserSettingsRestoreJournal>(
             UserSettingsTransferFiles.Read(journalPath, MAXIMUM_METADATA_BYTES), MAXIMUM_METADATA_BYTES);
-        if (journal.Version is not (1 or 2 or 3 or UserSettingsBundleStore.CURRENT_VERSION) || journal.BackupId == Guid.Empty || !ValidHash(journal.PendingSha256) ||
+        if (journal.Version is < 1 or > UserSettingsBundleStore.CURRENT_VERSION || journal.BackupId == Guid.Empty || !ValidHash(journal.PendingSha256) ||
             journal.Phase is not ("applying" or "committed"))
         {
             throw new InvalidDataException("用户设置恢复日志无效。");

@@ -42,8 +42,10 @@
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
-    <Style Selector="controlsCommon|ToolbarToggleButton#MuteButton:pointerover /template/ ContentPresenter#PART_ContentPresenter,
-                     controlsCommon|ToolbarToggleButton#MuteButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="controlsCommon|ToolbarToggleButton.transport-toggle /template/ ContentPresenter#PART_ContentPresenter,
+                     controlsCommon|ToolbarToggleButton.transport-toggle:checked /template/ ContentPresenter#PART_ContentPresenter,
+                     controlsCommon|ToolbarToggleButton.transport-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                     controlsCommon|ToolbarToggleButton.transport-toggle:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
@@ -120,7 +122,7 @@
                     <ColumnDefinition Width="4*" MinWidth="44" MaxWidth="76" />
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
-                  <controlsCommon:ToolbarToggleButton Name="MuteButton" Margin="0,0,4,0" Background="Transparent" BorderThickness="0"
+                  <controlsCommon:ToolbarToggleButton Name="MuteButton" Classes="transport-toggle" Margin="0,0,4,0"
                                 IsChecked="{Binding IsMuted, Mode=TwoWay}"
                                 ToolTip.Tip="{Binding MuteLabel}" AutomationProperties.Name="{Binding MuteLabel}" />
                   <Slider Name="VolumeSlider" Grid.Column="1" Classes="transport" Theme="{StaticResource WorkbenchTransportSliderTheme}"
@@ -141,6 +143,9 @@
                           ToolTip.Tip="{Loc Key=Settings.SEEK_FORWARD}" AutomationProperties.Name="{Loc Key=Settings.SEEK_FORWARD}" />
                 </Grid>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
+                  <controlsCommon:ToolbarToggleButton Name="LoopPlaybackButton" Classes="transport-toggle"
+                                IsChecked="{Binding IsLoopPlaybackEnabled, Mode=TwoWay}"
+                                ToolTip.Tip="{Loc Key=Preview.LoopPlayback}" AutomationProperties.Name="{Loc Key=Preview.LoopPlayback}" />
                   <Button Name="PreviousFrameButton" Classes="icon-button transport" IsEnabled="{Binding CanPlay}" Command="{Binding PreviousFrameCommand}"
                           ToolTip.Tip="{Loc Key=Settings.PREVIOUS_FRAME}" AutomationProperties.Name="{Loc Key=Settings.PREVIOUS_FRAME}" />
                   <Button Name="NextFrameButton" Classes="icon-button transport" IsEnabled="{Binding CanPlay}" Command="{Binding NextFrameCommand}"

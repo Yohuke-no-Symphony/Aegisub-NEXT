@@ -158,6 +158,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         ResetTimelineViewState(this.editor.Snapshot);
         RefreshDocument();
         InitializeTaskInputTracking();
+        InitializeProjectWorkspaceTracking();
         styles.Initialize();
         effectScripts.Initialize();
         exportPresets.Refresh();
@@ -659,6 +660,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         koumoriContextCancellation.Dispose();
         await timingProcessingCompletion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         await audioCalibrationCompletion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        await StopProjectWorkspaceTrackingAsync();
         await persistence.DisposeAsync();
         ReleaseProjectFile();
         applicationContext.PreferencesChanged -= OnApplicationPreferencesChanged;
@@ -692,6 +694,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         finally
         {
             await controller.DisposeAsync();
+            playback.Dispose();
             previewFrames.Clear();
             videoTimingCache = null;
             layerPlacement.Dispose();
@@ -912,6 +915,11 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         }
 
         preview.Time = new(relative, snapshot.Duration);
+        if (timeline.Position != relative && snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.ENDED &&
+            playback.PendingPosition is null)
+        {
+            QueueProjectWorkspaceSave();
+        }
         timeline.Position = relative;
         ViewModel.Effects.Position = EditingPosition;
         if (full)
@@ -990,6 +998,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
     internal void ResetSelection()
     {
         ViewModel.Timeline.ClearTrackSolo();
+        currentTrackId = ProjectTrack.DEFAULT_TRACK_ID;
         ViewModel.Timeline.ResumePlaybackFollow();
         InvalidateTimingSession();
         ResetSubtitleSelection();

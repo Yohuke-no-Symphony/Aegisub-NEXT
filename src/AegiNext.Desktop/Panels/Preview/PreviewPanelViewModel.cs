@@ -28,6 +28,7 @@ internal sealed class PreviewPanelViewModel : ObservableObject
     private double volume = 1;
     private bool isMuted;
     private bool isPlaying;
+    private bool isLoopPlaybackEnabled;
     private bool isCatchingUp;
     private string muteLabel = string.Empty;
     private string volumeLabel = string.Empty;
@@ -148,6 +149,18 @@ internal sealed class PreviewPanelViewModel : ObservableObject
     {
         get => isPlaying;
         set => SetProperty(ref isPlaying, value);
+    }
+
+    public bool IsLoopPlaybackEnabled
+    {
+        get => isLoopPlaybackEnabled;
+        set
+        {
+            if (SetProperty(ref isLoopPlaybackEnabled, value))
+            {
+                session.OnTimelinePlaybackLoopChanged();
+            }
+        }
     }
 
     public bool IsCatchingUp

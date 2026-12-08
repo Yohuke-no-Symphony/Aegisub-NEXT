@@ -1,5 +1,7 @@
 using System.Text;
 using AegiNext.Desktop.Settings.Transfer;
+using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.Settings;
 
 namespace AegiNext.Desktop.Tests.Settings.Transfer;
 
@@ -7,6 +9,41 @@ namespace AegiNext.Desktop.Tests.Settings.Transfer;
 [Collection("Workspace session")]
 public sealed class UserSettingsRestoreServiceTests
 {
+    [Fact]
+    public async Task ImportLeavesTheCurrentLayoutAndWorkspaceFieldsOnThisDevice()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        using var preferences = new WorkbenchPreferencesStore(directory.Path);
+        await preferences.SaveAsync(new() { TimelineHeaderWidth = 220, TimelineStepEnabled = false });
+        var timingLayout = WorkspaceLayoutPresets.BuiltIn.Single(preset => preset.Id == WorkspaceLayoutPresets.TIMING).Layout;
+        var local = new WorkspaceLayoutFile
+        {
+            Current = timingLayout,
+            CurrentPresetId = "user-local",
+            Presets = [new("user-local", "Local layout", false, timingLayout)]
+        };
+        await File.WriteAllBytesAsync(Path.Combine(directory.Path, "layouts.json"), WorkspaceLayoutStore.Serialize(local));
+        var global = Path.Combine(directory.Path, "config.user.json");
+        await File.WriteAllTextAsync(global, "local workspace");
+        var imported = UserSettingsTransferTestData.CreateBundle();
+        var contents = UserSettingsTransferTestData.ReadArchive(UserSettingsBundleStore.Serialize(imported));
+        Assert.DoesNotContain("\"Current\"", Encoding.UTF8.GetString(contents["layouts.json"]));
+        Assert.DoesNotContain("\"TimelineStepEnabled\"", Encoding.UTF8.GetString(contents["preferences.json"]));
+        using var restore = new UserSettingsRestoreService(directory.Path);
+        await restore.StageAsync(imported);
+        restore.ApplyPending();
+
+        using var layouts = new WorkspaceLayoutStore(directory.Path);
+        var restored = layouts.LoadStrict();
+        Assert.Equal(local.CurrentPresetId, restored.CurrentPresetId);
+        Assert.Equal(WorkspaceLayoutStore.Fingerprint(local.Current), WorkspaceLayoutStore.Fingerprint(restored.Current));
+        Assert.Equal(new[] { "user-local", "user-transfer" }, restored.Presets.Select(preset => preset.Id));
+        Assert.Equal("local workspace", await File.ReadAllTextAsync(global));
+        Assert.Equal(220, preferences.Load().TimelineHeaderWidth);
+        Assert.False(preferences.Load().TimelineStepEnabled);
+        Assert.Equal(imported.Preferences.Language, preferences.Load().Language);
+    }
+
     /// <summary>暂存和取消只改变待恢复包，取消操作保持全部原始配置字节。</summary>
     [Fact]
     public async Task StageAndCancelKeepLiveFilesAndNotifyOnlyCompletedChanges()
@@ -51,7 +88,7 @@ public sealed class UserSettingsRestoreServiceTests
 
         restore.ApplyPending();
 
-        AssertPersistedFiles(directory.Path, UserSettingsBundleStore.SerializeFiles(bundle));
+        AssertPersistedFiles(directory.Path, ExpectedRestoreFiles(bundle));
         Assert.False(restore.HasPending);
         Assert.False(restore.HasRecoveryJournal);
         Assert.Equal(2, changes);
@@ -102,7 +139,7 @@ public sealed class UserSettingsRestoreServiceTests
         }
         using var reopened = new UserSettingsRestoreService(directory.Path);
         reopened.ApplyPending();
-        AssertPersistedFiles(directory.Path, UserSettingsBundleStore.SerializeFiles(bundle));
+        AssertPersistedFiles(directory.Path, ExpectedRestoreFiles(bundle));
         Assert.False(reopened.HasPending);
     }
 
@@ -248,7 +285,7 @@ public sealed class UserSettingsRestoreServiceTests
             using var restore = new UserSettingsRestoreService(aliasRoot);
             await restore.StageAsync(bundle);
             restore.ApplyPending();
-            AssertPersistedFiles(physical, UserSettingsBundleStore.SerializeFiles(bundle));
+            AssertPersistedFiles(physical, ExpectedRestoreFiles(bundle));
             Assert.False(restore.HasPending);
         }
         finally
@@ -351,7 +388,7 @@ public sealed class UserSettingsRestoreServiceTests
         using var reopened = new UserSettingsRestoreService(directory.Path);
         reopened.ApplyPending();
 
-        AssertPersistedFiles(directory.Path, UserSettingsBundleStore.SerializeFiles(bundle));
+        AssertPersistedFiles(directory.Path, ExpectedRestoreFiles(bundle));
         Assert.Equal(tagFileExists, File.Exists(path));
         if (tagFileExists)
         {
@@ -420,6 +457,14 @@ public sealed class UserSettingsRestoreServiceTests
                 Assert.Equal(bytes, File.ReadAllBytes(path));
             }
         }
+    }
+
+    private static Dictionary<string, byte[]> ExpectedRestoreFiles(UserSettingsBundle bundle)
+    {
+        var files = UserSettingsBundleStore.SerializeFiles(bundle);
+        files["preferences.json"] = WorkspaceSettingsTransfer.RestorePreferences(files["preferences.json"], new());
+        files["layouts.json"] = WorkspaceLayoutStore.Serialize(new() { Presets = bundle.Layouts.Presets });
+        return files;
     }
 
     private static void AssertPersistedFiles(string directory, IReadOnlyDictionary<string, byte[]> expected)

@@ -133,6 +133,7 @@ public sealed partial class SubtitleTimelineControl
 
     private void DrawInteractionOverlay(DrawingContext context)
     {
+        DrawPlaybackRange(context);
         if (ContentHeight > viewport.Height && viewport.Height > 0)
         {
             var thumbHeight = Math.Max(12, viewport.Height * viewport.Height / ContentHeight);
@@ -143,6 +144,8 @@ public sealed partial class SubtitleTimelineControl
         DrawHoveredLabel(context, drawingPalette.Foreground, ActualThemeVariant == ThemeVariant.Dark);
         DrawTrackInsertion(context);
         DrawEffectInsertion(context);
+        DrawDragOffset(context);
+        DrawDragTimestamp(context);
     }
 
     private void RefreshDrawingState()

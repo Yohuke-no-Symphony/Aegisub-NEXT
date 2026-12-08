@@ -427,7 +427,9 @@ public sealed class TimelineClassicTimingUiTests
     {
         using var store = new WorkbenchPreferencesStore(context.Session.PreferencesStore.DirectoryPath);
         var expected = context.Session.Preferences;
-        await EventuallyAsync(() => store.Load() == expected);
+        await context.Session.ApplicationContext.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        var workspace = await DesktopGlobalWorkspaceState.Open(store.DirectoryPath).ReadAsync();
+        Assert.Equal(expected, workspace!.Preferences!.Apply(store.Load()));
         Assert.Null(store.LoadError);
     }
 

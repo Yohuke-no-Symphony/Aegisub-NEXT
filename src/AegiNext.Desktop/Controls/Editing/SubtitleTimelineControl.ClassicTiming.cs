@@ -38,7 +38,8 @@ public sealed partial class SubtitleTimelineControl
         var point = e.GetPosition(this);
         var properties = e.GetCurrentPoint(this).Properties;
         if (!IsClassicTimingEnabled || point.X < HeaderWidth || point.Y < RulerHeight ||
-            (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed))
+            (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed) ||
+            properties.IsLeftButtonPressed && IsPlaybackRangeClearPoint(point))
         {
             return false;
         }

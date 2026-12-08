@@ -310,7 +310,9 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     {
         UpdatePreferences(value => value with
         {
-            Theme = e.Theme, Language = e.Language, WindowMenuOnMac = e.WindowMenuOnMac
+            Theme = e.Theme, Language = e.Language, WindowMenuOnMac = e.WindowMenuOnMac,
+            TimelineDragOffsetTooltipEnabled = e.TimelineDragOffsetTooltipEnabled,
+            TimelineDragTimestampTooltipEnabled = e.TimelineDragTimestampTooltipEnabled
         });
     }
 

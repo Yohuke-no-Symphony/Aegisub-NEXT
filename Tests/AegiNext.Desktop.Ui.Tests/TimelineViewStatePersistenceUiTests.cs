@@ -1,4 +1,5 @@
 using AegiNext.Application;
+using AegiNext.Application.Workspace;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Layouts;
@@ -86,7 +87,10 @@ public sealed class TimelineViewStatePersistenceUiTests
             Assert.Equal(invalid ? "7e-" : "72.50", box.Text);
             Assert.Equal(undo, session.Editor.UndoLabel);
             var persisted = await ProjectStore.LoadAsync(session.ProjectPath!);
-            Assert.Equal(row, Assert.Single(persisted.TimelineViewState.ExpandedAnimationClips));
+            await session.FlushProjectWorkspaceAsync();
+            var workspace = await new ProjectWorkspaceStateStore(session.ProjectPath!, committed.Id).ReadAsync();
+            Assert.Equal(row, Assert.Single(workspace!.Timeline.ExpandedAnimationClips));
+            Assert.Empty(persisted.TimelineViewState.ExpandedAnimationClips);
             Assert.Equal(committed.Subtitles[0].Style.FontSize, persisted.Subtitles[0].Style.FontSize);
         }
         finally

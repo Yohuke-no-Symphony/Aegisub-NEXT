@@ -5,11 +5,8 @@ namespace AegiNext.Desktop.Workspace;
 internal sealed partial class WorkbenchSession
 {
     private TimelineViewState timelineViewState = new();
-    private TimelineViewState savedTimelineViewState = new();
-
     internal TimelineViewState TimelineViewState => timelineViewState;
-    internal bool HasUnsavedChanges => HasProjectDrafts || editor.HasUnsavedChanges ||
-        !TimelineViewStatesEqual(timelineViewState, savedTimelineViewState);
+    internal bool HasUnsavedChanges => HasProjectDrafts || editor.HasUnsavedChanges;
 
     internal void SetTimelineEffectClipCollapsed(TimelineEffectClipId id, bool isCollapsed)
     {
@@ -76,8 +73,7 @@ internal sealed partial class WorkbenchSession
 
         timelineViewState = next;
         ViewModel.Timeline.TimelineViewState = next;
-        RefreshTitle();
-        ViewModel.RefreshCommands();
+        QueueProjectWorkspaceSave();
     }
 
     internal void ResetTimelineViewState(ProjectDocument document)
@@ -85,19 +81,17 @@ internal sealed partial class WorkbenchSession
         var state = NormalizeTimelineViewState(document.TimelineViewState);
         ViewModel.Timeline.ResetEffectSelection();
         timelineViewState = state;
-        savedTimelineViewState = state;
         ViewModel.Timeline.TimelineViewState = state;
     }
 
     internal ProjectDocument CreatePersistenceSnapshot(ProjectDocument contentSnapshot)
     {
-        return TimelineViewStatesEqual(contentSnapshot.TimelineViewState, timelineViewState)
-            ? contentSnapshot : contentSnapshot with { TimelineViewState = timelineViewState };
+        return savedProjectWorkspace is not null && !TimelineViewStatesEqual(contentSnapshot.TimelineViewState, new())
+            ? contentSnapshot with { TimelineViewState = new() } : contentSnapshot;
     }
 
     internal void AcceptProjectSave(ProjectDocument contentSnapshot, ProjectDocument persistedSnapshot, bool resetContent = false)
     {
-        var savedState = NormalizeTimelineViewState(persistedSnapshot.TimelineViewState);
         var persistedContent = persistedSnapshot with { TimelineViewState = contentSnapshot.TimelineViewState };
         if (persistedContent == contentSnapshot)
         {
@@ -113,7 +107,6 @@ internal sealed partial class WorkbenchSession
             editor.MarkSaved(contentSnapshot, persistedContent);
         }
 
-        savedTimelineViewState = savedState;
         RefreshTitle();
         ViewModel.RefreshCommands();
     }
@@ -121,7 +114,6 @@ internal sealed partial class WorkbenchSession
     internal void AcceptRelocatedProjectSave(ProjectDocument expectedCurrent, ProjectDocument relocatedCurrent,
         ProjectDocument originalSaveSnapshot, ProjectDocument relocatedSaveSnapshot)
     {
-        var savedState = NormalizeTimelineViewState(relocatedSaveSnapshot.TimelineViewState);
         var persistedContent = relocatedSaveSnapshot with { TimelineViewState = originalSaveSnapshot.TimelineViewState };
         var currentContent = relocatedCurrent with { TimelineViewState = expectedCurrent.TimelineViewState };
         if (ReferenceEquals(expectedCurrent, originalSaveSnapshot))
@@ -129,7 +121,6 @@ internal sealed partial class WorkbenchSession
             currentContent = persistedContent;
         }
         editor.AcceptRelocatedSave(expectedCurrent, currentContent, originalSaveSnapshot, persistedContent);
-        savedTimelineViewState = savedState;
         RefreshTitle();
         ViewModel.RefreshCommands();
     }

@@ -51,6 +51,10 @@ public sealed partial class SubtitleTimelineControl
         dragMode = TimelineDragMode.EFFECT_REORDER;
         capturedPointer = pointer;
         pointer.Capture(this);
+        if (id.InstanceId.HasValue)
+        {
+            BeginDragTimestamp(point);
+        }
     }
 
     private void UpdateEffectReorder(Point point, KeyModifiers modifiers = KeyModifiers.None)

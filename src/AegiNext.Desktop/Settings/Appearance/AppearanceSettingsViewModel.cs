@@ -8,6 +8,8 @@ namespace AegiNext.Desktop.Settings.Appearance;
 public sealed class AppearanceSettingsViewModel : ObservableObject
 {
     private bool updating;
+    private bool timelineDragOffsetTooltipEnabled;
+    private bool timelineDragTimestampTooltipEnabled;
     private int themeIndex;
     private string languageId = "system";
     private int menuLocationIndex;
@@ -27,6 +29,30 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
     public string[] Themes => themes;
     public IReadOnlyList<LanguageInfo> Languages => languages;
     public string[] MenuLocations => menuLocations;
+
+    public bool TimelineDragOffsetTooltipEnabled
+    {
+        get => timelineDragOffsetTooltipEnabled;
+        set
+        {
+            if (SetProperty(ref timelineDragOffsetTooltipEnabled, value))
+            {
+                NotifyChanged();
+            }
+        }
+    }
+
+    public bool TimelineDragTimestampTooltipEnabled
+    {
+        get => timelineDragTimestampTooltipEnabled;
+        set
+        {
+            if (SetProperty(ref timelineDragTimestampTooltipEnabled, value))
+            {
+                NotifyChanged();
+            }
+        }
+    }
 
     public int ThemeIndex
     {
@@ -95,6 +121,8 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
             themeIndex = (int)value.Theme;
             languageId = value.Language;
             menuLocationIndex = value.WindowMenuOnMac ? 1 : 0;
+            TimelineDragOffsetTooltipEnabled = value.TimelineDragOffsetTooltipEnabled;
+            TimelineDragTimestampTooltipEnabled = value.TimelineDragTimestampTooltipEnabled;
             RefreshLanguage();
         }
         finally
@@ -144,10 +172,13 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
         var preferences = new WorkbenchPreferences
         {
             Theme = (WorkbenchTheme)ThemeIndex, Language = languageId,
-            WindowMenuOnMac = MenuLocationIndex == 1
+            WindowMenuOnMac = MenuLocationIndex == 1,
+            TimelineDragOffsetTooltipEnabled = TimelineDragOffsetTooltipEnabled,
+            TimelineDragTimestampTooltipEnabled = TimelineDragTimestampTooltipEnabled
         };
         preferences.Validate();
         Changed?.Invoke(this,
-            new(preferences.Theme, preferences.Language, preferences.WindowMenuOnMac));
+            new(preferences.Theme, preferences.Language, preferences.WindowMenuOnMac,
+                preferences.TimelineDragOffsetTooltipEnabled, preferences.TimelineDragTimestampTooltipEnabled));
     }
 }

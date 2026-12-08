@@ -181,6 +181,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             {
                 ProjectCreationService.Validate(request);
             }
+            await session.FlushProjectWorkspaceAsync();
             previewChanged = true;
             await session.Controller.CloseMediaAsync();
             cancellationToken.ThrowIfCancellationRequested();
@@ -206,6 +207,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             session.ResetSelection();
             session.ResetTimelineViewState(document);
             session.Editor.Reset(document);
+            await session.RestoreProjectWorkspaceAsync(path, document);
             session.ActivateProjectPersistence();
             unavailableMediaBinding = null;
             committed = true;
@@ -430,6 +432,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 throw new OperationCanceledException("The project input changed during preparation.", cancellationToken);
             }
             editLease = context.AcquireEditLease();
+            await session.FlushProjectWorkspaceAsync();
             var directory = Path.GetDirectoryName(path)!;
             string? mediaPath = null;
             UnavailableProjectMediaBinding? deferredBinding = null;
@@ -498,6 +501,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             session.ResetTimelineViewState(document);
             unavailableMediaBinding = deferredBinding;
             session.Editor.Reset(document);
+            var workspacePosition = await session.RestoreProjectWorkspaceAsync(path, document);
             session.ActivateProjectPersistence();
             committed = true;
             session.AcceptProjectFile(reservation, replaceProject: true);
@@ -507,7 +511,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             {
                 try
                 {
-                    await session.Controller.SeekAsync(session.Controller.Snapshot.Start ?? MediaTime.Zero);
+                    await session.Controller.SeekAsync((session.Controller.Snapshot.Start ?? MediaTime.Zero) + workspacePosition);
                     if (session.Controller.Snapshot.Error is { } previewError)
                     {
                         diagnostics.Add(previewError);
@@ -623,6 +627,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 await session.Controller.SeekAsync(media.Start ?? MediaTime.Zero);
             }
 
+            session.ViewModel.Timeline.PlaybackRange = null;
             await session.Analysis.StartAsync(path);
             session.Tick();
             session.ViewModel.Timeline.AdaptViewportToMedia();
@@ -706,6 +711,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         {
             return false;
         }
+        await session.FlushProjectWorkspaceAsync();
         var captured = session.Editor.Snapshot;
         var snapshot = WithCurrentPlaybackOrigin(session.CreatePersistenceSnapshot(captured));
         return await session.ApplicationContext.Tasks.Submit(new SaveProjectTask(session, this, destination, captured,
@@ -732,6 +738,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         {
             return false;
         }
+        await session.FlushProjectWorkspaceAsync();
         var captured = session.Editor.Snapshot;
         var snapshot = WithCurrentPlaybackOrigin(session.CreatePersistenceSnapshot(captured));
         var handle = session.ApplicationContext.Tasks.Submit(new SaveProjectTask(session, this, path, captured,
@@ -834,6 +841,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         }
         if (reservation is not null)
         {
+            await session.RelocateProjectWorkspaceAsync(destination);
             session.ActivateProjectPersistence();
             session.AcceptProjectFile(reservation, replaceProject: false);
         }

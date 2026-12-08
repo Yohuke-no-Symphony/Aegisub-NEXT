@@ -102,8 +102,8 @@ internal static class UserSettingsTransferTestData
 
     internal static void AssertBundleEqual(UserSettingsBundle expected, UserSettingsBundle actual)
     {
-        var before = UserSettingsBundleStore.SerializeFiles(expected);
-        var after = UserSettingsBundleStore.SerializeFiles(actual);
+        var before = ReadArchive(UserSettingsBundleStore.Serialize(expected));
+        var after = ReadArchive(UserSettingsBundleStore.Serialize(actual));
         Assert.Equal(expected.ColorTags is null, actual.ColorTags is null);
         Assert.Equal(before.Keys.Order(StringComparer.Ordinal), after.Keys.Order(StringComparer.Ordinal));
         foreach (var name in before.Keys)

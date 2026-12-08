@@ -7,6 +7,7 @@ namespace AegiNext.Desktop.Workspace;
 
 internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, VideoPreviewController controller)
 {
+    private readonly CancellationTokenSource transportRangeOwner = new();
     private long revision;
     private readonly DispatcherTimer interactiveTimer = new() { Interval = InteractiveSeekingState.UPDATE_INTERVAL };
     private readonly InteractiveSeekingState interaction = new();
@@ -23,7 +24,9 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
     internal bool UsesInteractiveQuality => interaction.UsesInteractiveQuality;
     internal void RequestRefresh() => refreshPending = true;
     internal bool IsPlaybackRequested => IsInteractive ? interaction.ResumePlayback :
-        transportResumePlayback ?? (!HasPendingFrameStep && controller.Snapshot.State == VideoPlaybackState.PLAYING);
+        transportResumePlayback ?? (!HasPendingFrameStep &&
+            (controller.IsPlaybackRangeOwnedBy(transportRangeOwner.Token) ||
+                controller.Snapshot.State == VideoPlaybackState.PLAYING));
 
     internal void SetInteractive(bool value)
     {
@@ -122,7 +125,7 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
 
     internal MediaTime? PendingPosition { get; private set; }
 
-    internal Task TogglePlaybackAsync()
+    internal async Task TogglePlaybackAsync()
     {
         var pausePlayback = IsPlaybackRequested;
         var target = interaction.Target ?? queuedTarget ?? PendingPosition;
@@ -133,18 +136,29 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
         session.ClearKeyframeSelection();
 
         var snapshot = controller.Snapshot;
+        if (snapshot.AudioAuditionActive)
+        {
+            await controller.ClearPlaybackRangeAsync();
+            return;
+        }
+        if (!pausePlayback && TryGetTransportRange(snapshot, out var range))
+        {
+            if (range is not null)
+            {
+                await StartTransportRangeAsync(range, target ?? snapshot.Position);
+            }
+            return;
+        }
         if (target is { } pendingTarget)
         {
             completingInteraction = true;
-            return SeekCoreAsync(pendingTarget, false, !pausePlayback, true);
-        }
-        if (snapshot.AudioAuditionActive)
-        {
-            return controller.ClearPlaybackRangeAsync();
+            await SeekCoreAsync(pendingTarget, false, !pausePlayback, true);
+            return;
         }
         if (pausePlayback)
         {
-            return controller.PauseAsync();
+            await controller.PauseAsync();
+            return;
         }
         if (snapshot.State == VideoPlaybackState.ENDED)
         {
@@ -152,10 +166,96 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
             var resumePosition = snapshot.PlaybackRangeInstalled &&
                 (snapshot.Duration is not { } mediaDuration || snapshot.Position < mediaStart + mediaDuration)
                 ? snapshot.Position : mediaStart;
-            return SeekCoreAsync(resumePosition, false, true);
+            await SeekCoreAsync(resumePosition, false, true);
+            return;
         }
-        return controller.PlayAsync();
+        await controller.PlayAsync();
     }
+
+    internal async Task UpdateTransportRangeAsync(bool selectionChanged)
+    {
+        var snapshot = controller.Snapshot;
+        var ownsRange = controller.IsPlaybackRangeOwnedBy(transportRangeOwner.Token);
+        if (!IsPlaybackRequested || snapshot.AudioAuditionActive || controller.IsRangePlaybackActive && !ownsRange)
+        {
+            return;
+        }
+        if (ownsRange && !selectionChanged)
+        {
+            controller.SetPlaybackRangeLoop(session.ViewModel.Preview.IsLoopPlaybackEnabled, transportRangeOwner.Token);
+            return;
+        }
+
+        var target = PendingPosition ?? snapshot.Position;
+        if (TryGetTransportRange(snapshot, out var range))
+        {
+            if (range is not null)
+            {
+                await StartTransportRangeAsync(range, target);
+            }
+            else
+            {
+                await controller.PauseAsync();
+            }
+        }
+    }
+
+    private bool TryGetTransportRange(VideoPreviewSnapshot snapshot, out MediaTimeRange? range)
+    {
+        range = null;
+        var selection = session.ViewModel.Timeline.PlaybackRange;
+        var start = snapshot.Start ?? MediaTime.Zero;
+        if (selection is not null)
+        {
+            var lower = selection.Start > MediaTime.Zero ? start + selection.Start : start;
+            var upper = start + selection.End;
+            if (snapshot.Duration is { } mediaDuration && upper > start + mediaDuration)
+            {
+                upper = start + mediaDuration;
+            }
+            if (lower < upper)
+            {
+                range = new(lower, upper);
+            }
+
+            return true;
+        }
+
+        if (session.ViewModel.Preview.IsLoopPlaybackEnabled && snapshot.Duration is { } duration && duration > MediaTime.Zero)
+        {
+            range = new(start, start + duration);
+            return true;
+        }
+        return false;
+    }
+
+    private async Task StartTransportRangeAsync(MediaTimeRange range, MediaTime position)
+    {
+        var requestRevision = ++revision;
+        var target = range.Contains(position) ? position : range.Start;
+        PendingPosition = target;
+        transportResumePlayback = true;
+        session.Tick();
+        try
+        {
+            await controller.PlayTransportRangeAsync(range, target, session.ViewModel.Preview.IsLoopPlaybackEnabled,
+                transportRangeOwner.Token);
+        }
+        finally
+        {
+            if (requestRevision == revision)
+            {
+                PendingPosition = null;
+                transportResumePlayback = null;
+                if (!session.IsClosing)
+                {
+                    session.Tick();
+                }
+            }
+        }
+    }
+
+    internal void Dispose() => transportRangeOwner.Dispose();
 
     internal void Invalidate()
     {
@@ -209,15 +309,30 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
             target = start + duration;
         }
 
+        MediaTimeRange? rangeToResume = null;
+        if (resumePlayback == true && TryGetTransportRange(snapshot, out var range))
+        {
+            resumePlayback = false;
+            if (range?.Contains(position) == true)
+            {
+                rangeToResume = range;
+            }
+        }
+
         var requestRevision = ++revision;
-        transportResumePlayback = resumePlayback;
+        transportResumePlayback = rangeToResume is not null ? true : resumePlayback;
         PendingPosition = target;
         session.InteractionDiagnostics.Accept(target);
         session.ViewModel.Error = null;
         session.Tick();
         try
         {
-            if (resumePlayback is { } resume)
+            if (rangeToResume is not null && !completeInteraction && !IsInteractive)
+            {
+                await controller.PlayTransportRangeAsync(rangeToResume, target,
+                    session.ViewModel.Preview.IsLoopPlaybackEnabled, transportRangeOwner.Token);
+            }
+            else if (resumePlayback is { } resume)
             {
                 if (IsInteractive)
                 {
@@ -230,6 +345,11 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
                 else
                 {
                     await controller.SeekForPlaybackAsync(target, resume);
+                }
+                if (rangeToResume is not null && requestRevision == revision)
+                {
+                    await controller.PlayTransportRangeAsync(rangeToResume, target,
+                        session.ViewModel.Preview.IsLoopPlaybackEnabled, transportRangeOwner.Token);
                 }
             }
             else
@@ -263,6 +383,7 @@ internal sealed class PlaybackSeekingCoordinator(WorkbenchSession session, Video
                     else
                     {
                         session.Tick();
+                        session.RecordWorkspacePlaybackPosition();
                     }
                 }
             }

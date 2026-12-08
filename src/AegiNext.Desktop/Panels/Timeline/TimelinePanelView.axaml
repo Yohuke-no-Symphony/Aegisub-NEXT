@@ -58,6 +58,12 @@
                         IsChecked="{Binding IsAutoSeekEnabled, Mode=TwoWay}">
             <materialIcons:MaterialIcon Kind="SkipNext" Width="16" Height="16" />
           </controlsCommon:ToolbarToggleButton>
+          <controlsCommon:ToolbarToggleButton Name="TimelineFollowPlaybackButton"
+                        ToolTip.Tip="{Loc Key=Workbench.TimelineFollowPlayback}"
+                        AutomationProperties.Name="{Loc Key=Workbench.TimelineFollowPlayback}"
+                        IsChecked="{Binding IsPlaybackFollowRequested, Mode=TwoWay}">
+            <materialIcons:MaterialIcon Kind="CrosshairsGps" Width="16" Height="16" />
+          </controlsCommon:ToolbarToggleButton>
           <Button Name="TimelineExpandAllTracksButton" Classes="icon-button" Focusable="False"
                   Command="{Binding ExpandAllTracksCommand}"
                   ToolTip.Tip="{Loc Key=Workbench.TimelineExpandAllTracks}"

@@ -12,7 +12,7 @@ namespace AegiNext.Desktop.Settings.Transfer;
 
 internal static class UserSettingsBundleStore
 {
-    internal const int CURRENT_VERSION = 4;
+    internal const int CURRENT_VERSION = 5;
     internal const int MAXIMUM_FILE_BYTES = 128 * 1024 * 1024;
     private const string MANIFEST_NAME = "manifest.json";
     private const int MAXIMUM_MANIFEST_BYTES = 1024;
@@ -44,7 +44,7 @@ internal static class UserSettingsBundleStore
             1 => VersionOneFiles,
             2 => VersionTwoFiles,
             3 => VersionThreeFiles,
-            CURRENT_VERSION => Files,
+            4 or CURRENT_VERSION => Files,
             _ => throw new InvalidDataException("用户设置包版本不受支持。")
         };
     }
@@ -53,10 +53,12 @@ internal static class UserSettingsBundleStore
     {
         cancellationToken.ThrowIfCancellationRequested();
         var files = SerializeFiles(bundle, cancellationToken);
+        files["preferences.json"] = WorkspaceSettingsTransfer.ExportPreferences(files["preferences.json"]);
+        files["layouts.json"] = WorkspaceSettingsTransfer.ExportLayouts(bundle.Layouts);
         using var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, true))
         {
-            var version = bundle.Mcp is null ? 3 : CURRENT_VERSION;
+            var version = CURRENT_VERSION;
             WriteEntry(archive, MANIFEST_NAME, JsonSerializer.SerializeToUtf8Bytes(new { version }), cancellationToken);
             foreach (var file in Files.Where(file => files.ContainsKey(file.Name)))
             {
@@ -105,7 +107,9 @@ internal static class UserSettingsBundleStore
         cancellationToken.ThrowIfCancellationRequested();
         var tags = content.TryGetValue("subtitle-color-tags.json", out var bytes) ? SubtitleColorTagStore.Deserialize(bytes) : null;
         cancellationToken.ThrowIfCancellationRequested();
-        var layouts = WorkspaceLayoutStore.Deserialize(content["layouts.json"]);
+        var layouts = version == CURRENT_VERSION
+            ? WorkspaceSettingsTransfer.ReadLayouts(content["layouts.json"])
+            : WorkspaceLayoutStore.Deserialize(content["layouts.json"]);
         cancellationToken.ThrowIfCancellationRequested();
         McpPreferences? mcp = null;
         if (content.TryGetValue("mcp-settings.json", out var mcpBytes))
@@ -168,6 +172,10 @@ internal static class UserSettingsBundleStore
             if (version >= 3 && !entries.ContainsKey("subtitle-color-tags.json"))
             {
                 expectedFiles = expectedFiles.Where(file => file.Name != "subtitle-color-tags.json").ToImmutableArray();
+            }
+            if (version == CURRENT_VERSION && !entries.ContainsKey("mcp-settings.json"))
+            {
+                expectedFiles = expectedFiles.Where(file => file.Name != "mcp-settings.json").ToImmutableArray();
             }
             if (entries.Count != expectedFiles.Length + 1 || expectedFiles.Any(file => !entries.ContainsKey(file.Name)))
             {
@@ -261,7 +269,7 @@ internal static class UserSettingsBundleStore
         var properties = root.EnumerateObject().ToArray();
         if (properties.Length != 1 || properties[0].Name != "version" ||
             properties[0].Value.ValueKind != JsonValueKind.Number ||
-            !properties[0].Value.TryGetInt32(out var version) || version is not (1 or 2 or 3 or CURRENT_VERSION))
+            !properties[0].Value.TryGetInt32(out var version) || version is < 1 or > CURRENT_VERSION)
         {
             throw new InvalidDataException("用户设置包版本不受支持或清单包含未知、重复字段。");
         }

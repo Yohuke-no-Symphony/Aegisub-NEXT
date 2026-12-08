@@ -26,7 +26,7 @@ public sealed class TimelineEffectClipLifecycleTests
         Assert.Same(document, context.Editor.Snapshot);
         Assert.False(context.Editor.CanUndo);
         Assert.False(context.Editor.HasUnsavedChanges);
-        Assert.True(session.HasUnsavedChanges);
+        Assert.False(session.HasUnsavedChanges);
 
         await session.ViewModel.Timeline.CommitTimingAsync(new(layer.Id, layer.Start, new(10), new(14), TimelineEditMode.CROP, true)
         {
@@ -80,7 +80,7 @@ public sealed class TimelineEffectClipLifecycleTests
         Assert.Same(document, context.Editor.Snapshot);
         Assert.False(context.Editor.CanUndo);
         Assert.False(context.Editor.HasUnsavedChanges);
-        Assert.True(session.HasUnsavedChanges);
+        Assert.False(session.HasUnsavedChanges);
         Assert.False(EffectClip(context, id).IsCollapsed);
 
         session.SetTimelineEffectClipCollapsed(id, true);
@@ -128,7 +128,7 @@ public sealed class TimelineEffectClipLifecycleTests
         Assert.False(context.Editor.CanUndo);
         Assert.True(context.Editor.CanRedo);
         Assert.False(context.Editor.HasUnsavedChanges);
-        Assert.True(context.Session.HasUnsavedChanges);
+        Assert.False(context.Session.HasUnsavedChanges);
         Assert.False(EffectClip(context, id).IsCollapsed);
         Assert.Equal(id, Assert.Single(context.Session.TimelineViewState.ExpandedAnimationClips));
     }

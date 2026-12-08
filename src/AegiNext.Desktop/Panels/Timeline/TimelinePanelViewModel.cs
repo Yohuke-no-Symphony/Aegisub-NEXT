@@ -27,6 +27,13 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
     private bool isClassicTimingEnabled;
     private Guid? selectedMaskNodeId;
     private MediaTime position = MediaTime.Zero;
+    private MediaTimeRange? playbackRange;
+
+    internal MediaTimeRange? PlaybackRange
+    {
+        get => playbackRange;
+        set => SetProperty(ref playbackRange, value);
+    }
     private TimelineViewport viewport = new();
     private double mediaDuration;
     private double documentDuration = 10;
@@ -320,7 +327,22 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
         }
     }
 
-    internal bool IsPlaybackFollowEnabled { get; private set; } = true;
+    private bool isPlaybackFollowRequested = true;
+    private bool isPlaybackFollowSuspended;
+
+    public bool IsPlaybackFollowRequested
+    {
+        get => isPlaybackFollowRequested;
+        set
+        {
+            if (SetProperty(ref isPlaybackFollowRequested, value))
+            {
+                ResumePlaybackFollow();
+            }
+        }
+    }
+
+    internal bool IsPlaybackFollowEnabled => IsPlaybackFollowRequested && !isPlaybackFollowSuspended;
 
     internal void CenterSubtitle(Guid cueId)
     {
@@ -356,7 +378,7 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
 
     internal void ResumePlaybackFollow()
     {
-        IsPlaybackFollowEnabled = true;
+        isPlaybackFollowSuspended = false;
         pendingCenterCueId = null;
     }
 
@@ -373,7 +395,7 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
 
     internal void SuspendPlaybackFollow()
     {
-        IsPlaybackFollowEnabled = false;
+        isPlaybackFollowSuspended = true;
         pendingCenterCueId = null;
     }
 
