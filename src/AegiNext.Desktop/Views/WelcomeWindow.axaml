@@ -10,8 +10,32 @@
         WindowStartupLocation="CenterScreen" Background="{DynamicResource PreviewBackground}">
   <Window.Resources>
     <styling:ThemeVariantBrushConverter x:Key="ProjectIconBrushConverter" />
+    <ControlTemplate x:Key="WelcomeSkeletonRowTemplate" TargetType="ContentControl">
+      <Border Classes="project-row">
+        <Grid ColumnDefinitions="40,*" ColumnSpacing="12">
+          <Border Classes="project-icon skeleton-shape" />
+          <Grid Grid.Column="1" RowDefinitions="20,20" RowSpacing="3">
+            <Border Classes="skeleton-shape" Width="144" Height="8" CornerRadius="4"
+                    HorizontalAlignment="Left" VerticalAlignment="Center" />
+            <Border Grid.Row="1" Classes="skeleton-shape" Width="260" Height="6" CornerRadius="3"
+                    HorizontalAlignment="Left" VerticalAlignment="Center" />
+          </Grid>
+        </Grid>
+      </Border>
+    </ControlTemplate>
   </Window.Resources>
   <Window.Styles>
+    <Style Selector="Button.welcome-action">
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="6,6" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+    </Style>
+    <Style Selector="Button.welcome-secondary">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
+    </Style>
     <Style Selector="ListBoxItem" x:DataType="startup:WelcomeListItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="Margin" Value="0,0,0,4" />
@@ -19,6 +43,23 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="IsEnabled" Value="{Binding IsProject}" />
       <Setter Property="Focusable" Value="{Binding IsProject}" />
+    </Style>
+    <Style Selector="Border.project-row">
+      <Setter Property="Padding" Value="12,10" />
+    </Style>
+    <Style Selector="Border.project-icon">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.skeleton-shape">
+      <Setter Property="Background" Value="{DynamicResource PreviewBorder}" />
+    </Style>
+    <Style Selector="ContentControl.project-skeleton-row">
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="Template" Value="{StaticResource WelcomeSkeletonRowTemplate}" />
+      <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
     </Style>
     <Style Selector="TextBlock.project-path">
       <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
@@ -33,99 +74,144 @@
   </Window.Styles>
   <Grid RowDefinitions="Auto,*">
     <common:WindowTitleBar Name="WelcomeTitleBar" Title="{Binding Title}" />
-    <Grid Grid.Row="1" Margin="24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-        <TextBox Name="ProjectSearchInput" Text="{Binding SearchText, Mode=TwoWay}"
-                 PlaceholderText="{Loc Key=Welcome.SearchProjects}" IsEnabled="{Binding CanInteract}"
-                 AutomationProperties.Name="{Loc Key=Welcome.SearchProjects}" />
-        <Button Grid.Column="1" Name="WelcomeNewProjectButton" Command="{Binding NewProjectCommand}">
-          <common:IconText IconKey="New" Text="{Loc Key=Welcome.NewProject}" />
-        </Button>
-        <Button Grid.Column="2" Name="WelcomeOpenProjectButton" Command="{Binding OpenProjectCommand}">
-          <common:IconText IconKey="OpenProject" Text="{Loc Key=Welcome.OpenProject}" />
-        </Button>
-        <Button Grid.Column="3" Name="WelcomeEffectLibraryButton" Command="{Binding StyleLibraryCommand}">
-          <common:IconText IconKey="Styles" Text="{Loc Key=Startup.OpenEffectLibrary}" />
-        </Button>
-        <Button Grid.Column="4" Name="WelcomeSettingsButton" Command="{Binding SettingsCommand}">
-          <common:IconText IconKey="Settings" Text="{Loc Key=Settings.Settings}" />
-        </Button>
-      </Grid>
-      <Border Grid.Row="1" Height="1" Background="{DynamicResource PreviewBorder}" />
-      <ListBox Grid.Row="2" Name="RecentProjectList" ItemsSource="{Binding Items}"
-               SelectedItem="{Binding SelectedItem, Mode=TwoWay}" IsVisible="{Binding HasProjects}"
-               IsEnabled="{Binding CanInteract}" Background="Transparent" BorderThickness="0"
-               Tapped="OnProjectTapped" KeyDown="OnProjectKeyDown"
-               AutomationProperties.Name="{Loc Key=Welcome.RecentProjects}">
-        <ListBox.DataTemplates>
-          <DataTemplate DataType="startup:WelcomeProjectSection" x:DataType="startup:WelcomeProjectSection">
-            <TextBlock Text="{Binding Title}" Margin="12,8,12,4" FontWeight="SemiBold"
+    <Grid Grid.Row="1">
+      <Grid ColumnDefinitions="192,*">
+        <Border Name="WelcomeActionSidebar" Background="{DynamicResource PreviewSurface}"
+                BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,1,0">
+          <Grid RowDefinitions="Auto,*,Auto" Margin="10,20" IsEnabled="{Binding CanInteract}">
+            <StackPanel Spacing="8">
+              <Button Name="WelcomeNewProjectButton" Classes="welcome-action accent" Command="{Binding NewProjectCommand}"
+                      AutomationProperties.Name="{Loc Key=Welcome.NewProject}">
+                <common:IconText IconKey="New" Text="{Loc Key=Welcome.NewProject}" />
+              </Button>
+              <Button Name="WelcomeOpenProjectButton" Classes="welcome-action" Command="{Binding OpenProjectCommand}"
+                      AutomationProperties.Name="{Loc Key=Welcome.OpenProject}">
+                <common:IconText IconKey="OpenProject" Text="{Loc Key=Welcome.OpenProject}" />
+              </Button>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Spacing="4">
+              <Button Name="WelcomeEffectLibraryButton" Classes="welcome-action welcome-secondary" Command="{Binding StyleLibraryCommand}"
+                      AutomationProperties.Name="{Loc Key=Startup.OpenEffectLibrary}">
+                <common:IconText IconKey="Styles" Text="{Loc Key=Startup.OpenEffectLibrary}" />
+              </Button>
+              <Button Name="WelcomeSettingsButton" Classes="welcome-action welcome-secondary" Command="{Binding SettingsCommand}"
+                      AutomationProperties.Name="{Loc Key=Settings.Settings}">
+                <common:IconText IconKey="Settings" Text="{Loc Key=Settings.Settings}" />
+              </Button>
+              <Button Name="WelcomeCheckUpdatesButton" Classes="welcome-action welcome-secondary" Command="{Binding CheckUpdatesCommand}"
+                      AutomationProperties.Name="{Loc Key=Settings.CHECK_UPDATES}">
+                <common:IconText IconKey="CHECK_UPDATES" Text="{Loc Key=Settings.CHECK_UPDATES}" />
+              </Button>
+              <Button Name="WelcomeAboutButton" Classes="welcome-action welcome-secondary" Command="{Binding AboutCommand}"
+                      AutomationProperties.Name="{Loc Key=Settings.OPEN_ABOUT}">
+                <common:IconText IconKey="OPEN_ABOUT" Text="{Loc Key=Settings.OPEN_ABOUT}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </Border>
+        <Grid Grid.Column="1" Name="WelcomeProjectPane" Margin="24,20" RowDefinitions="Auto,*,Auto">
+          <TextBox Name="ProjectSearchInput" Text="{Binding SearchText, Mode=TwoWay}"
+                   PlaceholderText="{Loc Key=Welcome.SearchProjects}" IsEnabled="{Binding CanInteract}"
+                   AutomationProperties.Name="{Loc Key=Welcome.SearchProjects}">
+            <TextBox.InnerLeftContent>
+              <materialIcons:MaterialIcon Kind="Magnify" Width="16" Height="16" Margin="8,0,0,0"
+                                          Foreground="{DynamicResource PreviewMuted}" IsHitTestVisible="False"
+                                          AutomationProperties.AccessibilityView="Raw" />
+            </TextBox.InnerLeftContent>
+          </TextBox>
+          <Grid Grid.Row="1" Margin="0,12,0,0" ClipToBounds="True">
+            <ListBox Name="RecentProjectList" ItemsSource="{Binding Items}"
+                     SelectedItem="{Binding SelectedItem, Mode=TwoWay}" IsVisible="{Binding HasProjects}"
+                     IsEnabled="{Binding CanInteract}" Background="Transparent" BorderThickness="0" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     Tapped="OnProjectTapped"
+                     AutomationProperties.Name="{Loc Key=Welcome.RecentProjects}">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+              <ListBox.DataTemplates>
+                <DataTemplate DataType="startup:WelcomeProjectSection" x:DataType="startup:WelcomeProjectSection">
+                  <TextBlock Text="{Binding Title}" Margin="12,8,12,4" FontWeight="SemiBold"
+                             Foreground="{DynamicResource PreviewMuted}" />
+                </DataTemplate>
+                <DataTemplate DataType="startup:RecentProjectListItem" x:DataType="startup:RecentProjectListItem">
+                  <Border Background="Transparent" Classes="project-row">
+                    <Grid Classes="project-entry" Classes.unavailable="{Binding IsUnavailable}"
+                          ColumnDefinitions="40,*" ColumnSpacing="12">
+                      <Border Name="ProjectIcon" Classes="project-icon">
+                        <Border.Background>
+                          <MultiBinding Converter="{StaticResource ProjectIconBrushConverter}">
+                            <Binding Path="IconBackground" />
+                            <Binding Path="IconDarkBackground" />
+                            <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}" />
+                          </MultiBinding>
+                        </Border.Background>
+                        <TextBlock Name="ProjectIconInitials" Text="{Binding IconInitials}"
+                                   FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center">
+                          <TextBlock.Foreground>
+                            <MultiBinding Converter="{StaticResource ProjectIconBrushConverter}">
+                              <Binding Path="IconForeground" />
+                              <Binding Path="IconDarkForeground" />
+                              <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}" />
+                            </MultiBinding>
+                          </TextBlock.Foreground>
+                        </TextBlock>
+                      </Border>
+                      <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Classes="project-name" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="project-path" Text="{Binding Path}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Path}" />
+                        <TextBlock Text="{Binding Availability}" IsVisible="{Binding IsUnavailable}"
+                                   Foreground="{DynamicResource PreviewMuted}" FontSize="12" />
+                      </StackPanel>
+                    </Grid>
+                    <Border.ContextMenu>
+                      <ContextMenu>
+                        <MenuItem Name="OpenProjectFolderMenuItem" Header="{Loc Key=Welcome.OpenProjectFolder}"
+                                  Click="OnOpenProjectFolder" CommandParameter="{Binding}" IsEnabled="{Binding CanOpenFolder}">
+                          <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="FolderOpen" Width="16" Height="16" />
+                          </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="{Binding PinActionLabel}" Click="OnToggleProjectPin" CommandParameter="{Binding}">
+                          <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="{Binding PinIconKind}" Width="16" Height="16" />
+                          </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="{Loc Key=Welcome.RemoveProject}"
+                                  Click="OnRemoveProject" CommandParameter="{Binding}">
+                          <MenuItem.Icon>
+                            <materialIcons:MaterialIcon Kind="Delete" Width="16" Height="16" />
+                          </MenuItem.Icon>
+                        </MenuItem>
+                      </ContextMenu>
+                    </Border.ContextMenu>
+                  </Border>
+                </DataTemplate>
+              </ListBox.DataTemplates>
+            </ListBox>
+            <TextBlock Name="WelcomeEmptyState" Text="{Binding EmptyTitle}"
+                       IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"
                        Foreground="{DynamicResource PreviewMuted}" />
-          </DataTemplate>
-          <DataTemplate DataType="startup:RecentProjectListItem" x:DataType="startup:RecentProjectListItem">
-            <Border Background="Transparent" Padding="12,10">
-              <Grid Classes="project-entry" Classes.unavailable="{Binding IsUnavailable}"
-                    ColumnDefinitions="40,*" ColumnSpacing="12">
-                <Border Name="ProjectIcon" Width="40" Height="40" CornerRadius="8" VerticalAlignment="Top">
-                  <Border.Background>
-                    <MultiBinding Converter="{StaticResource ProjectIconBrushConverter}">
-                      <Binding Path="IconBackground" />
-                      <Binding Path="IconDarkBackground" />
-                      <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}" />
-                    </MultiBinding>
-                  </Border.Background>
-                  <TextBlock Name="ProjectIconInitials" Text="{Binding IconInitials}"
-                             FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock.Foreground>
-                      <MultiBinding Converter="{StaticResource ProjectIconBrushConverter}">
-                        <Binding Path="IconForeground" />
-                        <Binding Path="IconDarkForeground" />
-                        <Binding Path="ActualThemeVariant" RelativeSource="{RelativeSource Self}" />
-                      </MultiBinding>
-                    </TextBlock.Foreground>
-                  </TextBlock>
-                </Border>
-                <StackPanel Grid.Column="1" Spacing="3">
-                  <TextBlock Classes="project-name" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="project-path" Text="{Binding Path}" TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding Path}" />
-                  <TextBlock Text="{Binding Availability}" IsVisible="{Binding IsUnavailable}"
-                             Foreground="{DynamicResource PreviewMuted}" FontSize="12" />
-                </StackPanel>
+            <StackPanel Name="WelcomeProjectSkeleton" IsVisible="{Binding IsInitializing}" IsHitTestVisible="False"
+                        AutomationProperties.AccessibilityView="Raw">
+              <Grid Height="36" Margin="12,0">
+                <Border Classes="skeleton-shape" Width="92" Height="8" CornerRadius="4"
+                        VerticalAlignment="Center" HorizontalAlignment="Left" />
               </Grid>
-              <Border.ContextMenu>
-                <ContextMenu>
-                  <MenuItem Name="OpenProjectFolderMenuItem" Header="{Loc Key=Welcome.OpenProjectFolder}"
-                            Click="OnOpenProjectFolder" CommandParameter="{Binding}" IsEnabled="{Binding CanOpenFolder}">
-                    <MenuItem.Icon>
-                      <materialIcons:MaterialIcon Kind="FolderOpen" Width="16" Height="16" />
-                    </MenuItem.Icon>
-                  </MenuItem>
-                  <MenuItem Header="{Binding PinActionLabel}" Click="OnToggleProjectPin" CommandParameter="{Binding}">
-                    <MenuItem.Icon>
-                      <materialIcons:MaterialIcon Kind="{Binding PinIconKind}" Width="16" Height="16" />
-                    </MenuItem.Icon>
-                  </MenuItem>
-                  <MenuItem Header="{Loc Key=Welcome.RemoveProject}"
-                            Click="OnRemoveProject" CommandParameter="{Binding}">
-                    <MenuItem.Icon>
-                      <materialIcons:MaterialIcon Kind="Delete" Width="16" Height="16" />
-                    </MenuItem.Icon>
-                  </MenuItem>
-                </ContextMenu>
-              </Border.ContextMenu>
-            </Border>
-          </DataTemplate>
-        </ListBox.DataTemplates>
-      </ListBox>
-      <TextBlock Grid.Row="2" Name="WelcomeEmptyState" Text="{Binding EmptyTitle}"
-                 IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                 Foreground="{DynamicResource PreviewMuted}" />
-      <StackPanel Grid.Row="3" Spacing="8">
-        <ProgressBar Name="WelcomeProgress" IsVisible="{Binding IsBusy}" IsIndeterminate="True" Height="3" />
-        <TextBlock Name="WelcomeError" Text="{Binding Error}" IsVisible="{Binding HasError}"
-                   Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" MaxHeight="80" />
-      </StackPanel>
+              <ContentControl Classes="project-skeleton-row" />
+              <ContentControl Classes="project-skeleton-row" />
+              <ContentControl Classes="project-skeleton-row" />
+              <ContentControl Classes="project-skeleton-row" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Grid.Row="2" Name="WelcomeError" Text="{Binding Error}" IsVisible="{Binding HasError}"
+                     Margin="0,12,0,0" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" MaxHeight="80" />
+        </Grid>
+      </Grid>
+      <common:LoadingOverlay Name="WelcomeLoadingOverlay" IsVisible="{Binding IsLoading}" Message="{Binding LoadingMessage}" />
     </Grid>
   </Grid>
 </Window>

@@ -64,23 +64,45 @@ public sealed class UpdateStartupUiTests
     public async Task WelcomeIsVisibleBeforeInitializationAndUpdateChecksWaitForIt()
     {
         using var environment = new UiTestEnvironment();
+        var projectPath = Path.Combine(environment.DirectoryPath, "Recent project.aeginext");
+        await File.WriteAllTextAsync(projectPath, "history fixture", TestContext.Current.CancellationToken);
+        await using (var history = new RecentProjectService(environment.DirectoryPath))
+        {
+            await history.RecordAsync(projectPath);
+        }
         var catalog = new TaskCompletionSource<SystemFontCatalog>(TaskCreationOptions.RunContinuationsAsynchronously);
         var fonts = new SubtitleFontSelectionService(() => catalog.Task);
         var source = new UpdateUiReleaseSource((_, _) => Task.FromResult<UpdateRelease?>(null));
         await using var application = new DesktopApplicationContext(new(environment.DirectoryPath),
             new() { AutoCheckUpdates = true }, fonts, source);
-        await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => { }, application);
+        Window? active = null;
+        await using var coordinator = new DesktopStartupCoordinator(window => active = window, () => { }, application);
         try
         {
             coordinator.Start();
-            Dispatcher.UIThread.RunJobs();
-
-            Assert.True(coordinator.WelcomeWindow.IsVisible);
+            var welcome = coordinator.WelcomeWindow;
+            var skeleton = welcome.FindControl<Control>("WelcomeProjectSkeleton");
+            var search = welcome.FindControl<TextBox>("ProjectSearchInput");
+            Assert.NotNull(skeleton);
+            Assert.NotNull(search);
+            Assert.Same(welcome, active);
+            Assert.True(welcome.IsVisible);
+            Assert.Equal(WelcomePhase.INITIALIZING, welcome.ViewModel.Phase);
+            Assert.True(skeleton.IsVisible);
+            Assert.False(search.IsEffectivelyEnabled);
+            Assert.False(welcome.FindControl<TextBlock>("WelcomeEmptyState")!.IsVisible);
+            Assert.False(welcome.ViewModel.NewProjectCommand.CanExecute(null));
             Assert.False(application.Initialization.IsCompleted);
             Assert.Equal(0, source.CallCount);
 
             catalog.TrySetResult(SystemFontCatalog.Empty);
+            await coordinator.StartupCompletion;
             await coordinator.AutomaticUpdateCheck;
+            Assert.Same(welcome, active);
+            Assert.Equal(WelcomePhase.READY, welcome.ViewModel.Phase);
+            Assert.False(skeleton.IsVisible);
+            Assert.True(search.IsEffectivelyEnabled);
+            Assert.Equal(projectPath, Assert.Single(welcome.ViewModel.Projects).Path);
             Assert.Equal(1, source.CallCount);
         }
         finally
@@ -178,6 +200,7 @@ public sealed class UpdateStartupUiTests
         var shutdownCount = 0;
         await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => shutdownCount++, application);
         coordinator.Start();
+        await coordinator.StartupCompletion;
         await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         var welcome = coordinator.WelcomeWindow;
 
@@ -230,6 +253,44 @@ public sealed class UpdateStartupUiTests
         Assert.Equal(1, shutdownCount);
     }
 
+    /// <summary>关闭自动更新后，欢迎页仍能手动查询并显示唯一的更新窗口。</summary>
+    [AvaloniaFact]
+    public async Task WelcomeSidebarChecksForUpdatesManuallyWithAutomaticChecksOff()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        var result = new TaskCompletionSource<UpdateRelease?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var source = new UpdateUiReleaseSource((_, token) => result.Task.WaitAsync(token));
+        await using var application = new DesktopApplicationContext(new(environment.DirectoryPath),
+            new() { AutoCheckUpdates = false, UpdateChannel = UpdateChannel.STABLE }, updateReleaseSource: source);
+        await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => { }, application);
+        coordinator.Start();
+        await coordinator.StartupCompletion;
+        await coordinator.AutomaticUpdateCheck;
+        var welcome = coordinator.WelcomeWindow;
+        Assert.Equal(0, source.CallCount);
+
+        try
+        {
+            UiTestActions.Click(welcome, "WelcomeCheckUpdatesButton");
+            await source.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.True(welcome.ViewModel.CanInteract);
+            Assert.True(UiTestActions.Find<Button>(welcome, "WelcomeAboutButton").IsEffectivelyEnabled);
+            result.TrySetResult(null);
+            await welcome.ViewModel.CheckUpdatesCommand.ExecutionTask!;
+            await WaitUntilAsync(() => welcome.OwnedWindows.OfType<UpdateCheckWindow>().Any());
+            var update = Assert.Single(welcome.OwnedWindows.OfType<UpdateCheckWindow>());
+            Assert.Equal(Localization.Get("Updates.NoStableRelease"), update.ViewModel.Message);
+
+            UiTestActions.Click(welcome, "WelcomeCheckUpdatesButton");
+            Assert.Same(update, Assert.Single(welcome.OwnedWindows.OfType<UpdateCheckWindow>()));
+            Assert.Equal(1, source.CallCount);
+        }
+        finally
+        {
+            result.TrySetResult(null);
+        }
+    }
+
     /// <summary>欢迎页的非模态更新提示允许继续打开工程，工作台可以重新查看同一发布。</summary>
     [AvaloniaFact]
     public async Task WelcomeUpdateWindowDoesNotPreventCreatingAProjectAndWorkbenchCanReopenIt()
@@ -249,6 +310,7 @@ public sealed class UpdateStartupUiTests
         await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => { }, application, dialogs: dialogs);
 
         coordinator.Start();
+        await coordinator.StartupCompletion;
         await coordinator.AutomaticUpdateCheck;
         await WaitUntilAsync(() => coordinator.WelcomeWindow.OwnedWindows.OfType<UpdateCheckWindow>().Any());
         var welcomeUpdate = Assert.Single(coordinator.WelcomeWindow.OwnedWindows.OfType<UpdateCheckWindow>());

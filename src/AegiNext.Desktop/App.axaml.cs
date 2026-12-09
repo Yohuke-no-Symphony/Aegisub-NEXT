@@ -73,18 +73,34 @@ public class App : Avalonia.Application
 
     private static async Task StartDesktopAsync(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        var context = new DesktopApplicationContext();
+        DesktopApplicationContext? context = null;
+        DesktopStartupCoordinator? startup = null;
         try
         {
-            await context.Initialization;
-            var startup = new DesktopStartupCoordinator(desktop, context);
+            context = new();
+            startup = new(desktop, context);
             var request = ProjectWindowStartRequest.Parse(desktop.Args ?? []);
             startup.Start(request);
+            await startup.StartupCompletion;
         }
         catch (Exception error)
         {
             System.Diagnostics.Trace.TraceError(error.ToString());
-            await context.DisposeAsync();
+            try
+            {
+                if (startup is not null)
+                {
+                    await startup.DisposeAsync();
+                }
+                else if (context is not null)
+                {
+                    await context.DisposeAsync();
+                }
+            }
+            catch (Exception cleanupError)
+            {
+                System.Diagnostics.Trace.TraceError(cleanupError.ToString());
+            }
             desktop.Shutdown(1);
         }
     }

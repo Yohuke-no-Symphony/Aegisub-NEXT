@@ -40,6 +40,7 @@ public sealed class SettingsStartupUiTests
                 return new(dialogs, applicationContext: context);
             });
         coordinator.Start();
+        await coordinator.StartupCompletion;
         var welcome = coordinator.WelcomeWindow;
 
         UiTestActions.Click(welcome, "WelcomeEffectLibraryButton");

@@ -10,7 +10,7 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource PreviewBackground}">
   <Grid RowDefinitions="Auto,Auto">
     <common:WindowTitleBar Name="NewProjectTitleBar" />
-    <Grid Grid.Row="1" Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+    <Grid Grid.Row="1" Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto"
           ColumnDefinitions="Auto,*,Auto" RowSpacing="16" ColumnSpacing="12">
       <TextBlock Grid.Row="0" Text="{Loc Key=Workbench.ProjectName}" VerticalAlignment="Center" />
       <TextBox Name="ProjectNameInput" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2"
@@ -29,8 +29,9 @@
       <TextBlock Name="NewProjectError" Grid.Row="3" Grid.ColumnSpan="3"
                  Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" MaxHeight="100"
                  Foreground="{DynamicResource PreviewError}" />
-      <ProgressBar Grid.Row="4" Grid.ColumnSpan="3" Height="3" IsVisible="{Binding IsBusy}" IsIndeterminate="True" />
-      <StackPanel Grid.Row="5" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <common:LoadingOverlay Name="NewProjectCreatingOverlay" Grid.RowSpan="4" Grid.ColumnSpan="3"
+                             IsVisible="{Binding IsCreating}" Message="{Loc Key=Welcome.CreatingProject}" />
+      <StackPanel Grid.Row="4" Grid.ColumnSpan="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button Name="CancelButton" Content="{Loc Key=Workbench.Cancel}" Click="OnCancel" />
         <Button Name="CreateProjectButton" Content="{Loc Key=Workbench.CreateProject}"
                 Command="{Binding CreateCommand}" />

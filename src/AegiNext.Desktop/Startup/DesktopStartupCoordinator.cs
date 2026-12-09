@@ -16,6 +16,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 
@@ -45,6 +46,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
     private Task? disposeTask;
     private Task? shutdownTask;
     private Task? automaticUpdateCheck;
+    private bool started;
     private bool closing;
     private bool allowWelcomeClose;
     private readonly IClassicDesktopStyleApplicationLifetime? desktopLifetime;
@@ -70,7 +72,11 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         effectLibrary = new(this.context);
         updates = new(this.context.Updates, () => this.context.Preferences);
         var viewModel = new WelcomeViewModel(this.context.RecentProjects,
-            () => BeginOpen(true, null), path => BeginOpen(false, path), OpenSettingsAsync, OpenEffectLibraryAsync);
+            () => BeginOpen(true, null), path => BeginOpen(false, path), OpenSettingsAsync, OpenEffectLibraryAsync,
+            OpenAbout, updates.CheckManuallyAsync)
+        {
+            Phase = WelcomePhase.INITIALIZING
+        };
         WelcomeWindow = new(viewModel);
         activeWindow = WelcomeWindow;
         this.dialogs = dialogs ?? new WindowWorkbenchDialogService(() => activeWindow,
@@ -91,14 +97,15 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         WelcomeWindow.Deactivated += OnDeactivated;
         WelcomeWindow.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         WelcomeWindow.AddHandler(InputElement.KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
-        OnApplicationError(this, EventArgs.Empty);
     }
 
     internal WelcomeWindow WelcomeWindow { get; }
     internal MainWindow? MainWindow { get; private set; }
     internal DesktopApplicationContext ApplicationContext => context;
     internal Task Completion => disposeTask ?? operation;
+    internal Task StartupCompletion { get; private set; } = Task.CompletedTask;
     internal Task AutomaticUpdateCheck => automaticUpdateCheck ?? Task.CompletedTask;
+    private AboutWindow? WelcomeAboutWindow => WelcomeWindow.OwnedWindows.OfType<AboutWindow>().FirstOrDefault();
 
     private Bitmap GetApplicationIcon(string key)
     {
@@ -112,10 +119,36 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
 
     internal void Start(ProjectWindowStartRequest? request = null)
     {
+        if (started || closing)
+        {
+            return;
+        }
+        started = true;
         setMainWindow(WelcomeWindow);
         WelcomeWindow.Show();
         updates.SetOwner(WelcomeWindow);
-        automaticUpdateCheck ??= CheckForUpdatesAfterInitializationAsync();
+        StartupCompletion = CompleteStartupAsync(request);
+        automaticUpdateCheck = CheckForUpdatesAfterInitializationAsync();
+    }
+
+    private async Task CompleteStartupAsync(ProjectWindowStartRequest? request)
+    {
+        try
+        {
+            await context.Initialization.WaitAsync(cancellation.Token);
+        }
+        catch (OperationCanceledException) when (closing)
+        {
+            return;
+        }
+        if (closing)
+        {
+            return;
+        }
+
+        WelcomeWindow.ViewModel.RefreshProjects();
+        WelcomeWindow.ViewModel.Phase = WelcomePhase.READY;
+        ShowApplicationError();
         if (desktopLifetime is not null)
         {
             StartMcpAutomation();
@@ -130,8 +163,8 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
     {
         try
         {
-            await context.Initialization.WaitAsync(cancellation.Token);
-            if (!closing)
+            await StartupCompletion.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            if (!closing && StartupCompletion.IsCompletedSuccessfully)
             {
                 await updates.CheckAutomaticallyAsync(new(context.PreferencesStore.DirectoryPath), cancellation.Token);
             }
@@ -145,11 +178,11 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         ProjectOpenOptions? options = null, CancellationToken cancellationToken = default)
     {
         if (closing || cancellationToken.IsCancellationRequested || MainWindow is not null || WelcomeWindow.ViewModel.IsBusy ||
-            WelcomeWindow.OwnedWindows.Any(window => window.IsVisible && window is not (UpdateCheckWindow or EffectLibraryWindow)))
+            HasBlockingWelcomeWindow())
         {
             return Task.FromResult(new ProjectOpenResult(ProjectOpenStatus.CANCELLED));
         }
-        WelcomeWindow.ViewModel.IsBusy = true;
+        WelcomeWindow.ViewModel.Phase = WelcomePhase.WAITING_FOR_INPUT;
         WelcomeWindow.ViewModel.Error = null;
         updates.BeginOwnerTransition();
         var preparation = PrepareAsync(create, path, creation, options, cancellationToken);
@@ -181,6 +214,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
             ProjectOpenResult? result = null;
             if (creation is not null)
             {
+                await EnterProjectLoadingAsync(WelcomePhase.CREATING_PROJECT, cancellationTokenForOpen);
                 candidate = CreateOpeningSession();
                 result = await candidate.CreateProjectFromMcpAsync(creation, 0, cancellationTokenForOpen);
             }
@@ -190,11 +224,11 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
                     async (request, token) =>
                     {
                         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellationTokenForOpen);
-                        await context.Initialization;
-                        linked.Token.ThrowIfCancellationRequested();
-                        WorkbenchSession? trial = CreateOpeningSession();
+                        WorkbenchSession? trial = null;
                         try
                         {
+                            await EnterProjectLoadingAsync(WelcomePhase.CREATING_PROJECT, linked.Token);
+                            trial = CreateOpeningSession();
                             var attempt = await trial.CreateProjectFromDialogAsync(request, linked.Token);
                             if (attempt.Status == ProjectOpenStatus.OPENED)
                             {
@@ -210,6 +244,10 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
                         }
                         finally
                         {
+                            if (candidate is null)
+                            {
+                                WelcomeWindow.ViewModel.Phase = WelcomePhase.WAITING_FOR_INPUT;
+                            }
                             if (trial is not null)
                             {
                                 await trial.DisposeAsync();
@@ -231,9 +269,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
                         return new(ProjectOpenStatus.CANCELLED);
                     }
                 }
-                cancellationTokenForOpen.ThrowIfCancellationRequested();
-                await context.Initialization;
-                cancellationTokenForOpen.ThrowIfCancellationRequested();
+                await EnterProjectLoadingAsync(WelcomePhase.OPENING_PROJECT, cancellationTokenForOpen);
                 candidate = CreateOpeningSession();
                 result = options is { } supplied
                     ? await candidate.OpenProjectFromMcpAsync(path, supplied, cancellationTokenForOpen)
@@ -258,6 +294,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
             window.Show();
             candidate = null;
             pendingWindow = null;
+            WelcomeAboutWindow?.Close();
             WelcomeWindow.Hide();
             ProjectSessionChanged?.Invoke(this, EventArgs.Empty);
             return result;
@@ -278,25 +315,50 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         }
         finally
         {
-            if (pendingWindow is not null)
+            try
             {
-                pendingWindow.Closed -= OnMainWindowClosed;
-                await pendingWindow.DisposeAsync();
-                pendingWindow.Close();
-                MainWindow = null;
-                activeWindow = WelcomeWindow;
-                setMainWindow(WelcomeWindow);
+                if (pendingWindow is not null)
+                {
+                    await RestoreWelcomeAfterFailedHandoffAsync(pendingWindow);
+                }
+                else if (candidate is not null)
+                {
+                    await candidate.DisposeAsync();
+                }
             }
-            if (candidate is not null)
+            finally
             {
-                await candidate.DisposeAsync();
-            }
-            WelcomeWindow.ViewModel.IsBusy = false;
-            if (!closing)
-            {
-                updates.SetOwner(activeWindow, MainWindow is { } main ? main.WindowRegistry.RegisterAuxiliary : null);
+                WelcomeWindow.ViewModel.Phase = WelcomePhase.READY;
+                if (!closing)
+                {
+                    updates.SetOwner(activeWindow, MainWindow is { } main ? main.WindowRegistry.RegisterAuxiliary : null);
+                }
             }
         }
+    }
+
+    private async Task RestoreWelcomeAfterFailedHandoffAsync(MainWindow window)
+    {
+        window.Closed -= OnMainWindowClosed;
+        try
+        {
+            await window.DisposeAsync();
+        }
+        finally
+        {
+            MainWindow = null;
+            activeWindow = WelcomeWindow;
+            window.Close();
+            setMainWindow(WelcomeWindow);
+        }
+    }
+
+    private async Task EnterProjectLoadingAsync(WelcomePhase phase, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        WelcomeWindow.ViewModel.Phase = phase;
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private async Task OpenSettingsAsync()
@@ -336,11 +398,34 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         MainWindow?.WindowRegistry.RegisterAuxiliary(window);
     }
 
+    private void OpenAbout()
+    {
+        if (closing || !WelcomeWindow.IsVisible)
+        {
+            return;
+        }
+        if (WelcomeAboutWindow is { } existing)
+        {
+            existing.Activate();
+            return;
+        }
+
+        var window = new AboutWindow();
+        var chrome = WindowChrome.Attach(window, window.TitleBar);
+        window.Closed += (_, _) => chrome.Dispose();
+        window.Show(WelcomeWindow);
+    }
+
+    private bool HasBlockingWelcomeWindow() => WelcomeWindow.OwnedWindows.Any(window =>
+        window.IsVisible && window is not (UpdateCheckWindow or EffectLibraryWindow or AboutWindow));
+
     private ICommand GetWelcomeCommand(WorkbenchCommand command) => command switch
     {
         WorkbenchCommand.NEW_PROJECT => WelcomeWindow.ViewModel.NewProjectCommand,
         WorkbenchCommand.OPEN_PROJECT => WelcomeWindow.ViewModel.OpenProjectCommand,
         WorkbenchCommand.OPEN_SETTINGS => WelcomeWindow.ViewModel.SettingsCommand,
+        WorkbenchCommand.OPEN_ABOUT => WelcomeWindow.ViewModel.AboutCommand,
+        WorkbenchCommand.CHECK_UPDATES => WelcomeWindow.ViewModel.CheckUpdatesCommand,
         WorkbenchCommand.OPEN_STYLE_LIBRARY => WelcomeWindow.ViewModel.StyleLibraryCommand,
         WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY => WelcomeWindow.ViewModel.EffectScriptsCommand,
         WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER => WelcomeWindow.ViewModel.EffectLibraryTransferCommand,
@@ -359,7 +444,19 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
 
     private void OnApplicationError(object? sender, EventArgs e)
     {
-        if (!closing && MainWindow is null && context.LastError is { } error)
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ShowApplicationError();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(ShowApplicationError);
+        }
+    }
+
+    private void ShowApplicationError()
+    {
+        if (!closing && MainWindow is null && !WelcomeWindow.ViewModel.IsInitializing && context.LastError is { } error)
         {
             WelcomeWindow.ViewModel.Error = error.Message;
         }
@@ -367,7 +464,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled || closing || WelcomeWindow.OwnedWindows.Any(window => window.IsVisible && window is not (UpdateCheckWindow or EffectLibraryWindow)) ||
+        if (e.Handled || closing || HasBlockingWelcomeWindow() ||
             WelcomeWindow.GetVisualDescendants().OfType<Control>().Any(control =>
                 control.ContextMenu?.IsOpen == true || control.ContextFlyout?.IsOpen == true ||
                 control is Popup { IsOpen: true } || control is MenuBase { IsOpen: true }))
@@ -409,7 +506,13 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         }
     }
 
-    private void OnWelcomeActivated(object? sender, EventArgs e) => context.RecentProjects.RefreshFromStorage();
+    private void OnWelcomeActivated(object? sender, EventArgs e)
+    {
+        if (!closing && !WelcomeWindow.ViewModel.IsInitializing)
+        {
+            context.RecentProjects.RefreshFromStorage();
+        }
+    }
 
     private void OnMainWindowClosed(object? sender, EventArgs e)
     {

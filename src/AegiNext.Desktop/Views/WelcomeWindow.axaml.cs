@@ -23,6 +23,7 @@ public sealed partial class WelcomeWindow : Window
     {
         AvaloniaXamlLoader.Load(this);
         TitleBar = this.FindControl<WindowTitleBar>("WelcomeTitleBar")!;
+        this.FindControl<ListBox>("RecentProjectList")!.AddHandler(KeyDownEvent, OnProjectKeyDown, RoutingStrategies.Tunnel);
         chrome = WindowChrome.Attach(this, TitleBar);
         openDirectory = directory => Launcher.LaunchDirectoryInfoAsync(directory);
         Activated += OnActivated;

@@ -155,20 +155,52 @@ public sealed class UnavailableProjectMediaDialogUiTests
         {
             Width = 1, Height = 1, Assets = [asset], Media = new(asset.Id, 0, null, MediaTime.Zero)
         }, path, TestContext.Current.CancellationToken);
-        var dialogs = new StartupTestDialogService { OpenPath = path, UnavailableMediaChoice = proceed };
+        var probeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resumeProbe = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mediaDecision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dialogs = new StartupTestDialogService { OpenPath = path, PendingMediaConfirmation = mediaDecision };
         await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => { },
-            sessionFactory: CreateUnavailableMediaSession, dialogs: dialogs);
+            sessionFactory: (service, application) => CreateUnavailableMediaSession(service, application,
+                async (mediaPath, token) =>
+                {
+                    probeStarted.TrySetResult();
+                    await resumeProbe.Task.WaitAsync(token);
+                    throw new FileNotFoundException("Media fixture missing", mediaPath);
+                }), dialogs: dialogs);
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
+        await coordinator.StartupCompletion;
+        var welcome = coordinator.WelcomeWindow;
+        UiTestActions.Click(welcome, "WelcomeOpenProjectButton");
+        var operation = welcome.ViewModel.OpenProjectCommand.ExecutionTask;
+        Assert.NotNull(operation);
+        var overlay = UiTestActions.Find<Control>(welcome, "WelcomeLoadingOverlay");
+        try
+        {
+            await probeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.False(operation.IsCompleted);
+            Assert.Equal(WelcomePhase.OPENING_PROJECT, welcome.ViewModel.Phase);
+            Assert.True(overlay.IsVisible);
+            Assert.False(UiTestActions.Find<TextBox>(welcome, "ProjectSearchInput").IsEffectivelyEnabled);
 
-        await coordinator.WelcomeWindow.ViewModel.OpenProjectCommand.ExecuteAsync(null);
+            resumeProbe.TrySetResult();
+            await WaitForMediaConfirmationAsync(dialogs);
+            Assert.True(overlay.IsVisible);
+            mediaDecision.TrySetResult(proceed);
+        }
+        finally
+        {
+            resumeProbe.TrySetResult();
+            mediaDecision.TrySetResult(false);
+            await operation;
+        }
 
         Assert.Equal(1, dialogs.UnavailableMediaCount);
-        Assert.False(coordinator.WelcomeWindow.ViewModel.HasError);
+        Assert.False(welcome.ViewModel.HasError);
+        Assert.False(overlay.IsVisible);
         if (proceed)
         {
             Assert.True(coordinator.MainWindow!.IsVisible);
-            Assert.False(coordinator.WelcomeWindow.IsVisible);
+            Assert.False(welcome.IsVisible);
             Assert.Equal(path, coordinator.MainWindow.Session.ProjectPath);
             Assert.Equal(asset, Assert.Single(coordinator.MainWindow.Session.DocumentSnapshot.Assets));
             Assert.Null(coordinator.MainWindow.Session.Controller.Snapshot.FilePath);
@@ -177,7 +209,9 @@ public sealed class UnavailableProjectMediaDialogUiTests
         else
         {
             Assert.Null(coordinator.MainWindow);
-            Assert.True(coordinator.WelcomeWindow.IsVisible);
+            Assert.True(welcome.IsVisible);
+            Assert.Equal(WelcomePhase.READY, welcome.ViewModel.Phase);
+            Assert.True(UiTestActions.Find<Button>(welcome, "WelcomeOpenProjectButton").IsEffectivelyEnabled);
             Assert.Empty(coordinator.ApplicationContext.RecentProjects.Entries);
         }
     }
@@ -198,17 +232,11 @@ public sealed class UnavailableProjectMediaDialogUiTests
         };
         var shutdownCount = 0;
         await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => shutdownCount++,
-            sessionFactory: CreateUnavailableMediaSession, dialogs: dialogs);
+            sessionFactory: (service, application) => CreateUnavailableMediaSession(service, application), dialogs: dialogs);
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
+        await coordinator.StartupCompletion;
         var operation = coordinator.WelcomeWindow.ViewModel.OpenProjectCommand.ExecuteAsync(null);
-        var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (dialogs.UnavailableMediaCount == 0)
-        {
-            Dispatcher.UIThread.RunJobs();
-            Assert.True(DateTime.UtcNow < deadline);
-            await Task.Delay(5, TestContext.Current.CancellationToken);
-        }
+        await WaitForMediaConfirmationAsync(dialogs);
 
         coordinator.WelcomeWindow.Close();
         await operation;
@@ -221,10 +249,22 @@ public sealed class UnavailableProjectMediaDialogUiTests
         Assert.Equal(1, shutdownCount);
     }
 
-    private static WorkbenchSession CreateUnavailableMediaSession(IWorkbenchDialogService dialogs, DesktopApplicationContext application)
+    private static async Task WaitForMediaConfirmationAsync(StartupTestDialogService dialogs)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (dialogs.UnavailableMediaCount == 0)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(DateTime.UtcNow < deadline, "Missing media confirmation was not requested.");
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    private static WorkbenchSession CreateUnavailableMediaSession(IWorkbenchDialogService dialogs,
+        DesktopApplicationContext application, Func<string, CancellationToken, Task<VideoPreviewMedia>>? probe = null)
     {
         return new(dialogs, update => new VideoPreviewController(
-            (path, _) => Task.FromException<VideoPreviewMedia>(new FileNotFoundException("Media fixture missing", path)),
+            probe ?? ((path, _) => Task.FromException<VideoPreviewMedia>(new FileNotFoundException("Media fixture missing", path))),
             (_, _) => throw new InvalidOperationException("Unavailable media must not create a decoder."),
             () => new UiPreviewConverter(), DispatchAsync, update), DispatchAsync, applicationContext: application);
     }

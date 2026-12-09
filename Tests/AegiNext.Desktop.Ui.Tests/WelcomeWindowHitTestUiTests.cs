@@ -51,19 +51,20 @@ public sealed class WelcomeWindowHitTestUiTests
                 candidate => ReferenceEquals(candidate.DataContext, item));
             var entry = Assert.Single(container.GetVisualDescendants().OfType<Grid>(),
                 candidate => candidate.Classes.Contains("project-entry"));
+            var row = Assert.Single(entry.GetVisualAncestors().OfType<Border>(), border => border.ContextMenu is not null);
             var localPoint = region switch
             {
-                "icon-gap" => new Point(container.Padding.Left + 46,
-                    container.Padding.Top + entry.Bounds.Height / 2),
-                "right" => new(container.Bounds.Width - container.Padding.Right - 1,
-                    container.Padding.Top + entry.Bounds.Height / 2),
-                "left-padding" => new(container.Padding.Left / 2, container.Bounds.Height / 2),
-                "bottom-padding" => new(container.Bounds.Width / 2,
-                    container.Bounds.Height - container.Padding.Bottom / 2),
+                "icon-gap" => new Point(row.Padding.Left + 46,
+                    row.Padding.Top + entry.Bounds.Height / 2),
+                "right" => new(row.Bounds.Width - row.Padding.Right - 1,
+                    row.Padding.Top + entry.Bounds.Height / 2),
+                "left-padding" => new(row.Padding.Left / 2, row.Bounds.Height / 2),
+                "bottom-padding" => new(row.Bounds.Width / 2,
+                    row.Bounds.Height - row.Padding.Bottom / 2),
                 _ => throw new ArgumentOutOfRangeException(nameof(region))
             };
-            Assert.True(container.Bounds.Width > 0 && container.Bounds.Height > 0);
-            var point = container.TranslatePoint(localPoint, window);
+            Assert.True(row.Bounds.Width > 0 && row.Bounds.Height > 0);
+            var point = row.TranslatePoint(localPoint, window);
             Assert.NotNull(point);
 
             window.MouseDown(point.Value, MouseButton.Left);

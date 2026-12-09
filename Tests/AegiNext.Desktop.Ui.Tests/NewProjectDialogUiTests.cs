@@ -315,18 +315,21 @@ public sealed class NewProjectDialogUiTests
         var answer = dialog.ShowDialog<bool>(owner);
         try
         {
+            var overlay = UiTestActions.Find<LoadingOverlay>(dialog, "NewProjectCreatingOverlay");
             UiTestActions.SetText(UiTestActions.Find<TextBox>(dialog, "ProjectNameInput"), "bad/name");
             UiTestActions.Click(dialog, "CreateProjectButton");
             await model.Completion;
             Assert.Equal(0, attempts);
             Assert.True(model.HasError);
             Assert.True(dialog.IsVisible);
+            Assert.False(overlay.IsVisible);
             Assert.Equal("bad/name", UiTestActions.Find<TextBox>(dialog, "ProjectNameInput").Text);
             UiTestActions.SetText(UiTestActions.Find<TextBox>(dialog, "ProjectNameInput"), "Retry 中文");
             UiTestActions.Click(dialog, "CreateProjectButton");
             await model.Completion;
             Assert.Equal(1, attempts);
             Assert.True(dialog.IsVisible);
+            Assert.False(overlay.IsVisible);
             Assert.Contains("Cannot write", UiTestActions.Find<TextBlock>(dialog, "NewProjectError").Text);
             Assert.Equal("Retry 中文", model.ProjectName);
             UiTestActions.Click(dialog, "CreateProjectButton");
@@ -342,9 +345,10 @@ public sealed class NewProjectDialogUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ClosingCancelsTheCreateTokenAndRecognizesCommittedLateSuccessWithoutReopeningDialog(bool committed)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ClosingCancelsTheCreateTokenAndRecognizesCommittedLateSuccessWithoutReopeningDialog(bool committed, bool escape)
     {
         using var environment = new UiTestEnvironment();
         var owner = new Window();
@@ -367,13 +371,28 @@ public sealed class NewProjectDialogUiTests
         {
             UiTestActions.Click(dialog, "CreateProjectButton");
             Assert.Equal(1, calls);
+            var overlay = UiTestActions.Find<LoadingOverlay>(dialog, "NewProjectCreatingOverlay");
+            var cancelButton = UiTestActions.Find<Button>(dialog, "CancelButton");
+            Assert.True(overlay.IsEffectivelyVisible);
+            Assert.Equal(Localization.Get("Welcome.CreatingProject"), overlay.Message);
+            Assert.False(UiTestActions.Find<TextBox>(dialog, "ProjectNameInput").IsEffectivelyEnabled);
             Assert.False(UiTestActions.Find<Button>(dialog, "CreateProjectButton").IsEffectivelyEnabled);
-            dialog.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            Assert.True(cancelButton.IsEffectivelyEnabled);
+            Assert.False(BoundsIn(overlay, dialog).Intersects(BoundsIn(cancelButton, dialog)));
+            if (escape)
+            {
+                dialog.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            }
+            else
+            {
+                UiTestActions.Click(dialog, cancelButton);
+            }
             Assert.True(token.IsCancellationRequested);
             completion.SetResult(new(committed ? ProjectOpenStatus.OPENED : ProjectOpenStatus.CANCELLED));
 
             Assert.Equal(committed, await answer);
             Assert.Equal(committed, model.WasCreated);
+            Assert.False(model.IsCreating);
             Assert.Equal(0, notifications);
             Assert.False(dialog.IsVisible);
             Assert.Empty(owner.OwnedWindows);
@@ -392,11 +411,12 @@ public sealed class NewProjectDialogUiTests
         using var environment = new UiTestEnvironment();
         var owner = new Window();
         var selections = 0;
+        var pendingSelection = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var model = new NewProjectDialogViewModel(environment.DirectoryPath,
             (_, _) => Task.FromResult(new ProjectOpenResult(ProjectOpenStatus.OPENED)), _ =>
             {
                 selections++;
-                return Task.FromResult<string?>(null);
+                return pendingSelection.Task;
             });
         var dialog = new NewProjectDialog(model);
         owner.Show();
@@ -408,8 +428,11 @@ public sealed class NewProjectDialogUiTests
             dialog.KeyTextInput("项目 ABC 123");
             var name = input.Text;
             UiTestActions.Click(dialog, "BrowseProjectLocationButton");
-            await model.Completion;
             Assert.Equal(1, selections);
+            Assert.True(model.IsBusy);
+            Assert.False(UiTestActions.Find<LoadingOverlay>(dialog, "NewProjectCreatingOverlay").IsVisible);
+            pendingSelection.SetResult(null);
+            await model.Completion;
             Assert.Equal(environment.DirectoryPath, model.ProjectLocation);
             Localization.SetLanguage("zh-CN");
             Dispatcher.UIThread.RunJobs();
@@ -425,6 +448,7 @@ public sealed class NewProjectDialogUiTests
         }
         finally
         {
+            pendingSelection.TrySetResult(null);
             dialog.Close(false);
             owner.Close();
         }

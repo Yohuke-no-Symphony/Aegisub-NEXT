@@ -1,0 +1,19 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             x:Class="AegiNext.Desktop.Controls.Common.LoadingOverlay"
+             x:DataType="common:LoadingOverlay" x:Name="Root"
+             Classes="business-surface" Focusable="False" ClipToBounds="True">
+  <Grid Background="Transparent">
+    <Border Background="{DynamicResource PreviewBackground}" Opacity="0.42" IsHitTestVisible="False" />
+    <Border Classes="card" Width="300" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="10">
+        <TextBlock Name="LoadingStatus" Text="{Binding Message, ElementName=Root}"
+                   TextAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold"
+                   AutomationProperties.Name="{Binding Message, ElementName=Root}" AutomationProperties.LiveSetting="Polite" />
+        <ProgressBar Name="LoadingProgress" Height="3" MinHeight="3"
+                     IsIndeterminate="{Binding IsVisible, ElementName=Root}" AutomationProperties.AccessibilityView="Raw" />
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

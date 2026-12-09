@@ -1,6 +1,8 @@
 using System.Reflection;
+using AegiNext.Application;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Shortcuts;
+using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Views;
 using Avalonia;
 using Avalonia.Controls;
@@ -50,6 +52,31 @@ public sealed class AboutWindowUiTests
         {
             window.Close();
         }
+    }
+
+    /// <summary>欢迎页复用关于窗口，并在工作台接管时关闭它。</summary>
+    [AvaloniaFact]
+    public async Task WelcomeSidebarReusesAboutWindowAndClosesItWhenOpeningTheWorkbench()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        var request = new ProjectCreationRequest("About entry project", environment.DirectoryPath);
+        var dialogs = new StartupTestDialogService { NewProjectRequest = request };
+        await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => { }, dialogs: dialogs);
+        coordinator.Start();
+        await coordinator.StartupCompletion;
+        var welcome = coordinator.WelcomeWindow;
+
+        UiTestActions.Click(welcome, "WelcomeAboutButton");
+        var about = Assert.Single(welcome.OwnedWindows.OfType<AboutWindow>());
+        Assert.True(about.IsVisible);
+        Assert.Equal("AegiNext", UiTestActions.Find<TextBlock>(about, "AboutProductName").Text);
+        UiTestActions.Click(welcome, "WelcomeAboutButton");
+        Assert.Same(about, Assert.Single(welcome.OwnedWindows.OfType<AboutWindow>()));
+
+        UiTestActions.Click(welcome, "WelcomeNewProjectButton");
+        await welcome.ViewModel.NewProjectCommand.ExecutionTask!;
+        Assert.IsType<MainWindow>(coordinator.MainWindow);
+        Assert.False(about.IsVisible);
     }
 
     /// <summary>统一菜单打开唯一窗口，并显示发布元数据和当前年份版权。</summary>

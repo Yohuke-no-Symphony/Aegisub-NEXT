@@ -4,8 +4,11 @@ using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Workspace;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
@@ -30,6 +33,29 @@ public sealed class DesktopStartupLifecycleUiTests
         Assert.False(coordinator.WelcomeWindow.IsVisible);
     }
 
+    [AvaloniaFact]
+    public async Task ClosingDuringInitializationDoesNotReactivateTheWelcomeWindow()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        var activatedWindows = new List<Window>();
+        var shutdownCount = 0;
+        await using var coordinator = new DesktopStartupCoordinator(activatedWindows.Add, () => shutdownCount++);
+
+        coordinator.Start();
+        var welcome = coordinator.WelcomeWindow;
+        Assert.Equal(WelcomePhase.INITIALIZING, welcome.ViewModel.Phase);
+        Assert.True(welcome.IsVisible);
+        welcome.Close();
+        await coordinator.Completion.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await coordinator.StartupCompletion;
+
+        Assert.Same(welcome, Assert.Single(activatedWindows));
+        Assert.False(welcome.IsVisible);
+        Assert.False(welcome.ViewModel.CanInteract);
+        Assert.Null(coordinator.MainWindow);
+        Assert.Equal(1, shutdownCount);
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -42,6 +68,7 @@ public sealed class DesktopStartupLifecycleUiTests
         WorkbenchSession? candidate = null;
         var shutdownCount = 0;
         var closedAtCommit = false;
+        var phaseAtCommit = WelcomePhase.READY;
         coordinator = new(_ => { }, () => shutdownCount++,
             sessionFactory: (service, application) =>
             {
@@ -52,6 +79,7 @@ public sealed class DesktopStartupLifecycleUiTests
                     if (!closedAtCommit && session.ProjectPath == path && File.Exists(path))
                     {
                         closedAtCommit = true;
+                        phaseAtCommit = coordinator!.WelcomeWindow.ViewModel.Phase;
                         if (shutdown)
                         {
                             coordinator!.WelcomeWindow.Close();
@@ -67,15 +95,17 @@ public sealed class DesktopStartupLifecycleUiTests
         await using (coordinator)
         {
             coordinator.Start();
-            coordinator.WelcomeWindow.Show();
+            await coordinator.StartupCompletion;
             var operation = coordinator.WelcomeWindow.ViewModel.NewProjectCommand.ExecuteAsync(null);
             var dialog = Assert.Single(coordinator.WelcomeWindow.OwnedWindows.OfType<NewProjectDialog>());
+            Assert.Equal(WelcomePhase.WAITING_FOR_INPUT, coordinator.WelcomeWindow.ViewModel.Phase);
             UiTestActions.SetText(UiTestActions.Find<TextBox>(dialog, "ProjectNameInput"), request.Name);
             UiTestActions.SetText(UiTestActions.Find<TextBox>(dialog, "ProjectLocationInput"), request.ParentDirectory);
             UiTestActions.Click(dialog, "CreateProjectButton");
             await operation;
 
             Assert.True(closedAtCommit);
+            Assert.Equal(WelcomePhase.CREATING_PROJECT, phaseAtCommit);
             Assert.True(File.Exists(path));
             Assert.False(dialog.IsVisible);
             Assert.NotNull(candidate);
@@ -107,15 +137,14 @@ public sealed class DesktopStartupLifecycleUiTests
         var dialogs = new StartupTestDialogService { NewProjectRequest = request };
         await using var coordinator = new DesktopStartupCoordinator(window => active = window, () => shutdownCount++,
             dialogs: dialogs);
-        await coordinator.ApplicationContext.Initialization;
         coordinator.Start();
+        await coordinator.StartupCompletion;
         Assert.Same(coordinator.WelcomeWindow, active);
         Assert.Null(coordinator.MainWindow);
         coordinator.ApplicationContext.UpdatePreferences(value => value with
         {
             Projects = value.Projects with { WorkspaceRoot = environment.DirectoryPath }
         });
-        coordinator.WelcomeWindow.Show();
         await coordinator.WelcomeWindow.ViewModel.NewProjectCommand.ExecuteAsync(null);
         var window = coordinator.MainWindow!;
         Assert.Same(window, active);
@@ -145,14 +174,16 @@ public sealed class DesktopStartupLifecycleUiTests
         var dialogs = new StartupTestDialogService { OpenPath = path };
         var windows = new List<Window>();
         await using var coordinator = new DesktopStartupCoordinator(windows.Add, () => { }, dialogs: dialogs);
-        await coordinator.ApplicationContext.Initialization;
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
+        await coordinator.StartupCompletion;
         coordinator.ApplicationContext.UpdatePreferences(value => value with { Theme = WorkbenchTheme.DARK });
         await coordinator.WelcomeWindow.ViewModel.OpenProjectCommand.ExecuteAsync(null);
         Assert.Null(coordinator.MainWindow);
         Assert.True(coordinator.WelcomeWindow.IsVisible);
         Assert.True(coordinator.WelcomeWindow.ViewModel.HasError);
+        Assert.Equal(WelcomePhase.READY, coordinator.WelcomeWindow.ViewModel.Phase);
+        Assert.False(UiTestActions.Find<Control>(coordinator.WelcomeWindow, "WelcomeLoadingOverlay").IsVisible);
+        Assert.True(UiTestActions.Find<Button>(coordinator.WelcomeWindow, "WelcomeOpenProjectButton").IsEffectivelyEnabled);
         Assert.Empty(coordinator.ApplicationContext.RecentProjects.Entries);
         Assert.Equal(WorkbenchTheme.DARK, coordinator.ApplicationContext.Preferences.Theme);
         await ProjectStore.SaveAsync(new(), path, TestContext.Current.CancellationToken);
@@ -180,19 +211,43 @@ public sealed class DesktopStartupLifecycleUiTests
                 return new(service, applicationContext: application);
             }, dialogs: dialogs);
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
-        var command = coordinator.WelcomeWindow.ViewModel.OpenProjectCommand;
-        var pending = command.ExecuteAsync(null);
-        Assert.False(command.CanExecute(null));
-        await coordinator.WelcomeWindow.ViewModel.NewProjectCommand.ExecuteAsync(null);
-        Assert.Equal(1, dialogs.OpenCount);
-        Assert.Equal(0, dialogs.SaveCount);
-        dialogs.PendingSelection.SetResult(null);
-        await pending;
+        await coordinator.StartupCompletion;
+        var welcome = coordinator.WelcomeWindow;
+        var command = welcome.ViewModel.OpenProjectCommand;
+        UiTestActions.Click(welcome, "WelcomeOpenProjectButton");
+        var pending = command.ExecutionTask;
+        Assert.NotNull(pending);
+        try
+        {
+            Assert.Equal(WelcomePhase.WAITING_FOR_INPUT, welcome.ViewModel.Phase);
+            Assert.False(UiTestActions.Find<Control>(welcome, "WelcomeLoadingOverlay").IsVisible);
+            Assert.False(command.CanExecute(null));
+            foreach (var name in new[] { "WelcomeOpenProjectButton", "WelcomeNewProjectButton" })
+            {
+                var button = UiTestActions.Find<Button>(welcome, name);
+                Assert.False(button.IsEffectivelyEnabled);
+                var point = button.TranslatePoint(new(button.Bounds.Width / 2, button.Bounds.Height / 2), welcome);
+                Assert.NotNull(point);
+                welcome.MouseDown(point.Value, MouseButton.Left);
+                welcome.MouseUp(point.Value, MouseButton.Left);
+            }
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, dialogs.OpenCount);
+            Assert.Equal(0, dialogs.NewProjectCount);
+            Assert.Equal(0, dialogs.SaveCount);
+        }
+        finally
+        {
+            dialogs.PendingSelection.TrySetResult(null);
+            await pending;
+        }
         Assert.Equal(0, sessionCount);
         Assert.Null(coordinator.MainWindow);
-        Assert.True(coordinator.WelcomeWindow.IsVisible);
-        Assert.False(coordinator.WelcomeWindow.ViewModel.HasError);
+        Assert.True(welcome.IsVisible);
+        Assert.False(welcome.ViewModel.HasError);
+        Assert.Equal(WelcomePhase.READY, welcome.ViewModel.Phase);
+        Assert.False(UiTestActions.Find<Control>(welcome, "WelcomeLoadingOverlay").IsVisible);
+        Assert.True(command.CanExecute(null));
     }
 
     [AvaloniaFact]
@@ -210,7 +265,7 @@ public sealed class DesktopStartupLifecycleUiTests
         try
         {
             coordinator.Start();
-            coordinator.WelcomeWindow.Show();
+            await coordinator.StartupCompletion;
             coordinator.ApplicationContext.UpdatePreferences(value => value with { Language = "zh-CN" });
             var open = coordinator.WelcomeWindow.ViewModel.OpenProjectCommand.ExecuteAsync(null);
             coordinator.WelcomeWindow.Close();
@@ -253,7 +308,7 @@ public sealed class DesktopStartupLifecycleUiTests
             active = window;
         }, () => { }, dialogs: dialogs);
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
+        await coordinator.StartupCompletion;
         await coordinator.WelcomeWindow.ViewModel.NewProjectCommand.ExecuteAsync(null);
         Assert.NotNull(rejected);
         Assert.False(rejected.IsVisible);
@@ -287,15 +342,20 @@ public sealed class DesktopStartupLifecycleUiTests
                 return new(service, applicationContext: application);
             }, dialogs: dialogs);
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
-        var pending = coordinator.WelcomeWindow.ViewModel.NewProjectCommand.ExecuteAsync(null);
+        await coordinator.StartupCompletion;
+        var welcome = coordinator.WelcomeWindow;
+        UiTestActions.Click(welcome, "WelcomeNewProjectButton");
+        var pending = welcome.ViewModel.NewProjectCommand.ExecutionTask;
+        Assert.NotNull(pending);
         try
         {
             Assert.Equal(1, dialogs.NewProjectCount);
             Assert.Equal(0, dialogs.SaveCount);
             Assert.Equal(0, sessions);
             Assert.Null(coordinator.MainWindow);
-            Assert.False(coordinator.WelcomeWindow.ViewModel.OpenProjectCommand.CanExecute(null));
+            Assert.Equal(WelcomePhase.WAITING_FOR_INPUT, welcome.ViewModel.Phase);
+            Assert.False(UiTestActions.Find<Control>(welcome, "WelcomeLoadingOverlay").IsVisible);
+            Assert.False(welcome.ViewModel.OpenProjectCommand.CanExecute(null));
             dialogs.PendingNewProjectSelection.SetResult(null);
             await pending;
 
@@ -304,6 +364,7 @@ public sealed class DesktopStartupLifecycleUiTests
             Assert.True(coordinator.WelcomeWindow.IsVisible);
             Assert.False(coordinator.WelcomeWindow.ViewModel.IsBusy);
             Assert.False(coordinator.WelcomeWindow.ViewModel.HasError);
+            Assert.Equal(WelcomePhase.READY, welcome.ViewModel.Phase);
             Assert.Empty(coordinator.ApplicationContext.RecentProjects.Entries);
         }
         finally
@@ -328,7 +389,7 @@ public sealed class DesktopStartupLifecycleUiTests
                 return failed;
             }, dialogs: dialogs);
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
+        await coordinator.StartupCompletion;
 
         await coordinator.WelcomeWindow.ViewModel.NewProjectCommand.ExecuteAsync(null);
 
@@ -362,10 +423,10 @@ public sealed class DesktopStartupLifecycleUiTests
         await using var coordinator = new DesktopStartupCoordinator(window => active = window, () => shutdownCount++,
             dialogs: dialogs);
         coordinator.Start();
+        await coordinator.StartupCompletion;
         var welcome = coordinator.WelcomeWindow;
         var viewModel = welcome.ViewModel;
         var context = coordinator.ApplicationContext;
-        welcome.Show();
         await viewModel.NewProjectCommand.ExecuteAsync(null);
         var first = coordinator.MainWindow!;
         context.UpdatePreferences(value => value with { Theme = WorkbenchTheme.DARK });
@@ -409,7 +470,7 @@ public sealed class DesktopStartupLifecycleUiTests
         var shutdownCount = 0;
         await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => shutdownCount++, dialogs: dialogs);
         coordinator.Start();
-        coordinator.WelcomeWindow.Show();
+        await coordinator.StartupCompletion;
         await coordinator.WelcomeWindow.ViewModel.NewProjectCommand.ExecuteAsync(null);
         var window = coordinator.MainWindow!;
         window.Session.Editor.Apply("Pending change", document => document with { Name = "Pending" });

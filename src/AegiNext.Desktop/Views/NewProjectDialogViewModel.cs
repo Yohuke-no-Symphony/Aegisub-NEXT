@@ -17,6 +17,7 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
     private string? errorKey;
     private Exception? error;
     private bool isBusy;
+    private bool isCreating;
     private bool disposed;
 
     internal NewProjectDialogViewModel(string workspaceRoot,
@@ -91,6 +92,13 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>项目创建请求已提交并在等待结果。</summary>
+    public bool IsCreating
+    {
+        get => isCreating;
+        private set => SetProperty(ref isCreating, value);
+    }
+
     /// <summary>允许编辑当前创建草稿。</summary>
     public bool CanInteract => !IsBusy && !disposed;
 
@@ -143,6 +151,7 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         }
         IsBusy = true;
         SetError(null);
+        IsCreating = true;
         try
         {
             var result = await create(request, token);
@@ -172,6 +181,7 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            IsCreating = false;
             if (!disposed)
             {
                 IsBusy = false;

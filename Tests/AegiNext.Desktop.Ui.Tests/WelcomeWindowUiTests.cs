@@ -2,6 +2,7 @@ using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Views;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -37,15 +38,19 @@ public sealed class WelcomeWindowUiTests
         try
         {
             window.Show();
-            UiTestActions.Find<TextBox>(window, "ProjectSearchInput").Text = "中文";
+            var search = UiTestActions.Find<TextBox>(window, "ProjectSearchInput");
+            Click(window, search, MouseButton.Left);
+            window.KeyTextInput("中文");
             var item = Assert.Single(viewModel.Projects);
             Assert.Equal(first, item.Path);
             var list = UiTestActions.Find<ListBox>(window, "RecentProjectList");
             Assert.Same(item, list.SelectedItem);
-            Assert.True(list.Focus());
+            Assert.True(ProjectContainer(window, item).Focus());
             UiTestActions.Press(window, Key.Enter);
             Assert.Equal(first, opened);
-            UiTestActions.Find<TextBox>(window, "ProjectSearchInput").Text = "no match";
+            Click(window, search, MouseButton.Left);
+            search.SelectAll();
+            window.KeyTextInput("no match");
             Assert.Empty(viewModel.Projects);
             Assert.True(UiTestActions.Find<TextBlock>(window, "WelcomeEmptyState").IsVisible);
             Assert.Equal("No matching projects", viewModel.EmptyTitle);
@@ -57,27 +62,55 @@ public sealed class WelcomeWindowUiTests
     }
 
     [AvaloniaFact]
-    public async Task BusyStateDisablesAllProjectActionsAndLanguageRefreshKeepsSearch()
+    public async Task LoadingBlocksContentWithoutCoveringWindowChromeAndLanguageRefreshKeepsSearch()
     {
         using var environment = new UiTestEnvironment();
         await using var history = new RecentProjectService(environment.DirectoryPath);
         var viewModel = new WelcomeViewModel(history, () => Task.CompletedTask,
-            _ => Task.CompletedTask, () => Task.CompletedTask);
+            _ => Task.CompletedTask, () => Task.CompletedTask, _ => Task.CompletedTask,
+            openAbout: () => { }, checkUpdates: () => Task.CompletedTask);
         var window = new WelcomeWindow(viewModel);
         try
         {
             window.Show();
-            UiTestActions.Find<TextBox>(window, "ProjectSearchInput").Text = "中文123";
-            viewModel.IsBusy = true;
+            var search = UiTestActions.Find<TextBox>(window, "ProjectSearchInput");
+            Click(window, search, MouseButton.Left);
+            window.KeyTextInput("中文123");
+            viewModel.Phase = WelcomePhase.OPENING_PROJECT;
+            var overlay = UiTestActions.Find<Control>(window, "WelcomeLoadingOverlay");
+            Assert.True(overlay.IsVisible);
+            Assert.False(search.IsEffectivelyEnabled);
             Assert.False(UiTestActions.Find<Button>(window, "WelcomeNewProjectButton").IsEffectivelyEnabled);
             Assert.False(UiTestActions.Find<Button>(window, "WelcomeOpenProjectButton").IsEffectivelyEnabled);
+            Assert.False(UiTestActions.Find<Button>(window, "WelcomeEffectLibraryButton").IsEffectivelyEnabled);
             Assert.False(UiTestActions.Find<Button>(window, "WelcomeSettingsButton").IsEffectivelyEnabled);
+            Assert.False(UiTestActions.Find<Button>(window, "WelcomeCheckUpdatesButton").IsEffectivelyEnabled);
+            Assert.False(UiTestActions.Find<Button>(window, "WelcomeAboutButton").IsEffectivelyEnabled);
+            var overlayBounds = WindowBounds(overlay, window);
+            Assert.True(overlayBounds.Contains(WindowBounds(UiTestActions.Find<Control>(window, "WelcomeActionSidebar"), window)));
+            Assert.True(overlayBounds.Contains(WindowBounds(UiTestActions.Find<Control>(window, "WelcomeProjectPane"), window)));
+            Assert.True(window.TitleBar.IsEffectivelyEnabled);
+            Assert.True(WindowBounds(window.TitleBar, window).Bottom <= overlayBounds.Top);
+
+            var previousMessage = viewModel.LoadingMessage;
             Localization.SetLanguage("zh-CN");
             Assert.Equal("欢迎使用 AegiNext", window.Title);
             Assert.Equal("中文123", viewModel.SearchText);
             Assert.Equal("没有匹配的项目", viewModel.EmptyTitle);
-            viewModel.IsBusy = false;
+            Assert.False(string.IsNullOrWhiteSpace(viewModel.LoadingMessage));
+            Assert.NotEqual(previousMessage, viewModel.LoadingMessage);
+            var status = UiTestActions.Find<TextBlock>(overlay, "LoadingStatus");
+            Assert.Equal(viewModel.LoadingMessage, status.Text);
+            Assert.Equal(viewModel.LoadingMessage, AutomationProperties.GetName(status));
+            Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(status));
+
+            viewModel.Phase = WelcomePhase.READY;
+            Assert.False(overlay.IsVisible);
+            Assert.True(search.IsEffectivelyEnabled);
             Assert.True(UiTestActions.Find<Button>(window, "WelcomeOpenProjectButton").IsEffectivelyEnabled);
+            Assert.True(UiTestActions.Find<Button>(window, "WelcomeEffectLibraryButton").IsEffectivelyEnabled);
+            Assert.True(UiTestActions.Find<Button>(window, "WelcomeCheckUpdatesButton").IsEffectivelyEnabled);
+            Assert.True(UiTestActions.Find<Button>(window, "WelcomeAboutButton").IsEffectivelyEnabled);
         }
         finally
         {
@@ -113,15 +146,16 @@ public sealed class WelcomeWindowUiTests
             var item = Assert.Single(viewModel.Projects);
             Assert.Equal(missing, item.IsUnavailable);
             var entry = ProjectEntry(window, item);
-            menu = entry.ContextMenu;
+            menu = Assert.Single(entry.GetVisualAncestors().OfType<Border>(), border => border.ContextMenu is not null)
+                .ContextMenu;
             Assert.NotNull(menu);
 
             Click(window, UiTestActions.Find<Border>(entry, "ProjectIcon"), MouseButton.Right);
 
             Assert.True(menu.IsOpen);
             Assert.Empty(opened);
-            var remove = Assert.Single(menu.Items.OfType<MenuItem>());
-            Assert.Equal(Localization.Get("Welcome.RemoveFromRecent"), remove.Header);
+            var remove = Assert.Single(menu.Items.OfType<MenuItem>(),
+                menuItem => Equals(Localization.Get("Welcome.RemoveProject"), menuItem.Header));
             Assert.Same(item, remove.CommandParameter);
             var popup = TopLevel.GetTopLevel(remove);
             Assert.NotNull(popup);
@@ -226,8 +260,8 @@ public sealed class WelcomeWindowUiTests
             Assert.False(viewModel.OpenSelectedProjectCommand.CanExecute(null));
 
             Click(window, icon, MouseButton.Left);
-            var list = UiTestActions.Find<ListBox>(window, "RecentProjectList");
-            Assert.True(list.Focus());
+            var container = ProjectContainer(window, item);
+            Assert.True(container.Focus());
             UiTestActions.Press(window, Key.Enter);
 
             Assert.Empty(opened);
@@ -243,11 +277,11 @@ public sealed class WelcomeWindowUiTests
             Assert.NotEqual(Colors.Gainsboro, Assert.IsAssignableFrom<ISolidColorBrush>(icon.Background).Color);
             Assert.Empty(item.Availability);
             Assert.True(viewModel.OpenSelectedProjectCommand.CanExecute(null));
-            Assert.True(list.Focus());
+            Assert.True(container.Focus());
             UiTestActions.Press(window, Key.Enter);
             Assert.Equal(path, Assert.Single(opened));
 
-            Click(window, icon, MouseButton.Left);
+            Click(window, entry, MouseButton.Left);
             Assert.Equal(new[] { path, path }, opened);
         }
         finally
@@ -257,54 +291,112 @@ public sealed class WelcomeWindowUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData(800, 520)]
-    [InlineData(1200, 800)]
-    public async Task TopToolbarKeepsSettingsOnTheRightAndRecentProjectsUseTheFullContentWidth(double width,
-        double height)
+    [InlineData(800, 520, "en-US", false)]
+    [InlineData(800, 520, "zh-CN", true)]
+    [InlineData(800, 520, "ja-JP", false)]
+    [InlineData(1200, 800, "en-US", true)]
+    [InlineData(1200, 800, "zh-CN", false)]
+    [InlineData(1200, 800, "ja-JP", true)]
+    public async Task ActionSidebarAndProjectPaneStayAlignedWithoutClipping(double width, double height,
+        string language, bool dark)
     {
         using var environment = new UiTestEnvironment();
         await using var history = new RecentProjectService(environment.DirectoryPath);
-        var path = Path.Combine(environment.DirectoryPath, "中文 Project 123.aeginext");
+        var longName = string.Concat(Enumerable.Repeat("Project 中文 123 ", 10));
+        var path = Path.Combine(environment.DirectoryPath, longName + ".aeginext");
         await File.WriteAllTextAsync(path, "fixture", TestContext.Current.CancellationToken);
         await history.RecordAsync(path);
         var viewModel = new WelcomeViewModel(history, () => Task.CompletedTask,
             _ => Task.CompletedTask, () => Task.CompletedTask);
-        var window = new WelcomeWindow(viewModel);
+        var window = new WelcomeWindow(viewModel)
+        {
+            Width = width,
+            Height = height,
+            RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light
+        };
         try
         {
-            Localization.SetLanguage("zh-CN");
-            window.Width = width;
-            window.Height = height;
+            Localization.SetLanguage(language);
             window.Show();
             UpdateLayout(window);
-            foreach (var name in new[] { "ProjectSearchInput", "WelcomeNewProjectButton", "WelcomeOpenProjectButton", "WelcomeSettingsButton" })
+            var sidebar = WindowBounds(UiTestActions.Find<Control>(window, "WelcomeActionSidebar"), window);
+            var projectPane = WindowBounds(UiTestActions.Find<Control>(window, "WelcomeProjectPane"), window);
+            var search = WindowBounds(UiTestActions.Find<TextBox>(window, "ProjectSearchInput"), window);
+            var projects = WindowBounds(UiTestActions.Find<ListBox>(window, "RecentProjectList"), window);
+            var client = new Rect(window.ClientSize);
+            Assert.True(client.Contains(sidebar));
+            Assert.True(client.Contains(projectPane));
+            Assert.True(sidebar.Right <= projectPane.Left);
+            Assert.True(projectPane.Width > sidebar.Width);
+            Assert.True(WindowBounds(window.TitleBar, window).Bottom <= sidebar.Top);
+            Assert.True(projectPane.Contains(search));
+            Assert.True(projectPane.Contains(projects));
+            Assert.True(search.Width >= 100 && search.Height >= 32);
+            Assert.True(search.Bottom <= projects.Top);
+
+            string[] actionNames = ["WelcomeNewProjectButton", "WelcomeOpenProjectButton",
+                "WelcomeEffectLibraryButton", "WelcomeSettingsButton", "WelcomeCheckUpdatesButton", "WelcomeAboutButton"];
+            var previousBottom = sidebar.Top;
+            foreach (var name in actionNames)
             {
-                var control = UiTestActions.Find<Control>(window, name);
-                var origin = control.TranslatePoint(new(), window);
-                Assert.NotNull(origin);
-                Assert.True(control.Bounds.Width > 0 && control.Bounds.Height >= 32);
-                Assert.True(origin.Value.X >= 0);
-                Assert.True(origin.Value.X + control.Bounds.Width <= window.ClientSize.Width + 1);
-                Assert.True(origin.Value.Y + control.Bounds.Height <= window.ClientSize.Height + 1);
+                var button = UiTestActions.Find<Button>(window, name);
+                var action = WindowBounds(button, window);
+                Assert.True(sidebar.Contains(action));
+                Assert.True(action.Width > 0 && action.Height >= 32);
+                Assert.True(previousBottom <= action.Top);
+                previousBottom = action.Bottom;
+
+                var label = Assert.Single(button.GetVisualDescendants().OfType<TextBlock>(), value =>
+                    !string.IsNullOrWhiteSpace(value.Text));
+                var labelBounds = WindowBounds(label, window);
+                Assert.True(action.Contains(labelBounds), $"{name} ({action}) clips its label ({labelBounds}).");
             }
 
-            var search = WindowBounds(UiTestActions.Find<TextBox>(window, "ProjectSearchInput"), window);
-            var create = WindowBounds(UiTestActions.Find<Button>(window, "WelcomeNewProjectButton"), window);
-            var open = WindowBounds(UiTestActions.Find<Button>(window, "WelcomeOpenProjectButton"), window);
-            var settings = WindowBounds(UiTestActions.Find<Button>(window, "WelcomeSettingsButton"), window);
-            var projects = WindowBounds(UiTestActions.Find<ListBox>(window, "RecentProjectList"), window);
-            Assert.InRange(search.Left, 16, 40);
-            Assert.True(search.Width >= 100);
-            Assert.True(search.Right < create.Left);
-            Assert.True(create.Right < open.Left);
-            Assert.True(open.Right < settings.Left);
-            Assert.InRange(settings.Right, window.ClientSize.Width - 40, window.ClientSize.Width - 16);
-            Assert.InRange(Math.Abs(create.Center.Y - search.Center.Y), 0, 1);
-            Assert.InRange(Math.Abs(open.Center.Y - search.Center.Y), 0, 1);
-            Assert.InRange(Math.Abs(settings.Center.Y - search.Center.Y), 0, 1);
-            Assert.True(projects.Top > settings.Bottom + 8);
-            Assert.InRange(Math.Abs(projects.Left - search.Left), 0, 1);
-            Assert.InRange(Math.Abs(projects.Right - settings.Right), 0, 1);
+            var entry = ProjectEntry(window, Assert.Single(viewModel.Projects));
+            var pathLabel = Assert.Single(entry.GetVisualDescendants().OfType<TextBlock>(),
+                label => label.Classes.Contains("project-path"));
+            Assert.Equal(path, pathLabel.Text);
+            Assert.Equal(TextTrimming.CharacterEllipsis, pathLabel.TextTrimming);
+            Assert.True(projects.Contains(WindowBounds(pathLabel, window)));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task MouseWheelScrollsTheRecentProjectsIndependentlyOfTheSidebarAndSearch()
+    {
+        using var environment = new UiTestEnvironment();
+        await using var history = new RecentProjectService(environment.DirectoryPath);
+        foreach (var index in Enumerable.Range(1, 16))
+        {
+            var path = Path.Combine(environment.DirectoryPath, $"Project {index}.aeginext");
+            await File.WriteAllTextAsync(path, "fixture", TestContext.Current.CancellationToken);
+            await history.RecordAsync(path);
+        }
+        var viewModel = new WelcomeViewModel(history, () => Task.CompletedTask,
+            _ => Task.CompletedTask, () => Task.CompletedTask);
+        var window = new WelcomeWindow(viewModel) { Width = 800, Height = 520 };
+        try
+        {
+            window.Show();
+            var sidebar = UiTestActions.Find<Control>(window, "WelcomeActionSidebar");
+            var search = UiTestActions.Find<TextBox>(window, "ProjectSearchInput");
+            var list = UiTestActions.Find<ListBox>(window, "RecentProjectList");
+            var scroll = Assert.Single(list.GetVisualDescendants().OfType<ScrollViewer>());
+            var sidebarBounds = WindowBounds(sidebar, window);
+            var searchBounds = WindowBounds(search, window);
+            var previousOffset = scroll.Offset;
+
+            window.MouseWheel(WindowBounds(list, window).Center, new(0, -6), RawInputModifiers.None);
+            UpdateLayout(window);
+
+            Assert.True(scroll.Offset.Y > previousOffset.Y);
+            Assert.Equal(previousOffset.X, scroll.Offset.X);
+            Assert.Equal(sidebarBounds, WindowBounds(sidebar, window));
+            Assert.Equal(searchBounds, WindowBounds(search, window));
         }
         finally
         {
@@ -314,12 +406,16 @@ public sealed class WelcomeWindowUiTests
 
     private static Grid ProjectEntry(WelcomeWindow window, RecentProjectListItem item)
     {
+        return Assert.Single(ProjectContainer(window, item).GetVisualDescendants().OfType<Grid>(),
+            candidate => candidate.Classes.Contains("project-entry"));
+    }
+
+    private static ListBoxItem ProjectContainer(WelcomeWindow window, RecentProjectListItem item)
+    {
         UpdateLayout(window);
         var list = UiTestActions.Find<ListBox>(window, "RecentProjectList");
-        var container = Assert.Single(list.GetVisualDescendants().OfType<ListBoxItem>(),
+        return Assert.Single(list.GetVisualDescendants().OfType<ListBoxItem>(),
             candidate => ReferenceEquals(candidate.DataContext, item));
-        return Assert.Single(container.GetVisualDescendants().OfType<Grid>(),
-            candidate => candidate.Classes.Contains("project-entry"));
     }
 
     private static void Click(TopLevel host, Control target, MouseButton button)

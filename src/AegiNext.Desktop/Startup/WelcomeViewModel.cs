@@ -12,13 +12,14 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
     private RecentProjectListItem[] projects = [];
     private WelcomeListItem[] items = [];
     private RecentProjectListItem? selectedProject;
-    private bool isBusy;
+    private WelcomePhase phase;
     private string? error;
     private string? errorKey;
     private string title = Localization.Get("Welcome.Title");
 
     internal WelcomeViewModel(RecentProjectService history, Func<Task> createProject,
-        Func<string?, Task> openProject, Func<Task> openSettings, Func<EffectLibraryPage, Task>? openEffectLibrary = null)
+        Func<string?, Task> openProject, Func<Task> openSettings, Func<EffectLibraryPage, Task>? openEffectLibrary = null,
+        Action? openAbout = null, Func<Task>? checkUpdates = null)
     {
         this.history = history;
         NewProjectCommand = new(createProject, CanStart);
@@ -26,6 +27,8 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
         OpenSelectedProjectCommand = new(() => openProject(SelectedProject!.Path),
             () => CanStart() && SelectedProject is { IsUnavailable: false });
         SettingsCommand = new(openSettings, CanStart);
+        AboutCommand = new(() => openAbout?.Invoke(), () => CanStart() && openAbout is not null);
+        CheckUpdatesCommand = new(() => checkUpdates?.Invoke() ?? Task.CompletedTask, () => CanStart() && checkUpdates is not null);
         StyleLibraryCommand = new(() => openEffectLibrary!(EffectLibraryPage.STYLES), () => CanStart() && openEffectLibrary is not null);
         EffectScriptsCommand = new(() => openEffectLibrary!(EffectLibraryPage.EFFECTS), () => CanStart() && openEffectLibrary is not null);
         EffectLibraryTransferCommand = new(() => openEffectLibrary!(EffectLibraryPage.TRANSFER), () => CanStart() && openEffectLibrary is not null);
@@ -52,6 +55,8 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand OpenProjectCommand { get; }
     public AsyncRelayCommand OpenSelectedProjectCommand { get; }
     public AsyncRelayCommand SettingsCommand { get; }
+    public RelayCommand AboutCommand { get; }
+    public AsyncRelayCommand CheckUpdatesCommand { get; }
     public AsyncRelayCommand StyleLibraryCommand { get; }
     public AsyncRelayCommand EffectScriptsCommand { get; }
     public AsyncRelayCommand EffectLibraryTransferCommand { get; }
@@ -59,13 +64,23 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand<RecentProjectListItem> ToggleProjectPinCommand { get; }
     public IReadOnlyList<RecentProjectListItem> Projects => projects;
     public IReadOnlyList<WelcomeListItem> Items => items;
-    public bool HasProjects => projects.Length > 0;
-    public bool IsEmpty => !HasProjects;
+    public bool HasProjects => !IsInitializing && projects.Length > 0;
+    public bool IsEmpty => !IsInitializing && projects.Length == 0;
     public string Title => title;
     public string EmptyTitle => Localization.Get(string.IsNullOrWhiteSpace(SearchText)
         ? "Welcome.NoRecentProjects" : "Welcome.NoMatchingProjects");
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
+    public bool IsBusy => Phase != WelcomePhase.READY;
     public bool CanInteract => !IsBusy;
+    public bool IsInitializing => Phase == WelcomePhase.INITIALIZING;
+    public bool IsLoading => Phase is WelcomePhase.INITIALIZING or WelcomePhase.OPENING_PROJECT or WelcomePhase.CREATING_PROJECT;
+    public string LoadingMessage => Phase switch
+    {
+        WelcomePhase.INITIALIZING => Localization.Get("Welcome.Initializing"),
+        WelcomePhase.OPENING_PROJECT => Localization.Get("Welcome.OpeningProject"),
+        WelcomePhase.CREATING_PROJECT => Localization.Get("Welcome.CreatingProject"),
+        _ => string.Empty
+    };
 
     public string SearchText
     {
@@ -108,18 +123,32 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
         }
     }
 
-    public bool IsBusy
+    internal WelcomePhase Phase
     {
-        get => isBusy;
-        internal set
+        get => phase;
+        set
         {
-            if (SetProperty(ref isBusy, value))
+            var wasBusy = IsBusy;
+            if (!SetProperty(ref phase, value))
             {
+                return;
+            }
+
+            OnPropertyChanged(nameof(LoadingMessage));
+            OnPropertyChanged(nameof(IsLoading));
+            OnPropertyChanged(nameof(IsInitializing));
+            OnPropertyChanged(nameof(HasProjects));
+            OnPropertyChanged(nameof(IsEmpty));
+            if (wasBusy != IsBusy)
+            {
+                OnPropertyChanged(nameof(IsBusy));
                 OnPropertyChanged(nameof(CanInteract));
                 NewProjectCommand.NotifyCanExecuteChanged();
                 OpenProjectCommand.NotifyCanExecuteChanged();
                 OpenSelectedProjectCommand.NotifyCanExecuteChanged();
                 SettingsCommand.NotifyCanExecuteChanged();
+                AboutCommand.NotifyCanExecuteChanged();
+                CheckUpdatesCommand.NotifyCanExecuteChanged();
                 StyleLibraryCommand.NotifyCanExecuteChanged();
                 EffectScriptsCommand.NotifyCanExecuteChanged();
                 EffectLibraryTransferCommand.NotifyCanExecuteChanged();
@@ -155,6 +184,10 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
 
     internal void RefreshAvailability()
     {
+        if (IsInitializing)
+        {
+            return;
+        }
         foreach (var project in projects)
         {
             project.Refresh();
@@ -165,7 +198,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
     private bool CanStart() => !IsBusy;
     private void OnHistoryChanged(object? sender, EventArgs e) => RefreshProjects();
 
-    private void RefreshProjects()
+    internal void RefreshProjects()
     {
         var selectedPath = SelectedProject?.Path;
         var query = SearchText.Trim();
@@ -202,6 +235,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(EmptyTitle));
         OnPropertyChanged(nameof(Error));
+        OnPropertyChanged(nameof(LoadingMessage));
         foreach (var section in items.OfType<WelcomeProjectSection>())
         {
             section.RefreshLanguage();
