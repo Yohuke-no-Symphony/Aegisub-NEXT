@@ -63,12 +63,6 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         set => ApplyPreferences(preferences with { AdvancedMode = value });
     }
 
-    public bool ShowAudioOnSeparateTracks
-    {
-        get => preferences.ShowAudioOnSeparateTracks;
-        set => ApplyPreferences(preferences with { ShowAudioOnSeparateTracks = value });
-    }
-
     public bool UseAutomaticWorkers
     {
         get => preferences.Execution.MaximumWorkers == 0;
@@ -412,7 +406,6 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Preferences));
         OnPropertyChanged(nameof(AdvancedMode));
-        OnPropertyChanged(nameof(ShowAudioOnSeparateTracks));
         OnPropertyChanged(nameof(UseAutomaticWorkers));
         OnPropertyChanged(nameof(CanEditMaximumWorkers));
         OnPropertyChanged(nameof(SegmentSamples));

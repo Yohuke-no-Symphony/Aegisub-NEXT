@@ -28,8 +28,6 @@
       <Border Classes="card">
         <StackPanel Spacing="12">
           <TextBlock Classes="heading" Text="{Loc Key=Settings.AudioDisplay}" />
-          <CheckBox Name="AudioSeparateTracksCheckBox" Content="{Loc Key=Settings.AudioSeparateTracks}"
-                    IsChecked="{Binding ShowAudioOnSeparateTracks, Mode=TwoWay}" />
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
             <inputs:NumericDragLabel Name="SpectrogramTrackHeightInputTitle" Text="{Loc Key=Settings.SpectrogramTrackHeight}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrogramTrackHeightInput}" />
             <inputs:NumericDraftInput Name="SpectrogramTrackHeightInput" Grid.Column="1" RawText="{Binding SpectrogramTrackHeightText, Mode=TwoWay}"

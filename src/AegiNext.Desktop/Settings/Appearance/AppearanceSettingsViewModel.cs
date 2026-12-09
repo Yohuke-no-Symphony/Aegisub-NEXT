@@ -11,6 +11,7 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
     private bool timelineDragOffsetTooltipEnabled;
     private bool timelineDragTimestampTooltipEnabled;
     private bool timelineDragTimestampTooltipOnClick;
+    private bool showAudioOnSeparateTracks;
     private int themeIndex;
     private string languageId = "system";
     private int menuLocationIndex;
@@ -61,6 +62,18 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
         set
         {
             if (value is 0 or 1 && SetProperty(ref timelineDragTimestampTooltipOnClick, value == 0))
+            {
+                NotifyChanged();
+            }
+        }
+    }
+
+    public bool ShowAudioOnSeparateTracks
+    {
+        get => showAudioOnSeparateTracks;
+        set
+        {
+            if (SetProperty(ref showAudioOnSeparateTracks, value))
             {
                 NotifyChanged();
             }
@@ -137,6 +150,7 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
             TimelineDragOffsetTooltipEnabled = value.TimelineDragOffsetTooltipEnabled;
             TimelineDragTimestampTooltipEnabled = value.TimelineDragTimestampTooltipEnabled;
             TimelineTimestampTriggerIndex = value.TimelineDragTimestampTooltipOnClick ? 0 : 1;
+            ShowAudioOnSeparateTracks = value.AudioAnalysis.ShowAudioOnSeparateTracks;
             RefreshLanguage();
         }
         finally
@@ -195,6 +209,6 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
         Changed?.Invoke(this,
             new(preferences.Theme, preferences.Language, preferences.WindowMenuOnMac,
                 preferences.TimelineDragOffsetTooltipEnabled, preferences.TimelineDragTimestampTooltipEnabled,
-                preferences.TimelineDragTimestampTooltipOnClick));
+                preferences.TimelineDragTimestampTooltipOnClick, ShowAudioOnSeparateTracks));
     }
 }

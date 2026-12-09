@@ -53,6 +53,9 @@
               <ComboBoxItem Content="{Loc Key=Settings.TimelineTimestampDragOnly}" />
             </ComboBox>
           </Grid>
+          <CheckBox Name="AudioSeparateTracksCheckBox"
+                    Content="{Loc Key=Settings.AudioSeparateTracks}"
+                    IsChecked="{Binding ShowAudioOnSeparateTracks, Mode=TwoWay}" />
         </StackPanel>
       </Border>
     </StackPanel>

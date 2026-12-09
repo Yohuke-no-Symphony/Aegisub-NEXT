@@ -20,7 +20,7 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class TimelineDisplayOptionsUiTests
 {
     [AvaloniaFact]
-    public async Task AudioAnalysisSettingUpdatesTheTimelineImmediatelyWithoutEditingTheProject()
+    public async Task AppearanceSettingUpdatesAudioTracksImmediatelyWithoutEditingTheProject()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
@@ -32,8 +32,9 @@ public sealed class TimelineDisplayOptionsUiTests
         var settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
         try
         {
-            settings.SelectPage(SettingsPage.AUDIO_ANALYSIS);
+            settings.SelectPage(SettingsPage.APPEARANCE);
             var checkBox = UiTestActions.Find<CheckBox>(settings, "AudioSeparateTracksCheckBox");
+            Assert.True(checkBox.IsEffectivelyVisible);
             Assert.False(checkBox.IsChecked);
             var rebuilds = 0;
             settings.AudioAnalysisRebuildRequested += (_, _) => rebuilds++;
@@ -44,7 +45,9 @@ public sealed class TimelineDisplayOptionsUiTests
             Assert.True(timeline.ContentHeight > originalHeight);
             Assert.Equal(originalViewport, timeline.Viewport);
 
+            settings.SelectPage(SettingsPage.AUDIO_ANALYSIS);
             UiTestActions.Click(settings, "ResetAudioAnalysisButton");
+            Assert.False(checkBox.IsEffectivelyVisible);
             Assert.False(checkBox.IsChecked);
             Assert.False(timeline.ShowAudioOnSeparateTracks);
             Assert.Equal(originalHeight, timeline.ContentHeight);
