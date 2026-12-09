@@ -1,6 +1,7 @@
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Editing;
+using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Styling;
 using Avalonia;
 using Avalonia.Controls;
@@ -28,6 +29,8 @@ public sealed partial class SubtitleTimelineControl
     private readonly TimelineDrawingCache trackHeaderDrawing = new();
     private readonly TimelineDrawingCache markerDrawing = new();
     private readonly TimelineDrawingCache previewDrawing = new();
+    private TimelineGridPalette gridPalette = new();
+    private (Pen TimeGrid, Pen TrackSeparator) gridPens;
     private Dictionary<Guid, TimelineVisibleClipIndex> rowClipIndexes = [];
     private Dictionary<Guid, ProjectLayer> subtitleLayersByCue = [];
     private readonly Dictionary<Guid, IReadOnlyList<ProjectLayer>> visibleClipsByRow = [];
@@ -54,6 +57,32 @@ public sealed partial class SubtitleTimelineControl
 
     private Guid? PreviewLayerId => timingPreview is { } preview
         ? subtitleLayersByCue.GetValueOrDefault(preview.CueId)?.Id : null;
+
+    internal void SetGridPalette(TimelineGridPalette value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (gridPalette == value)
+        {
+            return;
+        }
+
+        value.Validate();
+        gridPens = CreateGridPens(value);
+        if (gridPalette.TrackSeparator != value.TrackSeparator)
+        {
+            audioDrawing.Dispose();
+            clipDrawing.Dispose();
+            trackHeaderDrawing.Dispose();
+        }
+        gridPalette = value;
+        InvalidateVisual();
+    }
+
+    private static (Pen TimeGrid, Pen TrackSeparator) CreateGridPens(TimelineGridPalette palette)
+    {
+        return (new(new SolidColorBrush(AudioGraphColorRamp.Parse(palette.TimeGridLine))),
+            new(new SolidColorBrush(AudioGraphColorRamp.Parse(palette.TrackSeparator))));
+    }
 
     private void RenderCachedTimeline(DrawingContext context)
     {
@@ -267,7 +296,6 @@ public sealed partial class SubtitleTimelineControl
 
     private void DrawTimelineRows(DrawingContext context, bool previewOnly)
     {
-        var grid = drawingPalette.Grid;
         IReadOnlyList<TimelineRow> drawingRows = previewOnly
             ? PreviewLayerId is { } id && rowsByLayer.TryGetValue(id, out var previewRow) ? new[] { previewRow } : []
             : rows;
@@ -283,7 +311,7 @@ public sealed partial class SubtitleTimelineControl
 
                 if (!previewOnly)
                 {
-                    context.DrawLine(grid, new(HeaderWidth, y + row.Height), new(Bounds.Width, y + row.Height));
+                    context.DrawLine(gridPens.TrackSeparator, new(HeaderWidth, y + row.Height), new(Bounds.Width, y + row.Height));
                 }
                 if (row.CurveHeight > 0)
                 {
@@ -435,19 +463,19 @@ public sealed partial class SubtitleTimelineControl
 
     private void DrawTimelineRuler(DrawingContext context)
     {
-        var grid = drawingPalette.Grid;
         context.DrawRectangle(drawingPalette.Surface, null,
             new(0, 0, Bounds.Width, RulerHeight));
-        context.DrawLine(grid, new(HeaderWidth - 0.5, 0), new(HeaderWidth - 0.5, Bounds.Height));
+        context.DrawLine(drawingPalette.Grid, new(HeaderWidth - 0.5, 0), new(HeaderWidth - 0.5, Bounds.Height));
         var step = TimelineTimeScale.MajorStep(PixelsPerSecond);
         var minor = Seconds(TimelineTimeScale.MinorStep(PixelsPerSecond));
+        var minorTicksPerMajor = Math.Round(step / minor);
         for (var index = Math.Ceiling(ViewStart / minor); index * minor <= ViewStart + VisibleDuration; index++)
         {
             var tick = index * minor;
             var x = X(tick);
-            if (x >= HeaderWidth)
+            if (x >= HeaderWidth && index % minorTicksPerMajor != 0)
             {
-                context.DrawLine(grid, new(x, RulerHeight - 3), new(x, RulerHeight));
+                context.DrawLine(gridPens.TimeGrid, new(x, RulerHeight - 3), new(x, RulerHeight));
             }
         }
         for (var index = Math.Ceiling(ViewStart / step); index * step <= ViewStart + VisibleDuration; index++)
@@ -456,7 +484,7 @@ public sealed partial class SubtitleTimelineControl
             var x = X(tick);
             if (x >= HeaderWidth)
             {
-                context.DrawLine(grid, new(x, RulerHeight - 6), new(x, Bounds.Height));
+                context.DrawLine(gridPens.TimeGrid, new(x, RulerHeight - 6), new(x, Bounds.Height));
                 DrawText(context, TimelineTimeScale.Label(tick, step), new(x + 3, 2), drawingPalette.Foreground, 10);
             }
         }

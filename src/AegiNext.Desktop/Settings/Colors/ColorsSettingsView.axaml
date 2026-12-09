@@ -45,6 +45,14 @@
         <StackPanel Spacing="12">
           <TextBlock Text="{Loc Key=Settings.TimelineClipColors}" />
           <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
+            <TextBlock Text="{Loc Key=Settings.TimelineTimeGridLine}" VerticalAlignment="Center" />
+            <controls:ColorDraftInput Name="TimelineTimeGridLinePicker" Draft="{Binding TimeGridLineDraft}" Grid.Column="1" />
+          </Grid>
+          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
+            <TextBlock Text="{Loc Key=Settings.TimelineTrackSeparator}" VerticalAlignment="Center" />
+            <controls:ColorDraftInput Name="TimelineTrackSeparatorPicker" Draft="{Binding TrackSeparatorDraft}" Grid.Column="1" />
+          </Grid>
+          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
             <TextBlock Text="{Loc Key=Settings.TimelineMediaRangeFill}" VerticalAlignment="Center" />
             <controls:ColorDraftInput Name="TimelineMediaRangeFillPicker" Draft="{Binding MediaRangeFillDraft}" Grid.Column="1" />
           </Grid>

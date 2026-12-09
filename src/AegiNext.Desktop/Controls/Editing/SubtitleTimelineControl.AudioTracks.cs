@@ -195,7 +195,7 @@ public sealed partial class SubtitleTimelineControl
         if (IsAudioTrackInViewport(AudioTracksY, spectrumTrackHeight))
         {
             DrawSpectrograms(context, new(body.Left, AudioTracksY, body.Width, spectrumTrackHeight));
-            context.DrawLine(drawingPalette.Grid, new(body.Left, waveY), new(body.Right, waveY));
+            context.DrawLine(gridPens.TrackSeparator, new(body.Left, waveY), new(body.Right, waveY));
         }
         if (!IsAudioTrackInViewport(waveY, waveformTrackHeight))
         {
@@ -208,7 +208,7 @@ public sealed partial class SubtitleTimelineControl
             DrawWaveform(context, new(body.Left, 0, body.Width, waveformTrackHeight));
         }
         var bottom = waveY + waveformTrackHeight;
-        context.DrawLine(drawingPalette.Grid, new(body.Left, bottom), new(body.Right, bottom));
+        context.DrawLine(gridPens.TrackSeparator, new(body.Left, bottom), new(body.Right, bottom));
     }
 
     private void DrawAudioTrackHeaders(DrawingContext context)
@@ -231,7 +231,7 @@ public sealed partial class SubtitleTimelineControl
         }
 
         context.DrawRectangle(drawingPalette.Track, null, rectangle);
-        context.DrawLine(drawingPalette.Grid, rectangle.BottomLeft, rectangle.BottomRight);
+        context.DrawLine(gridPens.TrackSeparator, rectangle.BottomLeft, rectangle.BottomRight);
         var title = new Rect(8, rectangle.Center.Y - 14, Math.Max(0, HeaderWidth - 16), 20);
         DrawCenteredText(context, Localization.Get(titleKey), title, drawingPalette.Foreground, 11);
         var gripWidth = Math.Min(26, rectangle.Width);

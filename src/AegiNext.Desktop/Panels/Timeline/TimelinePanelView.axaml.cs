@@ -56,6 +56,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.SetAudioTrackHeights(session.ApplicationContext.AudioTrackHeights.Current);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
         timeline.SetClipPalette(session.Preferences.TimelineClips);
+        timeline.SetGridPalette(session.Preferences.TimelineGrid);
         timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
         timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
         timeline.ShowTimestampOnClick = session.Preferences.TimelineDragTimestampTooltipOnClick;
@@ -616,6 +617,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
         timeline.SetClipPalette(session.Preferences.TimelineClips);
+        timeline.SetGridPalette(session.Preferences.TimelineGrid);
         timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
         timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
         timeline.ShowTimestampOnClick = session.Preferences.TimelineDragTimestampTooltipOnClick;

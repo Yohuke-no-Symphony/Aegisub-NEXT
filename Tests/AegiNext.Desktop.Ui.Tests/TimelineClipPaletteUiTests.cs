@@ -1,4 +1,6 @@
+using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
 using Avalonia;
@@ -17,7 +19,7 @@ public sealed class TimelineClipPaletteUiTests
     [AvaloniaTheory]
     [InlineData(false, "en-US")]
     [InlineData(true, "zh-CN")]
-    public async Task EveryClipColorInputFitsTheScrolledViewportInBothThemes(bool dark, string language)
+    public async Task EveryTimelineColorInputFitsTheScrolledViewportInBothThemes(bool dark, string language)
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
@@ -33,6 +35,7 @@ public sealed class TimelineClipPaletteUiTests
         var viewportTop = scroll.TranslatePoint(new Point(), settings)!.Value.Y;
         foreach (var name in new[]
         {
+            "TimelineTimeGridLinePicker", "TimelineTrackSeparatorPicker",
             "TimelineSelectedClipPicker", "TimelineInactiveClipPicker", "TimelineStartLinePicker",
             "TimelineEndLinePicker", "TimelineSelectedRangeFillPicker", "TimelineInactiveRangeFillPicker", "TimelineMediaRangeFillPicker"
         })
@@ -51,6 +54,58 @@ public sealed class TimelineClipPaletteUiTests
             frame.Save(Path.Combine(directory, $"settings-timeline-clips-{language}-{(dark ? "dark" : "light")}.png"),
                 PngBitmapEncoderOptions.Default);
         }
+    }
+
+    [AvaloniaFact]
+    public async Task TimelineGridColorsApplyIndependentlyAndPersist()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var original = context.Session.Preferences;
+        context.Session.UpdatePreferences(original with
+        {
+            Theme = WorkbenchTheme.DARK,
+            AudioAnalysis = original.AudioAnalysis with { ShowAudioOnSeparateTracks = true }
+        });
+        var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
+        timeline.SetAudioTrackHeights(new() { Spectrogram = 32, Waveform = 32 });
+        context.ViewModel.Timeline.Viewport = timeline.Viewport with { StartSeconds = 0.5 / 60, PixelsPerSecond = 60 };
+        var viewport = timeline.Viewport;
+        var document = context.Session.DocumentSnapshot;
+        var gridX = (int)(timeline.HeaderWidth + (2 - viewport.StartSeconds) * viewport.PixelsPerSecond);
+        var gridY = (int)timeline.RulerHeight + 12;
+        var separatorX = (int)timeline.HeaderWidth + 25;
+        var audioSeparatorY = (int)timeline.GetAudioTrackHeaderRectangle(TimelineAudioTrack.SPECTROGRAM)!.Value.Bottom;
+        var subtitleSeparatorY = (int)timeline.GetTrackHeaderRectangle(ProjectTrack.Default.Id)!.Value.Bottom;
+        using var before = Capture(timeline);
+
+        var settings = OpenColors(context);
+        var timeGrid = UiTestActions.Find<ColorDraftInput>(settings, "TimelineTimeGridLinePicker");
+        var trackSeparator = UiTestActions.Find<ColorDraftInput>(settings, "TimelineTrackSeparatorPicker");
+        Type(settings, timeGrid, "#FF000080");
+        UiTestActions.Press(settings, Key.Enter);
+        using var afterTimeGrid = Capture(timeline);
+        Assert.NotEqual(before.GetPixel(gridX, gridY), afterTimeGrid.GetPixel(gridX, gridY));
+        Assert.Equal(SeparatorPixels(before, separatorX, audioSeparatorY), SeparatorPixels(afterTimeGrid, separatorX, audioSeparatorY));
+        Assert.Equal(SeparatorPixels(before, separatorX, subtitleSeparatorY), SeparatorPixels(afterTimeGrid, separatorX, subtitleSeparatorY));
+
+        Type(settings, trackSeparator, "#00FF0080");
+        UiTestActions.Press(settings, Key.Enter);
+        using var afterTrackSeparator = Capture(timeline);
+        Assert.Equal(afterTimeGrid.GetPixel(gridX, gridY), afterTrackSeparator.GetPixel(gridX, gridY));
+        Assert.NotEqual(SeparatorPixels(before, separatorX, audioSeparatorY), SeparatorPixels(afterTrackSeparator, separatorX, audioSeparatorY));
+        Assert.NotEqual(SeparatorPixels(before, separatorX, subtitleSeparatorY), SeparatorPixels(afterTrackSeparator, separatorX, subtitleSeparatorY));
+        Assert.Equal(new TimelineGridPalette { TimeGridLine = "#FF000080", TrackSeparator = "#00FF0080" },
+            context.Session.Preferences.TimelineGrid);
+        Assert.Equal(original.TimelineClips, context.Session.Preferences.TimelineClips);
+        Assert.Equal(viewport, timeline.Viewport);
+        Assert.Same(document, context.Session.DocumentSnapshot);
+        await WaitForPersistence(context);
+
+        settings.Close();
+        settings = OpenColors(context);
+        Assert.Equal("#FF000080", UiTestActions.Find<ColorDraftInput>(settings, "TimelineTimeGridLinePicker").Draft!.HexText);
+        Assert.Equal("#00FF0080", UiTestActions.Find<ColorDraftInput>(settings, "TimelineTrackSeparatorPicker").Draft!.HexText);
     }
 
     [AvaloniaTheory]
@@ -143,7 +198,7 @@ public sealed class TimelineClipPaletteUiTests
     }
 
     [AvaloniaFact]
-    public async Task ResetColorsClearsEveryInvalidClipInputAndPersistsOneColorUpdateWithoutProjectEdits()
+    public async Task ResetColorsClearsEveryInvalidTimelineInputAndPersistsOneColorUpdateWithoutProjectEdits()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
@@ -151,7 +206,8 @@ public sealed class TimelineClipPaletteUiTests
         {
             AccentColor = "#AABBCC", AudioGraph = AudioGraphPalettes.Get(2), Theme = WorkbenchTheme.DARK,
             Language = "en-US", Volume = 0.4f,
-            TimelineClips = new() { AdaptToTheme = false, SelectedClip = "#11223380" }
+            TimelineClips = new() { AdaptToTheme = false, SelectedClip = "#11223380" },
+            TimelineGrid = new() { TimeGridLine = "#11223380", TrackSeparator = "#44556680" }
         };
         context.Session.UpdatePreferences(original);
         var document = context.Session.DocumentSnapshot;
@@ -160,6 +216,7 @@ public sealed class TimelineClipPaletteUiTests
         settings.ColorsChanged += (_, value) => changes.Add(value);
         var pickerNames = new[]
         {
+            "TimelineTimeGridLinePicker", "TimelineTrackSeparatorPicker",
             "TimelineSelectedClipPicker", "TimelineInactiveClipPicker", "TimelineStartLinePicker",
             "TimelineEndLinePicker", "TimelineSelectedRangeFillPicker", "TimelineInactiveRangeFillPicker", "TimelineMediaRangeFillPicker"
         };
@@ -175,10 +232,13 @@ public sealed class TimelineClipPaletteUiTests
         var defaults = new WorkbenchPreferences();
         var expected = original with
         {
-            AccentColor = defaults.AccentColor, AudioGraph = defaults.AudioGraph, TimelineClips = defaults.TimelineClips
+            AccentColor = defaults.AccentColor, AudioGraph = defaults.AudioGraph, TimelineClips = defaults.TimelineClips,
+            TimelineGrid = defaults.TimelineGrid
         };
         Assert.Equal(expected, context.Session.Preferences);
-        Assert.Equal(defaults.TimelineClips, Assert.Single(changes).TimelineClips);
+        var change = Assert.Single(changes);
+        Assert.Equal(defaults.TimelineClips, change.TimelineClips);
+        Assert.Equal(defaults.TimelineGrid, change.TimelineGrid);
         foreach (var name in pickerNames)
         {
             var draft = UiTestActions.Find<ColorDraftInput>(settings, name).Draft!;
@@ -227,7 +287,7 @@ public sealed class TimelineClipPaletteUiTests
         var deadline = DateTime.UtcNow.AddSeconds(3);
         while (store.Load() != expected)
         {
-            Assert.True(DateTime.UtcNow < deadline, "Clip colors were not persisted.");
+            Assert.True(DateTime.UtcNow < deadline, "Timeline colors were not persisted.");
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
     }
@@ -249,12 +309,20 @@ public sealed class TimelineClipPaletteUiTests
 
     private static SKColor MediaRangePixel(SubtitleTimelineControl timeline)
     {
+        using var pixels = Capture(timeline);
+        return pixels.GetPixel((int)(timeline.HeaderWidth + timeline.Viewport.Width * 0.37), (int)timeline.Bounds.Height - 15);
+    }
+
+    private static (SKColor Above, SKColor Below) SeparatorPixels(SKBitmap image, int x, int y) =>
+        (image.GetPixel(x, y - 1), image.GetPixel(x, y));
+
+    private static SKBitmap Capture(SubtitleTimelineControl timeline)
+    {
         using var target = new RenderTargetBitmap(new((int)timeline.Bounds.Width, (int)timeline.Bounds.Height), new(96, 96));
         target.Render(timeline);
         using var stream = new MemoryStream();
         target.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
-        using var pixels = SKBitmap.Decode(stream);
-        return pixels.GetPixel((int)(timeline.HeaderWidth + timeline.Viewport.Width * 0.37), (int)timeline.Bounds.Height - 15);
+        return SKBitmap.Decode(stream);
     }
 }

@@ -967,6 +967,8 @@
     "Settings.ADVANCE_SUBTITLE_ROW": "Submit and go to next subtitle",
     "Settings.INSERT_SUBTITLE_LINE_BREAK": "Insert subtitle line break",
     "Settings.TimelineClipColors": "Timeline",
+    "Settings.TimelineTimeGridLine": "Time grid lines",
+    "Settings.TimelineTrackSeparator": "Track separators",
     "Settings.TimelineMediaRangeFill": "Video range background",
     "Settings.TimelineSelectedClip": "Selected clip",
     "Settings.TimelineInactiveClip": "Unselected clip",

@@ -967,6 +967,8 @@
     "Settings.ADVANCE_SUBTITLE_ROW": "提交并转到下一条字幕",
     "Settings.INSERT_SUBTITLE_LINE_BREAK": "字幕内容换行",
     "Settings.TimelineClipColors": "时间线",
+    "Settings.TimelineTimeGridLine": "时间刻度线",
+    "Settings.TimelineTrackSeparator": "轨道分隔线",
     "Settings.TimelineMediaRangeFill": "视频有效范围底色",
     "Settings.TimelineSelectedClip": "选中片段",
     "Settings.TimelineInactiveClip": "未选中片段",

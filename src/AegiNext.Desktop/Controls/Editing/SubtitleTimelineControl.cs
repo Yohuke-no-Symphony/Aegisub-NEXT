@@ -91,6 +91,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         playheadOverlay = new(DrawPlayhead);
         interactionOverlay = new(DrawInteractionOverlay);
+        gridPens = CreateGridPens(gridPalette);
         VisualChildren.Add(playheadOverlay);
         VisualChildren.Add(interactionOverlay);
         InitializeTrackReorder();

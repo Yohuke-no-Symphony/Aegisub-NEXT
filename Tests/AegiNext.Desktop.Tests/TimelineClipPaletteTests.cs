@@ -57,6 +57,7 @@ public sealed class TimelineClipPaletteTests
         var previous = store.Load();
         Assert.Null(store.LoadError);
         Assert.Equal(new(), previous.TimelineClips);
+        Assert.Equal(new(), previous.TimelineGrid);
         Assert.Equal(previousJson, await File.ReadAllTextAsync(path));
         var palette = new TimelineClipPalette
         {
@@ -65,7 +66,11 @@ public sealed class TimelineClipPaletteTests
             StartLine = "#33445560", EndLine = "#44556670",
             SelectedRangeFill = "#55667720", InactiveRangeFill = "#66778810", MediaRangeFill = "#77889930"
         };
-        var expected = previous with { TimelineClips = palette };
+        var expected = previous with
+        {
+            TimelineClips = palette,
+            TimelineGrid = new() { TimeGridLine = "#33445580", TrackSeparator = "#66778860" }
+        };
         await store.SaveAsync(expected);
         var actual = store.Load();
 

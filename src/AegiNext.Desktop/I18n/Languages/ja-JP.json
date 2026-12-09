@@ -924,6 +924,8 @@
     "Settings.ADVANCE_SUBTITLE_ROW": "確定して次の字幕へ移動",
     "Settings.INSERT_SUBTITLE_LINE_BREAK": "字幕に改行を挿入",
     "Settings.TimelineClipColors": "タイムライン",
+    "Settings.TimelineTimeGridLine": "時間目盛線",
+    "Settings.TimelineTrackSeparator": "トラックの区切り線",
     "Settings.TimelineMediaRangeFill": "動画の有効範囲の背景色",
     "Settings.TimelineSelectedClip": "選択中のクリップ",
     "Settings.TimelineInactiveClip": "未選択のクリップ",

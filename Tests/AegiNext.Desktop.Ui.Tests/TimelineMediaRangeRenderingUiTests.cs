@@ -233,9 +233,11 @@ public sealed class TimelineMediaRangeRenderingUiTests
             Assert.Equal(before.GetPixel(TimeX(timeline, 3.37), waveY), after.GetPixel(TimeX(timeline, 3.37), waveY));
             Assert.Equal(new SKColor(0, 255, 0), after.GetPixel(clipX, clipY));
             Assert.Equal(before.GetPixel(clipX, clipY), after.GetPixel(clipX, clipY));
-            Assert.Equal(new SKColor(196, 206, 220), after.GetPixel(gridX, (int)timeline.Bounds.Height - 15));
-            Assert.Equal(before.GetPixel(gridX, (int)timeline.Bounds.Height - 15),
-                after.GetPixel(gridX, (int)timeline.Bounds.Height - 15));
+            var gridY = (int)timeline.Bounds.Height - 15;
+            foreach (var image in new[] { before, after })
+            {
+                AssertColor(Blend(new(120, 134, 154), image.GetPixel(gridX + 2, gridY), 16), image.GetPixel(gridX, gridY));
+            }
         }
         finally
         {

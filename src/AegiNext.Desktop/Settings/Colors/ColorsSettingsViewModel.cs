@@ -13,6 +13,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     private string accentColor = "#5273E8";
     private AudioGraphPalette audioGraph = new();
     private TimelineClipPalette timelineClips = new();
+    private TimelineGridPalette timelineGrid = new();
     private readonly AudioGraphPaletteChoice[] schemes = Enumerable.Range(0, AudioGraphPalettes.CUSTOM_INDEX + 1)
         .Select(index => new AudioGraphPaletteChoice(index)).ToArray();
 
@@ -38,6 +39,10 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         SelectedRangeFillDraft.Committed += (_, args) => CommitTimelinePalette(timelineClips with { SelectedRangeFill = ColorHexCodec.Format(args.Value, true) }, SelectedRangeFillDraft);
         InactiveRangeFillDraft.Committed += (_, args) => CommitTimelinePalette(timelineClips with { InactiveRangeFill = ColorHexCodec.Format(args.Value, true) }, InactiveRangeFillDraft);
         MediaRangeFillDraft.Committed += (_, args) => CommitTimelinePalette(timelineClips with { MediaRangeFill = ColorHexCodec.Format(args.Value, true) }, MediaRangeFillDraft);
+        TimeGridLineDraft.Committed += (_, args) =>
+            CommitGridPalette(timelineGrid with { TimeGridLine = ColorHexCodec.Format(args.Value, true) }, TimeGridLineDraft);
+        TrackSeparatorDraft.Committed += (_, args) =>
+            CommitGridPalette(timelineGrid with { TrackSeparator = ColorHexCodec.Format(args.Value, true) }, TrackSeparatorDraft);
         UpdatePreferences(preferences);
     }
 
@@ -55,6 +60,8 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     public ColorDraft SelectedRangeFillDraft { get; } = new();
     public ColorDraft InactiveRangeFillDraft { get; } = new();
     public ColorDraft MediaRangeFillDraft { get; } = new();
+    public ColorDraft TimeGridLineDraft { get; } = new();
+    public ColorDraft TrackSeparatorDraft { get; } = new();
     public string AccentColor => accentColor;
     public AudioGraphPalette AudioGraph => audioGraph;
     public TimelineClipPalette TimelineClips => timelineClips;
@@ -110,9 +117,11 @@ public sealed class ColorsSettingsViewModel : ObservableObject
             accentColor = value.AccentColor;
             audioGraph = value.AudioGraph;
             timelineClips = value.TimelineClips;
+            timelineGrid = value.TimelineGrid;
             AccentDraft.Load(Parse(accentColor), false);
             LoadPalette(false);
             LoadTimelinePalette(false);
+            LoadGridPalette(false);
             OnPropertyChanged(nameof(AccentColor));
             OnPropertyChanged(nameof(AudioGraph));
             OnPropertyChanged(nameof(TimelineClips));
@@ -144,7 +153,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
                      {
                          AccentDraft, LowDraft, MidDraft, HighDraft, WaveformDraft,
                          SelectedClipDraft, InactiveClipDraft, StartLineDraft, EndLineDraft, SelectedRangeFillDraft, InactiveRangeFillDraft,
-                         MediaRangeFillDraft
+                         MediaRangeFillDraft, TimeGridLineDraft, TrackSeparatorDraft
                      })
             {
                 draft.RefreshLanguage();
@@ -176,9 +185,11 @@ public sealed class ColorsSettingsViewModel : ObservableObject
             accentColor = defaults.AccentColor;
             audioGraph = defaults.AudioGraph;
             timelineClips = defaults.TimelineClips;
+            timelineGrid = defaults.TimelineGrid;
             AccentDraft.Load(Parse(accentColor));
             LoadPalette(true);
             LoadTimelinePalette(true);
+            LoadGridPalette(true);
             OnPropertyChanged(nameof(AccentColor));
             OnPropertyChanged(nameof(AudioGraph));
             OnPropertyChanged(nameof(TimelineClips));
@@ -221,13 +232,27 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         MediaRangeFillDraft.Load(Parse(timelineClips.MediaRangeFill), discardDrafts);
     }
 
+    private void CommitGridPalette(TimelineGridPalette value, ColorDraft committed)
+    {
+        timelineGrid = value;
+        committed.Load(committed.Value);
+        NotifyChanged();
+    }
+
+    private void LoadGridPalette(bool discardDrafts)
+    {
+        TimeGridLineDraft.Load(Parse(timelineGrid.TimeGridLine), discardDrafts);
+        TrackSeparatorDraft.Load(Parse(timelineGrid.TrackSeparator), discardDrafts);
+    }
+
     private void NotifyChanged()
     {
         if (!updating)
         {
             audioGraph.Validate();
             timelineClips.Validate();
-            Changed?.Invoke(this, new(accentColor, audioGraph, timelineClips));
+            timelineGrid.Validate();
+            Changed?.Invoke(this, new(accentColor, audioGraph, timelineClips, timelineGrid));
         }
     }
 
