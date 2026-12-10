@@ -14,6 +14,7 @@ public sealed class WorkspaceLayoutValidatorTests
         {
             Assert.True(preset.IsReadOnly);
             Assert.Contains(WorkbenchPanelIds.VIDEO_INFO, preset.Layout.HiddenPanelIds);
+            Assert.Contains(WorkbenchPanelIds.SPEECH_ANALYSIS, preset.Layout.HiddenPanelIds);
             WorkspaceLayoutValidator.Validate(preset.Layout);
         });
     }
@@ -29,7 +30,7 @@ public sealed class WorkspaceLayoutValidatorTests
             Floating = [new() { X = -1440, Y = 200, Width = 800, Height = 560, Scaling = 2,
                 Content = WorkspaceLayoutPresets.Tabs(1, WorkbenchPanelIds.EFFECTS, WorkbenchPanelIds.EXPORT) }],
             HiddenPanelIds = [WorkbenchPanelIds.SUBTITLES, WorkbenchPanelIds.LOG, WorkbenchPanelIds.SUBTITLE_DETAILS,
-                WorkbenchPanelIds.MASKS, WorkbenchPanelIds.ASSETS, WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO],
+                WorkbenchPanelIds.MASKS, WorkbenchPanelIds.ASSETS, WorkbenchPanelIds.DRAWING_TOOLS, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO, WorkbenchPanelIds.SPEECH_ANALYSIS],
             FocusedPanelId = WorkbenchPanelIds.EFFECTS
         };
         WorkspaceLayoutValidator.Validate(layout);
@@ -40,7 +41,7 @@ public sealed class WorkspaceLayoutValidatorTests
         Assert.Equal(reorderedPanelIds, copy.Main.Children[0].Children.Select(child => child.PanelId));
         Assert.Equal("preview", copy.Main.Children[0].ActivePanelId);
         Assert.Equal(-1440, Assert.Single(copy.Floating).X);
-        Assert.Equal<string>(["subtitles", "log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo"], copy.HiddenPanelIds);
+        Assert.Equal<string>(["subtitles", "log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo", "speechAnalysis"], copy.HiddenPanelIds);
         Assert.Equal("effects", copy.FocusedPanelId);
         WorkspaceLayoutValidator.Validate(copy);
     }

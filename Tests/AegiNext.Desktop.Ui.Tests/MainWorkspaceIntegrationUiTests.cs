@@ -163,6 +163,7 @@ public sealed class MainWorkspaceIntegrationUiTests
                  {
                      (WorkbenchCommand.OPEN_STYLE_LIBRARY, EffectLibraryPage.STYLES),
                      (WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY, EffectLibraryPage.EFFECTS),
+                     (WorkbenchCommand.OPEN_VOICE_LIBRARY, EffectLibraryPage.VOICES),
                      (WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER, EffectLibraryPage.TRANSFER)
                  })
         {

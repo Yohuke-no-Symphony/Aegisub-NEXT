@@ -3,11 +3,12 @@ using System.Security.Cryptography;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Fonts;
 using AegiNext.Application.Fonts;
+using AegiNext.Application.Speakers;
 
 namespace AegiNext.Application.Presets;
 
 /// <summary>以不可变逐项文件和原子清单维护共享效果库；只在提交成功后发布完整快照。</summary>
-public sealed class EffectLibraryRepository : IDisposable
+public sealed partial class EffectLibraryRepository : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Lock lifetime = new();
@@ -247,7 +248,8 @@ public sealed class EffectLibraryRepository : IDisposable
                 Revision = nextManifest.Revision,
                 Styles = new() { Presets = styles.ToImmutable() },
                 Effects = new() { Presets = effects.ToImmutable() },
-                FontFamilies = await ReadFontFamiliesAsync(nextManifest.FontFamilies, FontDirectoryPath, cancellationToken).ConfigureAwait(false)
+                FontFamilies = await ReadFontFamiliesAsync(nextManifest.FontFamilies, FontDirectoryPath, cancellationToken).ConfigureAwait(false),
+                Voices = await ReadVoicesAsync(nextManifest, verifyUnchanged, cancellationToken).ConfigureAwait(false)
             };
             ValidateSnapshot(value);
             cancellationToken.ThrowIfCancellationRequested();
@@ -362,11 +364,12 @@ public sealed class EffectLibraryRepository : IDisposable
         return bytes;
     }
 
-    private async Task CommitAsync(EffectLibrarySnapshot value, Action? beforeCommit, CancellationToken cancellationToken)
+    private async Task CommitAsync(EffectLibrarySnapshot value, Action? beforeCommit, CancellationToken cancellationToken,
+        bool completeVoiceMigration = false)
     {
         ValidateSnapshot(value);
         cancellationToken.ThrowIfCancellationRequested();
-        var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var entries = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
         var styleNames = ImmutableArray.CreateBuilder<string>();
         foreach (var preset in value.Styles.Presets)
         {
@@ -385,18 +388,26 @@ public sealed class EffectLibraryRepository : IDisposable
             effectNames.Add(name);
             entries.Add(Path.Combine("effects", name), bytes);
         }
+        var audio = SpeakerVoiceContent.CollectAudio(value.Voices);
+        var legacyVoicesMigrated = completeVoiceMigration || manifest?.LegacyVoicesMigrated == true;
+        var writeVoiceManifest = legacyVoicesMigrated || !value.Voices.IsEmpty;
         var nextManifest = new EffectLibraryManifest
         {
+            Version = writeVoiceManifest ? 3 : 2,
             Revision = Guid.NewGuid(),
             Styles = styleNames.ToImmutable(),
             Effects = effectNames.ToImmutable(),
-            FontFamilies = PrivateFontFiles.References(value.FontFamilies)
+            FontFamilies = PrivateFontFiles.References(value.FontFamilies),
+            Voices = writeVoiceManifest ? SpeakerVoiceContent.References(value.Voices) : default,
+            LegacyVoicesMigrated = legacyVoicesMigrated
         };
         if (manifest is not null && SameEntries(manifest, nextManifest) ||
-            manifest is null && nextManifest.Styles.IsEmpty && nextManifest.Effects.IsEmpty && nextManifest.FontFamilies.IsEmpty)
+            manifest is null && nextManifest.Version == 2 && nextManifest.Styles.IsEmpty && nextManifest.Effects.IsEmpty && nextManifest.FontFamilies.IsEmpty)
         {
             return;
         }
+        AddVoiceEntries(audio, entries);
+        var committedVoices = SpeakerVoiceContent.ShareAudio(value.Voices, audio);
         var fontEntries = value.FontFamilies.SelectMany(family => family.Files)
             .DistinctBy(file => file.Sha256).ToDictionary(file => PrivateFontFiles.Name(file.Sha256), file => file.Data.AsMemory(), StringComparer.Ordinal);
         if (fontEntries.Count > 0)
@@ -419,7 +430,7 @@ public sealed class EffectLibraryRepository : IDisposable
                 {
                     RejectSymbolicLink(destination);
                     var existing = await PresetFileReader.ReadAsync(destination, entry.Value.Length, cancellationToken).ConfigureAwait(false);
-                    if (!existing.AsSpan().SequenceEqual(entry.Value))
+                    if (!existing.AsSpan().SequenceEqual(entry.Value.Span))
                     {
                         throw new InvalidDataException("效果库已有不可变条目内容无效，未覆盖原文件。");
                     }
@@ -477,7 +488,7 @@ public sealed class EffectLibraryRepository : IDisposable
             File.Move(manifestTemporary, ManifestPath, true);
             committed = true;
             manifest = nextManifest;
-            Volatile.Write(ref snapshot, value with { Revision = nextManifest.Revision });
+            Volatile.Write(ref snapshot, value with { Revision = nextManifest.Revision, Voices = committedVoices });
             CleanupUnreferencedEntries();
         }
         finally
@@ -552,6 +563,10 @@ public sealed class EffectLibraryRepository : IDisposable
             });
         }
         CleanupDirectory("effects", ".aegieffect", manifest.Effects);
+        var activeVoices = manifest.Voices.IsDefault
+            ? []
+            : manifest.Voices.SelectMany(voice => voice.Samples).Select(sample => SpeakerVoiceContent.FileName(sample.Sha256)).ToImmutableArray();
+        CleanupDirectory(SpeakerVoiceContent.AUDIO_DIRECTORY, SpeakerVoiceContent.WAV_EXTENSION, activeVoices);
         TryMaintenance(() =>
         {
             foreach (var directory in Directory.EnumerateDirectories(DirectoryPath, ".staging-*", SearchOption.TopDirectoryOnly))
@@ -586,7 +601,9 @@ public sealed class EffectLibraryRepository : IDisposable
     {
         return Directory.Exists(Path.Combine(directory, "legacy")) && Directory.EnumerateFiles(Path.Combine(directory, "legacy")).Any() ||
             Directory.Exists(Path.Combine(directory, "styles")) && Directory.EnumerateFiles(Path.Combine(directory, "styles")).Any() ||
-            Directory.Exists(Path.Combine(directory, "effects")) && Directory.EnumerateFiles(Path.Combine(directory, "effects"), "*.aegieffect").Any();
+            Directory.Exists(Path.Combine(directory, "effects")) && Directory.EnumerateFiles(Path.Combine(directory, "effects"), "*.aegieffect").Any() ||
+            Directory.Exists(Path.Combine(directory, SpeakerVoiceContent.AUDIO_DIRECTORY)) &&
+            Directory.EnumerateFiles(Path.Combine(directory, SpeakerVoiceContent.AUDIO_DIRECTORY), "*.wav").Any();
     }
 
     private void TryMaintenance(Action action)
@@ -624,7 +641,9 @@ public sealed class EffectLibraryRepository : IDisposable
 
     private static bool SameEntries(EffectLibraryManifest first, EffectLibraryManifest second)
     {
-        return first.Styles.SequenceEqual(second.Styles) && first.Effects.SequenceEqual(second.Effects) &&
+        return first.Version == second.Version && first.LegacyVoicesMigrated == second.LegacyVoicesMigrated &&
+            SpeakerVoiceContent.SameReferences(first.Voices, second.Voices) &&
+            first.Styles.SequenceEqual(second.Styles) && first.Effects.SequenceEqual(second.Effects) &&
             first.FontFamilies.Select(family => family.FamilyName + ":" + string.Join(",", family.Files.Select(file => file.Sha256)))
                 .SequenceEqual(second.FontFamilies.Select(family => family.FamilyName + ":" + string.Join(",", family.Files.Select(file => file.Sha256))), StringComparer.Ordinal);
     }

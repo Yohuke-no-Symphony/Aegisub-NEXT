@@ -5,6 +5,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Controllers;
+using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Tests.Rendering;
 using AegiNext.Desktop.Tests.Updates;
 using AegiNext.Mcp.Protocol;
@@ -119,6 +120,52 @@ public sealed class McpMediaToolTests
         Assert.Equal(position, context.Session.Controller.Snapshot.Position);
         Assert.Same(original, context.Editor.Snapshot);
         Assert.False(Directory.EnumerateDirectories(Path.Combine(context.DirectoryPath, "automation", "artifacts"), ".staging-*").Any());
+    }
+
+    [McpSpeakerRuntimeFact]
+    public async Task SpeakerRuntimeCanAnalyzeReviewAuditionAndApplyThroughMcp()
+    {
+        var media = Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_WAV")!;
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(30), videoStream: null, audioStream: 0);
+        var store = new SpeakerModelStore(context.Session.PreferencesStore.DirectoryPath);
+        foreach (var (id, key) in new[] { ("pyannote-3.0", "AEGINEXT_SPEAKER_TEST_SEGMENTATION"), ("campplus-zh-en", "AEGINEXT_SPEAKER_TEST_EMBEDDING") })
+        {
+            var package = store.Catalog.Single(item => item.Id == id);
+            await store.ImportAsync(package, [Environment.GetEnvironmentVariable(key)!], null, CancellationToken.None);
+            await store.ActivateAsync(package, CancellationToken.None);
+        }
+        var tools = new McpMediaTools();
+        Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(context.Session, name,
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+        var analysis = await Call("run_speaker_analysis", new { startTimeUs = 0, endTimeUs = 30000000, transcribe = false, extractOverlaps = false });
+        var resultId = analysis.Data.GetProperty("resultId").GetGuid();
+        var rows = await Call("get_speaker_result", new { resultId, limit = 1 });
+        var turn = Assert.Single(rows.Data.GetProperty("items").EnumerateArray());
+        var turnId = turn.GetProperty("turnId").GetGuid();
+        var speakerId = turn.GetProperty("speakerId").GetGuid();
+        Assert.True(turn.GetProperty("needsReview").GetBoolean());
+        Assert.Equal("speaker_review_required", (await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("apply_speaker_result", new { resultId, turnIds = new[] { turnId } }))).Code);
+        var wav = await Call("get_speaker_audio", new { resultId, turnId, source = "original" });
+        Assert.Equal("audio/wav", wav.Audio?.MimeType);
+        Assert.True(wav.Audio!.Data.AsSpan(0, 4).SequenceEqual("RIFF"u8));
+        Assert.Equal("speaker_audio_unavailable", (await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("get_speaker_audio", new { resultId, turnId, source = "target" }))).Code);
+        await Call("review_speaker_turn", new { resultId, turnId, speakerId, text = "人工复核" });
+        var applied = await Call("apply_speaker_result", new { resultId, turnIds = new[] { turnId } });
+        Assert.Equal(1, applied.Data.GetProperty("appliedCount").GetInt32());
+        var repeated = await Call("apply_speaker_result", new { resultId, turnIds = new[] { turnId } });
+        Assert.Equal(0, repeated.Data.GetProperty("appliedCount").GetInt32());
+        Assert.Contains(context.Editor.Snapshot.Subtitles, line => line.Id == turnId && line.SpeakerId == speakerId && line.Text == "人工复核");
+        Assert.True(context.Editor.Undo());
+        Assert.DoesNotContain(context.Editor.Snapshot.Subtitles, line => line.Id == turnId);
+        var registered = await Call("register_speaker_sample", new { name = "测试角色", audioPath = media });
+        var profileId = registered.Data.GetProperty("id").GetGuid();
+        var profiles = await new McpProjectTools().ExecuteAsync(context.Session, "list_speaker_profiles", McpJson.Schema("{}"), CancellationToken.None);
+        Assert.Equal(profileId, profiles.Data.GetProperty("profiles")[0].GetProperty("id").GetGuid());
+        var expanded = await Call("register_speaker_sample", new { speakerId = profileId, startTimeUs = 1000000, endTimeUs = 5000000 });
+        Assert.Equal(profileId, expanded.Data.GetProperty("id").GetGuid());
+        Assert.Single(context.Session.SpeakerProfiles);
     }
 
     [McpSpeechRuntimeFact]

@@ -1,0 +1,103 @@
+using AegiNext.Application.Speakers;
+using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
+using AegiNext.Desktop.Automation;
+using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Startup;
+using AegiNext.Media.Audio;
+using AegiNext.Media.Probing;
+using AegiNext.Media.Processes;
+
+namespace AegiNext.Desktop.Speech;
+
+internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext context)
+{
+    private static readonly string[] speakerColors = ["#6C9BDD", "#E09A66", "#62B4A4", "#B193D1", "#D67986", "#A7AA65", "#78AAC0"];
+
+    internal static string SpeakerColor(uint index) => speakerColors[index % speakerColors.Length];
+
+    internal static ProjectSpeaker CreateRole(string name, Guid? id = null)
+    {
+        var identity = id ?? Guid.NewGuid();
+        var speaker = new ProjectSpeaker { Id = identity, Name = name.Trim(), Color = SpeakerColor((uint)identity.GetHashCode()) };
+        speaker.Validate();
+        return speaker;
+    }
+
+    internal async Task<ProjectSpeaker> RegisterFileAsync(ProjectSpeaker speaker, string audioPath, bool requireExisting,
+        CancellationToken token)
+    {
+        using var scratch = new McpMediaArtifactBatch(Path.GetTempPath());
+        var normalized = scratch.Stage("reference.wav");
+        var arguments = new[] { "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-i", Path.GetFullPath(audioPath),
+            "-t", "30", "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-n", normalized };
+        var execution = await MediaToolProcess.RunAsync(MediaToolchain.ResolveFfmpeg(), arguments, TimeSpan.FromMinutes(2), 4096, 4096, token);
+        if (execution.ExitCode != 0)
+        {
+            throw new InvalidDataException(Localization.Get("Speaker.SampleInvalid") + " " + execution.StandardError.Trim());
+        }
+        return await RegisterNormalizedAsync(speaker, normalized, requireExisting, token);
+    }
+
+    internal async Task<ProjectSpeaker> RegisterNormalizedAsync(ProjectSpeaker speaker, string wavPath, bool requireExisting,
+        CancellationToken token)
+    {
+        if (new SpeakerWaveFile(wavPath).SampleCount < 3 * SpeakerWaveFile.SAMPLE_RATE)
+        {
+            throw new InvalidDataException(Localization.Get("Speaker.SampleLength"));
+        }
+        await context.Initialization.WaitAsync(token);
+        EnsureWritable();
+        ProjectSpeaker? result = null;
+        await context.RunEffectLibraryOperationAsync(async () =>
+        {
+            result = await context.EffectLibrary.RegisterVoiceSampleAsync(speaker, wavPath, requireExisting, token);
+        }, reportError: false);
+        return result!;
+    }
+
+    internal Task RemoveRoleAsync(Guid roleId, CancellationToken token)
+    {
+        EnsureWritable();
+        return context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RemoveVoiceAsync(roleId, token), reportError: false);
+    }
+
+    internal Task RemoveSampleAsync(Guid roleId, string sha256, bool removeRoleIfLast, CancellationToken token)
+    {
+        EnsureWritable();
+        return context.RunEffectLibraryOperationAsync(
+            () => context.EffectLibrary.RemoveVoiceSampleAsync(roleId, sha256, removeRoleIfLast, token), reportError: false);
+    }
+
+    internal async Task AuditionAsync(SpeakerVoiceClip clip, CancellationToken token)
+    {
+        using var scratch = new McpMediaArtifactBatch(Path.GetTempPath());
+        var wav = scratch.Stage("reference.wav");
+        await File.WriteAllBytesAsync(wav, clip.WavData.AsMemory(), token);
+        await PlayFileAsync(wav, clip.Duration, context.Preferences.Volume, token);
+    }
+
+    internal static async Task PlayFileAsync(string wav, MediaTime duration, float volume, CancellationToken token)
+    {
+        await using var audio = await AudioPlaybackSession.OpenAsync(wav, 0, MediaTime.Zero, token);
+        audio.SetGain(volume);
+        await audio.SetPlaybackRangeAsync(new(MediaTime.Zero, duration));
+        await audio.PlayAsync();
+        while (!audio.ReachedPlaybackRangeEnd)
+        {
+            if (audio.Error is { } error)
+            {
+                throw error;
+            }
+            await Task.Delay(30, token);
+        }
+    }
+
+    private void EnsureWritable()
+    {
+        if (context.VoiceLibraryMigrationError is { } error)
+        {
+            throw new InvalidOperationException(Localization.Format("EffectLibrary.VoiceMigrationFailed", error.Message), error);
+        }
+    }
+}

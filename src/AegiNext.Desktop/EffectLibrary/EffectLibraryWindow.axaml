@@ -6,6 +6,7 @@
         xmlns:styles="using:AegiNext.Desktop.EffectLibrary.Styles"
         xmlns:effects="using:AegiNext.Desktop.EffectLibrary.Effects"
         xmlns:transfer="using:AegiNext.Desktop.EffectLibrary.Transfer"
+        xmlns:voices="using:AegiNext.Desktop.EffectLibrary.Voices"
         xmlns:icons="using:Material.Icons.Avalonia"
         x:Class="AegiNext.Desktop.EffectLibrary.EffectLibraryWindow"
         x:DataType="library:EffectLibraryWindowViewModel"
@@ -41,6 +42,12 @@
               <TextBlock Text="{Loc Key=EffectLibrary.Effects}" VerticalAlignment="Center" />
             </StackPanel>
           </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.VOICES}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <icons:MaterialIcon Width="18" Height="18" Kind="Waveform" />
+              <TextBlock Text="{Loc Key=EffectLibrary.Voices}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ListBoxItem>
           <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.TRANSFER}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <icons:MaterialIcon Width="18" Height="18" Kind="Import" />
@@ -50,7 +57,14 @@
         </ListBox>
       </Border>
       <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="24,20" RowSpacing="16">
-        <TextBlock Name="PageTitle" Classes="heading" Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Name="PageTitle" Classes="heading" Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold"
+                     VerticalAlignment="Center" />
+          <Button Name="ExportVoicesButton" Grid.Column="1" IsVisible="{Binding IsVoicesVisible}"
+                  Command="{Binding Voices.ExportCommand}" VerticalAlignment="Center">
+            <controls:IconText IconKey="Export" Text="{Loc Key=EffectLibrary.VoiceExport}" />
+          </Button>
+        </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsStylesVisible}">
           <styles:StyleLibraryView Name="StylesView" DataContext="{Binding Styles}"
                                    IsVisible="{Binding $parent[Grid].IsVisible}" />
@@ -62,6 +76,9 @@
         <Grid Grid.Row="1" IsVisible="{Binding IsTransferVisible}">
           <transfer:EffectLibraryTransferView Name="TransferView" DataContext="{Binding Transfer}"
                                              IsVisible="{Binding $parent[Grid].IsVisible}" />
+        </Grid>
+        <Grid Grid.Row="1" IsVisible="{Binding IsVoicesVisible}">
+          <voices:VoiceLibraryView Name="VoicesView" DataContext="{Binding Voices}" />
         </Grid>
         <TextBlock Name="EffectLibraryError" Grid.Row="2" Text="{Binding Error}" IsVisible="{Binding HasError}"
                    Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" MaxHeight="64" />

@@ -54,6 +54,10 @@ internal static class McpHttpEndpoint
                             MimeType = image.MimeType
                         }));
                     }
+                    if (result.Audio is { } audio)
+                    {
+                        content.Add(AudioContentBlock.FromBytes(audio.Data, audio.MimeType));
+                    }
                     return new() { Content = content, StructuredContent = result.Images is { Length: > 0 } ? null : result.Data };
                 }
                 catch (McpOperationException error)

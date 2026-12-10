@@ -31,6 +31,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
         CheckUpdatesCommand = new(() => checkUpdates?.Invoke() ?? Task.CompletedTask, () => CanStart() && checkUpdates is not null);
         StyleLibraryCommand = new(() => openEffectLibrary!(EffectLibraryPage.STYLES), () => CanStart() && openEffectLibrary is not null);
         EffectScriptsCommand = new(() => openEffectLibrary!(EffectLibraryPage.EFFECTS), () => CanStart() && openEffectLibrary is not null);
+        VoiceLibraryCommand = new(() => openEffectLibrary!(EffectLibraryPage.VOICES), () => CanStart() && openEffectLibrary is not null);
         EffectLibraryTransferCommand = new(() => openEffectLibrary!(EffectLibraryPage.TRANSFER), () => CanStart() && openEffectLibrary is not null);
         RemoveProjectCommand = new(async item =>
         {
@@ -59,6 +60,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand CheckUpdatesCommand { get; }
     public AsyncRelayCommand StyleLibraryCommand { get; }
     public AsyncRelayCommand EffectScriptsCommand { get; }
+    public AsyncRelayCommand VoiceLibraryCommand { get; }
     public AsyncRelayCommand EffectLibraryTransferCommand { get; }
     public AsyncRelayCommand<RecentProjectListItem> RemoveProjectCommand { get; }
     public AsyncRelayCommand<RecentProjectListItem> ToggleProjectPinCommand { get; }
@@ -151,6 +153,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
                 CheckUpdatesCommand.NotifyCanExecuteChanged();
                 StyleLibraryCommand.NotifyCanExecuteChanged();
                 EffectScriptsCommand.NotifyCanExecuteChanged();
+                VoiceLibraryCommand.NotifyCanExecuteChanged();
                 EffectLibraryTransferCommand.NotifyCanExecuteChanged();
                 RemoveProjectCommand.NotifyCanExecuteChanged();
                 ToggleProjectPinCommand.NotifyCanExecuteChanged();

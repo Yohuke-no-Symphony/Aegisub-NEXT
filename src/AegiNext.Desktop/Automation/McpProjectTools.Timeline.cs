@@ -13,6 +13,13 @@ internal sealed partial class McpProjectTools
     private static McpProjectTool[] TimelineTools() =>
     [
         Read("list_tracks", "Read tracks in display order, their default styles and clip counts.", ListTracks),
+        Read("list_project_speakers", "Read the saved speaker IDs, names and colors used by this project.",
+            (session, _) => Result(new { speakers = session.DocumentSnapshot.Speakers })),
+        Read("list_speaker_profiles", "Read enrolled voice library IDs and names available for targetRoleIds in speaker analysis.", (session, _) =>
+        {
+            session.RefreshSpeakerProfiles();
+            return Result(new { profiles = session.SpeakerProfiles.Select(profile => new { profile.Id, profile.Name }) });
+        }),
         Write("add_track", "Create an empty project track.", AddTrack, false, Required("name", NONEMPTY_TEXT)),
         Write("update_track", "Rename, reorder or change automatic styling on one track in one edit.", UpdateTrack, false,
             Required("trackId", ID), Optional("name", NONEMPTY_TEXT), Optional("index", INDEX), Optional("autoApplyStyle", FLAG)),
@@ -21,8 +28,16 @@ internal sealed partial class McpProjectTools
         Read("list_clips", "Read clip identities, tracks and times. Use get_clip for an individual clip.", ListClips,
             Optional("trackId", ID), Optional("offset", INDEX), Optional("limit", Range(1, MAXIMUM_ITEMS))),
         Read("get_clip", "Read one clip with shape, mask, transforms, animation and effects.", GetClip, Required("clipId", ID)),
-        Read("list_subtitles", "Read subtitle text, timing and style identifiers on one or all tracks.", ListSubtitles,
-            Optional("trackId", ID), Optional("offset", INDEX), Optional("limit", Range(1, MAXIMUM_ITEMS))),
+        Read("list_subtitles", "Read subtitle text, timing, style and speaker IDs. Optionally filter by track or saved speaker.", ListSubtitles,
+            Optional("trackId", ID), Optional("speakerId", ID), Optional("offset", INDEX), Optional("limit", Range(1, MAXIMUM_ITEMS))),
+        Write("set_subtitle_speaker", "Assign a speaker to an existing subtitle while preserving its track and timing.", (session, arguments) =>
+        {
+            var subtitleId = GuidArgument(arguments, "subtitleId");
+            var speakerId = GuidArgument(arguments, "speakerId");
+            _ = FindSubtitle(session, subtitleId);
+            session.AssignSubtitleSpeaker(subtitleId, speakerId);
+            return Result(new { subtitleId, speakerId });
+        }, false, Required("subtitleId", ID), Required("speakerId", ID)),
         Read("get_subtitle", "Read one subtitle with local styles, ranges, and karaoke timing.", GetSubtitle,
             Required("subtitleId", ID)),
         Write("add_subtitles", "Create an entire batch of nonoverlapping subtitles on one track using its usual creation style.", AddSubtitles, false,
@@ -68,7 +83,7 @@ internal sealed partial class McpProjectTools
         {
             tracks = document.Tracks.Select((track, index) => new
             {
-                track.Id, track.Name, index, clipCount = counts.GetValueOrDefault(track.Id),
+                track.Id, track.Name, track.SpeakerId, index, clipCount = counts.GetValueOrDefault(track.Id),
                 track.StylePresetId, track.StylePresetName, track.AutoApplyStyle, track.DefaultStyle
             })
         });
@@ -141,7 +156,8 @@ internal sealed partial class McpProjectTools
     {
         var layers = FilterTrack(session, arguments).Where(layer => layer.SubtitleId.HasValue)
             .ToDictionary(layer => layer.SubtitleId!.Value);
-        var lines = session.DocumentSnapshot.Subtitles.Where(line => layers.ContainsKey(line.Id)).ToArray();
+        var speakerId = arguments.TryGetProperty("speakerId", out _) ? GuidArgument(arguments, "speakerId") : (Guid?)null;
+        var lines = session.DocumentSnapshot.Subtitles.Where(line => layers.ContainsKey(line.Id) && (!speakerId.HasValue || line.SpeakerId == speakerId)).ToArray();
         var (offset, limit) = ReadPage(arguments);
         return Result(new
         {
@@ -149,7 +165,7 @@ internal sealed partial class McpProjectTools
             subtitles = lines.Skip(offset).Take(limit).Select(line => new
             {
                 line.Id, clipId = layers[line.Id].Id, trackId = layers[line.Id].TrackId,
-                line.Start, line.End, line.Text, line.StyleName, line.StylePresetId, line.ColorTagId, line.ContentKind
+                line.Start, line.End, line.Text, line.StyleName, line.StylePresetId, line.ColorTagId, line.SpeakerId, line.ContentKind
             })
         });
     }

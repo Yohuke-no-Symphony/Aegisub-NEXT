@@ -11,7 +11,7 @@ public static class SubtitleStylePresetStore
     /// <summary>流式读取明确声明字体携带策略的样式包，旧版 JSON 不受支持。</summary>
     public static async Task<SubtitleStylePackage> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
-        var package = await EffectLibraryPackageStore.LoadCoreAsync(path, true, cancellationToken).ConfigureAwait(false);
+        var package = await EffectLibraryPackageStore.LoadCoreAsync(path, EffectLibraryArchiveKind.STYLES, cancellationToken).ConfigureAwait(false);
         return new() { Styles = package.Styles, IncludesFonts = package.IncludesFonts, FontFamilies = package.FontFamilies };
     }
 
@@ -26,20 +26,20 @@ public static class SubtitleStylePresetStore
     {
         ArgumentNullException.ThrowIfNull(package);
         return EffectLibraryPackageStore.SaveCoreAsync(new() { Styles = package.Styles, IncludesFonts = package.IncludesFonts, FontFamilies = package.FontFamilies },
-            path, true, beforeCommit, cancellationToken);
+            path, EffectLibraryArchiveKind.STYLES, beforeCommit, cancellationToken);
     }
 
     /// <summary>编码当前样式包，用于内存交换或格式校验。</summary>
     public static byte[] Serialize(SubtitleStylePackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-        return EffectLibraryPackageStore.SerializeCore(new() { Styles = package.Styles, IncludesFonts = package.IncludesFonts, FontFamilies = package.FontFamilies }, true, default);
+        return EffectLibraryPackageStore.SerializeCore(new() { Styles = package.Styles, IncludesFonts = package.IncludesFonts, FontFamilies = package.FontFamilies }, EffectLibraryArchiveKind.STYLES, default);
     }
 
     /// <summary>校验当前样式包并返回元数据、字体携带声明及其字体族。</summary>
     public static SubtitleStylePackage Deserialize(ReadOnlySpan<byte> bytes)
     {
-        var package = EffectLibraryPackageStore.DeserializeCore(bytes, true, default);
+        var package = EffectLibraryPackageStore.DeserializeCore(bytes, EffectLibraryArchiveKind.STYLES, default);
         return new() { Styles = package.Styles, IncludesFonts = package.IncludesFonts, FontFamilies = package.FontFamilies };
     }
 }

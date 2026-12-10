@@ -57,11 +57,18 @@ internal sealed partial class McpMediaTools
         return result;
     }
 
-    private static Task WriteWavAsync(string ffmpeg, McpMediaSource source, MediaTimeRange range, string outputPath,
+    internal static Task WriteWavAsync(string ffmpeg, McpMediaSource source, MediaTimeRange range, string outputPath,
         bool forRecognition, CancellationToken cancellationToken)
     {
-        var arguments = CreateExcerptArguments(source, range);
-        arguments.AddRange(["-map", Stream(RequireAudio(source)), "-vn", "-c:a", forRecognition ? "pcm_s16le" : "pcm_s24le",
+        return WriteWavAsync(ffmpeg, source.SourcePath, RequireAudio(source), source.Mapping.ToMediaTime(range.Start),
+            range.Duration, outputPath, forRecognition, cancellationToken);
+    }
+
+    internal static Task WriteWavAsync(string ffmpeg, string sourcePath, int audioIndex, MediaTime mediaStart,
+        MediaTime duration, string outputPath, bool forRecognition, CancellationToken cancellationToken)
+    {
+        var arguments = CreateExcerptArguments(sourcePath, mediaStart, duration);
+        arguments.AddRange(["-map", Stream(audioIndex), "-vn", "-c:a", forRecognition ? "pcm_s16le" : "pcm_s24le",
             "-af", "aresample=async=1:first_pts=0", "-rf64", "auto"]);
         if (forRecognition)
         {
@@ -74,7 +81,7 @@ internal sealed partial class McpMediaTools
     private static Task WriteMp4Async(string ffmpeg, McpMediaSource source, MediaTimeRange range, string outputPath,
         CancellationToken cancellationToken)
     {
-        var arguments = CreateExcerptArguments(source, range);
+        var arguments = CreateExcerptArguments(source.SourcePath, source.Mapping.ToMediaTime(range.Start), range.Duration);
         arguments.AddRange(["-map", Stream(RequireVideo(source)), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-pix_fmt", "yuv420p", "-fps_mode", "passthrough", "-movflags", "+faststart"]);
         if (source.Binding.AudioStreamIndex is { } audio)
@@ -89,11 +96,11 @@ internal sealed partial class McpMediaTools
         return RunExcerptAsync(ffmpeg, arguments, outputPath, cancellationToken);
     }
 
-    private static List<string> CreateExcerptArguments(McpMediaSource source, MediaTimeRange range)
+    private static List<string> CreateExcerptArguments(string sourcePath, MediaTime mediaStart, MediaTime duration)
     {
         return ["-nostdin", "-v", "error", "-xerror", "-abort_on", "empty_output_stream", "-protocol_whitelist", "file",
-            "-seek_timestamp", "1", "-ss", FfmpegSeconds(source.Mapping.ToMediaTime(range.Start)), "-i", source.SourcePath,
-            "-t", FfmpegSeconds(range.Duration), "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"];
+            "-seek_timestamp", "1", "-ss", FfmpegSeconds(mediaStart), "-i", sourcePath,
+            "-t", FfmpegSeconds(duration), "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1"];
     }
 
     private static async Task RunExcerptAsync(string ffmpeg, List<string> arguments, string outputPath,

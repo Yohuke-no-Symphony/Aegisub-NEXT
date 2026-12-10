@@ -167,7 +167,7 @@ public static class ProjectStore
             ClipMaskJsonMigration.RejectCurrentLegacyFields(root);
         }
 
-        if (number is 20 or ProjectDocument.CURRENT_VERSION)
+        if (number >= 20)
         {
             var current = ReadCurrent(root);
             ProjectValidator.Validate(current);
@@ -249,7 +249,7 @@ public static class ProjectStore
                         !((info.Type == typeof(LayerTransform) || info.Type == typeof(SubtitleAnimationRange)) &&
                           property.Name is "rotationX" or "rotationY" or "perspectiveDistance" or "projectionTranslation") &&
                         !(info.Type == typeof(ProjectDocument) && property.Name == "timelineViewState") &&
-                        !(info.Type == typeof(ProjectDocument) && property.Name == "colorTags") &&
+                        !(info.Type == typeof(ProjectDocument) && property.Name is "colorTags" or "speakers") &&
                         !(info.Type == typeof(LayerShape) && property.Name == "cornerRadii") &&
                         !(info.Type == typeof(ProjectLayer) && property.Name == "position") &&
                         !(info.Type == typeof(ProjectLayer) && property.Name == "effectRowOrder") &&
@@ -266,12 +266,24 @@ public static class ProjectStore
                         !(info.Type == typeof(TimelineAnimationRowId) && property.Name is "textRangeId" or "state") &&
                         !(info.Type == typeof(AnimationTransformOperation) && property.Name is "componentMask" or "mode" or "curve") &&
                         !(info.Type == typeof(SubtitleAnimationRange) && property.Name is "rotation" or "pivot" or "offset" or "generatedOrigin") &&
-                        !(info.Type == typeof(SubtitleLine) && property.Name is "karaokeStyle" or "karaokeStyleSpans" or "inactiveKaraoke" or "styleName" or "stylePresetId" or "colorTagId" or "animationRanges") &&
+                        !(info.Type == typeof(SubtitleLine) && property.Name is "karaokeStyle" or "karaokeStyleSpans" or "inactiveKaraoke" or "styleName" or "stylePresetId" or "colorTagId" or "speakerId" or "animationRanges") &&
                         !(info.Type == typeof(SubtitleKaraokeStyleSpan) && property.Name is "activeStyle" or "inactiveStyle") &&
-                        !(info.Type == typeof(ProjectTrack) && property.Name is "defaultStyle" or "stylePresetId" or "stylePresetName" or "autoApplyStyle" or "isHidden");
+                        !(info.Type == typeof(ProjectTrack) && property.Name is "defaultStyle" or "stylePresetId" or "stylePresetName" or "autoApplyStyle" or "isHidden" or "speakerId");
                     if (info.Type == typeof(SubtitleLine) && property.Name == "inactiveKaraoke")
                     {
                         property.ShouldSerialize = static (instance, _) => !((SubtitleLine)instance).InactiveKaraoke.IsEmpty;
+                    }
+                    if (info.Type == typeof(SubtitleLine) && property.Name == "speakerId")
+                    {
+                        property.ShouldSerialize = static (instance, _) => ((SubtitleLine)instance).SpeakerId.HasValue;
+                    }
+                    if (info.Type == typeof(ProjectDocument) && property.Name == "speakers")
+                    {
+                        property.ShouldSerialize = static (instance, _) => !((ProjectDocument)instance).Speakers.IsEmpty;
+                    }
+                    if (info.Type == typeof(ProjectTrack) && property.Name == "speakerId")
+                    {
+                        property.ShouldSerialize = static (instance, _) => ((ProjectTrack)instance).SpeakerId.HasValue;
                     }
                     if (info.Type == typeof(TimelineViewState) && property.Name == "collapsedAnimationRows")
                     {

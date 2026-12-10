@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using AegiNext.Application.Fonts;
+using AegiNext.Application.Speakers;
 
 namespace AegiNext.Application.Presets;
 
@@ -17,4 +18,6 @@ internal sealed record EffectLibraryPackageManifest
     public bool IncludesFonts { get; init; } = true;
     [JsonRequired]
     public ImmutableArray<FontFamilyReference> FontFamilies { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<SpeakerVoiceProfileReference> Voices { get; init; }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.Editing;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Koumori;
@@ -7,10 +8,10 @@ namespace AegiNext.Desktop.Koumori;
 internal sealed class KoumoriPreviewRow(MediaTime originalStart, MediaTime originalEnd, float score) : ObservableObject
 {
     private bool isSelected = true;
-    private readonly string initialStartText = Format(originalStart);
-    private readonly string initialEndText = Format(originalEnd);
-    private string startText = Format(originalStart);
-    private string endText = Format(originalEnd);
+    private readonly string initialStartText = TimelineTimeText.Format(originalStart);
+    private readonly string initialEndText = TimelineTimeText.Format(originalEnd);
+    private string startText = TimelineTimeText.Format(originalStart);
+    private string endText = TimelineTimeText.Format(originalEnd);
     public string ScoreText { get; } = score.ToString("P0", CultureInfo.CurrentCulture);
     public bool IsSelected
     {
@@ -46,6 +47,19 @@ internal sealed class KoumoriPreviewRow(MediaTime originalStart, MediaTime origi
         {
             return true;
         }
+        if (text.Contains(':', StringComparison.Ordinal))
+        {
+            try
+            {
+                value = TimelineTimeText.Parse(text);
+                return value >= MediaTime.Zero && value <= duration;
+            }
+            catch (FormatException)
+            {
+                return false;
+            }
+        }
+
         if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out var seconds) ||
             seconds < 0 || seconds > (decimal)duration.Numerator / duration.Denominator)
         {
@@ -63,6 +77,4 @@ internal sealed class KoumoriPreviewRow(MediaTime originalStart, MediaTime origi
         }
         return true;
     }
-
-    private static string Format(MediaTime value) => ((double)value.Numerator / value.Denominator).ToString("F3", CultureInfo.CurrentCulture);
 }

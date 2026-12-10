@@ -47,11 +47,11 @@ public sealed class EffectLibraryExportDialogViewModelTests
 
     /// <summary>每次打开默认不选任何素材并使用包格式，树根展开且仅含快照个人素材。</summary>
     [Fact]
-    public void NewDialogStartsWithNoSelectionAndTwoExpandedPersonalRoots()
+    public void NewDialogStartsWithNoSelectionAndThreeExpandedPersonalRoots()
     {
         var snapshot = EffectLibraryExportDialogTestData.Snapshot();
         using var model = new EffectLibraryExportDialogViewModel(snapshot, (_, _) => Task.FromResult(false));
-        Assert.Equal(2, model.Roots.Count);
+        Assert.Equal(3, model.Roots.Count);
         Assert.All(model.Roots, root => Assert.True(root.IsExpanded));
         Assert.Equal(4, model.TotalCount);
         Assert.Equal(4, model.VisibleCount);

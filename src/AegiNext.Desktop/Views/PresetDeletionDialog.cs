@@ -11,7 +11,17 @@ internal sealed class PresetDeletionDialog : Window
 {
     private readonly List<IDisposable> localizationBindings = [];
 
-    internal PresetDeletionDialog(PresetDeletionRequest request)
+    internal PresetDeletionDialog(PresetDeletionRequest request) : this(() => request.IsDraftOnly
+        ? Localization.Get("Settings.DiscardPresetDraftConfirmation")
+        : Localization.Format("Settings.DeletePresetsConfirmation", request.Names.Length), request.Names)
+    {
+    }
+
+    internal PresetDeletionDialog(string messageKey, string name) : this(() => Localization.Get(messageKey), [name])
+    {
+    }
+
+    private PresetDeletionDialog(Func<string> resolveMessage, IEnumerable<string> itemNames)
     {
         Width = 470;
         SizeToContent = SizeToContent.Height;
@@ -19,10 +29,8 @@ internal sealed class PresetDeletionDialog : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         localizationBindings.Add(this.Bind(TitleProperty, Localization.Observe("Settings.Delete").ToBinding()));
         var message = new TextBlock { Name = "PresetDeletionMessage", TextWrapping = TextWrapping.Wrap };
-        localizationBindings.Add(message.Bind(TextBlock.TextProperty, Localization.Observe(() => request.IsDraftOnly
-            ? Localization.Get("Settings.DiscardPresetDraftConfirmation")
-            : Localization.Format("Settings.DeletePresetsConfirmation", request.Names.Length)).ToBinding()));
-        var names = new TextBlock { Name = "PresetDeletionNames", Text = string.Join(Environment.NewLine, request.Names),
+        localizationBindings.Add(message.Bind(TextBlock.TextProperty, Localization.Observe(resolveMessage).ToBinding()));
+        var names = new TextBlock { Name = "PresetDeletionNames", Text = string.Join(Environment.NewLine, itemNames),
             TextWrapping = TextWrapping.Wrap };
         var cancel = new Button { Name = "CancelButton", IsCancel = true, IsDefault = true };
         var delete = new Button { Name = "DeleteButton" };

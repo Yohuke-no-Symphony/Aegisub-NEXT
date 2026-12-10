@@ -37,7 +37,7 @@ public sealed partial class SubtitleTimelineControl
     {
         var point = e.GetPosition(this);
         var properties = e.GetCurrentPoint(this).Properties;
-        if (!IsClassicTimingEnabled || point.X < HeaderWidth || point.Y < RulerHeight ||
+        if (!IsClassicTimingEnabled || point.X < HeaderWidth || point.Y < RulerHeight || IsSpeakerRowAt(point.Y) ||
             (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed) ||
             properties.IsLeftButtonPressed && IsPlaybackRangeClearPoint(point))
         {
@@ -57,17 +57,18 @@ public sealed partial class SubtitleTimelineControl
         }
         if (selectedCue is { } cueId && cuesById.ContainsKey(cueId))
         {
-            CacheSnapBoundaries(selectedLayer?.Id ?? Guid.Empty);
+            CacheSnapBoundaries(selectedLayer?.Id ?? cueId);
             var time = Max(MediaTime.Zero, TimeFromSeconds(ViewStart + (point.X - HeaderWidth) / PixelsPerSecond,
                 e.KeyModifiers | KeyModifiers.Alt));
             time = QuantizeEdit(time, e.KeyModifiers);
             var snapping = (IsSnapEnabled != ((e.KeyModifiers & KeyModifiers.Shift) != 0)) &&
                 (e.KeyModifiers & KeyModifiers.Alt) == 0;
-            var ordinary = snapping ? TimelineQuantization.ResolveSnap(time, snapBoundaries, PixelsPerSecond) : new TimelineSnapResult(time, null);
+            var speakerSnapping = ShouldSnapKoumori(e.KeyModifiers, true);
+            var ordinary = snapping ? TimelineQuantization.ResolveSnap(time, SubtitleClipSnapBoundaries(speakerSnapping), PixelsPerSecond) : new TimelineSnapResult(time, null);
             FreezeKoumoriBoundaries(selectedLayer?.Id ?? cueId);
-            time = ShouldSnapKoumori(e.KeyModifiers, true)
-                ? KoumoriSnapResolver.Resolve(time, properties.IsLeftButtonPressed ? KoumoriBoundaryKind.Start : KoumoriBoundaryKind.End,
-                    frozenKoumoriBoundaries, PixelsPerSecond, KoumoriMaximumSnapMilliseconds, ordinary).Value
+            time = speakerSnapping
+                ? ResolveFrozenKoumori(time, properties.IsLeftButtonPressed ? KoumoriBoundaryKind.Start : KoumoriBoundaryKind.End,
+                    ordinary).Value
                 : ordinary.Value;
 
             ClassicTimingRequested?.Invoke(this, new(cueId, time, properties.IsLeftButtonPressed));

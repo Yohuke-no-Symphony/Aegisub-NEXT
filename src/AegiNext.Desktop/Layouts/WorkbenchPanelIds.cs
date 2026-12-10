@@ -15,7 +15,8 @@ internal static class WorkbenchPanelIds
     public const string DRAWING_TOOLS = "drawingTools";
     public const string MASKS = "masks";
     public const string SUBTITLE_DETAILS = "subtitleDetails";
+    public const string SPEECH_ANALYSIS = "speechAnalysis";
 
     public static IReadOnlyList<string> All { get; } =
-        [PREVIEW, TIMELINE, SUBTITLES, STYLES, EFFECTS, EXPORT, LOG, SUBTITLE_DETAILS, MASKS, ASSETS, DRAWING_TOOLS, EFFECT_PRESETS, VIDEO_INFO];
+        [PREVIEW, TIMELINE, SUBTITLES, STYLES, EFFECTS, EXPORT, LOG, SUBTITLE_DETAILS, MASKS, ASSETS, DRAWING_TOOLS, EFFECT_PRESETS, VIDEO_INFO, SPEECH_ANALYSIS];
 }

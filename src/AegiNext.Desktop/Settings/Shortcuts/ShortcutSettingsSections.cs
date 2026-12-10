@@ -27,8 +27,7 @@ internal static class ShortcutSettingsSections
             WorkbenchCommand.ADD_SUBTITLE, WorkbenchCommand.DELETE_SUBTITLE, WorkbenchCommand.SPLIT_SUBTITLE,
             WorkbenchCommand.MERGE_SUBTITLE, WorkbenchCommand.OPEN_SUBTITLE_DETAILS,
             WorkbenchCommand.ADVANCE_SUBTITLE_ROW, WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK,
-            WorkbenchCommand.TIMING_ENTER, WorkbenchCommand.TIMING_EXIT, WorkbenchCommand.APPLY_TIMING_POST_PROCESSOR,
-            WorkbenchCommand.AUTO_TIMING
+            WorkbenchCommand.TIMING_ENTER, WorkbenchCommand.TIMING_EXIT, WorkbenchCommand.APPLY_TIMING_POST_PROCESSOR
         ]);
         AddSection("Settings.ShortcutSectionPlaybackAudition",
         [
@@ -44,7 +43,7 @@ internal static class ShortcutSettingsSections
             WorkbenchCommand.VIEW_SUBTITLES, WorkbenchCommand.VIEW_TIMELINE, WorkbenchCommand.VIEW_PREVIEW, WorkbenchCommand.VIEW_VIDEO_INFO,
             WorkbenchCommand.VIEW_ASSETS, WorkbenchCommand.VIEW_DRAWING_TOOLS, WorkbenchCommand.VIEW_STYLES, WorkbenchCommand.VIEW_EFFECTS,
             WorkbenchCommand.VIEW_EFFECT_PRESETS, WorkbenchCommand.VIEW_MASKS,
-            WorkbenchCommand.VIEW_EXPORT, WorkbenchCommand.VIEW_LOG
+            WorkbenchCommand.AUTO_TIMING, WorkbenchCommand.VIEW_EXPORT, WorkbenchCommand.VIEW_LOG
         ]);
         AddSection("Settings.ShortcutSectionLayouts",
         [
@@ -54,7 +53,8 @@ internal static class ShortcutSettingsSections
         AddSection("Settings.ShortcutSectionApplication",
         [
             WorkbenchCommand.OPEN_SETTINGS, WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
-            WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER, WorkbenchCommand.CHECK_UPDATES, WorkbenchCommand.OPEN_ABOUT, WorkbenchCommand.EXIT
+            WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER,
+            WorkbenchCommand.CHECK_UPDATES, WorkbenchCommand.OPEN_ABOUT, WorkbenchCommand.EXIT
         ]);
         if (remaining.Count != 0)
         {

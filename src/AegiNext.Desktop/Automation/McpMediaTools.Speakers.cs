@@ -1,0 +1,204 @@
+using System.Text.Json;
+using AegiNext.Core.Timing;
+using AegiNext.Desktop.Workspace;
+using AegiNext.Mcp.Protocol;
+
+namespace AegiNext.Desktop.Automation;
+
+internal sealed partial class McpMediaTools
+{
+    private static McpToolDefinition[] CreateSpeakerDefinitions() =>
+    [
+        new("run_speaker_analysis", "Analyze the local mix. With targetRoleIds, actively extract only the enrolled speakers using their samples and VoxLock. Omit for automatic diarization. Project times are microseconds. Poll get_job for resultId.",
+            McpJson.Schema("""{"type":"object","properties":{"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"language":{"type":"string","default":"auto"},"transcribe":{"type":"boolean","default":true},"extractOverlaps":{"type":"boolean","default":true},"targetRoleIds":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"uuid"}}}}"""), true, LongRunning: true),
+        new("get_speaker_result", "Page attributed dialogue and active speaker IDs. Filter by speaker, overlapping partner or time range. Review candidates before applying.",
+            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid"},"overlapWithSpeakerId":{"type":"string","format":"uuid"},"overlapOnly":{"type":"boolean"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":500}}}"""), true),
+        new("get_speaker_audio", "Audition one turn. Original returns the mix, target requires actual isolated audio. Inline WAV is limited to 30 seconds. Select path for a local WAV artifact.",
+            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"source":{"enum":["original","target"]},"delivery":{"enum":["inline","path"]}},"required":["resultId","turnId","source"]}"""), true, LongRunning: true),
+        new("register_speaker_sample", "Enroll a clear solo sample in the local cross-project voice library. Provide a new name or an existing speakerId, and one source: a local audio file, a bounded project range, or a solo resultId/turnId. Minimum 3 seconds; up to the first 30 seconds are used.",
+            McpJson.Schema("""{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":128},"speakerId":{"type":"string","format":"uuid"},"audioPath":{"type":"string","minLength":1},"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1}}}"""), false, LongRunning: true),
+        new("review_speaker_turn", "Confirm or correct the speaker and optionally the text of one analysis turn before applying it.",
+            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid"},"text":{"type":"string","maxLength":131072}},"required":["resultId","turnId","speakerId"]}"""), false),
+        new("apply_speaker_result", "Create attributed subtitles on speaker tracks in one undo step. Omit turnIds to apply all reviewed nonempty lines.",
+            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"turnIds":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"uuid"}}},"required":["resultId"]}"""), false)
+    ];
+
+    private static async Task<McpToolResult> RunSpeakerAnalysisAsync(WorkbenchSession session, JsonElement args, CancellationToken token)
+    {
+        var source = session.CaptureMcpMediaSource();
+        var range = OptionalSpeakerRange(args, source.Duration);
+        var language = ReadString(args, "language", "auto").ToLowerInvariant();
+        if (language != "auto" && (language.Length is < 2 or > 3 || !language.All(char.IsAsciiLetterLower)))
+        {
+            throw InvalidArguments("language must be a Whisper language code or auto.");
+        }
+        Guid[]? targets = null;
+        if (args.TryGetProperty("targetRoleIds", out var array))
+        {
+            if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() == 0)
+            {
+                throw InvalidArguments("targetRoleIds must contain at least one enrolled speaker ID.");
+            }
+            targets = array.EnumerateArray().Select(item => ReadId(item, "targetRoleIds")).ToArray();
+        }
+        await session.RunSpeakerAnalysisAsync(range, language, token, SpeakerFlag(args, "transcribe", true), SpeakerFlag(args, "extractOverlaps", true), targets);
+        var preview = session.GetSpeakerPreview();
+        return McpToolResult.From(new { preview.ResultId, preview.Speakers, TurnCount = preview.Turns.Count,
+            StartTimeUs = ToMicroseconds(preview.Start), EndTimeUs = ToMicroseconds(preview.End) });
+    }
+
+    private static McpToolResult GetSpeakerResult(WorkbenchSession session, JsonElement args)
+    {
+        var preview = session.GetSpeakerPreview(args.TryGetProperty("resultId", out var resultId) ? ReadId(resultId, "resultId") : null);
+        var speaker = args.TryGetProperty("speakerId", out var identity) ? ReadId(identity, "speakerId") : (Guid?)null;
+        var partner = args.TryGetProperty("overlapWithSpeakerId", out var other) ? ReadId(other, "overlapWithSpeakerId") : (Guid?)null;
+        var overlapOnly = SpeakerFlag(args, "overlapOnly", false);
+        var range = OptionalSpeakerRange(args, session.CaptureMcpMediaSource().Duration);
+        var offset = ReadInt(args, "offset", 0, 0, int.MaxValue);
+        var limit = ReadInt(args, "limit", 100, 1, 500);
+        var inRange = range is null ? preview.Turns : preview.Turns.Where(turn => turn.Start < range.End && range.Start < turn.End).ToArray();
+        var partners = FindOverlapPartners(inRange);
+        var turns = inRange.Where(turn => (!speaker.HasValue || turn.SpeakerId == speaker) &&
+            (!overlapOnly || turn.IsOverlap || partners.ContainsKey(turn.Id)) &&
+            (!partner.HasValue || (partners.TryGetValue(turn.Id, out var ids) && ids.Contains(partner.Value)))).ToArray();
+        if (offset > turns.Length)
+        {
+            throw InvalidArguments("offset exceeds the filtered result count.");
+        }
+        var items = turns.Skip(offset).Take(limit).Select(turn => new
+        {
+            TurnId = turn.Id, turn.SpeakerId, turn.Text, StartTimeUs = ToMicroseconds(turn.Start), EndTimeUs = ToMicroseconds(turn.End),
+            IsOverlap = turn.IsOverlap || partners.ContainsKey(turn.Id), OverlapsWith = partners.GetValueOrDefault(turn.Id) ?? [],
+            turn.NeedsReview, turn.ReviewReason, turn.HasTargetAudio, turn.VoiceMatchScore
+        }).ToArray();
+        return McpToolResult.From(new { preview.ResultId, preview.Speakers, Offset = offset, Total = turns.Length,
+            NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null, Items = items });
+    }
+
+    internal static Dictionary<Guid, HashSet<Guid>> FindOverlapPartners(IReadOnlyList<SpeakerTurnPreview> turns)
+    {
+        var result = new Dictionary<Guid, HashSet<Guid>>();
+        var active = new List<SpeakerTurnPreview>();
+        foreach (var turn in turns.OrderBy(item => item.Start))
+        {
+            active.RemoveAll(other => other.End <= turn.Start);
+            foreach (var other in active.Where(other => other.SpeakerId != turn.SpeakerId))
+            {
+                Add(turn.Id, other.SpeakerId);
+                Add(other.Id, turn.SpeakerId);
+            }
+            active.Add(turn);
+        }
+        return result;
+
+        void Add(Guid id, Guid speaker)
+        {
+            if (!result.TryGetValue(id, out var ids))
+            {
+                ids = [];
+                result.Add(id, ids);
+            }
+            ids.Add(speaker);
+        }
+    }
+
+    private static async Task<McpToolResult> GetSpeakerAudioAsync(WorkbenchSession session, JsonElement args, CancellationToken token)
+    {
+        var preview = session.GetSpeakerPreview(RequiredSpeakerId(args, "resultId"));
+        var turn = WorkbenchSession.FindSpeakerTurn(preview, RequiredSpeakerId(args, "turnId"));
+        var source = ReadString(args, "source");
+        var delivery = ReadString(args, "delivery", "inline");
+        if (source is not ("original" or "target") || delivery is not ("inline" or "path"))
+        {
+            throw InvalidArguments("Choose original or target audio, and inline or path delivery.");
+        }
+        if (delivery == "inline" && turn.End - turn.Start > new MediaTime(30))
+        {
+            throw InvalidArguments("For turns over 30 seconds, request path delivery.");
+        }
+        var media = session.CaptureMcpMediaSource();
+        using var batch = new McpMediaArtifactBatch(delivery == "path" ? media.ArtifactRoot : session.ScratchDirectory);
+        var path = batch.Stage("turn.wav");
+        await session.WriteSpeakerAudioAsync(preview.ResultId, turn.Id, source == "target", path, token);
+        var audio = delivery == "inline" ? new McpAudio("audio/wav", await File.ReadAllBytesAsync(path, token)) : null;
+        session.GetSpeakerPreview(preview.ResultId);
+        var result = McpToolResult.From(new { preview.ResultId, TurnId = turn.Id, turn.SpeakerId, Source = source,
+            StartTimeUs = ToMicroseconds(turn.Start), EndTimeUs = ToMicroseconds(turn.End),
+            Path = delivery == "path" ? batch.GetPublishedPath("turn.wav") : null });
+        if (delivery == "path")
+        {
+            batch.Publish(token);
+        }
+        return result with { Audio = audio };
+    }
+
+    private static McpToolResult ReviewSpeakerTurn(WorkbenchSession session, JsonElement args)
+    {
+        var resultId = RequiredSpeakerId(args, "resultId");
+        var turnId = RequiredSpeakerId(args, "turnId");
+        var speakerId = RequiredSpeakerId(args, "speakerId");
+        session.AssignSpeakerTurn(resultId, turnId, speakerId, args.TryGetProperty("text", out _) ? ReadString(args, "text") : null);
+        return McpToolResult.From(new { resultId, turnId, speakerId });
+    }
+
+    private static async Task<McpToolResult> RegisterSpeakerSampleAsync(WorkbenchSession session, JsonElement args, CancellationToken token)
+    {
+        var profileId = args.TryGetProperty("speakerId", out var speaker) ? ReadId(speaker, "speakerId") : (Guid?)null;
+        var name = ReadString(args, "name", string.Empty).Trim();
+        if (profileId.HasValue == (name.Length > 0))
+        {
+            throw InvalidArguments("Supply either a new name or an existing speakerId.");
+        }
+        var hasRange = args.TryGetProperty("startTimeUs", out _) || args.TryGetProperty("endTimeUs", out _);
+        var hasTurn = args.TryGetProperty("turnId", out _) || args.TryGetProperty("resultId", out _);
+        var hasFile = args.TryGetProperty("audioPath", out _);
+        if (new[] { hasRange, hasTurn, hasFile }.Count(value => value) != 1)
+        {
+            throw InvalidArguments("Supply one sample source: a project time range, a result and turn, or a local audio file.");
+        }
+        if (hasRange)
+        {
+            var range = ReadExplicitRange(args, session.CaptureMcpMediaSource().Duration);
+            return McpToolResult.From(await session.RegisterSpeakerRangeSampleAsync(name, profileId, range, token));
+        }
+        Guid? turnId = null;
+        if (hasTurn)
+        {
+            session.GetSpeakerPreview(RequiredSpeakerId(args, "resultId"));
+            turnId = RequiredSpeakerId(args, "turnId");
+        }
+        var audioPath = hasFile ? ReadString(args, "audioPath") : null;
+        if (audioPath is not null && !Path.IsPathFullyQualified(audioPath))
+        {
+            throw InvalidArguments("Supply an absolute local audioPath.");
+        }
+        return McpToolResult.From(await session.RegisterSpeakerSampleAsync(name, profileId, turnId, audioPath, token));
+    }
+
+    private static async Task<McpToolResult> ApplySpeakerResultAsync(WorkbenchSession session, JsonElement args, CancellationToken token)
+    {
+        var id = RequiredSpeakerId(args, "resultId");
+        Guid[]? turns = null;
+        if (args.TryGetProperty("turnIds", out var array))
+        {
+            if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() == 0)
+            {
+                throw InvalidArguments("turnIds must be a nonempty array.");
+            }
+            turns = array.EnumerateArray().Select(item => ReadId(item, "turnIds")).ToArray();
+        }
+        var before = session.DocumentSnapshot.Subtitles.Length;
+        await session.ApplySpeakerAnalysisAsync(id, turns, token);
+        return McpToolResult.From(new { ResultId = id, AppliedCount = session.DocumentSnapshot.Subtitles.Length - before });
+    }
+
+    private static Guid RequiredSpeakerId(JsonElement args, string name) => args.TryGetProperty(name, out var value)
+        ? ReadId(value, name) : throw InvalidArguments(name + " is required.");
+
+    private static MediaTimeRange? OptionalSpeakerRange(JsonElement args, MediaTime duration) =>
+        args.TryGetProperty("startTimeUs", out _) || args.TryGetProperty("endTimeUs", out _) ? ReadExplicitRange(args, duration) : null;
+
+    private static bool SpeakerFlag(JsonElement args, string name, bool fallback) =>
+        !args.TryGetProperty(name, out var value) ? fallback : value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean() : throw InvalidArguments(name + " must be boolean.");
+}

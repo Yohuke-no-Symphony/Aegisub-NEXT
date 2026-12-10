@@ -1,6 +1,7 @@
 using AegiNext.Core.Presets;
 using System.Collections.Immutable;
 using AegiNext.Core.Fonts;
+using AegiNext.Application.Speakers;
 using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Presets;
@@ -12,9 +13,10 @@ internal sealed record EffectLibraryImportEntry
     internal EffectLibraryItemKind Kind { get; init; }
     internal SubtitleStylePreset? Style { get; init; }
     internal EffectScriptPreset? Effect { get; init; }
+    internal SpeakerVoiceProfile? Voice { get; init; }
     internal bool HasEffectName { get; init; }
     internal Guid? ExternalId { get; init; }
     internal string? DslId { get; init; }
     internal string SourceName { get; init; } = string.Empty;
-    internal string Name => Style?.Name ?? Effect!.Name;
+    internal string Name => Style?.Name ?? Effect?.Name ?? Voice!.Speaker.Name;
 }

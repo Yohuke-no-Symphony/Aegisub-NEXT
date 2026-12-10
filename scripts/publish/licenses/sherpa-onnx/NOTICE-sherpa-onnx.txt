@@ -1,0 +1,8 @@
+The AegiNext speaker analysis worker uses sherpa-onnx 2.0.4.
+Copyright 2019–2023 Xiaomi Corporation and the sherpa-onnx contributors.
+The upstream .NET and native packages are distributed under the Apache License 2.0.
+https://github.com/k2-fsa/sherpa-onnx/tree/4d40f91e0ddedf4bc7937aee5a2ca5862785a745
+
+The worker's private copy of ONNX Runtime 1.28.2 is distributed under the MIT License.
+The accompanying ONNX Runtime third-party notices describe its dependencies.
+https://github.com/microsoft/onnxruntime/tree/v1.28.2

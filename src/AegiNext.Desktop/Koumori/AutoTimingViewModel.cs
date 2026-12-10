@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Workspace;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -14,19 +17,27 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     private KoumoriPreviewRow? selectedRow;
     private bool isBusy;
     private bool disposed;
+    private int selectedCount;
+    private MediaTime? mediaDuration;
+    private readonly HashSet<KoumoriPreviewRow> trackedRows = [];
     private double progress;
     private string errorMessage = string.Empty;
 
     internal AutoTimingViewModel(WorkbenchSession session)
     {
         this.session = session;
-        RunCommand = new AsyncRelayCommand(RunAsync, () => !IsBusy);
+        RunCommand = new AsyncRelayCommand(RunAsync, () => CanRun);
         CancelCommand = new RelayCommand(() => RunCommand.Cancel(), () => IsBusy);
-        ApplyCommand = new RelayCommand(Apply, () => !IsBusy && preview is not null);
+        ApplyCommand = new RelayCommand(Apply, () => !IsBusy && preview is not null && selectedCount > 0);
         AuditionCommand = new AsyncRelayCommand(AuditionAsync, () => !IsBusy && preview is not null && SelectedRow is not null);
-        SelectAllCommand = new RelayCommand(() => SelectAll(true));
-        SelectNoneCommand = new RelayCommand(() => SelectAll(false));
+        SelectAllCommand = new RelayCommand(() => SelectAll(true), () => CanEdit && selectedCount < Rows.Count);
+        SelectNoneCommand = new RelayCommand(() => SelectAll(false), () => CanEdit && selectedCount > 0);
         Localization.LanguageChanged += OnLanguageChanged;
+        session.KoumoriContextChanged += OnContextChanged;
+        session.ViewModel.PropertyChanged += OnAvailabilityChanged;
+        session.ViewModel.Preview.PropertyChanged += OnAvailabilityChanged;
+        Rows.CollectionChanged += OnRowsChanged;
+        RefreshDuration();
     }
 
     public ObservableCollection<KoumoriPreviewRow> Rows { get; } = [];
@@ -54,7 +65,13 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
             }
         }
     }
+    private bool CanRun => !IsBusy && session.CanAnalyzeKoumori && !session.IsProjectBusy;
+    public bool CanInvokeAnalysis => IsBusy || CanRun;
     public bool CanEdit => !IsBusy;
+    public string DurationText => mediaDuration is { } duration ? WorkbenchSession.FormatTime(duration) : string.Empty;
+    public bool HasNoResults => Rows.Count == 0;
+    public string EmptyText => Localization.Get(session.CanAnalyzeKoumori ? "SpeechAnalysis.EmptyTiming" : "Koumori.Unavailable");
+    public string SelectionSummary => Localization.Format("SpeechAnalysis.SelectedIntervals", selectedCount);
     public double Progress
     {
         get => progress;
@@ -88,7 +105,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     {
         IsBusy = true;
         preview = null;
-        Rows.Clear();
+        ResetRows();
         Progress = 0;
         Error = string.Empty;
         try
@@ -101,7 +118,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
                         Progress = fraction * 100;
                     }
                 }));
-            if (disposed)
+            if (disposed || !session.IsKoumoriPreviewContextCurrent(value))
             {
                 return;
             }
@@ -115,6 +132,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
                     Rows.Add(new(start, end, segment.Score));
                 }
             }
+            RefreshSelection();
             SelectedRow = Rows.FirstOrDefault();
         }
         catch (OperationCanceledException)
@@ -122,12 +140,18 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         }
         catch (Exception error)
         {
-            Error = error.Message;
+            if (!disposed)
+            {
+                Error = error.Message;
+            }
         }
         finally
         {
-            IsBusy = false;
-            RefreshCommands();
+            if (!disposed)
+            {
+                IsBusy = false;
+                RefreshCommands();
+            }
         }
     }
 
@@ -196,25 +220,138 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         {
             row.IsSelected = selected;
         }
+        RefreshSelection();
+    }
+
+    private void ResetRows()
+    {
+        SelectedRow = null;
+        Rows.Clear();
+    }
+
+    private void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (var row in trackedRows)
+            {
+                row.PropertyChanged -= OnRowChanged;
+            }
+            trackedRows.Clear();
+            selectedCount = 0;
+        }
+        else
+        {
+            if (e.OldItems is not null)
+            {
+                foreach (KoumoriPreviewRow row in e.OldItems)
+                {
+                    row.PropertyChanged -= OnRowChanged;
+                    trackedRows.Remove(row);
+                    selectedCount -= row.IsSelected ? 1 : 0;
+                }
+            }
+            if (e.NewItems is not null)
+            {
+                foreach (KoumoriPreviewRow row in e.NewItems)
+                {
+                    row.PropertyChanged += OnRowChanged;
+                    trackedRows.Add(row);
+                    selectedCount += row.IsSelected ? 1 : 0;
+                }
+            }
+        }
+        OnPropertyChanged(nameof(HasNoResults));
+        RefreshSelection();
+    }
+
+    private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(KoumoriPreviewRow.IsSelected) && sender is KoumoriPreviewRow row)
+        {
+            selectedCount += row.IsSelected ? 1 : -1;
+            RefreshSelection();
+        }
+    }
+
+    private void RefreshSelection()
+    {
+        OnPropertyChanged(nameof(SelectionSummary));
+        ApplyCommand.NotifyCanExecuteChanged();
+        SelectAllCommand.NotifyCanExecuteChanged();
+        SelectNoneCommand.NotifyCanExecuteChanged();
+    }
+
+    private void OnContextChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnContextChanged(sender, e));
+            return;
+        }
+        if (disposed)
+        {
+            return;
+        }
+
+        preview = null;
+        Error = string.Empty;
+        AuditionCommand.Cancel();
+        ResetRows();
+        RefreshCommands();
+        OnPropertyChanged(nameof(EmptyText));
+    }
+
+    private void OnAvailabilityChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(session.ViewModel.IsBusy) or nameof(session.ViewModel.Preview.CanSeek))
+        {
+            RefreshCommands();
+            OnPropertyChanged(nameof(EmptyText));
+        }
+        if (e.PropertyName == nameof(session.ViewModel.Preview.Time))
+        {
+            RefreshDuration();
+        }
+    }
+
+    private void RefreshDuration()
+    {
+        var duration = session.ViewModel.Preview.Time.Duration;
+        if (duration != mediaDuration)
+        {
+            mediaDuration = duration;
+            OnPropertyChanged(nameof(DurationText));
+        }
     }
 
     private void RefreshCommands()
     {
+        OnPropertyChanged(nameof(CanInvokeAnalysis));
         RunCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged();
         AuditionCommand.NotifyCanExecuteChanged();
+        SelectAllCommand.NotifyCanExecuteChanged();
+        SelectNoneCommand.NotifyCanExecuteChanged();
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(AnalysisLabel));
+        OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(SelectionSummary));
     }
 
     public void Dispose()
     {
         disposed = true;
         Localization.LanguageChanged -= OnLanguageChanged;
+        session.KoumoriContextChanged -= OnContextChanged;
+        session.ViewModel.PropertyChanged -= OnAvailabilityChanged;
+        session.ViewModel.Preview.PropertyChanged -= OnAvailabilityChanged;
+        ResetRows();
+        Rows.CollectionChanged -= OnRowsChanged;
         RunCommand.Cancel();
         AuditionCommand.Cancel();
     }

@@ -1,5 +1,4 @@
 using AegiNext.Desktop.EffectLibrary;
-using AegiNext.Desktop.Koumori;
 using AegiNext.Desktop.I18n;
 using System.ComponentModel;
 using System.Windows.Input;
@@ -13,6 +12,7 @@ using AegiNext.Desktop.Panels.DrawingTools;
 using AegiNext.Desktop.Panels.Preview;
 using AegiNext.Desktop.Panels.VideoInfo;
 using AegiNext.Desktop.Panels.Timeline;
+using AegiNext.Desktop.Panels.SpeechAnalysis;
 using AegiNext.Desktop.Panels.Subtitles;
 using AegiNext.Desktop.Panels.SubtitleDetails;
 using AegiNext.Desktop.Panels.Styles;
@@ -49,7 +49,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly WorkbenchLayoutController layouts;
     private readonly Dictionary<string, ICommand> presetCommands = new(StringComparer.Ordinal);
     private readonly Dictionary<Window, string> floatingTitles = [];
-    private AutoTimingWindow? autoTimingWindow;
     private bool closing;
     private bool closeCompleted;
     private Task? disposeTask;
@@ -96,6 +95,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["preview"] = new PreviewPanelView(ViewModel.Preview, Session),
             [WorkbenchPanelIds.VIDEO_INFO] = new VideoInfoPanelView(ViewModel.VideoInfo),
             ["timeline"] = new TimelinePanelView(ViewModel.Timeline, Session, FocusContinuedSubtitleInput),
+            [WorkbenchPanelIds.SPEECH_ANALYSIS] = new SpeechAnalysisPanelView(Session),
             ["subtitles"] = new SubtitlesPanelView(ViewModel.Subtitles, Session),
             [WorkbenchPanelIds.ASSETS] = new AssetsPanelView(ViewModel.Assets, Session),
             [WorkbenchPanelIds.DRAWING_TOOLS] = new DrawingToolsPanelView(ViewModel.DrawingTools),
@@ -285,7 +285,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             updates.Dispose();
         }
-        autoTimingWindow?.Close();
         DisposeTaskCenter();
         ViewModel.Log.PropertyChanged -= OnLogChanged;
         workspaceHost.IsEnabled = false;
@@ -367,26 +366,27 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         else if (request.Command == WorkbenchCommand.AUTO_TIMING)
         {
-            if (autoTimingWindow is null)
+            if (layouts.IsVisible(WorkbenchPanelIds.SPEECH_ANALYSIS))
             {
-                autoTimingWindow = new(Session);
-                RegisterAuxiliaryWindow(autoTimingWindow);
-                autoTimingWindow.Closed += (_, _) => autoTimingWindow = null;
-                autoTimingWindow.Show(this);
+                layouts.Activate(WorkbenchPanelIds.SPEECH_ANALYSIS);
             }
-            autoTimingWindow.Activate();
+            else
+            {
+                layouts.Float(WorkbenchPanelIds.SPEECH_ANALYSIS, new Size(960, 540));
+            }
         }
         else if (request.Command == WorkbenchCommand.OPEN_SETTINGS)
         {
             OpenSettings(request.SettingsPage);
         }
         else if (request.Command is WorkbenchCommand.OPEN_STYLE_LIBRARY or WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY or
-                 WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER)
+                 WorkbenchCommand.OPEN_VOICE_LIBRARY or WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER)
         {
             await OpenEffectLibraryAsync(request.Command switch
             {
                 WorkbenchCommand.OPEN_STYLE_LIBRARY => EffectLibraryPage.STYLES,
                 WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY => EffectLibraryPage.EFFECTS,
+                WorkbenchCommand.OPEN_VOICE_LIBRARY => EffectLibraryPage.VOICES,
                 _ => EffectLibraryPage.TRANSFER
             });
         }

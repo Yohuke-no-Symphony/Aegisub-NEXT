@@ -61,6 +61,7 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
     internal TimelinePanelViewModel(WorkbenchSession session)
     {
         this.session = session;
+        SpeakerReview = new(session, this);
         ExpandAllTracksCommand = new(() => session.SetAllTimelineTracksCollapsed(false), () => CanExpandAllTracks);
         CollapseAllTracksCommand = new(() => session.SetAllTimelineTracksCollapsed(true), () => CanCollapseAllTracks);
         AddTrackCommand = new(() => session.RunCommandAsync(() => session.EditAsync(session.AddSubtitleTrack)));
@@ -84,6 +85,8 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
         MoveClipsCommand = new(MoveContextClipsAsync, () => IsClipContextCurrent && clipContextIds.Length > 0);
         CreateSubtitleCommand = new(CreateContextSubtitleAsync, () => IsClipContextCurrent && clipContext?.TrackId is not null);
     }
+
+    public SpeakerReviewViewModel SpeakerReview { get; }
 
     public ProjectDocument Document
     {

@@ -114,7 +114,6 @@
           <TextBlock Text="{Binding Feedback}" IsVisible="{Binding !!Feedback}" Classes="field" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
-      <mcp:McpSpeechModelSettingsView DataContext="{Binding SpeechModel}" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

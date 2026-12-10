@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AegiNext.Application.Presets;
+using AegiNext.Application.Speakers;
 using AegiNext.Application.Tasks;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Fonts;
@@ -13,6 +14,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
     private readonly DesktopApplicationContext owner;
     private readonly ImmutableArray<SubtitleStylePreset> styles;
     private readonly ImmutableArray<EffectScriptPreset> effects;
+    private readonly ImmutableArray<SpeakerVoiceProfile> voices;
     private readonly string destination;
     private readonly EffectLibraryExportMode mode;
     private readonly IReadOnlyList<string> paths;
@@ -22,7 +24,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
 
     internal EffectLibraryExportTask(DesktopApplicationContext owner, ImmutableArray<SubtitleStylePreset> styles,
         ImmutableArray<EffectScriptPreset> effects, string destination, EffectLibraryExportMode mode,
-        SystemFontCatalog? fontCatalog = null, bool includeFonts = true)
+        SystemFontCatalog? fontCatalog = null, bool includeFonts = true, ImmutableArray<SpeakerVoiceProfile> voices = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
@@ -33,18 +35,19 @@ internal sealed class EffectLibraryExportTask : AegiTask
         this.owner = owner;
         this.styles = styles;
         this.effects = effects;
+        this.voices = voices.IsDefault ? [] : voices;
         this.destination = Path.GetFullPath(destination);
         this.mode = mode;
         this.includeFonts = includeFonts;
-        this.fontCatalog = includeFonts ? fontCatalog ?? owner.Fonts.Catalog : null;
-        fontFamilies = includeFonts ? this.fontCatalog?.ApplicationFonts ?? owner.EffectLibrary.Snapshot.FontFamilies : [];
+        this.fontCatalog = includeFonts && !styles.IsEmpty ? fontCatalog ?? owner.Fonts.Catalog : null;
+        fontFamilies = includeFonts && !styles.IsEmpty ? this.fontCatalog?.ApplicationFonts ?? owner.EffectLibrary.Snapshot.FontFamilies : [];
         paths = mode switch
         {
-            EffectLibraryExportMode.INDEPENDENT_FILES => owner.EffectLibraryTransfer.GetIndependentDestinations(styles, effects, this.destination),
-            EffectLibraryExportMode.SCRIPT_SOURCE_FILES when styles.IsEmpty => PresetBatchExporter.GetEffectDestinations(effects, this.destination),
+            EffectLibraryExportMode.INDEPENDENT_FILES => owner.EffectLibraryTransfer.GetIndependentDestinations(styles, effects, this.destination, voices: this.voices),
+            EffectLibraryExportMode.SCRIPT_SOURCE_FILES when styles.IsEmpty && this.voices.IsEmpty => PresetBatchExporter.GetEffectDestinations(effects, this.destination),
             EffectLibraryExportMode.PACKAGE => [this.destination],
-            EffectLibraryExportMode.SINGLE_FILE when styles.Length + effects.Length == 1 => [this.destination],
-            EffectLibraryExportMode.SCRIPT_SOURCE when styles.IsEmpty && effects.Length == 1 => [this.destination],
+            EffectLibraryExportMode.SINGLE_FILE when styles.Length + effects.Length + this.voices.Length == 1 => [this.destination],
+            EffectLibraryExportMode.SCRIPT_SOURCE when styles.IsEmpty && this.voices.IsEmpty && effects.Length == 1 => [this.destination],
             _ => throw new ArgumentException("此导出格式不适用于当前选择。", nameof(mode))
         };
     }
@@ -74,11 +77,12 @@ internal sealed class EffectLibraryExportTask : AegiTask
                 new FontFamilyValidator(), capturedFonts.ApplicationFonts);
             return mode switch
             {
-                EffectLibraryExportMode.PACKAGE => transfer.ExportPackageAsync(styles, effects, destination, beforeCommit, token, includeFonts: includeFonts),
-                EffectLibraryExportMode.INDEPENDENT_FILES => transfer.ExportIndependentAsync(styles, effects, destination, beforeCommit, token, includeFonts: includeFonts),
+                EffectLibraryExportMode.PACKAGE => transfer.ExportPackageAsync(styles, effects, destination, beforeCommit, token, includeFonts: includeFonts, voices: voices),
+                EffectLibraryExportMode.INDEPENDENT_FILES => transfer.ExportIndependentAsync(styles, effects, destination, beforeCommit, token, includeFonts: includeFonts, voices: voices),
                 EffectLibraryExportMode.SCRIPT_SOURCE_FILES => PresetBatchExporter.ExportEffectsAsync(effects, destination, beforeCommit, token),
                 EffectLibraryExportMode.SCRIPT_SOURCE => transfer.ExportEffectSourceAsync(effects.Single(), destination, beforeCommit, token),
                 EffectLibraryExportMode.SINGLE_FILE when !styles.IsEmpty => transfer.ExportStyleAsync(styles.Single(), destination, beforeCommit, token, includeFonts: includeFonts),
+                EffectLibraryExportMode.SINGLE_FILE when !voices.IsEmpty => transfer.ExportVoiceAsync(voices.Single(), destination, beforeCommit, token),
                 EffectLibraryExportMode.SINGLE_FILE => transfer.ExportEffectAsync(effects.Single(), destination, beforeCommit, token),
                 _ => throw new InvalidOperationException("导出格式无效。")
             };

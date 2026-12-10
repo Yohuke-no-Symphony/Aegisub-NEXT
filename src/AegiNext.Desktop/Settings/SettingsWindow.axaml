@@ -14,7 +14,7 @@
         xmlns:mediaPages="using:AegiNext.Desktop.Settings.Media"
         xmlns:projectPages="using:AegiNext.Desktop.Settings.Projects"
         xmlns:previewPages="using:AegiNext.Desktop.Settings.Preview"
-        xmlns:koumoriPages="using:AegiNext.Desktop.Settings.Koumori"
+        xmlns:speechPages="using:AegiNext.Desktop.Settings.SpeechAnalysis"
         xmlns:mcpPages="using:AegiNext.Desktop.Settings.Mcp"
         xmlns:audioPages="using:AegiNext.Desktop.Settings.AudioAnalysis"
         xmlns:taskPages="using:AegiNext.Desktop.Settings.Tasks"
@@ -125,7 +125,7 @@
             </ListBoxItem>
             <ListBoxItem DataContext="{x:Static settings:SettingsPage.KOUMORI}">
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="AutoFix" />
+                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Waveform" />
                 <TextBlock Text="{Loc Key=Settings.Koumori}" VerticalAlignment="Center" />
               </StackPanel>
             </ListBoxItem>
@@ -229,7 +229,8 @@
                                      IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsKoumoriVisible}">
-          <koumoriPages:KoumoriSettingsView DataContext="{Binding Koumori}" IsVisible="{Binding $parent[Grid].IsVisible}" />
+          <speechPages:SpeechAnalysisSettingsView Name="SpeechAnalysisView" DataContext="{Binding SpeechAnalysis}"
+                                                 IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsMcpVisible}">
           <mcpPages:McpSettingsView DataContext="{Binding Mcp}" IsVisible="{Binding $parent[Grid].IsVisible}" />

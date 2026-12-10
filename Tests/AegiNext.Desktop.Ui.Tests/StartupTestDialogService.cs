@@ -34,6 +34,8 @@ internal sealed class StartupTestDialogService : IWorkbenchDialogService
     internal int PresetChoice { get; set; } = 2;
     internal TaskCompletionSource<int>? PendingPresetDecision { get; set; }
     internal int PresetConfirmationRequests { get; private set; }
+    internal bool ConfirmVoiceDeletion { get; set; }
+    internal string? VoiceDeletionMessageKey { get; private set; }
     internal int ExportDialogRequests { get; private set; }
     internal EffectLibrarySnapshot? ExportDialogSnapshot { get; private set; }
     internal Func<EffectLibrarySnapshot,
@@ -71,6 +73,13 @@ internal sealed class StartupTestDialogService : IWorkbenchDialogService
     {
         PresetConfirmationRequests++;
         return PendingPresetDecision?.Task ?? Task.FromResult(PresetChoice);
+    }
+
+    public Task<bool> ConfirmVoiceDeletionAsync(string messageKey, string speakerName, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        VoiceDeletionMessageKey = messageKey;
+        return Task.FromResult(ConfirmVoiceDeletion);
     }
 
     public Task<string?> OpenFileAsync(string title, string typeName, string[] patterns)

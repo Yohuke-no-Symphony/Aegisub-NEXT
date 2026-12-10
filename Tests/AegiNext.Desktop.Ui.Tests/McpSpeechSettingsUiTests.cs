@@ -5,6 +5,8 @@ using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Mcp;
+using AegiNext.Desktop.Settings.Speakers;
+using AegiNext.Desktop.Settings.SpeechAnalysis;
 using AegiNext.Mcp.Protocol;
 using Avalonia;
 using Avalonia.Automation;
@@ -20,71 +22,76 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class McpSpeechSettingsUiTests
 {
+    private static readonly TimeSpan timeout = TimeSpan.FromSeconds(5);
+
     [AvaloniaFact]
-    public void EmptySettingsOpenAnIndependentModelDownloadDialog()
+    public void EmptySpeechAnalysisSettingsOpenTheSharedModelCatalogWithoutMcp()
     {
         using var environment = new UiTestEnvironment();
         var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
         try
         {
-            window.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
+            window.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath);
             window.SelectPage(SettingsPage.MCP);
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var installed = UiTestActions.Find<ComboBox>(window, "McpSpeechModelCombo");
-            Assert.Empty(installed.Items);
-            Assert.Null(installed.SelectedItem);
-            Assert.False(installed.IsEnabled);
-            Assert.Equal("No transcription models installed", installed.PlaceholderText);
+            Assert.Equal(SettingsPage.MCP, window.CurrentPage);
+            var mcp = Assert.Single(window.GetVisualDescendants().OfType<McpSettingsView>());
+            Assert.DoesNotContain(mcp.GetVisualDescendants().OfType<Button>(), button => button.Name == "OpenSpeechModelManager");
 
-            var opener = UiTestActions.Find<Button>(window, "McpSpeechOpenDownloadDialog");
-            Assert.IsType<MaterialIcon>(opener.Content);
-            Assert.Equal(opener.Bounds.Width, opener.Bounds.Height);
-            Assert.Equal("Manage transcription models", AutomationProperties.GetName(opener));
-            Assert.Equal("Manage transcription models", ToolTip.GetTip(opener));
+            window.SelectPage(SettingsPage.KOUMORI);
+            var opener = UiTestActions.Find<Button>(window, "OpenSpeechModelManager");
+            Assert.True(opener.IsEffectivelyVisible);
+            Assert.Equal("Speech analysis", window.ViewModel.PageTitle);
+            Assert.Equal("Manage speech models", AutomationProperties.GetName(opener));
             UiTestActions.Click(window, opener);
-            var dialog = Assert.Single(window.OwnedWindows.OfType<McpSpeechModelDownloadDialog>());
-            var tabs = UiTestActions.Find<TabControl>(dialog, "McpSpeechModelTabs");
+            var dialog = Assert.Single(window.OwnedWindows.OfType<SpeechModelManagerWindow>());
+            var tabs = UiTestActions.Find<TabControl>(dialog, "SpeechModelTabs");
             Assert.Equal(1, tabs.SelectedIndex);
             Assert.Equal("Installed", Assert.IsType<TabItem>(tabs.Items[0]).Header);
             Assert.Equal("Available", Assert.IsType<TabItem>(tabs.Items[1]).Header);
-            var catalog = UiTestActions.Find<ListBox>(dialog, "McpSpeechDownloadModelList");
-            var all = UiTestActions.Find<CheckBox>(dialog, "McpSpeechShowAllModels");
+            var catalog = UiTestActions.Find<ListBox>(dialog, "SpeechModelList");
             Assert.Equal(McpSpeechModelCatalog.Models.Count(model => model.Featured), catalog.Items.Count);
-            Assert.Equal(McpSpeechModelCatalog.Default, Assert.IsType<McpSpeechModelChoice>(catalog.SelectedItem).Model);
+            Assert.Equal(McpSpeechModelCatalog.Default, Assert.IsType<SpeechModelEntry>(catalog.SelectedItem).Whisper);
 
-            UiTestActions.Click(dialog, "McpSpeechShowAllModels");
+            var all = UiTestActions.Find<CheckBox>(dialog, "SpeechShowAllModels");
+            UiTestActions.Click(dialog, all);
             Assert.True(all.IsChecked);
             Assert.Equal(McpSpeechModelCatalog.Models.Count, catalog.Items.Count);
-            var catalogScroll = Assert.Single(catalog.GetVisualDescendants().OfType<ScrollViewer>());
-            AssertListTracksWindowHeight(dialog, catalogScroll);
-            Assert.True(catalogScroll.Extent.Height > catalogScroll.Viewport.Height);
-            var large = Assert.Single(catalog.Items.Cast<McpSpeechModelChoice>(), item => item.Model.Id == "large-v3");
+            var scroll = Assert.Single(catalog.GetVisualDescendants().OfType<ScrollViewer>());
+            var shortViewport = scroll.Viewport.Height;
+            var shortWindow = dialog.ClientSize.Height;
+            dialog.SizeToContent = SizeToContent.Manual;
+            dialog.Height = shortWindow + 120;
+            dialog.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            dialog.UpdateLayout();
+            Assert.True(dialog.ClientSize.Height > shortWindow);
+            Assert.Equal(dialog.ClientSize.Height - shortWindow, scroll.Viewport.Height - shortViewport, 1);
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+
+            var large = Assert.Single(catalog.Items.Cast<SpeechModelEntry>(), item => item.Id == "large-v3");
             catalog.ScrollIntoView(large);
             Dispatcher.UIThread.RunJobs();
             dialog.UpdateLayout();
             ClickCenter(Assert.IsType<ListBoxItem>(catalog.ContainerFromItem(large)));
-            Assert.Same(large, catalog.SelectedItem);
 
             Localization.SetLanguage("zh-CN");
             Assert.Same(large, catalog.SelectedItem);
             Assert.Equal("显示全部模型", all.Content);
-            Assert.Equal("管理转写模型", dialog.Title);
+            Assert.Equal("管理语音模型", dialog.Title);
             Assert.Equal("已安装", Assert.IsType<TabItem>(tabs.Items[0]).Header);
             Assert.Equal("可安装", Assert.IsType<TabItem>(tabs.Items[1]).Header);
-            var import = UiTestActions.Find<Button>(dialog, "McpSpeechImportModel");
-            var download = UiTestActions.Find<Button>(dialog, "McpSpeechDownloadModel");
-            Assert.Equal("导入", Assert.IsType<IconText>(import.Content).Text);
+            Assert.Equal("导入", Assert.IsType<IconText>(UiTestActions.Find<Button>(dialog, "SpeechImportModel").Content).Text);
+            var download = UiTestActions.Find<Button>(dialog, "SpeechDownloadModel");
             Assert.Equal("下载", Assert.IsType<IconText>(download.Content).Text);
             Assert.True(download.IsEnabled);
-            Assert.Equal("尚未安装转写模型", installed.PlaceholderText);
-            Assert.Null(installed.SelectedItem);
 
-            UiTestActions.Click(dialog, "McpSpeechCancelDownload");
+            UiTestActions.Click(dialog, "SpeechCloseManager");
             Dispatcher.UIThread.RunJobs();
             Assert.Empty(window.OwnedWindows);
-            Assert.True(UiTestActions.Find<Button>(window, "McpSpeechOpenDownloadDialog").IsEnabled);
+            Assert.True(opener.IsEnabled);
             Assert.False(Directory.Exists(new McpSpeechModelStore(environment.DirectoryPath).DirectoryPath));
         }
         finally
@@ -94,51 +101,49 @@ public sealed class McpSpeechSettingsUiTests
     }
 
     [AvaloniaFact]
-    public async Task RevealButtonOpensTheModelDirectoryAndReportsLaunchFailure()
+    public async Task FolderButtonOpensTheSelectedModelDirectoryAndReportsLaunchFailure()
     {
         using var environment = new UiTestEnvironment();
-        using var model = new McpSpeechModelSettingsViewModel(environment.DirectoryPath);
-        var directoryPath = new McpSpeechModelStore(environment.DirectoryPath).DirectoryPath;
-        var revealedDirectories = new List<string>();
+        var store = new McpSpeechModelStore(environment.DirectoryPath);
+        var speakers = new SpeakerModelStore(environment.DirectoryPath);
+        using var model = new SpeechModelManagerViewModel(store, speakers);
+        var openedDirectories = new List<string>();
         var owner = new Window();
-        var dialog = new McpSpeechModelDownloadDialog(model, directory =>
+        var dialog = new SpeechModelManagerWindow(model, directory =>
         {
-            revealedDirectories.Add(directory.FullName);
-            return Task.FromResult(revealedDirectories.Count > 1);
-        }) { Width = 420 };
+            openedDirectories.Add(directory.FullName);
+            return Task.FromResult(openedDirectories.Count > 1);
+        }) { Width = 720 };
         try
         {
             owner.Show();
-            Assert.True(model.TryOpenDownloadDialog());
+            Assert.True(model.TryOpenDialog());
             var showing = dialog.ShowDialog(owner);
-            var reveal = UiTestActions.Find<Button>(dialog, "McpSpeechRevealModelDirectory");
-            var close = UiTestActions.Find<Button>(dialog, "McpSpeechCancelDownload");
-            var error = UiTestActions.Find<TextBlock>(dialog, "McpSpeechRevealError");
-            var expectedLabel = OperatingSystem.IsMacOS() ? "Reveal in Finder"
-                : OperatingSystem.IsWindows() ? "Reveal in Explorer" : "Reveal in File Manager";
-            Assert.Equal(expectedLabel, reveal.Content);
+            var reveal = UiTestActions.Find<Button>(dialog, "SpeechOpenModelDirectory");
+            var close = UiTestActions.Find<Button>(dialog, "SpeechCloseManager");
+            var error = UiTestActions.Find<TextBlock>(dialog, "SpeechModelDirectoryError");
             Assert.Equal(close.Bounds.Height, reveal.Bounds.Height);
             Assert.Equal(close.Bounds.Center.Y, reveal.Bounds.Center.Y);
             Assert.True(reveal.Bounds.Right < close.Bounds.Left);
-            Assert.False(Directory.Exists(directoryPath));
+            Assert.False(Directory.Exists(store.DirectoryPath));
             Assert.False(error.IsVisible);
 
             UiTestActions.Click(dialog, reveal);
-            Assert.Equal(directoryPath, Assert.Single(revealedDirectories));
-            Assert.True(Directory.Exists(directoryPath));
+            Assert.Equal(store.DirectoryPath, Assert.Single(openedDirectories));
+            Assert.True(Directory.Exists(store.DirectoryPath));
             Assert.True(error.IsVisible);
 
             Localization.SetLanguage("zh-CN");
-            var expectedChineseLabel = OperatingSystem.IsMacOS() ? "在访达中显示"
-                : OperatingSystem.IsWindows() ? "在资源管理器中显示" : "在文件管理器中显示";
-            Assert.Equal(expectedChineseLabel, reveal.Content);
             Assert.Equal("无法打开模型目录。", error.Text);
+            var categories = UiTestActions.Find<ListBox>(dialog, "SpeechModelCategories");
+            categories.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
 
             UiTestActions.Click(dialog, reveal);
-            Assert.Equal(new[] { directoryPath, directoryPath }, revealedDirectories);
+            Assert.Equal(new[] { store.DirectoryPath, speakers.DirectoryPath }, openedDirectories);
             Assert.False(error.IsVisible);
             dialog.Close();
-            await showing.WaitAsync(TimeSpan.FromSeconds(5));
+            await showing.WaitAsync(timeout);
         }
         finally
         {
@@ -164,88 +169,75 @@ public sealed class McpSpeechSettingsUiTests
         var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
         try
         {
-            window.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
-            window.SelectPage(SettingsPage.MCP);
+            window.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath);
+            window.SelectPage(SettingsPage.KOUMORI);
             window.Show();
-            Dispatcher.UIThread.RunJobs();
+            UiTestActions.Click(window, "OpenSpeechModelManager");
 
-            var installed = UiTestActions.Find<ComboBox>(window, "McpSpeechModelCombo");
-            Assert.Equal(2, installed.Items.Count);
-            Assert.Equal(existing, Assert.IsType<McpSpeechModelChoice>(installed.SelectedItem).Model);
-            var model = window.ViewModel.Mcp.SpeechModel!;
-            Assert.Null(model.ActivateCommand.ExecutionTask);
+            var dialog = Assert.Single(window.OwnedWindows.OfType<SpeechModelManagerWindow>());
+            var tabs = UiTestActions.Find<TabControl>(dialog, "SpeechModelTabs");
+            Assert.Equal(0, tabs.SelectedIndex);
+            var rows = UiTestActions.Find<ListBox>(dialog, "SpeechModelList");
+            Assert.Equal(2, rows.Items.Count);
+            var model = Assert.IsType<SpeechModelManagerViewModel>(dialog.DataContext);
 
-            SelectModel(window, installed, imported);
-            await model.ActivateCommand.ExecutionTask!.WaitAsync(TimeSpan.FromSeconds(5));
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(imported, store.ReadActiveModel());
-            Assert.Equal(imported, Assert.IsType<McpSpeechModelChoice>(installed.SelectedItem).Model);
-
-            SelectModel(window, installed, existing);
-            await model.ActivateCommand.ExecutionTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            UiTestActions.Click(dialog, ModelButton(dialog, "SpeechActivateModel", imported.Id));
+            await model.Completion.WaitAsync(timeout);
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(imported, store.ReadActiveModel());
-            Assert.Equal(imported, Assert.IsType<McpSpeechModelChoice>(installed.SelectedItem).Model);
+            Assert.Equal(imported.DisplayName, model.Categories[0].CurrentModelName);
+            Assert.True(Assert.Single(rows.Items.Cast<SpeechModelEntry>(), row => row.Id == imported.Id).IsActive);
+
+            UiTestActions.Click(dialog, ModelButton(dialog, "SpeechActivateModel", existing.Id));
+            await model.Completion.WaitAsync(timeout);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(imported, store.ReadActiveModel());
             Assert.Equal(Localization.Get("Settings.McpSpeechInvalidModel"), model.Error);
 
-            UiTestActions.Click(window, "McpSpeechOpenDownloadDialog");
-            var dialog = Assert.Single(window.OwnedWindows.OfType<McpSpeechModelDownloadDialog>());
-            var tabs = UiTestActions.Find<TabControl>(dialog, "McpSpeechModelTabs");
-            Assert.Equal(0, tabs.SelectedIndex);
-            var rows = UiTestActions.Find<ItemsControl>(dialog, "McpSpeechInstalledModels");
-            var installedScroll = Assert.Single(rows.GetVisualAncestors().OfType<ScrollViewer>());
-            AssertListTracksWindowHeight(dialog, installedScroll);
-            var localAction = Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), button =>
-                button.Name == "McpSpeechUninstallModel" &&
-                button.CommandParameter is McpSpeechModelChoice choice && choice.Model.Id == imported.Id);
+            var localAction = ModelButton(dialog, "SpeechRemoveModel", imported.Id);
             Assert.IsType<MaterialIcon>(localAction.Content);
             Assert.Equal(localAction.Bounds.Width, localAction.Bounds.Height);
             Assert.Equal("Uninstall", ToolTip.GetTip(localAction));
             Assert.Equal("Uninstall", AutomationProperties.GetName(localAction));
             UiTestActions.Click(dialog, localAction);
-            var confirmation = Assert.Single(dialog.OwnedWindows.OfType<McpSpeechModelUninstallDialog>());
-            var message = UiTestActions.Find<TextBlock>(confirmation, "McpSpeechUninstallMessage");
+            var confirmation = Assert.Single(dialog.OwnedWindows.OfType<SpeechModelUninstallDialog>());
+            var message = UiTestActions.Find<TextBlock>(confirmation, "SpeechUninstallMessage");
             Assert.Contains(imported.DisplayName, message.Text);
             Assert.True(store.IsPresent(imported));
-            var cancel = UiTestActions.Find<Button>(confirmation, "McpSpeechCancelUninstall");
+            var cancel = UiTestActions.Find<Button>(confirmation, "SpeechCancelUninstall");
             Assert.True(cancel.IsDefault);
             Assert.True(cancel.IsCancel);
             Localization.SetLanguage("zh-CN");
             Assert.Equal("卸载转写模型", confirmation.Title);
-            Assert.Contains(imported.DisplayName, message.Text);
             Assert.Equal("取消", cancel.Content);
-            Localization.SetLanguage("en-US");
             UiTestActions.Click(confirmation, cancel);
             Dispatcher.UIThread.RunJobs();
             Assert.Empty(dialog.OwnedWindows);
-            Assert.Null(model.UninstallCommand.ExecutionTask);
             Assert.Equal(imported, store.ReadActiveModel());
 
             UiTestActions.Click(dialog, localAction);
-            Assert.Single(dialog.OwnedWindows.OfType<McpSpeechModelUninstallDialog>()).Close();
+            Assert.Single(dialog.OwnedWindows.OfType<SpeechModelUninstallDialog>()).Close();
             Dispatcher.UIThread.RunJobs();
-            Assert.Null(model.UninstallCommand.ExecutionTask);
             Assert.True(store.IsPresent(imported));
 
             UiTestActions.Click(dialog, localAction);
-            confirmation = Assert.Single(dialog.OwnedWindows.OfType<McpSpeechModelUninstallDialog>());
-            UiTestActions.Click(confirmation, "McpSpeechConfirmUninstall");
+            confirmation = Assert.Single(dialog.OwnedWindows.OfType<SpeechModelUninstallDialog>());
+            UiTestActions.Click(confirmation, "SpeechConfirmUninstall");
             Dispatcher.UIThread.RunJobs();
-            await model.UninstallCommand.ExecutionTask!.WaitAsync(TimeSpan.FromSeconds(5));
+            await model.Completion.WaitAsync(timeout);
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(store.IsPresent(imported));
             Assert.False(File.Exists(Path.Combine(store.DirectoryPath, imported.Id + ".json")));
             Assert.True(store.IsPresent(existing));
             Assert.Null(store.ReadActiveModel());
-            Assert.Null(installed.SelectedItem);
-            Assert.Equal(existing, Assert.IsType<McpSpeechModelChoice>(Assert.Single(installed.Items)).Model);
+            Assert.Equal(existing, Assert.IsType<SpeechModelEntry>(Assert.Single(rows.Items)).Whisper);
+            Assert.Equal(Localization.Get("Settings.SpeakerModelsNone"), model.Categories[0].CurrentModelName);
             Assert.True(dialog.IsVisible);
 
             tabs.SelectedIndex = 1;
-            var catalog = UiTestActions.Find<ListBox>(dialog, "McpSpeechDownloadModelList");
-            Assert.DoesNotContain(catalog.Items.Cast<McpSpeechModelChoice>(), choice => choice.Model == existing);
-            UiTestActions.Click(dialog, "McpSpeechCancelDownload");
+            Assert.DoesNotContain(rows.Items.Cast<SpeechModelEntry>(), choice => choice.Id == existing.Id);
+            UiTestActions.Click(dialog, "SpeechCloseManager");
             Assert.Empty(window.OwnedWindows);
         }
         finally
@@ -259,45 +251,43 @@ public sealed class McpSpeechSettingsUiTests
     {
         using var environment = new UiTestEnvironment();
         var store = new McpSpeechModelStore(environment.DirectoryPath);
-        var timeout = TimeSpan.FromSeconds(5);
         var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
         try
         {
-            window.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
-            window.SelectPage(SettingsPage.MCP);
+            window.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath);
+            window.SelectPage(SettingsPage.KOUMORI);
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
-            var settings = Assert.IsType<McpSpeechModelSettingsViewModel>(window.ViewModel.Mcp.SpeechModel);
-            var combo = UiTestActions.Find<ComboBox>(window, "McpSpeechComputeModeCombo");
-            var automatic = Assert.IsType<McpSpeechComputeModeChoice>(combo.SelectedItem);
+            var settings = Assert.IsType<WhisperComputeSettingsViewModel>(window.ViewModel.SpeechAnalysis.WhisperCompute);
+            var combo = UiTestActions.Find<ComboBox>(window, "WhisperComputeModeCombo");
+            var automatic = Assert.IsType<WhisperComputeModeChoice>(combo.SelectedItem);
             Assert.Equal(McpSpeechComputeMode.AUTO, automatic.Mode);
             Assert.Null(Assert.Single(combo.GetVisualAncestors().OfType<PropertyRowControl>()).Actions);
-            Assert.Equal(UiTestActions.Find<ComboBox>(window, "McpSpeechModelCombo").Bounds.Width, combo.Bounds.Width);
             Assert.False(Directory.Exists(store.DirectoryPath));
 
-            var gpu = Assert.Single(combo.Items.Cast<McpSpeechComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.GPU);
+            var gpu = Assert.Single(combo.Items.Cast<WhisperComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.GPU);
             Assert.Equal("GPU only", gpu.Label);
             var computeModePath = Path.Combine(store.DirectoryPath, "compute-mode");
             Directory.CreateDirectory(computeModePath);
             SelectChoice(window, combo, gpu);
-            await settings.ComputeModeSaveCompletion.WaitAsync(timeout);
+            await settings.Completion.WaitAsync(timeout);
             Assert.Same(automatic, combo.SelectedItem);
-            Assert.NotNull(settings.ComputeModeError);
+            Assert.NotNull(settings.Error);
             Directory.Delete(computeModePath);
 
             SelectChoice(window, combo, gpu);
             Localization.SetLanguage("zh-CN");
             Assert.Same(gpu, combo.SelectedItem);
             Assert.Equal("仅 GPU", gpu.Label);
-            await settings.ComputeModeSaveCompletion.WaitAsync(timeout);
-            Assert.Null(settings.ComputeModeError);
+            await settings.Completion.WaitAsync(timeout);
+            Assert.Null(settings.Error);
             Assert.Equal(McpSpeechComputeMode.GPU, store.ReadComputeMode());
 
-            var cpu = Assert.Single(combo.Items.Cast<McpSpeechComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.CPU);
+            var cpu = Assert.Single(combo.Items.Cast<WhisperComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.CPU);
             combo.SelectedItem = automatic;
             combo.SelectedItem = cpu;
-            Assert.Same(cpu, settings.SelectedComputeMode);
+            Assert.Same(cpu, settings.SelectedMode);
             window.Close();
             await window.CloseCompletion.WaitAsync(timeout);
             Assert.False(window.IsVisible);
@@ -312,13 +302,11 @@ public sealed class McpSpeechSettingsUiTests
         var reopened = new SettingsWindow(new()) { Width = 860, Height = 580 };
         try
         {
-            reopened.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
-            reopened.SelectPage(SettingsPage.MCP);
+            reopened.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath);
+            reopened.SelectPage(SettingsPage.KOUMORI);
             reopened.Show();
-            Dispatcher.UIThread.RunJobs();
-
-            var combo = UiTestActions.Find<ComboBox>(reopened, "McpSpeechComputeModeCombo");
-            var selected = Assert.IsType<McpSpeechComputeModeChoice>(combo.SelectedItem);
+            var combo = UiTestActions.Find<ComboBox>(reopened, "WhisperComputeModeCombo");
+            var selected = Assert.IsType<WhisperComputeModeChoice>(combo.SelectedItem);
             Assert.Equal(McpSpeechComputeMode.CPU, selected.Mode);
         }
         finally
@@ -327,37 +315,11 @@ public sealed class McpSpeechSettingsUiTests
         }
     }
 
-    private static void AssertListTracksWindowHeight(Window dialog, ScrollViewer scroll)
+    private static Button ModelButton(Window dialog, string name, string id)
     {
-        var close = UiTestActions.Find<Button>(dialog, "McpSpeechCancelDownload");
-        dialog.SizeToContent = SizeToContent.Manual;
-        var shortViewport = Resize(320);
-        var shortWindow = dialog.ClientSize.Height;
-        Assert.True(shortViewport > 0);
-
-        var tallViewport = Resize(620);
-        Assert.True(dialog.ClientSize.Height > shortWindow);
-        Assert.Equal(dialog.ClientSize.Height - shortWindow, tallViewport - shortViewport, 1);
-        var listBottom = scroll.TranslatePoint(new(0, scroll.Bounds.Height), dialog)!.Value.Y;
-        var closeTop = close.TranslatePoint(default, dialog)!.Value.Y;
-        Assert.InRange(closeTop - listBottom, 0, 16);
-
-        Assert.Equal(shortViewport, Resize(320), 1);
-
-        double Resize(double height)
-        {
-            dialog.Height = height;
-            dialog.UpdateLayout();
-            Dispatcher.UIThread.RunJobs();
-            dialog.UpdateLayout();
-            return scroll.Viewport.Height;
-        }
-    }
-
-    private static void SelectModel(Window window, ComboBox combo, McpSpeechModel model)
-    {
-        var choice = Assert.Single(combo.Items.Cast<McpSpeechModelChoice>(), item => item.Model.Id == model.Id);
-        SelectChoice(window, combo, choice);
+        dialog.UpdateLayout();
+        return Assert.Single(dialog.GetVisualDescendants().OfType<Button>(), button =>
+            button.Name == name && button.CommandParameter is SpeechModelEntry item && item.Id == id);
     }
 
     private static void SelectChoice(Window window, ComboBox combo, object choice)

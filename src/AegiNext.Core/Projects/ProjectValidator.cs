@@ -73,6 +73,18 @@ public static partial class ProjectValidator
 
         SubtitleColorTagValidator.Validate(document.ColorTags);
         var colorTagIds = document.ColorTags.Select(tag => tag.Id).ToHashSet();
+        Require(!document.Speakers.IsDefault && document.Speakers.Length <= 10000, "Invalid speaker collection.");
+        var speakerIds = new HashSet<Guid>();
+        foreach (var speaker in document.Speakers)
+        {
+            NotNull(speaker, "A speaker cannot be null.");
+            speaker.Validate();
+            Require(speakerIds.Add(speaker.Id), "Duplicate speaker ID.");
+        }
+        foreach (var track in document.Tracks)
+        {
+            Require(track.SpeakerId is null || speakerIds.Contains(track.SpeakerId.Value), "The track references a missing speaker.");
+        }
         var subtitles = new Dictionary<Guid, SubtitleLine>();
         var rangeIds = new HashSet<Guid>();
         foreach (var line in document.Subtitles)
@@ -86,6 +98,7 @@ public static partial class ProjectValidator
             ValidateSubtitleStyleName(line.StyleName);
             Require(line.StylePresetId is null || line.StylePresetId != Guid.Empty, "The subtitle style preset ID is invalid.");
             Require(line.ColorTagId is null || colorTagIds.Contains(line.ColorTagId.Value), "The subtitle references a missing color tag.");
+            Require(line.SpeakerId is null || speakerIds.Contains(line.SpeakerId.Value), "The subtitle references a missing speaker.");
             Style(line.Style, assets);
             var boundaries = line.InlineSpans.IsEmpty && line.Karaoke.IsEmpty && line.InactiveKaraoke.IsEmpty &&
                 line.KaraokeStyleSpans.IsEmpty && line.AnimationRanges.IsEmpty

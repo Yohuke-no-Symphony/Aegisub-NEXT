@@ -1,0 +1,296 @@
+using System.ComponentModel;
+using AegiNext.Application.Speakers;
+using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
+using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Speech;
+using AegiNext.Desktop.Startup;
+using AegiNext.Desktop.Workspace;
+using Avalonia.Threading;
+
+namespace AegiNext.Desktop.EffectLibrary.Voices;
+
+internal sealed class VoiceLibraryController : IDisposable
+{
+    private readonly VoiceLibraryViewModel model;
+    private readonly DesktopApplicationContext context;
+    private readonly IWorkbenchDialogService dialogs;
+    private readonly WorkbenchSession? session;
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? auditionCancellation;
+    private Guid? auditionRole;
+    private Task operation = Task.CompletedTask;
+    private Task audition = Task.CompletedTask;
+    private bool disposed;
+
+    internal VoiceLibraryController(VoiceLibraryViewModel model, DesktopApplicationContext context,
+        IWorkbenchDialogService dialogs, WorkbenchSession? session, Func<Task> export)
+    {
+        this.model = model;
+        this.context = context;
+        this.dialogs = dialogs;
+        this.session = session;
+        model.Enroll = (source, role, name) => RunAsync(token => EnrollAsync(source, role, name, token));
+        model.Remove = (role, sample) => RunAsync(token => RemoveAsync(role, sample, token));
+        model.Audition = ToggleAuditionAsync;
+        model.Export = () => RunAsync(_ => export());
+        model.PropertyChanged += OnRoleSelectionChanged;
+        context.SpeakerLibraryChanged += OnLibraryChanged;
+        context.BusyChanged += OnAvailabilityChanged;
+        if (session is { } active)
+        {
+            active.SpeakerPreviewChanged += OnAvailabilityChanged;
+            active.ViewModel.Timeline.PropertyChanged += OnSourceChanged;
+            active.ViewModel.Timeline.SpeakerReview.PropertyChanged += OnSourceChanged;
+            active.ViewModel.Preview.PropertyChanged += OnSourceChanged;
+        }
+        model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices);
+        RefreshAvailability();
+    }
+
+    internal Task Completion => Task.WhenAll(operation, audition);
+
+    private void RefreshAvailability()
+    {
+        var active = session is { CanAnalyzeSpeakers: true } available ? available : null;
+        model.SetAvailability(context.StylesBusy || context.EffectsBusy,
+            active?.ViewModel.Timeline.PlaybackRange is { } range && range.Duration >= new MediaTime(3),
+            active?.ViewModel.Timeline.SpeakerReview.SelectedIndependentTurnId.HasValue == true,
+            context.VoiceLibraryMigrationError);
+    }
+
+    private void OnSourceChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is "PlaybackRange" or "SelectedIndependentTurnId" or "CanSeek")
+        {
+            OnAvailabilityChanged(sender, EventArgs.Empty);
+        }
+    }
+
+    private void OnAvailabilityChanged(object? sender, EventArgs args)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnAvailabilityChanged(sender, args));
+        }
+        else if (!disposed)
+        {
+            RefreshAvailability();
+        }
+    }
+
+    private void OnLibraryChanged(object? sender, EventArgs args)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnLibraryChanged(sender, args));
+        }
+        else if (!disposed)
+        {
+            model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices);
+        }
+    }
+
+    private void OnRoleSelectionChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(model.Samples) && auditionRole.HasValue &&
+            (auditionRole != model.CurrentRole?.Speaker.Id || !model.Samples.Any(sample => sample.IsPlaying)))
+        {
+            StopAudition();
+        }
+    }
+
+    private async Task EnrollAsync(VoiceSampleSource source, SpeakerVoiceProfile? role, string name, CancellationToken token)
+    {
+        var speakerId = role?.Speaker.Id;
+        ProjectSpeaker? saved;
+        switch (source)
+        {
+            case VoiceSampleSource.FILE:
+                var path = await dialogs.OpenFileAsync("SpeakerEnrollFile", "VoiceAudioFiles",
+                    ["*.wav", "*.flac", "*.mp3", "*.m4a", "*.aac", "*.ogg", "*.opus", "*.aif", "*.aiff", "*.wma", "*.mka", "*.webm", "*.mp4", "*.mkv"]).WaitAsync(token);
+                if (path is null)
+                {
+                    return;
+                }
+                token.ThrowIfCancellationRequested();
+                var speaker = role?.Speaker ?? SpeakerVoiceLibraryService.CreateRole(name);
+                saved = await context.VoiceLibrary.RegisterFileAsync(speaker, path, speakerId.HasValue, token);
+                break;
+            case VoiceSampleSource.RANGE when session is { CanAnalyzeSpeakers: true } &&
+                session.ViewModel.Timeline.PlaybackRange is { } range:
+                saved = await session.RegisterSpeakerRangeSampleAsync(name, speakerId, range, token, requireExistingProfile: speakerId.HasValue);
+                break;
+            case VoiceSampleSource.UTTERANCE when session is { CanAnalyzeSpeakers: true } &&
+                session.ViewModel.Timeline.SpeakerReview.SelectedIndependentTurnId is { } turn:
+                saved = await session.RegisterSpeakerSampleAsync(name, speakerId, turn, null, token, requireExistingProfile: speakerId.HasValue);
+                break;
+            default:
+                throw new InvalidOperationException(Localization.Get("EffectLibrary.VoiceSourceUnavailable"));
+        }
+        if (!disposed)
+        {
+            model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices, saved.Id);
+            if (role is null)
+            {
+                model.NewRoleName = string.Empty;
+            }
+        }
+    }
+
+    private async Task RemoveAsync(SpeakerVoiceProfile role, VoiceSampleRow? sample, CancellationToken token)
+    {
+        var removeRoleIfLast = sample is not null && role.Samples.Length == 1;
+        var key = sample is null ? "EffectLibrary.VoiceRemoveRoleConfirm" : removeRoleIfLast
+            ? "EffectLibrary.VoiceRemoveFinalSampleConfirm" : "EffectLibrary.VoiceRemoveSampleConfirm";
+        if (!await dialogs.ConfirmVoiceDeletionAsync(key, role.Speaker.Name, token))
+        {
+            return;
+        }
+        token.ThrowIfCancellationRequested();
+        if (sample is null)
+        {
+            await context.VoiceLibrary.RemoveRoleAsync(role.Speaker.Id, token);
+        }
+        else
+        {
+            await context.VoiceLibrary.RemoveSampleAsync(role.Speaker.Id, sample.Clip.Sha256, removeRoleIfLast, token);
+        }
+    }
+
+    private Task RunAsync(Func<CancellationToken, Task> action)
+    {
+        if (disposed || model.IsBusy)
+        {
+            return Task.CompletedTask;
+        }
+        model.SetBusy(true);
+        model.ShowError(null);
+        StopAudition();
+        operation = ExecuteAsync(action, lifetime.Token);
+        return operation;
+    }
+
+    private async Task ExecuteAsync(Func<CancellationToken, Task> action, CancellationToken token)
+    {
+        try
+        {
+            await audition;
+            await context.Initialization.WaitAsync(token);
+            await action(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            ReportError(error);
+        }
+        finally
+        {
+            if (!disposed)
+            {
+                model.SetBusy(false);
+            }
+        }
+    }
+
+    private Task ToggleAuditionAsync(VoiceSampleRow sample)
+    {
+        if (disposed || model.CurrentRole is not { } role)
+        {
+            return Task.CompletedTask;
+        }
+        var shouldStop = sample.IsPlaying;
+        StopAudition();
+        if (shouldStop)
+        {
+            return audition;
+        }
+        var current = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        auditionCancellation = current;
+        auditionRole = role.Speaker.Id;
+        model.ShowError(null);
+        model.SetPlaying(sample.Clip.Sha256);
+        audition = PlayAsync(audition, sample.Clip, current);
+        return audition;
+    }
+
+    private async Task PlayAsync(Task previous, SpeakerVoiceClip clip, CancellationTokenSource current)
+    {
+        try
+        {
+            await previous;
+            var token = current.Token;
+            token.ThrowIfCancellationRequested();
+            if (session is { IsClosing: false } active)
+            {
+                await active.PauseForSpeakerLibraryAuditionAsync();
+            }
+            token.ThrowIfCancellationRequested();
+            await context.VoiceLibrary.AuditionAsync(clip, token);
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            ReportError(error);
+        }
+        finally
+        {
+            if (ReferenceEquals(auditionCancellation, current))
+            {
+                auditionCancellation = null;
+                auditionRole = null;
+                if (!disposed)
+                {
+                    model.SetPlaying(null);
+                }
+            }
+            current.Dispose();
+        }
+    }
+
+    internal void StopAudition()
+    {
+        auditionCancellation?.Cancel();
+        auditionCancellation = null;
+        auditionRole = null;
+        model.SetPlaying(null);
+    }
+
+    private void ReportError(Exception error)
+    {
+        if (!disposed)
+        {
+            model.ShowError(Localization.Format("EffectLibrary.VoiceOperationFailed", error.Message));
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+        {
+            return;
+        }
+        disposed = true;
+        StopAudition();
+        lifetime.Cancel();
+        lifetime.Dispose();
+        context.SpeakerLibraryChanged -= OnLibraryChanged;
+        context.BusyChanged -= OnAvailabilityChanged;
+        if (session is { } active)
+        {
+            active.SpeakerPreviewChanged -= OnAvailabilityChanged;
+            active.ViewModel.Timeline.PropertyChanged -= OnSourceChanged;
+            active.ViewModel.Timeline.SpeakerReview.PropertyChanged -= OnSourceChanged;
+            active.ViewModel.Preview.PropertyChanged -= OnSourceChanged;
+        }
+        model.PropertyChanged -= OnRoleSelectionChanged;
+        model.Enroll = null;
+        model.Remove = null;
+        model.Audition = null;
+        model.Export = null;
+    }
+}

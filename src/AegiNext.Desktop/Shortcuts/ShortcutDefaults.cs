@@ -79,7 +79,8 @@ public static class ShortcutDefaults
             new(WorkbenchCommand.PREVIOUS_FRAME, "Left"),
             new(WorkbenchCommand.NEXT_FRAME, "Right"),
             new(WorkbenchCommand.VIEW_VIDEO_INFO, ""),
-            new(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, ShortcutModifierPair.Format(KeyModifiers.Shift))
+            new(WorkbenchCommand.HOLD_SUBTITLE_PREVIEW, ShortcutModifierPair.Format(KeyModifiers.Shift)),
+            new(WorkbenchCommand.OPEN_VOICE_LIBRARY, "")
         ];
     }
 }

@@ -20,6 +20,18 @@ With a clip selected, press **Shift+Q** to seek to its start or **Shift+W** to s
 
 Select multiple rows in the subtitle list or clips in the timeline, right-click **Move**, enter an integer number of milliseconds, and click **Confirm**. Positive values move later; negative values move earlier. The same offset shifts both boundaries of every target, preserving duration, spacing, and internal animation time. The subtitle list moves selected subtitles; the timeline moves the entire selected clip set. Cancel or 0 leaves timing unchanged. Moving any target before zero or creating overlapping clips on the same track rejects the whole batch. One Undo restores the batch.
 
+## Speech analysis
+
+Open **View → Speech analysis**. It opens as a floating panel and can be docked in the workbench. With Koumori enabled, open **Automatic timing** and select **Start analysis** to detect speech intervals in the full audio track. Check the intervals to use, audition them, adjust the start and end times, then select **Add to new track**.
+
+### Timing a multi-speaker conversation
+
+1. In **Settings → Speech analysis → Manage models…**, install and select a model for **Speaker segmentation** and **Speaker recognition**. Select a **Whisper transcription** model to generate text. Install VoxLock under **Target voice extraction** to isolate overlapping dialogue or find a specific character. For local VoxLock import, select both ONNX files from the same version.
+2. Enroll known characters in **Edit → Effect Library → Character Voice Library**. Add clear solo speech from a file, a playback range or a selected solo utterance. Use at least three seconds of speech. Each registration uses up to the first 30 seconds. Profiles are available across projects, and analysis can also group unknown speakers.
+3. On **Multiple speakers**, choose the analysis target and select **Start analysis**. The default covers all speakers. If automatic segmentation misses a known voice, select that character to search for it with VoxLock. Analysis uses the playback range when one is selected and the full audio otherwise. With Koumori enabled, the analysis also refines timing against speech boundaries.
+4. Select an utterance in the results or the timeline. Speakers have separate colored rows, and their rows remain available after closing the floating panel. Use the results filter or navigation buttons to find an utterance. Audition the original mix and the isolated voice when available. Correct the transcript and speaker, then select **Confirm review**.
+5. Select **Create subtitles** to add the ready, nonempty lines matching the current filter to speaker tracks. One Undo reverses the batch. The project stores attribution independently of the files in the character voice library.
+
 ## Rich text and karaoke
 
 Select a subtitle and open **Subtitle Details** from View or the subtitle row. The dockable panel edits native text, visual ranges, and timing together. ASS tags belong to import and export. The square appearance button at the top opens the three editing states: its lower-right gray ring, amber clock, and green check identify Normal, Inactive, and Active appearance. Its tooltip names the current state. Playback, loop, snapping, duration-label, and chain-shaped linked-timing controls share the timing-editing toolbar above the axis. The **Reset** arrow appears last, separated from the other actions by a divider.

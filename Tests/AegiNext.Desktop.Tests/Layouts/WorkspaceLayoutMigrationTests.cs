@@ -5,17 +5,20 @@ namespace AegiNext.Desktop.Tests.Layouts;
 
 public sealed class WorkspaceLayoutMigrationTests
 {
-    [Fact]
-    public void VersionEightBuiltInsMatchTheirCurrentPresetAfterAddingVideoInfo()
+    [Theory]
+    [InlineData(8)]
+    [InlineData(9)]
+    public void OlderBuiltInsMatchTheirCurrentPresetAfterAddingSpeechAnalysis(int version)
     {
         foreach (var preset in WorkspaceLayoutPresets.BuiltIn)
         {
             var previous = preset.Layout with
             {
-                Version = 8,
-                HiddenPanelIds = preset.Layout.HiddenPanelIds.Where(id => id != WorkbenchPanelIds.VIDEO_INFO).ToArray()
+                Version = version,
+                HiddenPanelIds = preset.Layout.HiddenPanelIds.Where(id => id != WorkbenchPanelIds.SPEECH_ANALYSIS &&
+                    (version >= 9 || id != WorkbenchPanelIds.VIDEO_INFO)).ToArray()
             };
-            var updated = WorkspaceLayoutMigration.Upgrade(new() { Version = 8, Current = previous, CurrentPresetId = preset.Id });
+            var updated = WorkspaceLayoutMigration.Upgrade(new() { Version = version, Current = previous, CurrentPresetId = preset.Id });
             Assert.Equal(WorkspaceLayoutStore.Fingerprint(preset.Layout), WorkspaceLayoutStore.Fingerprint(updated.Current));
         }
     }
@@ -46,11 +49,11 @@ public sealed class WorkspaceLayoutMigrationTests
         Assert.Equal("My layout", preset.Name);
         foreach (var layout in new[] { upgraded.Current, preset.Layout })
         {
-            Assert.Equal(9, layout.Version);
+            Assert.Equal(WorkspaceLayoutSnapshot.CURRENT_VERSION, layout.Version);
             Assert.Same(previous.Main, layout.Main);
             Assert.Same(previous.Floating, layout.Floating);
             Assert.Equal(previous.FocusedPanelId, layout.FocusedPanelId);
-            Assert.Equal(previous.HiddenPanelIds.Append("videoInfo"), layout.HiddenPanelIds);
+            Assert.Equal(previous.HiddenPanelIds.Concat(["videoInfo", "speechAnalysis"]), layout.HiddenPanelIds);
             WorkspaceLayoutValidator.Validate(layout);
         }
     }
@@ -88,7 +91,7 @@ public sealed class WorkspaceLayoutMigrationTests
             Assert.Equal(file.CurrentPresetId, restored.CurrentPresetId);
             Assert.Equal(JsonSerializer.Serialize(legacy.Main), JsonSerializer.Serialize(restored.Current.Main));
             Assert.Equal(JsonSerializer.Serialize(legacy.Floating), JsonSerializer.Serialize(restored.Current.Floating));
-            Assert.Equal<string>(["export", "log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo"], restored.Current.HiddenPanelIds);
+            Assert.Equal<string>(["export", "log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo", "speechAnalysis"], restored.Current.HiddenPanelIds);
             Assert.Equal("effects", restored.Current.FocusedPanelId);
             Assert.Equal(file.Presets.Select(preset => preset.Name), restored.Presets.Select(preset => preset.Name));
             Assert.All(restored.Presets, preset =>
@@ -122,7 +125,7 @@ public sealed class WorkspaceLayoutMigrationTests
         Assert.Equal(WorkspaceLayoutSnapshot.CURRENT_VERSION, restored.Version);
         Assert.Equal(JsonSerializer.Serialize(legacy.Main), JsonSerializer.Serialize(restored.Current.Main));
         Assert.Equal(JsonSerializer.Serialize(legacy.Floating), JsonSerializer.Serialize(restored.Current.Floating));
-        Assert.Equal<string>(["log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo"], restored.Current.HiddenPanelIds);
+        Assert.Equal<string>(["log", "subtitleDetails", "masks", "assets", "drawingTools", "effectPresets", "videoInfo", "speechAnalysis"], restored.Current.HiddenPanelIds);
         Assert.Equal("effects", restored.Current.FocusedPanelId);
         Assert.Equal("布局 123", Assert.Single(restored.Presets).Name);
         WorkspaceLayoutValidator.Validate(restored.Current);
@@ -144,7 +147,7 @@ public sealed class WorkspaceLayoutMigrationTests
             Presets = [new("personal", "Personal", false, legacy)] });
         Assert.Same(legacy.Main, restored.Current.Main);
         Assert.Same(legacy.Floating, restored.Current.Floating);
-        Assert.Equal<string>(["log", "subtitleDetails", "assets", "drawingTools", "effectPresets", "videoInfo"], restored.Current.HiddenPanelIds);
+        Assert.Equal<string>(["log", "subtitleDetails", "assets", "drawingTools", "effectPresets", "videoInfo", "speechAnalysis"], restored.Current.HiddenPanelIds);
         Assert.Equal("masks", restored.Current.FocusedPanelId);
         WorkspaceLayoutValidator.Validate(restored.Current);
         WorkspaceLayoutValidator.Validate(restored.Presets[0].Layout);

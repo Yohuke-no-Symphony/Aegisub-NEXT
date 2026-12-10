@@ -80,10 +80,12 @@ public static partial class ProjectEditingOperations
         }
 
         var tagIds = lines.Where(line => line.ColorTagId.HasValue).Select(line => line.ColorTagId!.Value).ToHashSet();
+        var speakerIds = lines.Select(line => line.SpeakerId).ToHashSet();
         return new(document.Id, primaryId, selected.Min(layer => layer.Start), selected,
             lines, document.Tracks.Select(track => track.Id).ToImmutableArray(), referenceTrackId)
         {
-            ColorTags = document.ColorTags.Where(tag => tagIds.Contains(tag.Id)).ToImmutableArray()
+            ColorTags = document.ColorTags.Where(tag => tagIds.Contains(tag.Id)).ToImmutableArray(),
+            Speakers = document.Speakers.Where(speaker => speakerIds.Contains(speaker.Id)).ToImmutableArray()
         };
     }
 
@@ -116,6 +118,7 @@ public static partial class ProjectEditingOperations
         {
             Subtitles = document.Subtitles.AddRange(subtitles),
             ColorTags = colorTags.Count == document.ColorTags.Length ? document.ColorTags : colorTags.ToImmutable(),
+            Speakers = ImportSpeakers(document.Speakers, content.Speakers),
             Layers = document.Layers.AddRange(layers)
         });
         return new(result, layers.Select(layer => layer.Id).ToImmutableArray(), layerIds[content.PrimaryId]);
@@ -183,7 +186,8 @@ public static partial class ProjectEditingOperations
 
         var layers = targetTrackId is { } target
             ? MapClipboardTracks(document, content, target) : content.Layers;
-        ProjectValidator.Validate(document with { Layers = layers, Subtitles = content.Subtitles, ColorTags = content.ColorTags });
+        ProjectValidator.Validate(document with { Layers = layers, Subtitles = content.Subtitles, ColorTags = content.ColorTags,
+            Speakers = ImportSpeakers(document.Speakers, content.Speakers) });
         foreach (var layer in layers)
         {
             RequireSupportedClip(layer);

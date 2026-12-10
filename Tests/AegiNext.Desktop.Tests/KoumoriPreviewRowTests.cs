@@ -12,6 +12,7 @@ public sealed class KoumoriPreviewRowTests
         var duration = new MediaTime(224383667, 1000000);
         var row = new KoumoriPreviewRow(new(220), duration, 0.5f);
 
+        Assert.Equal("00:03:40.000", row.StartText);
         Assert.True(row.TryRead(duration, out var start, out var end));
         Assert.Equal(new MediaTime(220), start);
         Assert.Equal(duration, end);
@@ -29,6 +30,15 @@ public sealed class KoumoriPreviewRowTests
         Assert.True(row.TryRead(duration, out _, out var end));
         Assert.Equal(new MediaTime(22438366, 100000), end);
         Assert.True(end <= duration);
+    }
+
+    [Fact]
+    public void ClockTimeEditsRetainSubMillisecondPrecision()
+    {
+        var row = new KoumoriPreviewRow(new(220), new(223), 0.5f) { EndText = "00:03:44.383666" };
+
+        Assert.True(row.TryRead(new(224383667, 1000000), out _, out var end));
+        Assert.Equal(new MediaTime(224383666, 1000000), end);
     }
 
     [Theory]

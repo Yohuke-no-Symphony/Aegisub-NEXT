@@ -1,0 +1,232 @@
+using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Windowing;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
+
+namespace AegiNext.Desktop.Settings.SpeechAnalysis;
+
+/// <summary>Hosts the shared catalog and the native dialogs used to manage local speech model files.</summary>
+public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHost
+{
+    private readonly SpeechModelManagerViewModel? model;
+    private readonly WindowTitleBar titleBar;
+    private readonly TextBlock directoryError;
+    private readonly Func<DirectoryInfo, Task<bool>> openDirectory;
+    private IWindowChrome? chrome;
+    private bool pickingImport;
+    private bool confirmingUninstall;
+    private bool revealingDirectory;
+    private bool preparingClose;
+    private bool closed;
+
+    /// <summary>Creates the XAML design host.</summary>
+    public SpeechModelManagerWindow() : this(null)
+    {
+    }
+
+    internal SpeechModelManagerWindow(SpeechModelManagerViewModel? model, Func<DirectoryInfo, Task<bool>>? openDirectory = null)
+    {
+        this.model = model;
+        this.openDirectory = openDirectory ?? (directory => Launcher.LaunchDirectoryInfoAsync(directory));
+        DataContext = model;
+        AvaloniaXamlLoader.Load(this);
+        titleBar = this.FindControl<WindowTitleBar>("SpeechModelManagerTitleBar")!;
+        directoryError = this.FindControl<TextBlock>("SpeechModelDirectoryError")!;
+        chrome = WindowChrome.Attach(this, titleBar);
+    }
+
+    WindowTitleBar IWindowTitleBarHost.TitleBar => titleBar;
+    void IWindowTitleBarHost.ReleaseStandaloneChrome() => ReleaseChrome();
+
+    private async void OnDownload(object? sender, RoutedEventArgs e)
+    {
+        if (!pickingImport && model is not null && await model.DownloadAsync() && !closed)
+        {
+            model.SelectInstalledTab();
+        }
+    }
+
+    private async void OnImport(object? sender, RoutedEventArgs e)
+    {
+        if (closed || pickingImport || model is not { CanImport: true } || StorageProvider is not { CanOpen: true } storage)
+        {
+            return;
+        }
+
+        var target = model.SelectedModel;
+        var isWhisper = model.SelectedCategory.IsWhisper;
+        var multiple = target?.Speaker?.Files.Count > 1;
+        pickingImport = true;
+        IReadOnlyList<IStorageFile>? files = null;
+        try
+        {
+            files = await storage.OpenFilePickerAsync(new()
+            {
+                Title = Localization.Get(isWhisper ? "Settings.McpSpeechImport"
+                    : multiple ? "Settings.SpeakerModelsImportPair" : "Settings.SpeakerModelsImportOne"),
+                AllowMultiple = multiple,
+                FileTypeFilter =
+                [
+                    new(Localization.Get(isWhisper ? "Settings.McpSpeechFile" : "Settings.SpeechModelOnnx"))
+                    {
+                        Patterns = isWhisper ? ["*.bin"] : ["*.onnx"]
+                    }
+                ]
+            });
+            if (!closed && files.Count > 0)
+            {
+                var paths = files.Select(file => file.TryGetLocalPath()
+                    ?? throw new NotSupportedException(Localization.Get("Preview.LocalFile"))).ToArray();
+                if (await model.ImportAsync(target, paths) && !closed)
+                {
+                    model.SelectInstalledTab();
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            if (!closed)
+            {
+                model.ShowImportError(exception);
+            }
+        }
+        finally
+        {
+            if (files is not null)
+            {
+                foreach (var file in files)
+                {
+                    file.Dispose();
+                }
+            }
+            pickingImport = false;
+        }
+    }
+
+    private async void OnActivate(object? sender, RoutedEventArgs e)
+    {
+        if (!closed && !confirmingUninstall && model is not null && sender is Button { CommandParameter: SpeechModelEntry item })
+        {
+            await model.ActivateAsync(item);
+        }
+    }
+
+    private async void OnUninstall(object? sender, RoutedEventArgs e)
+    {
+        if (closed || confirmingUninstall || model is null ||
+            sender is not Button { CommandParameter: SpeechModelEntry item } || !model.CanRemove(item))
+        {
+            return;
+        }
+
+        confirmingUninstall = true;
+        try
+        {
+            var confirmation = item.Speaker is null
+                ? new SpeechModelUninstallDialog(item.Name)
+                : new SpeechModelUninstallDialog(item.Name, "Settings.SpeakerModelsRemoveTitle", "Settings.SpeakerModelsRemovePrompt");
+            confirmation.RequestedThemeVariant = ActualThemeVariant;
+            if (await confirmation.ShowDialog<bool>(this) && !closed)
+            {
+                await model.RemoveAsync(item);
+            }
+        }
+        finally
+        {
+            confirmingUninstall = false;
+        }
+    }
+
+    private async void OnOpenModelDirectory(object? sender, RoutedEventArgs e)
+    {
+        if (closed || revealingDirectory || model is null || model.IsBusy)
+        {
+            return;
+        }
+
+        revealingDirectory = true;
+        directoryError.IsVisible = false;
+        try
+        {
+            var opened = await openDirectory(Directory.CreateDirectory(model.DirectoryPath));
+            if (!closed)
+            {
+                directoryError.IsVisible = !opened;
+            }
+        }
+        catch (Exception)
+        {
+            if (!closed)
+            {
+                directoryError.IsVisible = true;
+            }
+        }
+        finally
+        {
+            revealingDirectory = false;
+        }
+    }
+
+    private void OnCloseOrCancel(object? sender, RoutedEventArgs e)
+    {
+        if (model?.IsBusy == true)
+        {
+            model.Cancel();
+        }
+        else
+        {
+            Close();
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || model is not { IsBusy: true } || e.CloseReason == WindowCloseReason.OwnerWindowClosing)
+        {
+            return;
+        }
+        e.Cancel = true;
+        if (!preparingClose)
+        {
+            _ = CloseAfterCancellationAsync(model);
+        }
+    }
+
+    private async Task CloseAfterCancellationAsync(SpeechModelManagerViewModel models)
+    {
+        preparingClose = true;
+        try
+        {
+            models.Cancel();
+            await models.Completion;
+            if (!closed)
+            {
+                Close();
+            }
+        }
+        finally
+        {
+            preparingClose = false;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnClosed(EventArgs e)
+    {
+        closed = true;
+        model?.CloseDialog();
+        ReleaseChrome();
+        base.OnClosed(e);
+    }
+
+    private void ReleaseChrome()
+    {
+        chrome?.Dispose();
+        chrome = null;
+    }
+}

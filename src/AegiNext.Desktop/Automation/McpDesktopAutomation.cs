@@ -350,7 +350,7 @@ internal sealed partial class McpDesktopAutomation : IAsyncDisposable
             job.Cancel();
         }
         var result = McpToolResult.From(new { jobId = job.Id, instanceId, toolName = job.ToolName, status = job.Status, result = job.Result?.Data, error = job.Error });
-        return result with { Images = job.Result?.Images };
+        return result with { Images = job.Result?.Images, Audio = job.Result?.Audio };
     }
 
     private async Task<McpToolResult> ExecuteAsync(McpToolDefinition definition, McpToolCall call, CancellationToken projectToken,

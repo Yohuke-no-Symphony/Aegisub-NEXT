@@ -13,6 +13,7 @@ using AegiNext.Desktop.Panels.Export;
 using AegiNext.Desktop.Panels.Log;
 using AegiNext.Desktop.Panels.Masks;
 using AegiNext.Desktop.Panels.Preview;
+using AegiNext.Desktop.Panels.SpeechAnalysis;
 using AegiNext.Desktop.Panels.VideoInfo;
 using AegiNext.Desktop.Panels.Styles;
 using AegiNext.Desktop.Panels.Subtitles;
@@ -56,6 +57,7 @@ internal sealed class ExportWorkspaceTestContext : IAsyncDisposable
             {
                 [WorkbenchPanelIds.PREVIEW] = new PreviewPanelView(viewModel.Preview, Session),
                 [WorkbenchPanelIds.VIDEO_INFO] = new VideoInfoPanelView(viewModel.VideoInfo),
+                [WorkbenchPanelIds.SPEECH_ANALYSIS] = new SpeechAnalysisPanelView(Session),
                 [WorkbenchPanelIds.TIMELINE] = new TimelinePanelView(viewModel.Timeline, Session),
                 [WorkbenchPanelIds.SUBTITLES] = new SubtitlesPanelView(viewModel.Subtitles, Session),
                 [WorkbenchPanelIds.STYLES] = new StylesPanelView(viewModel.Styles, Session),

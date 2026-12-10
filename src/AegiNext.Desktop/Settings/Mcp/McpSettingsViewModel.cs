@@ -55,7 +55,6 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand<McpHarnessRow> RevokeCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> InstallSkillCommand { get; }
     public IReadOnlyList<McpHarnessRow> Clients { get; private set; } = [];
-    public McpSpeechModelSettingsViewModel? SpeechModel { get; private set; }
     public string ServiceState => Localization.Get(status switch
     {
         { Preferences.Enabled: false } => "Settings.McpDisabled",
@@ -129,8 +128,6 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
 
     internal void Attach(McpDesktopAutomation? service, string preferencesDirectory)
     {
-        SpeechModel = new(preferencesDirectory);
-        OnPropertyChanged(nameof(SpeechModel));
         if (service is not null)
         {
             ReadStatusAsync = service.GetStatusAsync;
@@ -190,7 +187,6 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
             await currentOperation;
             await SavePendingSettingsAsync();
         }
-        await (SpeechModel?.ComputeModeSaveCompletion ?? Task.CompletedTask);
     }
 
     private async Task RefreshAsync()
@@ -454,7 +450,6 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
 
     internal void RefreshLanguage()
     {
-        SpeechModel?.RefreshLanguage();
         RefreshClientText();
         OnPropertyChanged(nameof(Error));
     }
@@ -497,7 +492,6 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         timer.Tick -= OnTick;
         saveTimer.Stop();
         saveTimer.Tick -= OnSaveTick;
-        SpeechModel?.Dispose();
         lifetime.Cancel();
         lifetime.Dispose();
     }

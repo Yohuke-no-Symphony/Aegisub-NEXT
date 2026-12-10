@@ -14,6 +14,7 @@ public sealed record SubtitleLine
     public string StyleName { get; init; } = "Default";
     public Guid? StylePresetId { get; init; }
     public Guid? ColorTagId { get; init; }
+    public Guid? SpeakerId { get; init; }
     public SubtitleStyle Style { get; init; } = new();
     public ImmutableArray<SubtitleInlineSpan> InlineSpans { get; init; } = [];
     public ImmutableArray<SubtitleAnimationRange> AnimationRanges { get; init; } = [];

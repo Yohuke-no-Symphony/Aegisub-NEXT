@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:koumori="using:AegiNext.Desktop.Settings.Koumori"
+             xmlns:controls="using:AegiNext.Desktop.Controls.Common"
+             xmlns:speech="using:AegiNext.Desktop.Settings.SpeechAnalysis"
+             x:Class="AegiNext.Desktop.Settings.SpeechAnalysis.SpeechAnalysisSettingsView"
+             x:DataType="speech:SpeechAnalysisSettingsViewModel" Classes="business-surface">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="16">
+      <koumori:KoumoriSettingsView DataContext="{Binding Koumori}"
+                                   IsVisible="{Binding $parent[speech:SpeechAnalysisSettingsView].IsVisible}" />
+      <Border Classes="card" IsVisible="{Binding HasModelManagement}">
+        <StackPanel Spacing="6">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Loc Key=Settings.SpeechModelsTitle}" FontWeight="SemiBold"
+                       TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Name="OpenSpeechModelManager" Grid.Column="1" IsEnabled="{Binding Models.CanOpen}"
+                    VerticalAlignment="Center" Click="OnManageModels"
+                    AutomationProperties.Name="{Loc Key=Settings.SpeechModelsDialogTitle}">
+              <controls:IconText IconKey="Settings" Text="{Loc Key=Settings.SpeechModelsManage}" />
+            </Button>
+          </Grid>
+          <Border Height="1" Background="{DynamicResource SettingsBorder}" />
+          <ItemsControl Name="ActiveSpeechModels" ItemsSource="{Binding Models.Categories}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="speech:SpeechModelCategory">
+                <controls:PropertyRowControl Header="{Binding Label}" MinHeight="{StaticResource WorkbenchControlHeight}" Padding="0,4">
+                  <TextBlock Text="{Binding CurrentModelName}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </controls:PropertyRowControl>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <controls:PropertyRowControl Header="{Loc Key=Settings.McpSpeechComputeMode}" SeparatorThickness="0" Padding="0,4">
+            <ComboBox Name="WhisperComputeModeCombo" ItemsSource="{Binding WhisperCompute.Modes}"
+                      SelectedItem="{Binding WhisperCompute.SelectedMode, Mode=TwoWay}" HorizontalAlignment="Left"
+                      MinWidth="216" AutomationProperties.Name="{Loc Key=Settings.McpSpeechComputeMode}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="speech:WhisperComputeModeChoice">
+                  <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </controls:PropertyRowControl>
+          <TextBlock Name="WhisperComputeError" Text="{Binding WhisperCompute.Error}" IsVisible="{Binding WhisperCompute.HasError}"
+                     Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

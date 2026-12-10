@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using AegiNext.Desktop.Settings.Koumori;
+using AegiNext.Desktop.Settings.SpeechAnalysis;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings.Appearance;
 using AegiNext.Desktop.Settings.Colors;
@@ -47,7 +48,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         TimingPostProcessor = new(preferences);
         Tasks = new(preferences);
         AudioAnalysis = new(preferences);
-        Koumori = new(preferences);
+        SpeechAnalysis = new(preferences);
         Mcp = new();
         Mcp.PropertyChanged += PageModelChanged;
         Koumori.PropertyChanged += PageModelChanged;
@@ -75,7 +76,8 @@ public sealed class SettingsWindowViewModel : ObservableObject
     public TimingPostProcessorSettingsViewModel TimingPostProcessor { get; }
     public TaskSettingsViewModel Tasks { get; }
     public AudioAnalysisSettingsViewModel AudioAnalysis { get; }
-    public KoumoriSettingsViewModel Koumori { get; }
+    public SpeechAnalysisSettingsViewModel SpeechAnalysis { get; }
+    public KoumoriSettingsViewModel Koumori => SpeechAnalysis.Koumori;
     public McpSettingsViewModel Mcp { get; }
     public UpdateSettingsViewModel Updates { get; }
     public string Title => title;
@@ -254,7 +256,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         TimingPostProcessor.RefreshLanguage();
         Tasks.RefreshLanguage();
         AudioAnalysis.RefreshLanguage();
-        Koumori.RefreshLanguage();
+        SpeechAnalysis.RefreshLanguage();
         Mcp.RefreshLanguage();
         Updates.RefreshLanguage();
         title = Localization.Get("Settings.Settings");

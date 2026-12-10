@@ -146,9 +146,9 @@ public sealed partial class SettingsWindow : Window
             return;
         }
 
-        var mcpSave = ViewModel.Mcp.FlushPendingSettingsAsync();
+        var preferencesCompletion = Task.WhenAll(ViewModel.Mcp.FlushPendingSettingsAsync(), ViewModel.SpeechAnalysis.CancelOperations());
         var prepareTemplates = ViewModel.ExportPresets.SaveDraftAsync is not null || ViewModel.ColorTags.SaveDraftAsync is not null;
-        if (mcpSave.IsCompleted && (!prepareTemplates || !ViewModel.HasUnsavedTemplates && ViewModel.NavigationCompletion.IsCompleted &&
+        if (preferencesCompletion.IsCompleted && (!prepareTemplates || !ViewModel.HasUnsavedTemplates && ViewModel.NavigationCompletion.IsCompleted &&
             ViewModel.ExportPresets.SelectionCompletion.IsCompleted && ViewModel.ColorTags.Completion.IsCompleted))
         {
             return;
@@ -156,15 +156,15 @@ public sealed partial class SettingsWindow : Window
 
         e.Cancel = true;
         CloseCompletion = PrepareCloseAsync(e.CloseReason == WindowCloseReason.OwnerWindowClosing ? Owner as Window : null,
-            mcpSave, prepareTemplates);
+            preferencesCompletion, prepareTemplates);
     }
 
-    private async Task PrepareCloseAsync(Window? closingOwner, Task mcpSave, bool prepareTemplates)
+    private async Task PrepareCloseAsync(Window? closingOwner, Task preferencesCompletion, bool prepareTemplates)
     {
         preparingClose = true;
         try
         {
-            await mcpSave;
+            await preferencesCompletion;
             if (prepareTemplates)
             {
                 await ViewModel.NavigationCompletion;
@@ -194,6 +194,7 @@ public sealed partial class SettingsWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         ViewModel.Mcp.Dispose();
+        ViewModel.SpeechAnalysis.Dispose();
         Localization.LanguageChanged -= OnLanguageChanged;
         ViewModel.Appearance.Changed -= OnAppearanceChanged;
         ViewModel.Colors.Changed -= OnColorsChanged;

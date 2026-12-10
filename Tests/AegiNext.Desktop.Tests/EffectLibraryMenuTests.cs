@@ -15,10 +15,20 @@ public sealed class EffectLibraryMenuTests
         Assert.Equal("Workbench.MenuEffectLibrary", library.LabelKey);
         Assert.Equal("EffectLibrary", library.IconKey);
         Assert.Equal<WorkbenchCommand?>([WorkbenchCommand.OPEN_STYLE_LIBRARY,
-            WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER], library.Commands);
+            WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY, WorkbenchCommand.OPEN_VOICE_LIBRARY,
+            WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER], library.Commands);
         Assert.DoesNotContain(Enum.GetNames<SettingsPage>(), page => page is "STYLES" or "EFFECTS");
         var bindings = ShortcutDefaults.CreateBindings();
         Assert.All(library.Commands, command => Assert.Empty(bindings.Single(binding => binding.Command == command).Gesture));
+    }
+
+    [Fact]
+    public void SpeechAnalysisKeepsItsCommandIdentityInTheViewMenu()
+    {
+        var view = WorkbenchMenuCatalog.Groups.Single(group => group.Key == "View");
+        var subtitles = WorkbenchMenuCatalog.Groups.Single(group => group.Key == "Subtitles");
+        Assert.Contains(WorkbenchCommand.AUTO_TIMING, view.Commands);
+        Assert.DoesNotContain(WorkbenchCommand.AUTO_TIMING, subtitles.Commands);
     }
 
     /// <summary>效果库的显式语义 metadata 不改变既有菜单组的默认 key 和图标。</summary>

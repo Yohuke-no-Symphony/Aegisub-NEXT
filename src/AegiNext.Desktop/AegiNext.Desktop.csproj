@@ -44,5 +44,6 @@
     </None>
   </ItemGroup>
   <Import Project="../../scripts/build/AegiNext.Companions.targets" />
+  <Import Project="../../scripts/build/AegiNext.SpeakerRuntime.targets" />
   <Import Project="../../scripts/build/AegiNext.MacOsAppHost.targets" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
 </Project>

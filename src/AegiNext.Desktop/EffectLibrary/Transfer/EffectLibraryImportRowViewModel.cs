@@ -33,7 +33,12 @@ public sealed class EffectLibraryImportRowViewModel : ObservableObject
     public EffectLibraryImportRow Row { get; }
     public string Name => Row.Name;
     public string SourceName => Row.SourceName;
-    public string KindText => Localization.Get(Row.Kind == EffectLibraryItemKind.STYLE ? "EffectLibrary.StyleKind" : "EffectLibrary.EffectKind");
+    public string KindText => Localization.Get(Row.Kind switch
+    {
+        EffectLibraryItemKind.STYLE => "EffectLibrary.StyleKind",
+        EffectLibraryItemKind.VOICE => "EffectLibrary.VoiceKind",
+        _ => "EffectLibrary.EffectKind"
+    });
     public string StatusText => Localization.Get("EffectLibrary." + (Row.Status switch
     {
         EffectLibraryImportStatus.NEW => "ImportNew",

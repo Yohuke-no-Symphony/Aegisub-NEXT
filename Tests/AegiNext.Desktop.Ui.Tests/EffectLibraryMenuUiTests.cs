@@ -57,7 +57,7 @@ public sealed class EffectLibraryMenuUiTests
                 Assert.Equal(children, current.Items.OfType<MenuItem>());
                 Assert.Equal(ExpectedChildren(language), children.Select(child => Assert.IsType<string>(child.Header)));
                 Assert.Equal(new[] { WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
-                    WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
+                    WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
                 Assert.Same(snapshot, context.Session.Editor.Snapshot);
                 Assert.False(context.Session.Editor.CanUndo);
             }
@@ -95,7 +95,7 @@ public sealed class EffectLibraryMenuUiTests
             Assert.Equal(children, current.Menu!.Items.OfType<NativeMenuItem>());
             Assert.Equal(ExpectedChildren(language), children.Select(child => child.Header));
             Assert.Equal(new[] { WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
-                WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
+                WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
             Assert.Same(snapshot, context.Session.Editor.Snapshot);
             Assert.False(context.Session.Editor.CanUndo);
             if (OperatingSystem.IsMacOS())
@@ -176,9 +176,9 @@ public sealed class EffectLibraryMenuUiTests
     {
         return language switch
         {
-            "zh-CN" => ["样式库", "特效脚本", "导入与导出"],
-            "ja-JP" => ["スタイルライブラリ", "エフェクトスクリプト", "インポートとエクスポート"],
-            _ => ["Style Library", "Effect Scripts", "Import & Export"]
+            "zh-CN" => ["样式库", "特效脚本", "角色声库", "导入与导出"],
+            "ja-JP" => ["スタイルライブラリ", "エフェクトスクリプト", "キャラクター音声ライブラリ", "インポートとエクスポート"],
+            _ => ["Style Library", "Effect Scripts", "Character Voice Library", "Import & Export"]
         };
     }
 }

@@ -15,6 +15,8 @@ internal interface IWorkbenchDialogService
     Task<int> ConfirmColorTagChangesAsync() => ConfirmPresetChangesAsync(false);
     Task<bool> ConfirmPresetDeletionAsync(PresetDeletionRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
+    Task<bool> ConfirmVoiceDeletionAsync(string messageKey, string speakerName, CancellationToken cancellationToken)
+        => Task.FromResult(false);
     Task<bool> ConfirmSettingsRestartAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
     Task<bool> ConfirmMcpSkillReplacementAsync(string targetPath, CancellationToken cancellationToken)
         => Task.FromResult(false);

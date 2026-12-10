@@ -15,6 +15,7 @@ internal static class ProjectStorageDefaults
         {
             Version = ProjectDocument.CURRENT_VERSION,
             ColorTags = Has(root, "colorTags") ? document.ColorTags : [],
+            Speakers = Has(root, "speakers") ? document.Speakers : [],
             TimelineViewState = timeline!,
             Tracks = Map(document.Tracks, root, "tracks", static (track, item) => !Has(item, "autoApplyStyle")
                 ? track with { AutoApplyStyle = true } : track),

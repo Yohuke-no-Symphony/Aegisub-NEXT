@@ -82,7 +82,9 @@ public sealed class EffectLibraryApplicationContextTests
     public async Task CorruptEffectLibraryDoesNotPreventSettingsExport()
     {
         using var directory = new TemporaryWorkbenchDirectory();
-        await File.WriteAllTextAsync(Path.Combine(directory.Path, "effect-scripts.json"), "{broken");
+        var library = Path.Combine(directory.Path, "effect-library");
+        Directory.CreateDirectory(library);
+        await File.WriteAllTextAsync(Path.Combine(library, "manifest.json"), "{broken");
         await using var context = new DesktopApplicationContext(new(directory.Path));
         await context.Initialization;
 

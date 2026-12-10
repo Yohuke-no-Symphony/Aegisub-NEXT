@@ -35,8 +35,10 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         StyleRoot = new("EffectLibrary.StyleKind", [.. snapshot.Styles.Presets.Select(preset => new EffectLibraryExportNode(preset))]);
         EffectRoot = new("EffectLibrary.EffectKind", [.. snapshot.Effects.Presets.Select(preset => new EffectLibraryExportNode(preset))]);
-        Roots = [StyleRoot, EffectRoot];
-        leaves = [.. StyleRoot.AllChildren, .. EffectRoot.AllChildren];
+        var voiceRoot = new EffectLibraryExportNode("EffectLibrary.Voices",
+            [.. snapshot.Voices.Select(voice => new EffectLibraryExportNode(voice))]);
+        Roots = [StyleRoot, EffectRoot, voiceRoot];
+        leaves = [.. Roots.SelectMany(root => root.AllChildren)];
         exportFormats = [package, independent];
         ExportSelectedCommand = new(ExportAsync, () => CanExportSelected);
         SelectAllCommand = new(SelectAll, () => CanInteract && SelectedCount < TotalCount);
@@ -187,7 +189,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         {
             root.NotifySelection();
         }
-        var allowSource = SelectedCount > 0 && !leaves.Any(node => node.Style is not null && node.IsChecked == true);
+        var allowSource = SelectedCount > 0 && !leaves.Any(node => node.Effect is null && node.IsChecked == true);
         var formatsChanged = ExportFormats.Contains(source) != allowSource;
         if (formatsChanged)
         {
@@ -248,7 +250,10 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         var request = new EffectLibraryExportRequest(
             [.. leaves.Where(node => node.Style is not null && node.IsChecked == true).Select(node => node.Style!)],
             [.. leaves.Where(node => node.Effect is not null && node.IsChecked == true).Select(node => node.Effect!)], selectedFormat,
-            IncludeFonts: !ExcludeFonts);
+            IncludeFonts: !ExcludeFonts)
+        {
+            Voices = [.. leaves.Where(node => node.Voice is not null && node.IsChecked == true).Select(node => node.Voice!)]
+        };
         var token = cancellation.Token;
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         operationCompletion = completed;

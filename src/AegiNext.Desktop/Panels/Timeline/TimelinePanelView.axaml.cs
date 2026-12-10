@@ -182,6 +182,11 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             viewModel.RefreshViewport();
         };
         viewModel.PropertyChanged += OnViewModelChanged;
+        viewModel.SpeakerReview.PropertyChanged += OnSpeakerReviewChanged;
+        session.ViewModel.PropertyChanged += OnSpeakerAvailabilityChanged;
+        session.ViewModel.Preview.PropertyChanged += OnSpeakerAvailabilityChanged;
+        session.SpeakerPreviewChanged += OnSpeakerPreviewChanged;
+        timeline.SpeakerTurnSelected += OnSpeakerTurnSelected;
         session.PreferencesChanged += OnPreferencesChanged;
         session.ApplicationContext.AudioTrackHeights.Changed += OnAudioTrackHeightsChanged;
         timeline.AudioTrackHeightChanged += OnAudioTrackHeightChanged;
@@ -189,6 +194,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         session.StyleLibraryChanged += OnStyleLibraryChanged;
         session.ViewModel.GesturesCancelled += OnGesturesCancelled;
         ApplyState();
+        viewModel.SpeakerReview.Refresh();
         RefreshTrackMenu();
         var nameInput = this.FindControl<TextBox>("TimelineTrackNameInput")!;
         nameInput.KeyDown += (_, e) =>
@@ -325,6 +331,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
                 break;
             case nameof(viewModel.PlaybackRange):
                 timeline.PlaybackRange = viewModel.PlaybackRange;
+                viewModel.SpeakerReview.RefreshAvailability();
                 break;
             case nameof(viewModel.TimingPreview):
                 timeline.SetTimingPreview(viewModel.TimingPreview);
@@ -377,6 +384,14 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         if (e.PropertyName is nameof(viewModel.Document) or nameof(viewModel.SelectedTrackId))
         {
             RefreshTrackMenu();
+        }
+        if (e.PropertyName == nameof(viewModel.Document))
+        {
+            viewModel.SpeakerReview.Refresh();
+        }
+        else if (e.PropertyName is nameof(viewModel.MediaDuration) or nameof(viewModel.SelectedCueId))
+        {
+            viewModel.SpeakerReview.RefreshAvailability();
         }
         if (e.PropertyName == nameof(viewModel.IsRenamingTrack) && viewModel.IsRenamingTrack)
         {
@@ -613,6 +628,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     }
     private void OnPreferencesChanged(object? sender, EventArgs e)
     {
+        viewModel.SpeakerReview.RefreshAvailability();
         timeline.SetAudioGraphPalette(session.Preferences.AudioGraph);
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
@@ -632,6 +648,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         viewModel.RefreshKoumoriStatus();
+        viewModel.SpeakerReview.Refresh();
         RefreshTrackMenu();
         RefreshAnimationMenu();
     }
@@ -690,6 +707,11 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             disposed = true;
             DetachScalingHost();
             viewModel.PropertyChanged -= OnViewModelChanged;
+            viewModel.SpeakerReview.PropertyChanged -= OnSpeakerReviewChanged;
+            session.ViewModel.PropertyChanged -= OnSpeakerAvailabilityChanged;
+            session.ViewModel.Preview.PropertyChanged -= OnSpeakerAvailabilityChanged;
+            session.SpeakerPreviewChanged -= OnSpeakerPreviewChanged;
+            timeline.SpeakerTurnSelected -= OnSpeakerTurnSelected;
             session.PreferencesChanged -= OnPreferencesChanged;
             session.ApplicationContext.AudioTrackHeights.Changed -= OnAudioTrackHeightsChanged;
             timeline.AudioTrackHeightChanged -= OnAudioTrackHeightChanged;

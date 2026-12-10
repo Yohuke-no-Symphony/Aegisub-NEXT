@@ -1,0 +1,62 @@
+using System.Text.Json;
+using AegiNext.Application;
+using AegiNext.Core.Projects;
+using AegiNext.Desktop.Automation;
+using AegiNext.Desktop.Workspace;
+using AegiNext.Mcp.Protocol;
+
+namespace AegiNext.Desktop.Tests.Workspace;
+
+[Collection("Workspace session")]
+public sealed class McpSpeakerToolTests
+{
+    [Fact]
+    public void OverlapsReportOnlyOtherSimultaneouslyActiveSpeakers()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var c = Guid.NewGuid();
+        var first = Turn(a, 0, 3);
+        var same = Turn(a, 1, 2);
+        var overlapping = Turn(b, 1, 4);
+        var last = Turn(c, 3, 5);
+        var touching = Turn(a, 5, 6);
+        var partners = McpMediaTools.FindOverlapPartners([last, touching, overlapping, same, first]);
+
+        Assert.Equal([b], partners[first.Id]);
+        Assert.Equal([b], partners[same.Id]);
+        Assert.True(partners[overlapping.Id].SetEquals([a, c]));
+        Assert.Equal([b], partners[last.Id]);
+        Assert.False(partners.ContainsKey(touching.Id));
+    }
+
+    [Fact]
+    public async Task SavedSpeakersCanBeQueriedAndCorrectedWithoutAnAnalysisCache()
+    {
+        var a = new ProjectSpeaker { Name = "A" };
+        var b = new ProjectSpeaker { Name = "B" };
+        var line = new SubtitleLine { Start = new(2), End = new(3), Text = "台词", SpeakerId = a.Id };
+        var initial = ProjectEditingOperations.AddSpeakerSubtitles(new(), [a, b], [line]);
+        await using var context = new WorkspaceSessionTestContext(initial);
+        await context.InitializeAsync();
+        var project = new McpProjectTools();
+        Task<McpToolResult> Call(string name, object args) => project.ExecuteAsync(context.Session, name,
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+
+        var roles = await Call("list_project_speakers", new { });
+        Assert.Equal(2, roles.Data.GetProperty("speakers").GetArrayLength());
+        await Call("set_subtitle_speaker", new { subtitleId = line.Id, speakerId = b.Id });
+        var oldRole = await Call("list_subtitles", new { speakerId = a.Id });
+        Assert.Equal(0, oldRole.Data.GetProperty("total").GetInt32());
+        var newRole = await Call("list_subtitles", new { speakerId = b.Id });
+        Assert.Equal(b.Id, newRole.Data.GetProperty("subtitles")[0].GetProperty("speakerId").GetGuid());
+        Assert.True(context.Editor.Undo());
+        Assert.Equal(a.Id, context.Editor.Snapshot.Subtitles.Single().SpeakerId);
+        var missing = await Assert.ThrowsAsync<McpOperationException>(() => new McpMediaTools().ExecuteAsync(context.Session,
+            "get_speaker_result", McpJson.Schema("{}"), CancellationToken.None));
+        Assert.Equal("speaker_result_unavailable", missing.Code);
+    }
+
+    private static SpeakerTurnPreview Turn(Guid speakerId, int start, int end) =>
+        new(Guid.NewGuid(), speakerId, new(start), new(end), string.Empty, false, null, false, 0);
+}

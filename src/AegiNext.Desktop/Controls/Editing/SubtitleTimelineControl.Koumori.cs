@@ -16,8 +16,10 @@ public sealed partial class SubtitleTimelineControl
 
     private void FreezeKoumoriBoundaries(Guid id)
     {
-        frozenKoumoriBoundaries = layersById.TryGetValue(id, out var layer) && layer.Kind == LayerKind.SUBTITLE ||
-            cuesById.ContainsKey(id) ? KoumoriBoundaries.ToArray() : [];
+        frozenSpeakerCue = layersById.TryGetValue(id, out var layer) ? layer.SubtitleId : id;
+        var line = frozenSpeakerCue is { } cue ? cuesById.GetValueOrDefault(cue) : null;
+        frozenSpeakerRow = line?.SpeakerId is { } speakerId ? speakerRows.FirstOrDefault(row => row.Id == speakerId) : null;
+        frozenKoumoriBoundaries = line is { SpeakerId: null } ? KoumoriBoundaries.ToArray() : [];
     }
 
     private bool ShouldSnapKoumori(KeyModifiers modifiers, bool classic = false) => IsKoumoriAvailable &&
@@ -27,29 +29,28 @@ public sealed partial class SubtitleTimelineControl
     private MediaTime SnapSubtitleEdge(MediaTime value, KeyModifiers modifiers, KoumoriBoundaryKind kind)
     {
         var quantized = QuantizeEdit(value, modifiers);
+        var speakerSnapping = ShouldSnapKoumori(modifiers);
         var ordinary = ShouldSnap(modifiers)
-            ? TimelineQuantization.ResolveSnap(quantized, snapBoundaries, PixelsPerSecond, position)
+            ? TimelineQuantization.ResolveSnap(quantized, SubtitleClipSnapBoundaries(speakerSnapping), PixelsPerSecond, position)
             : new TimelineSnapResult(quantized, null);
-        var snap = ShouldSnapKoumori(modifiers)
-            ? KoumoriSnapResolver.Resolve(quantized, kind, frozenKoumoriBoundaries, PixelsPerSecond,
-                KoumoriMaximumSnapMilliseconds, ordinary) : ordinary;
+        var snap = speakerSnapping
+            ? ResolveFrozenKoumori(quantized, kind, ordinary) : ordinary;
         snapTarget = snap.Boundary;
         return snap.Value;
     }
 
     private TimelineSnapResult SnapSubtitleMove(MediaTime start, MediaTime end, KeyModifiers modifiers)
     {
+        var speakerSnapping = ShouldSnapKoumori(modifiers);
         var ordinary = ShouldSnap(modifiers)
-            ? TimelineQuantization.ResolveSnapOffset(start, end, snapBoundaries, PixelsPerSecond, position)
+            ? TimelineQuantization.ResolveSnapOffset(start, end, SubtitleClipSnapBoundaries(speakerSnapping), PixelsPerSecond, position)
             : new TimelineSnapResult(MediaTime.Zero, null);
-        if (!ShouldSnapKoumori(modifiers))
+        if (!speakerSnapping)
         {
             return ordinary;
         }
-        var startSnap = KoumoriSnapResolver.Resolve(start, KoumoriBoundaryKind.Start, frozenKoumoriBoundaries,
-            PixelsPerSecond, KoumoriMaximumSnapMilliseconds, new(start + ordinary.Value, ordinary.Boundary));
-        var endSnap = KoumoriSnapResolver.Resolve(end, KoumoriBoundaryKind.End, frozenKoumoriBoundaries,
-            PixelsPerSecond, KoumoriMaximumSnapMilliseconds, new(end + ordinary.Value, ordinary.Boundary));
+        var startSnap = ResolveFrozenKoumori(start, KoumoriBoundaryKind.Start, new(start + ordinary.Value, ordinary.Boundary));
+        var endSnap = ResolveFrozenKoumori(end, KoumoriBoundaryKind.End, new(end + ordinary.Value, ordinary.Boundary));
         var startDistance = startSnap.Boundary.HasValue ? Math.Abs(Seconds(startSnap.Value - start)) : double.PositiveInfinity;
         var endDistance = endSnap.Boundary.HasValue ? Math.Abs(Seconds(endSnap.Value - end)) : double.PositiveInfinity;
         return startDistance <= endDistance

@@ -9,6 +9,7 @@ using AegiNext.Desktop.Settings.Appearance;
 using AegiNext.Desktop.Settings.Colors;
 using AegiNext.Desktop.Settings.Mcp;
 using AegiNext.Desktop.Settings.Shortcuts;
+using AegiNext.Desktop.Settings.SpeechAnalysis;
 using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.EffectLibrary.Effects;
@@ -136,6 +137,7 @@ public sealed class SettingsStartupUiTests
         {
             window = new(new WorkbenchPreferences { Language = "en-US" });
             window.ViewModel.Mcp.Attach(null, environment.DirectoryPath);
+            window.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath);
             library = new(new WorkbenchPreferences { Language = "en-US" });
             window.Show();
             library.Show();
@@ -160,8 +162,14 @@ public sealed class SettingsStartupUiTests
                     {
                         var mcp = Assert.Single(window.GetVisualDescendants().OfType<McpSettingsView>());
                         Assert.Same(window.ViewModel.Mcp, mcp.DataContext);
-                        var speech = Assert.Single(mcp.GetVisualDescendants().OfType<McpSpeechModelSettingsView>());
-                        Assert.Same(window.ViewModel.Mcp.SpeechModel, speech.DataContext);
+                        Assert.Empty(mcp.GetVisualDescendants().OfType<SpeechAnalysisSettingsView>());
+                    }
+                    if (page == SettingsPage.KOUMORI)
+                    {
+                        var speech = UiTestActions.Find<SpeechAnalysisSettingsView>(window, "SpeechAnalysisView");
+                        Assert.Same(window.ViewModel.SpeechAnalysis, speech.DataContext);
+                        Assert.Same(window.ViewModel.SpeechAnalysis.WhisperCompute?.SelectedMode,
+                            UiTestActions.Find<ComboBox>(speech, "WhisperComputeModeCombo").SelectedItem);
                     }
                 }
                 foreach (var page in Enum.GetValues<EffectLibraryPage>())

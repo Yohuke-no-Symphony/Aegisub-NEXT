@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis"
+             x:Class="AegiNext.Desktop.Panels.SpeechAnalysis.SpeechAnalysisPanelView"
+             x:DataType="speech:SpeechAnalysisPanelViewModel" Classes="business-surface">
+  <Grid>
+    <TabControl Name="SpeechAnalysisTabs" SelectedIndex="0" Margin="12,8,12,12" Padding="0">
+      <TabItem Header="{Loc Key=Koumori.Title}">
+        <speech:AutoTimingView DataContext="{Binding Timing}" />
+      </TabItem>
+      <TabItem Header="{Loc Key=SpeechAnalysis.MultipleSpeakers}">
+        <speech:SpeakerReviewView DataContext="{Binding Speakers}" />
+      </TabItem>
+    </TabControl>
+    <Button Name="SpeechAnalysisSettings" Classes="icon-button" HorizontalAlignment="Right" VerticalAlignment="Top"
+            Margin="0,8,12,0" Command="{Binding OpenSettingsCommand}"
+            AutomationProperties.Name="{Loc Key=Settings.Koumori}" ToolTip.Tip="{Loc Key=Settings.Koumori}">
+      <common:IconText IconKey="Settings" />
+    </Button>
+  </Grid>
+</UserControl>

@@ -222,7 +222,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     public double VisibleDuration => viewport.VisibleDuration;
     public TimelineViewport Viewport => viewport;
     internal double RulerHeight => Math.Min(24, Bounds.Height * 0.2);
-    internal double ContentHeight => AudioTracksHeight + subtitleTracksHeight;
+    internal double ContentHeight => AudioTracksHeight + SpeakerRowsHeight + subtitleTracksHeight;
 
     /// <summary>接收同一编辑视口和工程范围；用户导航期间延后建立绘制缓存，不操作播放控制器。</summary>
     public void SetViewport(TimelineViewport value, double totalDuration, bool isUserInitiated = false)
@@ -428,7 +428,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerPressed(e);
         ClearClickedTimestamp();
         clipPastePointer = e.GetPosition(this);
-        if (TryBeginAudioTrackResize(e) || TryBeginHeaderResize(e))
+        if (TryBeginAudioTrackResize(e) || TryBeginHeaderResize(e) || TrySelectSpeakerTurn(e))
         {
             return;
         }
@@ -1878,7 +1878,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         PublishViewport(viewport with { VerticalOffset = offset }, false);
     }
 
-    private double TrackTop(TimelineRow row) => AudioTracksHeight + row.Top;
+    private double TrackTop(TimelineRow row) => AudioTracksHeight + SpeakerRowsHeight + row.Top;
     private double RowY(TimelineRow row) => RulerHeight + TrackTop(row) - viewport.VerticalOffset;
     private double TrackHeaderContentY(TimelineRow row)
     {
@@ -2070,9 +2070,13 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void CacheSnapBoundaries(Guid excludedLayerId, Guid? alsoExcludedLayerId = null)
     {
-        snapBoundaries = layersById.Values.Where(layer => layer.Id != excludedLayerId && layer.Id != alsoExcludedLayerId &&
-                !movingClips.ContainsKey(layer.Id))
-            .SelectMany(layer => new[] { layer.Start, layer.End }).Distinct().Order().ToArray();
+        var clips = layersById.Values.Where(layer => layer.Id != excludedLayerId && layer.Id != alsoExcludedLayerId &&
+            !movingClips.ContainsKey(layer.Id));
+        snapBoundaries = clips.SelectMany(layer => new[] { layer.Start, layer.End }).Distinct().Order().ToArray();
+        speakerClipSnapBoundaries = SpeakerOf(excludedLayerId) is { } speaker
+            ? clips.Where(layer => SpeakerOf(layer.Id) is not { } other || other == speaker)
+                .SelectMany(layer => new[] { layer.Start, layer.End }).Distinct().Order().ToArray()
+            : null;
     }
 
     private bool ShouldSnap(KeyModifiers modifiers) => IsSnapEnabled && (modifiers & KeyModifiers.Alt) == 0;

@@ -150,6 +150,19 @@ public sealed class KoumoriPreferencesMigrationTests
     }
 
     [Fact]
+    public void SavedAutoTimingShortcutSurvivesAddingVoiceLibraryCommand()
+    {
+        var previous = ShortcutDefaults.CreateBindings().Where(binding => binding.Command != WorkbenchCommand.OPEN_VOICE_LIBRARY)
+            .Select(binding => binding.Command == WorkbenchCommand.AUTO_TIMING ? binding with { Gesture = "Shift+F12" } : binding)
+            .ToImmutableArray();
+        var upgraded = WorkbenchPreferencesMigration.Upgrade(new WorkbenchPreferences { ShortcutBindings = previous });
+
+        upgraded.Validate();
+        Assert.Equal(previous, upgraded.ShortcutBindings.Where(binding => binding.Command != WorkbenchCommand.OPEN_VOICE_LIBRARY));
+        Assert.Empty(Assert.Single(upgraded.ShortcutBindings, binding => binding.Command == WorkbenchCommand.OPEN_VOICE_LIBRARY).Gesture);
+    }
+
+    [Fact]
     public void LegacySourceCompatibilityDoesNotMakeOtherKoumoriFieldsOptional()
     {
         var json = JsonNode.Parse(LegacyJson(new()))!.AsObject();

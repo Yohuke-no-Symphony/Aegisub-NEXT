@@ -4,11 +4,12 @@ internal static class WorkspaceLayoutMigration
 {
     internal static WorkspaceLayoutFile Upgrade(WorkspaceLayoutFile file)
     {
-        if (file.Version is < 1 or > 8)
+        if (file.Version is < 1 or >= WorkspaceLayoutSnapshot.CURRENT_VERSION)
         {
             return file;
         }
-        var previousIds = WorkbenchPanelIds.All.Where(id => id != WorkbenchPanelIds.VIDEO_INFO &&
+        var previousIds = WorkbenchPanelIds.All.Where(id => id != WorkbenchPanelIds.SPEECH_ANALYSIS &&
+            (file.Version >= 9 || id != WorkbenchPanelIds.VIDEO_INFO) &&
             (file.Version >= 8 || id != WorkbenchPanelIds.EFFECT_PRESETS) &&
             (file.Version >= 6 || id != WorkbenchPanelIds.DRAWING_TOOLS) &&
             (file.Version >= 5 || id != WorkbenchPanelIds.ASSETS) &&

@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <AegiNextSherpaVersion>2.0.4</AegiNextSherpaVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The isolated worker loads its own ONNX Runtime alongside sherpa. -->
+    <PackageDownload Include="org.k2fsa.sherpa.onnx;org.k2fsa.sherpa.onnx.runtime.win-x64;org.k2fsa.sherpa.onnx.runtime.osx-arm64" Version="[$(AegiNextSherpaVersion)]" />
+    <Reference Include="sherpa-onnx">
+      <HintPath>$(NuGetPackageRoot)/org.k2fsa.sherpa.onnx/$(AegiNextSherpaVersion)/lib/net10.0/sherpa-onnx.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <None Include="$(NuGetPackageRoot)/org.k2fsa.sherpa.onnx.runtime.win-x64/$(AegiNextSherpaVersion)/runtimes/win-x64/native/*.dll"
+          Condition="'$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'win-x64'"
+          Link="tools/sherpa-onnx/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/org.k2fsa.sherpa.onnx.runtime.osx-arm64/$(AegiNextSherpaVersion)/runtimes/osx-arm64/native/*.dylib"
+          Condition="'$(RuntimeIdentifier)' == '' Or '$(RuntimeIdentifier)' == 'osx-arm64'"
+          Link="tools/sherpa-onnx/osx-arm64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

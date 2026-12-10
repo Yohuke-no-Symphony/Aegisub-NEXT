@@ -5,6 +5,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.EffectLibrary.Transfer;
+using AegiNext.Desktop.EffectLibrary.Voices;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Startup;
@@ -26,10 +27,13 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private CancellationTokenSource? deletionCancellation;
     private bool deletionActive;
     private EffectLibraryTransferCoordinator? transfer;
+    private VoiceLibraryController? voiceLibrary;
     private Task closedTransferCompletion = Task.CompletedTask;
     private Task closedDisposalCompletion = Task.CompletedTask;
+    private Task closedVoiceLibraryCompletion = Task.CompletedTask;
     internal Task TransferCompletion => Task.WhenAll(closedTransferCompletion, transfer?.Completion ?? Task.CompletedTask);
-    internal Task DisposalCompletion => Task.WhenAll(closedDisposalCompletion, Window?.DisposalCompletion ?? Task.CompletedTask);
+    internal Task DisposalCompletion => Task.WhenAll(closedDisposalCompletion, closedVoiceLibraryCompletion,
+        Window?.DisposalCompletion ?? Task.CompletedTask);
     internal Task DeletionCompletion { get; private set; } = Task.CompletedTask;
     internal event Action<WorkbenchLogEntry>? EffectScriptErrorReported;
     internal EffectLibraryWindow? Window { get; private set; }
@@ -66,6 +70,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             window.ViewModel.Styles.SetPositionMeasurement((preset, text) => session is null
                 ? MeasureDefaultPosition(preset, text) : session.MeasureStylePosition(preset, text));
             transfer = new(applicationContext, window.ViewModel.Transfer, dialogs, PrepareImportAsync);
+            voiceLibrary = new(window.ViewModel.Voices, applicationContext, dialogs, session,
+                () => transfer!.ExportDialogAsync(window.ViewModel.Voices.ShowError));
             Subscribe(window);
             window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets);
             window.UpdateEffects(applicationContext.EffectScriptLibrary.Snapshot.Presets);
@@ -90,6 +96,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         {
             CancelDeletion();
             DisposeTransfer();
+            DisposeVoiceLibrary();
             Unsubscribe(window);
             Window = null;
             this.session = null;
@@ -114,12 +121,14 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         disposed = true;
         CancelDeletion();
         DisposeTransfer();
+        DisposeVoiceLibrary();
         Window?.CloseImmediately();
         EffectScriptErrorReported = null;
     }
 
     private void Subscribe(EffectLibraryWindow window)
     {
+        window.ViewModel.PropertyChanged += OnPageChanged;
         window.ViewModel.Styles.SaveDraftAsync = preset => RunAsync(() => SaveStylePresetAsync(preset));
         window.ViewModel.Effects.SaveDraftAsync = preset => RunAsync(() =>
             applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(preset)), true);
@@ -156,6 +165,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
 
     private void Unsubscribe(EffectLibraryWindow window)
     {
+        window.ViewModel.PropertyChanged -= OnPageChanged;
         window.ViewModel.Styles.SaveDraftAsync = null;
         window.ViewModel.Effects.SaveDraftAsync = null;
         window.ViewModel.Styles.ConfirmLeaveAsync = null;
@@ -195,6 +205,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         {
             CancelDeletion();
             DisposeTransfer();
+            DisposeVoiceLibrary();
             closedDisposalCompletion = Task.WhenAll(closedDisposalCompletion, window.DisposalCompletion);
             Unsubscribe(window);
             chrome?.Dispose();
@@ -220,6 +231,25 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             current.Dispose();
             closedTransferCompletion = Task.WhenAll(closedTransferCompletion, current.Completion);
             transfer = null;
+        }
+    }
+
+    private void DisposeVoiceLibrary()
+    {
+        if (voiceLibrary is { } current)
+        {
+            current.Dispose();
+            closedVoiceLibraryCompletion = Task.WhenAll(closedVoiceLibraryCompletion, current.Completion);
+            voiceLibrary = null;
+        }
+    }
+
+    private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(EffectLibraryWindowViewModel.IsVoicesVisible) &&
+            Window?.ViewModel.IsVoicesVisible == false)
+        {
+            voiceLibrary?.StopAudition();
         }
     }
 

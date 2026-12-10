@@ -23,6 +23,8 @@ internal sealed partial class WorkbenchSession
     private CancellationTokenSource koumoriContextCancellation = new();
     private string? koumoriContextIdentity;
 
+    internal event EventHandler? KoumoriContextChanged;
+
     internal bool CanAnalyzeKoumori => !closing && preferences.Koumori.Enabled &&
         controller.MediaInfo?.AudioStreamIndex is not null && controller.Snapshot.FilePath is not null &&
         !controller.Snapshot.IsOpening && controller.Snapshot.Error is null &&
@@ -37,13 +39,19 @@ internal sealed partial class WorkbenchSession
         {
             throw new InvalidOperationException(Localization.Get("Koumori.Unavailable"));
         }
+        RefreshKoumoriAnalysisContext();
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, koumoriContextCancellation.Token);
+        var token = lifetime.Token;
+        token.ThrowIfCancellationRequested();
         koumoriSnapCancellation?.Cancel();
         koumoriSnapCache.CancelPending();
         koumoriForegroundRequests++;
         try
         {
-            var preview = await applicationContext.Tasks.Submit(new KoumoriAnalysisTask(this, cancellationToken, progress)).Completion;
-            cancellationToken.ThrowIfCancellationRequested();
+            var handle = applicationContext.Tasks.Submit(new KoumoriAnalysisTask(this, token, progress));
+            using var cancellation = token.Register(() => handle.RequestCancel());
+            var preview = await handle.Completion;
+            token.ThrowIfCancellationRequested();
             if (IsKoumoriAnalysisSourceCurrent(preview))
             {
                 mcpTimingPreview = preview;
@@ -159,10 +167,12 @@ internal sealed partial class WorkbenchSession
         ReferenceEquals(preview.Document, editor.Snapshot) && !HasProjectDrafts && SceneEditing.GestureTarget is null &&
         IsKoumoriAnalysisSourceCurrent(preview);
 
-    private bool IsKoumoriAnalysisSourceCurrent(KoumoriPreview preview) => CanAnalyzeKoumori && !IsProjectBusy &&
+    internal bool IsKoumoriPreviewContextCurrent(KoumoriPreview preview) => CanAnalyzeKoumori &&
         preview.Generation == projectGeneration && preview.MediaEpoch == controller.Snapshot.Epoch &&
-        preview.MediaPath == controller.Snapshot.FilePath && preview.ModelDirectory == KoumoriModelDirectory &&
-        IsKoumoriPreviewFilesCurrent(preview);
+        preview.MediaPath == controller.Snapshot.FilePath && preview.ModelDirectory == KoumoriModelDirectory;
+
+    private bool IsKoumoriAnalysisSourceCurrent(KoumoriPreview preview) => !IsProjectBusy &&
+        IsKoumoriPreviewContextCurrent(preview) && IsKoumoriPreviewFilesCurrent(preview);
 
     private static string ReadKoumoriModelIdentity(string directory)
     {
@@ -288,6 +298,7 @@ internal sealed partial class WorkbenchSession
 
     private void RefreshKoumoriAnalysisContext()
     {
+        RefreshSpeakerContext();
         var snapshot = controller.Snapshot;
         if (koumoriAudioSource is not null && snapshot.Epoch != koumoriAudioEpoch)
         {
@@ -310,6 +321,7 @@ internal sealed partial class WorkbenchSession
         ViewModel.Timeline.KoumoriBoundaries = [];
         ViewModel.Timeline.SetKoumoriSnapStatus(KoumoriSnapState.Idle);
         ViewModel.CancelGestures();
+        KoumoriContextChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async ValueTask ReleaseKoumoriAudioSourceAsync()

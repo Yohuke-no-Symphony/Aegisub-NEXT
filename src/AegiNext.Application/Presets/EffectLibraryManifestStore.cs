@@ -1,5 +1,6 @@
 using System.Buffers;
 using AegiNext.Application.Fonts;
+using AegiNext.Application.Speakers;
 using AegiNext.Core.Fonts;
 using System.Text;
 using System.Text.Json;
@@ -13,7 +14,15 @@ internal static class EffectLibraryManifestStore
     internal const int MAXIMUM_FILE_BYTES = 4 * 1024 * 1024;
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
     private static readonly SearchValues<char> hexadecimal = SearchValues.Create("0123456789abcdef");
-    private static readonly JsonSerializerOptions options = CreateOptions();
+    private static readonly JsonSerializerOptions options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        MaxDepth = 8,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        RespectRequiredConstructorParameters = true,
+        TypeInfoResolver = AegiNextPersistenceContext.Default
+    };
     private static readonly JsonTypeInfo<EffectLibraryManifest> typeInfo = (JsonTypeInfo<EffectLibraryManifest>)options.GetTypeInfo(typeof(EffectLibraryManifest));
 
     internal static byte[] Serialize(EffectLibraryManifest manifest)
@@ -42,7 +51,7 @@ internal static class EffectLibraryManifestStore
                 throw new JsonException("效果库清单必须为对象。");
             }
             RejectDuplicateKeys(document.RootElement);
-            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is not (1 or 2))
+            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is not (1 or 2 or 3))
             {
                 throw new InvalidDataException("效果库清单版本无效。");
             }
@@ -76,7 +85,8 @@ internal static class EffectLibraryManifestStore
 
     private static void Validate(EffectLibraryManifest manifest)
     {
-        if (manifest.Version != 2 || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
+        if (manifest.Version is not (2 or 3) || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
+            (manifest.Version == 2 ? !manifest.Voices.IsDefault || manifest.LegacyVoicesMigrated : manifest.Voices.IsDefault) ||
             manifest.Styles.Length > 256 || manifest.Effects.Length > 512)
         {
             throw new InvalidDataException("效果库清单版本、修订或条目数量无效。");
@@ -114,6 +124,10 @@ internal static class EffectLibraryManifestStore
                 throw new InvalidDataException("效果库清单包含重复特效身份。");
             }
         }
+        if (!manifest.Voices.IsDefault)
+        {
+            SpeakerVoiceContent.ValidateReferences(manifest.Voices);
+        }
     }
 
     private static void RejectDuplicateKeys(JsonElement element)
@@ -137,28 +151,5 @@ internal static class EffectLibraryManifestStore
                 RejectDuplicateKeys(item);
             }
         }
-    }
-
-    private static JsonSerializerOptions CreateOptions()
-    {
-        var resolver = AegiNextPersistenceContext.Default.WithAddedModifier(info =>
-        {
-            if (info.Type == typeof(EffectLibraryManifest))
-            {
-                foreach (var property in info.Properties)
-                {
-                    property.IsRequired = true;
-                }
-            }
-        });
-        return new()
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            WriteIndented = true,
-            MaxDepth = 8,
-            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-            RespectRequiredConstructorParameters = true,
-            TypeInfoResolver = resolver
-        };
     }
 }

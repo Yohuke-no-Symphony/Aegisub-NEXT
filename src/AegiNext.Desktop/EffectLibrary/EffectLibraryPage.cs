@@ -5,5 +5,6 @@ public enum EffectLibraryPage
 {
     STYLES,
     EFFECTS,
-    TRANSFER
+    TRANSFER,
+    VOICES
 }

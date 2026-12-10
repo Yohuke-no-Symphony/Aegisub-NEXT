@@ -141,6 +141,7 @@ public sealed class EffectLibraryExportIntegrationUiTests
     [AvaloniaTheory]
     [InlineData(EffectLibraryPage.STYLES)]
     [InlineData(EffectLibraryPage.EFFECTS)]
+    [InlineData(EffectLibraryPage.VOICES)]
     [InlineData(EffectLibraryPage.TRANSFER)]
     public async Task EveryExportEntryOpensTheSameSavedLibraryWithoutSelectionOrDraftProcessing(EffectLibraryPage page)
     {
@@ -171,6 +172,7 @@ public sealed class EffectLibraryExportIntegrationUiTests
             {
                 EffectLibraryPage.STYLES => "ExportStylesButton",
                 EffectLibraryPage.EFFECTS => "ExportEffectScriptButton",
+                EffectLibraryPage.VOICES => "ExportVoicesButton",
                 _ => "ExportEffectLibraryButton"
             });
             await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));

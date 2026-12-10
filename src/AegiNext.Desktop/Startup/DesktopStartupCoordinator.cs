@@ -428,6 +428,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         WorkbenchCommand.CHECK_UPDATES => WelcomeWindow.ViewModel.CheckUpdatesCommand,
         WorkbenchCommand.OPEN_STYLE_LIBRARY => WelcomeWindow.ViewModel.StyleLibraryCommand,
         WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY => WelcomeWindow.ViewModel.EffectScriptsCommand,
+        WorkbenchCommand.OPEN_VOICE_LIBRARY => WelcomeWindow.ViewModel.VoiceLibraryCommand,
         WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER => WelcomeWindow.ViewModel.EffectLibraryTransferCommand,
         WorkbenchCommand.EXIT => exitCommand,
         _ => unavailableCommand

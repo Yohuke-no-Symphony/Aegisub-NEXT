@@ -1,12 +1,14 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using AegiNext.Application.Fonts;
+using AegiNext.Application.Speakers;
 using AegiNext.Core.Fonts;
 using AegiNext.Core.Presets;
 
@@ -36,7 +38,7 @@ public static class EffectLibraryPackageStore
     /// <summary>流式读取并完整验证效果库包，不向文件系统解压。</summary>
     public static Task<EffectLibraryPackage> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
-        return LoadCoreAsync(path, false, cancellationToken);
+        return LoadCoreAsync(path, EffectLibraryArchiveKind.LIBRARY, cancellationToken);
     }
 
     /// <summary>完整准备后原子替换效果库包。</summary>
@@ -49,22 +51,22 @@ public static class EffectLibraryPackageStore
     public static Task SaveAsync(EffectLibraryPackage package, string path, Action? beforeCommit,
         CancellationToken cancellationToken = default)
     {
-        return SaveCoreAsync(package, path, false, beforeCommit, cancellationToken);
+        return SaveCoreAsync(package, path, EffectLibraryArchiveKind.LIBRARY, beforeCommit, cancellationToken);
     }
 
-    /// <summary>编码当前效果库交换包，字体按 SHA-256 全局去重。</summary>
+    /// <summary>编码效果库交换包，字体和 WAV 按 SHA-256 去重。</summary>
     public static byte[] Serialize(EffectLibraryPackage package, CancellationToken cancellationToken = default)
     {
-        return SerializeCore(package, false, cancellationToken);
+        return SerializeCore(package, EffectLibraryArchiveKind.LIBRARY, cancellationToken);
     }
 
     /// <summary>拒绝旧版、未知、重复、不完整、摘要不符或超出预算的包。</summary>
     public static EffectLibraryPackage Deserialize(ReadOnlySpan<byte> bytes, CancellationToken cancellationToken = default)
     {
-        return DeserializeCore(bytes, false, cancellationToken);
+        return DeserializeCore(bytes, EffectLibraryArchiveKind.LIBRARY, cancellationToken);
     }
 
-    internal static async Task<EffectLibraryPackage> LoadCoreAsync(string path, bool stylesOnly, CancellationToken cancellationToken)
+    internal static async Task<EffectLibraryPackage> LoadCoreAsync(string path, EffectLibraryArchiveKind kind, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
@@ -73,14 +75,14 @@ public static class EffectLibraryPackageStore
         {
             throw new InvalidDataException("交换包超过 1 GiB。");
         }
-        return ReadArchive(stream, stylesOnly, cancellationToken);
+        return ReadArchive(stream, kind, cancellationToken);
     }
 
-    internal static async Task SaveCoreAsync(EffectLibraryPackage package, string path, bool stylesOnly,
+    internal static async Task SaveCoreAsync(EffectLibraryPackage package, string path, EffectLibraryArchiveKind kind,
         Action? beforeCommit, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var files = Prepare(package, stylesOnly, cancellationToken);
+        var files = Prepare(package, kind, cancellationToken);
         var fullPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(directory);
@@ -108,9 +110,9 @@ public static class EffectLibraryPackageStore
         }
     }
 
-    internal static byte[] SerializeCore(EffectLibraryPackage package, bool stylesOnly, CancellationToken cancellationToken)
+    internal static byte[] SerializeCore(EffectLibraryPackage package, EffectLibraryArchiveKind kind, CancellationToken cancellationToken)
     {
-        var files = Prepare(package, stylesOnly, cancellationToken);
+        var files = Prepare(package, kind, cancellationToken);
         using var buffer = new MemoryStream();
         WriteArchive(buffer, files, cancellationToken);
         if (buffer.Length > MAXIMUM_FILE_BYTES)
@@ -120,17 +122,17 @@ public static class EffectLibraryPackageStore
         return buffer.ToArray();
     }
 
-    internal static EffectLibraryPackage DeserializeCore(ReadOnlySpan<byte> bytes, bool stylesOnly, CancellationToken cancellationToken)
+    internal static EffectLibraryPackage DeserializeCore(ReadOnlySpan<byte> bytes, EffectLibraryArchiveKind kind, CancellationToken cancellationToken)
     {
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
             throw new InvalidDataException("交换包超过 1 GiB。");
         }
         using var stream = new MemoryStream(bytes.ToArray(), false);
-        return ReadArchive(stream, stylesOnly, cancellationToken);
+        return ReadArchive(stream, kind, cancellationToken);
     }
 
-    private static Dictionary<string, ReadOnlyMemory<byte>> Prepare(EffectLibraryPackage package, bool stylesOnly,
+    private static Dictionary<string, ReadOnlyMemory<byte>> Prepare(EffectLibraryPackage package, EffectLibraryArchiveKind kind,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(package);
@@ -138,9 +140,14 @@ public static class EffectLibraryPackageStore
         _ = SubtitleStylePresetMetadataStore.Serialize(package.Styles);
         _ = EffectScriptPresetStore.Serialize(package.Effects);
         PrivateFontFiles.ValidateCoverage(package.Styles, package.FontFamilies, package.IncludesFonts);
-        if (stylesOnly && !package.Effects.Presets.IsEmpty)
+        if (kind == EffectLibraryArchiveKind.STYLES && (!package.Effects.Presets.IsEmpty || !package.Voices.IsEmpty))
         {
-            throw new InvalidDataException("样式包不能包含特效。");
+            throw new InvalidDataException("样式包不能包含特效或声样。");
+        }
+        if (kind == EffectLibraryArchiveKind.VOICE &&
+            (package.Voices.Length != 1 || !package.Styles.Presets.IsEmpty || !package.Effects.Presets.IsEmpty || package.IncludesFonts))
+        {
+            throw new InvalidDataException("独立声库文件必须仅包含一个角色及其声样。");
         }
         var files = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
         var styles = ImmutableArray.CreateBuilder<EffectLibraryPackageFile>();
@@ -165,13 +172,19 @@ public static class EffectLibraryPackageStore
         {
             files.TryAdd("fonts/" + PrivateFontFiles.Name(font.Sha256), font.Data.AsMemory());
         }
+        foreach (var (sha256, sample) in SpeakerVoiceContent.CollectAudio(package.Voices))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            files.Add(VoicePath(sha256), sample.WavData.AsMemory());
+        }
         var manifest = new EffectLibraryPackageManifest
         {
-            Version = stylesOnly ? 1 : 2,
-            Format = stylesOnly ? "aeginext.styles" : "aeginext.library",
+            Version = kind == EffectLibraryArchiveKind.LIBRARY ? (package.Voices.IsEmpty ? 2 : 3) : 1,
+            Format = ArchiveFormat(kind),
             Styles = styles.ToImmutable(), Effects = effects.ToImmutable(),
             IncludesFonts = package.IncludesFonts,
-            FontFamilies = package.IncludesFonts ? PrivateFontFiles.References(package.FontFamilies) : []
+            FontFamilies = package.IncludesFonts ? PrivateFontFiles.References(package.FontFamilies) : [],
+            Voices = package.Voices.IsEmpty ? default : SpeakerVoiceContent.References(package.Voices)
         };
         var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, typeInfo);
         if (manifestBytes.Length > MAXIMUM_MANIFEST_BYTES || files.Count >= MAXIMUM_ENTRY_COUNT ||
@@ -183,7 +196,7 @@ public static class EffectLibraryPackageStore
         return files;
     }
 
-    private static EffectLibraryPackage ReadArchive(Stream stream, bool stylesOnly, CancellationToken cancellationToken)
+    private static EffectLibraryPackage ReadArchive(Stream stream, EffectLibraryArchiveKind kind, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
@@ -224,10 +237,9 @@ public static class EffectLibraryPackageStore
             RejectDuplicateKeys(document.RootElement);
             var manifest = document.RootElement.Deserialize(typeInfo) ??
                 throw new InvalidDataException("交换包清单不能为 null。");
-            if (manifest.Version != (stylesOnly ? 1 : 2) || manifest.Format != (stylesOnly ? "aeginext.styles" : "aeginext.library") ||
+            if (!MatchesArchiveKind(manifest, kind) || manifest.Format != ArchiveFormat(kind) ||
                 manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
-                manifest.Styles.Length > 256 || manifest.Effects.Length > 512 || manifest.FontFamilies.Length > 256 ||
-                stylesOnly && !manifest.Effects.IsEmpty)
+                manifest.Styles.Length > 256 || manifest.Effects.Length > 512 || manifest.FontFamilies.Length > 256)
             {
                 throw new InvalidDataException("不支持的交换包版本或无效的清单集合。");
             }
@@ -293,6 +305,7 @@ public static class EffectLibraryPackageStore
                 }
                 families.Add(new(family.FamilyName, files.ToImmutable()));
             }
+            var voices = ReadVoices(manifest.Voices, entries, referenced, cancellationToken);
             if (entries.Count != referenced.Count)
             {
                 throw new InvalidDataException("交换包存在未列入清单的条目。");
@@ -302,7 +315,8 @@ public static class EffectLibraryPackageStore
                 Styles = new() { Presets = styles.ToImmutable() },
                 Effects = new() { Presets = effects.ToImmutable() },
                 IncludesFonts = manifest.IncludesFonts,
-                FontFamilies = families.ToImmutable()
+                FontFamilies = families.ToImmutable(),
+                Voices = voices
             };
             _ = SubtitleStylePresetMetadataStore.Serialize(result.Styles);
             _ = EffectScriptPresetStore.Serialize(result.Effects);
@@ -313,6 +327,67 @@ public static class EffectLibraryPackageStore
         {
             throw new InvalidDataException("交换包格式无效。", error);
         }
+    }
+
+    private static bool MatchesArchiveKind(EffectLibraryPackageManifest manifest, EffectLibraryArchiveKind kind) => kind switch
+    {
+        EffectLibraryArchiveKind.STYLES => manifest.Version == 1 && manifest.Effects.IsEmpty && manifest.Voices.IsDefault,
+        EffectLibraryArchiveKind.VOICE => manifest.Version == 1 && !manifest.Voices.IsDefault && manifest.Voices.Length == 1 &&
+            manifest.Styles.IsEmpty && manifest.Effects.IsEmpty && !manifest.IncludesFonts,
+        _ => manifest.Version switch
+        {
+            2 => manifest.Voices.IsDefault,
+            3 => !manifest.Voices.IsDefaultOrEmpty,
+            _ => false
+        }
+    };
+
+    private static string ArchiveFormat(EffectLibraryArchiveKind kind) => kind switch
+    {
+        EffectLibraryArchiveKind.STYLES => "aeginext.styles",
+        EffectLibraryArchiveKind.VOICE => "aeginext.voice",
+        _ => "aeginext.library"
+    };
+
+    private static string VoicePath(string sha256) => SpeakerVoiceContent.AUDIO_DIRECTORY + "/" + SpeakerVoiceContent.FileName(sha256);
+
+    private static ImmutableArray<SpeakerVoiceProfile> ReadVoices(ImmutableArray<SpeakerVoiceProfileReference> references,
+        Dictionary<string, ZipArchiveEntry> entries, HashSet<string> referenced, CancellationToken cancellationToken)
+    {
+        if (references.IsDefault)
+        {
+            return [];
+        }
+        SpeakerVoiceContent.ValidateReferences(references);
+        var audio = new Dictionary<string, SpeakerVoiceClip>(StringComparer.Ordinal);
+        var voices = ImmutableArray.CreateBuilder<SpeakerVoiceProfile>(references.Length);
+        foreach (var reference in references)
+        {
+            var samples = ImmutableArray.CreateBuilder<SpeakerVoiceClip>(reference.Samples.Length);
+            foreach (var sample in reference.Samples)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!audio.TryGetValue(sample.Sha256, out var clip))
+                {
+                    var path = VoicePath(sample.Sha256);
+                    if (!entries.TryGetValue(path, out var entry))
+                    {
+                        throw new InvalidDataException("交换包缺少声样 WAV 文件。");
+                    }
+                    var bytes = ReadEntry(entry, SpeakerVoicePcm.MAXIMUM_FILE_BYTES, cancellationToken);
+                    clip = new(ImmutableCollectionsMarshal.AsImmutableArray(bytes), sample.AddedAtUtc);
+                    if (clip.Sha256 != sample.Sha256)
+                    {
+                        throw new InvalidDataException("声样 WAV 与清单 SHA-256 不一致。");
+                    }
+                    audio.Add(sample.Sha256, clip);
+                    referenced.Add(path);
+                }
+                samples.Add(clip.WithAddedAt(sample.AddedAtUtc));
+            }
+            voices.Add(new(reference.Speaker, samples.MoveToImmutable()));
+        }
+        return voices.MoveToImmutable();
     }
 
     private static byte[] ReadReferenced(Dictionary<string, ZipArchiveEntry> entries, HashSet<string> referenced,
@@ -351,6 +426,13 @@ public static class EffectLibraryPackageStore
         {
             _ = PrivateFontFiles.Name(name[6..70]);
             return FontFamilyBundleValidator.MAXIMUM_FONT_BYTES;
+        }
+        const string VOICE_PREFIX = SpeakerVoiceContent.AUDIO_DIRECTORY + "/";
+        if (name.StartsWith(VOICE_PREFIX, StringComparison.Ordinal) && name.Length == VOICE_PREFIX.Length + 64 + SpeakerVoiceContent.WAV_EXTENSION.Length &&
+            name.EndsWith(SpeakerVoiceContent.WAV_EXTENSION, StringComparison.Ordinal))
+        {
+            _ = SpeakerVoiceContent.FileName(name.Substring(VOICE_PREFIX.Length, 64));
+            return SpeakerVoicePcm.MAXIMUM_FILE_BYTES;
         }
         _ = PathIdentity(name, "effects/", ".aegieffect");
         return EffectScriptPresetStore.MAXIMUM_FILE_BYTES;

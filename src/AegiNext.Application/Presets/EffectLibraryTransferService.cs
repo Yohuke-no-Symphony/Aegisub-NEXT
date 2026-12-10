@@ -3,6 +3,7 @@ using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Fonts;
 using AegiNext.Application.Fonts;
+using AegiNext.Application.Speakers;
 using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Presets;
@@ -40,12 +41,14 @@ public sealed class EffectLibraryTransferService
         long inputBytes = 0;
         var inputFonts = new Dictionary<string, FontFamilyBundle>(StringComparer.OrdinalIgnoreCase);
         var inputFontData = new Dictionary<string, ImmutableArray<byte>>(StringComparer.Ordinal);
+        var inputVoiceData = new Dictionary<string, SpeakerVoiceClip>(StringComparer.Ordinal);
         foreach (var path in inputs)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
             cancellationToken.ThrowIfCancellationRequested();
             var sourceName = Path.GetFileName(path);
-            switch (Path.GetExtension(path).ToLowerInvariant())
+            var extension = Path.GetExtension(path).ToLowerInvariant();
+            switch (extension)
             {
                 case ".ass":
                     var assStyles = await AssStylePresetImporter.LoadAsync(path, assFontSizeResolver, cancellationToken).ConfigureAwait(false);
@@ -77,7 +80,9 @@ public sealed class EffectLibraryTransferService
                     }, ref inputBytes);
                     break;
                 case ".aegilibrary":
-                    var package = await EffectLibraryPackageStore.LoadAsync(path, cancellationToken).ConfigureAwait(false);
+                case ".aegivoice":
+                    var kind = extension == ".aegivoice" ? EffectLibraryArchiveKind.VOICE : EffectLibraryArchiveKind.LIBRARY;
+                    var package = await EffectLibraryPackageStore.LoadCoreAsync(path, kind, cancellationToken).ConfigureAwait(false);
                     RegisterFamilies(package.FontFamilies, inputFonts, inputFontData);
                     foreach (var preset in package.Styles.Presets)
                     {
@@ -87,9 +92,14 @@ public sealed class EffectLibraryTransferService
                     {
                         AddInput(entries, EffectEntry(preset, true, sourceName), ref inputBytes);
                     }
+                    foreach (var voice in package.Voices)
+                    {
+                        var entry = VoiceEntry(voice, sourceName, inputVoiceData, ref inputBytes);
+                        AddInput(entries, entry, ref inputBytes);
+                    }
                     break;
                 default:
-                    throw new InvalidDataException("导入文件必须是 ASS、样式、完整特效、特效脚本或效果库包。");
+                    throw new InvalidDataException("导入文件必须是 ASS、样式、完整特效、特效脚本、角色声库或效果库包。");
             }
             PrivateFontFiles.ValidateInputBudget(inputFonts.Values, inputBytes);
         }
@@ -100,7 +110,7 @@ public sealed class EffectLibraryTransferService
         return new(repository, captured.Revision, rows.ToImmutableArray(), frozen);
     }
 
-    /// <summary>按行号冻结用户选择，仅在预览修订仍有效时一次合并两类库；冲突组至多接受一个版本。</summary>
+    /// <summary>按行号冻结用户选择，仅在预览修订仍有效时一次合并；冲突组至多接受一个版本。</summary>
     public Task CommitImportAsync(EffectLibraryImportPlan plan, IReadOnlyDictionary<int, EffectLibraryImportDecision> decisions,
         Action? beforeCommit = null, CancellationToken cancellationToken = default)
     {
@@ -160,6 +170,16 @@ public sealed class EffectLibraryTransferService
         return EffectScriptPresetStore.WritePresetAsync(preset, path, beforeCommit, cancellationToken);
     }
 
+    /// <summary>导出含有角色及全部声样的独立 .aegivoice 文件。</summary>
+    public Task ExportVoiceAsync(SpeakerVoiceProfile voice, string path, Action? beforeCommit = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(voice);
+        RequireExportPath(path);
+        return EffectLibraryPackageStore.SaveCoreAsync(new() { Voices = [voice], IncludesFonts = false },
+            path, EffectLibraryArchiveKind.VOICE, beforeCommit, cancellationToken);
+    }
+
     /// <summary>导出内置或个人特效的原始 .aegifx 源文。</summary>
     public Task ExportEffectSourceAsync(EffectScriptPreset preset, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default)
@@ -171,14 +191,15 @@ public sealed class EffectLibraryTransferService
 
     /// <summary>返回与完整独立文件导出一致的目标路径，供宿主声明任务资源和冻结目标。</summary>
     public IReadOnlyList<string> GetIndependentDestinations(IEnumerable<SubtitleStylePreset> styles,
-        IEnumerable<EffectScriptPreset> effects, string directory)
+        IEnumerable<EffectScriptPreset> effects, string directory, IEnumerable<SpeakerVoiceProfile>? voices = null)
     {
         ArgumentNullException.ThrowIfNull(styles);
         ArgumentNullException.ThrowIfNull(effects);
         RequireExportPath(directory);
         var stylePaths = PresetBatchExporter.GetStyleDestinations(styles, directory);
         var effectPaths = PresetBatchExporter.GetEffectDestinations(effects, directory).Select(path => Path.ChangeExtension(path, ".aegieffect"));
-        var destinations = stylePaths.Concat(effectPaths).ToArray();
+        var voicePaths = PresetBatchExporter.GetVoiceDestinations(voices ?? [], directory);
+        var destinations = stylePaths.Concat(effectPaths).Concat(voicePaths).ToArray();
         foreach (var path in destinations)
         {
             RequireExportPath(path);
@@ -188,17 +209,19 @@ public sealed class EffectLibraryTransferService
 
     /// <summary>全部个人选择项先暂存，再逐个发布独立完整文件；拒绝覆盖既有目标，失败时清理本次输出。</summary>
     public async Task ExportIndependentAsync(IEnumerable<SubtitleStylePreset> styles, IEnumerable<EffectScriptPreset> effects,
-        string directory, Action? beforeCommit = null, CancellationToken cancellationToken = default, bool includeFonts = true)
+        string directory, Action? beforeCommit = null, CancellationToken cancellationToken = default, bool includeFonts = true,
+        IEnumerable<SpeakerVoiceProfile>? voices = null)
     {
         ArgumentNullException.ThrowIfNull(styles);
         ArgumentNullException.ThrowIfNull(effects);
         var selectedStyles = styles.ToImmutableArray();
         var selectedEffects = effects.ToImmutableArray();
+        var selectedVoices = voices?.ToImmutableArray() ?? [];
         cancellationToken.ThrowIfCancellationRequested();
         _ = SubtitleStylePresetMetadataStore.Serialize(new() { Presets = selectedStyles });
         _ = EffectScriptPresetStore.Serialize(new() { Presets = selectedEffects });
         RequireExportPath(directory);
-        var destinations = GetIndependentDestinations(selectedStyles, selectedEffects, directory);
+        var destinations = GetIndependentDestinations(selectedStyles, selectedEffects, directory, selectedVoices);
         if (destinations.Count == 0)
         {
             return;
@@ -234,9 +257,14 @@ public sealed class EffectLibraryTransferService
                         FontFamilies = families.Where(family => string.Equals(family.FamilyName, preset.Style.FontFamily, StringComparison.OrdinalIgnoreCase)).ToImmutableArray()
                     }, stagedPath, cancellationToken).ConfigureAwait(false);
                 }
-                else
+                else if (index < selectedStyles.Length + selectedEffects.Length)
                 {
                     await EffectScriptPresetStore.WritePresetAsync(selectedEffects[index - selectedStyles.Length], stagedPath, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    var voice = selectedVoices[index - selectedStyles.Length - selectedEffects.Length];
+                    await ExportVoiceAsync(voice, stagedPath, cancellationToken: cancellationToken).ConfigureAwait(false);
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
@@ -264,9 +292,10 @@ public sealed class EffectLibraryTransferService
 
     /// <summary>将冻结选择打包，默认收集完整字体族；不携带字体时保留原始字体身份。</summary>
     public Task ExportPackageAsync(IEnumerable<SubtitleStylePreset> styles, IEnumerable<EffectScriptPreset> effects,
-        string path, Action? beforeCommit = null, CancellationToken cancellationToken = default, bool includeFonts = true)
+        string path, Action? beforeCommit = null, CancellationToken cancellationToken = default, bool includeFonts = true,
+        IEnumerable<SpeakerVoiceProfile>? voices = null)
     {
-        return ExportPackageCoreAsync(styles, effects, repository.Snapshot.FontFamilies, path, beforeCommit, cancellationToken, includeFonts);
+        return ExportPackageCoreAsync(styles, effects, voices ?? [], repository.Snapshot.FontFamilies, path, beforeCommit, cancellationToken, includeFonts);
     }
 
     /// <summary>冻结当前整个个人效果库并导出。</summary>
@@ -277,28 +306,32 @@ public sealed class EffectLibraryTransferService
         await ExportAllPackageAsync(repository.Snapshot, path, beforeCommit, cancellationToken, includeFonts).ConfigureAwait(false);
     }
 
-    /// <summary>以显示选择器前冻结的样式、特效和私有字体快照导出。</summary>
+    /// <summary>以显示选择器前冻结的个人效果库快照导出。</summary>
     public Task ExportAllPackageAsync(EffectLibrarySnapshot snapshot, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default, bool includeFonts = true)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        return ExportPackageCoreAsync(snapshot.Styles.Presets, snapshot.Effects.Presets, snapshot.FontFamilies, path, beforeCommit, cancellationToken, includeFonts);
+        return ExportPackageCoreAsync(snapshot.Styles.Presets, snapshot.Effects.Presets, snapshot.Voices, snapshot.FontFamilies,
+            path, beforeCommit, cancellationToken, includeFonts);
     }
 
     private async Task ExportPackageCoreAsync(IEnumerable<SubtitleStylePreset> styles, IEnumerable<EffectScriptPreset> effects,
-        ImmutableArray<FontFamilyBundle> frozenFonts, string path, Action? beforeCommit, CancellationToken cancellationToken, bool includeFonts)
+        IEnumerable<SpeakerVoiceProfile> voices, ImmutableArray<FontFamilyBundle> frozenFonts, string path, Action? beforeCommit,
+        CancellationToken cancellationToken, bool includeFonts)
     {
         ArgumentNullException.ThrowIfNull(styles);
         ArgumentNullException.ThrowIfNull(effects);
         RequireExportPath(path);
         var selected = styles.ToImmutableArray();
         var selectedEffects = effects.ToImmutableArray();
+        var selectedVoices = voices.ToImmutableArray();
         var prepared = await CaptureExportFamiliesAsync(selected, frozenFonts, cancellationToken, includeFonts).ConfigureAwait(false);
         selected = prepared.Styles;
         var families = prepared.Families;
         await EffectLibraryPackageStore.SaveAsync(new()
         {
-            Styles = new() { Presets = selected }, Effects = new() { Presets = selectedEffects }, IncludesFonts = includeFonts, FontFamilies = families
+            Styles = new() { Presets = selected }, Effects = new() { Presets = selectedEffects }, IncludesFonts = includeFonts,
+            FontFamilies = families, Voices = selectedVoices
         }, path, beforeCommit, cancellationToken).ConfigureAwait(false);
     }
 
@@ -356,6 +389,10 @@ public sealed class EffectLibraryTransferService
             DslId = entry.DslId,
             Diagnostics = entry.Diagnostics
         };
+        if (entry.Voice is { } voice)
+        {
+            return AnalyzeVoiceRow(row, voice, snapshot.Voices);
+        }
         if (entry.Kind == EffectLibraryItemKind.EFFECT && BuiltinEffectScripts.Templates.FirstOrDefault(template =>
                 template.Script.Id == entry.DslId) is { } builtin)
         {
@@ -413,6 +450,25 @@ public sealed class EffectLibraryTransferService
             CanReplace = !sameContent,
             ConflictReason = sameContent ? EffectLibraryImportConflictReason.NONE : EffectLibraryImportConflictReason.DIFFERENT_CONTENT,
             ConflictingNames = [targets[targetId]]
+        };
+    }
+
+    private static EffectLibraryImportRow AnalyzeVoiceRow(EffectLibraryImportRow row, SpeakerVoiceProfile incoming,
+        ImmutableArray<SpeakerVoiceProfile> existing)
+    {
+        var target = existing.FirstOrDefault(voice => voice.Speaker.Id == incoming.Speaker.Id);
+        if (target is null)
+        {
+            return row with { Status = EffectLibraryImportStatus.NEW, CanImport = true };
+        }
+        var same = SameVoice(incoming, target);
+        return row with
+        {
+            TargetId = target.Speaker.Id,
+            Status = same ? EffectLibraryImportStatus.IDENTICAL : EffectLibraryImportStatus.CONFLICT,
+            CanReplace = !same,
+            ConflictReason = same ? EffectLibraryImportConflictReason.NONE : EffectLibraryImportConflictReason.DIFFERENT_CONTENT,
+            ConflictingNames = [target.Speaker.Name]
         };
     }
 
@@ -483,10 +539,19 @@ public sealed class EffectLibraryTransferService
 
     private static IEnumerable<string> InputKeys(EffectLibraryImportEntry entry, EffectLibraryImportRow row)
     {
-        var prefix = entry.Kind == EffectLibraryItemKind.STYLE ? "style:" : "effect:";
+        var prefix = entry.Kind switch
+        {
+            EffectLibraryItemKind.STYLE => "style:",
+            EffectLibraryItemKind.VOICE => "voice:",
+            _ => "effect:"
+        };
         if (entry.ExternalId is { } id)
         {
             yield return prefix + "id:" + id.ToString("N");
+        }
+        if (entry.Kind == EffectLibraryItemKind.VOICE)
+        {
+            yield break;
         }
         yield return prefix + "name:" + entry.Name.Trim().ToUpperInvariant();
         if (entry.DslId is { } dslId)
@@ -515,6 +580,7 @@ public sealed class EffectLibraryTransferService
         var styles = current.Styles.Presets;
         var effects = current.Effects.Presets;
         var fonts = current.FontFamilies;
+        var voices = current.Voices;
         foreach (var row in plan.Rows)
         {
             var decision = choices[row.Index];
@@ -540,6 +606,12 @@ public sealed class EffectLibraryTransferService
                     styles = styles.SetItem(styles.IndexOf(target), preset with { Id = target.Id });
                 }
             }
+            else if (entry.Voice is { } voice)
+            {
+                voices = decision == EffectLibraryImportDecision.IMPORT
+                    ? voices.Add(voice)
+                    : voices.Replace(voices.Single(item => item.Speaker.Id == row.TargetId), voice);
+            }
             else
             {
                 var preset = entry.Effect!;
@@ -554,7 +626,11 @@ public sealed class EffectLibraryTransferService
                 }
             }
         }
-        return current with { Styles = current.Styles with { Presets = styles }, Effects = current.Effects with { Presets = effects }, FontFamilies = fonts };
+        return current with
+        {
+            Styles = current.Styles with { Presets = styles }, Effects = current.Effects with { Presets = effects },
+            FontFamilies = fonts, Voices = voices
+        };
     }
 
     private static EffectLibraryImportDecision DefaultDecision(EffectLibraryImportRow row)
@@ -565,10 +641,22 @@ public sealed class EffectLibraryTransferService
 
     private static bool SameInput(EffectLibraryImportEntry first, EffectLibraryImportEntry second)
     {
-        return first.Kind == second.Kind && (first.Kind == EffectLibraryItemKind.STYLE
-            ? SameStyle(first.Style!, second.Style!) && first.FontFamilies.Length == second.FontFamilies.Length && SameFonts(first.FontFamilies, second.FontFamilies)
-            : SameEffect(first.Effect!, first.HasEffectName, second.Effect!, second.HasEffectName));
+        if (first.Kind != second.Kind)
+        {
+            return false;
+        }
+        return first.Kind switch
+        {
+            EffectLibraryItemKind.STYLE => SameStyle(first.Style!, second.Style!) && first.FontFamilies.Length == second.FontFamilies.Length &&
+                SameFonts(first.FontFamilies, second.FontFamilies),
+            EffectLibraryItemKind.VOICE => SameVoice(first.Voice!, second.Voice!),
+            _ => SameEffect(first.Effect!, first.HasEffectName, second.Effect!, second.HasEffectName)
+        };
     }
+
+    private static bool SameVoice(SpeakerVoiceProfile first, SpeakerVoiceProfile second) => first.Speaker == second.Speaker &&
+        first.Samples.Select(sample => sample.Sha256).Order(StringComparer.Ordinal)
+            .SequenceEqual(second.Samples.Select(sample => sample.Sha256).Order(StringComparer.Ordinal));
 
     private static bool SameStyle(SubtitleStylePreset first, SubtitleStylePreset second)
     {
@@ -600,12 +688,40 @@ public sealed class EffectLibraryTransferService
             ExternalId = complete ? preset.Id : null, DslId = EffectScriptParser.Parse(preset.Source).Id, SourceName = sourceName };
     }
 
+    private static EffectLibraryImportEntry VoiceEntry(SpeakerVoiceProfile voice, string sourceName,
+        Dictionary<string, SpeakerVoiceClip> audio, ref long inputBytes)
+    {
+        var samples = ImmutableArray.CreateBuilder<SpeakerVoiceClip>(voice.Samples.Length);
+        foreach (var sample in voice.Samples)
+        {
+            if (audio.TryGetValue(sample.Sha256, out var shared))
+            {
+                samples.Add(shared.WithAddedAt(sample.AddedAtUtc));
+                continue;
+            }
+            inputBytes += sample.WavData.Length;
+            SpeakerVoiceContent.RequireBudget(inputBytes);
+            audio.Add(sample.Sha256, sample);
+            samples.Add(sample);
+        }
+        return new()
+        {
+            Kind = EffectLibraryItemKind.VOICE,
+            Voice = voice with { Samples = samples.MoveToImmutable() },
+            ExternalId = voice.Speaker.Id,
+            SourceName = sourceName
+        };
+    }
+
     private static void AddInput(List<EffectLibraryImportEntry> entries, EffectLibraryImportEntry entry, ref long bytes)
     {
-        bytes = checked(bytes + (entry.Kind == EffectLibraryItemKind.STYLE
-            ? SubtitleStylePresetMetadataStore.Serialize(new() { Presets = [entry.Style!] }).Length
-            : entry.HasEffectName ? EffectScriptPresetStore.SerializePreset(entry.Effect!).Length
-            : System.Text.Encoding.UTF8.GetByteCount(entry.Effect!.Source)));
+        bytes = checked(bytes + (entry.Kind switch
+        {
+            EffectLibraryItemKind.STYLE => SubtitleStylePresetMetadataStore.Serialize(new() { Presets = [entry.Style!] }).Length,
+            EffectLibraryItemKind.VOICE => 128L * entry.Voice!.Samples.Length + entry.Voice.Speaker.Name.Length * 4L + 128,
+            _ => entry.HasEffectName ? EffectScriptPresetStore.SerializePreset(entry.Effect!).Length
+                : System.Text.Encoding.UTF8.GetByteCount(entry.Effect!.Source)
+        }));
         if (bytes > EffectLibraryPackageStore.MAXIMUM_FILE_BYTES)
         {
             throw new InvalidDataException("本次效果库导入内容超过 1 GiB。");

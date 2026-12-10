@@ -4,5 +4,6 @@ namespace AegiNext.Application.Presets;
 public enum EffectLibraryItemKind
 {
     STYLE,
-    EFFECT
+    EFFECT,
+    VOICE
 }

@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:koumori="using:AegiNext.Desktop.Koumori"
+             x:Class="AegiNext.Desktop.Panels.SpeechAnalysis.AutoTimingView" x:DataType="koumori:AutoTimingViewModel">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Margin="0,12,0,0">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <WrapPanel ItemSpacing="8" LineSpacing="2" VerticalAlignment="Center">
+          <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Scope}" />
+          <TextBlock Text="{Loc Key=SpeechAnalysis.WholeAudio}" />
+          <TextBlock Classes="field" Text="{Binding DurationText}" />
+        </WrapPanel>
+        <Button Name="AnalyzeButton" Grid.Column="1" Command="{Binding AnalysisCommand}" IsEnabled="{Binding CanInvokeAnalysis}" Classes="accent"
+                AutomationProperties.Name="{Binding AnalysisLabel}">
+          <common:IconText Text="{Binding AnalysisLabel}" IconKey="{Binding AnalysisIcon}" />
+        </Button>
+      </Grid>
+      <ProgressBar Name="AnalysisProgress" Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding IsBusy}" />
+    </StackPanel>
+    <WrapPanel Name="TimingToolbar" Grid.Row="1" ItemSpacing="8" LineSpacing="4">
+      <WrapPanel.Styles>
+        <Style Selector="WrapPanel#TimingToolbar > Button">
+          <Setter Property="Height" Value="{StaticResource WorkbenchControlHeight}" />
+          <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+      </WrapPanel.Styles>
+      <Button Name="SelectAllButton" Command="{Binding SelectAllCommand}" Content="{Loc Key=Koumori.SelectAll}" />
+      <Button Name="SelectNoneButton" Command="{Binding SelectNoneCommand}" Content="{Loc Key=Koumori.SelectNone}" />
+      <Button Name="AuditionButton" Command="{Binding AuditionCommand}">
+        <common:IconText Text="{Loc Key=Koumori.Audition}" IconKey="Play" />
+      </Button>
+    </WrapPanel>
+    <Border Name="TimingResults" Grid.Row="2" BorderBrush="{DynamicResource PreviewBorder}"
+            BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+      <Grid RowDefinitions="Auto,*">
+        <Border Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
+          <Grid Width="{Binding #TimingRows.Scroll.Viewport.Width, FallbackValue=0}" HorizontalAlignment="Left">
+            <Grid ColumnDefinitions="48,*,*,72" Margin="8,6" ColumnSpacing="8">
+              <TextBlock Classes="field" Text="{Loc Key=Koumori.Use}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="StartColumnHeader" Classes="field" Grid.Column="1" Text="{Loc Key=Koumori.Start}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Name="EndColumnHeader" Classes="field" Grid.Column="2" Text="{Loc Key=Koumori.End}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Classes="field" Grid.Column="3" Text="{Loc Key=Koumori.Score}" TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Grid>
+        </Border>
+        <ListBox Name="TimingRows" Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow, Mode=TwoWay}"
+                 IsEnabled="{Binding CanEdit}" Background="Transparent" BorderThickness="0" Padding="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutoScrollToSelectedItem="True">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+              <Setter Property="Padding" Value="0" />
+              <Setter Property="Margin" Value="0" />
+              <Setter Property="BorderThickness" Value="0" />
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="koumori:KoumoriPreviewRow">
+              <Border Padding="8,4" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
+                <Grid ColumnDefinitions="48,*,*,72" ColumnSpacing="8">
+                  <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" AutomationProperties.Name="{Loc Key=Koumori.Use}" />
+                  <TextBox Name="StartTimeInput" Grid.Column="1" Text="{Binding StartText, Mode=TwoWay}"
+                           AutomationProperties.Name="{Loc Key=Koumori.Start}" />
+                  <TextBox Name="EndTimeInput" Grid.Column="2" Text="{Binding EndText, Mode=TwoWay}"
+                           AutomationProperties.Name="{Loc Key=Koumori.End}" />
+                  <TextBlock Grid.Column="3" Text="{Binding ScoreText}" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="1" Classes="field" Text="{Binding EmptyText}" IsVisible="{Binding HasNoResults}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,4" TextWrapping="Wrap" IsHitTestVisible="False" />
+      </Grid>
+    </Border>
+    <Grid Grid.Row="3" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBlock Name="AnalysisError" Grid.ColumnSpan="2" Text="{Binding Error}" IsVisible="{Binding HasError}"
+                 Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" MaxHeight="60" />
+      <TextBlock Grid.Row="1" Classes="field" VerticalAlignment="Center" Text="{Binding SelectionSummary}" TextWrapping="Wrap" />
+      <Button Name="ApplyTimingButton" Grid.Row="1" Grid.Column="1" Command="{Binding ApplyCommand}" Classes="accent">
+        <common:IconText Text="{Loc Key=Koumori.Apply}" IconKey="AddTrack" />
+      </Button>
+    </Grid>
+  </Grid>
+</UserControl>

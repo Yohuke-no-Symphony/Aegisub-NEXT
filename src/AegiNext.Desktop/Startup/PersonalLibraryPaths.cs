@@ -15,6 +15,7 @@ internal sealed class PersonalLibraryPaths
     internal string EffectLibraryManifestFile => Path.Combine(EffectLibraryDirectory, "manifest.json");
     internal string LegacyStyleFile => Path.Combine(DirectoryPath, "subtitle-styles.aegistyles");
     internal string LegacyEffectFile => Path.Combine(DirectoryPath, "effect-scripts.json");
+    internal string LegacyVoiceDirectory => Path.Combine(DirectoryPath, "speakers");
     internal string ExportPresetFile => Path.Combine(DirectoryPath, "export-presets.aegiexports");
     internal string ColorTagFile => Path.Combine(DirectoryPath, "subtitle-color-tags.json");
 
@@ -23,10 +24,13 @@ internal sealed class PersonalLibraryPaths
         var destination = UserSettingsTransferFiles.ResolvePhysicalPath(path);
         var root = UserSettingsTransferFiles.ResolvePhysicalPath(EffectLibraryDirectory);
         var fontRoot = UserSettingsTransferFiles.ResolvePhysicalPath(FontsDirectory);
+        var legacyVoices = UserSettingsTransferFiles.ResolvePhysicalPath(LegacyVoiceDirectory);
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (string.Equals(destination, root, comparison) ||
             string.Equals(destination, fontRoot, comparison) ||
+            string.Equals(destination, legacyVoices, comparison) ||
+            destination.StartsWith(legacyVoices + Path.DirectorySeparatorChar, comparison) ||
             destination.StartsWith(fontRoot + Path.DirectorySeparatorChar, comparison) ||
             destination.StartsWith(root + Path.DirectorySeparatorChar, comparison) ||
             string.Equals(destination, UserSettingsTransferFiles.ResolvePhysicalPath(LegacyStyleFile), comparison) ||

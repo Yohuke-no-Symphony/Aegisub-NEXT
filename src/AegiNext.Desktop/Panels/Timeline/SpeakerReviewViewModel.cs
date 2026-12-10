@@ -1,0 +1,357 @@
+using AegiNext.Core.Projects;
+using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Editing;
+using AegiNext.Desktop.EffectLibrary;
+using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Shortcuts;
+using AegiNext.Desktop.Workspace;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace AegiNext.Desktop.Panels.Timeline;
+
+internal sealed class SpeakerReviewViewModel : ObservableObject
+{
+    private readonly WorkbenchSession session;
+    private readonly TimelinePanelViewModel timeline;
+    private readonly Dictionary<Guid, string> textDrafts = [];
+    private SpeakerTimelineSnapshot snapshot = new(new(), null);
+    private Dictionary<Guid, int> resultIndexes = [];
+    private Guid? selectedTurnId;
+    private SpeakerChoice? filter;
+    private SpeakerChoice? assignment;
+    private SpeakerChoice? profile;
+    private string? error;
+    private bool refreshing;
+    private int generatableCount;
+    private int selectedIndex = -1;
+
+    internal SpeakerReviewViewModel(WorkbenchSession session, TimelinePanelViewModel timeline)
+    {
+        this.session = session;
+        this.timeline = timeline;
+        AnalyzeCommand = new(AnalyzeAsync, () => session.CanAnalyzeSpeakers && !IsRunning);
+        CancelCommand = new(session.CancelSpeakerAnalysis, () => IsRunning);
+        OpenLibraryCommand = new(() => session.RequestEffectLibraryAsync(EffectLibraryPage.VOICES));
+        PreviousCommand = new(() => MoveSelection(-1), () => selectedIndex > 0);
+        NextCommand = new(() => MoveSelection(1), () => selectedIndex < Results.Count - 1);
+        AssignCommand = new(() => RunAsync(AssignAsync), () => selectedTurnId.HasValue && Assignment?.Id is not null);
+        PlayMixCommand = new(() => PlayAsync(false), () => SelectedSavedLine is not null
+            ? session.SelectedCueId == selectedTurnId && session.CanAuditionSubtitle : SelectedPreviewTurn is not null);
+        PlayTargetCommand = new(() => PlayAsync(true), () => OriginalAudioTurn?.HasTargetAudio == true);
+        ApplyCommand = new(ApplyAsync, () => generatableCount > 0);
+    }
+
+    internal IReadOnlyList<TimelineSpeakerRow> Rows => snapshot.Rows;
+    internal Guid? SelectedTurnId => selectedTurnId;
+    internal Guid? SelectedIndependentTurnId => OriginalAudioTurn is { IsOverlap: false } turn ? turn.Id : null;
+
+    public IReadOnlyList<SpeakerChoice> Filters { get; private set; } = [];
+    public IReadOnlyList<SpeakerChoice> Assignments { get; private set; } = [];
+    public IReadOnlyList<SpeakerChoice> Profiles { get; private set; } = [];
+    public IReadOnlyList<SpeakerResultRow> Results { get; private set; } = [];
+    public bool IsRunning => session.IsSpeakerAnalysisRunning;
+    public string ScopeText => timeline.PlaybackRange is { } range
+        ? $"{TimelineTimeText.Format(range.Start)} – {TimelineTimeText.Format(range.End)}"
+        : Localization.Get("SpeechAnalysis.WholeAudio");
+    public string EmptyText => Localization.Get(session.CanAnalyzeSpeakers
+        ? "SpeechAnalysis.EmptySpeakers" : "SpeechAnalysis.NoMedia");
+    public bool HasNoResults => Results.Count == 0;
+    public string GenerationSummary => Localization.Format("SpeechAnalysis.GeneratedCount", generatableCount);
+
+    public SpeakerChoice? Filter
+    {
+        get => filter;
+        set
+        {
+            if (!refreshing && value is not null && SetProperty(ref filter, value))
+            {
+                RefreshResults();
+            }
+        }
+    }
+
+    public SpeakerChoice? Assignment
+    {
+        get => assignment;
+        set
+        {
+            if (!refreshing && SetProperty(ref assignment, value))
+            {
+                AssignCommand.NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public SpeakerChoice? Profile
+    {
+        get => profile;
+        set
+        {
+            if (!refreshing && value is not null)
+            {
+                SetProperty(ref profile, value);
+            }
+        }
+    }
+
+    public SpeakerResultRow? SelectedResult
+    {
+        get => selectedIndex >= 0 && selectedIndex < Results.Count ? Results[selectedIndex] : null;
+        set
+        {
+            if (!refreshing && value is not null && value.Id != selectedTurnId)
+            {
+                SelectTurn(value.Id, locate: true);
+            }
+        }
+    }
+
+    public string? Error
+    {
+        get => error;
+        private set => SetProperty(ref error, value);
+    }
+
+    public bool HasSelection => selectedTurnId.HasValue;
+    public bool CanEditTranscript => SelectedPreviewTurn is not null;
+    public string SelectionText => SelectedResult?.Text ?? string.Empty;
+    public string SelectionLabel
+    {
+        get
+        {
+            var overlap = OriginalAudioTurn?.IsOverlap == true ? Localization.Get("Workbench.SpeakerOverlap") : null;
+            if (SelectedResult?.NeedsReview != true)
+            {
+                return overlap ?? string.Empty;
+            }
+            var review = Localization.Get("SpeechAnalysis.NeedsReview");
+            return overlap is null ? review : $"{overlap} · {review}";
+        }
+    }
+    public string TextDraft
+    {
+        get => selectedTurnId is { } id ? textDrafts.GetValueOrDefault(id, SelectionText) : string.Empty;
+        set
+        {
+            if (!refreshing && SelectedPreviewTurn is { } turn && value != TextDraft)
+            {
+                if (value == SelectionText)
+                {
+                    textDrafts.Remove(turn.Id);
+                }
+                else
+                {
+                    textDrafts[turn.Id] = value;
+                }
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public AsyncRelayCommand AnalyzeCommand { get; }
+    public AsyncRelayCommand OpenLibraryCommand { get; }
+    public RelayCommand CancelCommand { get; }
+    public RelayCommand PreviousCommand { get; }
+    public RelayCommand NextCommand { get; }
+    public AsyncRelayCommand PlayMixCommand { get; }
+    public AsyncRelayCommand PlayTargetCommand { get; }
+    public AsyncRelayCommand AssignCommand { get; }
+    public AsyncRelayCommand ApplyCommand { get; }
+
+    private SpeakerTurnPreview? SelectedPreviewTurn => selectedTurnId is { } id ? snapshot.Turns.GetValueOrDefault(id) : null;
+    private SubtitleLine? SelectedSavedLine => selectedTurnId is { } id ? snapshot.Saved.GetValueOrDefault(id) : null;
+    private SpeakerTurnPreview? OriginalAudioTurn => SelectedPreviewTurn is { } turn && snapshot.MatchesOriginalAudio(turn) ? turn : null;
+
+    internal void Refresh() => Refresh(timeline.Document, session.SpeakerPreview);
+
+    internal void Refresh(ProjectDocument document, SpeakerAnalysisPreview? analysis)
+    {
+        var next = new SpeakerTimelineSnapshot(document, analysis);
+        if (snapshot.Analysis?.ResultId != analysis?.ResultId)
+        {
+            textDrafts.Clear();
+            Error = null;
+        }
+        else
+        {
+            foreach (var id in textDrafts.Keys.ToArray())
+            {
+                var previous = snapshot.Saved.GetValueOrDefault(id);
+                var current = next.Saved.GetValueOrDefault(id);
+                if (previous?.SpeakerId != current?.SpeakerId || previous?.Start != current?.Start ||
+                    previous?.End != current?.End || previous?.Text != current?.Text ||
+                    snapshot.Turns.GetValueOrDefault(id) != next.Turns.GetValueOrDefault(id))
+                {
+                    textDrafts.Remove(id);
+                }
+            }
+        }
+
+        snapshot = next;
+        refreshing = true;
+        try
+        {
+            var all = new SpeakerChoice(null, Localization.Get("Workbench.SpeakerAll"));
+            var library = session.SpeakerProfiles;
+            Filters = [all, .. Rows.Select(row => new SpeakerChoice(row.Id, row.Name))];
+            Assignments = snapshot.Speakers.Concat(library).DistinctBy(speaker => speaker.Id).Select(ToChoice).ToArray();
+            Profiles = [all, .. library.Select(ToChoice)];
+            filter = Filters.FirstOrDefault(item => item.Id == filter?.Id) ?? all;
+            profile = Profiles.FirstOrDefault(item => item.Id == profile?.Id) ?? all;
+            OnPropertyChanged(nameof(Filters));
+            OnPropertyChanged(nameof(Filter));
+            OnPropertyChanged(nameof(Assignments));
+            OnPropertyChanged(nameof(Profiles));
+            OnPropertyChanged(nameof(Profile));
+            RefreshResults();
+        }
+        finally
+        {
+            refreshing = false;
+        }
+        OnPropertyChanged(nameof(Rows));
+        RefreshAvailability();
+    }
+
+    internal void RefreshAvailability()
+    {
+        OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(ScopeText));
+        OnPropertyChanged(nameof(EmptyText));
+        AnalyzeCommand.NotifyCanExecuteChanged();
+        CancelCommand.NotifyCanExecuteChanged();
+        PlayMixCommand.NotifyCanExecuteChanged();
+    }
+
+    private void RefreshResults()
+    {
+        var results = Rows.Where(row => filter?.Id is not { } id || row.Id == id)
+            .SelectMany(row => row.Turns.Select(turn => new SpeakerResultRow(row, turn)))
+            .OrderBy(row => row.Turn.Start).ThenBy(row => row.Turn.End).ToArray();
+        resultIndexes = results.Select((row, index) => (row.Id, index)).ToDictionary(entry => entry.Id, entry => entry.index);
+        Results = results;
+        generatableCount = results.Count(row => snapshot.CanGenerate(row.Turn));
+        OnPropertyChanged(nameof(Results));
+        OnPropertyChanged(nameof(HasNoResults));
+        OnPropertyChanged(nameof(GenerationSummary));
+        UpdateSelection(selectedTurnId is { } id ? resultIndexes.GetValueOrDefault(id, -1) : -1);
+        ApplyCommand.NotifyCanExecuteChanged();
+    }
+
+    internal void SelectTurn(Guid id, bool locate = false)
+    {
+        if (!resultIndexes.ContainsKey(id) && filter?.Id is not null &&
+            Rows.Any(row => row.Turns.Any(turn => turn.Id == id)))
+        {
+            Filter = Filters[0];
+        }
+
+        if (!resultIndexes.TryGetValue(id, out var index))
+        {
+            return;
+        }
+
+        if (snapshot.Saved.ContainsKey(id))
+        {
+            timeline.SelectCue(id);
+        }
+        UpdateSelection(index);
+        if (locate && session.ViewModel.Preview.CanSeek)
+        {
+            var start = Results[index].Turn.Start;
+            var position = WorkbenchSession.ToSeconds(start);
+            if (position < timeline.ViewStart || position >= timeline.ViewStart + timeline.VisibleDuration)
+            {
+                timeline.ViewStart = Math.Max(0, position - timeline.VisibleDuration / 2);
+            }
+            _ = RunAsync(() => timeline.SeekAsync(start));
+        }
+    }
+
+    private void MoveSelection(int delta)
+    {
+        var index = selectedIndex + delta;
+        if (index >= 0 && index < Results.Count)
+        {
+            SelectTurn(Results[index].Id, locate: true);
+        }
+    }
+
+    private void UpdateSelection(int index)
+    {
+        selectedIndex = index;
+        selectedTurnId = SelectedResult?.Id;
+        var speakerId = SelectedSavedLine is { } line ? line.SpeakerId : SelectedPreviewTurn?.SpeakerId;
+        assignment = Assignments.FirstOrDefault(item => item.Id == speakerId);
+        OnPropertyChanged(nameof(SelectedResult));
+        OnPropertyChanged(nameof(Assignment));
+        OnPropertyChanged(nameof(SelectedTurnId));
+        OnPropertyChanged(nameof(SelectedIndependentTurnId));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(SelectionLabel));
+        OnPropertyChanged(nameof(SelectionText));
+        OnPropertyChanged(nameof(CanEditTranscript));
+        OnPropertyChanged(nameof(TextDraft));
+        PreviousCommand.NotifyCanExecuteChanged();
+        NextCommand.NotifyCanExecuteChanged();
+        PlayMixCommand.NotifyCanExecuteChanged();
+        PlayTargetCommand.NotifyCanExecuteChanged();
+        AssignCommand.NotifyCanExecuteChanged();
+    }
+
+    private Task AnalyzeAsync()
+    {
+        var targetIds = Profile?.Id is { } id ? new[] { id } : null;
+        return RunAsync(() => session.RunSpeakerAnalysisAsync(timeline.PlaybackRange, targetRoleIds: targetIds));
+    }
+
+    private Task AssignAsync()
+    {
+        if (selectedTurnId is { } id && assignment?.Id is { } speakerId)
+        {
+            if (snapshot.Analysis is { } current && SelectedPreviewTurn is not null)
+            {
+                var text = textDrafts.GetValueOrDefault(id);
+                session.AssignSpeakerTurn(current.ResultId, id, speakerId, text);
+                textDrafts.Remove(id);
+                OnPropertyChanged(nameof(TextDraft));
+            }
+            else
+            {
+                session.AssignSubtitleSpeaker(id, speakerId);
+            }
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task PlayAsync(bool target)
+    {
+        if (!target && SelectedSavedLine is not null)
+        {
+            return session.SelectedCueId == selectedTurnId
+                ? RunAsync(() => session.PlaySubtitleAuditionAsync(WorkbenchCommand.AUDITION_SUBTITLE)) : Task.CompletedTask;
+        }
+        return snapshot.Analysis is { } current && OriginalAudioTurn is { } turn
+            ? RunAsync(() => session.PlaySpeakerTurnAsync(current.ResultId, turn.Id, target)) : Task.CompletedTask;
+    }
+
+    private Task ApplyAsync()
+    {
+        if (snapshot.Analysis is not { } current)
+        {
+            return Task.CompletedTask;
+        }
+
+        var ids = Results.Select(row => row.Turn).Where(snapshot.CanGenerate).Select(turn => turn.Id).ToArray();
+        return RunAsync(() => session.ApplySpeakerAnalysisAsync(current.ResultId, ids));
+    }
+
+    private Task RunAsync(Func<Task> operation)
+    {
+        Error = null;
+        return session.RunCommandAsync(operation, entry => Error = entry.Message);
+    }
+
+    private static SpeakerChoice ToChoice(ProjectSpeaker speaker) => new(speaker.Id, speaker.Name);
+}

@@ -60,6 +60,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         var window = new SettingsWindow(applicationContext.Preferences);
         window.ViewModel.AudioAnalysis.UpdateAudioTrackHeights(applicationContext.AudioTrackHeights.Current);
         window.ViewModel.Mcp.Attach(applicationContext.McpAutomation, applicationContext.PreferencesStore.DirectoryPath);
+        window.ViewModel.SpeechAnalysis.Attach(applicationContext.PreferencesStore.DirectoryPath);
         Window = window;
         this.session = session;
         presentedPreferences = applicationContext.Preferences;
@@ -208,7 +209,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     {
         if (sender is SettingsWindow window && ReferenceEquals(Window, window))
         {
-            DisposalCompletion = Task.WhenAll(DisposalCompletion, window.ViewModel.Mcp.SpeechModel?.ComputeModeSaveCompletion ?? Task.CompletedTask);
+            DisposalCompletion = Task.WhenAll(DisposalCompletion, window.ViewModel.SpeechAnalysis.Completion);
             DisposeTransfer();
             exportPresets?.Dispose();
             exportPresets = null;

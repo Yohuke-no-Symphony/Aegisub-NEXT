@@ -1,0 +1,141 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:speech="using:AegiNext.Desktop.Settings.SpeechAnalysis"
+        xmlns:controls="using:AegiNext.Desktop.Controls.Common"
+        xmlns:icons="using:Material.Icons.Avalonia"
+        x:Class="AegiNext.Desktop.Settings.SpeechAnalysis.SpeechModelManagerWindow"
+        x:DataType="speech:SpeechModelManagerViewModel"
+        Title="{Loc Key=Settings.SpeechModelsDialogTitle}" Classes="business-surface"
+        Width="800" Height="440" MinWidth="720" MinHeight="380" ShowInTaskbar="False"
+        Background="{DynamicResource SettingsBackground}" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Styling/PreferencesWindowResources.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Window.Styles>
+    <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <Style Selector="ListBox.model-rows ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="TabItem">
+      <Setter Property="MinHeight" Value="{StaticResource WorkbenchControlHeight}" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <controls:WindowTitleBar Name="SpeechModelManagerTitleBar" Title="{Loc Key=Settings.SpeechModelsDialogTitle}" />
+    <Grid Grid.Row="1" ColumnDefinitions="180,*">
+      <Border BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,0,1,0" Padding="12">
+        <ListBox Name="SpeechModelCategories" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
+                 IsEnabled="{Binding !IsBusy}" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="speech:SpeechModelCategory">
+              <Grid ColumnDefinitions="18,*" ColumnSpacing="8">
+                <icons:MaterialIcon Kind="{Binding Icon}" Width="18" Height="18" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <Grid Grid.Column="1" Margin="16,12" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="8">
+        <TabControl Name="SpeechModelTabs" SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" Padding="0">
+          <TabItem Header="{Loc Key=Settings.McpSpeechInstalledTab}" />
+          <TabItem Header="{Loc Key=Settings.McpSpeechAvailableTab}" />
+        </TabControl>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsAvailableTab}">
+          <CheckBox Name="SpeechShowAllModels" Content="{Loc Key=Settings.McpSpeechShowAllModels}"
+                    IsChecked="{Binding ShowAllModels, Mode=TwoWay}" IsVisible="{Binding CanShowAllModels}" IsEnabled="{Binding !IsBusy}"
+                    VerticalAlignment="Center" />
+          <Button Name="SpeechImportModel" Grid.Column="1" IsEnabled="{Binding CanImport}" Click="OnImport" VerticalAlignment="Stretch">
+            <controls:IconText IconKey="Import" Text="{Loc Key=Settings.McpSpeechImport}" />
+          </Button>
+          <Button Name="SpeechDownloadModel" Grid.Column="2" IsEnabled="{Binding CanDownload}" Click="OnDownload" VerticalAlignment="Stretch">
+            <controls:IconText IconKey="Download" Text="{Loc Key=Settings.McpSpeechDownload}" />
+          </Button>
+        </Grid>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
+                VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
+          <Grid RowDefinitions="Auto,*">
+            <Border Padding="10,6" Background="{DynamicResource SettingsSurface}" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,0,0,1">
+              <Grid ColumnDefinitions="*,76,120,176" ColumnSpacing="6">
+                <TextBlock Classes="field" Text="{Loc Key=Settings.SpeechModelName}" />
+                <TextBlock Grid.Column="1" Classes="field" Text="{Loc Key=Settings.McpSpeechModelSize}" />
+                <TextBlock Grid.Column="2" Classes="field" Text="{Loc Key=Settings.SpeechModelStatus}" />
+                <TextBlock Grid.Column="3" Classes="field" Text="{Loc Key=Settings.SpeechModelActions}" HorizontalAlignment="Center" />
+              </Grid>
+            </Border>
+            <TextBlock Grid.Row="1" Margin="10" Classes="field" Text="{Binding EmptyMessage}"
+                       IsVisible="{Binding !HasModels}" TextWrapping="Wrap" />
+            <ListBox Grid.Row="1" Name="SpeechModelList" Classes="model-rows" ItemsSource="{Binding VisibleModels}"
+                     SelectedItem="{Binding SelectedModel, Mode=TwoWay}" AutomationProperties.Name="{Loc Key=Settings.SpeechModelName}"
+                     Background="Transparent" Padding="0" BorderThickness="0" IsVisible="{Binding HasModels}"
+                     IsEnabled="{Binding !IsBusy}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="speech:SpeechModelEntry">
+                  <Border Padding="10,7" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="*,76,120,176" ColumnSpacing="6" MinHeight="{StaticResource WorkbenchControlHeight}">
+                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Grid.Column="1" Classes="field" Text="{Binding Size}" VerticalAlignment="Center" />
+                      <Grid Grid.Column="2">
+                        <TextBlock Classes="field" Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   IsVisible="{Binding !IsActive}" />
+                        <Grid ColumnDefinitions="6,*" ColumnSpacing="6" IsVisible="{Binding IsActive}">
+                          <Ellipse Width="6" Height="6" Fill="{DynamicResource WorkbenchAppearanceActive}" VerticalAlignment="Center" />
+                          <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="{DynamicResource WorkbenchAppearanceActive}"
+                                     VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </Grid>
+                      </Grid>
+                      <Grid Grid.Column="3" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Right"
+                            IsVisible="{Binding IsInstalled}">
+                        <Button Name="SpeechActivateModel" VerticalAlignment="Center" IsVisible="{Binding CanActivate}"
+                                Height="{StaticResource WorkbenchControlHeight}"
+                                Click="OnActivate" CommandParameter="{Binding}" Content="{Loc Key=Settings.SpeakerModelsActivate}" />
+                        <Button Name="SpeechRemoveModel" Grid.Column="1" Classes="icon-button"
+                                Width="{StaticResource WorkbenchControlHeight}" Height="{StaticResource WorkbenchControlHeight}"
+                                VerticalAlignment="Center" Padding="0" Click="OnUninstall" CommandParameter="{Binding}"
+                                ToolTip.Tip="{Loc Key=Settings.McpSpeechUninstall}" AutomationProperties.Name="{Loc Key=Settings.McpSpeechUninstall}">
+                          <icons:MaterialIcon Kind="DeleteOutline" Width="16" Height="16" />
+                        </Button>
+                      </Grid>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="3" Spacing="6">
+          <StackPanel Spacing="4" IsVisible="{Binding IsBusy}">
+            <ProgressBar Name="SpeechModelProgress" Value="{Binding Progress}" IsIndeterminate="{Binding IsIndeterminate}" />
+            <TextBlock Classes="field" Text="{Binding OperationStatus}" TextWrapping="Wrap" />
+          </StackPanel>
+          <TextBlock Name="SpeechModelError" Text="{Binding Error}" IsVisible="{Binding HasError}"
+                     Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
+          <TextBlock Name="SpeechModelDirectoryError" IsVisible="False" Foreground="{DynamicResource SettingsError}"
+                     Text="{Loc Key=Settings.McpSpeechRevealFailed}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Border Grid.Row="4" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+            <Button Name="SpeechOpenModelDirectory" IsEnabled="{Binding !IsBusy}" Click="OnOpenModelDirectory" VerticalAlignment="Stretch">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <icons:MaterialIcon Kind="FolderOpenOutline" Width="16" Height="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Loc Key=Settings.SpeechModelDirectory}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Name="SpeechCloseManager" Grid.Column="2" MinWidth="72"
+                    Content="{Binding CloseLabel}" Click="OnCloseOrCancel" VerticalAlignment="Stretch" IsCancel="True" />
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

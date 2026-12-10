@@ -159,6 +159,8 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         RefreshDocument();
         InitializeTaskInputTracking();
         InitializeProjectWorkspaceTracking();
+        this.applicationContext.SpeakerLibraryChanged += OnSpeakerLibraryChanged;
+        OnSpeakerLibraryChanged(this, EventArgs.Empty);
         styles.Initialize();
         effectScripts.Initialize();
         exportPresets.Refresh();
@@ -291,6 +293,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         {
             EffectLibraryPage.STYLES => WorkbenchCommand.OPEN_STYLE_LIBRARY,
             EffectLibraryPage.EFFECTS => WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
+            EffectLibraryPage.VOICES => WorkbenchCommand.OPEN_VOICE_LIBRARY,
             EffectLibraryPage.TRANSFER => WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER,
             _ => throw new ArgumentOutOfRangeException(nameof(page))
         });
@@ -647,6 +650,9 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         applicationContext.Tasks.StateChanged -= OnTaskStateChanged;
         applicationContext.Fonts.Changed -= OnFontsChanged;
         await projectOperationsCancellation.CancelAsync();
+        applicationContext.SpeakerLibraryChanged -= OnSpeakerLibraryChanged;
+        await Task.WhenAll(speakerAnalysisCompletion, speakerAuditionCompletion).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        speakerAudio?.Dispose();
         koumoriSnapCancellation?.Cancel();
         koumoriAudioSource?.Cancel();
         await koumoriSnapCompletion;
@@ -883,6 +889,10 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
 
     private void RefreshTransportState(VideoPreviewSnapshot snapshot)
     {
+        if (snapshot.State == VideoPlaybackState.PLAYING || snapshot.AudioAuditionActive)
+        {
+            targetPlaybackCancellation?.Cancel();
+        }
         var preview = ViewModel.Preview;
         preview.FileTitle = snapshot.FilePath is { } path ? Path.GetFileName(path) : Localization.Get("Preview.Preview");
         preview.IsOpening = snapshot.IsOpening || switchingPreviewDecodeMode || switchingAudioDevice;
@@ -951,6 +961,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
 
     private void OnDocumentChanged(object? sender, EventArgs e)
     {
+        RefreshSpeakerContext();
         ClearInspectorPreview();
         if (!committingTimingCreation)
         {

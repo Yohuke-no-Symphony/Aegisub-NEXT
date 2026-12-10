@@ -21,7 +21,7 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
 
         Assert.Equal(WorkspaceLayoutSnapshot.CURRENT_VERSION, upgraded.Version);
         Assert.Same(expected, upgraded.Current);
-        Assert.Equal(previous.HiddenPanelIds, upgraded.Current.HiddenPanelIds.Where(id => id is not (WorkbenchPanelIds.EFFECT_PRESETS or WorkbenchPanelIds.VIDEO_INFO)));
+        Assert.Equal(previous.HiddenPanelIds, upgraded.Current.HiddenPanelIds.Where(id => id is not (WorkbenchPanelIds.EFFECT_PRESETS or WorkbenchPanelIds.VIDEO_INFO or WorkbenchPanelIds.SPEECH_ANALYSIS)));
         Assert.Equal(previous.FocusedPanelId, upgraded.Current.FocusedPanelId);
         WorkspaceLayoutValidator.Validate(upgraded.Current);
         if (presetId is "standard" or "effects")
@@ -135,7 +135,7 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
         return previous with
         {
             Version = WorkspaceLayoutSnapshot.CURRENT_VERSION,
-            HiddenPanelIds = [.. previous.HiddenPanelIds, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO]
+            HiddenPanelIds = [.. previous.HiddenPanelIds, WorkbenchPanelIds.EFFECT_PRESETS, WorkbenchPanelIds.VIDEO_INFO, WorkbenchPanelIds.SPEECH_ANALYSIS]
         };
     }
 

@@ -12,6 +12,7 @@ internal sealed partial class McpMediaTools
 
     internal static IReadOnlyList<McpToolDefinition> Definitions { get; } =
     [
+        .. CreateSpeakerDefinitions(),
         new("extract_media", "Extract WAV audio, MP4 video, or both from a subtitle or a project-time range. Returns local file paths.",
             McpJson.Schema("""
                 {"type":"object","properties":{"subtitleId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"format":{"type":"string","enum":["wav","mp4","both"]}},"required":["format"]}
@@ -42,6 +43,12 @@ internal sealed partial class McpMediaTools
         cancellationToken.ThrowIfCancellationRequested();
         return name switch
         {
+            "run_speaker_analysis" => RunSpeakerAnalysisAsync(session, arguments, cancellationToken),
+            "get_speaker_result" => Task.FromResult(GetSpeakerResult(session, arguments)),
+            "get_speaker_audio" => GetSpeakerAudioAsync(session, arguments, cancellationToken),
+            "register_speaker_sample" => RegisterSpeakerSampleAsync(session, arguments, cancellationToken),
+            "review_speaker_turn" => Task.FromResult(ReviewSpeakerTurn(session, arguments)),
+            "apply_speaker_result" => ApplySpeakerResultAsync(session, arguments, cancellationToken),
             "extract_media" => ExtractMediaAsync(session, arguments, cancellationToken),
             "capture_frames" => CaptureFramesAsync(session, arguments, cancellationToken),
             "transcribe_clip" => TranscribeClipAsync(session, arguments, cancellationToken),

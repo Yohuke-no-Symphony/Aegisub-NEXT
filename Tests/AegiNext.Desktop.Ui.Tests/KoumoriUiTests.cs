@@ -1,12 +1,16 @@
+using AegiNext.Application.Tasks;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Koumori;
+using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.Panels.SpeechAnalysis;
 using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Koumori;
+using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Koumori;
 using AegiNext.Media.Audio;
@@ -47,7 +51,7 @@ public sealed class KoumoriUiTests
             Localization.SetLanguage("zh-CN");
             window.SelectPage(SettingsPage.KOUMORI);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("自动打轴", window.ViewModel.PageTitle);
+            Assert.Equal("语音分析", window.ViewModel.PageTitle);
             Assert.Equal("1001", input.RawText);
             Assert.True(box.Focus());
             UiTestActions.Press(window, Key.Escape);
@@ -64,7 +68,7 @@ public sealed class KoumoriUiTests
     }
 
     [AvaloniaFact]
-    public async Task TimelineToggleIsGatedAndPreviewWindowLoadsWithVirtualizedRows()
+    public async Task TimelineSnapToggleAndSpeechAnalysisDockRemainIndependent()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
@@ -74,11 +78,9 @@ public sealed class KoumoriUiTests
         Assert.True(toggle.IsEnabled);
         context.ViewModel.Timeline.IsKoumoriSnapEnabled = true;
         Assert.True(context.Session.Preferences.Koumori.SnapEnabled);
-        var window = new AutoTimingWindow(context.Session);
+        var (window, model) = await OpenTimingDockAsync(context);
         try
         {
-            window.Show(context.Window);
-            var model = Assert.IsType<AutoTimingViewModel>(window.DataContext);
             for (var index = 0; index < 200; index++)
             {
                 model.Rows.Add(new(new(index * 2), new(index * 2 + 1), 0.8f));
@@ -87,7 +89,7 @@ public sealed class KoumoriUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.InRange(window.GetVisualDescendants().OfType<ListBoxItem>().Count(), 1, 40);
             Localization.SetLanguage("ja-JP");
-            Assert.Equal("自動タイミング", window.Title);
+            Assert.Contains(Localization.Get("Layout.speechAnalysis"), window.Title, StringComparison.Ordinal);
             Assert.False(model.ApplyCommand.CanExecute(null));
             Capture(window, "automatic-timing-ja-JP.png");
         }
@@ -161,21 +163,21 @@ public sealed class KoumoriUiTests
     [InlineData("ja-JP", WorkbenchTheme.DARK, 800, 420)]
     [InlineData("ja-JP", WorkbenchTheme.LIGHT, 800, 620)]
     [InlineData("en-US", WorkbenchTheme.DARK, 800, 620)]
-    public async Task RegisteredPreviewReusesItsTitleBarAndFitsActions(string language, WorkbenchTheme theme,
+    public async Task FloatingTimingDockKeepsHeadersAlignedAndFitsEachActionGroup(string language, WorkbenchTheme theme,
         int width, int height)
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
         Localization.SetLanguage(language);
         context.WindowRegistry.UpdatePreferences(context.Session.Preferences with { Theme = theme });
-        var window = new AutoTimingWindow(context.Session) { Width = width, Height = height };
+        var (window, model) = await OpenTimingDockAsync(context);
+        window.Width = width;
+        window.Height = height;
         try
         {
             var content = window.Content;
-            context.WindowRegistry.RegisterAuxiliary(window);
-            context.WindowRegistry.RegisterAuxiliary(window);
-            window.Show(context.Window);
-            var model = Assert.IsType<AutoTimingViewModel>(window.DataContext);
+            await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.AUTO_TIMING);
+            Assert.Same(window, Assert.Single(context.Window.Layouts.FloatingWindows));
             for (var index = 0; index < 200; index++)
             {
                 model.Rows.Add(new(new(index * 2), new(index * 2 + 1), 0.8f));
@@ -185,10 +187,7 @@ public sealed class KoumoriUiTests
             window.UpdateLayout();
 
             Assert.Same(content, window.Content);
-            var titleBar = Assert.Single(window.GetLogicalDescendants().OfType<WindowTitleBar>());
-            Assert.Equal("AutoTimingTitleBar", titleBar.Name);
-            Assert.Equal(window.Title, titleBar.Title);
-            Assert.Null(titleBar.MenuContent);
+            Assert.Contains(window, context.WindowRegistry.Windows);
             Assert.InRange(window.GetVisualDescendants().OfType<ListBoxItem>().Count(), 1, 40);
             var firstRow = window.GetVisualDescendants().OfType<ListBoxItem>().First();
             foreach (var column in new[] { (Header: "StartColumnHeader", Input: "StartTimeInput"), (Header: "EndColumnHeader", Input: "EndTimeInput") })
@@ -198,28 +197,19 @@ public sealed class KoumoriUiTests
                 Assert.Equal(header.TranslatePoint(default, window)!.Value.X, input.TranslatePoint(default, window)!.Value.X, 1);
                 Assert.Equal(header.Bounds.Width, input.Bounds.Width, 1);
             }
-            AssertActionsShareRow(window, "AnalyzeButton", "SelectAllButton", "SelectNoneButton", "AuditionButton", "ApplyTimingButton");
-            Assert.DoesNotContain(window.GetLogicalDescendants().OfType<Button>(), button => button.Name == "CancelAnalysisButton");
-            Assert.Equal(2, window.GetVisualDescendants().OfType<Separator>().Count());
-            foreach (var name in new[] { "AnalyzeButton", "SelectAllButton", "SelectNoneButton", "AuditionButton", "ApplyTimingButton" })
-            {
-                var button = UiTestActions.Find<Button>(window, name);
-                Assert.Single(button.GetVisualDescendants().OfType<IconText>(), icon => icon.IsEffectivelyVisible);
-            }
+            AssertActionsShareRow(window, "SelectAllButton", "SelectNoneButton", "AuditionButton");
             Assert.Equal(Localization.Get("Koumori.Audition"), Assert.IsType<IconText>(UiTestActions.Find<Button>(window, "AuditionButton").Content).Text);
             var results = UiTestActions.Find<Border>(window, "TimingResults");
             var resultsOrigin = results.TranslatePoint(default, window)!.Value;
-            Assert.InRange(resultsOrigin.Y, titleBar.Bounds.Height, window.ClientSize.Height);
-            Assert.True(results.Bounds.Height > 80);
-            Assert.Equal(24, window.ClientSize.Height - resultsOrigin.Y - results.Bounds.Height, 1);
+            Assert.InRange(resultsOrigin.Y, 0, window.ClientSize.Height);
+            Assert.InRange(results.Bounds.Height, 80, window.ClientSize.Height);
             Assert.False(UiTestActions.Find<TextBlock>(window, "AnalysisError").IsEffectivelyVisible);
 
             Localization.SetLanguage(language == "zh-CN" ? "en-US" : "zh-CN");
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            Assert.Equal(Localization.Get("Koumori.Title"), window.Title);
-            Assert.Equal(window.Title, titleBar.Title);
-            AssertActionsShareRow(window, "AnalyzeButton", "SelectAllButton", "SelectNoneButton", "AuditionButton", "ApplyTimingButton");
+            Assert.Contains(Localization.Get("Layout.speechAnalysis"), window.Title, StringComparison.Ordinal);
+            AssertActionsShareRow(window, "SelectAllButton", "SelectNoneButton", "AuditionButton");
             Capture(window, $"automatic-timing-{theme}-{width}.png");
         }
         finally
@@ -243,12 +233,11 @@ public sealed class KoumoriUiTests
         tasks.MaximumConcurrentTasks = 1;
         var gate = new TaskCenterTestTask("Hold automatic timing analysis");
         var pending = tasks.Submit(gate);
-        var window = new AutoTimingWindow(context.Session) { Height = 420 };
+        var (window, model) = await OpenTimingDockAsync(context);
+        window.Height = 420;
         try
         {
             await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            window.Show(context.Window);
-            var model = Assert.IsType<AutoTimingViewModel>(window.DataContext);
             var button = UiTestActions.Find<Button>(window, "AnalyzeButton");
             var content = Assert.IsType<IconText>(button.Content);
             model.Rows.Add(new(new(1), new(2), 0.8f));
@@ -277,7 +266,7 @@ public sealed class KoumoriUiTests
                 window.UpdateLayout();
                 Assert.Equal(Localization.Get("Koumori.Cancel"), content.Text);
                 Assert.Equal(content.Text, Avalonia.Automation.AutomationProperties.GetName(button));
-                AssertActionsShareRow(window, "AnalyzeButton", "SelectAllButton", "SelectNoneButton", "AuditionButton", "ApplyTimingButton");
+                AssertActionsShareRow(window, "SelectAllButton", "SelectNoneButton", "AuditionButton");
             }
 
             UiTestActions.Click(window, "AnalyzeButton");
@@ -305,24 +294,60 @@ public sealed class KoumoriUiTests
     }
 
     [AvaloniaFact]
-    public async Task AnalysisFailureShowsFeedbackAboveResultsAndRestoresTheAnalyzeButton()
+    public async Task ReplacingPreviewMediaCancelsQueuedTimingBeforeItCanAnalyzeTheReplacement()
+    {
+        await using var context = new MainWindowTestContext((_, _, position, _) =>
+            Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
+        var application = context.Session.ApplicationContext;
+        await application.Initialization;
+        application.UpdatePreferences(value => value with { Koumori = value.Koumori with { Enabled = true } });
+        await context.OpenMediaAsync();
+        var token = TestContext.Current.CancellationToken;
+        var (window, model) = await OpenTimingDockAsync(context);
+        application.Tasks.MaximumConcurrentTasks = 1;
+        var gate = new TaskCenterTestTask("Hold queued timing analysis");
+        var blocker = application.Tasks.Submit(gate);
+        try
+        {
+            await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+            UiTestActions.Click(window, "AnalyzeButton");
+            var analysis = Assert.IsAssignableFrom<Task>(model.RunCommand.ExecutionTask);
+            var queued = Assert.Single(application.Tasks.GetSnapshots(), task => task.Name == "Koumori.Title");
+            Assert.Equal(AegiTaskState.Queued, queued.State);
+
+            var replacement = Path.Combine(context.Session.PreferencesStore.DirectoryPath, "replacement.media");
+            await File.WriteAllBytesAsync(replacement, new byte[20], token);
+            await context.Controller.OpenAsync(replacement, cancellationToken: token);
+
+            await analysis.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.Equal(replacement, context.Controller.Snapshot.FilePath);
+            Assert.Equal(AegiTaskState.Cancelled, application.Tasks.GetSnapshots().Single(task => task.Id == queued.Id).State);
+            Assert.False(blocker.Completion.IsCompleted);
+            Assert.False(model.IsBusy);
+            Assert.Empty(model.Rows);
+        }
+        finally
+        {
+            gate.Finish.TrySetResult();
+            gate.Cleanup.TrySetResult();
+            await blocker.Completion.WaitAsync(TimeSpan.FromSeconds(10), token);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SpeechAnalysisOpensWithoutMediaAndKeepsAnalysisDisabled()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
-        var window = new AutoTimingWindow(context.Session);
+        Assert.False(context.Window.Layouts.IsVisible(WorkbenchPanelIds.SPEECH_ANALYSIS));
+        var (window, model) = await OpenTimingDockAsync(context);
         try
         {
-            window.Show(context.Window);
-            var model = Assert.IsType<AutoTimingViewModel>(window.DataContext);
-            UiTestActions.Click(window, "AnalyzeButton");
-            await Assert.IsAssignableFrom<Task>(model.RunCommand.ExecutionTask);
-            var error = UiTestActions.Find<TextBlock>(window, "AnalysisError");
-            var results = UiTestActions.Find<Border>(window, "TimingResults");
-            Assert.Equal(Localization.Get("Koumori.Unavailable"), error.Text);
-            Assert.True(error.IsEffectivelyVisible);
-            Assert.True(error.TranslatePoint(default, window)!.Value.Y + error.Bounds.Height <= results.TranslatePoint(default, window)!.Value.Y);
             var button = UiTestActions.Find<Button>(window, "AnalyzeButton");
-            Assert.True(button.IsEnabled);
+            Assert.False(button.IsEnabled);
+            Assert.True(model.HasNoResults);
+            Assert.Equal(Localization.Get("Koumori.Unavailable"), model.EmptyText);
             Assert.Same(model.RunCommand, button.Command);
             Assert.Equal(Localization.Get("Koumori.Run"), Assert.IsType<IconText>(button.Content).Text);
         }
@@ -495,6 +520,17 @@ public sealed class KoumoriUiTests
         {
             window.Close();
         }
+    }
+
+    private static async Task<(Window Window, AutoTimingViewModel Model)> OpenTimingDockAsync(MainWindowTestContext context)
+    {
+        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.AUTO_TIMING);
+        var window = Assert.Single(context.Window.Layouts.FloatingWindows);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var panel = Assert.IsType<SpeechAnalysisPanelView>(context.Window.Panels[WorkbenchPanelIds.SPEECH_ANALYSIS]);
+        Assert.Same(window, TopLevel.GetTopLevel(panel));
+        return (window, Assert.IsType<SpeechAnalysisPanelViewModel>(panel.DataContext).Timing);
     }
 
     private static void AssertActionsShareRow(Window window, params string[] names)

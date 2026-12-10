@@ -448,7 +448,8 @@ function Invoke-AegiNextPublish
     }
     $spectreLicenseRoot = Join-Path $RepositoryRoot 'scripts/publish/licenses/spectre-console-0.57.2'
     $mcpLicenseRoot = Join-Path $RepositoryRoot 'scripts/publish/licenses/mcp-dependencies'
-    $licenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $mcpLicenseRoot, $payload, $LicenseDirectory) + $RuntimeDependencyDirectory + @(Get-AegiNextNugetLicenseRoot $RepositoryRoot $rid)
+    $speakerLicenseRoot = Join-Path $RepositoryRoot 'scripts/publish/licenses/sherpa-onnx'
+    $licenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $mcpLicenseRoot, $payload, $speakerLicenseRoot, $LicenseDirectory) + $RuntimeDependencyDirectory + @(Get-AegiNextNugetLicenseRoot $RepositoryRoot $rid)
     $requiredLicenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $mcpLicenseRoot)
     if ($hostInfo.Platform -eq 'MacOS')
     {

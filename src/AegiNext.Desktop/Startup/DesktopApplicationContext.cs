@@ -13,6 +13,7 @@ using AegiNext.Application.Tasks;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.AudioAnalysis;
 using AegiNext.Desktop.Settings.Transfer;
+using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Updates;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Media.Analysis;
@@ -67,6 +68,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         preferencesLoadError = PreferencesStore.LoadError;
         SettingsRestore = new(PreferencesStore.DirectoryPath);
         EffectLibrary = new(LibraryPaths.EffectLibraryDirectory, LibraryPaths.FontsDirectory);
+        VoiceLibrary = new(this);
         FontSource = new FontFamilySource(() => fonts.Catalog);
         EffectLibraryTransfer = new(EffectLibrary, FontSource, new FontFamilyValidator());
         StyleLibrary = new(EffectLibrary);
@@ -88,6 +90,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal event EventHandler? EffectsChanged;
     internal event EventHandler? ExportPresetsChanged;
     internal event EventHandler? ColorTagsChanged;
+    internal event EventHandler? SpeakerLibraryChanged;
     internal event EventHandler? BusyChanged;
     internal event EventHandler? ErrorChanged;
     internal event Action<PersonalLibraryKind, Exception>? LibraryOperationFailed;
@@ -96,6 +99,8 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal AegiNext.Desktop.Automation.McpDesktopAutomation? McpAutomation { get; set; }
     internal PersonalLibraryPaths LibraryPaths { get; }
     internal EffectLibraryRepository EffectLibrary { get; }
+    internal SpeakerVoiceLibraryService VoiceLibrary { get; }
+    internal Exception? VoiceLibraryMigrationError { get; private set; }
     internal EffectLibraryTransferService EffectLibraryTransfer { get; }
     internal FontFamilySource FontSource { get; }
     internal SubtitleStylePresetLibrary StyleLibrary { get; }
@@ -345,8 +350,18 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         });
         LastError = SettingsRestoreStartup.GetError(PreferencesStore.DirectoryPath) ?? PreferencesStore.LoadError ??
             workspaceLoadError ?? RecentProjects.LastError;
-        await context.RunStageAsync("Tasks.EffectLibrary", _ => ExecuteLibraryOperationAsync(
-            () => EffectLibrary.LoadAsync(), PersonalLibraryKind.EFFECT_LIBRARY, false));
+        await context.RunStageAsync("Tasks.EffectLibrary", _ => ExecuteLibraryOperationAsync(async () =>
+        {
+            await EffectLibrary.LoadAsync();
+            try
+            {
+                await EffectLibrary.MigrateLegacyVoicesAsync(LibraryPaths.LegacyVoiceDirectory, context.CancellationToken);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            {
+                VoiceLibraryMigrationError = error;
+            }
+        }, PersonalLibraryKind.EFFECT_LIBRARY, false));
         await context.RunStageAsync("Tasks.ExportPresetLibrary", _ => ExecuteLibraryOperationAsync(() => ExportPresetLibrary.LoadAsync(), PersonalLibraryKind.EXPORT, false));
         await context.RunStageAsync("Tasks.ColorTagLibrary", _ => ExecuteLibraryOperationAsync(
             () => ColorTagLibrary.LoadAsync(CreateDefaultColorTags()), PersonalLibraryKind.COLOR_TAG, false));
@@ -362,6 +377,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         lock (lifetime)
         {
             recoveryErrors.AddRange(libraryLoadErrors.Values);
+        }
+        if (VoiceLibraryMigrationError is { } voiceError)
+        {
+            recoveryErrors.Add(new InvalidDataException(Localization.Format("EffectLibrary.VoiceMigrationFailed", voiceError.Message), voiceError));
         }
         if (recoveryErrors.Count > 0)
         {
@@ -438,6 +457,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                     if (!ReferenceEquals(previous.Effects, current.Effects))
                     {
                         EffectsChanged?.Invoke(this, EventArgs.Empty);
+                    }
+                    if (previous.Voices != current.Voices)
+                    {
+                        SpeakerLibraryChanged?.Invoke(this, EventArgs.Empty);
                     }
                 }
             }
@@ -664,6 +687,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         AudioAnalysisRebuildRequested = null;
         StylesChanged = null;
         EffectsChanged = null;
+        SpeakerLibraryChanged = null;
         ExportPresetsChanged = null;
         ColorTagsChanged = null;
         BusyChanged = null;

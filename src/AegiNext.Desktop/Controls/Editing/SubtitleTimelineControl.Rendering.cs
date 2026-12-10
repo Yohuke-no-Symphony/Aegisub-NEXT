@@ -144,6 +144,7 @@ public sealed partial class SubtitleTimelineControl
         var headerSize = new Size(Math.Min(Bounds.Width, Math.Ceiling(HeaderWidth * scaling) / scaling), Bounds.Height);
         var cacheHeader = (!scrollingVertically || !IsViewportDrawingDeferred) && TimelineDrawingCache.CanCache(headerSize, scaling, 1);
         trackHeaderDrawing.Draw(context, headerSize, scaling, cacheHeader, DrawTrackHeaders);
+        DrawSpeakerRows(context);
         DrawTimelineRuler(context);
         DrawClipBoundaries(context);
         DrawSnapIndicator(context);

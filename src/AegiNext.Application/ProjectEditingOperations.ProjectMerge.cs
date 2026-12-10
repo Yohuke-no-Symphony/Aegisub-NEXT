@@ -173,6 +173,7 @@ public static partial class ProjectEditingOperations
         {
             Assets = assets.ToImmutable(), Tracks = tracks.ToImmutable(), Subtitles = subtitles.ToImmutable(),
             Layers = layers.ToImmutable(), Presets = presets.ToImmutable(),
+            Speakers = ImportSpeakers(document.Speakers, importedSources.SelectMany(source => source.Document.Speakers)),
             AssetLibrary = document.AssetLibrary with { Folders = assetFolders.ToImmutable(), Items = assetItems.ToImmutable() },
             ColorTags = colorTags.Count == document.ColorTags.Length ? document.ColorTags : colorTags.ToImmutable()
         };

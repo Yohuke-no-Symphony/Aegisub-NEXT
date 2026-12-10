@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AegiNext.Application.Presets;
+using AegiNext.Application.Speakers;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
 using AegiNext.Desktop.I18n;
@@ -37,19 +38,23 @@ internal sealed class EffectLibraryExportNode : ObservableObject
         DslId = EffectScriptParser.Parse(effect.Source).Id;
     }
 
+    internal EffectLibraryExportNode(SpeakerVoiceProfile voice) => Voice = voice;
+
     internal event Action<EffectLibraryExportNode, bool>? SelectionRequested;
     internal ImmutableArray<EffectLibraryExportNode> AllChildren => allChildren;
     public SubtitleStylePreset? Style { get; }
     public EffectScriptPreset? Effect { get; }
+    public SpeakerVoiceProfile? Voice { get; }
     public string? DslId { get; }
     public bool IsGroup => titleKey is not null;
-    public string Name => titleKey is not null ? Localization.Get(titleKey) : Style?.Name ?? Effect!.Name;
+    public string Name => titleKey is not null ? Localization.Get(titleKey) : Style?.Name ?? Effect?.Name ?? Voice!.Speaker.Name;
     public IReadOnlyList<EffectLibraryExportNode> Children => children;
     public bool MatchesSearch => matchesSearch;
     public bool CanSelect => enabled && (!IsGroup || Children.Count > 0);
-    public bool HasDetails => IsGroup || DslId is not null;
+    public bool HasDetails => IsGroup || DslId is not null || Voice is not null;
     public string Details => IsGroup
         ? Localization.Format("EffectLibrary.ExportVisibleGroupSummary", Children.Count(child => child.selected), Children.Count)
+        : Voice is { } voice ? Localization.Format("EffectLibrary.VoiceSampleCount", voice.Samples.Length)
         : DslId is not null ? Localization.Format("EffectLibrary.ExportDslId", DslId) : string.Empty;
 
     public bool IsExpanded

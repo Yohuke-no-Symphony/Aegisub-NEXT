@@ -15,4 +15,5 @@ public sealed record ClipClipboardContent(
     Guid? ReferenceTrackId = null)
 {
     public ImmutableArray<SubtitleColorTag> ColorTags { get; init; } = [];
+    public ImmutableArray<ProjectSpeaker> Speakers { get; init; } = [];
 }

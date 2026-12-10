@@ -8,6 +8,7 @@ public sealed record ProjectTrack
     public Guid Id { get; init; } = Guid.NewGuid();
     public string Name { get; init; } = "Track";
     public bool IsHidden { get; init; }
+    public Guid? SpeakerId { get; init; }
     public SubtitleStyle? DefaultStyle { get; init; }
     public Guid? StylePresetId { get; init; }
     public string? StylePresetName { get; init; }

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.EffectLibrary.Transfer;
+using AegiNext.Desktop.EffectLibrary.Voices;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -24,27 +25,32 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         Styles.PropertyChanged += OnPageChanged;
         Effects.PropertyChanged += OnPageChanged;
         Transfer.PropertyChanged += OnPageChanged;
+        Voices.PropertyChanged += OnPageChanged;
     }
 
     public StyleLibraryViewModel Styles { get; } = new();
     public EffectScriptLibraryViewModel Effects { get; } = new();
     public EffectLibraryTransferViewModel Transfer { get; } = new();
+    public VoiceLibraryViewModel Voices { get; } = new();
     public string Title => title;
     public bool IsNavigationAvailable => !navigating;
     public bool HasUnsavedTemplates => Styles.IsDirty || Effects.IsDirty;
     public bool IsStylesVisible => CurrentPage == EffectLibraryPage.STYLES;
     public bool IsEffectsVisible => CurrentPage == EffectLibraryPage.EFFECTS;
     public bool IsTransferVisible => CurrentPage == EffectLibraryPage.TRANSFER;
+    public bool IsVoicesVisible => CurrentPage == EffectLibraryPage.VOICES;
     public string PageTitle => Localization.Get("EffectLibrary." + (CurrentPage switch
     {
         EffectLibraryPage.STYLES => "Styles",
         EffectLibraryPage.EFFECTS => "Effects",
+        EffectLibraryPage.VOICES => "Voices",
         _ => "Transfer"
     }));
     public string? Error => externalError ?? (CurrentPage switch
     {
         EffectLibraryPage.STYLES => Styles.Error,
         EffectLibraryPage.EFFECTS => Effects.Error,
+        EffectLibraryPage.VOICES => Voices.Error,
         _ => null
     });
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
@@ -105,6 +111,7 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(IsStylesVisible));
             OnPropertyChanged(nameof(IsEffectsVisible));
             OnPropertyChanged(nameof(IsTransferVisible));
+            OnPropertyChanged(nameof(IsVoicesVisible));
             OnPropertyChanged(nameof(PageTitle));
             RefreshError();
             return true;
@@ -131,6 +138,7 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         Styles.RefreshLanguage();
         Effects.RefreshLanguage();
         Transfer.RefreshLanguage();
+        Voices.RefreshLanguage();
         SetProperty(ref title, Localization.Get("EffectLibrary.Title"), nameof(Title));
         OnPropertyChanged(nameof(PageTitle));
         RefreshError();

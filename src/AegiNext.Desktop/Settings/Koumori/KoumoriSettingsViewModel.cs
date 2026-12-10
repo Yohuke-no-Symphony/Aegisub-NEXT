@@ -30,6 +30,7 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
     }
 
     public event EventHandler<KoumoriPreferencesChangedEventArgs>? Changed;
+
     public IRelayCommand ApplyModelDirectoryCommand { get; }
     public IReadOnlyList<KoumoriModelSourceChoice> ModelSources => modelSources;
     public bool IsManualModel => preferences.ModelSource == KoumoriModelSource.MANUAL;
