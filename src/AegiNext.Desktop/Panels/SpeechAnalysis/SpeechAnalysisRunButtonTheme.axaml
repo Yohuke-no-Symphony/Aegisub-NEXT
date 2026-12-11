@@ -1,0 +1,80 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:common="using:AegiNext.Desktop.Controls.Common"
+                    xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis">
+  <ControlTheme x:Key="{x:Type speech:SpeechAnalysisRunButton}" TargetType="speech:SpeechAnalysisRunButton">
+    <Setter Property="Width" Value="132" />
+    <Setter Property="Height" Value="{StaticResource WorkbenchControlHeight}" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WorkbenchDockActiveForeground}" />
+    <Setter Property="Background" Value="{DynamicResource WorkbenchDockActiveForeground}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+    <Setter Property="FontSize" Value="{StaticResource WorkbenchBodyFontSize}" />
+    <Setter Property="FontFamily" Value="{DynamicResource WorkbenchBodyFontFamily}" />
+    <Setter Property="Focusable" Value="True" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_ButtonShell" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+          <Panel>
+            <Border Name="PART_ProgressTrack" IsVisible="False" Opacity="0" Background="{DynamicResource PreviewSurface}">
+              <Border.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                </Transitions>
+              </Border.Transitions>
+              <Grid Background="{DynamicResource WorkbenchDockTabSelectedBackground}">
+                <Border Name="PART_ProgressFill" Width="{TemplateBinding FillWidth}" HorizontalAlignment="Left"
+                        Background="{DynamicResource WorkbenchDockActiveForeground}" Opacity="0.62">
+                  <Border.Transitions>
+                    <Transitions>
+                      <DoubleTransition Property="Width" Duration="0:0:0.12" />
+                    </Transitions>
+                  </Border.Transitions>
+                </Border>
+              </Grid>
+            </Border>
+            <common:IconText Name="PART_StartPresentation" Text="{Loc Key=Koumori.Run}" IconKey="AUTO_TIMING"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <TextBlock Name="PART_ProgressStatus" IsVisible="False" Margin="{TemplateBinding Padding}"
+                       Text="{TemplateBinding Status}" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                       Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            <common:IconText Name="PART_CancelPresentation" IsVisible="False" Text="{Loc Key=Workbench.Cancel}"
+                             IconKey="Cancel" HorizontalAlignment="Center" VerticalAlignment="Center"
+                             Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:focus-visible /template/ Border#PART_ButtonShell">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    </Style>
+    <Style Selector="^:disabled:not(:running) /template/ Border#PART_ButtonShell">
+      <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style Selector="^:pointerover:not(:running) /template/ Border#PART_ButtonShell">
+      <Setter Property="Opacity" Value="0.88" />
+    </Style>
+    <Style Selector="^:running /template/ Border#PART_ProgressTrack">
+      <Setter Property="IsVisible" Value="True" />
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector="^:running /template/ common|IconText#PART_StartPresentation">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:running /template/ TextBlock#PART_ProgressStatus">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^:running:pointerover:not(:cancelling):not(:disabled) /template/ TextBlock#PART_ProgressStatus,
+                     ^:running:focus-visible:not(:cancelling):not(:disabled) /template/ TextBlock#PART_ProgressStatus">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^:running:pointerover:not(:cancelling):not(:disabled) /template/ common|IconText#PART_CancelPresentation,
+                     ^:running:focus-visible:not(:cancelling):not(:disabled) /template/ common|IconText#PART_CancelPresentation">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </ControlTheme>
+</ResourceDictionary>

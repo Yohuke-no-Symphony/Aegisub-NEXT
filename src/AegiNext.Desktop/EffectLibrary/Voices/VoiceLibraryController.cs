@@ -30,7 +30,9 @@ internal sealed class VoiceLibraryController : IDisposable
         this.context = context;
         this.dialogs = dialogs;
         this.session = session;
-        model.Enroll = (source, role, name) => RunAsync(token => EnrollAsync(source, role, name, token));
+        model.Create = () => RunAsync(CreateAsync);
+        model.Rename = (roleId, name) => RunAsync(token => RenameAsync(roleId, name, token));
+        model.Enroll = (source, role) => RunAsync(token => EnrollAsync(source, role, token));
         model.Remove = (role, sample) => RunAsync(token => RemoveAsync(role, sample, token));
         model.Audition = ToggleAuditionAsync;
         model.Export = () => RunAsync(_ => export());
@@ -100,9 +102,28 @@ internal sealed class VoiceLibraryController : IDisposable
         }
     }
 
-    private async Task EnrollAsync(VoiceSampleSource source, SpeakerVoiceProfile? role, string name, CancellationToken token)
+    private async Task CreateAsync(CancellationToken token)
     {
-        var speakerId = role?.Speaker.Id;
+        var created = await context.VoiceLibrary.CreateRoleAsync(token);
+        if (!disposed)
+        {
+            model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices, created.Id);
+        }
+    }
+
+    private async Task RenameAsync(Guid roleId, string name, CancellationToken token)
+    {
+        await context.VoiceLibrary.RenameRoleAsync(roleId, name, token);
+        if (!disposed)
+        {
+            model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices);
+            model.EndRename(roleId);
+        }
+    }
+
+    private async Task EnrollAsync(VoiceSampleSource source, SpeakerVoiceProfile role, CancellationToken token)
+    {
+        var speakerId = role.Speaker.Id;
         ProjectSpeaker? saved;
         switch (source)
         {
@@ -114,16 +135,15 @@ internal sealed class VoiceLibraryController : IDisposable
                     return;
                 }
                 token.ThrowIfCancellationRequested();
-                var speaker = role?.Speaker ?? SpeakerVoiceLibraryService.CreateRole(name);
-                saved = await context.VoiceLibrary.RegisterFileAsync(speaker, path, speakerId.HasValue, token);
+                saved = await context.VoiceLibrary.RegisterFileAsync(role.Speaker, path, requireExisting: true, token);
                 break;
             case VoiceSampleSource.RANGE when session is { CanAnalyzeSpeakers: true } &&
                 session.ViewModel.Timeline.PlaybackRange is { } range:
-                saved = await session.RegisterSpeakerRangeSampleAsync(name, speakerId, range, token, requireExistingProfile: speakerId.HasValue);
+                saved = await session.RegisterSpeakerRangeSampleAsync(string.Empty, speakerId, range, token, requireExistingProfile: true);
                 break;
             case VoiceSampleSource.UTTERANCE when session is { CanAnalyzeSpeakers: true } &&
                 session.ViewModel.Timeline.SpeakerReview.SelectedIndependentTurnId is { } turn:
-                saved = await session.RegisterSpeakerSampleAsync(name, speakerId, turn, null, token, requireExistingProfile: speakerId.HasValue);
+                saved = await session.RegisterSpeakerSampleAsync(string.Empty, speakerId, turn, null, token, requireExistingProfile: true);
                 break;
             default:
                 throw new InvalidOperationException(Localization.Get("EffectLibrary.VoiceSourceUnavailable"));
@@ -131,18 +151,12 @@ internal sealed class VoiceLibraryController : IDisposable
         if (!disposed)
         {
             model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices, saved.Id);
-            if (role is null)
-            {
-                model.NewRoleName = string.Empty;
-            }
         }
     }
 
     private async Task RemoveAsync(SpeakerVoiceProfile role, VoiceSampleRow? sample, CancellationToken token)
     {
-        var removeRoleIfLast = sample is not null && role.Samples.Length == 1;
-        var key = sample is null ? "EffectLibrary.VoiceRemoveRoleConfirm" : removeRoleIfLast
-            ? "EffectLibrary.VoiceRemoveFinalSampleConfirm" : "EffectLibrary.VoiceRemoveSampleConfirm";
+        var key = sample is null ? "EffectLibrary.VoiceRemoveRoleConfirm" : "EffectLibrary.VoiceRemoveSampleConfirm";
         if (!await dialogs.ConfirmVoiceDeletionAsync(key, role.Speaker.Name, token))
         {
             return;
@@ -154,7 +168,7 @@ internal sealed class VoiceLibraryController : IDisposable
         }
         else
         {
-            await context.VoiceLibrary.RemoveSampleAsync(role.Speaker.Id, sample.Clip.Sha256, removeRoleIfLast, token);
+            await context.VoiceLibrary.RemoveSampleAsync(role.Speaker.Id, sample.Clip.Sha256, token);
         }
     }
 
@@ -289,6 +303,8 @@ internal sealed class VoiceLibraryController : IDisposable
         }
         model.PropertyChanged -= OnRoleSelectionChanged;
         model.Enroll = null;
+        model.Create = null;
+        model.Rename = null;
         model.Remove = null;
         model.Audition = null;
         model.Export = null;

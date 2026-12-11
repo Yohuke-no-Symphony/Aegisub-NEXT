@@ -11,14 +11,18 @@ using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
 using AegiNext.Media.Probing;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class VoiceLibraryUiTests
 {
     [AvaloniaFact]
-    public async Task ProjectFreeLibraryShowsMigratedRolesAndRequiresConfirmationToRemoveTheLastSample()
+    public async Task ProjectFreeLibraryShowsMigratedRolesAndDeletesTheLastSampleWithoutDeletingTheRole()
     {
         using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
         var role = new ProjectSpeaker { Name = "独讲 A", Color = "#6C9BDD" };
@@ -51,9 +55,8 @@ public sealed class VoiceLibraryUiTests
             Localization.SetLanguage("zh-CN");
             Assert.Equal("角色声库", window.ViewModel.PageTitle);
             Assert.EndsWith(" 秒", model.Samples[0].Duration, StringComparison.Ordinal);
-            model.NewRoleName = "新角色";
-            Assert.True(model.CreateCommand.CanExecute(VoiceSampleSource.FILE));
-            Assert.False(model.CreateCommand.CanExecute(VoiceSampleSource.RANGE));
+            Assert.True(model.CreateCommand.CanExecute(null));
+            Assert.False(model.AddSampleCommand.CanExecute(VoiceSampleSource.RANGE));
             Assert.False(model.AddSampleCommand.CanExecute(VoiceSampleSource.UTTERANCE));
 
             dialogs.ConfirmVoiceDeletion = true;
@@ -63,12 +66,16 @@ public sealed class VoiceLibraryUiTests
             dialogs.ConfirmVoiceDeletion = false;
             await model.RemoveSampleCommand.ExecuteAsync(last);
             Assert.Single(model.Samples);
-            Assert.Equal("EffectLibrary.VoiceRemoveFinalSampleConfirm", dialogs.VoiceDeletionMessageKey);
+            Assert.Equal("EffectLibrary.VoiceRemoveSampleConfirm", dialogs.VoiceDeletionMessageKey);
             dialogs.ConfirmVoiceDeletion = true;
             await model.RemoveSampleCommand.ExecuteAsync(last);
-            Assert.Empty(context.EffectLibrary.Snapshot.Voices);
+            Assert.Equal(role, Assert.Single(context.EffectLibrary.Snapshot.Voices).Speaker);
             Assert.Empty(model.Samples);
-            Assert.False(model.HasSelection);
+            Assert.True(model.HasSelection);
+            Assert.True(UiTestActions.Find<TextBlock>(window, "VoiceNoSamples").IsEffectivelyVisible);
+            await model.RemoveRoleCommand.ExecuteAsync(null);
+            Assert.Equal("EffectLibrary.VoiceRemoveRoleConfirm", dialogs.VoiceDeletionMessageKey);
+            Assert.Empty(context.EffectLibrary.Snapshot.Voices);
             Assert.Equal(role, Assert.Single(legacy.ReadProfiles()));
         }
         finally
@@ -80,7 +87,60 @@ public sealed class VoiceLibraryUiTests
     }
 
     [AvaloniaFact]
-    public async Task FileEnrollmentCreatesACharacterAndItsFirstSampleWithoutAProject()
+    public async Task ProjectFreeCreationShowsAnEmptyRoleAndRenameUsesTheFocusedInput()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
+        await context.Initialization;
+        var token = TestContext.Current.CancellationToken;
+        var dialogs = new StartupTestDialogService();
+        using var coordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            await coordinator.OpenAsync(owner, page: EffectLibraryPage.VOICES);
+            var window = coordinator.Window!;
+            var model = window.ViewModel.Voices;
+            UiTestActions.Click(window, "VoiceCreateRole");
+            await model.CreateCommand.ExecutionTask!.WaitAsync(token);
+            var saved = Assert.Single(context.EffectLibrary.Snapshot.Voices);
+            Assert.Equal(Localization.Get("EffectLibrary.VoiceDefaultRoleName"), saved.Speaker.Name);
+            Assert.Empty(saved.Samples);
+            Assert.Equal(0, dialogs.OpenCount);
+            Assert.Equal(saved.Speaker.Id, model.SelectedRole!.Speaker.Id);
+            Assert.True(UiTestActions.Find<TextBlock>(window, "VoiceNoSamples").IsEffectivelyVisible);
+
+            model.StartRenameCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            var name = UiTestActions.Find<TextBox>(window, "VoiceRoleNameInput");
+            Assert.True(name.IsFocused);
+            name.Text = " ";
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(model.HasInvalidRoleName);
+            Assert.False(UiTestActions.Find<Button>(window, "VoiceSaveRoleName").IsEffectivelyEnabled);
+            window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            Assert.False(model.IsRenaming);
+
+            model.StartRenameCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            name.Text = "  Solo  ";
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            await model.SaveRoleNameCommand.ExecutionTask!.WaitAsync(token);
+            Assert.Equal(saved.Speaker with { Name = "Solo" }, Assert.Single(context.EffectLibrary.Snapshot.Voices).Speaker);
+            Assert.False(model.IsRenaming);
+            Assert.Equal(saved.Speaker.Id, model.SelectedRole!.Speaker.Id);
+        }
+        finally
+        {
+            coordinator.Dispose();
+            await coordinator.DisposalCompletion;
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task FileEnrollmentAddsASampleToTheExistingRoleAfterCreationWithoutAProject()
     {
         try
         {
@@ -95,7 +155,7 @@ public sealed class VoiceLibraryUiTests
         var path = CreateWave(environment.DirectoryPath, "solo.wav", 0.21f);
         await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
         await context.Initialization;
-        var dialogs = new StartupTestDialogService { OpenPath = path };
+        var dialogs = new StartupTestDialogService();
         using var coordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
         var owner = new Window();
         owner.Show();
@@ -103,14 +163,18 @@ public sealed class VoiceLibraryUiTests
         {
             await coordinator.OpenAsync(owner, page: EffectLibraryPage.VOICES);
             var model = coordinator.Window!.ViewModel.Voices;
-            model.NewRoleName = "Solo";
-            await model.CreateCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(TestContext.Current.CancellationToken);
+            var token = TestContext.Current.CancellationToken;
+            await model.CreateCommand.ExecuteAsync(null).WaitAsync(token);
+            var created = Assert.Single(context.EffectLibrary.Snapshot.Voices);
+            await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
+            Assert.Same(created, Assert.Single(context.EffectLibrary.Snapshot.Voices));
+            dialogs.OpenPath = path;
+            await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
             Assert.Null(model.Error);
             var saved = Assert.Single(context.EffectLibrary.Snapshot.Voices);
-            Assert.Equal("Solo", saved.Speaker.Name);
+            Assert.Equal(created.Speaker, saved.Speaker);
             Assert.Equal(new MediaTime(3), Assert.Single(saved.Samples).Duration);
             Assert.Equal(saved.Speaker.Id, model.SelectedRole!.Speaker.Id);
-            Assert.Empty(model.NewRoleName);
         }
         finally
         {

@@ -7,6 +7,8 @@ namespace AegiNext.Media.Processes;
 /// <summary>运行具有超时、输出上限和进程树取消保障的媒体工具。</summary>
 public static class MediaToolProcess
 {
+    private static readonly TimeSpan cleanupTimeout = TimeSpan.FromSeconds(5);
+
     /// <summary>执行参数列表并等待退出；失败、超限或取消时回收子进程及其输出读取。</summary>
     public static Task<MediaToolProcessOutput> RunAsync(string executablePath, IReadOnlyList<string> arguments,
         TimeSpan timeout, int outputLimit, int errorLimit, CancellationToken cancellationToken) =>
@@ -15,13 +17,20 @@ public static class MediaToolProcess
     /// <summary>Runs a media tool in a specified directory, which allows relative input and output arguments.</summary>
     public static async Task<MediaToolProcessOutput> RunAsync(string executablePath, IReadOnlyList<string> arguments,
         TimeSpan timeout, int outputLimit, int errorLimit, CancellationToken cancellationToken, string? workingDirectory,
-        bool captureStandardOutput = true)
+        bool captureStandardOutput = true, MediaToolProcessMonitor? monitor = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputLimit);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(errorLimit);
+        if (monitor is not null)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(monitor.InactivityTimeout, TimeSpan.Zero);
+        }
+
         using var deadline = new CancellationTokenSource(timeout);
-        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
+        using var inactivity = monitor is null ? null : new CancellationTokenSource(monitor.InactivityTimeout);
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token,
+            inactivity?.Token ?? CancellationToken.None);
         using var process = new Process();
         process.StartInfo = new()
         {
@@ -41,30 +50,53 @@ public static class MediaToolProcess
         }
 
         process.Start();
-        var stdout = captureStandardOutput ? ReadBoundedAsync(process.StandardOutput, outputLimit, lifetime)
-            : DrainAsync(process.StandardOutput.BaseStream, lifetime);
-        var stderr = ReadBoundedAsync(process.StandardError, errorLimit, lifetime);
+        using var outputReader = process.StandardOutput;
+        using var errorReader = process.StandardError;
+        void ResetInactivity() => inactivity?.CancelAfter(monitor!.InactivityTimeout);
+        var outputLines = monitor?.OnStandardOutputLine is { } observeOutput ? new MediaToolProcessLineReader(observeOutput, ResetInactivity) : null;
+        var errorLines = monitor?.OnStandardErrorLine is { } observeError ? new MediaToolProcessLineReader(observeError, ResetInactivity) : null;
+        var stdout = captureStandardOutput || outputLines is not null
+            ? ReadAsync(outputReader, outputLimit, captureStandardOutput, outputLines, lifetime)
+            : DrainAsync(outputReader.BaseStream, lifetime);
+        var stderr = ReadAsync(errorReader, errorLimit, true, errorLines, lifetime);
+        var completion = Task.WhenAll(stdout, stderr, process.WaitForExitAsync(lifetime.Token));
         try
         {
             process.StandardInput.Close();
-            await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(lifetime.Token)).ConfigureAwait(false);
+            await completion.WaitAsync(lifetime.Token).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return new(process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
         }
-        catch
+        catch (Exception error)
         {
+            var hardDeadlineReached = deadline.IsCancellationRequested;
+            var inactivityDeadlineReached = inactivity?.IsCancellationRequested is true;
             await lifetime.CancelAsync().ConfigureAwait(false);
-            await StopAsync(process).ConfigureAwait(false);
-            await ((Task)Task.WhenAll(stdout, stderr)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            cancellationToken.ThrowIfCancellationRequested();
-            RethrowReadFailure(stdout);
-            RethrowReadFailure(stderr);
-            if (deadline.IsCancellationRequested)
+            var cleanupError = await ReclaimAsync(process, completion).ConfigureAwait(false);
+            var failure = cancellationToken.IsCancellationRequested
+                ? new OperationCanceledException(cancellationToken)
+                : stdout.Exception?.InnerException ?? stderr.Exception?.InnerException ?? GetFailure();
+            if (cleanupError is not null)
             {
-                throw new TimeoutException($"Media probing exceeded {timeout.TotalSeconds} seconds; the child process was stopped.");
+                failure.Data["MediaToolCleanupError"] = cleanupError;
             }
 
+            ExceptionDispatchInfo.Throw(failure);
             throw;
+
+            Exception GetFailure()
+            {
+                if (hardDeadlineReached)
+                {
+                    return new TimeoutException($"The media tool exceeded its execution limit of {timeout.TotalSeconds} seconds.");
+                }
+                if (inactivityDeadlineReached)
+                {
+                    return new TimeoutException($"The media tool reported no progress for {monitor!.InactivityTimeout.TotalSeconds} seconds.");
+                }
+
+                return error;
+            }
         }
     }
 
@@ -82,26 +114,33 @@ public static class MediaToolProcess
         }
     }
 
-    private static async Task<string> ReadBoundedAsync(StreamReader reader, int limit, CancellationTokenSource lifetime)
+    private static async Task<string> ReadAsync(StreamReader reader, int limit, bool capture, MediaToolProcessLineReader? lines,
+        CancellationTokenSource lifetime)
     {
         try
         {
-            var result = new StringBuilder(Math.Min(limit, 4096));
+            var result = capture ? new StringBuilder(Math.Min(limit, 4096)) : null;
             var buffer = new char[4096];
             while (true)
             {
                 var count = await reader.ReadAsync(buffer, lifetime.Token).ConfigureAwait(false);
                 if (count == 0)
                 {
-                    return result.ToString();
+                    lines?.Complete();
+                    return result?.ToString() ?? string.Empty;
                 }
 
-                if (count > limit - result.Length)
+                if (result is not null)
                 {
-                    throw new InvalidDataException($"Media tool output exceeds the limit of {limit} characters.");
+                    if (count > limit - result.Length)
+                    {
+                        throw new InvalidDataException($"Media tool output exceeds the limit of {limit} characters.");
+                    }
+
+                    result.Append(buffer, 0, count);
                 }
 
-                result.Append(buffer, 0, count);
+                lines?.Append(buffer.AsSpan(0, count));
             }
         }
         catch
@@ -111,17 +150,29 @@ public static class MediaToolProcess
         }
     }
 
-    private static void RethrowReadFailure(Task<string> task)
+    private static async Task<Exception?> ReclaimAsync(Process process, Task completion)
     {
-        if (task.Exception?.InnerException is { } exception)
+        using var grace = new CancellationTokenSource(cleanupTimeout);
+        Exception? cleanupError = null;
+        try
         {
-            ExceptionDispatchInfo.Capture(exception).Throw();
+            await StopAsync(process, grace.Token).ConfigureAwait(false);
         }
+        catch (Exception error)
+        {
+            cleanupError = error;
+        }
+
+        var drained = ObserveCompletionAsync(completion);
+        await drained.WaitAsync(grace.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return cleanupError ?? (drained.IsCompleted ? null : new TimeoutException("The media tool output could not be drained after termination."));
     }
 
-    private static async Task StopAsync(Process process)
+    private static async Task ObserveCompletionAsync(Task completion) =>
+        await completion.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+    private static async Task StopAsync(Process process, CancellationToken cancellationToken)
     {
-        Exception? terminationError = null;
         try
         {
             if (!process.HasExited)
@@ -132,15 +183,7 @@ public static class MediaToolProcess
         catch (InvalidOperationException) when (process.HasExited)
         {
         }
-        catch (System.ComponentModel.Win32Exception error)
-        {
-            terminationError = error;
-        }
 
-        await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-        if (terminationError is not null)
-        {
-            ExceptionDispatchInfo.Capture(terminationError).Throw();
-        }
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
     }
 }

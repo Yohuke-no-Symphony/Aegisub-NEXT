@@ -2,8 +2,10 @@ using AegiNext.Application;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.Panels.SpeechAnalysis;
 using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Shortcuts;
@@ -11,6 +13,7 @@ using AegiNext.Desktop.Workspace;
 using AegiNext.Koumori;
 using AegiNext.Media.Audio;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -198,43 +201,72 @@ public sealed class TimelineSpeakerAnalysisUiTests
     [InlineData("zh-CN")]
     [InlineData("en-US")]
     [InlineData("ja-JP")]
-    public async Task SpeakerActionsFollowTheAnalysisTargetAndWrapTogether(string language)
+    public async Task SpeechAnalysisActionsStayAlignedAcrossTabsAndNarrowWidths(string language)
     {
-        await using var context = new MainWindowTestContext();
+        await using var context = new MainWindowTestContext((_, _, position, _) =>
+            Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
         await context.Session.ApplicationContext.Initialization;
+        await context.OpenMediaAsync();
+        context.ViewModel.Timeline.PlaybackRange = new(new(2), new(6));
         Localization.SetLanguage(language);
         var window = await OpenSpeakersAsync(context);
         try
         {
-            var target = UiTestActions.Find<Grid>(window, "SpeakerTarget");
+            var tabs = UiTestActions.Find<TabControl>(window, "SpeechAnalysisTabs");
+            var scope = UiTestActions.Find<Grid>(window, "SpeakerScope");
+            var scopeValue = UiTestActions.Find<TextBlock>(window, "SpeakerScopeValue");
             var selector = UiTestActions.Find<ComboBox>(window, "SpeakerProfile");
-            var analyze = UiTestActions.Find<Button>(window, "SpeakerAnalyze");
+            var filter = UiTestActions.Find<ComboBox>(window, "SpeakerFilter");
+            var analyze = UiTestActions.Find<SpeechAnalysisRunButton>(window, "SpeakerAnalyze");
             var library = UiTestActions.Find<Button>(window, "SpeakerLibrary");
+            var libraryIcon = Assert.IsType<IconText>(library.Content);
+            var libraryName = Localization.Get("Workbench.SpeakerLibrary");
             foreach (var width in new[] { 680, 320, 960 })
             {
+                tabs.SelectedIndex = 1;
                 window.Width = width;
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
 
-                var selectorBounds = BoundsInWindow(selector);
                 var analyzeBounds = BoundsInWindow(analyze);
                 var libraryBounds = BoundsInWindow(library);
-                Assert.Equal(analyzeBounds.Center.Y, libraryBounds.Center.Y, 1);
-                Assert.Equal(selectorBounds.Height, analyzeBounds.Height, 1);
+                var scopeBounds = BoundsInWindow(scope);
+                var selectorBounds = BoundsInWindow(selector);
+                var filterBounds = BoundsInWindow(filter);
+                Assert.Equal(analyzeBounds.Top, libraryBounds.Top, 1);
+                Assert.Equal(analyzeBounds.Center.Y, scopeBounds.Center.Y, 1);
+                Assert.Equal(32, analyzeBounds.Height, 1);
                 Assert.Equal(analyzeBounds.Height, libraryBounds.Height, 1);
-                Assert.InRange(libraryBounds.Left, analyzeBounds.Right, window.ClientSize.Width - libraryBounds.Width);
-
+                Assert.True(libraryBounds.Left >= scopeBounds.Right);
+                Assert.InRange(analyzeBounds.Left, libraryBounds.Right, window.ClientSize.Width - analyzeBounds.Width);
+                Assert.True(selectorBounds.Top >= analyzeBounds.Bottom);
+                Assert.True(filterBounds.Top >= selectorBounds.Bottom);
+                Assert.Equal(selectorBounds.Left, filterBounds.Left, 1);
+                Assert.Equal("00:00:02.000 – 00:00:06.000", ToolTip.GetTip(scopeValue));
+                Assert.Equal(libraryName, ToolTip.GetTip(library));
+                Assert.Equal(libraryName, AutomationProperties.GetName(library));
+                Assert.Equal("OPEN_VOICE_LIBRARY", libraryIcon.IconKey);
+                Assert.Equal(width == 320 ? string.Empty : libraryName, libraryIcon.Text);
                 if (width == 320)
                 {
-                    Assert.True(analyzeBounds.Top > selectorBounds.Bottom);
-                    Assert.Equal(BoundsInWindow(target).Left, analyzeBounds.Left, 1);
+                    Assert.Equal(32, libraryBounds.Width, 1);
                 }
                 else
                 {
-                    Assert.Equal(selectorBounds.Center.Y, analyzeBounds.Center.Y, 1);
-                    Assert.True(analyzeBounds.Left > selectorBounds.Right);
+                    Assert.True(libraryBounds.Width > 32);
                 }
+
+                tabs.SelectedIndex = 0;
+                var timing = UiTestActions.Find<SpeechAnalysisRunButton>(window, "AnalyzeButton");
+                var timingDuration = UiTestActions.Find<TextBlock>(window, "TimingScopeDuration");
+                var timingBounds = BoundsInWindow(timing);
+                Assert.Equal(analyzeBounds.Top, timingBounds.Top, 1);
+                Assert.Equal(analyzeBounds.Right, timingBounds.Right, 1);
+                Assert.Equal(analyzeBounds.Height, timingBounds.Height, 1);
+                Assert.Equal(analyzeBounds.Width, timingBounds.Width, 1);
+                Assert.True(BoundsInWindow(timingDuration).Right <= timingBounds.Left);
+                Assert.Equal("00:00:20.000", ToolTip.GetTip(timingDuration));
             }
         }
         finally
@@ -284,11 +316,14 @@ public sealed class TimelineSpeakerAnalysisUiTests
         try
         {
             await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            var analysis = review.AnalyzeCommand.ExecuteAsync(null);
+            UiTestActions.Click(window, "SpeakerAnalyze");
+            var analysis = Assert.IsAssignableFrom<Task>(review.AnalyzeCommand.ExecutionTask);
             Assert.True(review.IsRunning);
             Assert.True(review.CancelCommand.CanExecute(null));
-            Assert.False(analyze.IsEffectivelyEnabled);
-            review.CancelCommand.Execute(null);
+            Assert.Same(review.CancelCommand, analyze.Command);
+            Assert.True(analyze.IsEffectivelyEnabled);
+            UiTestActions.Click(window, "SpeakerAnalyze");
+            Assert.False(review.CancelCommand.CanExecute(null));
             gate.Finish.TrySetResult();
             gate.Cleanup.TrySetResult();
             await analysis.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);

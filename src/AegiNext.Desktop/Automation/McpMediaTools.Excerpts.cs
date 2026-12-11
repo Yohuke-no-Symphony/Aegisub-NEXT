@@ -65,7 +65,7 @@ internal sealed partial class McpMediaTools
     }
 
     internal static Task WriteWavAsync(string ffmpeg, string sourcePath, int audioIndex, MediaTime mediaStart,
-        MediaTime duration, string outputPath, bool forRecognition, CancellationToken cancellationToken)
+        MediaTime duration, string outputPath, bool forRecognition, CancellationToken cancellationToken, Action<long>? reportProgress = null)
     {
         var arguments = CreateExcerptArguments(sourcePath, mediaStart, duration);
         arguments.AddRange(["-map", Stream(audioIndex), "-vn", "-c:a", forRecognition ? "pcm_s16le" : "pcm_s24le",
@@ -75,7 +75,34 @@ internal sealed partial class McpMediaTools
             arguments.AddRange(["-ac", "1", "-ar", "16000"]);
         }
 
-        return RunExcerptAsync(ffmpeg, arguments, outputPath, cancellationToken);
+        MediaToolProcessMonitor? monitor = null;
+        if (reportProgress is not null)
+        {
+            arguments.AddRange(["-progress", "pipe:1", "-nostats"]);
+            var durationUs = ToMicroseconds(duration);
+            var completedUs = 0L;
+            monitor = new(TimeSpan.FromMinutes(5), OnStandardOutputLine: line =>
+            {
+                const string OUT_TIME = "out_time_us=";
+                if (!line.StartsWith(OUT_TIME, StringComparison.Ordinal) ||
+                    !long.TryParse(line.AsSpan(OUT_TIME.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var timestamp))
+                {
+                    return false;
+                }
+
+                var completed = Math.Min(timestamp, durationUs);
+                if (completed <= completedUs)
+                {
+                    return false;
+                }
+
+                completedUs = completed;
+                reportProgress(completed);
+                return true;
+            });
+        }
+
+        return RunExcerptAsync(ffmpeg, arguments, outputPath, cancellationToken, monitor);
     }
 
     private static Task WriteMp4Async(string ffmpeg, McpMediaSource source, MediaTimeRange range, string outputPath,
@@ -104,11 +131,11 @@ internal sealed partial class McpMediaTools
     }
 
     private static async Task RunExcerptAsync(string ffmpeg, List<string> arguments, string outputPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, MediaToolProcessMonitor? monitor = null)
     {
         arguments.AddRange(["-n", outputPath]);
-        var result = await MediaToolProcess.RunAsync(ffmpeg, arguments, mediaToolTimeout, 65536, 65536,
-            cancellationToken).ConfigureAwait(false);
+        var result = await MediaToolProcess.RunAsync(ffmpeg, arguments, mediaToolTimeout, 65536, 65536, cancellationToken,
+            workingDirectory: null, captureStandardOutput: monitor is null, monitor: monitor).ConfigureAwait(false);
         var output = new FileInfo(outputPath);
         if (result.ExitCode != 0 || !output.Exists || output.Length == 0)
         {

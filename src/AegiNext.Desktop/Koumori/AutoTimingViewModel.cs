@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Workspace;
@@ -20,14 +21,17 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     private int selectedCount;
     private MediaTime? mediaDuration;
     private readonly HashSet<KoumoriPreviewRow> trackedRows = [];
-    private double progress;
+    private AegiTaskHandle<KoumoriPreview>? analysisTask;
+    private AegiTaskSnapshot? taskSnapshot;
+    private double? analysisFraction;
+    private bool cancelRequested;
     private string errorMessage = string.Empty;
 
     internal AutoTimingViewModel(WorkbenchSession session)
     {
         this.session = session;
         RunCommand = new AsyncRelayCommand(RunAsync, () => CanRun);
-        CancelCommand = new RelayCommand(() => RunCommand.Cancel(), () => IsBusy);
+        CancelCommand = new RelayCommand(CancelAnalysis, () => IsBusy && !IsCancelling && taskSnapshot?.CanCancel != false);
         ApplyCommand = new RelayCommand(Apply, () => !IsBusy && preview is not null && selectedCount > 0);
         AuditionCommand = new AsyncRelayCommand(AuditionAsync, () => !IsBusy && preview is not null && SelectedRow is not null);
         SelectAllCommand = new RelayCommand(() => SelectAll(true), () => CanEdit && selectedCount < Rows.Count);
@@ -48,8 +52,9 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     public IRelayCommand SelectAllCommand { get; }
     public IRelayCommand SelectNoneCommand { get; }
     public IRelayCommand AnalysisCommand => IsBusy ? CancelCommand : RunCommand;
-    public string AnalysisLabel => Localization.Get(IsBusy ? "Koumori.Cancel" : "Koumori.Run");
-    public string AnalysisIcon => IsBusy ? "Cancel" : "AUTO_TIMING";
+    public bool IsCancelling => IsBusy && (cancelRequested || taskSnapshot?.State == AegiTaskState.Cancelling);
+    public string? AnalysisStage => taskSnapshot?.Progress.Stage;
+    public double? AnalysisFraction => analysisFraction;
     public bool IsBusy
     {
         get => isBusy;
@@ -58,25 +63,20 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
             if (SetProperty(ref isBusy, value))
             {
                 OnPropertyChanged(nameof(CanEdit));
+                OnPropertyChanged(nameof(ShowEmptyState));
                 OnPropertyChanged(nameof(AnalysisCommand));
-                OnPropertyChanged(nameof(AnalysisLabel));
-                OnPropertyChanged(nameof(AnalysisIcon));
+                OnPropertyChanged(nameof(IsCancelling));
                 RefreshCommands();
             }
         }
     }
     private bool CanRun => !IsBusy && session.CanAnalyzeKoumori && !session.IsProjectBusy;
-    public bool CanInvokeAnalysis => IsBusy || CanRun;
     public bool CanEdit => !IsBusy;
     public string DurationText => mediaDuration is { } duration ? WorkbenchSession.FormatTime(duration) : string.Empty;
     public bool HasNoResults => Rows.Count == 0;
+    public bool ShowEmptyState => HasNoResults && !IsBusy;
     public string EmptyText => Localization.Get(session.CanAnalyzeKoumori ? "SpeechAnalysis.EmptyTiming" : "Koumori.Unavailable");
     public string SelectionSummary => Localization.Format("SpeechAnalysis.SelectedIntervals", selectedCount);
-    public double Progress
-    {
-        get => progress;
-        private set => SetProperty(ref progress, value);
-    }
     public string Error
     {
         get => errorMessage;
@@ -103,21 +103,15 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
+        cancelRequested = false;
+        analysisFraction = null;
         IsBusy = true;
         preview = null;
         ResetRows();
-        Progress = 0;
         Error = string.Empty;
         try
         {
-            var value = await session.AnalyzeKoumoriAsync(cancellationToken,
-                new Progress<double>(fraction =>
-                {
-                    if (!disposed)
-                    {
-                        Progress = fraction * 100;
-                    }
-                }));
+            var value = await session.AnalyzeKoumoriAsync(cancellationToken, progress: null, observeTask: ObserveAnalysisTask);
             if (disposed || !session.IsKoumoriPreviewContextCurrent(value))
             {
                 return;
@@ -147,11 +141,70 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            StopObservingTask();
             if (!disposed)
             {
                 IsBusy = false;
-                RefreshCommands();
+                taskSnapshot = null;
+                analysisFraction = null;
+                OnPropertyChanged(nameof(AnalysisStage));
+                OnPropertyChanged(nameof(AnalysisFraction));
             }
+        }
+    }
+
+    private void ObserveAnalysisTask(AegiTaskHandle<KoumoriPreview> handle)
+    {
+        analysisTask = handle;
+        session.ApplicationContext.Tasks.Changed += OnAnalysisTaskChanged;
+        RefreshAnalysisProgress();
+    }
+
+    private void StopObservingTask()
+    {
+        session.ApplicationContext.Tasks.Changed -= OnAnalysisTaskChanged;
+        analysisTask = null;
+    }
+
+    private void OnAnalysisTaskChanged(object? sender, EventArgs e)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            RefreshAnalysisProgress();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(RefreshAnalysisProgress);
+        }
+    }
+
+    private void RefreshAnalysisProgress()
+    {
+        var current = analysisTask?.Snapshot;
+        if (disposed || current is null || ReferenceEquals(taskSnapshot, current))
+        {
+            return;
+        }
+
+        taskSnapshot = current;
+        if (current.Progress.Fraction is { } measured && double.IsFinite(measured))
+        {
+            analysisFraction = Math.Max(analysisFraction ?? 0, measured);
+        }
+        OnPropertyChanged(nameof(AnalysisStage));
+        OnPropertyChanged(nameof(AnalysisFraction));
+        OnPropertyChanged(nameof(IsCancelling));
+        CancelCommand.NotifyCanExecuteChanged();
+    }
+
+    private void CancelAnalysis()
+    {
+        if (CancelCommand.CanExecute(null))
+        {
+            cancelRequested = true;
+            OnPropertyChanged(nameof(IsCancelling));
+            CancelCommand.NotifyCanExecuteChanged();
+            RunCommand.Cancel();
         }
     }
 
@@ -262,6 +315,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
             }
         }
         OnPropertyChanged(nameof(HasNoResults));
+        OnPropertyChanged(nameof(ShowEmptyState));
         RefreshSelection();
     }
 
@@ -327,7 +381,6 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
 
     private void RefreshCommands()
     {
-        OnPropertyChanged(nameof(CanInvokeAnalysis));
         RunCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
         ApplyCommand.NotifyCanExecuteChanged();
@@ -338,7 +391,6 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
 
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        OnPropertyChanged(nameof(AnalysisLabel));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(SelectionSummary));
     }
@@ -346,6 +398,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         disposed = true;
+        StopObservingTask();
         Localization.LanguageChanged -= OnLanguageChanged;
         session.KoumoriContextChanged -= OnContextChanged;
         session.ViewModel.PropertyChanged -= OnAvailabilityChanged;

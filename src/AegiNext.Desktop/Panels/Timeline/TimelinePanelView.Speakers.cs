@@ -18,6 +18,14 @@ internal sealed partial class TimelinePanelView
         }
     }
 
+    private void OnSpeakerAnalysisStatusChanged(object? sender, EventArgs e)
+    {
+        if (!disposed)
+        {
+            viewModel.SpeakerReview.RefreshAnalysisStatus();
+        }
+    }
+
     private void OnSpeakerTurnSelected(object? sender, TimelineSelectionEventArgs e) =>
         viewModel.SpeakerReview.SelectTurn(e.Id);
 

@@ -17,22 +17,8 @@
             </Button>
           </TextBox.InnerRightContent>
         </TextBox>
-        <Button Name="VoiceCreateRole" Grid.Column="1" Height="32" IsEnabled="{Binding CanEdit}">
+        <Button Name="VoiceCreateRole" Grid.Column="1" Height="32" Command="{Binding CreateCommand}">
           <common:IconText IconKey="AddTrack" Text="{Loc Key=EffectLibrary.VoiceNewRole}" />
-          <Button.Flyout>
-            <Flyout>
-              <StackPanel Spacing="8" MinWidth="230">
-                <TextBox Name="NewVoiceRoleName" MaxLength="128" Text="{Binding NewRoleName, Mode=TwoWay}"
-                         PlaceholderText="{Loc Key=Workbench.SpeakerName}" AutomationProperties.Name="{Loc Key=Workbench.SpeakerName}" />
-                <Button HorizontalAlignment="Stretch" Command="{Binding CreateCommand}" CommandParameter="{x:Static voice:VoiceSampleSource.FILE}"
-                        Content="{Loc Key=Workbench.SpeakerEnrollFile}" />
-                <Button HorizontalAlignment="Stretch" Command="{Binding CreateCommand}" CommandParameter="{x:Static voice:VoiceSampleSource.RANGE}"
-                        Content="{Loc Key=Workbench.SpeakerEnrollRange}" />
-                <Button HorizontalAlignment="Stretch" Command="{Binding CreateCommand}" CommandParameter="{x:Static voice:VoiceSampleSource.UTTERANCE}"
-                        Content="{Loc Key=Workbench.SpeakerEnrollTurn}" />
-              </StackPanel>
-            </Flyout>
-          </Button.Flyout>
         </Button>
       </Grid>
       <Border Grid.Row="1" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource SettingsBorder}"
@@ -61,8 +47,22 @@
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
           <Ellipse Width="8" Height="8" Fill="{Binding SelectedColor}" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="1" Text="{Binding SelectedName}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedName}" />
+          <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+            <TextBlock Grid.ColumnSpan="3" IsVisible="{Binding !IsRenaming}" Text="{Binding SelectedName}" FontWeight="SemiBold"
+                       FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedName}" />
+            <TextBox Name="VoiceRoleNameInput" Height="32" MaxLength="128" IsVisible="{Binding IsRenaming}"
+                     IsReadOnly="{Binding IsBusy}" Text="{Binding RoleNameDraft, Mode=TwoWay}" KeyDown="OnRoleNameKeyDown"
+                     AutomationProperties.Name="{Loc Key=Workbench.SpeakerName}" />
+            <Button Name="VoiceSaveRoleName" Grid.Column="1" Classes="icon-button" Width="32" Height="32"
+                    IsVisible="{Binding IsRenaming}" Command="{Binding SaveRoleNameCommand}"
+                    ToolTip.Tip="{Loc Key=Workbench.Save}" AutomationProperties.Name="{Loc Key=Workbench.Save}">
+              <icons:MaterialIcon Kind="Check" Width="16" Height="16" />
+            </Button>
+            <Button Grid.Column="2" Classes="icon-button" Width="32" Height="32" IsVisible="{Binding IsRenaming}"
+                    Command="{Binding CancelRenameCommand}" ToolTip.Tip="{Loc Key=Workbench.Cancel}" AutomationProperties.Name="{Loc Key=Workbench.Cancel}">
+              <icons:MaterialIcon Kind="Close" Width="16" Height="16" />
+            </Button>
+          </Grid>
           <Button Name="VoiceAddSample" Grid.Column="2" Height="32" IsEnabled="{Binding CanEdit}">
             <common:IconText IconKey="AddTrack" Text="{Loc Key=EffectLibrary.VoiceAddSample}" />
             <Button.Flyout>
@@ -82,16 +82,21 @@
             <icons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" />
             <Button.Flyout>
               <MenuFlyout>
+                <MenuItem Name="VoiceRenameRole" Header="{Loc Key=EffectLibrary.VoiceRenameRole}" Command="{Binding StartRenameCommand}" />
                 <MenuItem Header="{Loc Key=Workbench.SpeakerRemove}" Command="{Binding RemoveRoleCommand}" />
               </MenuFlyout>
             </Button.Flyout>
           </Button>
         </Grid>
-        <TextBlock Grid.Row="1" Classes="field" Text="{Loc Key=EffectLibrary.VoiceSavedSamples}" />
+        <StackPanel Grid.Row="1" Spacing="4">
+          <TextBlock IsVisible="{Binding HasInvalidRoleName}" Classes="field" Foreground="{DynamicResource SettingsError}"
+                     Text="{Loc Key=EffectLibrary.VoiceInvalidRoleName}" TextWrapping="Wrap" />
+          <TextBlock Classes="field" Text="{Loc Key=EffectLibrary.VoiceSavedSamples}" />
+        </StackPanel>
         <Border Grid.Row="2" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource SettingsBorder}"
                 BorderThickness="1" CornerRadius="6" ClipToBounds="True">
           <Grid RowDefinitions="Auto,*">
-            <Border Background="{DynamicResource SettingsSurface}" BorderBrush="{DynamicResource SettingsBorder}"
+            <Border IsVisible="{Binding HasSamples}" Background="{DynamicResource SettingsSurface}" BorderBrush="{DynamicResource SettingsBorder}"
                     BorderThickness="0,0,0,1">
               <Grid Width="{Binding #VoiceSamples.Scroll.Viewport.Width, FallbackValue=0}" HorizontalAlignment="Left">
                 <Grid ColumnDefinitions="*,84,72" ColumnSpacing="8" Margin="10,6">
@@ -101,7 +106,7 @@
                 </Grid>
               </Grid>
             </Border>
-            <ListBox Name="VoiceSamples" Grid.Row="1" ItemsSource="{Binding Samples}" Background="Transparent"
+            <ListBox Name="VoiceSamples" Grid.Row="1" IsVisible="{Binding HasSamples}" ItemsSource="{Binding Samples}" Background="Transparent"
                      BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceSavedSamples}">
               <ListBox.Styles>
@@ -134,6 +139,8 @@
                 </DataTemplate>
               </ListBox.ItemTemplate>
             </ListBox>
+            <TextBlock Name="VoiceNoSamples" Grid.Row="1" Margin="12" IsVisible="{Binding !HasSamples}" Classes="field"
+                       Text="{Loc Key=EffectLibrary.VoiceNoSamples}" TextWrapping="Wrap" />
           </Grid>
         </Border>
         <ProgressBar Grid.Row="3" Height="3" IsVisible="{Binding IsBusy}" IsIndeterminate="True"

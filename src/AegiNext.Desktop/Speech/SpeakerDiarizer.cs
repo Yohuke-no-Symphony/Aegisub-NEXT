@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using SherpaOnnx;
 
 namespace AegiNext.Desktop.Speech;
@@ -11,16 +12,17 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
     private readonly SpeakerEmbeddingExtractor extractor = new(new() { Model = embedding, NumThreads = 2 });
     internal List<SpeakerAcousticProfile> Profiles { get; } = [];
 
-    internal List<SpeakerInferenceTurn> Analyze(SpeakerWaveFile wave)
+    internal List<SpeakerInferenceTurn> Analyze(SpeakerWaveFile wave, Action<long, long> reportProgress)
     {
         var all = new List<SpeakerActivityInterval>();
+        reportProgress(0, wave.SampleCount);
         for (long coreStart = 0; coreStart < wave.SampleCount; coreStart += BLOCK_SAMPLES)
         {
             var coreEnd = Math.Min(wave.SampleCount, coreStart + BLOCK_SAMPLES);
             var windowStart = Math.Max(0, coreStart - CONTEXT_SAMPLES);
             var windowEnd = Math.Min(wave.SampleCount, coreEnd + CONTEXT_SAMPLES);
             var pcm = wave.Read(windowStart, checked((int)(windowEnd - windowStart)));
-            var detected = diarizer.Process(pcm);
+            var detected = ProcessBlock(pcm, coreStart, coreEnd, wave.SampleCount, reportProgress);
             var local = detected.Select(segment => new SpeakerActivityInterval(segment.Speaker,
                     Math.Clamp(windowStart + (long)Math.Round(segment.Start * RATE), coreStart, coreEnd),
                     Math.Clamp(windowStart + (long)Math.Round(segment.End * RATE), coreStart, coreEnd), segment.Confidence))
@@ -50,8 +52,38 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
                 global.CleanReference ??= evidence.CleanReference;
                 all.AddRange(group.Select(value => value with { Speaker = global.Index }));
             }
+
+            reportProgress(coreEnd, wave.SampleCount);
         }
         return SpeakerActivityMap.Split(all);
+    }
+
+    private OfflineSpeakerDiarizationSegment[] ProcessBlock(float[] pcm, long coreStart, long coreEnd, long totalSamples,
+        Action<long, long> reportProgress)
+    {
+        ExceptionDispatchInfo? progressError = null;
+        var result = diarizer.ProcessWithCallback(pcm, ReportChunk, IntPtr.Zero);
+        progressError?.Throw();
+        return result;
+
+        int ReportChunk(int completedChunks, int totalChunks, IntPtr _)
+        {
+            if (progressError is null && completedChunks > 0 && completedChunks <= totalChunks)
+            {
+                try
+                {
+                    var position = coreStart + (coreEnd - coreStart) * completedChunks / totalChunks;
+                    reportProgress(Math.Min(position, coreEnd - 1), totalSamples);
+                }
+                catch (Exception error)
+                {
+                    progressError = ExceptionDispatchInfo.Capture(error);
+                }
+            }
+
+            // Sherpa reports progress here. The parent process handles cancellation.
+            return 0;
+        }
     }
 
     private SpeakerAcousticProfile GetEvidence(SpeakerWaveFile wave, int speaker, List<SpeakerInferenceTurn> turns,

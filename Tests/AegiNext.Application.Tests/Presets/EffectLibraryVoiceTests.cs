@@ -59,7 +59,7 @@ public sealed class EffectLibraryVoiceTests
     }
 
     [Fact]
-    public async Task ExistingRoleRegistrationAndLastSampleRemovalRevalidateInsideRepositoryCommit()
+    public async Task LastSampleRemovalPreservesTheRoleAndRegistrationCannotReviveADeletedRole()
     {
         using var directory = new TemporaryProjectDirectory();
         using var first = new EffectLibraryRepository(Path.Combine(directory.Path, "library"));
@@ -75,13 +75,92 @@ public sealed class EffectLibraryVoiceTests
         var captured = await first.CaptureVoiceSamplesAsync(Path.Combine(directory.Path, "analysis"));
         Assert.Equal(2, captured.Count);
 
-        await first.RemoveVoiceSampleAsync(role.Id, samples[0].Sha256, removeRoleIfLast: false);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => second.RemoveVoiceSampleAsync(role.Id, samples[1].Sha256, removeRoleIfLast: false));
-        Assert.Equal(samples[1].Sha256, Assert.Single(Assert.Single(second.Snapshot.Voices).Samples).Sha256);
-        await second.RemoveVoiceSampleAsync(role.Id, samples[1].Sha256, removeRoleIfLast: true);
+        await first.RemoveVoiceSampleAsync(role.Id, samples[0].Sha256);
+        await second.RemoveVoiceSampleAsync(role.Id, samples[1].Sha256);
+        var empty = Assert.Single(second.Snapshot.Voices);
+        Assert.Equal(role, empty.Speaker);
+        Assert.Empty(empty.Samples);
+        Assert.Empty(Directory.GetFiles(Path.Combine(first.DirectoryPath, "voices"), "*.wav"));
+        await first.RegisterVoiceSampleAsync(role, secondPath, requireExisting: true);
+        Assert.Equal(samples[1].Sha256, Assert.Single(Assert.Single(first.Snapshot.Voices).Samples).Sha256);
+        await second.RemoveVoiceAsync(role.Id);
         await Assert.ThrowsAsync<InvalidOperationException>(() => first.RegisterVoiceSampleAsync(role, firstPath, requireExisting: true));
         Assert.Empty(first.Snapshot.Voices);
         Assert.All(captured, sample => Assert.True(File.Exists(sample.AudioPath)));
+    }
+
+    [Fact]
+    public async Task ConcurrentDefaultNamesAreAllocatedInsideTheCommitAndRenamePreservesVoiceIdentity()
+    {
+        using var directory = new TemporaryProjectDirectory();
+        using var first = new EffectLibraryRepository(Path.Combine(directory.Path, "library"));
+        using var second = new EffectLibraryRepository(first.DirectoryPath);
+        await first.CreateVoiceAsync(new() { Name = "新角色" });
+        var created = await Task.WhenAll(first.CreateVoiceAsync(new() { Name = "新角色" }),
+            second.CreateVoiceAsync(new() { Name = "新角色" }));
+        Assert.Equal(["新角色 2", "新角色 3"], created.Select(speaker => speaker.Name).Order(StringComparer.Ordinal));
+        await first.LoadAsync();
+        Assert.Equal(3, first.Snapshot.Voices.Length);
+        Assert.All(first.Snapshot.Voices, role => Assert.Empty(role.Samples));
+        Assert.False(Directory.Exists(Path.Combine(first.DirectoryPath, "voices")));
+
+        var role = created[0];
+        var source = Path.Combine(directory.Path, "sample.wav");
+        await File.WriteAllBytesAsync(source, Wav(11));
+        await first.RegisterVoiceSampleAsync(role, source, requireExisting: true);
+        var sample = Assert.Single(first.Snapshot.Voices.Single(voice => voice.Speaker.Id == role.Id).Samples);
+        await second.RenameVoiceAsync(role.Id, "  New display name  ");
+        await first.LoadAsync();
+        var renamed = Assert.Single(first.Snapshot.Voices, voice => voice.Speaker.Id == role.Id);
+        Assert.Equal(role with { Name = "New display name" }, renamed.Speaker);
+        Assert.Equal(sample.Sha256, Assert.Single(renamed.Samples).Sha256);
+        Assert.Equal(sample.AddedAtUtc, renamed.Samples[0].AddedAtUtc);
+        await Assert.ThrowsAsync<InvalidDataException>(() => second.RenameVoiceAsync(role.Id, " "));
+        Assert.Equal("New display name", second.Snapshot.Voices.Single(voice => voice.Speaker.Id == role.Id).Speaker.Name);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MetadataOnlyRolesRoundTripAndCannotReplaceExistingSamplesByDefault(bool standalone)
+    {
+        using var directory = new TemporaryProjectDirectory();
+        using var repository = new EffectLibraryRepository(Path.Combine(directory.Path, "library"));
+        var transfer = Transfer(repository);
+        var role = await repository.CreateVoiceAsync(new() { Name = "Separate character", Color = "#AA7733" });
+        var voice = Assert.Single(repository.Snapshot.Voices);
+        var path = Path.Combine(directory.Path, standalone ? "role.aegivoice" : "role.aegilibrary");
+        if (standalone)
+        {
+            await transfer.ExportVoiceAsync(voice, path);
+        }
+        else
+        {
+            await transfer.ExportPackageAsync([], [], path, voices: [voice]);
+        }
+        using (var archive = ZipFile.OpenRead(path))
+        {
+            var entry = Assert.Single(archive.Entries);
+            Assert.Equal("manifest.json", entry.FullName);
+            using var manifestStream = entry.Open();
+            using var document = JsonDocument.Parse(manifestStream);
+            Assert.Empty(document.RootElement.GetProperty("voices")[0].GetProperty("samples").EnumerateArray());
+        }
+        using var received = new EffectLibraryRepository(Path.Combine(directory.Path, "received"));
+        var import = Transfer(received);
+        await import.CommitImportAsync(await import.AnalyzeImportAsync([path]), new Dictionary<int, EffectLibraryImportDecision>());
+        Assert.Equal(role, Assert.Single(received.Snapshot.Voices).Speaker);
+        Assert.Empty(Assert.Single(received.Snapshot.Voices).Samples);
+        var source = Path.Combine(directory.Path, "sample.wav");
+        await File.WriteAllBytesAsync(source, Wav(12));
+        await received.RegisterVoiceSampleAsync(role, source, requireExisting: true);
+        var conflict = await import.AnalyzeImportAsync([path]);
+        Assert.True(Assert.Single(conflict.Rows).CanReplace);
+        await import.CommitImportAsync(conflict, new Dictionary<int, EffectLibraryImportDecision>());
+        Assert.Single(Assert.Single(received.Snapshot.Voices).Samples);
+        await import.CommitImportAsync(conflict, new Dictionary<int, EffectLibraryImportDecision> { [0] = EffectLibraryImportDecision.REPLACE });
+        Assert.Equal(role, Assert.Single(received.Snapshot.Voices).Speaker);
+        Assert.Empty(Assert.Single(received.Snapshot.Voices).Samples);
     }
 
     [Fact]

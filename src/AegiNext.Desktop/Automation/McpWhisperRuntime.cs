@@ -52,11 +52,11 @@ internal static class McpWhisperRuntime
     }
 
     private static Task<MediaToolProcessOutput> RunAsync(string executable, IReadOnlyList<string> arguments, TimeSpan timeout,
-        string directory, CancellationToken cancellationToken)
+        string directory, CancellationToken cancellationToken, MediaToolProcessMonitor? monitor)
     {
         var queryingVersion = arguments.Count == 1 && arguments[0] == "--version";
         return MediaToolProcess.RunAsync(executable, arguments, timeout, queryingVersion ? 4096 : 65536, queryingVersion ? 4096 : 65536,
-            cancellationToken, directory, captureStandardOutput: queryingVersion);
+            cancellationToken, directory, captureStandardOutput: queryingVersion, monitor: monitor);
     }
 
     internal static bool IsCompatible(MediaToolProcessOutput output) =>

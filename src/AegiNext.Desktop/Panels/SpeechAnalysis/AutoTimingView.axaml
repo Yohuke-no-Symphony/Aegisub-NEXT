@@ -1,22 +1,18 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis"
              xmlns:koumori="using:AegiNext.Desktop.Koumori"
              x:Class="AegiNext.Desktop.Panels.SpeechAnalysis.AutoTimingView" x:DataType="koumori:AutoTimingViewModel">
   <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Margin="0,12,0,0">
-    <StackPanel Spacing="8">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-        <WrapPanel ItemSpacing="8" LineSpacing="2" VerticalAlignment="Center">
-          <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Scope}" />
-          <TextBlock Text="{Loc Key=SpeechAnalysis.WholeAudio}" />
-          <TextBlock Classes="field" Text="{Binding DurationText}" />
-        </WrapPanel>
-        <Button Name="AnalyzeButton" Grid.Column="1" Command="{Binding AnalysisCommand}" IsEnabled="{Binding CanInvokeAnalysis}" Classes="accent"
-                AutomationProperties.Name="{Binding AnalysisLabel}">
-          <common:IconText Text="{Binding AnalysisLabel}" IconKey="{Binding AnalysisIcon}" />
-        </Button>
-      </Grid>
-      <ProgressBar Name="AnalysisProgress" Minimum="0" Maximum="100" Value="{Binding Progress}" IsVisible="{Binding IsBusy}" />
-    </StackPanel>
+    <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" Height="{StaticResource WorkbenchControlHeight}">
+      <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Scope}" VerticalAlignment="Center" />
+      <TextBlock Grid.Column="1" Text="{Loc Key=SpeechAnalysis.WholeAudio}" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock Name="TimingScopeDuration" Grid.Column="2" Classes="field" Text="{Binding DurationText}" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DurationText}" />
+      <speech:SpeechAnalysisRunButton Name="AnalyzeButton" Grid.Column="3" Command="{Binding AnalysisCommand}"
+                                      IsRunning="{Binding IsBusy}" IsCancelling="{Binding IsCancelling}"
+                                      Stage="{Binding AnalysisStage}" Fraction="{Binding AnalysisFraction}" />
+    </Grid>
     <WrapPanel Name="TimingToolbar" Grid.Row="1" ItemSpacing="8" LineSpacing="4">
       <WrapPanel.Styles>
         <Style Selector="WrapPanel#TimingToolbar > Button">
@@ -69,7 +65,7 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock Grid.Row="1" Classes="field" Text="{Binding EmptyText}" IsVisible="{Binding HasNoResults}"
+        <TextBlock Grid.Row="1" Classes="field" Text="{Binding EmptyText}" IsVisible="{Binding ShowEmptyState}"
                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,4" TextWrapping="Wrap" IsHitTestVisible="False" />
       </Grid>
     </Border>

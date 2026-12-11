@@ -6,46 +6,37 @@ namespace AegiNext.Desktop.Panels.SpeechAnalysis;
 
 internal sealed partial class SpeakerReviewView : UserControl
 {
-    private const double COMPACT_WIDTH = 760;
-    private readonly Grid header;
+    private const double COMPACT_LIBRARY_WIDTH = 360;
+    private const double COMPACT_REVIEW_WIDTH = 760;
+    private readonly Button library;
     private readonly Grid body;
     private readonly Border review;
-    private readonly Grid scope;
-    private readonly WrapPanel options;
-    private bool compact;
+    private bool compactReview;
 
     public SpeakerReviewView()
     {
         DataContext = null;
         AvaloniaXamlLoader.Load(this);
-        header = this.FindControl<Grid>("SpeakerAnalysisHeader")!;
+        library = this.FindControl<Button>("SpeakerLibrary")!;
         body = this.FindControl<Grid>("SpeakerReviewBody")!;
         review = this.FindControl<Border>("SpeakerReviewDetails")!;
-        scope = this.FindControl<Grid>("SpeakerScope")!;
-        options = this.FindControl<WrapPanel>("SpeakerAnalysisOptions")!;
         SizeChanged += OnPanelSizeChanged;
     }
 
     private void OnPanelSizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        var narrow = e.NewSize.Width < COMPACT_WIDTH;
-        if (compact == narrow)
+        library.Classes.Set("icon-button", e.NewSize.Width <= COMPACT_LIBRARY_WIDTH);
+
+        var narrowReview = e.NewSize.Width < COMPACT_REVIEW_WIDTH;
+        if (compactReview != narrowReview)
         {
-            return;
+            compactReview = narrowReview;
+            body.ColumnDefinitions[1].Width = compactReview ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
+            body.RowDefinitions[1].Height = compactReview ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            body.ColumnSpacing = compactReview ? 0 : 12;
+            body.RowSpacing = compactReview ? 8 : 0;
+            Grid.SetRow(review, compactReview ? 1 : 0);
+            Grid.SetColumn(review, compactReview ? 0 : 1);
         }
-
-        compact = narrow;
-        header.RowSpacing = compact ? 8 : 0;
-        Grid.SetColumnSpan(scope, compact ? 2 : 1);
-        Grid.SetRow(options, compact ? 1 : 0);
-        Grid.SetColumn(options, compact ? 0 : 1);
-        Grid.SetColumnSpan(options, compact ? 2 : 1);
-
-        body.ColumnDefinitions[1].Width = compact ? new GridLength(0) : new GridLength(2, GridUnitType.Star);
-        body.RowDefinitions[1].Height = compact ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        body.ColumnSpacing = compact ? 0 : 12;
-        body.RowSpacing = compact ? 8 : 0;
-        Grid.SetRow(review, compact ? 1 : 0);
-        Grid.SetColumn(review, compact ? 0 : 1);
     }
 }

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 
 namespace AegiNext.Media.TestHost;
@@ -35,13 +37,46 @@ public static class ProbeTestHost
                     await output.WriteAsync(new string('x', 4096)).ConfigureAwait(false);
                     await output.FlushAsync().ConfigureAwait(false);
                 }
+            case "progress-lines":
+                await Console.Out.WriteAsync("progress 1\r").ConfigureAwait(false);
+                await Console.Out.FlushAsync().ConfigureAwait(false);
+                await Console.Out.WriteAsync("\n" + new string('x', 100_000) + "\nprogress ").ConfigureAwait(false);
+                await Console.Out.FlushAsync().ConfigureAwait(false);
+                await Console.Out.WriteAsync("2").ConfigureAwait(false);
+                await Console.Error.WriteAsync("noise\rprogress 3\nend").ConfigureAwait(false);
+                return 0;
+            case "progress":
+                await WriteProcessIdAsync(args[1]).ConfigureAwait(false);
+                var advancing = args[2] == "advance";
+                for (var index = 1; index <= 8 || !advancing; index++)
+                {
+                    Console.WriteLine(FormattableString.Invariant($"progress {(advancing ? index : 1)}"));
+                    Console.WriteLine("diagnostic");
+                    await Task.Delay(350).ConfigureAwait(false);
+                }
+                return 0;
             case "wait":
-                await File.WriteAllTextAsync(args[1] + ".writing", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
-                File.Move(args[1] + ".writing", args[1]);
+                await WriteProcessIdAsync(args[1]).ConfigureAwait(false);
                 await Task.Delay(Timeout.InfiniteTimeSpan).ConfigureAwait(false);
                 return 0;
+            case "wait-tree":
+                var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+                start.ArgumentList.Add("wait");
+                start.ArgumentList.Add(args[2]);
+                using (var child = Process.Start(start)!)
+                {
+                    await WriteProcessIdAsync(args[1]).ConfigureAwait(false);
+                    await child.WaitForExitAsync().ConfigureAwait(false);
+                    return child.ExitCode;
+                }
             default:
                 return 64;
         }
+    }
+
+    private static async Task WriteProcessIdAsync(string file)
+    {
+        await File.WriteAllTextAsync(file + ".writing", Environment.ProcessId.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
+        File.Move(file + ".writing", file);
     }
 }

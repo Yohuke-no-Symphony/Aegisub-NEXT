@@ -31,7 +31,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         this.session = session;
         this.timeline = timeline;
         AnalyzeCommand = new(AnalyzeAsync, () => session.CanAnalyzeSpeakers && !IsRunning);
-        CancelCommand = new(session.CancelSpeakerAnalysis, () => IsRunning);
+        CancelCommand = new(CancelAnalysis, () => IsRunning && !IsCancelling && session.SpeakerAnalysisStatus?.CanCancel != false);
         OpenLibraryCommand = new(() => session.RequestEffectLibraryAsync(EffectLibraryPage.VOICES));
         PreviousCommand = new(() => MoveSelection(-1), () => selectedIndex > 0);
         NextCommand = new(() => MoveSelection(1), () => selectedIndex < Results.Count - 1);
@@ -51,12 +51,16 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     public IReadOnlyList<SpeakerChoice> Profiles { get; private set; } = [];
     public IReadOnlyList<SpeakerResultRow> Results { get; private set; } = [];
     public bool IsRunning => session.IsSpeakerAnalysisRunning;
+    public bool IsCancelling => session.IsSpeakerAnalysisCancelling;
+    public string? AnalysisStage => session.SpeakerAnalysisStatus?.Progress.Stage;
+    public double? AnalysisFraction => session.SpeakerAnalysisStatus?.Progress.Fraction;
     public string ScopeText => timeline.PlaybackRange is { } range
         ? $"{TimelineTimeText.Format(range.Start)} – {TimelineTimeText.Format(range.End)}"
         : Localization.Get("SpeechAnalysis.WholeAudio");
     public string EmptyText => Localization.Get(session.CanAnalyzeSpeakers
         ? "SpeechAnalysis.EmptySpeakers" : "SpeechAnalysis.NoMedia");
     public bool HasNoResults => Results.Count == 0;
+    public bool ShowEmptyState => HasNoResults && !IsRunning;
     public string GenerationSummary => Localization.Format("SpeechAnalysis.GeneratedCount", generatableCount);
 
     public SpeakerChoice? Filter
@@ -149,6 +153,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         }
     }
 
+    public IRelayCommand AnalysisCommand => IsRunning ? CancelCommand : AnalyzeCommand;
     public AsyncRelayCommand AnalyzeCommand { get; }
     public AsyncRelayCommand OpenLibraryCommand { get; }
     public RelayCommand CancelCommand { get; }
@@ -196,7 +201,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
             var library = session.SpeakerProfiles;
             Filters = [all, .. Rows.Select(row => new SpeakerChoice(row.Id, row.Name))];
             Assignments = snapshot.Speakers.Concat(library).DistinctBy(speaker => speaker.Id).Select(ToChoice).ToArray();
-            Profiles = [all, .. library.Select(ToChoice)];
+            Profiles = [all, .. session.SpeakerAnalysisProfiles.Select(ToChoice)];
             filter = Filters.FirstOrDefault(item => item.Id == filter?.Id) ?? all;
             profile = Profiles.FirstOrDefault(item => item.Id == profile?.Id) ?? all;
             OnPropertyChanged(nameof(Filters));
@@ -216,12 +221,30 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
 
     internal void RefreshAvailability()
     {
-        OnPropertyChanged(nameof(IsRunning));
+        RefreshAnalysisStatus();
         OnPropertyChanged(nameof(ScopeText));
         OnPropertyChanged(nameof(EmptyText));
+        PlayMixCommand.NotifyCanExecuteChanged();
+    }
+
+    internal void RefreshAnalysisStatus()
+    {
+        OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(ShowEmptyState));
+        OnPropertyChanged(nameof(IsCancelling));
+        OnPropertyChanged(nameof(AnalysisCommand));
+        OnPropertyChanged(nameof(AnalysisStage));
+        OnPropertyChanged(nameof(AnalysisFraction));
         AnalyzeCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
-        PlayMixCommand.NotifyCanExecuteChanged();
+    }
+
+    private void CancelAnalysis()
+    {
+        if (CancelCommand.CanExecute(null))
+        {
+            session.CancelSpeakerAnalysis();
+        }
     }
 
     private void RefreshResults()
@@ -234,6 +257,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         generatableCount = results.Count(row => snapshot.CanGenerate(row.Turn));
         OnPropertyChanged(nameof(Results));
         OnPropertyChanged(nameof(HasNoResults));
+        OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(GenerationSummary));
         UpdateSelection(selectedTurnId is { } id ? resultIndexes.GetValueOrDefault(id, -1) : -1);
         ApplyCommand.NotifyCanExecuteChanged();

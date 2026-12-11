@@ -2,6 +2,7 @@ using System.Text.Json;
 using AegiNext.Application;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Automation;
+using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Mcp.Protocol;
 
@@ -55,6 +56,39 @@ public sealed class McpSpeakerToolTests
         var missing = await Assert.ThrowsAsync<McpOperationException>(() => new McpMediaTools().ExecuteAsync(context.Session,
             "get_speaker_result", McpJson.Schema("{}"), CancellationToken.None));
         Assert.Equal("speaker_result_unavailable", missing.Code);
+    }
+
+    [Fact]
+    public async Task TargetListingsRequireSamplesButManualAttributionKeepsItsProjectCopy()
+    {
+        var line = new SubtitleLine { Start = new(2), End = new(3), Text = "台词" };
+        var document = ProjectEditingOperations.CreateSubtitleClips(new(), [line], ProjectTrack.DEFAULT_TRACK_ID);
+        await using var context = new WorkspaceSessionTestContext(document);
+        await context.InitializeAsync();
+        var application = context.Session.ApplicationContext;
+        await application.Initialization;
+        var library = application.EffectLibrary;
+        var role = await library.CreateVoiceAsync(new() { Name = "Original role" });
+        var project = new McpProjectTools();
+        Task<McpToolResult> Call(string name, object args) => project.ExecuteAsync(context.Session, name,
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+
+        Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
+        await Call("set_subtitle_speaker", new { subtitleId = line.Id, speakerId = role.Id });
+        Assert.Equal(role, Assert.Single(context.Editor.Snapshot.Speakers));
+        var path = Path.Combine(context.DirectoryPath, "reference.wav");
+        SpeakerWaveFile.Write(path, new float[3 * SpeakerWaveFile.SAMPLE_RATE]);
+        await library.RegisterVoiceSampleAsync(role, path, requireExisting: true);
+        var eligible = Assert.Single((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
+        Assert.Equal(role.Id, eligible.GetProperty("id").GetGuid());
+
+        var sample = Assert.Single(Assert.Single(library.Snapshot.Voices).Samples);
+        await library.RenameVoiceAsync(role.Id, "Library name");
+        await library.RemoveVoiceSampleAsync(role.Id, sample.Sha256);
+        Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
+        Assert.Equal("Library name", Assert.Single(context.Session.SpeakerProfiles).Name);
+        Assert.Equal(role, Assert.Single(context.Editor.Snapshot.Speakers));
+        Assert.Equal(role.Id, Assert.Single(context.Editor.Snapshot.Subtitles).SpeakerId);
     }
 
     private static SpeakerTurnPreview Turn(Guid speakerId, int start, int end) =>

@@ -10,98 +10,87 @@
       <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
     </DataTemplate>
   </UserControl.Resources>
-  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Margin="0,12,0,0">
-    <Grid Name="SpeakerAnalysisHeader" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <Grid Name="SpeakerScope" ColumnDefinitions="Auto,*" ColumnSpacing="8" MinHeight="{StaticResource WorkbenchControlHeight}">
-        <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Scope}" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="1" Text="{Binding ScopeText}" VerticalAlignment="Center"
-                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ScopeText}" />
+  <UserControl.Styles>
+    <Style Selector="Button#SpeakerLibrary:not(.icon-button) > common|IconText">
+      <Setter Property="Text" Value="{Loc Key=Workbench.SpeakerLibrary}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,12,0,0">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Height="{StaticResource WorkbenchControlHeight}">
+        <Grid Name="SpeakerScope" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Scope}" VerticalAlignment="Center" />
+          <TextBlock Name="SpeakerScopeValue" Grid.Column="1" Text="{Binding ScopeText}" VerticalAlignment="Center" FontWeight="SemiBold"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ScopeText}" />
+        </Grid>
+        <Button Name="SpeakerLibrary" Grid.Column="1" Command="{Binding OpenLibraryCommand}"
+                Height="{StaticResource WorkbenchControlHeight}" VerticalAlignment="Center"
+                AutomationProperties.Name="{Loc Key=Workbench.SpeakerLibrary}" ToolTip.Tip="{Loc Key=Workbench.SpeakerLibrary}">
+          <common:IconText IconKey="OPEN_VOICE_LIBRARY" />
+        </Button>
+        <speech:SpeechAnalysisRunButton Name="SpeakerAnalyze" Grid.Column="2" Command="{Binding AnalysisCommand}"
+                                        IsRunning="{Binding IsRunning}" IsCancelling="{Binding IsCancelling}"
+                                        Stage="{Binding AnalysisStage}" Fraction="{Binding AnalysisFraction}"
+                                        ToolTip.Tip="{Loc Key=Workbench.SpeakerAnalyzeRange}" />
       </Grid>
-      <WrapPanel Name="SpeakerAnalysisOptions" Grid.Column="1" ItemSpacing="8" LineSpacing="8" HorizontalAlignment="Left">
-        <Grid Name="SpeakerTarget" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-          <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Target}" VerticalAlignment="Center" />
-          <ComboBox Name="SpeakerProfile" Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile, Mode=TwoWay}"
-                    IsEnabled="{Binding !IsRunning}" ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="204"
-                    Height="{StaticResource WorkbenchControlHeight}" HorizontalAlignment="Left" VerticalAlignment="Center"
-                    AutomationProperties.Name="{Loc Key=SpeechAnalysis.Target}" />
-        </Grid>
-        <WrapPanel Name="SpeakerAnalysisActions" ItemSpacing="8" LineSpacing="8">
-          <WrapPanel.Styles>
-            <Style Selector="WrapPanel#SpeakerAnalysisActions Button">
-              <Setter Property="Height" Value="{StaticResource WorkbenchControlHeight}" />
-              <Setter Property="Margin" Value="0" />
-              <Setter Property="VerticalAlignment" Value="Center" />
-            </Style>
-          </WrapPanel.Styles>
-          <Grid>
-            <Button Name="SpeakerAnalyze" Command="{Binding AnalyzeCommand}" IsVisible="{Binding !IsRunning}"
-                    Classes="accent" ToolTip.Tip="{Loc Key=Workbench.SpeakerAnalyzeRange}">
-              <common:IconText Text="{Loc Key=Koumori.Run}" IconKey="AUTO_TIMING" />
-            </Button>
-            <Button Name="SpeakerCancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsRunning}">
-              <common:IconText Text="{Loc Key=Workbench.Cancel}" IconKey="Cancel" />
-            </Button>
-          </Grid>
-          <Button Name="SpeakerLibrary" Command="{Binding OpenLibraryCommand}">
-            <common:IconText Text="{Loc Key=Workbench.SpeakerLibrary}" IconKey="OPEN_VOICE_LIBRARY" />
-          </Button>
-        </WrapPanel>
-      </WrapPanel>
-    </Grid>
-    <ProgressBar Grid.Row="1" IsIndeterminate="True" IsVisible="{Binding IsRunning}" />
-    <Grid Name="SpeakerReviewBody" Grid.Row="2" ColumnDefinitions="3*,2*" RowDefinitions="*,0" ColumnSpacing="12">
-      <Grid RowDefinitions="Auto,*" RowSpacing="8">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" HorizontalAlignment="Left">
-          <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Filter}" VerticalAlignment="Center" />
-          <ComboBox Name="SpeakerFilter" Grid.Column="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter, Mode=TwoWay}"
-                    ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="224"
-                    AutomationProperties.Name="{Loc Key=SpeechAnalysis.Filter}" />
-        </Grid>
-        <Border Grid.Row="1" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-          <Grid RowDefinitions="Auto,*">
-            <Border Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
-              <Grid Width="{Binding #SpeakerResults.Scroll.Viewport.Width, FallbackValue=0}" HorizontalAlignment="Left">
-                <Grid Margin="10,6" ColumnDefinitions="94,*,1.5*,70" ColumnSpacing="8">
-                  <TextBlock Classes="field" Text="{Loc Key=Koumori.Start}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1" Classes="field" Text="{Loc Key=SpeechAnalysis.Speaker}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="2" Classes="field" Text="{Loc Key=SpeechAnalysis.Transcript}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="3" Classes="field" Text="{Loc Key=SpeechAnalysis.Status}" TextTrimming="CharacterEllipsis" />
-                </Grid>
+      <Grid Name="SpeakerTarget" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+        <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Target}" VerticalAlignment="Center" />
+        <ComboBox Name="SpeakerProfile" Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile, Mode=TwoWay}"
+                  IsEnabled="{Binding !IsRunning}" ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="204"
+                  Height="{StaticResource WorkbenchControlHeight}" HorizontalAlignment="Left"
+                  AutomationProperties.Name="{Loc Key=SpeechAnalysis.Target}" />
+        <TextBlock Grid.Row="1" Classes="field" Text="{Loc Key=SpeechAnalysis.Filter}" VerticalAlignment="Center" />
+        <ComboBox Name="SpeakerFilter" Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter, Mode=TwoWay}"
+                  ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="204"
+                  Height="{StaticResource WorkbenchControlHeight}" HorizontalAlignment="Left"
+                  AutomationProperties.Name="{Loc Key=SpeechAnalysis.Filter}" />
+      </Grid>
+    </StackPanel>
+    <Grid Name="SpeakerReviewBody" Grid.Row="1" ColumnDefinitions="3*,2*" RowDefinitions="*,0" ColumnSpacing="12">
+      <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*">
+          <Border Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
+            <Grid Width="{Binding #SpeakerResults.Scroll.Viewport.Width, FallbackValue=0}" HorizontalAlignment="Left">
+              <Grid Margin="10,6" ColumnDefinitions="94,*,1.5*,70" ColumnSpacing="8">
+                <TextBlock Classes="field" Text="{Loc Key=Koumori.Start}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="field" Text="{Loc Key=SpeechAnalysis.Speaker}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Classes="field" Text="{Loc Key=SpeechAnalysis.Transcript}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3" Classes="field" Text="{Loc Key=SpeechAnalysis.Status}" TextTrimming="CharacterEllipsis" />
               </Grid>
-            </Border>
-            <ListBox Name="SpeakerResults" Grid.Row="1" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult, Mode=TwoWay}"
-                     Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     AutoScrollToSelectedItem="True" AutomationProperties.Name="{Loc Key=Workbench.SpeakerReview}">
-              <ListBox.Styles>
-                <Style Selector="ListBoxItem">
-                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                  <Setter Property="Padding" Value="0" />
-                  <Setter Property="Margin" Value="0" />
-                  <Setter Property="BorderThickness" Value="0" />
-                </Style>
-              </ListBox.Styles>
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="timeline:SpeakerResultRow">
-                  <Border Padding="10,6" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="94,*,1.5*,70" ColumnSpacing="8">
-                      <TextBlock Text="{Binding StartText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RangeText}" />
-                      <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="6" ToolTip.Tip="{Binding SpeakerName}">
-                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{Binding Accent}" />
-                        <TextBlock Grid.Column="1" Text="{Binding SpeakerName}" TextTrimming="CharacterEllipsis" />
-                      </Grid>
-                      <TextBlock Grid.Column="2" Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
-                      <TextBlock Grid.Column="3" IsVisible="{Binding NeedsReview}" Text="{Loc Key=SpeechAnalysis.NeedsReview}"
-                                 Foreground="{DynamicResource WorkbenchAppearanceInactive}" TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </Border>
+          <ListBox Name="SpeakerResults" Grid.Row="1" ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult, Mode=TwoWay}"
+                   Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   AutoScrollToSelectedItem="True" AutomationProperties.Name="{Loc Key=Workbench.SpeakerReview}">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="BorderThickness" Value="0" />
+              </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="timeline:SpeakerResultRow">
+                <Border Padding="10,6" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
+                  <Grid ColumnDefinitions="94,*,1.5*,70" ColumnSpacing="8">
+                    <TextBlock Text="{Binding StartText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RangeText}" />
+                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="6" ToolTip.Tip="{Binding SpeakerName}">
+                      <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{Binding Accent}" />
+                      <TextBlock Grid.Column="1" Text="{Binding SpeakerName}" TextTrimming="CharacterEllipsis" />
                     </Grid>
-                  </Border>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <TextBlock Grid.Row="1" Classes="field" Text="{Binding EmptyText}" IsVisible="{Binding HasNoResults}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,4" TextWrapping="Wrap" IsHitTestVisible="False" />
-          </Grid>
-        </Border>
-      </Grid>
+                    <TextBlock Grid.Column="2" Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
+                    <TextBlock Grid.Column="3" IsVisible="{Binding NeedsReview}" Text="{Loc Key=SpeechAnalysis.NeedsReview}"
+                               Foreground="{DynamicResource WorkbenchAppearanceInactive}" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="1" Classes="field" Text="{Binding EmptyText}" IsVisible="{Binding ShowEmptyState}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,4" TextWrapping="Wrap" IsHitTestVisible="False" />
+        </Grid>
+      </Border>
       <Border Name="SpeakerReviewDetails" Grid.Column="1" Background="{DynamicResource PreviewSurface}"
               BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="6">
         <Grid>
@@ -151,7 +140,7 @@
         </Grid>
       </Border>
     </Grid>
-    <Grid Grid.Row="3" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="8">
       <TextBlock Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
                  Grid.ColumnSpan="2" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" MaxHeight="60" />
       <TextBlock Grid.Row="1" Classes="field" VerticalAlignment="Center" Text="{Binding GenerationSummary}" TextWrapping="Wrap" />

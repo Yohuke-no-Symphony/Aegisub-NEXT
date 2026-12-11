@@ -24,6 +24,24 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
         return speaker;
     }
 
+    internal async Task<ProjectSpeaker> CreateRoleAsync(CancellationToken token)
+    {
+        EnsureWritable();
+        var candidate = CreateRole(Localization.Get("EffectLibrary.VoiceDefaultRoleName"));
+        ProjectSpeaker created = candidate;
+        await context.RunEffectLibraryOperationAsync(async () =>
+        {
+            created = await context.EffectLibrary.CreateVoiceAsync(candidate, token);
+        }, reportError: false);
+        return created;
+    }
+
+    internal Task RenameRoleAsync(Guid roleId, string name, CancellationToken token)
+    {
+        EnsureWritable();
+        return context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RenameVoiceAsync(roleId, name, token), reportError: false);
+    }
+
     internal async Task<ProjectSpeaker> RegisterFileAsync(ProjectSpeaker speaker, string audioPath, bool requireExisting,
         CancellationToken token)
     {
@@ -62,11 +80,11 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
         return context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RemoveVoiceAsync(roleId, token), reportError: false);
     }
 
-    internal Task RemoveSampleAsync(Guid roleId, string sha256, bool removeRoleIfLast, CancellationToken token)
+    internal Task RemoveSampleAsync(Guid roleId, string sha256, CancellationToken token)
     {
         EnsureWritable();
         return context.RunEffectLibraryOperationAsync(
-            () => context.EffectLibrary.RemoveVoiceSampleAsync(roleId, sha256, removeRoleIfLast, token), reportError: false);
+            () => context.EffectLibrary.RemoveVoiceSampleAsync(roleId, sha256, token), reportError: false);
     }
 
     internal async Task AuditionAsync(SpeakerVoiceClip clip, CancellationToken token)

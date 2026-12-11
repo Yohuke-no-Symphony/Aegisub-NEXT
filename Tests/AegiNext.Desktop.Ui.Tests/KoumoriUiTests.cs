@@ -238,23 +238,34 @@ public sealed class KoumoriUiTests
         try
         {
             await gate.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-            var button = UiTestActions.Find<Button>(window, "AnalyzeButton");
-            var content = Assert.IsType<IconText>(button.Content);
+            var button = UiTestActions.Find<SpeechAnalysisRunButton>(window, "AnalyzeButton");
+            var start = RunPresentation<IconText>(button, "PART_StartPresentation");
+            var cancel = RunPresentation<IconText>(button, "PART_CancelPresentation");
+            var status = RunPresentation<TextBlock>(button, "PART_ProgressStatus");
+            var track = RunPresentation<Border>(button, "PART_ProgressTrack");
             model.Rows.Add(new(new(1), new(2), 0.8f));
             UiTestActions.Click(window, "SelectNoneButton");
             Assert.All(model.Rows, row => Assert.False(row.IsSelected));
             UiTestActions.Click(window, "SelectAllButton");
             Assert.All(model.Rows, row => Assert.True(row.IsSelected));
             Assert.Same(model.RunCommand, button.Command);
-            Assert.Equal(Localization.Get("Koumori.Run"), content.Text);
+            Assert.Equal(Localization.Get("Koumori.Run"), start.Text);
+            Assert.True(start.IsEffectivelyVisible);
+            Assert.False(track.IsEffectivelyVisible);
 
             UiTestActions.Click(window, "AnalyzeButton");
             var analysis = Assert.IsAssignableFrom<Task>(model.RunCommand.ExecutionTask);
             Assert.True(model.IsBusy);
             Assert.True(button.IsEnabled);
             Assert.Same(model.CancelCommand, button.Command);
-            Assert.Equal("Cancel", content.IconKey);
-            Assert.True(UiTestActions.Find<ProgressBar>(window, "AnalysisProgress").IsEffectivelyVisible);
+            Assert.True(track.IsEffectivelyVisible);
+            Assert.False(start.IsEffectivelyVisible);
+            window.MouseMove(new(6, 6));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(status.IsEffectivelyVisible);
+            Assert.False(cancel.IsEffectivelyVisible);
+            Assert.Equal(Localization.Get("SpeechAnalysis.ProgressQueued"), status.Text);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<ProgressBar>(), bar => bar.Name == "AnalysisProgress");
             foreach (var name in new[] { "SelectAllButton", "SelectNoneButton", "AuditionButton", "ApplyTimingButton" })
             {
                 Assert.False(UiTestActions.Find<Button>(window, name).IsEffectivelyEnabled);
@@ -264,13 +275,18 @@ public sealed class KoumoriUiTests
                 Localization.SetLanguage(language);
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
-                Assert.Equal(Localization.Get("Koumori.Cancel"), content.Text);
-                Assert.Equal(content.Text, Avalonia.Automation.AutomationProperties.GetName(button));
+                Assert.Equal(Localization.Get("SpeechAnalysis.ProgressQueued"), status.Text);
+                Assert.Equal(Localization.Get("Workbench.Cancel"), Avalonia.Automation.AutomationProperties.GetName(button));
                 AssertActionsShareRow(window, "SelectAllButton", "SelectNoneButton", "AuditionButton");
             }
 
+            window.MouseMove(button.TranslatePoint(new(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(cancel.IsEffectivelyVisible);
+            Assert.False(status.IsEffectivelyVisible);
             UiTestActions.Click(window, "AnalyzeButton");
             Assert.True(model.RunCommand.IsCancellationRequested);
+            Assert.False(model.CancelCommand.CanExecute(null));
             gate.Finish.TrySetResult();
             gate.Cleanup.TrySetResult();
             await pending.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -279,11 +295,11 @@ public sealed class KoumoriUiTests
             Assert.False(model.IsBusy);
             Assert.False(model.HasError);
             Assert.Same(model.RunCommand, button.Command);
-            Assert.Equal(Localization.Get("Koumori.Run"), content.Text);
-            Assert.Equal("AUTO_TIMING", content.IconKey);
+            Assert.Equal(Localization.Get("Koumori.Run"), start.Text);
+            Assert.Equal("AUTO_TIMING", start.IconKey);
             Assert.True(button.IsEnabled);
-            Assert.False(UiTestActions.Find<ProgressBar>(window, "AnalysisProgress").IsEffectivelyVisible);
-            Assert.Same(button, UiTestActions.Find<Button>(window, "AnalyzeButton"));
+            Assert.False(track.IsEffectivelyVisible);
+            Assert.Same(button, UiTestActions.Find<SpeechAnalysisRunButton>(window, "AnalyzeButton"));
         }
         finally
         {
@@ -292,6 +308,66 @@ public sealed class KoumoriUiTests
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public async Task InButtonProgressKeepsItsFillWhenRevealingCancelWithPointerOrKeyboard()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var (window, _) = await OpenTimingDockAsync(context);
+        try
+        {
+            var button = UiTestActions.Find<SpeechAnalysisRunButton>(window, "AnalyzeButton");
+            var progress = RunPresentation<Border>(button, "PART_ProgressTrack");
+            var status = RunPresentation<TextBlock>(button, "PART_ProgressStatus");
+            var cancel = RunPresentation<IconText>(button, "PART_CancelPresentation");
+            var originalBounds = button.Bounds;
+            button.Command = null;
+            button.IsRunning = true;
+            button.Stage = "SpeechAnalysis.ProgressTiming";
+            button.Fraction = 0.46;
+            window.MouseMove(new(6, 6));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var fillWidth = button.FillWidth;
+            Assert.Equal((button.Bounds.Width - 2) * 0.46, fillWidth, 2);
+            Assert.Contains("46", status.Text, StringComparison.Ordinal);
+            Assert.True(status.IsEffectivelyVisible);
+            Assert.False(cancel.IsEffectivelyVisible);
+            Assert.True(progress.IsEffectivelyVisible);
+
+            var center = button.TranslatePoint(new(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(center);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(cancel.IsEffectivelyVisible);
+            Assert.False(status.IsEffectivelyVisible);
+            Assert.Equal(fillWidth, button.FillWidth);
+            Assert.Equal(originalBounds, button.Bounds);
+
+            window.MouseMove(new(6, 6));
+            Assert.True(button.Focus(NavigationMethod.Tab));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(cancel.IsEffectivelyVisible);
+            Assert.Equal(fillWidth, button.FillWidth);
+            Assert.Equal(originalBounds, button.Bounds);
+
+            button.IsCancelling = true;
+            button.IsEnabled = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(cancel.IsEffectivelyVisible);
+            Assert.True(status.IsEffectivelyVisible);
+            Assert.Equal(Localization.Get("SpeechAnalysis.ProgressCancelling"), status.Text);
+            Assert.True(progress.IsEffectivelyVisible);
+            Assert.Equal(fillWidth, button.FillWidth);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static T RunPresentation<T>(Control button, string name) where T : Control =>
+        Assert.Single(button.GetVisualDescendants().OfType<T>(), item => item.Name == name);
 
     [AvaloniaFact]
     public async Task ReplacingPreviewMediaCancelsQueuedTimingBeforeItCanAnalyzeTheReplacement()
@@ -345,11 +421,12 @@ public sealed class KoumoriUiTests
         try
         {
             var button = UiTestActions.Find<Button>(window, "AnalyzeButton");
-            Assert.False(button.IsEnabled);
+            Assert.False(button.IsEffectivelyEnabled);
+            Assert.False(model.RunCommand.CanExecute(null));
             Assert.True(model.HasNoResults);
             Assert.Equal(Localization.Get("Koumori.Unavailable"), model.EmptyText);
             Assert.Same(model.RunCommand, button.Command);
-            Assert.Equal(Localization.Get("Koumori.Run"), Assert.IsType<IconText>(button.Content).Text);
+            Assert.Equal(Localization.Get("Koumori.Run"), RunPresentation<IconText>(button, "PART_StartPresentation").Text);
         }
         finally
         {

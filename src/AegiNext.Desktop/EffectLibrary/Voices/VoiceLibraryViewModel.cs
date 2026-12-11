@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AegiNext.Application.Speakers;
+using AegiNext.Core.Projects;
 using AegiNext.Desktop.I18n;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,10 +12,11 @@ public sealed class VoiceLibraryViewModel : ObservableObject
 {
     private ImmutableArray<SpeakerVoiceProfile> profiles = [];
     private Guid? selectedId;
+    private Guid? renamingId;
     private string? playingSample;
     private bool updatingRoles;
     private string searchText = string.Empty;
-    private string newRoleName = string.Empty;
+    private string roleNameDraft = string.Empty;
     private string? error;
     private Exception? migrationError;
     private bool isBusy;
@@ -24,9 +26,12 @@ public sealed class VoiceLibraryViewModel : ObservableObject
 
     public VoiceLibraryViewModel()
     {
-        CreateCommand = new AsyncRelayCommand<VoiceSampleSource>(source => Enroll!(source, null, NewRoleName.Trim()),
-            source => CanEdit && ValidRoleName && CanUse(source));
-        AddSampleCommand = new AsyncRelayCommand<VoiceSampleSource>(source => Enroll!(source, CurrentRole, string.Empty),
+        CreateCommand = new AsyncRelayCommand(() => Create!(), () => CanEdit && Create is not null);
+        StartRenameCommand = new RelayCommand(BeginRename, () => CanEdit && Rename is not null && HasSelection && !IsRenaming);
+        SaveRoleNameCommand = new AsyncRelayCommand(SaveRoleNameAsync, () => CanEdit && Rename is not null &&
+            IsRenaming && ValidRoleName);
+        CancelRenameCommand = new RelayCommand(CancelRename, () => IsRenaming && !IsBusy);
+        AddSampleCommand = new AsyncRelayCommand<VoiceSampleSource>(source => Enroll!(source, CurrentRole!),
             source => CanEdit && HasSelection && CanUse(source));
         RemoveRoleCommand = new AsyncRelayCommand(() => Remove!(CurrentRole!, null), () => CanEdit && HasSelection);
         RemoveSampleCommand = new AsyncRelayCommand<VoiceSampleRow>(sample => Remove!(CurrentRole!, sample),
@@ -38,15 +43,38 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty);
     }
 
-    internal Func<VoiceSampleSource, SpeakerVoiceProfile?, string, Task>? Enroll { get; set; }
+    internal Func<Task>? Create { get; set; }
+    internal Func<Guid, string, Task>? Rename { get; set; }
+    internal Func<VoiceSampleSource, SpeakerVoiceProfile, Task>? Enroll { get; set; }
     internal Func<SpeakerVoiceProfile, VoiceSampleRow?, Task>? Remove { get; set; }
     internal Func<VoiceSampleRow, Task>? Audition { get; set; }
     internal Func<Task>? Export { get; set; }
     internal SpeakerVoiceProfile? CurrentRole => profiles.FirstOrDefault(role => role.Speaker.Id == selectedId);
     internal string? PlayingSample => playingSample;
-    private bool ValidRoleName => NewRoleName.Trim().Length is > 0 and <= 128 && !NewRoleName.Any(char.IsControl);
+    private bool ValidRoleName
+    {
+        get
+        {
+            if (RoleNameDraft.Trim().Length is 0 or > 128 || RoleNameDraft.Any(char.IsControl))
+            {
+                return false;
+            }
+            try
+            {
+                ProjectValidator.ValidateText(RoleNameDraft);
+                return true;
+            }
+            catch (InvalidDataException)
+            {
+                return false;
+            }
+        }
+    }
 
     public IAsyncRelayCommand CreateCommand { get; }
+    public IRelayCommand StartRenameCommand { get; }
+    public IAsyncRelayCommand SaveRoleNameCommand { get; }
+    public IRelayCommand CancelRenameCommand { get; }
     public IAsyncRelayCommand AddSampleCommand { get; }
     public IAsyncRelayCommand RemoveRoleCommand { get; }
     public IAsyncRelayCommand RemoveSampleCommand { get; }
@@ -59,6 +87,9 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     public bool IsBusy => isBusy;
     public bool HasSelection => CurrentRole is not null;
     public bool HasRoles => Roles.Count > 0;
+    public bool HasSamples => Samples.Count > 0;
+    public bool IsRenaming => renamingId.HasValue;
+    public bool HasInvalidRoleName => IsRenaming && !ValidRoleName;
     public bool HasSearch => SearchText.Length > 0;
     public string SelectedName => CurrentRole?.Speaker.Name ?? string.Empty;
     public string SelectedColor => CurrentRole?.Speaker.Color ?? "#00000000";
@@ -80,14 +111,15 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         }
     }
 
-    public string NewRoleName
+    public string RoleNameDraft
     {
-        get => newRoleName;
+        get => roleNameDraft;
         set
         {
-            if (SetProperty(ref newRoleName, value ?? string.Empty))
+            if (SetProperty(ref roleNameDraft, value ?? string.Empty))
             {
-                CreateCommand.NotifyCanExecuteChanged();
+                OnPropertyChanged(nameof(HasInvalidRoleName));
+                SaveRoleNameCommand.NotifyCanExecuteChanged();
             }
         }
     }
@@ -174,6 +206,37 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         }
     }
 
+    internal void EndRename(Guid roleId)
+    {
+        if (renamingId == roleId)
+        {
+            CancelRename();
+        }
+    }
+
+    private void BeginRename()
+    {
+        if (CurrentRole is { } role)
+        {
+            renamingId = role.Speaker.Id;
+            RoleNameDraft = role.Speaker.Name;
+            OnPropertyChanged(nameof(IsRenaming));
+            RefreshCommands();
+        }
+    }
+
+    private Task SaveRoleNameAsync() => renamingId is { } roleId && ValidRoleName
+        ? Rename!(roleId, RoleNameDraft.Trim())
+        : Task.CompletedTask;
+
+    private void CancelRename()
+    {
+        renamingId = null;
+        RoleNameDraft = string.Empty;
+        OnPropertyChanged(nameof(IsRenaming));
+        RefreshCommands();
+    }
+
     private bool CanUse(VoiceSampleSource source) => source switch
     {
         VoiceSampleSource.FILE => true,
@@ -203,11 +266,16 @@ public sealed class VoiceLibraryViewModel : ObservableObject
 
     private void RefreshSelection()
     {
+        if (renamingId is { } roleId && roleId != selectedId)
+        {
+            CancelRename();
+        }
         Samples = CurrentRole?.Samples.OrderBy(clip => clip.AddedAtUtc).ThenBy(clip => clip.Sha256, StringComparer.Ordinal)
             .Select(clip => new VoiceSampleRow(clip)).ToArray() ?? [];
         SetPlaying(playingSample);
         OnPropertyChanged(nameof(SelectedRole));
         OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(HasSamples));
         OnPropertyChanged(nameof(SelectedName));
         OnPropertyChanged(nameof(SelectedColor));
         OnPropertyChanged(nameof(Samples));
@@ -218,6 +286,9 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanEdit));
         CreateCommand.NotifyCanExecuteChanged();
+        StartRenameCommand.NotifyCanExecuteChanged();
+        SaveRoleNameCommand.NotifyCanExecuteChanged();
+        CancelRenameCommand.NotifyCanExecuteChanged();
         AddSampleCommand.NotifyCanExecuteChanged();
         RemoveRoleCommand.NotifyCanExecuteChanged();
         RemoveSampleCommand.NotifyCanExecuteChanged();

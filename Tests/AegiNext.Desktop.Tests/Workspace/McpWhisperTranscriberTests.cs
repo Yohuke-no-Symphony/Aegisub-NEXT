@@ -163,8 +163,66 @@ public sealed class McpWhisperTranscriberTests
         Assert.Equal("speech_gpu_unavailable", forced.Code);
     }
 
+    [Fact]
+    public async Task AWhisperBatchUsesOneProcessAndReportsProgressForEachIndependentOutput()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        var progress = new List<double>();
+        var starts = 0;
+        var engine = new McpWhisperTranscriber("cpu", null, (_, arguments, _, _, _, monitor) =>
+        {
+            if (arguments.SequenceEqual(["--version"]))
+            {
+                Assert.Null(monitor);
+                return Task.FromResult(new MediaToolProcessOutput(0, "whisper.cpp version: 1.9.6", string.Empty));
+            }
+
+            starts++;
+            Assert.Equal(["--file", "first.wav", "--file", "second.wav", "--no-gpu", "--no-prints", "--print-progress", "--output-json",
+                "--output-file", "first", "--output-file", "second"], arguments);
+            var observe = Assert.IsType<MediaToolProcessMonitor>(monitor).OnStandardErrorLine!;
+            Assert.True(observe("whisper_print_progress_callback: progress =  46%"));
+            Assert.False(observe("whisper_print_progress_callback: progress =  46%"));
+            Assert.True(observe("whisper_print_progress_callback: progress = 100%"));
+            Assert.False(observe("output_json: saving output to 'second.json'"));
+            Assert.True(observe("output_json: saving output to 'first.json'"));
+            Assert.True(observe("whisper_print_progress_callback: progress =  12%"));
+            Assert.True(observe("output_json: saving output to 'second.json'"));
+            File.WriteAllText(Path.Combine(directory.Path, "first.json"), "{}");
+            File.WriteAllText(Path.Combine(directory.Path, "second.json"), "{}");
+            return Task.FromResult(new MediaToolProcessOutput(0, string.Empty, string.Empty));
+        });
+        string[] outputs = [Path.Combine(directory.Path, "first"), Path.Combine(directory.Path, "second")];
+
+        var result = await engine.TranscribeBatchAsync(McpSpeechComputeMode.CPU, ["--file", "first.wav", "--file", "second.wav"],
+            directory.Path, outputs, timeout, TimeSpan.FromMinutes(5), progress.Add, CancellationToken.None);
+
+        Assert.Equal(1, starts);
+        Assert.Equal([0.46, 0.99, 1, 1.12, 2], progress);
+        Assert.Equal(outputs.Select(path => path + ".json"), result.TranscriptPaths);
+        Assert.Equal("cpu", result.ComputeBackend);
+    }
+
+    [Fact]
+    public async Task AWhisperBatchRejectsSuccessWhenAnyWindowIsMissingItsResult()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        var engine = Create(null, (_, arguments) =>
+        {
+            WriteResult(directory, arguments);
+            return new(0, string.Empty, string.Empty);
+        });
+
+        var error = await Assert.ThrowsAsync<McpOperationException>(() => engine.TranscribeBatchAsync(McpSpeechComputeMode.CPU,
+            ["--file", "first.wav", "--file", "second.wav"], directory.Path,
+            [Path.Combine(directory.Path, "first"), Path.Combine(directory.Path, "second")], timeout, TimeSpan.FromMinutes(5),
+            _ => { }, CancellationToken.None));
+
+        Assert.Equal("speech_recognition_failed", error.Code);
+    }
+
     private static McpWhisperTranscriber Create(string? backend, Func<string, IReadOnlyList<string>, MediaToolProcessOutput> run) =>
-        new("cpu", backend is null ? null : ("gpu", backend), (program, arguments, _, _, _) =>
+        new("cpu", backend is null ? null : ("gpu", backend), (program, arguments, _, _, _, _) =>
             Task.FromResult(arguments.SequenceEqual(["--version"]) ? new(0, "whisper.cpp version: 1.9.6", string.Empty) : run(program, arguments)));
 
     private static Task<McpWhisperExecution> ExecuteAsync(McpWhisperTranscriber engine, McpSpeechComputeMode mode,

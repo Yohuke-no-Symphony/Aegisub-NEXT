@@ -7,11 +7,16 @@ internal static class TargetSpeakerExtraction
     private const int CONTEXT = 2 * RATE;
 
     internal static SpeakerInferenceOutput Analyze(IReadOnlyList<Guid> targetIds, List<SpeakerEnrollment> library,
-        List<SpeakerInferenceTurn> mixtureTurns, SpeakerWaveFile mixture, SpeakerDiarizer diarizer, SpeakerVoxLock voxLock)
+        List<SpeakerInferenceTurn> mixtureTurns, SpeakerWaveFile mixture, SpeakerDiarizer diarizer, SpeakerVoxLock voxLock,
+        Action<long, long> reportProgress)
     {
         var speakers = new List<AnalyzedSpeaker>();
         var turns = new List<SpeakerInferenceTurn>();
-        foreach (var roleId in targetIds.Distinct())
+        var roles = targetIds.Distinct().ToArray();
+        var blocksPerRole = (mixture.SampleCount + BLOCK - 1) / BLOCK;
+        var totalBlocks = blocksPerRole * roles.Length;
+        reportProgress(0, totalBlocks);
+        foreach (var roleId in roles)
         {
             var choices = library.Where(value => value.Reference.RoleId == roleId).ToArray();
             if (choices.Length == 0)
@@ -27,6 +32,7 @@ internal static class TargetSpeakerExtraction
             var scores = new List<double>();
             for (long coreStart = 0; coreStart < mixture.SampleCount; coreStart += BLOCK)
             {
+                reportProgress(index * blocksPerRole + coreStart / BLOCK, totalBlocks);
                 var coreEnd = Math.Min(mixture.SampleCount, coreStart + BLOCK);
                 var start = Math.Max(0, coreStart - CONTEXT);
                 var end = Math.Min(mixture.SampleCount, coreEnd + CONTEXT);
@@ -82,6 +88,7 @@ internal static class TargetSpeakerExtraction
             .Where(turn => turn.IsOverlap).ToLookup(turn => turn.Speaker);
         var tagged = turns.Select(turn => turn with { IsOverlap = turn.IsOverlap || detectedOverlap[turn.Speaker]
             .Any(region => region.StartSample < turn.EndSample && region.EndSample > turn.StartSample) }).ToArray();
+        reportProgress(totalBlocks, totalBlocks);
         return new(speakers, tagged);
     }
 

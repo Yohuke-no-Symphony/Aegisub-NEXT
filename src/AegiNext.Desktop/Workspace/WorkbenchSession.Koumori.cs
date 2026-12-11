@@ -33,7 +33,7 @@ internal sealed partial class WorkbenchSession
     private string KoumoriModelDirectory => preferences.Koumori.ResolvedModelDirectory;
 
     internal async Task<KoumoriPreview> AnalyzeKoumoriAsync(CancellationToken cancellationToken, IProgress<double>? progress,
-        bool commitDrafts = true)
+        bool commitDrafts = true, Action<AegiTaskHandle<KoumoriPreview>>? observeTask = null)
     {
         if (!CanAnalyzeKoumori || (commitDrafts ? !TryCommitDrafts() : HasProjectDrafts))
         {
@@ -50,6 +50,7 @@ internal sealed partial class WorkbenchSession
         {
             var handle = applicationContext.Tasks.Submit(new KoumoriAnalysisTask(this, token, progress));
             using var cancellation = token.Register(() => handle.RequestCancel());
+            observeTask?.Invoke(handle);
             var preview = await handle.Completion;
             token.ThrowIfCancellationRequested();
             if (IsKoumoriAnalysisSourceCurrent(preview))
@@ -73,13 +74,13 @@ internal sealed partial class WorkbenchSession
             cancellationToken, ProjectOperationsToken);
         return await AnalyzeKoumoriCoreAsync(null, new Progress<KoumoriAnalysisProgress>(value =>
         {
-            context.ReportProgress(new("Koumori.Analyzing", value.CompletedFrames, value.TotalFrames));
+            context.ReportProgress(new("SpeechAnalysis.ProgressTiming", value.CompletedFrames, value.TotalFrames));
             progress?.Report(value.Fraction);
-        }), lifetime.Token);
+        }), lifetime.Token, context);
     }
 
     private async Task<KoumoriPreview> AnalyzeKoumoriCoreAsync(KoumoriAnalysisRange? range,
-        IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken)
+        IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken, AegiTaskExecutionContext? stages = null)
     {
         RefreshKoumoriAnalysisContext();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, koumoriContextCancellation.Token);
@@ -106,6 +107,7 @@ internal sealed partial class WorkbenchSession
         await koumoriGate.WaitAsync(cancellationToken);
         try
         {
+            stages?.ReportProgress(new("SpeechAnalysis.ProgressLoadModels"));
             var manifest = await File.ReadAllBytesAsync(Path.Combine(directory, "manifest.json"), cancellationToken);
             var identity = directory + ":" + Convert.ToHexString(SHA256.HashData(manifest));
             if (koumoriAnalyzer is null || identity != koumoriModelIdentity)
@@ -122,6 +124,7 @@ internal sealed partial class WorkbenchSession
             var audioIdentity = FormattableString.Invariant($"{KoumoriMediaSource.PCM_CONTRACT}|{stamp.FullName}|{media.AudioStreamIndex}|{origin}|{duration}|{length}|{modified.Ticks}|{snapshot.Epoch}");
             if (koumoriAudioSource is null || koumoriAudioSource.IsCanceled || audioIdentity != koumoriAudioIdentity)
             {
+                stages?.ReportProgress(new("SpeechAnalysis.ProgressDecode"));
                 await ReleaseKoumoriAudioSourceAsync();
                 var decoder = await Task.Run(() => FfmpegAudioDecoder.Open(path, media.AudioStreamIndex!.Value,
                     new(KoumoriAnalyzer.SAMPLE_RATE, 1), cancellationToken,
@@ -146,6 +149,7 @@ internal sealed partial class WorkbenchSession
             {
                 range = new(Math.Clamp(requested.StartSample, 0, audio.SampleCount), Math.Clamp(requested.EndSample, 0, audio.SampleCount));
             }
+            stages?.ReportProgress(new("SpeechAnalysis.ProgressTiming"));
             var result = await analyzer.AnalyzeAsync(audio, range, progress, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             stamp.Refresh();

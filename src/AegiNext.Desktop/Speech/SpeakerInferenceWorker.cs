@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace AegiNext.Desktop.Speech;
@@ -7,16 +8,20 @@ internal static class SpeakerInferenceWorker
     internal const string INPUT = "source.wav";
     internal const string OUTPUT = "inference.json";
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
+    private static readonly TimeSpan progressInterval = TimeSpan.FromMilliseconds(150);
 
     internal static int Run(string requestPath)
     {
+        SpeakerInferenceProgress? lastProgress = null;
+        var lastReport = 0L;
         try
         {
+            Report(SpeakerInferenceProgress.LOAD_MODELS, 0, 0);
             var request = JsonSerializer.Deserialize<SpeakerInferenceRequest>(File.ReadAllBytes(requestPath))
                 ?? throw new InvalidDataException("Missing speaker inference request.");
             Directory.SetCurrentDirectory(Path.GetDirectoryName(Path.GetFullPath(requestPath))!);
             SpeakerNativeRuntime.Initialize();
-            var output = Analyze(request);
+            var output = Analyze(request, Report);
             using var file = File.Open(OUTPUT, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             JsonSerializer.Serialize(file, output);
             return 0;
@@ -26,18 +31,35 @@ internal static class SpeakerInferenceWorker
             Console.Error.WriteLine(error.Message);
             return 1;
         }
+
+        void Report(string stage, long completed, long total)
+        {
+            if (lastProgress is { } previous && previous.Stage == stage && previous.Total == total &&
+                (completed <= previous.Completed || completed < total && Stopwatch.GetElapsedTime(lastReport) < progressInterval))
+            {
+                return;
+            }
+
+            lastProgress = new(stage, completed, total);
+            lastReport = Stopwatch.GetTimestamp();
+            Console.WriteLine(lastProgress.ToProtocolLine());
+        }
     }
 
-    private static SpeakerInferenceOutput Analyze(SpeakerInferenceRequest request)
+    private static SpeakerInferenceOutput Analyze(SpeakerInferenceRequest request, Action<string, long, long> report)
     {
         var models = request.Models;
         using var diarizer = new SpeakerDiarizer(ModelPath(models.SegmentationPath, "segmentation.onnx"),
             ModelPath(models.EmbeddingPath, "embedding.onnx"));
         var wave = new SpeakerWaveFile(INPUT);
-        var turns = diarizer.Analyze(wave).SelectMany(SplitLongTurn).ToList();
+        var turns = diarizer.Analyze(wave, (completed, total) => report(SpeakerInferenceProgress.DIARIZE, completed, total))
+            .SelectMany(SplitLongTurn).ToList();
         var library = new List<SpeakerEnrollment>();
-        foreach (var reference in request.References)
+        var referenceCount = request.References.Count;
+        for (var i = 0; i < referenceCount; i++)
         {
+            report(SpeakerInferenceProgress.REFERENCES, i, referenceCount);
+            var reference = request.References[i];
             var sample = new SpeakerWaveFile(reference.AudioPath);
             if (sample.SampleCount < 3 * RATE)
             {
@@ -49,8 +71,18 @@ internal static class SpeakerInferenceWorker
                 library.Add(new(reference, embedding, pcm));
             }
         }
+        if (referenceCount > 0)
+        {
+            report(SpeakerInferenceProgress.REFERENCES, referenceCount, referenceCount);
+        }
+
         var targeted = request.TargetRoleIds is { Count: > 0 };
-        using var voxLock = (targeted || turns.Any(turn => turn.IsOverlap)) && models.VoxLockEnrollPath is not null && models.VoxLockChunkPath is not null
+        var overlapCount = turns.Count(turn => turn.IsOverlap);
+        if (targeted || overlapCount > 0)
+        {
+            report(SpeakerInferenceProgress.EXTRACT, 0, targeted ? 0 : overlapCount);
+        }
+        using var voxLock = (targeted || overlapCount > 0) && models.VoxLockEnrollPath is not null && models.VoxLockChunkPath is not null
             ? new SpeakerVoxLock(ModelPath(models.VoxLockEnrollPath, "enroll.onnx"), ModelPath(models.VoxLockChunkPath, "chunk.onnx")) : null;
         if (targeted)
         {
@@ -58,10 +90,12 @@ internal static class SpeakerInferenceWorker
             {
                 throw new InvalidOperationException("Target speaker analysis requires both VoxLock models.");
             }
-            return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, library, turns, wave, diarizer, voxLock);
+            return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, library, turns, wave, diarizer, voxLock,
+                (completed, total) => report(SpeakerInferenceProgress.EXTRACT, completed, total));
         }
         var speakers = new List<AnalyzedSpeaker>();
         var matches = diarizer.Profiles.ToDictionary(profile => profile.Index, profile => Match(library, profile));
+        var processedOverlaps = 0L;
         foreach (var profile in diarizer.Profiles)
         {
             var match = matches[profile.Index];
@@ -90,6 +124,7 @@ internal static class SpeakerInferenceWorker
                     }
                     continue;
                 }
+                report(SpeakerInferenceProgress.EXTRACT, processedOverlaps++, overlapCount);
                 if (!enrolled || voxLock is null)
                 {
                     turns[i] = turn with { ReviewReason = voxLock is null ? "extraction_model_unavailable" : "speaker_reference_unavailable" };
@@ -112,6 +147,11 @@ internal static class SpeakerInferenceWorker
                 turns[i] = turn with { StemFile = filename, ReviewReason = "overlap_review" };
             }
         }
+        if (overlapCount > 0)
+        {
+            report(SpeakerInferenceProgress.EXTRACT, overlapCount, overlapCount);
+        }
+
         return new(speakers, turns);
     }
 

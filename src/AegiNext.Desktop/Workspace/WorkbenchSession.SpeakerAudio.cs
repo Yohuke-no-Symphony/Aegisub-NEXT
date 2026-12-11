@@ -92,8 +92,8 @@ internal sealed partial class WorkbenchSession
         {
             throw new InvalidDataException(Localization.Get("Speaker.SampleLength"));
         }
-        var speaker = CreateLibrarySpeaker(name, profileId);
-        var requireExisting = requireExistingProfile || IsRegisteredVoice(profileId);
+        await applicationContext.Initialization.WaitAsync(token);
+        var (speaker, requireExisting) = ResolveVoiceRegistration(name, profileId, requireExistingProfile);
         using var scratch = new McpMediaArtifactBatch(ScratchDirectory);
         var path = scratch.Stage("reference.wav");
         var excerpt = range.Duration > new MediaTime(30) ? new MediaTimeRange(range.Start, range.Start + new MediaTime(30)) : range;
@@ -111,11 +111,11 @@ internal sealed partial class WorkbenchSession
         }
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ProjectOperationsToken);
         var token = lifetime.Token;
-        var requireExisting = requireExistingProfile || IsRegisteredVoice(profileId);
+        await applicationContext.Initialization.WaitAsync(token);
         if (!string.IsNullOrWhiteSpace(audioPath))
         {
-            return await applicationContext.VoiceLibrary.RegisterFileAsync(CreateLibrarySpeaker(name, profileId), audioPath,
-                requireExisting, token);
+            var (fileSpeaker, fileRequiresRole) = ResolveVoiceRegistration(name, profileId, requireExistingProfile);
+            return await applicationContext.VoiceLibrary.RegisterFileAsync(fileSpeaker, audioPath, fileRequiresRole, token);
         }
 
         var preview = GetSpeakerPreview();
@@ -125,7 +125,7 @@ internal sealed partial class WorkbenchSession
             throw new InvalidDataException(Localization.Get("Speaker.SoloSample"));
         }
 
-        var speaker = CreateLibrarySpeaker(name, profileId, turn.SpeakerId);
+        var (speaker, requireExisting) = ResolveVoiceRegistration(name, profileId, requireExistingProfile, turn.SpeakerId);
         var source = speakerSource!;
         using var scratch = new McpMediaArtifactBatch(ScratchDirectory);
         var path = scratch.Stage("reference.wav");
@@ -145,28 +145,39 @@ internal sealed partial class WorkbenchSession
         return saved;
     }
 
-    private ProjectSpeaker CreateLibrarySpeaker(string name, Guid? profileId, Guid? suggestedId = null)
+    private (ProjectSpeaker Speaker, bool RequireExisting) ResolveVoiceRegistration(
+        string name, Guid? profileId, bool requireExistingProfile, Guid? suggestedId = null)
     {
-        if (profileId.HasValue)
+        var voices = applicationContext.EffectLibrary.Snapshot.Voices;
+        if (profileId is { } existingId)
         {
-            return SpeakerProfiles.FirstOrDefault(speaker => speaker.Id == profileId.Value) ?? FindSpeaker(profileId.Value);
+            if (voices.FirstOrDefault(voice => voice.Speaker.Id == existingId) is { } voice)
+            {
+                return (voice.Speaker, true);
+            }
+            if (!requireExistingProfile && !SpeakerProfiles.Any(speaker => speaker.Id == existingId) &&
+                (SpeakerPreview?.Speakers ?? []).Concat(DocumentSnapshot.Speakers).FirstOrDefault(speaker => speaker.Id == existingId) is { } projectSpeaker)
+            {
+                return (projectSpeaker, false);
+            }
+            throw new McpOperationException("speaker_not_found", Localization.Get("Speaker.NotFound"));
         }
         var id = suggestedId is { } candidate &&
             !DocumentSnapshot.Speakers.Any(speaker => speaker.Id == candidate) &&
-            !SpeakerProfiles.Any(speaker => speaker.Id == candidate) ? candidate : Guid.NewGuid();
-        return SpeakerVoiceLibraryService.CreateRole(name, id);
+            !voices.Any(voice => voice.Speaker.Id == candidate) ? candidate : Guid.NewGuid();
+        return (SpeakerVoiceLibraryService.CreateRole(name, id), requireExistingProfile);
     }
-
-    private bool IsRegisteredVoice(Guid? profileId) => profileId is { } id &&
-        SpeakerProfiles.Any(speaker => speaker.Id == id);
 
     internal void RefreshSpeakerProfiles()
     {
-        var current = applicationContext.EffectLibrary.Snapshot.Voices.Select(voice => voice.Speaker)
-            .OrderBy(speaker => speaker.Name, StringComparer.Ordinal).ThenBy(speaker => speaker.Id).ToArray();
-        if (!SpeakerProfiles.SequenceEqual(current))
+        var roles = applicationContext.EffectLibrary.Snapshot.Voices
+            .OrderBy(voice => voice.Speaker.Name, StringComparer.Ordinal).ThenBy(voice => voice.Speaker.Id).ToArray();
+        var current = roles.Select(voice => voice.Speaker).ToArray();
+        var available = roles.Where(voice => !voice.Samples.IsEmpty).Select(voice => voice.Speaker).ToArray();
+        if (!SpeakerProfiles.SequenceEqual(current) || !SpeakerAnalysisProfiles.SequenceEqual(available))
         {
             SpeakerProfiles = current;
+            SpeakerAnalysisProfiles = available;
             SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
         }
     }

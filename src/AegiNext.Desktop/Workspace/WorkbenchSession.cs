@@ -652,7 +652,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         await projectOperationsCancellation.CancelAsync();
         applicationContext.SpeakerLibraryChanged -= OnSpeakerLibraryChanged;
         await Task.WhenAll(speakerAnalysisCompletion, speakerAuditionCompletion).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
-        speakerAudio?.Dispose();
+        DisposeSpeakerAnalysisAudio(speakerAudio);
         koumoriSnapCancellation?.Cancel();
         koumoriAudioSource?.Cancel();
         await koumoriSnapCompletion;

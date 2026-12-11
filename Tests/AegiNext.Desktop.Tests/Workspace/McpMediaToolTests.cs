@@ -1,17 +1,24 @@
 using System.Buffers.Binary;
+using System.Reflection;
 using System.Text.Json;
 using AegiNext.Application;
+using AegiNext.Application.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Controllers;
+using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Speakers;
+using AegiNext.Desktop.Speech;
+using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Tests.Rendering;
 using AegiNext.Desktop.Tests.Updates;
+using AegiNext.Desktop.Workspace;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Preview;
 using AegiNext.Media.Processes;
 using AegiNext.Media.Probing;
+using AegiNext.Rendering.Fonts;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
@@ -166,6 +173,88 @@ public sealed class McpMediaToolTests
         var expanded = await Call("register_speaker_sample", new { speakerId = profileId, startTimeUs = 1000000, endTimeUs = 5000000 });
         Assert.Equal(profileId, expanded.Data.GetProperty("id").GetGuid());
         Assert.Single(context.Session.SpeakerProfiles);
+    }
+
+    [PreviewQualityNativeFact]
+    public async Task AllVoiceEnrollmentSourcesRemainAuditionableAndPortableWhenTheSourceProjectMoves()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var token = timeout.Token;
+        var assets = Path.Combine(directory.Path, "original");
+        Directory.CreateDirectory(assets);
+        var media = Path.Combine(assets, "project-audio.wav");
+        var file = Path.Combine(assets, "voice-file.wav");
+        var project = Path.Combine(assets, "project.aegn");
+        var samples = new float[12 * SpeakerWaveFile.SAMPLE_RATE];
+        samples[SpeakerWaveFile.SAMPLE_RATE] = 0.2f;
+        samples[7 * SpeakerWaveFile.SAMPLE_RATE] = 0.4f;
+        SpeakerWaveFile.Write(media, samples);
+        samples = new float[4 * SpeakerWaveFile.SAMPLE_RATE];
+        samples[SpeakerWaveFile.SAMPLE_RATE] = 0.6f;
+        SpeakerWaveFile.Write(file, samples);
+
+        await using var application = new DesktopApplicationContext(new WorkbenchPreferencesStore(Path.Combine(directory.Path, "preferences")),
+            initialPreferences: new() { Volume = 0 });
+        await application.Initialization.WaitAsync(token);
+        var role = await application.VoiceLibrary.CreateRoleAsync(token);
+        await using (var source = await OpenMediaAsync(media, MediaTime.Zero, new(12), videoStream: null, audioStream: 0, application: application))
+        {
+            var tools = new McpMediaTools();
+            Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(source.Session, name,
+                JsonSerializer.SerializeToElement(args, McpJson.Options), token);
+            var original = source.Editor.Snapshot;
+            var unavailable = await Assert.ThrowsAsync<McpOperationException>(() => Call("run_speaker_analysis",
+                new { targetRoleIds = new[] { role.Id }, transcribe = false }));
+            Assert.Equal("speaker_reference_unavailable", unavailable.Code);
+
+            await Call("register_speaker_sample", new { speakerId = role.Id, audioPath = file });
+            await Call("register_speaker_sample", new { speakerId = role.Id, startTimeUs = 0, endTimeUs = 4_000_000 });
+            var candidate = new ProjectSpeaker { Name = "Unassigned candidate" };
+            var turn = new SpeakerTurnPreview(Guid.NewGuid(), candidate.Id, new(6), new(10), string.Empty, false, null, false, 0);
+            var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(6), new(10), [candidate], [turn]);
+            const BindingFlags sessionMembers = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(WorkbenchSession).GetProperty(nameof(WorkbenchSession.SpeakerPreview), sessionMembers)!.SetValue(source.Session, preview);
+            typeof(WorkbenchSession).GetField("speakerSource", sessionMembers)!.SetValue(source.Session, source.Session.CaptureMcpMediaSource());
+            await Call("register_speaker_sample", new { speakerId = role.Id, resultId = preview.ResultId, turnId = turn.Id });
+            Assert.Same(original, source.Editor.Snapshot);
+            var listed = await new McpProjectTools().ExecuteAsync(source.Session, "list_speaker_profiles", McpJson.Schema("{}"), token);
+            Assert.Equal(role.Id, Assert.Single(listed.Data.GetProperty("profiles").EnumerateArray()).GetProperty("id").GetGuid());
+            source.Session.AssignSubtitleSpeaker(Assert.Single(original.Subtitles).Id, role.Id);
+            await ProjectStore.CreateAsync(source.Editor.Snapshot, project, token);
+        }
+
+        var archive = Path.Combine(directory.Path, "moved");
+        Directory.Move(assets, archive);
+        Assert.False(File.Exists(media));
+        Assert.False(File.Exists(file));
+        Assert.False(File.Exists(project));
+        using var reopened = new EffectLibraryRepository(application.EffectLibrary.DirectoryPath);
+        await reopened.LoadAsync(token);
+        var stored = Assert.Single(reopened.Snapshot.Voices);
+        Assert.Equal(3, stored.Samples.Length);
+        Assert.All(stored.Samples, sample => Assert.Equal(new MediaTime(4), sample.Duration));
+        await using var other = new WorkspaceSessionTestContext(applicationContext: application);
+        await other.InitializeAsync();
+        var profiles = await new McpProjectTools().ExecuteAsync(other.Session, "list_speaker_profiles", McpJson.Schema("{}"), token);
+        Assert.Equal(role.Id, Assert.Single(profiles.Data.GetProperty("profiles").EnumerateArray()).GetProperty("id").GetGuid());
+        var captured = await application.EffectLibrary.CaptureVoiceSamplesAsync(Path.Combine(directory.Path, "captured"), token);
+        Assert.Equal(3, captured.Count);
+        Assert.All(captured, sample => Assert.True(File.Exists(sample.AudioPath)));
+        await application.VoiceLibrary.AuditionAsync(stored.Samples[0], token);
+
+        var exported = Path.Combine(directory.Path, "voice.aegivoice");
+        await application.EffectLibraryTransfer.ExportVoiceAsync(stored, exported, cancellationToken: token);
+        using var imported = new EffectLibraryRepository(Path.Combine(directory.Path, "imported"));
+        var importer = new EffectLibraryTransferService(imported, application.FontSource, new FontFamilyValidator());
+        var plan = await importer.AnalyzeImportAsync([exported], token);
+        await importer.CommitImportAsync(plan, new Dictionary<int, EffectLibraryImportDecision>(), cancellationToken: token);
+        var restored = Assert.Single(imported.Snapshot.Voices);
+        Assert.Equal(stored.Speaker, restored.Speaker);
+        Assert.Equal(stored.Samples.Select(sample => sample.Sha256), restored.Samples.Select(sample => sample.Sha256));
+        var saved = await ProjectStore.LoadAsync(Path.Combine(archive, "project.aegn"), token);
+        Assert.Equal(role, Assert.Single(saved.Speakers));
+        Assert.Equal(role.Id, Assert.Single(saved.Subtitles).SpeakerId);
     }
 
     [McpSpeechRuntimeFact]
@@ -339,7 +428,7 @@ public sealed class McpMediaToolTests
     }
 
     private static async Task<WorkspaceSessionTestContext> OpenMediaAsync(string path, MediaTime origin, MediaTime duration,
-        int? videoStream, int audioStream)
+        int? videoStream, int audioStream, DesktopApplicationContext? application = null)
     {
         var source = new ProjectAsset(Guid.NewGuid(), ProjectAssetKind.MEDIA, string.Empty, ExternalPath: path);
         var document = ProjectEditingOperations.CreateSubtitleClips(new()
@@ -352,7 +441,7 @@ public sealed class McpMediaToolTests
         var context = new WorkspaceSessionTestContext(document, controllerFactory: update => new VideoPreviewController(
             (_, _) => Task.FromResult(new VideoPreviewMedia(videoStream, origin, duration, audioStream, 160, 90)),
             (_, _) => new(_ => new PreviewTestSource(7, 1500, 1600, 1700)),
-            () => new AudioOnlyPreviewConverter(new PreviewTestConverter()), DispatchAsync, update));
+            () => new AudioOnlyPreviewConverter(new PreviewTestConverter()), DispatchAsync, update), applicationContext: application);
         try
         {
             await context.InitializeAsync();

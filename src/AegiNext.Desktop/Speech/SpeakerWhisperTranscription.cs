@@ -10,6 +10,7 @@ internal sealed class SpeakerWhisperTranscription
     private readonly McpSpeechModel model;
     private readonly McpSpeechComputeMode mode;
     private readonly string language;
+    private McpWhisperTranscriber? transcriber;
     private bool verified;
 
     internal SpeakerWhisperTranscription(string preferencesDirectory, string language)
@@ -33,9 +34,6 @@ internal sealed class SpeakerWhisperTranscription
         }
     }
 
-    internal static Func<string, MediaTimeRange, CancellationToken, Task<IReadOnlyList<SpeakerRecognizedSegment>>> Create(
-        string preferencesDirectory, string language) => new SpeakerWhisperTranscription(preferencesDirectory, language).RecognizeAsync;
-
     internal async Task VerifyAsync(CancellationToken token)
     {
         if (!verified && !await store.IsVerifiedAsync(model, token).ConfigureAwait(false))
@@ -49,17 +47,9 @@ internal sealed class SpeakerWhisperTranscription
     {
         await VerifyAsync(token).ConfigureAwait(false);
         using var scratch = new McpMediaArtifactBatch(store.DirectoryPath);
-        var inputPath = wav;
-        var relative = Path.GetRelativePath(store.DirectoryPath, wav);
-        if (Path.IsPathRooted(relative) || !relative.All(char.IsAscii))
-        {
-            inputPath = scratch.Stage("audio.wav");
-            await using var source = File.OpenRead(wav);
-            await using var copy = File.Create(inputPath);
-            await source.CopyToAsync(copy, token).ConfigureAwait(false);
-        }
-        var execution = await McpWhisperRuntime.CreateTranscriber().TranscribeAsync(mode,
-            ["--model", model.FileName, "--file", Path.GetRelativePath(store.DirectoryPath, inputPath), "--language", language],
+        var inputPath = await PrepareInputPathAsync(wav, scratch.Stage("audio.wav"), token).ConfigureAwait(false);
+        var execution = await (transcriber ??= McpWhisperRuntime.CreateTranscriber()).TranscribeAsync(mode,
+            ["--model", model.FileName, "--file", inputPath, "--language", language],
             store.DirectoryPath, scratch.Stage("transcript"), TimeSpan.FromHours(24), token).ConfigureAwait(false);
         return (await McpMediaTools.ReadTranscriptAsync(execution.TranscriptPath, range, token).ConfigureAwait(false)) with
         {
@@ -70,9 +60,45 @@ internal sealed class SpeakerWhisperTranscription
         };
     }
 
-    private async Task<IReadOnlyList<SpeakerRecognizedSegment>> RecognizeAsync(string wav, MediaTimeRange range, CancellationToken token)
+    internal async Task<IReadOnlyList<SpeakerRecognizedSegment>[]> RecognizeBatchAsync(
+        IReadOnlyList<SpeakerRecognitionInput> windows, TimeSpan timeout, TimeSpan inactivityTimeout,
+        Action<double> reportProgress, CancellationToken token)
     {
-        var result = await ReadAsync(wav, range, token).ConfigureAwait(false);
-        return result.Segments.Select(value => new SpeakerRecognizedSegment(value.StartTimeUs, value.EndTimeUs, value.Text)).ToArray();
+        await VerifyAsync(token).ConfigureAwait(false);
+        using var scratch = new McpMediaArtifactBatch(store.DirectoryPath);
+        var arguments = new List<string> { "--model", model.FileName, "--language", language };
+        var outputs = new string[windows.Count];
+        for (var index = 0; index < windows.Count; index++)
+        {
+            var inputPath = await PrepareInputPathAsync(windows[index].AudioPath, scratch.Stage($"audio-{index}.wav"), token).ConfigureAwait(false);
+            arguments.Add("--file");
+            arguments.Add(inputPath);
+            outputs[index] = scratch.Stage($"transcript-{index}");
+        }
+
+        var execution = await (transcriber ??= McpWhisperRuntime.CreateTranscriber()).TranscribeBatchAsync(mode,
+            arguments, store.DirectoryPath, outputs, timeout, inactivityTimeout, reportProgress, token).ConfigureAwait(false);
+        var recognized = new IReadOnlyList<SpeakerRecognizedSegment>[windows.Count];
+        for (var index = 0; index < windows.Count; index++)
+        {
+            var transcript = await McpMediaTools.ReadTranscriptAsync(execution.TranscriptPaths[index], windows[index].Range, token).ConfigureAwait(false);
+            recognized[index] = transcript.Segments.Select(value => new SpeakerRecognizedSegment(value.StartTimeUs, value.EndTimeUs, value.Text)).ToArray();
+        }
+
+        return recognized;
+    }
+
+    private async Task<string> PrepareInputPathAsync(string wav, string stagedPath, CancellationToken token)
+    {
+        var relative = Path.GetRelativePath(store.DirectoryPath, wav);
+        if (!Path.IsPathRooted(relative) && relative.All(char.IsAscii))
+        {
+            return relative;
+        }
+
+        await using var source = File.OpenRead(wav);
+        await using var copy = File.Create(stagedPath);
+        await source.CopyToAsync(copy, token).ConfigureAwait(false);
+        return Path.GetRelativePath(store.DirectoryPath, stagedPath);
     }
 }

@@ -186,6 +186,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         session.ViewModel.PropertyChanged += OnSpeakerAvailabilityChanged;
         session.ViewModel.Preview.PropertyChanged += OnSpeakerAvailabilityChanged;
         session.SpeakerPreviewChanged += OnSpeakerPreviewChanged;
+        session.SpeakerAnalysisStatusChanged += OnSpeakerAnalysisStatusChanged;
         timeline.SpeakerTurnSelected += OnSpeakerTurnSelected;
         session.PreferencesChanged += OnPreferencesChanged;
         session.ApplicationContext.AudioTrackHeights.Changed += OnAudioTrackHeightsChanged;
@@ -711,6 +712,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             session.ViewModel.PropertyChanged -= OnSpeakerAvailabilityChanged;
             session.ViewModel.Preview.PropertyChanged -= OnSpeakerAvailabilityChanged;
             session.SpeakerPreviewChanged -= OnSpeakerPreviewChanged;
+            session.SpeakerAnalysisStatusChanged -= OnSpeakerAnalysisStatusChanged;
             timeline.SpeakerTurnSelected -= OnSpeakerTurnSelected;
             session.PreferencesChanged -= OnPreferencesChanged;
             session.ApplicationContext.AudioTrackHeights.Changed -= OnAudioTrackHeightsChanged;

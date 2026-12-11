@@ -34,7 +34,7 @@ internal static class SpeakerVoiceContent
         var identities = new HashSet<Guid>();
         foreach (var voice in voices)
         {
-            ValidateRole(voice?.Speaker, voice is null || voice.Samples.IsDefaultOrEmpty, identities);
+            ValidateRole(voice?.Speaker, voice is null || voice.Samples.IsDefault, identities);
             var samples = new HashSet<string>(StringComparer.Ordinal);
             foreach (var sample in voice!.Samples)
             {
@@ -57,7 +57,7 @@ internal static class SpeakerVoiceContent
         long bytes = 0;
         foreach (var voice in voices)
         {
-            ValidateRole(voice?.Speaker, voice is null || voice.Samples.IsDefaultOrEmpty, identities);
+            ValidateRole(voice?.Speaker, voice is null || voice.Samples.IsDefault, identities);
             var samples = new HashSet<string>(StringComparer.Ordinal);
             foreach (var sample in voice!.Samples)
             {
@@ -110,11 +110,11 @@ internal static class SpeakerVoiceContent
         }
     }
 
-    private static void ValidateRole(ProjectSpeaker? speaker, bool empty, HashSet<Guid> identities)
+    private static void ValidateRole(ProjectSpeaker? speaker, bool missingSamples, HashSet<Guid> identities)
     {
-        if (speaker is null || empty || !identities.Add(speaker.Id))
+        if (speaker is null || missingSamples || !identities.Add(speaker.Id))
         {
-            throw new InvalidDataException("声库角色无效、重复或缺少声样。");
+            throw new InvalidDataException("声库角色资料无效、重复或未声明声样集合。");
         }
         speaker.Validate();
     }

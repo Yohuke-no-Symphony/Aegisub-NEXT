@@ -15,10 +15,10 @@ internal sealed partial class McpProjectTools
         Read("list_tracks", "Read tracks in display order, their default styles and clip counts.", ListTracks),
         Read("list_project_speakers", "Read the saved speaker IDs, names and colors used by this project.",
             (session, _) => Result(new { speakers = session.DocumentSnapshot.Speakers })),
-        Read("list_speaker_profiles", "Read enrolled voice library IDs and names available for targetRoleIds in speaker analysis.", (session, _) =>
+        Read("list_speaker_profiles", "Read the IDs and names of voice library profiles with samples available for targetRoleIds in speaker analysis.", (session, _) =>
         {
             session.RefreshSpeakerProfiles();
-            return Result(new { profiles = session.SpeakerProfiles.Select(profile => new { profile.Id, profile.Name }) });
+            return Result(new { profiles = session.SpeakerAnalysisProfiles.Select(profile => new { profile.Id, profile.Name }) });
         }),
         Write("add_track", "Create an empty project track.", AddTrack, false, Required("name", NONEMPTY_TEXT)),
         Write("update_track", "Rename, reorder or change automatic styling on one track in one edit.", UpdateTrack, false,

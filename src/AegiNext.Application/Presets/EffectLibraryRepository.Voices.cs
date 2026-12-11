@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using AegiNext.Application.Speakers;
@@ -44,6 +45,56 @@ public sealed partial class EffectLibraryRepository
         }, cancellationToken);
     }
 
+    /// <summary>Atomically creates an empty voice profile with the first available name in its default-name sequence.</summary>
+    public async Task<ProjectSpeaker> CreateVoiceAsync(ProjectSpeaker speaker, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(speaker);
+        speaker = speaker with { Name = speaker.Name?.Trim() ?? string.Empty };
+        speaker.Validate();
+        var created = speaker;
+        await UpdateContentAsync(snapshot =>
+        {
+            if (snapshot.Voices.Any(voice => voice.Speaker.Id == speaker.Id))
+            {
+                throw new InvalidOperationException("声库角色标识已存在。");
+            }
+            var names = snapshot.Voices.Select(voice => voice.Speaker.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var name = speaker.Name;
+            for (var number = 2; names.Contains(name); number++)
+            {
+                var suffix = " " + number.ToString(CultureInfo.InvariantCulture);
+                var length = Math.Min(speaker.Name.Length, 128 - suffix.Length);
+                if (char.IsHighSurrogate(speaker.Name[length - 1]))
+                {
+                    length--;
+                }
+                name = speaker.Name[..length] + suffix;
+            }
+            created = speaker with { Name = name };
+            return snapshot with { Voices = snapshot.Voices.Add(new(created, [])) };
+        }, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return created;
+    }
+
+    /// <summary>Changes the library name in place, leaving the profile ID, color and recordings intact.</summary>
+    public Task RenameVoiceAsync(Guid speakerId, string name, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var requested = name.Trim();
+        return UpdateContentAsync(snapshot =>
+        {
+            var existing = snapshot.Voices.FirstOrDefault(voice => voice.Speaker.Id == speakerId)
+                ?? throw new InvalidOperationException("角色已从声库移除，请刷新后重试。");
+            if (existing.Speaker.Name == requested)
+            {
+                return snapshot;
+            }
+            var renamed = existing.Speaker with { Name = requested };
+            renamed.Validate();
+            return snapshot with { Voices = snapshot.Voices.Replace(existing, existing with { Speaker = renamed }) };
+        }, cancellationToken: cancellationToken);
+    }
+
     /// <summary>原子登记已规范化的 WAV；指定已有角色时，其当前身份和显示信息优先。</summary>
     public async Task<ProjectSpeaker> RegisterVoiceSampleAsync(ProjectSpeaker speaker, string wavPath,
         bool requireExisting = false, CancellationToken cancellationToken = default)
@@ -81,9 +132,8 @@ public sealed partial class EffectLibraryRepository
             Voices = snapshot.Voices.RemoveAll(item => item.Speaker.Id == speakerId)
         }, cancellationToken: cancellationToken);
 
-    /// <summary>按内容标识移除一条声样，删除最后一条时需要宿主明确同意同时移除角色。</summary>
-    public Task RemoveVoiceSampleAsync(Guid speakerId, string sha256, bool removeRoleIfLast,
-        CancellationToken cancellationToken = default)
+    /// <summary>Removes a single recording by content ID and keeps the library profile if it becomes empty.</summary>
+    public Task RemoveVoiceSampleAsync(Guid speakerId, string sha256, CancellationToken cancellationToken = default)
     {
         _ = SpeakerVoiceContent.FileName(sha256);
         return UpdateContentAsync(snapshot =>
@@ -98,13 +148,9 @@ public sealed partial class EffectLibraryRepository
             {
                 return snapshot;
             }
-            if (samples.IsEmpty && !removeRoleIfLast)
-            {
-                throw new InvalidOperationException("此声样已是该角色最后一条声样，请刷新后确认删除。");
-            }
             return snapshot with
             {
-                Voices = samples.IsEmpty ? snapshot.Voices.Remove(voice) : snapshot.Voices.Replace(voice, voice with { Samples = samples })
+                Voices = snapshot.Voices.Replace(voice, voice with { Samples = samples })
             };
         }, cancellationToken: cancellationToken);
     }
@@ -115,7 +161,7 @@ public sealed partial class EffectLibraryRepository
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
         var voices = Snapshot.Voices;
-        if (voices.IsEmpty)
+        if (voices.All(voice => voice.Samples.IsEmpty))
         {
             return [];
         }
@@ -261,6 +307,10 @@ public sealed partial class EffectLibraryRepository
                     audio.Add(clip.Sha256, clip);
                 }
                 samples.Add(clip);
+            }
+            if (samples.Count == 0)
+            {
+                throw new InvalidDataException("旧声库角色缺少声样。");
             }
             voices.Add(new(speaker, samples.ToImmutable().DistinctBy(sample => sample.Sha256).ToImmutableArray()));
         }

@@ -24,10 +24,12 @@ Select multiple rows in the subtitle list or clips in the timeline, right-click 
 
 Open **View → Speech analysis**. It opens as a floating panel and can be docked in the workbench. With Koumori enabled, open **Automatic timing** and select **Start analysis** to detect speech intervals in the full audio track. Check the intervals to use, audition them, adjust the start and end times, then select **Add to new track**.
 
+During analysis, both tabs show the current stage and progress in the start button. Hover over the button or focus it with the keyboard to reveal **Cancel**.
+
 ### Timing a multi-speaker conversation
 
 1. In **Settings → Speech analysis → Manage models…**, install and select a model for **Speaker segmentation** and **Speaker recognition**. Select a **Whisper transcription** model to generate text. Install VoxLock under **Target voice extraction** to isolate overlapping dialogue or find a specific character. For local VoxLock import, select both ONNX files from the same version.
-2. Enroll known characters in **Edit → Effect Library → Character Voice Library**. Add clear solo speech from a file, a playback range or a selected solo utterance. Use at least three seconds of speech. Each registration uses up to the first 30 seconds. Profiles are available across projects, and analysis can also group unknown speakers.
+2. Create characters in **Edit → Effect Library → Character Voice Library**, then select each character to add clear solo speech from a file, a playback range or a selected solo utterance. Use at least three seconds of speech. Each registration uses up to the first 30 seconds. Samples are available across projects. A character becomes eligible for targeted analysis after adding a sample.
 3. On **Multiple speakers**, choose the analysis target and select **Start analysis**. The default covers all speakers. If automatic segmentation misses a known voice, select that character to search for it with VoxLock. Analysis uses the playback range when one is selected and the full audio otherwise. With Koumori enabled, the analysis also refines timing against speech boundaries.
 4. Select an utterance in the results or the timeline. Speakers have separate colored rows, and their rows remain available after closing the floating panel. Use the results filter or navigation buttons to find an utterance. Audition the original mix and the isolated voice when available. Correct the transcript and speaker, then select **Confirm review**.
 5. Select **Create subtitles** to add the ready, nonempty lines matching the current filter to speaker tracks. One Undo reverses the batch. The project stores attribution independently of the files in the character voice library.

@@ -147,7 +147,7 @@ public static class EffectLibraryPackageStore
         if (kind == EffectLibraryArchiveKind.VOICE &&
             (package.Voices.Length != 1 || !package.Styles.Presets.IsEmpty || !package.Effects.Presets.IsEmpty || package.IncludesFonts))
         {
-            throw new InvalidDataException("独立声库文件必须仅包含一个角色及其声样。");
+            throw new InvalidDataException("独立声库文件必须仅包含一个角色。");
         }
         var files = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
         var styles = ImmutableArray.CreateBuilder<EffectLibraryPackageFile>();

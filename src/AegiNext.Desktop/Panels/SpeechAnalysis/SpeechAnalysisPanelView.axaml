@@ -3,6 +3,13 @@
              xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis"
              x:Class="AegiNext.Desktop.Panels.SpeechAnalysis.SpeechAnalysisPanelView"
              x:DataType="speech:SpeechAnalysisPanelViewModel" Classes="business-surface">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Panels/SpeechAnalysis/SpeechAnalysisRunButtonTheme.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
   <Grid>
     <TabControl Name="SpeechAnalysisTabs" SelectedIndex="0" Margin="12,8,12,12" Padding="0">
       <TabItem Header="{Loc Key=Koumori.Title}">
