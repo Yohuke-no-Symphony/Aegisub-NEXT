@@ -40,9 +40,9 @@ internal sealed partial class TimelinePanelView
     private void OnSpeakerReviewChanged(object? sender, PropertyChangedEventArgs e)
     {
         var review = viewModel.SpeakerReview;
-        if (e.PropertyName is nameof(review.Rows) or nameof(review.SelectedTurnId))
+        if (e.PropertyName is nameof(review.Rows) or nameof(review.SelectedTurnId) or nameof(review.AreSpeakerRowsVisible))
         {
-            timeline.SetSpeakerRows(review.Rows, review.SelectedTurnId);
+            timeline.SetSpeakerRows(review.Rows, review.SelectedTurnId, review.AreSpeakerRowsVisible);
         }
     }
 }

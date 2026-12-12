@@ -1,3 +1,4 @@
+using System.Reflection;
 using AegiNext.Application;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
@@ -12,6 +13,7 @@ using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Koumori;
+using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Audio;
 using Avalonia;
 using Avalonia.Automation;
@@ -44,17 +46,23 @@ public sealed class TimelineSpeakerAnalysisUiTests
             var selected = new List<Guid>();
             timeline.SpeakerTurnSelected += (_, args) => selected.Add(args.Id);
             var baselineHeight = timeline.ContentHeight;
-            timeline.SetSpeakerRows(rows, null);
+            timeline.SetSpeakerRows(rows, null, true);
             var rowHeight = (timeline.ContentHeight - baselineHeight) / 2;
             Assert.True(rowHeight > 0);
             Click(window, new(timeline.HeaderWidth + 2.5 * timeline.PixelsPerSecond, timeline.RulerHeight + rowHeight * 0.5));
             Click(window, new(timeline.HeaderWidth + 2.5 * timeline.PixelsPerSecond, timeline.RulerHeight + rowHeight * 1.5));
             Assert.Equal(new[] { a.Id, b.Id }, selected);
-            timeline.SetSpeakerRows(rows, b.Id);
+            timeline.SetSpeakerRows(rows, b.Id, true);
             Assert.Equal(baselineHeight + 2 * rowHeight, timeline.ContentHeight);
             Click(window, new(timeline.HeaderWidth + 4 * timeline.PixelsPerSecond, timeline.RulerHeight + rowHeight * 1.5));
             Assert.Equal(new[] { a.Id, b.Id }, selected);
-            timeline.SetSpeakerRows([], null);
+            timeline.SetSpeakerRows(rows, b.Id, false);
+            Assert.Equal(baselineHeight, timeline.ContentHeight);
+            Click(window, new(timeline.HeaderWidth + 2.5 * timeline.PixelsPerSecond, timeline.RulerHeight + rowHeight * 0.5));
+            Assert.Equal(new[] { a.Id, b.Id }, selected);
+            timeline.SetSpeakerRows(rows, b.Id, true);
+            Assert.Equal(baselineHeight + 2 * rowHeight, timeline.ContentHeight);
+            timeline.SetSpeakerRows([], null, true);
             Assert.Equal(baselineHeight, timeline.ContentHeight);
         }
         finally
@@ -93,7 +101,7 @@ public sealed class TimelineSpeakerAnalysisUiTests
             var uncertain = new TimelineSpeakerTurn(Guid.NewGuid(), near, new(3), "?", true);
             var other = uncertain with { Id = Guid.NewGuid(), NeedsReview = false };
             timeline.SetSpeakerRows([new(a.Id, a.Name, a.Color, [trusted, uncertain]), new(b.Id, b.Name, b.Color, [other])],
-                null);
+                null, false);
             MediaTime? snapped = null;
             timeline.ClassicTimingRequested += (_, args) => snapped = args.Time;
             Click(window, new(timeline.HeaderWidth + 1.99 * timeline.PixelsPerSecond, timeline.Bounds.Height - 30));
@@ -108,31 +116,77 @@ public sealed class TimelineSpeakerAnalysisUiTests
     [AvaloniaFact]
     public async Task SpeakerRowsPersistAfterHidingTheDockAndSelectingAnExcludedTurnClearsTheFilter()
     {
-        await using var context = new MainWindowTestContext();
+        await using var context = new MainWindowTestContext((_, _, position, _) =>
+            Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
         await context.Session.ApplicationContext.Initialization;
+        await context.OpenMediaAsync();
         var a = new ProjectSpeaker { Name = "甲" };
         var b = new ProjectSpeaker { Name = "乙" };
         var first = new SubtitleLine { Start = new(1), End = new(2), SpeakerId = a.Id, Text = "你好" };
         var second = new SubtitleLine { Start = new(3), End = new(4), SpeakerId = b.Id, Text = "你好，乙" };
-        var document = ProjectEditingOperations.CreateSubtitleClips(new() { Speakers = [a, b] }, [first, second], ProjectTrack.DEFAULT_TRACK_ID);
+        var document = ProjectEditingOperations.CreateSubtitleClips(
+            context.Session.DocumentSnapshot with { Speakers = [a, b] }, [first, second], ProjectTrack.DEFAULT_TRACK_ID);
         context.ViewModel.Timeline.IsWaveformVisible = false;
         context.ViewModel.Timeline.IsSpectrumVisible = false;
         context.Session.Editor.Reset(document);
         Dispatcher.UIThread.RunJobs();
         var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
-        var timelineHeight = timeline.ContentHeight;
-        Assert.DoesNotContain(context.Window.GetVisualDescendants(), control => control is Control { Name: "TimelineSpeakersButton" });
+        var hiddenHeight = timeline.ContentHeight;
+        var toggle = UiTestActions.Find<ToolbarToggleButton>(context.Window, "TimelineSpeakersButton");
+        Assert.False(toggle.IsChecked);
         var window = await OpenSpeakersAsync(context);
         var review = context.ViewModel.Timeline.SpeakerReview;
         Assert.Equal(2, review.Rows.Count);
-        Assert.Equal(2, review.Results.Count);
+        Assert.Empty(review.Results);
+        Assert.False(UiTestActions.Find<Button>(window, "SpeakerClear").IsEffectivelyEnabled);
+        var timingStatus = UiTestActions.Find<TextBlock>(window, "SpeakerTimingFallback");
+        Assert.False(timingStatus.IsVisible);
+        var pending = new SpeakerTurnPreview(Guid.NewGuid(), a.Id, new(5), new(6), "临时转写", false, null, false, 2);
+        var analysis = new SpeakerAnalysisPreview(Guid.NewGuid(), new(0), new(6), [a, b],
+            [new(first.Id, a.Id, first.Start, first.End, first.Text, false, null, false, 0),
+             new(second.Id, b.Id, second.Start, second.End, second.Text, false, null, false, 1), pending])
+        {
+            TimingMode = "whisper_only",
+            TimingFallbackReason = "koumori_unavailable"
+        };
+        InstallSpeakerPreview(context.Session, analysis);
+        review.Refresh();
+        Assert.True(timingStatus.IsVisible);
+        Assert.Equal(Localization.Get("SpeechAnalysis.TimingFallbackUnavailable"), timingStatus.Text);
+        Assert.True(toggle.IsChecked);
+        var timelineHeight = timeline.ContentHeight;
+        Assert.True(timelineHeight > hiddenHeight);
+        Assert.Equal(3, review.Results.Count);
+        UiTestActions.Click(context.Window, toggle);
+        Assert.False(toggle.IsChecked);
+        Assert.Equal(hiddenHeight, timeline.ContentHeight);
+        review.Refresh();
+        Assert.False(toggle.IsChecked);
+        Assert.Equal(3, review.Results.Count);
+        analysis = analysis with { ResultId = Guid.NewGuid(), TimingFallbackReason = "koumori_failed" };
+        InstallSpeakerPreview(context.Session, analysis);
+        review.Refresh();
+        Assert.Equal(Localization.Get("SpeechAnalysis.TimingFallbackFailed"), timingStatus.Text);
+        var originalLanguage = Localization.SelectedLanguageID;
+        try
+        {
+            Localization.SetLanguage("ja-JP");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("Koumori の時間解析に失敗したため、Whisper のタイムスタンプを使用しました。", timingStatus.Text);
+        }
+        finally
+        {
+            Localization.SetLanguage(originalLanguage);
+        }
+        Assert.True(toggle.IsChecked);
+        Assert.Equal(timelineHeight, timeline.ContentHeight);
         var filter = UiTestActions.Find<ComboBox>(window, "SpeakerFilter");
         filter.SelectedItem = review.Filters.Single(choice => choice.Id == a.Id);
-        Assert.Equal(first.Id, Assert.Single(review.Results).Id);
+        Assert.Equal(new[] { first.Id, pending.Id }, review.Results.Select(row => row.Id));
         Assert.Equal(timelineHeight, timeline.ContentHeight);
 
         var results = UiTestActions.Find<ListBox>(window, "SpeakerResults");
-        results.SelectedItem = Assert.Single(review.Results);
+        results.SelectedItem = review.Results[0];
         Assert.Equal(first.Id, context.Session.SelectedCueId);
         Assert.Equal(first.Id, review.SelectedTurnId);
         Assert.Equal("你好", review.SelectionText);
@@ -161,6 +215,23 @@ public sealed class TimelineSpeakerAnalysisUiTests
         Assert.Equal(a.Id, context.Session.DocumentSnapshot.Subtitles.Single(line => line.Id == second.Id).SpeakerId);
         Assert.True(context.Session.Editor.Undo());
         Assert.Equal(b.Id, context.Session.DocumentSnapshot.Subtitles.Single(line => line.Id == second.Id).SpeakerId);
+        review.SelectTurn(pending.Id);
+        review.TextDraft = "尚未确认";
+        var saved = context.Session.DocumentSnapshot;
+        var clear = UiTestActions.Find<Button>(reopened, "SpeakerClear");
+        Assert.True(clear.IsEffectivelyEnabled);
+        Assert.Equal(analysis.ResultId, context.Session.GetSpeakerPreview().ResultId);
+        UiTestActions.Click(reopened, clear);
+        Assert.Empty(review.Results);
+        Assert.Null(review.SelectedTurnId);
+        Assert.Equal(string.Empty, review.TextDraft);
+        Assert.False(clear.IsEffectivelyEnabled);
+        Assert.False(UiTestActions.Find<TextBlock>(reopened, "SpeakerTimingFallback").IsVisible);
+        Assert.False(toggle.IsChecked);
+        Assert.Equal(hiddenHeight, timeline.ContentHeight);
+        Assert.Same(saved, context.Session.DocumentSnapshot);
+        Assert.Equal("speaker_result_unavailable", Assert.Throws<McpOperationException>(() =>
+            context.Session.GetSpeakerPreview(analysis.ResultId)).Code);
     }
 
     [AvaloniaFact]
@@ -176,13 +247,23 @@ public sealed class TimelineSpeakerAnalysisUiTests
         context.Session.Editor.Reset(original);
         var recognized = new SpeakerTurnPreview(line.Id, a.Id, new(1), new(3), "初稿", true, null, true, 0);
         var pending = new SpeakerTurnPreview(Guid.NewGuid(), a.Id, new(4), new(5), "还没生成", false, null, false, 1);
-        var analysis = new SpeakerAnalysisPreview(Guid.NewGuid(), new(0), new(5), [a], [recognized, pending]);
+        var unassigned = new SpeakerTurnPreview(Guid.NewGuid(), Guid.Empty, new(4), new(5), "尚未分配", false, null, false, 2);
+        var analysis = new SpeakerAnalysisPreview(Guid.NewGuid(), new(0), new(5), [a], [recognized, pending, unassigned]);
         var review = context.ViewModel.Timeline.SpeakerReview;
         review.Refresh(original, analysis);
         review.SelectTurn(line.Id);
         Assert.Equal("已校对", review.TextDraft);
         Assert.True(review.PlayTargetCommand.CanExecute(null));
-        Assert.Equal(3, review.Rows.Sum(row => row.Turns.Count));
+        Assert.Equal(4, review.Rows.Sum(row => row.Turns.Count));
+        Assert.DoesNotContain(review.Results, row => row.Id == previous.Id);
+        var all = review.Filters.Single(choice => choice.Id is null);
+        review.Filter = review.Filters.Single(choice => choice.Id == Guid.Empty);
+        Assert.Equal(unassigned.Id, Assert.Single(review.Results).Id);
+        Assert.False(review.ApplyCommand.CanExecute(null));
+        Assert.Contains(review.Assignments, choice => choice.Id == a.Id);
+        Assert.DoesNotContain(review.Assignments, choice => choice.Id == Guid.Empty);
+        review.Filter = all;
+        review.SelectTurn(line.Id);
         review.TextDraft = "尚未确认";
         var changed = line with { SpeakerId = b.Id, Start = new(2), Text = "手工修正" };
         review.Refresh(original with { Subtitles = [changed, previous] }, analysis);
@@ -311,8 +392,10 @@ public sealed class TimelineSpeakerAnalysisUiTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task ExplicitExtractionRequiresRegisteredVoiceAndAudioAndCanCancelTheSelectedRange()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExplicitExtractionRequiresRegisteredVoiceAndAudioAndCanCancelTheSelectedRange(bool clear)
     {
         await using var context = new MainWindowTestContext((_, _, position, _) =>
             Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
@@ -356,13 +439,14 @@ public sealed class TimelineSpeakerAnalysisUiTests
             Assert.True(review.CancelCommand.CanExecute(null));
             Assert.Same(review.CancelCommand, analyze.Command);
             Assert.True(analyze.IsEffectivelyEnabled);
-            UiTestActions.Click(window, "SpeakerAnalyze");
+            UiTestActions.Click(window, clear ? "SpeakerClear" : "SpeakerAnalyze");
             Assert.False(review.CancelCommand.CanExecute(null));
             gate.Finish.TrySetResult();
             gate.Cleanup.TrySetResult();
             await analysis.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             Assert.False(review.IsRunning);
             Assert.Null(context.Session.LastError);
+            Assert.Null(context.Session.SpeakerPreview);
         }
         finally
         {
@@ -370,6 +454,15 @@ public sealed class TimelineSpeakerAnalysisUiTests
             gate.Cleanup.TrySetResult();
             await pending.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         }
+    }
+
+    private static void InstallSpeakerPreview(WorkbenchSession session, SpeakerAnalysisPreview preview)
+    {
+        const BindingFlags INSTANCE_MEMBERS = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(WorkbenchSession).GetField("speakerSource", INSTANCE_MEMBERS)!
+            .SetValue(session, session.CaptureMcpMediaSource());
+        typeof(WorkbenchSession).GetProperty(nameof(WorkbenchSession.SpeakerPreview), INSTANCE_MEMBERS)!
+            .SetValue(session, preview);
     }
 
     private static async Task<Window> OpenSpeakersAsync(MainWindowTestContext context)

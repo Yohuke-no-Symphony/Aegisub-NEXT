@@ -71,11 +71,11 @@ internal sealed partial class McpMediaTools
         return new(ticks, microseconds.Denominator);
     }
 
-    private static Guid ReadId(JsonElement value, string name)
+    private static Guid ReadId(JsonElement value, string name, bool allowEmpty = false)
     {
-        if (value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out var id) || id == Guid.Empty)
+        if (value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out var id) || (!allowEmpty && id == Guid.Empty))
         {
-            throw InvalidArguments($"{name} must be a nonempty UUID.");
+            throw InvalidArguments(allowEmpty ? $"{name} must be a UUID." : $"{name} must be a nonempty UUID.");
         }
 
         return id;

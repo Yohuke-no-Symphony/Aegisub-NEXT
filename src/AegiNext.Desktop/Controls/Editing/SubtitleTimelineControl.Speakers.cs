@@ -11,6 +11,7 @@ public sealed partial class SubtitleTimelineControl
 {
     private const double SPEAKER_ROW_HEIGHT = 24;
     private IReadOnlyList<TimelineSpeakerRow> speakerRows = [];
+    private bool areSpeakerRowsVisible;
     private Guid? selectedSpeakerTurn;
     private IReadOnlyList<MediaTime>? speakerClipSnapBoundaries;
     private TimelineSpeakerRow? frozenSpeakerRow;
@@ -18,20 +19,22 @@ public sealed partial class SubtitleTimelineControl
 
     internal event EventHandler<TimelineSelectionEventArgs>? SpeakerTurnSelected;
 
-    private double SpeakerRowsHeight => speakerRows.Count * SPEAKER_ROW_HEIGHT;
+    private double SpeakerRowsHeight => areSpeakerRowsVisible ? speakerRows.Count * SPEAKER_ROW_HEIGHT : 0;
     private double SpeakerRowsTop => AudioTracksY + spectrumTrackHeight + waveformTrackHeight;
 
-    internal void SetSpeakerRows(IReadOnlyList<TimelineSpeakerRow> rows, Guid? selection)
+    internal void SetSpeakerRows(IReadOnlyList<TimelineSpeakerRow> rows, Guid? selection, bool visible)
     {
         var changedRows = !ReferenceEquals(speakerRows, rows);
-        if (!changedRows && selectedSpeakerTurn == selection)
+        var changedVisibility = areSpeakerRowsVisible != visible;
+        if (!changedRows && !changedVisibility && selectedSpeakerTurn == selection)
         {
             return;
         }
 
         speakerRows = rows;
+        areSpeakerRowsVisible = visible;
         selectedSpeakerTurn = selection;
-        if (changedRows)
+        if (changedRows || changedVisibility)
         {
             if (HasActiveDrag && !IsSeeking)
             {
@@ -71,7 +74,7 @@ public sealed partial class SubtitleTimelineControl
 
     private void DrawSpeakerRows(DrawingContext context)
     {
-        if (speakerRows.Count == 0 || Bounds.Width <= HeaderWidth || Bounds.Height <= RulerHeight)
+        if (!areSpeakerRowsVisible || speakerRows.Count == 0 || Bounds.Width <= HeaderWidth || Bounds.Height <= RulerHeight)
         {
             return;
         }

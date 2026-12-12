@@ -16,12 +16,14 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     private readonly TimelinePanelViewModel timeline;
     private readonly Dictionary<Guid, string> textDrafts = [];
     private SpeakerTimelineSnapshot snapshot = new(new(), null);
+    private IReadOnlyList<SpeakerResultRow> allResults = [];
     private Dictionary<Guid, int> resultIndexes = [];
     private Guid? selectedTurnId;
     private SpeakerChoice? filter;
     private SpeakerChoice? assignment;
     private SpeakerChoice? profile;
     private bool refreshing;
+    private bool areSpeakerRowsVisible;
     private int generatableCount;
     private int selectedIndex = -1;
 
@@ -31,6 +33,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         this.timeline = timeline;
         AnalyzeCommand = new(AnalyzeAsync, () => session.CanAnalyzeSpeakers && !IsRunning);
         CancelCommand = new(CancelAnalysis, () => IsRunning && !IsCancelling && session.SpeakerAnalysisStatus?.CanCancel != false);
+        ClearCommand = new(session.ClearSpeakerAnalysis, () => session.SpeakerPreview is not null || IsRunning && !IsCancelling);
         OpenLibraryCommand = new(() => session.RequestEffectLibraryAsync(EffectLibraryPage.VOICES));
         PreviousCommand = new(() => MoveSelection(-1), () => selectedIndex > 0);
         NextCommand = new(() => MoveSelection(1), () => selectedIndex < Results.Count - 1);
@@ -51,6 +54,12 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     public IReadOnlyList<SpeakerResultRow> Results { get; private set; } = [];
     public bool IsRunning => session.IsSpeakerAnalysisRunning;
     public bool IsCancelling => session.IsSpeakerAnalysisCancelling;
+    public bool HasSpeakerRows => Rows.Count > 0;
+    public bool AreSpeakerRowsVisible
+    {
+        get => areSpeakerRowsVisible;
+        set => SetProperty(ref areSpeakerRowsVisible, value);
+    }
     public string? AnalysisStage => session.SpeakerAnalysisStatus?.Progress.Stage;
     public double? AnalysisFraction => session.SpeakerAnalysisStatus?.Progress.Fraction;
     public string ScopeText => timeline.PlaybackRange is { } range
@@ -61,6 +70,12 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     public bool HasNoResults => Results.Count == 0;
     public bool ShowEmptyState => HasNoResults && !IsRunning;
     public string GenerationSummary => Localization.Format("SpeechAnalysis.GeneratedCount", generatableCount);
+    public string? TimingFallbackText => snapshot.Analysis?.TimingFallbackReason switch
+    {
+        "koumori_unavailable" => Localization.Get("SpeechAnalysis.TimingFallbackUnavailable"),
+        "koumori_failed" => Localization.Get("SpeechAnalysis.TimingFallbackFailed"),
+        _ => null
+    };
 
     public SpeakerChoice? Filter
     {
@@ -152,6 +167,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     public AsyncRelayCommand AnalyzeCommand { get; }
     public AsyncRelayCommand OpenLibraryCommand { get; }
     public RelayCommand CancelCommand { get; }
+    public RelayCommand ClearCommand { get; }
     public RelayCommand PreviousCommand { get; }
     public RelayCommand NextCommand { get; }
     public AsyncRelayCommand PlayMixCommand { get; }
@@ -168,7 +184,8 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     internal void Refresh(ProjectDocument document, SpeakerAnalysisPreview? analysis)
     {
         var next = new SpeakerTimelineSnapshot(document, analysis);
-        if (snapshot.Analysis?.ResultId != analysis?.ResultId)
+        var resultChanged = snapshot.Analysis?.ResultId != analysis?.ResultId;
+        if (resultChanged)
         {
             textDrafts.Clear();
         }
@@ -188,13 +205,18 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         }
 
         snapshot = next;
+        allResults = Rows.SelectMany(row => row.Turns.Where(turn => next.Turns.ContainsKey(turn.Id))
+                .Select(turn => new SpeakerResultRow(row, turn)))
+            .OrderBy(row => row.Turn.Start).ThenBy(row => row.Turn.End).ToArray();
+        var resultSpeakers = allResults.Select(row => row.SpeakerId).ToHashSet();
         refreshing = true;
         try
         {
             var all = new SpeakerChoice(null, Localization.Get("Workbench.SpeakerAll"));
             var library = session.SpeakerProfiles;
-            Filters = [all, .. Rows.Select(row => new SpeakerChoice(row.Id, row.Name))];
-            Assignments = snapshot.Speakers.Concat(library).DistinctBy(speaker => speaker.Id).Select(ToChoice).ToArray();
+            Filters = [all, .. Rows.Where(row => resultSpeakers.Contains(row.Id)).Select(row => new SpeakerChoice(row.Id, row.Name))];
+            Assignments = snapshot.Speakers.Concat(library).Where(speaker => speaker.Id != Guid.Empty)
+                .DistinctBy(speaker => speaker.Id).Select(ToChoice).ToArray();
             Profiles = [all, .. session.SpeakerAnalysisProfiles.Select(ToChoice)];
             filter = Filters.FirstOrDefault(item => item.Id == filter?.Id) ?? all;
             profile = Profiles.FirstOrDefault(item => item.Id == profile?.Id) ?? all;
@@ -210,6 +232,12 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
             refreshing = false;
         }
         OnPropertyChanged(nameof(Rows));
+        OnPropertyChanged(nameof(HasSpeakerRows));
+        OnPropertyChanged(nameof(TimingFallbackText));
+        if (resultChanged)
+        {
+            AreSpeakerRowsVisible = allResults.Count > 0;
+        }
         RefreshAvailability();
     }
 
@@ -231,6 +259,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         OnPropertyChanged(nameof(AnalysisFraction));
         AnalyzeCommand.NotifyCanExecuteChanged();
         CancelCommand.NotifyCanExecuteChanged();
+        ClearCommand.NotifyCanExecuteChanged();
     }
 
     private void CancelAnalysis()
@@ -243,9 +272,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
 
     private void RefreshResults()
     {
-        var results = Rows.Where(row => filter?.Id is not { } id || row.Id == id)
-            .SelectMany(row => row.Turns.Select(turn => new SpeakerResultRow(row, turn)))
-            .OrderBy(row => row.Turn.Start).ThenBy(row => row.Turn.End).ToArray();
+        var results = filter?.Id is { } speakerId ? allResults.Where(row => row.SpeakerId == speakerId).ToArray() : allResults;
         resultIndexes = results.Select((row, index) => (row.Id, index)).ToDictionary(entry => entry.Id, entry => entry.index);
         Results = results;
         generatableCount = results.Count(row => snapshot.CanGenerate(row.Turn));
@@ -260,13 +287,17 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     internal void SelectTurn(Guid id, bool locate = false)
     {
         if (!resultIndexes.ContainsKey(id) && filter?.Id is not null &&
-            Rows.Any(row => row.Turns.Any(turn => turn.Id == id)))
+            allResults.Any(row => row.Id == id))
         {
             Filter = Filters[0];
         }
 
         if (!resultIndexes.TryGetValue(id, out var index))
         {
+            if (snapshot.Saved.ContainsKey(id))
+            {
+                timeline.SelectCue(id);
+            }
             return;
         }
 

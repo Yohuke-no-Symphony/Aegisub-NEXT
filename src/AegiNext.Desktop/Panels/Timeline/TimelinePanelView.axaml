@@ -52,6 +52,11 @@
                         IsChecked="{Binding IsWaveformVisible, Mode=TwoWay}">
             <materialIcons:MaterialIcon Name="TimelineWaveformIcon" Width="16" Height="16" />
           </controlsCommon:ToolbarToggleButton>
+          <controlsCommon:ToolbarToggleButton Name="TimelineSpeakersButton" ToolTip.Tip="{Loc Key=SpeechAnalysis.ShowTimelineResults}"
+                        AutomationProperties.Name="{Loc Key=SpeechAnalysis.ShowTimelineResults}"
+                        IsEnabled="{Binding SpeakerReview.HasSpeakerRows}" IsChecked="{Binding SpeakerReview.AreSpeakerRowsVisible, Mode=TwoWay}">
+            <materialIcons:MaterialIcon Kind="AccountVoice" Width="16" Height="16" />
+          </controlsCommon:ToolbarToggleButton>
           <controlsCommon:ToolbarToggleButton Name="TimelineAutoSeekButton"
                         ToolTip.Tip="{Loc Key=Workbench.TimelineAutoSeekHint}"
                         AutomationProperties.Name="{Loc Key=Workbench.TimelineAutoSeek}"

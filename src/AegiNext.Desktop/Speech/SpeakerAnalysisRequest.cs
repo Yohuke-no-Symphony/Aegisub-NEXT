@@ -1,5 +1,6 @@
 using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
+using AegiNext.Koumori;
 
 namespace AegiNext.Desktop.Speech;
 
@@ -10,4 +11,5 @@ internal sealed record SpeakerAnalysisRequest(string MediaPath, int AudioStreamI
 {
     internal IReadOnlyList<Guid>? TargetRoleIds { get; init; }
     internal int? MaximumSnapMilliseconds { get; init; }
+    internal IReadOnlyList<KoumoriAnalysisRange>? PrecomputedRanges { get; init; }
 }

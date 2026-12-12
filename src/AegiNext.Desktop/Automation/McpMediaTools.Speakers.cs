@@ -9,10 +9,23 @@ internal sealed partial class McpMediaTools
 {
     private static McpToolDefinition[] CreateSpeakerDefinitions() =>
     [
-        new("run_speaker_analysis", "Analyze the local mix. With targetRoleIds, extract only the enrolled speakers using VoxLock. Each target needs a solo sample of at least 3 seconds. Omit for automatic diarization. Project times are microseconds. Poll get_job for resultId.",
-            McpJson.Schema("""{"type":"object","properties":{"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"language":{"type":"string","default":"auto"},"transcribe":{"type":"boolean","default":true},"extractOverlaps":{"type":"boolean","default":true},"targetRoleIds":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"uuid"}}}}"""), true, LongRunning: true),
-        new("get_speaker_result", "Page attributed dialogue and active speaker IDs. Filter by speaker, overlapping partner or time range. Review candidates before applying.",
-            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid"},"overlapWithSpeakerId":{"type":"string","format":"uuid"},"overlapOnly":{"type":"boolean"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":500}}}"""), true),
+        new("run_speaker_analysis", "Analyze the local mix with Koumori timing candidates and Whisper transcription when available. Optionally reuse a completed Koumori result with timingResultId. Set transcribe to false for speaker activity only. With targetRoleIds, extract only enrolled speakers using VoxLock. Each target needs a solo sample of at least 3 seconds. Project times are microseconds. Poll get_job for resultId and timingMode.",
+            McpJson.Schema("""
+                {
+                  "type": "object",
+                  "properties": {
+                    "startTimeUs": {"type":"integer","minimum":0},
+                    "endTimeUs": {"type":"integer","minimum":1},
+                    "language": {"type":"string","default":"auto"},
+                    "transcribe": {"type":"boolean","default":true},
+                    "extractOverlaps": {"type":"boolean","default":true},
+                    "targetRoleIds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"uuid"}},
+                    "timingResultId": {"type":"string","format":"uuid","description":"Completed Koumori result ID for the same project and media."}
+                  }
+                }
+                """), true, LongRunning: true),
+        new("get_speaker_result", "Page dialogue and active speaker IDs, with timing mode and any timing fallback reason. Filter by speaker, overlapping partner or time range. Review candidates before applying.",
+            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid","description":"Filter by speaker ID. Use 00000000-0000-0000-0000-000000000000 to filter for unassigned turns."},"overlapWithSpeakerId":{"type":"string","format":"uuid"},"overlapOnly":{"type":"boolean"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":500}}}"""), true),
         new("get_speaker_audio", "Audition one turn. Original returns the mix, target requires actual isolated audio. Inline WAV is limited to 30 seconds. Select path for a local WAV artifact.",
             McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"source":{"enum":["original","target"]},"delivery":{"enum":["inline","path"]}},"required":["resultId","turnId","source"]}"""), true, LongRunning: true),
         new("register_speaker_sample", "Enroll a clear solo sample in the local cross-project voice library. Provide a new name or an existing speakerId, and one source: a local audio file, a bounded project range, or a solo resultId/turnId. The sample must be longer than 3 seconds. Up to the first 30 seconds are used.",
@@ -41,16 +54,21 @@ internal sealed partial class McpMediaTools
             }
             targets = array.EnumerateArray().Select(item => ReadId(item, "targetRoleIds")).ToArray();
         }
-        await session.RunSpeakerAnalysisAsync(range, language, token, SpeakerFlag(args, "transcribe", true), SpeakerFlag(args, "extractOverlaps", true), targets);
+        var timingResultId = args.TryGetProperty("timingResultId", out var timingResult) ? ReadId(timingResult, "timingResultId") : (Guid?)null;
+        await session.RunSpeakerAnalysisAsync(range, language, token,
+            SpeakerFlag(args, "transcribe", true), SpeakerFlag(args, "extractOverlaps", true), targets, timingResultId);
         var preview = session.GetSpeakerPreview();
-        return McpToolResult.From(new { preview.ResultId, preview.Speakers, TurnCount = preview.Turns.Count,
-            StartTimeUs = ToMicroseconds(preview.Start), EndTimeUs = ToMicroseconds(preview.End) });
+        return McpToolResult.From(new
+        {
+            preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason,
+            TurnCount = preview.Turns.Count, StartTimeUs = ToMicroseconds(preview.Start), EndTimeUs = ToMicroseconds(preview.End)
+        });
     }
 
     private static McpToolResult GetSpeakerResult(WorkbenchSession session, JsonElement args)
     {
         var preview = session.GetSpeakerPreview(args.TryGetProperty("resultId", out var resultId) ? ReadId(resultId, "resultId") : null);
-        var speaker = args.TryGetProperty("speakerId", out var identity) ? ReadId(identity, "speakerId") : (Guid?)null;
+        var speaker = args.TryGetProperty("speakerId", out var identity) ? ReadId(identity, "speakerId", allowEmpty: true) : (Guid?)null;
         var partner = args.TryGetProperty("overlapWithSpeakerId", out var other) ? ReadId(other, "overlapWithSpeakerId") : (Guid?)null;
         var overlapOnly = SpeakerFlag(args, "overlapOnly", false);
         var range = OptionalSpeakerRange(args, session.CaptureMcpMediaSource().Duration);
@@ -71,15 +89,19 @@ internal sealed partial class McpMediaTools
             IsOverlap = turn.IsOverlap || partners.ContainsKey(turn.Id), OverlapsWith = partners.GetValueOrDefault(turn.Id) ?? [],
             turn.NeedsReview, turn.ReviewReason, turn.HasTargetAudio, turn.VoiceMatchScore
         }).ToArray();
-        return McpToolResult.From(new { preview.ResultId, preview.Speakers, Offset = offset, Total = turns.Length,
-            NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null, Items = items });
+        return McpToolResult.From(new
+        {
+            preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason,
+            Offset = offset, Total = turns.Length, NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null,
+            Items = items
+        });
     }
 
     internal static Dictionary<Guid, HashSet<Guid>> FindOverlapPartners(IReadOnlyList<SpeakerTurnPreview> turns)
     {
         var result = new Dictionary<Guid, HashSet<Guid>>();
         var active = new List<SpeakerTurnPreview>();
-        foreach (var turn in turns.OrderBy(item => item.Start))
+        foreach (var turn in turns.Where(item => item.SpeakerId != Guid.Empty).OrderBy(item => item.Start))
         {
             active.RemoveAll(other => other.End <= turn.Start);
             foreach (var other in active.Where(other => other.SpeakerId != turn.SpeakerId))

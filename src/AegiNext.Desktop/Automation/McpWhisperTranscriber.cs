@@ -19,14 +19,14 @@ internal sealed partial class McpWhisperTranscriber(string? cpuExecutable, (stri
     internal async Task<McpWhisperExecution> TranscribeAsync(McpSpeechComputeMode mode, IReadOnlyList<string> arguments,
         string directory, string outputBase, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        var execution = await TranscribeCoreAsync(mode, arguments, directory, [outputBase], timeout, default, null, cancellationToken)
+        var execution = await TranscribeCoreAsync(mode, arguments, directory, [outputBase], timeout, default, null, false, cancellationToken)
             .ConfigureAwait(false);
         return new(execution.TranscriptPaths[0], execution.ComputeBackend, execution.ComputeFallbackReason);
     }
 
     internal Task<McpWhisperBatchExecution> TranscribeBatchAsync(McpSpeechComputeMode mode, IReadOnlyList<string> arguments,
         string directory, IReadOnlyList<string> outputBases, TimeSpan timeout, TimeSpan inactivityTimeout,
-        Action<double> reportProgress, CancellationToken cancellationToken)
+        Action<double> reportProgress, CancellationToken cancellationToken, bool detailedOutput = false)
     {
         if (outputBases.Count is < 1 or > MAXIMUM_BATCH_SIZE)
         {
@@ -43,12 +43,12 @@ internal sealed partial class McpWhisperTranscriber(string? cpuExecutable, (stri
             }
         }
 
-        return TranscribeCoreAsync(mode, arguments, directory, outputBases, timeout, inactivityTimeout, Report, cancellationToken);
+        return TranscribeCoreAsync(mode, arguments, directory, outputBases, timeout, inactivityTimeout, Report, detailedOutput, cancellationToken);
     }
 
     private async Task<McpWhisperBatchExecution> TranscribeCoreAsync(McpSpeechComputeMode mode, IReadOnlyList<string> arguments,
         string directory, IReadOnlyList<string> outputBases, TimeSpan timeout, TimeSpan inactivityTimeout, Action<double>? reportProgress,
-        CancellationToken cancellationToken)
+        bool detailedOutput, CancellationToken cancellationToken)
     {
         string? fallbackReason = null;
         if (mode != McpSpeechComputeMode.CPU)
@@ -58,7 +58,7 @@ internal sealed partial class McpWhisperTranscriber(string? cpuExecutable, (stri
             {
                 var gpuOutputs = outputBases.Select(path => path + "-gpu").ToArray();
                 var attempt = await TryRunGpuAsync(gpu.Path, arguments, directory, gpuOutputs, timeout, inactivityTimeout, reportProgress,
-                    cancellationToken).ConfigureAwait(false);
+                    detailedOutput, cancellationToken).ConfigureAwait(false);
                 if (attempt is { } result)
                 {
                     fallbackReason = GetGpuFailure(result, gpu.Backend);
@@ -99,19 +99,19 @@ internal sealed partial class McpWhisperTranscriber(string? cpuExecutable, (stri
             throw new McpOperationException("speech_runtime_unavailable", "The AegiNext Whisper CPU executable is unavailable or incompatible.");
         }
         var cpu = await RunTranscriptionAsync(cpuExecutable, arguments, directory, outputBases, useGpu: false, timeout, inactivityTimeout,
-            reportProgress, cancellationToken).ConfigureAwait(false);
+            reportProgress, detailedOutput, cancellationToken).ConfigureAwait(false);
         return new(RequireResults(cpu, outputBases), CPU, fallbackReason);
     }
 
     private async Task<MediaToolProcessOutput?> TryRunGpuAsync(string executable, IReadOnlyList<string> arguments,
         string directory, IReadOnlyList<string> outputBases, TimeSpan timeout, TimeSpan inactivityTimeout, Action<double>? reportProgress,
-        CancellationToken cancellationToken)
+        bool detailedOutput, CancellationToken cancellationToken)
     {
         try
         {
             return await VerifyVersionAsync(executable, directory, cancellationToken).ConfigureAwait(false)
                 ? await RunTranscriptionAsync(executable, arguments, directory, outputBases, useGpu: true, timeout, inactivityTimeout,
-                    reportProgress, cancellationToken).ConfigureAwait(false)
+                    reportProgress, detailedOutput, cancellationToken).ConfigureAwait(false)
                 : null;
         }
         catch (Win32Exception)
@@ -126,7 +126,7 @@ internal sealed partial class McpWhisperTranscriber(string? cpuExecutable, (stri
 
     private Task<MediaToolProcessOutput> RunTranscriptionAsync(string executable, IReadOnlyList<string> arguments,
         string directory, IReadOnlyList<string> outputBases, bool useGpu, TimeSpan timeout, TimeSpan inactivityTimeout,
-        Action<double>? reportProgress, CancellationToken cancellationToken)
+        Action<double>? reportProgress, bool detailedOutput, CancellationToken cancellationToken)
     {
         var command = new List<string>(arguments);
         if (!useGpu)
@@ -143,7 +143,7 @@ internal sealed partial class McpWhisperTranscriber(string? cpuExecutable, (stri
             monitor = new(inactivityTimeout, OnStandardErrorLine: progress.Observe);
         }
 
-        command.Add("--output-json");
+        command.Add(detailedOutput ? "--output-json-full" : "--output-json");
         foreach (var output in relativeOutputs)
         {
             command.Add("--output-file");

@@ -83,6 +83,81 @@ public sealed class McpMediaToolTests
         Assert.False(Directory.Exists(Path.Combine(context.DirectoryPath, "automation")));
     }
 
+    [Fact]
+    public async Task SpeakerAnalysisRejectsInvalidAndUnavailableTimingIdsBeforeStartingWork()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "audio.wav");
+        SpeakerWaveFile.Write(path, new float[SpeakerWaveFile.SAMPLE_RATE]);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(1), videoStream: null, audioStream: 0);
+        var tools = new McpMediaTools();
+        Task<McpToolResult> Analyze(object args) => tools.ExecuteAsync(context.Session, "run_speaker_analysis",
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+
+        var malformed = await Assert.ThrowsAsync<McpOperationException>(() => Analyze(new { timingResultId = "bad-id" }));
+        var empty = await Assert.ThrowsAsync<McpOperationException>(() => Analyze(new { timingResultId = Guid.Empty }));
+        var unavailable = await Assert.ThrowsAsync<McpOperationException>(() => Analyze(
+            new { timingResultId = Guid.NewGuid(), transcribe = false }));
+
+        Assert.Equal("invalid_arguments", malformed.Code);
+        Assert.Equal("invalid_arguments", empty.Code);
+        Assert.Equal("timing_result_unavailable", unavailable.Code);
+        Assert.False(context.Session.IsSpeakerAnalysisRunning);
+    }
+
+    [Fact]
+    public async Task SpeakerResultIncludesTimingFallbackAndPreservesUnassignedTurnsForReview()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "audio.wav");
+        SpeakerWaveFile.Write(path, new float[SpeakerWaveFile.SAMPLE_RATE]);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(1), videoStream: null, audioStream: 0);
+        var speaker = new ProjectSpeaker { Name = "Speaker" };
+        var assigned = new SpeakerTurnPreview(Guid.NewGuid(), speaker.Id, new(1, 10), new(6, 10),
+            "台詞", false, null, false, 0);
+        var unassigned = new SpeakerTurnPreview(Guid.NewGuid(), Guid.Empty, new(4, 10), new(9, 10),
+            "歌詞", false, null, false, 1);
+        var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), MediaTime.Zero, new(1), [speaker], [assigned, unassigned])
+        {
+            TimingMode = "whisper_only",
+            TimingFallbackReason = "koumori_unavailable"
+        };
+        const BindingFlags sessionMembers = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(WorkbenchSession).GetProperty(nameof(WorkbenchSession.SpeakerPreview), sessionMembers)!.SetValue(context.Session, preview);
+        typeof(WorkbenchSession).GetField("speakerSource", sessionMembers)!.SetValue(context.Session, context.Session.CaptureMcpMediaSource());
+        var tools = new McpMediaTools();
+        Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(context.Session, name,
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+        var original = context.Editor.Snapshot;
+
+        var page = (await Call("get_speaker_result", new { resultId = preview.ResultId, offset = 1, limit = 1 })).Data;
+        var item = Assert.Single(page.GetProperty("items").EnumerateArray());
+        Assert.Equal("whisper_only", page.GetProperty("timingMode").GetString());
+        Assert.Equal("koumori_unavailable", page.GetProperty("timingFallbackReason").GetString());
+        Assert.Equal(speaker.Id, Assert.Single(page.GetProperty("speakers").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(2, page.GetProperty("total").GetInt32());
+        Assert.Equal(unassigned.Id, item.GetProperty("turnId").GetGuid());
+        Assert.Equal(Guid.Empty, item.GetProperty("speakerId").GetGuid());
+        Assert.Equal(400_000, item.GetProperty("startTimeUs").GetInt64());
+        Assert.Equal(900_000, item.GetProperty("endTimeUs").GetInt64());
+        Assert.True(item.GetProperty("needsReview").GetBoolean());
+        Assert.Empty(item.GetProperty("overlapsWith").EnumerateArray());
+
+        var unassignedPage = (await Call("get_speaker_result", new { resultId = preview.ResultId, speakerId = Guid.Empty })).Data;
+        Assert.Equal(1, unassignedPage.GetProperty("total").GetInt32());
+        Assert.Equal(unassigned.Id, Assert.Single(unassignedPage.GetProperty("items").EnumerateArray()).GetProperty("turnId").GetGuid());
+
+        var filtered = (await Call("get_speaker_result", new { resultId = preview.ResultId, overlapWithSpeakerId = speaker.Id })).Data;
+        Assert.Equal(0, filtered.GetProperty("total").GetInt32());
+        var emptyPartner = await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("get_speaker_result", new { resultId = preview.ResultId, overlapWithSpeakerId = Guid.Empty }));
+        Assert.Equal("invalid_arguments", emptyPartner.Code);
+        var apply = await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("apply_speaker_result", new { resultId = preview.ResultId, turnIds = new[] { unassigned.Id } }));
+        Assert.Equal("speaker_review_required", apply.Code);
+        Assert.Same(original, context.Editor.Snapshot);
+    }
+
     [PreviewQualityNativeFact]
     public async Task ExtractsAndCapturesBoundMediaAtProjectTimesWithoutMovingPlayback()
     {
@@ -148,6 +223,10 @@ public sealed class McpMediaToolTests
         var analysis = await Call("run_speaker_analysis", new { startTimeUs = 0, endTimeUs = 30000000, transcribe = false, extractOverlaps = false });
         var resultId = analysis.Data.GetProperty("resultId").GetGuid();
         var rows = await Call("get_speaker_result", new { resultId, limit = 1 });
+        Assert.Equal("activity_only", analysis.Data.GetProperty("timingMode").GetString());
+        Assert.Equal("activity_only", rows.Data.GetProperty("timingMode").GetString());
+        Assert.False(analysis.Data.TryGetProperty("timingFallbackReason", out _));
+        Assert.False(rows.Data.TryGetProperty("timingFallbackReason", out _));
         var turn = Assert.Single(rows.Data.GetProperty("items").EnumerateArray());
         var turnId = turn.GetProperty("turnId").GetGuid();
         var speakerId = turn.GetProperty("speakerId").GetGuid();

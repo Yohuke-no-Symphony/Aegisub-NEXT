@@ -129,6 +129,10 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。
 
-多人对白可用 `run_speaker_analysis` 分析指定的工程时间范围，传 `transcribe: false` 可只分析谁在何时说话。完成后，`get_speaker_result` 可按角色、重叠对象或时间分页查询，返回台词、起止时间、待核对原因和目标人声可用性。需要听音时，用 `get_speaker_audio` 指定 `original` 或 `target`。默认返回 WAV 音频内容，超过 30 秒或客户端需要本机文件时选 `delivery: "path"`。用 `review_speaker_turn` 核对角色和文字，`apply_speaker_result` 生成字幕。`list_project_speakers` 和 `list_subtitles` 可回读已保存的对应关系。[多人对白打轴](subtitle-editing.md#多人对白打轴)
+多人对白用 `run_speaker_analysis` 分析指定的工程时间范围。配置好 Koumori 和 Whisper 时，这个工具与桌面**多人声**共用识别流程，先用 Koumori 找候选语音边界，再用 Whisper 转写和细化时间。已用 `run_timing_analysis` 完成打轴时，可将其 `resultId` 作为 `timingResultId` 传入，复用同一工程、同一媒体的候选。结果已过期或 ID 不匹配时，工具返回 `timing_result_unavailable`。识别语言已知时可传 `language: "ja"` 等语言代码。
+
+完成的分析任务和 `get_speaker_result` 都返回 `timingMode`。其中 `koumori` 表示结合了 Koumori，`whisper_only` 表示回退到 Whisper 自身的时间戳，`activity_only` 对应 `transcribe: false` 的纯说话人活动分析。回退时可查看 `timingFallbackReason`，例如 `koumori_unavailable` 表示模型未配置或不可用，`koumori_failed` 表示加载模型后运行出错。
+
+`get_speaker_result` 可按角色、重叠对象或时间分页查询，返回台词、起止时间、待核对原因和目标人声可用性。证据不足的候选可能留在结果中待核对。传入 `speakerId: "00000000-0000-0000-0000-000000000000"` 可只查看未归属的发言。复核并指定角色后才能将这些发言生成为角色字幕。用 `get_speaker_audio` 指定 `original` 或 `target` 试听，默认返回 WAV 音频内容，超过 30 秒或客户端需要本机文件时选 `delivery: "path"`。用 `review_speaker_turn` 核对角色和文字，`apply_speaker_result` 生成字幕。`list_project_speakers` 和 `list_subtitles` 可回读已保存的对应关系。[多人对白打轴](subtitle-editing.md#多人对白打轴)
 
 针对指定声音，可用 `register_speaker_sample` 把清晰独讲的选区或本机录音登记到跨工程声库。用 `list_speaker_profiles` 获取有至少一条 3 秒或更长声样的 VoxLock 定向角色 ID，再将其放进 `run_speaker_analysis` 的 `targetRoleIds`。这次分析只返回所选角色。工程重新打开后仍可按 `speakerId` 筛选 `list_subtitles`，或用 `set_subtitle_speaker` 校正已有字幕的归属。

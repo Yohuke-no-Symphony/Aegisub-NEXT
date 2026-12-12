@@ -7,6 +7,7 @@ namespace AegiNext.Desktop.Panels.Timeline;
 internal sealed class SpeakerResultRow(TimelineSpeakerRow speaker, TimelineSpeakerTurn turn)
 {
     internal TimelineSpeakerTurn Turn { get; } = turn;
+    internal Guid SpeakerId => speaker.Id;
 
     public Guid Id => Turn.Id;
     public string SpeakerName => speaker.Name;

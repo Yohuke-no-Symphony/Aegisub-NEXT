@@ -4,7 +4,6 @@ using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
-using AegiNext.Koumori;
 using AegiNext.Media.Probing;
 using AegiNext.Media.Processes;
 
@@ -14,8 +13,6 @@ internal static class SpeakerAnalysisEngine
 {
     private const string DECODE = "SpeechAnalysis.ProgressDecode";
     private const string LOAD_MODELS = "SpeechAnalysis.ProgressLoadModels";
-    private const string TRANSCRIBE = "SpeechAnalysis.ProgressTranscribe";
-    private const string TIMING = "SpeechAnalysis.ProgressTiming";
     private const string FINALIZE = "SpeechAnalysis.ProgressFinalize";
     private static readonly TimeSpan timeout = TimeSpan.FromHours(24);
     private static readonly TimeSpan inactivityTimeout = TimeSpan.FromMinutes(5);
@@ -44,6 +41,8 @@ internal static class SpeakerAnalysisEngine
             await McpMediaTools.WriteWavAsync(ffmpeg, request.MediaPath, request.AudioStreamIndex, request.MediaOrigin + request.Range.Start,
                 request.Range.Duration, sourcePath, forRecognition: true, cancellationToken,
                 completed => Report(new(DECODE, Math.Clamp(completed, 0, duration), duration))).ConfigureAwait(false);
+            var original = new SpeakerWaveFile(sourcePath);
+            var timing = await SpeakerPrecisionTiming.ResolveAsync(request, original, Report, cancellationToken).ConfigureAwait(false);
 
             var input = Path.Combine(directory, "request.json");
             await File.WriteAllBytesAsync(input, JsonSerializer.SerializeToUtf8Bytes(new SpeakerInferenceRequest(request.Models, request.References,
@@ -82,9 +81,12 @@ internal static class SpeakerAnalysisEngine
             }
             File.Delete(input);
             File.Delete(outputPath);
-            var original = new SpeakerWaveFile(sourcePath);
             var originUs = Microseconds(request.Range.Start);
-            var results = await CompleteWindowsAsync(request, output.Turns, original, directory, originUs, Report, cancellationToken)
+            var precision = new SpeakerPrecisionAnalysis(original, directory, originUs, timing, request.MaximumSnapMilliseconds);
+            var transcriber = request.Transcriber;
+            var results = await precision.AnalyzeAsync(output, transcriber is null ? null : transcriber.RecognizeBatchAsync,
+                request.TargetRoleIds is { Count: > 0 }, Report, cancellationToken,
+                transcriber is { NeedsLanguageDetection: true } ? transcriber.PrimeLanguageAsync : null)
                 .ConfigureAwait(false);
             Report(new(FINALIZE));
             foreach (var stem in output.Turns.Select(turn => turn.StemFile).OfType<string>())
@@ -94,7 +96,13 @@ internal static class SpeakerAnalysisEngine
             cancellationToken.ThrowIfCancellationRequested();
             var ordered = results.OrderBy(value => value.StartTimeUs).ThenBy(value => value.EndTimeUs).ThenBy(value => value.SpeakerId, StringComparer.Ordinal)
                 .Select((value, index) => value with { Index = index }).ToArray();
-            var result = new SpeakerAnalysisResult(resultId, originUs, Microseconds(request.Range.End), directory, output.Speakers, ordered);
+            var used = ordered.Select(turn => turn.SpeakerId).ToHashSet(StringComparer.Ordinal);
+            var speakers = output.Speakers.Where(speaker => used.Contains(speaker.SpeakerId)).ToArray();
+            var result = new SpeakerAnalysisResult(resultId, originUs, Microseconds(request.Range.End), directory, speakers, ordered)
+            {
+                TimingMode = timing.Mode,
+                TimingFallbackReason = timing.FallbackReason
+            };
             succeeded = true;
             return result;
         }
@@ -116,77 +124,6 @@ internal static class SpeakerAnalysisEngine
                 }
             }
         }
-    }
-
-    private static async Task<List<SpeakerAnalysisTurn>> CompleteWindowsAsync(SpeakerAnalysisRequest request,
-        IReadOnlyList<SpeakerInferenceTurn> turns, SpeakerWaveFile original, string directory, long originUs,
-        Action<AegiTaskProgress> report, CancellationToken token)
-    {
-        var windows = turns.GroupBy(turn => turn.Speaker)
-            .SelectMany(group => SpeakerRecognitionWindow.Group(group.OrderBy(turn => turn.StartSample))).ToArray();
-        var results = new List<SpeakerAnalysisTurn>();
-        var transcriber = request.Transcriber;
-        var timingUnavailable = false;
-        KoumoriAnalyzer? timing = null;
-        if (transcriber is not null && request.KoumoriModelDirectory is { Length: > 0 } modelDirectory)
-        {
-            report(new(LOAD_MODELS));
-            try
-            {
-                timing = await KoumoriAnalyzer.LoadAsync(modelDirectory, token).ConfigureAwait(false);
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or Microsoft.ML.OnnxRuntime.OnnxRuntimeException)
-            {
-                timingUnavailable = true;
-            }
-        }
-
-        using (timing)
-        {
-            var recognizable = windows.Count(window => SpeakerRecognitionWindow.HasAudio(window[0]));
-            var transcribed = 0;
-            var processed = 0;
-            foreach (var batch in windows.Chunk(McpWhisperTranscriber.MAXIMUM_BATCH_SIZE))
-            {
-                token.ThrowIfCancellationRequested();
-                var prepared = new SpeakerRecognitionInput?[batch.Length];
-                for (var index = 0; index < batch.Length; index++)
-                {
-                    prepared[index] = SpeakerRecognitionWindow.Prepare(batch[index], original, directory, originUs, processed + index, token);
-                }
-
-                IReadOnlyList<SpeakerRecognizedSegment>[]? transcripts = null;
-                var inputs = prepared.OfType<SpeakerRecognitionInput>().ToArray();
-                if (transcriber is not null && inputs.Length > 0)
-                {
-                    var completed = transcribed;
-                    report(new(TRANSCRIBE, completed, recognizable));
-                    transcripts = await transcriber.RecognizeBatchAsync(inputs, timeout, inactivityTimeout,
-                        value => report(new(TRANSCRIBE, completed + value, recognizable)), token).ConfigureAwait(false);
-                    transcribed += inputs.Length;
-                    report(new(TRANSCRIBE, transcribed, recognizable));
-                }
-
-                var transcriptIndex = 0;
-                var completionStage = timing is null ? FINALIZE : TIMING;
-                report(new(completionStage, processed, windows.Length));
-                for (var index = 0; index < batch.Length; index++)
-                {
-                    var input = prepared[index];
-                    var transcript = transcripts is not null && input is not null ? transcripts[transcriptIndex++] : null;
-                    await SpeakerRecognitionWindow.AppendAsync(results, batch[index], input, transcript, directory, originUs,
-                        timing, timingUnavailable, token, request.MaximumSnapMilliseconds).ConfigureAwait(false);
-                    if (input is not null)
-                    {
-                        File.Delete(input.AudioPath);
-                    }
-
-                    report(new(completionStage, ++processed, windows.Length));
-                }
-            }
-        }
-
-        return results;
     }
 
     internal static long ToSample(long microseconds) =>

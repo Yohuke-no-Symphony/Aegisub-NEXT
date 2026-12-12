@@ -23,13 +23,28 @@ public sealed class McpSpeakerToolTests
         var overlapping = Turn(b, 1, 4);
         var last = Turn(c, 3, 5);
         var touching = Turn(a, 5, 6);
-        var partners = McpMediaTools.FindOverlapPartners([last, touching, overlapping, same, first]);
+        var unassigned = Turn(Guid.Empty, 1, 6);
+        var partners = McpMediaTools.FindOverlapPartners([last, touching, unassigned, overlapping, same, first]);
 
         Assert.Equal([b], partners[first.Id]);
         Assert.Equal([b], partners[same.Id]);
         Assert.True(partners[overlapping.Id].SetEquals([a, c]));
         Assert.Equal([b], partners[last.Id]);
         Assert.False(partners.ContainsKey(touching.Id));
+        Assert.False(partners.ContainsKey(unassigned.Id));
+    }
+
+    [Fact]
+    public void SpeakerAnalysisAdvertisesAnOptionalTimingResultUuid()
+    {
+        var tool = Assert.Single(McpMediaTools.Definitions, item => item.Name == "run_speaker_analysis");
+        var schema = tool.InputSchema;
+        var timingResultId = schema.GetProperty("properties").GetProperty("timingResultId");
+
+        Assert.Equal("string", timingResultId.GetProperty("type").GetString());
+        Assert.Equal("uuid", timingResultId.GetProperty("format").GetString());
+        Assert.False(schema.TryGetProperty("required", out var required) &&
+            required.EnumerateArray().Any(field => field.GetString() == "timingResultId"));
     }
 
     [Fact]

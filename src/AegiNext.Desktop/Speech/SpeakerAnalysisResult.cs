@@ -13,6 +13,8 @@ internal sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, lon
     internal string OriginalAudioPath { get; } = Path.Combine(directory, SpeakerInferenceWorker.INPUT);
     internal IReadOnlyList<AnalyzedSpeaker> Speakers { get; } = speakers;
     internal IReadOnlyList<SpeakerAnalysisTurn> Turns { get; } = turns;
+    internal string TimingMode { get; init; } = "activity_only";
+    internal string? TimingFallbackReason { get; init; }
 
     internal async Task WriteExcerptAsync(int turnIndex, bool isolated, string destination, CancellationToken cancellationToken)
     {

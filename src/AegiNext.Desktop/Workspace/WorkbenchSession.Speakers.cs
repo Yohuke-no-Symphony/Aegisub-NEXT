@@ -6,6 +6,7 @@ using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
+using AegiNext.Koumori;
 using AegiNext.Mcp.Protocol;
 using Avalonia.Threading;
 
@@ -36,7 +37,7 @@ internal sealed partial class WorkbenchSession
 
     internal Task RunSpeakerAnalysisAsync(MediaTimeRange? range = null, string language = "auto",
         CancellationToken cancellationToken = default, bool transcribe = true, bool extractOverlaps = true,
-        IReadOnlyList<Guid>? targetRoleIds = null)
+        IReadOnlyList<Guid>? targetRoleIds = null, Guid? timingResultId = null)
     {
         if (IsSpeakerAnalysisRunning)
         {
@@ -57,16 +58,34 @@ internal sealed partial class WorkbenchSession
         {
             throw new McpOperationException("speaker_reference_unavailable", Localization.Get("Speaker.ReferenceRequired"));
         }
+        IReadOnlyList<KoumoriAnalysisRange>? precomputedRanges = null;
+        if (timingResultId is { } id)
+        {
+            var timing = GetMcpTimingResult(id);
+            if (timing.Document.Media != source.Binding)
+            {
+                throw new McpOperationException("timing_result_unavailable", "No completed Koumori result matches the current project and media.");
+            }
+
+            if (transcribe)
+            {
+                precomputedRanges = SpeakerTimingRanges.ToRequestSamples(timing.Result.Segments, timing.Origin,
+                    source.Binding.MediaOrigin, range);
+            }
+        }
+
         var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ProjectOperationsToken);
         speakerAnalysisCancellation = lifetime;
         pendingSpeakerSource = source;
         SpeakerAnalysisStatusChanged?.Invoke(this, EventArgs.Empty);
-        speakerAnalysisCompletion = RunSpeakerAnalysisCoreAsync(source, range, language, transcribe, extractOverlaps, targets, lifetime);
+        speakerAnalysisCompletion = RunSpeakerAnalysisCoreAsync(source, range, language, transcribe, extractOverlaps,
+            targets, precomputedRanges, lifetime);
         return speakerAnalysisCompletion;
     }
 
     private async Task RunSpeakerAnalysisCoreAsync(McpMediaSource source, MediaTimeRange range, string language,
-        bool transcribe, bool extractOverlaps, IReadOnlySet<Guid>? targets, CancellationTokenSource lifetime)
+        bool transcribe, bool extractOverlaps, IReadOnlySet<Guid>? targets, IReadOnlyList<KoumoriAnalysisRange>? precomputedRanges,
+        CancellationTokenSource lifetime)
     {
         SpeakerAnalysisResult? result = null;
         var publishedPreview = false;
@@ -103,7 +122,11 @@ internal sealed partial class WorkbenchSession
                     source.Binding.MediaOrigin, range, paths, samples.Select(sample =>
                         new SpeakerVoiceReference(sample.Speaker.Id, sample.Speaker.Name, sample.AudioPath)).ToArray(),
                     whisper, koumori, ScratchDirectory, context.ReportProgress)
-                    { TargetRoleIds = targets?.ToArray(), MaximumSnapMilliseconds = snapLimit };
+                {
+                    TargetRoleIds = targets?.ToArray(),
+                    MaximumSnapMilliseconds = snapLimit,
+                    PrecomputedRanges = precomputedRanges
+                };
                 return await SpeakerAnalysisEngine.AnalyzeAsync(request, token);
             });
             var tasks = applicationContext.Tasks;
@@ -134,11 +157,21 @@ internal sealed partial class WorkbenchSession
                 };
                 return (speaker.SpeakerId, Role: role, speaker.MatchScore);
             }).ToDictionary(item => item.SpeakerId);
-            var turns = result.Turns.Select(turn => new SpeakerTurnPreview(Guid.NewGuid(), roles[turn.SpeakerId].Role.Id,
-                new(turn.StartTimeUs, 1_000_000), new(turn.EndTimeUs, 1_000_000), turn.Text, turn.IsOverlap,
-                turn.ReviewReason, turn.IsolatedAudioPath is not null, turn.Index, roles[turn.SpeakerId].MatchScore)).ToArray();
+            var turns = result.Turns.Select(turn =>
+            {
+                var (role, matchScore) = roles.TryGetValue(turn.SpeakerId, out var match)
+                    ? (match.Role, match.MatchScore)
+                    : (null, null);
+                return new SpeakerTurnPreview(Guid.NewGuid(), role?.Id ?? Guid.Empty,
+                    new(turn.StartTimeUs, 1_000_000), new(turn.EndTimeUs, 1_000_000), turn.Text, turn.IsOverlap,
+                    turn.ReviewReason, turn.IsolatedAudioPath is not null, turn.Index, matchScore);
+            }).ToArray();
             var preview = new SpeakerAnalysisPreview(result.ResultId, range.Start, range.End,
-                roles.Values.Select(item => item.Role).DistinctBy(role => role.Id).ToArray(), turns);
+                roles.Values.Select(item => item.Role).DistinctBy(role => role.Id).ToArray(), turns)
+            {
+                TimingMode = result.TimingMode,
+                TimingFallbackReason = result.TimingFallbackReason
+            };
             var previous = speakerAudio;
             speakerAudio = result;
             result = null;
@@ -171,6 +204,12 @@ internal sealed partial class WorkbenchSession
             active.Cancel();
             SpeakerAnalysisStatusChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    internal void ClearSpeakerAnalysis()
+    {
+        CancelSpeakerAnalysis();
+        ClearSpeakerPreview();
     }
 
     private void OnSpeakerAnalysisTaskChanged(object? sender, EventArgs args)
@@ -304,13 +343,24 @@ internal sealed partial class WorkbenchSession
         }
         if (speakerSource is { } source && !IsSpeakerSourceCurrent(source))
         {
-            speakerAuditionCancellation?.Cancel();
-            DisposeSpeakerAnalysisAudio(speakerAudio);
-            speakerAudio = null;
-            SpeakerPreview = null;
-            speakerSource = null;
-            SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
+            ClearSpeakerPreview();
         }
+    }
+
+    private void ClearSpeakerPreview()
+    {
+        if (SpeakerPreview is null)
+        {
+            return;
+        }
+
+        speakerAuditionCancellation?.Cancel();
+        var audio = speakerAudio;
+        speakerAudio = null;
+        SpeakerPreview = null;
+        speakerSource = null;
+        DisposeSpeakerAnalysisAudio(audio);
+        SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private bool IsSpeakerSourceCurrent(McpMediaSource source) =>

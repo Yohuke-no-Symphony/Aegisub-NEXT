@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="using:Avalonia.Data.Converters"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
              xmlns:icons="using:Material.Icons.Avalonia"
              xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis"
@@ -139,9 +140,17 @@
         </Grid>
       </Border>
     </Grid>
-    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <TextBlock Classes="field" VerticalAlignment="Center" Text="{Binding GenerationSummary}" TextWrapping="Wrap" />
-      <Button Name="SpeakerApply" Grid.Column="1" Classes="accent" Command="{Binding ApplyCommand}"
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <StackPanel VerticalAlignment="Center" Spacing="2">
+        <TextBlock Name="SpeakerTimingFallback" Classes="field" Text="{Binding TimingFallbackText}" TextWrapping="Wrap"
+                   IsVisible="{Binding TimingFallbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="field" Text="{Binding GenerationSummary}" TextWrapping="Wrap" />
+      </StackPanel>
+      <Button Name="SpeakerClear" Grid.Column="1" Classes="icon-button" Command="{Binding ClearCommand}"
+              ToolTip.Tip="{Loc Key=SpeechAnalysis.ClearResults}" AutomationProperties.Name="{Loc Key=SpeechAnalysis.ClearResults}">
+        <icons:MaterialIcon Kind="DeleteSweep" Width="16" Height="16" />
+      </Button>
+      <Button Name="SpeakerApply" Grid.Column="2" Classes="accent" Command="{Binding ApplyCommand}"
               ToolTip.Tip="{Loc Key=Workbench.SpeakerApplyFiltered}">
         <common:IconText Text="{Loc Key=Workbench.SpeakerApply}" IconKey="Add" />
       </Button>
