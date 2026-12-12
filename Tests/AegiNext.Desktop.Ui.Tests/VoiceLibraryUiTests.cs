@@ -9,6 +9,7 @@ using AegiNext.Desktop.EffectLibrary.Voices;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
+using AegiNext.Media.Audio;
 using AegiNext.Media.Probing;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -152,7 +153,8 @@ public sealed class VoiceLibraryUiTests
         }
 
         using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
-        var path = CreateWave(environment.DirectoryPath, "solo.wav", 0.21f);
+        var shortPath = CreateWave(environment.DirectoryPath, "three-second-solo.wav", 0.21f);
+        var path = CreateWave(environment.DirectoryPath, "solo.wav", 0.21f, durationSeconds: 4);
         await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
         await context.Initialization;
         var dialogs = new StartupTestDialogService();
@@ -168,12 +170,17 @@ public sealed class VoiceLibraryUiTests
             var created = Assert.Single(context.EffectLibrary.Snapshot.Voices);
             await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
             Assert.Same(created, Assert.Single(context.EffectLibrary.Snapshot.Voices));
+            dialogs.OpenPath = shortPath;
+            await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
+            Assert.Contains(Localization.Get("Speaker.SampleLength"), model.Error, StringComparison.Ordinal);
+            Assert.Empty(Assert.Single(context.EffectLibrary.Snapshot.Voices).Samples);
+
             dialogs.OpenPath = path;
             await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
             Assert.Null(model.Error);
             var saved = Assert.Single(context.EffectLibrary.Snapshot.Voices);
             Assert.Equal(created.Speaker, saved.Speaker);
-            Assert.Equal(new MediaTime(3), Assert.Single(saved.Samples).Duration);
+            Assert.Equal(new MediaTime(4), Assert.Single(saved.Samples).Duration);
             Assert.Equal(saved.Speaker.Id, model.SelectedRole!.Speaker.Id);
         }
         finally
@@ -181,6 +188,55 @@ public sealed class VoiceLibraryUiTests
             coordinator.Dispose();
             await coordinator.DisposalCompletion;
             owner.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task ShortPlaybackRangeShowsTheDurationRequirementAfterEnrollmentIsInvoked(int seconds)
+    {
+        await using var context = new MainWindowTestContext((_, _, position, _) =>
+            Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
+        var application = context.Session.ApplicationContext;
+        await application.Initialization;
+        await context.OpenMediaAsync();
+        using var coordinator = new EffectLibraryWindowCoordinator(application);
+        try
+        {
+            await coordinator.OpenAsync(context.Window, context.Session, EffectLibraryPage.VOICES);
+            var window = coordinator.Window!;
+            Localization.SetLanguage("zh-CN");
+            var model = window.ViewModel.Voices;
+            var token = TestContext.Current.CancellationToken;
+            await model.CreateCommand.ExecuteAsync(null).WaitAsync(token);
+            var button = UiTestActions.Find<Button>(window, "VoiceAddSample");
+            var flyout = Assert.IsType<MenuFlyout>(button.Flyout);
+            flyout.ShowAt(button);
+            Dispatcher.UIThread.RunJobs();
+            var item = Assert.Single(flyout.Items.OfType<MenuItem>(), item => Equals(item.CommandParameter, VoiceSampleSource.RANGE));
+
+            Assert.False(item.IsEffectivelyEnabled);
+            context.ViewModel.Timeline.PlaybackRange = new(new(1), new(1 + seconds));
+            Assert.True(item.IsEffectivelyEnabled);
+            flyout.Hide();
+
+            var enrollment = model.AddSampleCommand.ExecuteAsync(item.CommandParameter);
+            var error = await UiTestActions.WaitForMessageBoxAsync(window, enrollment);
+            Assert.Contains("声样时长必须大于 3 秒。", UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxDetail").Text,
+                StringComparison.Ordinal);
+            UiTestActions.Click(error, "MessageBoxOkButton");
+            await enrollment.WaitAsync(token);
+            Assert.Empty(model.Samples);
+            Assert.Empty(Assert.Single(application.EffectLibrary.Snapshot.Voices).Samples);
+
+            context.ViewModel.Timeline.PlaybackRange = null;
+            Assert.False(model.AddSampleCommand.CanExecute(VoiceSampleSource.RANGE));
+        }
+        finally
+        {
+            coordinator.Dispose();
+            await coordinator.DisposalCompletion;
         }
     }
 
@@ -250,10 +306,10 @@ public sealed class VoiceLibraryUiTests
         }
     }
 
-    private static string CreateWave(string directory, string filename, float peak)
+    private static string CreateWave(string directory, string filename, float peak, int durationSeconds = 3)
     {
         var path = Path.Combine(directory, filename);
-        var samples = new float[3 * SpeakerWaveFile.SAMPLE_RATE];
+        var samples = new float[durationSeconds * SpeakerWaveFile.SAMPLE_RATE];
         samples[16] = peak;
         SpeakerWaveFile.Write(path, samples);
         return path;

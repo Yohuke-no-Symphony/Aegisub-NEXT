@@ -131,4 +131,4 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 多人对白可用 `run_speaker_analysis` 分析指定的工程时间范围，传 `transcribe: false` 可只分析谁在何时说话。完成后，`get_speaker_result` 可按角色、重叠对象或时间分页查询，返回台词、起止时间、待核对原因和目标人声可用性。需要听音时，用 `get_speaker_audio` 指定 `original` 或 `target`。默认返回 WAV 音频内容，超过 30 秒或客户端需要本机文件时选 `delivery: "path"`。用 `review_speaker_turn` 核对角色和文字，`apply_speaker_result` 生成字幕。`list_project_speakers` 和 `list_subtitles` 可回读已保存的对应关系。[多人对白打轴](subtitle-editing.md#多人对白打轴)
 
-针对指定声音，可用 `register_speaker_sample` 把清晰独讲的选区或本机录音登记到跨工程声库。用 `list_speaker_profiles` 获取已有声样的角色 ID，再将其放进 `run_speaker_analysis` 的 `targetRoleIds`。这次分析只返回所选角色。工程重新打开后仍可按 `speakerId` 筛选 `list_subtitles`，或用 `set_subtitle_speaker` 校正已有字幕的归属。
+针对指定声音，可用 `register_speaker_sample` 把清晰独讲的选区或本机录音登记到跨工程声库。用 `list_speaker_profiles` 获取有至少一条 3 秒或更长声样的 VoxLock 定向角色 ID，再将其放进 `run_speaker_analysis` 的 `targetRoleIds`。这次分析只返回所选角色。工程重新打开后仍可按 `speakerId` 筛选 `list_subtitles`，或用 `set_subtitle_speaker` 校正已有字幕的归属。

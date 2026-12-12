@@ -19,11 +19,9 @@ internal static class TargetSpeakerExtraction
         foreach (var roleId in roles)
         {
             var choices = library.Where(value => value.Reference.RoleId == roleId).ToArray();
-            if (choices.Length == 0)
-            {
-                throw new InvalidDataException("A selected role has no usable voice sample.");
-            }
-            var reference = choices.MaxBy(value => choices.Average(other => SpeakerAcousticProfile.Similarity(value.Embedding, other.Embedding)))!;
+            var reference = choices.Where(value => value.CanUseVoxLock)
+                .MaxBy(value => choices.Average(other => SpeakerAcousticProfile.Similarity(value.Embedding, other.Embedding)))
+                ?? throw new InvalidDataException("A selected role has no usable VoxLock voice sample.");
             if (!voxLock.Enroll(reference.Samples))
             {
                 throw new InvalidDataException("VoxLock could not enroll the selected voice sample.");

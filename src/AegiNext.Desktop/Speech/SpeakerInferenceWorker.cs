@@ -61,10 +61,6 @@ internal static class SpeakerInferenceWorker
             report(SpeakerInferenceProgress.REFERENCES, i, referenceCount);
             var reference = request.References[i];
             var sample = new SpeakerWaveFile(reference.AudioPath);
-            if (sample.SampleCount < 3 * RATE)
-            {
-                continue;
-            }
             var pcm = sample.Read(0, (int)Math.Min(30 * RATE, sample.SampleCount));
             if (diarizer.Embed(pcm) is { } embedding)
             {
@@ -107,8 +103,14 @@ internal static class SpeakerInferenceWorker
             }
             var display = match.Enrollment?.Reference.Name ?? $"S{profile.Index + 1}";
             speakers.Add(new(SpeakerId(profile.Index), match.Enrollment?.Reference.RoleId, display, match.Score));
-            var reference = match.Enrollment?.Samples ?? profile.CleanReference;
-            var enrolled = reference is not null && voxLock is not null && voxLock.Enroll(reference);
+            var reference = match.Enrollment;
+            if (voxLock is not null && reference is { CanUseVoxLock: false } shortReference)
+            {
+                reference = library.Where(candidate => candidate.CanUseVoxLock && candidate.Reference.RoleId == shortReference.Reference.RoleId)
+                    .MaxBy(candidate => SpeakerAcousticProfile.Similarity(candidate.Embedding, profile.Embedding));
+            }
+            var samples = reference?.Samples ?? profile.CleanReference;
+            var enrolled = samples is not null && voxLock is not null && voxLock.Enroll(samples);
             for (var i = 0; i < turns.Count; i++)
             {
                 var turn = turns[i];

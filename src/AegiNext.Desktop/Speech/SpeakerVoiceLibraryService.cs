@@ -57,15 +57,21 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
         return await RegisterNormalizedAsync(speaker, normalized, requireExisting, token);
     }
 
-    internal async Task<ProjectSpeaker> RegisterNormalizedAsync(ProjectSpeaker speaker, string wavPath, bool requireExisting,
-        CancellationToken token)
+    internal static void ValidateSampleDuration(MediaTime duration)
     {
-        if (new SpeakerWaveFile(wavPath).SampleCount < 3 * SpeakerWaveFile.SAMPLE_RATE)
+        if (duration <= new MediaTime(3))
         {
             throw new InvalidDataException(Localization.Get("Speaker.SampleLength"));
         }
+    }
+
+    internal async Task<ProjectSpeaker> RegisterNormalizedAsync(ProjectSpeaker speaker, string wavPath, bool requireExisting,
+        CancellationToken token)
+    {
         await context.Initialization.WaitAsync(token);
         EnsureWritable();
+        var wave = new SpeakerWaveFile(wavPath);
+        ValidateSampleDuration(new(wave.SampleCount, SpeakerWaveFile.SAMPLE_RATE));
         ProjectSpeaker? result = null;
         await context.RunEffectLibraryOperationAsync(async () =>
         {

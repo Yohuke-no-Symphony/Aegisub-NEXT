@@ -4,7 +4,7 @@
   "Strings": {
     "Workbench.SpeakerAnalysisTask": "話者を解析",
     "Speaker.AnalysisBusy": "話者解析はすでに実行中です。",
-    "Speaker.ReferenceRequired": "指定した各話者の単独発話サンプルをローカルの音声ライブラリに登録してください。",
+    "Speaker.ReferenceRequired": "VoxLock で指定話者の音声を抽出するには、各話者に3秒以上の単独発話サンプルを登録してください。",
     "Speaker.InstallModels": "「設定 → 音声分析」で話者区間検出モデルと話者埋め込みモデルをダウンロードし、選択してください。",
     "Speaker.InstallVoxLock": "指定した声を抽出するには、「設定 → 音声分析」で VoxLock をダウンロードし、選択してください。",
     "Speaker.NoAudio": "音声トラックを含むメディアを開いてください。",
@@ -14,7 +14,7 @@
     "Speaker.ReviewRequired": "選択した発話の話者とセリフを確認してください。",
     "Speaker.NotFound": "プロジェクトまたは音声ライブラリにこの話者が見つかりません。",
     "Speaker.AudioUnavailable": "この区間の分離音声はありません。",
-    "Speaker.SampleLength": "単独で話している区間を3秒以上選択してください。",
+    "Speaker.SampleLength": "声見本の長さは3秒を超える必要があります。",
     "Speaker.ChooseSample": "単独発話区間または音声ファイルを選択してください。",
     "Speaker.SoloSample": "登録する音声には単独の発話を選択してください。",
     "Speaker.SampleInvalid": "参照音声をデコードできませんでした。",

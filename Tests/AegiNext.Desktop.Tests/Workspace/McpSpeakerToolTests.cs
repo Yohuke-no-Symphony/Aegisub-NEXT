@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AegiNext.Application;
 using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Workspace;
@@ -76,13 +77,19 @@ public sealed class McpSpeakerToolTests
         Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
         await Call("set_subtitle_speaker", new { subtitleId = line.Id, speakerId = role.Id });
         Assert.Equal(role, Assert.Single(context.Editor.Snapshot.Speakers));
+        var shortPath = Path.Combine(context.DirectoryPath, "short-reference.wav");
+        SpeakerWaveFile.Write(shortPath, new float[2 * SpeakerWaveFile.SAMPLE_RATE]);
+        await library.RegisterVoiceSampleAsync(role, shortPath, requireExisting: true);
+        Assert.Equal(new MediaTime(2), Assert.Single(Assert.Single(library.Snapshot.Voices).Samples).Duration);
+        Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
+
         var path = Path.Combine(context.DirectoryPath, "reference.wav");
         SpeakerWaveFile.Write(path, new float[3 * SpeakerWaveFile.SAMPLE_RATE]);
         await library.RegisterVoiceSampleAsync(role, path, requireExisting: true);
         var eligible = Assert.Single((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
         Assert.Equal(role.Id, eligible.GetProperty("id").GetGuid());
 
-        var sample = Assert.Single(Assert.Single(library.Snapshot.Voices).Samples);
+        var sample = Assert.Single(Assert.Single(library.Snapshot.Voices).Samples, sample => sample.Duration == new MediaTime(3));
         await library.RenameVoiceAsync(role.Id, "Library name");
         await library.RemoveVoiceSampleAsync(role.Id, sample.Sha256);
         Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());

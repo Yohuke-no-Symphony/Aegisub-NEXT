@@ -4,7 +4,7 @@
   "Strings": {
     "Workbench.SpeakerAnalysisTask": "Analyze speakers",
     "Speaker.AnalysisBusy": "Speaker analysis is already running.",
-    "Speaker.ReferenceRequired": "Each requested speaker needs a registered solo sample in the local voice library.",
+    "Speaker.ReferenceRequired": "VoxLock requires a registered solo sample of at least 3 seconds for each target.",
     "Speaker.InstallModels": "Download and select speaker segmentation and embedding models in Settings → Speech analysis.",
     "Speaker.InstallVoxLock": "To extract a specified voice, download and select VoxLock in Settings → Speech analysis.",
     "Speaker.NoAudio": "Open media with an audio track first.",
@@ -14,7 +14,7 @@
     "Speaker.ReviewRequired": "Confirm a speaker and nonempty text for the selected turns.",
     "Speaker.NotFound": "This speaker is unavailable in the project or voice library.",
     "Speaker.AudioUnavailable": "No isolated audio is available for this turn.",
-    "Speaker.SampleLength": "Select at least three seconds of solo speech.",
+    "Speaker.SampleLength": "The voice sample must be longer than 3 seconds.",
     "Speaker.ChooseSample": "Select a solo turn or an audio file.",
     "Speaker.SoloSample": "Choose a solo passage to register a reference voice.",
     "Speaker.SampleInvalid": "The reference recording could not be decoded.",

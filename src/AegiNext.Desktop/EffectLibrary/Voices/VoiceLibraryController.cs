@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Projects;
-using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
@@ -56,7 +55,7 @@ internal sealed class VoiceLibraryController : IDisposable
     {
         var active = session is { CanAnalyzeSpeakers: true } available ? available : null;
         model.SetAvailability(context.StylesBusy || context.EffectsBusy,
-            active?.ViewModel.Timeline.PlaybackRange is { } range && range.Duration >= new MediaTime(3),
+            active?.ViewModel.Timeline.PlaybackRange is not null,
             active?.ViewModel.Timeline.SpeakerReview.SelectedIndependentTurnId.HasValue == true,
             context.VoiceLibraryMigrationError);
     }

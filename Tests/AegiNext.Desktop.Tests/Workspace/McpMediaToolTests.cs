@@ -7,6 +7,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Controllers;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
@@ -208,15 +209,23 @@ public sealed class McpMediaToolTests
                 new { targetRoleIds = new[] { role.Id }, transcribe = false }));
             Assert.Equal("speaker_reference_unavailable", unavailable.Code);
 
-            await Call("register_speaker_sample", new { speakerId = role.Id, audioPath = file });
+            var shortRange = await Assert.ThrowsAsync<InvalidDataException>(() => Call("register_speaker_sample",
+                new { speakerId = role.Id, startTimeUs = 0, endTimeUs = 3_000_000 }));
+            Assert.Equal(Localization.Get("Speaker.SampleLength"), shortRange.Message);
             await Call("register_speaker_sample", new { speakerId = role.Id, startTimeUs = 0, endTimeUs = 4_000_000 });
             var candidate = new ProjectSpeaker { Name = "Unassigned candidate" };
             var turn = new SpeakerTurnPreview(Guid.NewGuid(), candidate.Id, new(6), new(10), string.Empty, false, null, false, 0);
-            var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(6), new(10), [candidate], [turn]);
+            var shortTurn = turn with { Id = Guid.NewGuid(), End = new(8) };
+            var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(6), new(10), [candidate], [shortTurn, turn]);
             const BindingFlags sessionMembers = BindingFlags.Instance | BindingFlags.NonPublic;
             typeof(WorkbenchSession).GetProperty(nameof(WorkbenchSession.SpeakerPreview), sessionMembers)!.SetValue(source.Session, preview);
             typeof(WorkbenchSession).GetField("speakerSource", sessionMembers)!.SetValue(source.Session, source.Session.CaptureMcpMediaSource());
+            var shortUtterance = await Assert.ThrowsAsync<InvalidDataException>(() => Call("register_speaker_sample",
+                new { speakerId = role.Id, resultId = preview.ResultId, turnId = shortTurn.Id }));
+            Assert.Equal(Localization.Get("Speaker.SampleLength"), shortUtterance.Message);
+            Assert.Same(preview, source.Session.SpeakerPreview);
             await Call("register_speaker_sample", new { speakerId = role.Id, resultId = preview.ResultId, turnId = turn.Id });
+            await Call("register_speaker_sample", new { speakerId = role.Id, audioPath = file });
             Assert.Same(original, source.Editor.Snapshot);
             var listed = await new McpProjectTools().ExecuteAsync(source.Session, "list_speaker_profiles", McpJson.Schema("{}"), token);
             Assert.Equal(role.Id, Assert.Single(listed.Data.GetProperty("profiles").EnumerateArray()).GetProperty("id").GetGuid());

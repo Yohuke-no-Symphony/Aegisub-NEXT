@@ -70,10 +70,10 @@ internal static class SpeakerVoicePcm
             }
             else if (isData)
             {
-                if (!haveFormat || sampleCount != 0 || length is < 3 * SAMPLE_RATE * sizeof(short) or > MAXIMUM_SECONDS * SAMPLE_RATE * sizeof(short) ||
+                if (!haveFormat || sampleCount != 0 || length is < sizeof(short) or > MAXIMUM_SECONDS * SAMPLE_RATE * sizeof(short) ||
                     (length & 1) != 0 || rf64 && length != extendedDataLength)
                 {
-                    throw new InvalidDataException("声样必须含有 3 至 30 秒有效的 PCM 音频。");
+                    throw new InvalidDataException("声样必须含有有效的 PCM 音频，时长最多 30 秒。");
                 }
                 sampleCount = (int)(length / sizeof(short));
             }

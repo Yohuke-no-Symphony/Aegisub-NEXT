@@ -88,10 +88,11 @@ internal sealed partial class WorkbenchSession
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ProjectOperationsToken);
         var token = lifetime.Token;
         var source = CaptureMcpMediaSource();
-        if (range.Start < MediaTime.Zero || range.End > source.Duration || range.Duration < new MediaTime(3))
+        if (range.Start < MediaTime.Zero || range.End > source.Duration)
         {
-            throw new InvalidDataException(Localization.Get("Speaker.SampleLength"));
+            throw new ArgumentOutOfRangeException(nameof(range));
         }
+        SpeakerVoiceLibraryService.ValidateSampleDuration(range.Duration);
         await applicationContext.Initialization.WaitAsync(token);
         var (speaker, requireExisting) = ResolveVoiceRegistration(name, profileId, requireExistingProfile);
         using var scratch = new McpMediaArtifactBatch(ScratchDirectory);
@@ -125,6 +126,7 @@ internal sealed partial class WorkbenchSession
             throw new InvalidDataException(Localization.Get("Speaker.SoloSample"));
         }
 
+        SpeakerVoiceLibraryService.ValidateSampleDuration(turn.End - turn.Start);
         var (speaker, requireExisting) = ResolveVoiceRegistration(name, profileId, requireExistingProfile, turn.SpeakerId);
         var source = speakerSource!;
         using var scratch = new McpMediaArtifactBatch(ScratchDirectory);
@@ -173,7 +175,8 @@ internal sealed partial class WorkbenchSession
         var roles = applicationContext.EffectLibrary.Snapshot.Voices
             .OrderBy(voice => voice.Speaker.Name, StringComparer.Ordinal).ThenBy(voice => voice.Speaker.Id).ToArray();
         var current = roles.Select(voice => voice.Speaker).ToArray();
-        var available = roles.Where(voice => !voice.Samples.IsEmpty).Select(voice => voice.Speaker).ToArray();
+        var available = roles.Where(voice => voice.Samples.Any(sample => sample.Duration >= SpeakerVoxLock.MinimumReferenceDuration))
+            .Select(voice => voice.Speaker).ToArray();
         if (!SpeakerProfiles.SequenceEqual(current) || !SpeakerAnalysisProfiles.SequenceEqual(available))
         {
             SpeakerProfiles = current;

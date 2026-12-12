@@ -37,7 +37,7 @@
         <ComboBox Name="SpeakerProfile" Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile, Mode=TwoWay}"
                   IsEnabled="{Binding !IsRunning}" ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="204"
                   Height="{StaticResource WorkbenchControlHeight}" HorizontalAlignment="Left"
-                  AutomationProperties.Name="{Loc Key=SpeechAnalysis.Target}" />
+                  AutomationProperties.Name="{Loc Key=SpeechAnalysis.Target}" ToolTip.Tip="{Loc Key=Speaker.ReferenceRequired}" />
         <TextBlock Grid.Row="1" Classes="field" Text="{Loc Key=SpeechAnalysis.Filter}" VerticalAlignment="Center" />
         <ComboBox Name="SpeakerFilter" Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter, Mode=TwoWay}"
                   ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="204"

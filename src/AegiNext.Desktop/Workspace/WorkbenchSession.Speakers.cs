@@ -81,7 +81,10 @@ internal sealed partial class WorkbenchSession
                 context.ReportProgress(new("SpeechAnalysis.ProgressReferences"));
                 using var references = new McpMediaArtifactBatch(ScratchDirectory);
                 var samples = await applicationContext.EffectLibrary.CaptureVoiceSamplesAsync(references.Stage("voices"), token);
-                if (targets is not null && !targets.IsSubsetOf(samples.Select(sample => sample.Speaker.Id)))
+                if (targets is not null && !targets.IsSubsetOf(samples
+                        .Where(sample => targets.Contains(sample.Speaker.Id) &&
+                            new SpeakerWaveFile(sample.AudioPath).SampleCount >= SpeakerVoxLock.MINIMUM_REFERENCE_SAMPLES)
+                        .Select(sample => sample.Speaker.Id)))
                 {
                     throw new McpOperationException("speaker_reference_unavailable", Localization.Get("Speaker.ReferenceRequired"));
                 }
