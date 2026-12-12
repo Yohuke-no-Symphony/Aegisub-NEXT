@@ -272,7 +272,8 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
         var result = await OpenProjectAsync(path, session.ProjectOperationsToken, chooseWindow: session.ProjectPath is not null);
         if (result.Error is { } error)
         {
-            session.ShowError(error);
+            session.ShowError(error, presentInline: false);
+            await dialogs.ShowErrorAsync("Workbench.OpenProject", error.Message, session.ProjectOperationsToken);
         }
 
         foreach (var diagnostic in result.Diagnostics)

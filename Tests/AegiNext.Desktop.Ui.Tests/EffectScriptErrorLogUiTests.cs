@@ -75,7 +75,7 @@ public sealed class EffectScriptErrorLogUiTests
             Capture(settings, "script-validation-error-retained-draft.png");
         }
         settings.SelectPage(EffectLibraryPage.TRANSFER);
-        UiTestActions.Click(Assert.Single(settings.OwnedWindows), "CancelButton");
+        UiTestActions.Click(Assert.Single(settings.OwnedWindows), "MessageBoxCancelButton");
         await settings.ViewModel.NavigationCompletion;
         Assert.Equal(EffectLibraryPage.EFFECTS, settings.CurrentPage);
         settings.RefreshLanguage();
@@ -100,13 +100,27 @@ public sealed class EffectScriptErrorLogUiTests
         context.Window.Layouts.Hide(WorkbenchPanelIds.LOG);
         context.Session.Journal.Clear();
         UiTestActions.Click(settings, "SaveEffectScriptButton");
-        await model.SaveCommand.ExecutionTask!;
+        var operation = model.SaveCommand.ExecutionTask!;
+        var dialog = await UiTestActions.WaitForMessageBoxAsync(settings, operation);
+        try
+        {
+            Assert.Equal(context.Session.LastError!.Message, UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail").Text);
+            Assert.False(settings.ViewModel.HasInlineError);
+            UiTestActions.Click(dialog, "MessageBoxOkButton");
+        }
+        finally
+        {
+            if (dialog.IsVisible)
+            {
+                dialog.Close();
+            }
+        }
+        await operation;
         Flush(context.Window);
         var entry = Assert.Single(context.Session.Journal.Entries);
         Assert.Equal(context.Session.LastError!.ToString(), entry.Details);
         AssertErrorVisible(context, entry);
         Assert.True(settings.IsVisible);
-        Assert.Equal(context.Session.LastError.Message, settings.ViewModel.Error);
         Assert.Equal(source, model.Source);
         Assert.True(model.IsDirty);
         Assert.DoesNotContain(model.Effects, item => item.Id == draftId);
@@ -174,7 +188,7 @@ public sealed class EffectScriptErrorLogUiTests
         var model = settings.ViewModel.Effects;
         model.Source = "effect broken";
         settings.Close();
-        UiTestActions.Click(Assert.Single(settings.OwnedWindows), "DiscardButton");
+        UiTestActions.Click(Assert.Single(settings.OwnedWindows), "MessageBoxThirdButton");
         await settings.CloseCompletion;
         Assert.False(settings.IsVisible);
         await model.AddCommand.ExecuteAsync(null);

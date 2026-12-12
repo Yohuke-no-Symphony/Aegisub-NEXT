@@ -2,6 +2,7 @@ using AegiNext.Application;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controllers;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Startup;
@@ -29,31 +30,31 @@ public sealed class UnavailableProjectMediaDialogUiTests
         var path = "/Media/字幕 ABC 123/" + new string('x', 150) + ".mkv";
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var answer = service.ConfirmUnavailableMediaAsync(path, "Cannot read 中文 123", TestContext.Current.CancellationToken);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<UnavailableProjectMediaDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             Dispatcher.UIThread.RunJobs();
             dialog.UpdateLayout();
             Assert.Contains("business-surface", dialog.Classes);
-            Assert.Equal(SizeToContent.Height, dialog.SizeToContent);
+            Assert.True(dialog.CanResize);
             Assert.Equal(Localization.Get("Workbench.UnavailableMediaTitle"), dialog.Title);
-            Assert.Contains(path, UiTestActions.Find<TextBox>(dialog, "UnavailableMediaDetails").Text);
-            var message = UiTestActions.Find<TextBlock>(dialog, "UnavailableMediaMessage");
+            Assert.Contains(path, UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail").Text);
+            var message = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage");
             Assert.Contains("PingFang SC", message.FontFamily.Name, StringComparison.Ordinal);
             Assert.Equal(20, message.LineHeight);
-            var button = UiTestActions.Find<Button>(dialog, "ContinueButton");
+            var button = UiTestActions.Find<Button>(dialog, "MessageBoxOkButton");
             var bottom = button.TranslatePoint(new Avalonia.Point(0, button.Bounds.Height), dialog)!.Value.Y;
-            Assert.InRange(dialog.ClientSize.Height - bottom, 19, 21);
-            Assert.InRange(dialog.ClientSize.Height, 150, 400);
+            Assert.InRange(bottom, 1, dialog.ClientSize.Height);
+            Assert.True(dialog.ClientSize.Height >= dialog.MinHeight);
 
-            UiTestActions.Click(dialog, proceed ? "ContinueButton" : "CancelButton");
+            UiTestActions.Click(dialog, proceed ? "MessageBoxOkButton" : "MessageBoxCancelButton");
 
             Assert.Equal(proceed, await answer);
-            Assert.Empty(context.Window.OwnedWindows.OfType<UnavailableProjectMediaDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
         }
     }
 
@@ -65,7 +66,7 @@ public sealed class UnavailableProjectMediaDialogUiTests
         await using var context = new MainWindowTestContext();
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var answer = service.ConfirmUnavailableMediaAsync("missing.mkv", "File missing", TestContext.Current.CancellationToken);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<UnavailableProjectMediaDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             if (escape)
@@ -81,7 +82,7 @@ public sealed class UnavailableProjectMediaDialogUiTests
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
         }
     }
 
@@ -92,43 +93,45 @@ public sealed class UnavailableProjectMediaDialogUiTests
         using var cancellation = new CancellationTokenSource();
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var answer = service.ConfirmUnavailableMediaAsync("missing.mkv", "File missing", cancellation.Token);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<UnavailableProjectMediaDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             cancellation.Cancel();
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(await answer);
-            Assert.Empty(context.Window.OwnedWindows.OfType<UnavailableProjectMediaDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 service.ConfirmUnavailableMediaAsync("missing.mkv", "File missing", cancellation.Token));
-            Assert.Empty(context.Window.OwnedWindows.OfType<UnavailableProjectMediaDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
         }
     }
 
     [AvaloniaFact]
-    public void DialogRefreshesLanguageAndReleasesItsBindingsWhenClosed()
+    public async Task DialogRefreshesLanguageAndReleasesItsBindingsWhenClosed()
     {
         using var environment = new UiTestEnvironment();
         var owner = new Window();
-        var dialog = new UnavailableProjectMediaDialog("missing 中文 ABC 123.mkv", "File missing");
+        owner.Show();
+        var service = new WindowWorkbenchDialogService(owner);
+        var answer = service.ConfirmUnavailableMediaAsync("missing 中文 ABC 123.mkv", "File missing", TestContext.Current.CancellationToken);
+        var dialog = Assert.Single(owner.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
-            owner.Show();
-            dialog.Show(owner);
             Localization.SetLanguage("zh-CN");
             Assert.Equal("媒体不可用", dialog.Title);
-            Assert.Equal("继续打开", UiTestActions.Find<Button>(dialog, "ContinueButton").Content);
-            var details = UiTestActions.Find<TextBox>(dialog, "UnavailableMediaDetails").Text;
+            Assert.Equal("继续打开", UiTestActions.Find<Button>(dialog, "MessageBoxOkButton").Content);
+            var details = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail").Text;
             Localization.SetLanguage("en-US");
             Assert.Equal("Media unavailable", dialog.Title);
-            Assert.Equal(details, UiTestActions.Find<TextBox>(dialog, "UnavailableMediaDetails").Text);
-            var button = UiTestActions.Find<Button>(dialog, "ContinueButton");
+            Assert.Equal(details, UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail").Text);
+            var button = UiTestActions.Find<Button>(dialog, "MessageBoxOkButton");
             dialog.Close();
+            Assert.False(await answer);
             var title = dialog.Title;
             var content = button.Content;
             Localization.SetLanguage("zh-CN");

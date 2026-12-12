@@ -1,3 +1,4 @@
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Core.Presets;
 using AegiNext.Desktop.Controls;
@@ -187,11 +188,11 @@ public sealed class SettingsNumericDraggingUiTests
         owner.Show();
         var result = new WindowWorkbenchDialogService(owner).ShowIntegerInputAsync(
             new("Workbench.Move", "Workbench.MoveMilliseconds", "Workbench.MoveMillisecondsHint", 10, -100, 100));
-        var dialog = Assert.Single(owner.OwnedWindows.OfType<IntegerInputDialog>());
+        var dialog = Assert.Single(owner.OwnedWindows.OfType<InputNumberMessageBox>());
         try
         {
-            var input = UiTestActions.Find<NumericDraftInput>(dialog, "IntegerInput");
-            var end = BeginDrag(dialog, "IntegerInputLabel");
+            var input = UiTestActions.Find<NumericDraftInput>(dialog, "MessageBoxNumberInput");
+            var end = BeginDrag(dialog, "MessageBoxNumberLabel");
             Assert.NotEqual("10", input.RawText);
             Assert.False(result.IsCompleted);
             UiTestActions.Press(dialog, Key.Escape);
@@ -201,7 +202,7 @@ public sealed class SettingsNumericDraggingUiTests
             Assert.True(dialog.IsVisible);
             Assert.False(result.IsCompleted);
             Assert.Equal("10", input.RawText);
-            UiTestActions.Click(dialog, "ConfirmButton");
+            UiTestActions.Click(dialog, "MessageBoxOkButton");
             Assert.Equal(10, await result);
         }
         finally

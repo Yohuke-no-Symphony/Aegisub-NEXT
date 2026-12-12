@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Startup;
@@ -222,20 +223,16 @@ public sealed class PresetDeletionConfirmationUiTests
         using var environment = new UiTestEnvironment();
         var owner = new Window();
         var request = new PresetDeletionRequest(["字幕 ABC", "Second 123"], isDraftOnly);
-        var dialog = new PresetDeletionDialog(request);
-        Task<bool>? completion = null;
+        owner.Show();
+        var completion = new WindowWorkbenchDialogService(owner).ConfirmPresetDeletionAsync(request);
+        var dialog = Assert.Single(owner.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
-            owner.Show();
-            completion = dialog.ShowDialog<bool>(owner);
             Dispatcher.UIThread.RunJobs();
-            var cancel = UiTestActions.Find<Button>(dialog, "CancelButton");
-            var delete = UiTestActions.Find<Button>(dialog, "DeleteButton");
-            var message = UiTestActions.Find<TextBlock>(dialog, "PresetDeletionMessage");
-            var names = UiTestActions.Find<TextBlock>(dialog, "PresetDeletionNames");
-            Assert.True(cancel.IsCancel);
-            Assert.True(cancel.IsDefault);
-            Assert.False(delete.IsDefault);
+            var cancel = UiTestActions.Find<Button>(dialog, "MessageBoxCancelButton");
+            var delete = UiTestActions.Find<Button>(dialog, "MessageBoxOkButton");
+            var message = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage");
+            var names = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail");
             Assert.True(cancel.IsFocused);
             var englishMessage = message.Text;
             Assert.Equal(Localization.Get("Settings.Delete"), dialog.Title);
@@ -260,11 +257,8 @@ public sealed class PresetDeletionConfirmationUiTests
         }
         finally
         {
-            dialog.Close(false);
-            if (completion is not null)
-            {
-                await completion.WaitAsync(TimeSpan.FromSeconds(5));
-            }
+            dialog.Close();
+            await completion.WaitAsync(TimeSpan.FromSeconds(5));
             owner.Close();
         }
     }

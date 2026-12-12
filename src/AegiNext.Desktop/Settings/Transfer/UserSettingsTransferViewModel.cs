@@ -18,7 +18,6 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
     private int? colorTagCount;
     private int sourceVersion = UserSettingsBundleStore.CURRENT_VERSION;
     private string? statusKey;
-    private string? error;
 
     /// <summary>创建由设置交换协调器处理的语义命令。</summary>
     public UserSettingsTransferViewModel()
@@ -53,7 +52,6 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
         : Localization.Get("Settings.TransferColorTagsPreserved");
     public string? Status => statusKey is null ? null : Localization.Get(statusKey);
     public bool HasStatus => statusKey is not null;
-    public string? Error => error;
 
     public bool IsBusy
     {
@@ -114,11 +112,6 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
         statusKey = key;
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(HasStatus));
-    }
-
-    internal void ShowError(string? message)
-    {
-        SetProperty(ref error, message, nameof(Error));
     }
 
     /// <summary>刷新状态语言，保留文件预览、导入选择和待恢复状态。</summary>

@@ -193,12 +193,12 @@ internal sealed class VoiceLibraryController : IDisposable
             await context.Initialization.WaitAsync(token);
             await action(token);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
         }
         catch (Exception error)
         {
-            ReportError(error);
+            await PresentErrorAsync(error, token);
         }
         finally
         {
@@ -244,12 +244,12 @@ internal sealed class VoiceLibraryController : IDisposable
             token.ThrowIfCancellationRequested();
             await context.VoiceLibrary.AuditionAsync(clip, token);
         }
-        catch (OperationCanceledException) when (current.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
         }
         catch (Exception error)
         {
-            ReportError(error);
+            await PresentErrorAsync(error, current.Token);
         }
         finally
         {
@@ -274,11 +274,25 @@ internal sealed class VoiceLibraryController : IDisposable
         model.SetPlaying(null);
     }
 
-    private void ReportError(Exception error)
+    private async Task PresentErrorAsync(Exception error, CancellationToken token)
     {
-        if (!disposed)
+        if (disposed || token.IsCancellationRequested)
         {
-            model.ShowError(Localization.Format("EffectLibrary.VoiceOperationFailed", error.Message));
+            return;
+        }
+
+        var message = Localization.Format("EffectLibrary.VoiceOperationFailed", error.Message);
+        model.ShowError(message);
+        if (session is { IsClosing: false } active)
+        {
+            active.LogError("Voice library", error);
+        }
+        try
+        {
+            await dialogs.ShowOperationErrorAsync("EffectLibrary.Voices", message, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
         }
     }
 

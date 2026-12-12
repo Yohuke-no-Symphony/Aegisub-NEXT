@@ -94,8 +94,9 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     public string SelectedName => CurrentRole?.Speaker.Name ?? string.Empty;
     public string SelectedColor => CurrentRole?.Speaker.Color ?? "#00000000";
     public string EmptyLabel => Localization.Get(HasSearch ? "EffectLibrary.VoiceNoMatches" : "EffectLibrary.VoiceEmpty");
-    public string? Error => error ?? (migrationError is { } failure
-        ? Localization.Format("EffectLibrary.VoiceMigrationFailed", failure.Message) : null);
+    public string? Error => error ?? MigrationError;
+    internal string? MigrationError => migrationError is { } failure
+        ? Localization.Format("EffectLibrary.VoiceMigrationFailed", failure.Message) : null;
 
     public string SearchText
     {

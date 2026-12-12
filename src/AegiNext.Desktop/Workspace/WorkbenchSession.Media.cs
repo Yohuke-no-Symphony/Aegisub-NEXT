@@ -40,7 +40,8 @@ internal sealed partial class WorkbenchSession
         PreviewDecodeModeChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    internal async Task<bool> SetPreviewDecodeModeAsync(VideoDecodeMode mode, CancellationToken cancellationToken = default)
+    internal async Task<bool> SetPreviewDecodeModeAsync(VideoDecodeMode mode, CancellationToken cancellationToken = default,
+        bool throwOnFailure = false)
     {
         if (closing || switchingPreviewDecodeMode || IsProjectBusy)
         {
@@ -61,7 +62,7 @@ internal sealed partial class WorkbenchSession
         try
         {
             var handle = applicationContext.Tasks.Submit(new SwitchPreviewDecodeModeTask(this, mode));
-            completion = ObservePreviewDecodeModeSwitchAsync(handle.Completion);
+            completion = ObservePreviewDecodeModeSwitchAsync(handle.Completion, throwOnFailure);
         }
         catch
         {
@@ -78,7 +79,7 @@ internal sealed partial class WorkbenchSession
         }
     }
 
-    private async Task<bool> ObservePreviewDecodeModeSwitchAsync(Task<bool> completion)
+    private async Task<bool> ObservePreviewDecodeModeSwitchAsync(Task<bool> completion, bool throwOnFailure)
     {
         try
         {
@@ -88,7 +89,7 @@ internal sealed partial class WorkbenchSession
         {
             return false;
         }
-        catch (Exception error)
+        catch (Exception error) when (!throwOnFailure)
         {
             if (!closing)
             {

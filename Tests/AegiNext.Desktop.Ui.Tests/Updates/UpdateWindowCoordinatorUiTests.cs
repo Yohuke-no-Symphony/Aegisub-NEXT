@@ -1,4 +1,7 @@
+using System.Net;
 using AegiNext.Application.Tasks;
+using AegiNext.Desktop.Controls.MessageBox;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Updates;
 using Avalonia.Controls;
@@ -67,12 +70,7 @@ public sealed class UpdateWindowCoordinatorUiTests
             Assert.Single(tasks.GetSnapshots());
 
             await coordinator.CheckManuallyAsync();
-            await WaitUntilAsync(() => coordinator.CurrentWindow is not null);
-            var window = Assert.IsType<UpdateCheckWindow>(coordinator.CurrentWindow);
-            Assert.True(window.IsVisible);
-            Assert.False(window.ViewModel.HasRelease);
-            Assert.False(string.IsNullOrWhiteSpace(window.ViewModel.Message));
-            Assert.Equal(fail, window.ViewModel.CanRetry);
+            await AssertManualResultAsync(owner, coordinator, fail);
             Assert.Equal(2, source.CallCount);
         }
         finally
@@ -113,18 +111,82 @@ public sealed class UpdateWindowCoordinatorUiTests
             Assert.Null(coordinator.CurrentWindow);
             finish.TrySetResult();
             await Task.WhenAll(automatic, manual);
-            await WaitUntilAsync(() => coordinator.CurrentWindow is not null);
-
-            var window = Assert.IsType<UpdateCheckWindow>(coordinator.CurrentWindow);
-            Assert.Same(window, Assert.Single(owner.OwnedWindows));
+            await AssertManualResultAsync(owner, coordinator, fail);
             Assert.Equal(1, source.CallCount);
-            Assert.False(window.ViewModel.HasRelease);
-            Assert.Equal(fail, window.ViewModel.CanRetry);
-            Assert.False(string.IsNullOrWhiteSpace(window.ViewModel.Message));
         }
         finally
         {
             finish.TrySetCanceled();
+            coordinator.Dispose();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RetryingAnOwnedFailureShowsTheSuccessfulResult()
+    {
+        using var environment = new UiTestEnvironment();
+        await using var tasks = new AegiTaskService();
+        var shouldFail = true;
+        var source = new UpdateUiReleaseSource((_, _) => shouldFail
+            ? Task.FromException<UpdateRelease?>(new IOException("Offline fixture"))
+            : Task.FromResult<UpdateRelease?>(CreateRelease()));
+        await using var service = new UpdateCheckService(tasks, source, "2026.10.11");
+        using var coordinator = new UpdateWindowCoordinator(service, () => new());
+        var owner = new Window();
+        try
+        {
+            owner.Show();
+            coordinator.SetOwner(owner);
+            await coordinator.CheckManuallyAsync();
+            var failure = await UiTestActions.WaitForMessageBoxAsync(owner);
+            Assert.Equal(Localization.Get("Updates.Retry"), UiTestActions.Find<Button>(failure, "MessageBoxOkButton").Content);
+            shouldFail = false;
+            UiTestActions.Click(failure, "MessageBoxOkButton");
+            await WaitUntilAsync(() => coordinator.CurrentWindow is not null);
+            Assert.True(Assert.IsType<UpdateCheckWindow>(Assert.Single(owner.OwnedWindows)).ViewModel.HasRelease);
+            Assert.Equal(2, source.CallCount);
+        }
+        finally
+        {
+            coordinator.Dispose();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RateLimitDialogShowsTheLocalizedRetryTimeAndOpensPublicReleases()
+    {
+        using var environment = new UiTestEnvironment();
+        await using var tasks = new AegiTaskService();
+        var retryAt = new DateTimeOffset(2026, 12, 7, 2, 0, 0, TimeSpan.Zero);
+        var source = new UpdateUiReleaseSource((_, _) => Task.FromException<UpdateRelease?>(
+            new UpdateRateLimitException(retryAt, HttpStatusCode.Forbidden)));
+        await using var service = new UpdateCheckService(tasks, source, "2026.10.11");
+        var launched = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var coordinator = new UpdateWindowCoordinator(service, () => new(), uri =>
+        {
+            launched.TrySetResult(uri);
+            return Task.FromResult(true);
+        });
+        var owner = new Window();
+        try
+        {
+            owner.Show();
+            coordinator.SetOwner(owner);
+            await coordinator.CheckManuallyAsync();
+            var failure = await UiTestActions.WaitForMessageBoxAsync(owner);
+            Localization.SetLanguage("zh-CN");
+            Assert.Equal(Localization.Format("Updates.RateLimitedUntil", retryAt.LocalDateTime),
+                UiTestActions.Find<SelectableTextBlock>(failure, "MessageBoxMessage").Text);
+            Assert.Equal(Localization.Get("Updates.OpenRelease"), UiTestActions.Find<Button>(failure, "MessageBoxThirdButton").Content);
+            UiTestActions.Click(failure, "MessageBoxThirdButton");
+            var uri = await launched.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Equal("https://github.com/Yohuke-no-Symphony/Aegisub-NEXT/releases", uri.AbsoluteUri);
+            Assert.Empty(owner.OwnedWindows);
+        }
+        finally
+        {
             coordinator.Dispose();
             owner.Close();
         }
@@ -295,6 +357,28 @@ public sealed class UpdateWindowCoordinatorUiTests
     {
         return new(new(2099, 1, 2, 3), "v2099.1.2.3", "Update fixture", "# Update fixture\n\nRelease notes.",
             new("https://github.com/Yohuke-no-Symphony/Aegisub-NEXT/releases/tag/v2099.1.2.3"));
+    }
+
+    private static async Task AssertManualResultAsync(Window owner, UpdateWindowCoordinator coordinator, bool fail)
+    {
+        if (fail)
+        {
+            var error = await UiTestActions.WaitForMessageBoxAsync(owner);
+            Assert.Null(coordinator.CurrentWindow);
+            Assert.Equal(Localization.Get("Updates.CheckFailed"), UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxMessage").Text);
+            Assert.Equal(Localization.Get("Updates.Close"), UiTestActions.Find<Button>(error, "MessageBoxCancelButton").Content);
+            UiTestActions.Click(error, "MessageBoxCancelButton");
+            Assert.Empty(owner.OwnedWindows);
+            return;
+        }
+
+        await WaitUntilAsync(() => coordinator.CurrentWindow is not null);
+        var window = Assert.IsType<UpdateCheckWindow>(coordinator.CurrentWindow);
+        Assert.Same(window, Assert.Single(owner.OwnedWindows));
+        Assert.True(window.IsVisible);
+        Assert.False(window.ViewModel.HasRelease);
+        Assert.False(window.ViewModel.CanRetry);
+        Assert.False(string.IsNullOrWhiteSpace(window.ViewModel.Message));
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

@@ -3,6 +3,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Panels.SpeechAnalysis;
@@ -275,6 +276,39 @@ public sealed class TimelineSpeakerAnalysisUiTests
         }
 
         Rect BoundsInWindow(Control control) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+    }
+
+    [AvaloniaFact]
+    public async Task MissingSpeakerModelsShowOneErrorInTheFloatingPanelAfterClickingAnalyze()
+    {
+        await using var context = new MainWindowTestContext((_, _, position, _) =>
+            Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
+        Localization.SetLanguage("zh-CN");
+        await context.Session.ApplicationContext.Initialization;
+        await context.OpenMediaAsync();
+        var window = await OpenSpeakersAsync(context);
+        try
+        {
+            Assert.Empty(window.OwnedWindows);
+            UiTestActions.Click(window, "SpeakerAnalyze");
+            var review = context.ViewModel.Timeline.SpeakerReview;
+            var analysis = Assert.IsAssignableFrom<Task>(review.AnalyzeCommand.ExecutionTask);
+            var error = await UiTestActions.WaitForMessageBoxAsync(window, analysis);
+            Assert.Equal(Localization.Get("Layout.speechAnalysis"), error.Title);
+            var detail = UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxDetail").Text;
+            Assert.Contains(Localization.Get("Speaker.InstallModels"), detail);
+            Assert.Contains("设置 → 语音分析", detail);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), item =>
+                item.Text == Localization.Get("Speaker.InstallModels"));
+            UiTestActions.Click(error, "MessageBoxOkButton");
+            await analysis.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Empty(window.OwnedWindows);
+            Assert.False(review.IsRunning);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

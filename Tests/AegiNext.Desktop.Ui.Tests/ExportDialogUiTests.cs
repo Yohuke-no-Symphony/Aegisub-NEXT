@@ -1,4 +1,5 @@
 using System.Reflection;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Workspace;
@@ -6,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
@@ -61,26 +63,29 @@ public sealed class ExportDialogUiTests
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var reason = "Encoder unavailable 中文\n" + new string('x', 1200);
         var operation = service.ShowErrorAsync("Workbench.ExportFailed", reason);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<ErrorDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             Dispatcher.UIThread.RunJobs();
             dialog.UpdateLayout();
-            var details = UiTestActions.Find<TextBox>(dialog, "ErrorDetails");
+            var details = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail");
             Assert.Equal(reason, details.Text);
-            Assert.True(details.IsReadOnly);
+            details.SelectAll();
+            details.Copy();
+            var clipboard = Assert.IsAssignableFrom<IClipboard>(dialog.Clipboard);
+            Assert.Equal(reason, await clipboard.TryGetTextAsync());
             Assert.False(operation.IsCompleted);
             Assert.Equal(Localization.Get("Workbench.ExportFailed"), dialog.Title);
             Localization.SetLanguage("zh-CN");
             Assert.Equal("压制失败", dialog.Title);
-            Assert.Equal(Localization.Get("Workbench.Confirm"), UiTestActions.Find<Button>(dialog, "ErrorConfirmButton").Content);
+            Assert.Equal(Localization.Get("Workbench.Confirm"), UiTestActions.Find<Button>(dialog, "MessageBoxOkButton").Content);
             Assert.Equal(Localization.Get("Workbench.ErrorDetailsLogged"),
-                UiTestActions.Find<TextBlock>(dialog, "ErrorLoggedMessage").Text);
+                UiTestActions.Find<TextBlock>(dialog, "MessageBoxFooter").Text);
 
-            UiTestActions.Click(dialog, "ErrorConfirmButton");
+            UiTestActions.Click(dialog, "MessageBoxOkButton");
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(dialog.IsVisible);
-            Assert.Empty(context.Window.OwnedWindows.OfType<ErrorDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
             var closedTitle = dialog.Title;
             Localization.SetLanguage("en-US");
             Assert.Equal(closedTitle, dialog.Title);
@@ -99,17 +104,17 @@ public sealed class ExportDialogUiTests
         using var cancellation = new CancellationTokenSource();
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var operation = service.ShowErrorAsync("Workbench.ExportFailed", "Failure", cancellation.Token);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<ErrorDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             await cancellation.CancelAsync();
             Dispatcher.UIThread.RunJobs();
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(dialog.IsVisible);
-            Assert.Empty(context.Window.OwnedWindows.OfType<ErrorDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 service.ShowErrorAsync("Workbench.ExportFailed", "Failure", cancellation.Token));
-            Assert.Empty(context.Window.OwnedWindows.OfType<ErrorDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
@@ -126,7 +131,7 @@ public sealed class ExportDialogUiTests
         await using var context = new MainWindowTestContext();
         var service = new WindowWorkbenchDialogService(context.Window);
         var operation = service.ShowErrorAsync("Workbench.ExportFailed", "Failure");
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<ErrorDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             if (escape)
@@ -138,7 +143,7 @@ public sealed class ExportDialogUiTests
                 dialog.Close();
             }
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.Empty(context.Window.OwnedWindows.OfType<ErrorDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {

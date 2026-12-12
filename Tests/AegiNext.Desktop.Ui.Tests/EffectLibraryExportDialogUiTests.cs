@@ -446,10 +446,12 @@ public sealed class EffectLibraryExportDialogUiTests
             Assert.False(answer.IsCompleted);
             Assert.Equal(1, model.SelectedCount);
             UiTestActions.Click(dialog, "EffectLibraryExportSelected");
+            var error = await UiTestActions.WaitForMessageBoxAsync(dialog, dialog.Completion);
+            Assert.Contains("Write destination unavailable 中文", UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxDetail").Text, StringComparison.Ordinal);
+            UiTestActions.Click(error, "MessageBoxOkButton");
             await dialog.Completion;
             Pump(dialog);
             Assert.True(dialog.IsVisible);
-            Assert.Contains("Write destination unavailable 中文", UiTestActions.Find<TextBlock>(dialog, "EffectLibraryExportDialogError").Text, StringComparison.Ordinal);
             Assert.Equal(1, model.SelectedCount);
             UiTestActions.Click(dialog, "EffectLibraryExportSelected");
             Assert.True(await answer.WaitAsync(TimeSpan.FromSeconds(5)));
@@ -592,6 +594,15 @@ public sealed class EffectLibraryExportDialogUiTests
             var combo = UiTestActions.Find<ComboBox>(dialog, "EffectLibraryExportDialogFormat");
             combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.SOURCE);
             UiTestActions.Click(dialog, "EffectLibraryExportSelected");
+            var error = await UiTestActions.WaitForMessageBoxAsync(dialog, dialog.Completion);
+            var detail = UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxDetail");
+            Assert.Contains(reason, detail.Text, StringComparison.Ordinal);
+            var scroll = UiTestActions.Find<ScrollViewer>(error, "MessageBoxScroll");
+            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+            scroll.Offset = new(0, scroll.Extent.Height);
+            Pump(error);
+            Assert.True(scroll.Offset.Y > 0);
+            UiTestActions.Click(error, "MessageBoxOkButton");
             await dialog.Completion;
             Pump(dialog);
             Control[] controls =
@@ -601,7 +612,6 @@ public sealed class EffectLibraryExportDialogUiTests
                 UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelectAll"),
                 UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelectNone"),
                 combo,
-                UiTestActions.Find<ScrollViewer>(dialog, "EffectLibraryExportErrorScroll"),
                 UiTestActions.Find<Button>(dialog, "EffectLibraryExportCancel"),
                 UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelected")
             ];
@@ -616,13 +626,6 @@ public sealed class EffectLibraryExportDialogUiTests
                     Assert.False(bounds[index].Intersects(bounds[previous]), $"{language}/{width}: {controls[index].Name} overlaps {controls[previous].Name}.");
                 }
             }
-            var scroll = UiTestActions.Find<ScrollViewer>(dialog, "EffectLibraryExportErrorScroll");
-            Assert.InRange(scroll.Bounds.Height, 1, 80);
-            Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
-            Assert.Contains(reason, UiTestActions.Find<TextBlock>(dialog, "EffectLibraryExportDialogError").Text, StringComparison.Ordinal);
-            scroll.Offset = new(0, scroll.Extent.Height);
-            Pump(dialog);
-            Assert.True(scroll.Offset.Y > 0);
             UiTestActions.Click(dialog, "EffectLibraryExportCancel");
             await dialog.DisposalCompletion.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(dialog.IsVisible);

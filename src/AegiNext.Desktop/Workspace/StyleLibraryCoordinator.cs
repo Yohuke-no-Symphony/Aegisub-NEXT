@@ -138,7 +138,7 @@ internal sealed class StyleLibraryCoordinator(WorkbenchSession session, IWorkben
         var result = await SubtitleStylePresetService.CaptureAsync(target.Name, cue.Style, captured, directory,
             session.ApplicationContext.FontSource, presetId, context.CancellationToken);
         context.EnterCommit();
-        await session.ApplicationContext.RunStyleOperationAsync(() => session.StyleLibrary.OverwriteAsync(result));
+        await session.ApplicationContext.RunStyleOperationAsync(() => session.StyleLibrary.OverwriteAsync(result), reportError: false);
         Refresh(result.Preset.Id);
         session.LogInfo("Styles", Localization.Get("WorkflowLog.StyleSaved"),
             session.StyleLibrary.Snapshot.Presets.Single(value => value.Id == presetId).Name);

@@ -81,14 +81,7 @@
         </common:PropertyRowControl>
       </StackPanel>
       <TextBlock Grid.Row="4" Text="{Loc Key=EffectLibrary.SourceExportHint}" IsVisible="{Binding IsSourceFormat}" Classes="field" TextWrapping="Wrap" />
-      <StackPanel Grid.Row="5" Spacing="8">
-        <TextBlock Text="{Loc Key=EffectLibrary.ExportInProgress}" IsVisible="{Binding IsBusy}" Classes="field" />
-        <ScrollViewer Name="EffectLibraryExportErrorScroll" MaxHeight="80" IsVisible="{Binding HasError}"
-                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-          <TextBlock Name="EffectLibraryExportDialogError" Text="{Binding Error}"
-                     Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
-        </ScrollViewer>
-      </StackPanel>
+      <TextBlock Grid.Row="5" Text="{Loc Key=EffectLibrary.ExportInProgress}" IsVisible="{Binding IsBusy}" Classes="field" />
       <Grid Grid.Row="6" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Right">
         <Button Name="EffectLibraryExportCancel" Content="{Loc Key=Workbench.Cancel}" Click="OnCancel" VerticalAlignment="Stretch" />
         <Button Name="EffectLibraryExportSelected" Grid.Column="1" Command="{Binding ExportSelectedCommand}"

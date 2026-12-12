@@ -1,6 +1,7 @@
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Desktop.Shortcuts;
@@ -105,9 +106,9 @@ public sealed class TimelineTrackStylesUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData("NoButton", false, false)]
-    [InlineData("YesButton", true, false)]
-    [InlineData("CancelButton", false, true)]
+    [InlineData("MessageBoxThirdButton", false, false)]
+    [InlineData("MessageBoxOkButton", true, false)]
+    [InlineData("MessageBoxCancelButton", false, true)]
     public async Task ChangingTrackPresetUsesRealDecisionDialogAndOneUndo(string button, bool updateExisting, bool cancelled)
     {
         await using var context = new MainWindowTestContext();
@@ -122,10 +123,10 @@ public sealed class TimelineTrackStylesUiTests
         var before = context.Session.DocumentSnapshot;
         var operation = context.Session.ApplySubtitleTrackStyleAsync(trackId, preset.Id);
         Dispatcher.UIThread.RunJobs();
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<TrackStyleChangeDialog>());
-        var noButton = dialog.GetLogicalDescendants().OfType<Button>().Single(value => value.Name == "NoButton");
-        Assert.True(noButton.IsDefault);
-        Assert.Equal(SizeToContent.Height, dialog.SizeToContent);
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
+        var noButton = dialog.GetLogicalDescendants().OfType<Button>().Single(value => value.Name == "MessageBoxThirdButton");
+        Assert.True(noButton.IsFocused);
+        Assert.True(dialog.CanResize);
         var target = dialog.GetLogicalDescendants().OfType<Button>().Single(value => value.Name == button);
         dialog.UpdateLayout();
         var targetPoint = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), dialog)!.Value;

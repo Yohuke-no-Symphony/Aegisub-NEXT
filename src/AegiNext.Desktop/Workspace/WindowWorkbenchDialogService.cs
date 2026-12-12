@@ -1,6 +1,6 @@
 using AegiNext.Application;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
-using AegiNext.Desktop.Settings.Mcp;
 using AegiNext.Desktop.Views;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
@@ -15,36 +15,27 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
     private readonly Action<Window>? registerWindow;
 
     /// <summary>重命名项目素材项；取消或关闭返回空值。</summary>
-    public async Task<string?> RenameAssetItemAsync(string name, CancellationToken cancellationToken = default)
+    public Task<string?> RenameAssetItemAsync(string name, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new AssetItemRenameDialog(name);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<string?>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(null)));
-        return await answer;
+        return RenameAssetAsync(name, "Workbench.RenameAsset", "Workbench.AssetName", cancellationToken);
     }
 
     /// <summary>重命名项目素材分类；取消或关闭返回空值。</summary>
-    public async Task<string?> RenameAssetFolderAsync(string name, CancellationToken cancellationToken = default)
+    public Task<string?> RenameAssetFolderAsync(string name, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new AssetFolderRenameDialog(name);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<string?>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(null)));
-        return await answer;
+        return RenameAssetAsync(name, "Workbench.RenameAssetFolder", "Workbench.AssetFolderName", cancellationToken);
     }
 
     /// <summary>确认删除素材分类，保留子文件夹和源文件。</summary>
-    public async Task<bool> ConfirmAssetFolderDeletionAsync(string name, CancellationToken cancellationToken = default)
+    public Task<bool> ConfirmAssetFolderDeletionAsync(string name, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new AssetFolderDeletionDialog(name);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        return ConfirmAsync(CreateCommonArgs("Workbench.RemoveAssetFolder",
+            () => Localization.Format("Workbench.AssetFolderDeletionConfirmation", name), cancellationToken) with
+        {
+            IconKind = MessageBoxIcon.WARN,
+            DefaultAction = MessageBoxAction.CANCEL,
+            OkButtonTextProvider = () => Localization.Get("Workbench.Delete")
+        });
     }
 
     internal WindowWorkbenchDialogService(Window owner, Func<IStorageProvider>? storageProvider = null,
@@ -97,61 +88,67 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
     public async Task<int?> ShowIntegerInputAsync(IntegerInputRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var model = new IntegerInputDialogViewModel(request);
-        var dialog = new IntegerInputDialog(model);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<int?>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(null)));
-        return await answer;
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.TitleKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.LabelKey);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.HintKey);
+        var result = await ShowMessageBox.InputNumber(new()
+        {
+            Owner = ownerProvider(),
+            RegisterWindow = registerWindow,
+            CancellationToken = cancellationToken,
+            TitleProvider = () => Localization.Get(request.TitleKey),
+            LabelProvider = () => Localization.Get(request.LabelKey),
+            HintProvider = () => Localization.Get(request.HintKey),
+            IsInt = true,
+            Value = request.InitialValue,
+            Minimum = request.Minimum,
+            Maximum = request.Maximum,
+            EnableLabelDrag = true
+        });
+        return result.Value is { } value ? checked((int)value) : null;
     }
 
     /// <summary>询问个人样式或脚本草稿：保存、恢复或取消切换。</summary>
-    public async Task<int> ConfirmPresetChangesAsync(bool effects)
+    public Task<int> ConfirmPresetChangesAsync(bool effects)
     {
-        var dialog = new UnsavedProjectDialog(effects ? "Settings.UnsavedEffectText" : "Settings.UnsavedStyleText");
-        registerWindow?.Invoke(dialog);
-        var result = await dialog.ShowDialog<int>(ownerProvider());
-        return result switch { 1 => 0, 2 => 1, _ => 2 };
+        return ConfirmPresetChangesAsync(effects ? "Settings.UnsavedEffectText" : "Settings.UnsavedStyleText");
     }
 
     /// <summary>询问压制预设草稿：保存、恢复或取消切换。</summary>
-    public async Task<int> ConfirmExportPresetChangesAsync()
+    public Task<int> ConfirmExportPresetChangesAsync()
     {
-        var dialog = new UnsavedProjectDialog("Settings.UnsavedExportPresetText");
-        registerWindow?.Invoke(dialog);
-        var result = await dialog.ShowDialog<int>(ownerProvider());
-        return result switch { 1 => 0, 2 => 1, _ => 2 };
+        return ConfirmPresetChangesAsync("Settings.UnsavedExportPresetText");
     }
 
     /// <summary>询问个人颜色标签草稿：保存、恢复或取消切换。</summary>
-    public async Task<int> ConfirmColorTagChangesAsync()
+    public Task<int> ConfirmColorTagChangesAsync()
     {
-        var dialog = new UnsavedProjectDialog("Settings.UnsavedColorTagsText");
-        registerWindow?.Invoke(dialog);
-        var result = await dialog.ShowDialog<int>(ownerProvider());
-        return result switch { 1 => 0, 2 => 1, _ => 2 };
+        return ConfirmPresetChangesAsync("Settings.UnsavedColorTagsText");
     }
 
     /// <summary>提示下次启动恢复个人设置；取消请求会关闭确认窗口。</summary>
-    public async Task<bool> ConfirmSettingsRestartAsync(CancellationToken cancellationToken = default)
+    public Task<bool> ConfirmSettingsRestartAsync(CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new SettingsRestartDialog();
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        return ConfirmAsync(CreateCommonArgs("Settings.TransferRestartTitle",
+            () => Localization.Get("Settings.TransferRestartMessage"), cancellationToken) with
+        {
+            CancelButtonTextProvider = () => Localization.Get("Settings.TransferLater"),
+            OkButtonTextProvider = () => Localization.Get("Settings.TransferCloseNow")
+        });
     }
 
     /// <summary>确认用随包的 AegiNext Skill 替换目标文件。</summary>
-    public async Task<bool> ConfirmMcpSkillReplacementAsync(string targetPath, CancellationToken cancellationToken)
+    public Task<bool> ConfirmMcpSkillReplacementAsync(string targetPath, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new McpSkillReplacementDialog(targetPath);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        return ConfirmAsync(CreateCommonArgs("Settings.McpSkillReplaceTitle",
+            () => Localization.Get("Settings.McpSkillReplacePrompt"), cancellationToken) with
+        {
+            Detail = targetPath,
+            IconKind = MessageBoxIcon.WARN,
+            DefaultAction = MessageBoxAction.CANCEL,
+            OkButtonTextProvider = () => Localization.Get("Settings.McpSkillReplace")
+        });
     }
 
     /// <summary>选择带指定扩展名的本地保存路径，并由系统确认覆盖。</summary>
@@ -172,17 +169,24 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
     }
 
     /// <summary>显示可复制的错误原因；所属工程关闭时取消等待并关闭提示。</summary>
-    public async Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default)
+    public Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default) =>
+        ShowErrorCoreAsync(titleKey, message, true, cancellationToken);
+
+    /// <summary>显示本次操作的可复制错误。</summary>
+    public Task ShowOperationErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default) =>
+        ShowErrorCoreAsync(titleKey, message, false, cancellationToken);
+
+    private Task ShowErrorCoreAsync(string titleKey, string message, bool logged, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new ErrorDialog(titleKey, message);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog(ownerProvider());
-        await using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(dialog.Close));
-        await answer;
+        return ShowMessageBox.Common(CreateCommonArgs(titleKey, cancellationToken: cancellationToken) with
+        {
+            Detail = message,
+            FooterProvider = logged ? () => Localization.Get("Workbench.ErrorDetailsLogged") : null,
+            IconKind = MessageBoxIcon.ERROR
+        });
     }
 
-    /// <summary>填写项目创建信息；错误留在同一面板中，成功后才关闭。</summary>
+    /// <summary>填写项目创建信息，等待用户通过创建窗口完成或取消。</summary>
     public async Task<bool> ShowNewProjectAsync(string workspaceRoot,
         Func<ProjectCreationRequest, CancellationToken, Task<ProjectOpenResult>> create,
         CancellationToken cancellationToken = default)
@@ -218,83 +222,187 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
     }
 
     /// <summary>展示具体字幕转换损失；取消请求会关闭确认窗口。</summary>
-    public async Task<bool> ConfirmSubtitleConversionAsync(SubtitleConversionReview review, CancellationToken cancellationToken = default)
+    public Task<bool> ConfirmSubtitleConversionAsync(SubtitleConversionReview review, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new SubtitleConversionDialog(review);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        return ConfirmAsync(CreateCommonArgs("Workbench.SubtitleConversionTitle",
+            () => $"{Localization.Get("Workbench.SubtitleConversionText")}{Environment.NewLine}{Environment.NewLine}{review.FormatSummary()}",
+            cancellationToken) with
+        {
+            DetailProvider = review.FormatDetails,
+            IconKind = MessageBoxIcon.WARN,
+            OkButtonTextProvider = () => Localization.Get("Workbench.ContinueConversion")
+        });
     }
 
     /// <summary>等待用户决定如何处理项目的未保存修改。</summary>
-    public Task<int> ConfirmUnsavedAsync()
+    public async Task<int> ConfirmUnsavedAsync()
     {
-        var dialog = new UnsavedProjectDialog();
-        registerWindow?.Invoke(dialog);
-        return dialog.ShowDialog<int>(ownerProvider());
+        var result = await ShowUnsavedChangesAsync("Workbench.UnsavedText");
+        return result.Action switch
+        {
+            MessageBoxAction.OK => 1,
+            MessageBoxAction.THIRD => 2,
+            _ => 0
+        };
     }
 
     public async Task<ProjectOpenMode> ChooseProjectOpenModeAsync(CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new ProjectOpenModeDialog();
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<ProjectOpenMode>(ownerProvider());
-        using var registration = cancellationToken.Register(() =>
-            Dispatcher.UIThread.Post(() => dialog.Close(ProjectOpenMode.CANCEL)));
-        return await answer;
+        var result = await ShowMessageBox.Common(CreateCommonArgs("Workbench.OpenProject", cancellationToken: cancellationToken) with
+        {
+            IconKind = MessageBoxIcon.NONE,
+            ShowCancel = true,
+            ShowThird = true,
+            OkButtonTextProvider = () => Localization.Get("Workbench.OpenProjectInCurrentWindow"),
+            ThirdButtonTextProvider = () => Localization.Get("Workbench.OpenProjectInNewWindow")
+        });
+        return result.Action switch
+        {
+            MessageBoxAction.OK => ProjectOpenMode.CURRENT,
+            MessageBoxAction.THIRD => ProjectOpenMode.NEW,
+            _ => ProjectOpenMode.CANCEL
+        };
     }
 
     /// <summary>确认是否在媒体不可用时继续打开项目；取消请求会关闭确认窗口。</summary>
-    public async Task<bool> ConfirmUnavailableMediaAsync(string mediaPath, string reason, CancellationToken cancellationToken)
+    public Task<bool> ConfirmUnavailableMediaAsync(string mediaPath, string reason, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new UnavailableProjectMediaDialog(mediaPath, reason);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        return ConfirmAsync(CreateCommonArgs("Workbench.UnavailableMediaTitle",
+            () => Localization.Format("Workbench.UnavailableMediaText", Localization.Get("Workbench.File"), Localization.Get("Workbench.Open")),
+            cancellationToken) with
+        {
+            Detail = mediaPath + Environment.NewLine + reason,
+            IconKind = MessageBoxIcon.WARN,
+            DefaultAction = MessageBoxAction.CANCEL,
+            OkButtonTextProvider = () => Localization.Get("Workbench.ContinueOpening")
+        });
     }
 
     /// <summary>决定是否将更换的轨道预设同步到现有片段；默认仅更新后续创建样式。</summary>
-    public Task<TrackStyleUpdateDecision> ConfirmTrackStyleChangeAsync(string trackName, string presetName, int subtitleCount)
+    public async Task<TrackStyleUpdateDecision> ConfirmTrackStyleChangeAsync(string trackName, string presetName, int subtitleCount)
     {
-        var dialog = new TrackStyleChangeDialog(trackName, presetName, subtitleCount);
-        registerWindow?.Invoke(dialog);
-        return dialog.ShowDialog<TrackStyleUpdateDecision>(ownerProvider());
+        var result = await ShowMessageBox.Common(CreateCommonArgs("Workbench.TrackStyleChangeTitle",
+            () => Localization.Format("Workbench.TrackStyleChangeText", trackName, presetName, subtitleCount)) with
+        {
+            DefaultAction = MessageBoxAction.THIRD,
+            ShowCancel = true,
+            ShowThird = true,
+            OkButtonTextProvider = () => Localization.Get("Workbench.Yes"),
+            ThirdButtonTextProvider = () => Localization.Get("Workbench.No")
+        });
+        return result.Action switch
+        {
+            MessageBoxAction.OK => TrackStyleUpdateDecision.UPDATE_EXISTING,
+            MessageBoxAction.THIRD => TrackStyleUpdateDecision.DEFAULT_ONLY,
+            _ => TrackStyleUpdateDecision.CANCEL
+        };
     }
 
     /// <summary>确认删除冻结的预设选择或未保存草稿；关闭时默认取消。</summary>
-    public async Task<bool> ConfirmPresetDeletionAsync(PresetDeletionRequest request, CancellationToken cancellationToken = default)
+    public Task<bool> ConfirmPresetDeletionAsync(PresetDeletionRequest request, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new PresetDeletionDialog(request);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        return ConfirmLibraryDeletionAsync(() => request.IsDraftOnly
+                ? Localization.Get("Settings.DiscardPresetDraftConfirmation")
+                : Localization.Format("Settings.DeletePresetsConfirmation", request.Names.Length),
+            string.Join(Environment.NewLine, request.Names), cancellationToken);
     }
 
-    public async Task<bool> ConfirmVoiceDeletionAsync(string messageKey, string speakerName, CancellationToken cancellationToken)
+    public Task<bool> ConfirmVoiceDeletionAsync(string messageKey, string speakerName, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new PresetDeletionDialog(messageKey, speakerName);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        return ConfirmLibraryDeletionAsync(() => Localization.Get(messageKey), speakerName, cancellationToken);
     }
 
     /// <summary>确认删除字幕轨道及全部内容；取消请求会关闭窗口，默认选择取消。</summary>
-    public async Task<bool> ConfirmTrackDeletionAsync(string trackName, int subtitleCount, CancellationToken cancellationToken)
+    public Task<bool> ConfirmTrackDeletionAsync(string trackName, int subtitleCount, CancellationToken cancellationToken)
+    {
+        return ConfirmAsync(CreateCommonArgs("Workbench.DeleteTrack",
+            () => Localization.Format("Workbench.DeleteTrackConfirmation", trackName, subtitleCount), cancellationToken) with
+        {
+            IconKind = MessageBoxIcon.WARN,
+            DefaultAction = MessageBoxAction.CANCEL,
+            OkButtonTextProvider = () => Localization.Get("Workbench.Delete")
+        });
+    }
+
+    internal static CommonMessageBoxArgs CreateUnsavedChangesArgs(Window owner, string messageKey = "Workbench.UnsavedText")
+    {
+        return new()
+        {
+            Owner = owner,
+            TitleProvider = () => Localization.Get("Workbench.UnsavedTitle"),
+            MessageProvider = () => Localization.Get(messageKey),
+            IconKind = MessageBoxIcon.QUESTION,
+            ShowCancel = true,
+            ShowThird = true,
+            DefaultAction = MessageBoxAction.CANCEL,
+            OkButtonTextProvider = () => Localization.Get("Workbench.Save"),
+            ThirdButtonTextProvider = () => Localization.Get("Workbench.Discard")
+        };
+    }
+
+    private CommonMessageBoxArgs CreateCommonArgs(string titleKey, Func<string>? messageProvider = null,
+        CancellationToken cancellationToken = default)
+    {
+        return new()
+        {
+            Owner = ownerProvider(),
+            RegisterWindow = registerWindow,
+            CancellationToken = cancellationToken,
+            TitleProvider = () => Localization.Get(titleKey),
+            MessageProvider = messageProvider,
+            IconKind = MessageBoxIcon.QUESTION
+        };
+    }
+
+    private async Task<string?> RenameAssetAsync(string name, string titleKey, string placeholderKey, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var dialog = new TrackDeletionDialog(trackName, subtitleCount);
-        registerWindow?.Invoke(dialog);
-        var answer = dialog.ShowDialog<bool>(ownerProvider());
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close(false)));
-        return await answer;
+        var result = await ShowMessageBox.InputString(new()
+        {
+            Owner = ownerProvider(),
+            RegisterWindow = registerWindow,
+            CancellationToken = cancellationToken,
+            TitleProvider = () => Localization.Get(titleKey),
+            LabelProvider = () => Localization.Get(placeholderKey),
+            Value = name,
+            MaxLength = 256,
+            RejectBlank = true,
+            RejectControlCharacters = true,
+            Trim = true
+        });
+        return result.Value;
+    }
+
+    private static async Task<bool> ConfirmAsync(CommonMessageBoxArgs args)
+    {
+        var result = await ShowMessageBox.Common(args with { ShowCancel = true });
+        return result.IsConfirmed;
+    }
+
+    private Task<bool> ConfirmLibraryDeletionAsync(Func<string> messageProvider, string detail, CancellationToken cancellationToken)
+    {
+        return ConfirmAsync(CreateCommonArgs("Settings.Delete", messageProvider, cancellationToken) with
+        {
+            Detail = detail,
+            IconKind = MessageBoxIcon.WARN,
+            DefaultAction = MessageBoxAction.CANCEL,
+            OkButtonTextProvider = () => Localization.Get("Settings.Delete")
+        });
+    }
+
+    private Task<CommonMessageBoxResult> ShowUnsavedChangesAsync(string messageKey)
+    {
+        return ShowMessageBox.Common(CreateUnsavedChangesArgs(ownerProvider(), messageKey) with { RegisterWindow = registerWindow });
+    }
+
+    private async Task<int> ConfirmPresetChangesAsync(string messageKey)
+    {
+        var result = await ShowUnsavedChangesAsync(messageKey);
+        return result.Action switch
+        {
+            MessageBoxAction.OK => 0,
+            MessageBoxAction.THIRD => 1,
+            _ => 2
+        };
     }
 }

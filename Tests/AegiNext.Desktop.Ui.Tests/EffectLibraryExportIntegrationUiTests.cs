@@ -394,7 +394,7 @@ public sealed class EffectLibraryExportIntegrationUiTests
             var export = model.ExportSelectedCommand.ExecuteAsync(null);
             Assert.Equal(2, windows.Count);
             Assert.Same(dialog, windows[1].Owner);
-            windows[1].Close(false);
+            windows[1].Close();
             await enteredCleanup.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
             cancellation.Cancel();

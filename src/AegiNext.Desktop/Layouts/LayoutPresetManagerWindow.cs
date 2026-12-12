@@ -20,7 +20,8 @@ internal sealed class LayoutPresetManagerWindow : Window, IDisposable
     internal LayoutPresetManagerWindow(WorkbenchLayoutController controller)
     {
         var dialogs = new WindowWorkbenchDialogService(this);
-        viewModel = new(controller, dialogs.ConfirmPresetDeletionAsync);
+        viewModel = new(controller, dialogs.ConfirmPresetDeletionAsync,
+            (message, token) => dialogs.ShowOperationErrorAsync("Layout.Manage", message, token));
         DataContext = viewModel;
         localizationBindings.Add(this.Bind(TitleProperty, ObserveTitle().ToBinding()));
         Width = 540;

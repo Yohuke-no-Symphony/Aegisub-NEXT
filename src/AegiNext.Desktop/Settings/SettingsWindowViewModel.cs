@@ -130,7 +130,6 @@ public sealed class SettingsWindowViewModel : ObservableObject
         SettingsPage.PREVIEW => Preview.Error,
         SettingsPage.TIMING_POST_PROCESSOR => TimingPostProcessor.Error,
         SettingsPage.EXPORT_PRESETS => ExportPresets.Error,
-        SettingsPage.TRANSFER => Transfer.Error,
         SettingsPage.TASKS => Tasks.Error,
         SettingsPage.AUDIO_ANALYSIS => AudioAnalysis.Error,
         SettingsPage.KOUMORI => Koumori.Error,

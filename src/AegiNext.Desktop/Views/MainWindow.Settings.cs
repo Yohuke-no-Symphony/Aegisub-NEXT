@@ -17,7 +17,7 @@ public sealed partial class MainWindow
             var settings = (SettingsWindow)window;
             windowRegistry.Register(settings, () => Localization.Get("Settings.Settings"), settings.TitleBar,
                 WorkbenchWindowRole.SETTINGS);
-        });
+        }, registerAuxiliaryWindow: RegisterAuxiliaryWindow);
     }
 
     private Task OpenEffectLibraryAsync(EffectLibraryPage page)
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
             var library = (EffectLibraryWindow)window;
             windowRegistry.Register(library, () => Localization.Get("EffectLibrary.Title"), library.TitleBar,
                 WorkbenchWindowRole.EFFECT_LIBRARY);
-        });
+        }, registerAuxiliaryWindow: RegisterAuxiliaryWindow);
     }
 
     private void RevealEffectScriptError(WorkbenchLogEntry entry)

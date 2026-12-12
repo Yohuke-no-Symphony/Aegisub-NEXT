@@ -8,10 +8,11 @@ namespace AegiNext.Desktop.Panels.SpeechAnalysis;
 
 internal sealed class SpeechAnalysisPanelViewModel : IDisposable
 {
-    internal SpeechAnalysisPanelViewModel(WorkbenchSession session)
+    internal SpeechAnalysisPanelViewModel(WorkbenchSession session, Func<string, CancellationToken, Task> presentError)
     {
-        Timing = new(session);
+        Timing = new(session, presentError);
         Speakers = session.ViewModel.Timeline.SpeakerReview;
+        Speakers.PresentError = presentError;
         OpenSettingsCommand = new(() => session.RequestSettingsAsync(SettingsPage.KOUMORI));
     }
 
@@ -19,5 +20,9 @@ internal sealed class SpeechAnalysisPanelViewModel : IDisposable
     public SpeakerReviewViewModel Speakers { get; }
     public AsyncRelayCommand OpenSettingsCommand { get; }
 
-    public void Dispose() => Timing.Dispose();
+    public void Dispose()
+    {
+        Speakers.PresentError = null;
+        Timing.Dispose();
+    }
 }

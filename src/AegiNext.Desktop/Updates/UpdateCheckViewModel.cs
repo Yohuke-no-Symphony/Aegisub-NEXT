@@ -34,7 +34,10 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
     public bool CanRetry => result.Status == UpdateCheckStatus.FAILED;
     public bool HasError => linkErrorKey is not null;
     public string? Error => linkErrorKey is { } key ? Localization.Get(key) : null;
-    public string Message => result switch
+    internal Func<string, Task>? PresentLinkFailure { get; set; }
+    public string Message => FormatMessage(result, channel);
+
+    internal static string FormatMessage(UpdateCheckResult result, UpdateChannel channel) => result switch
     {
         { Status: UpdateCheckStatus.UPDATE_AVAILABLE } => Localization.Get("Updates.Available"),
         { Status: UpdateCheckStatus.UP_TO_DATE } => Localization.Get("Updates.UpToDate"),
@@ -74,17 +77,44 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
         }
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http"))
         {
-            SetLinkError("Updates.UnsupportedLink");
+            await PresentLinkFailureAsync("Updates.UnsupportedLink");
             return;
         }
+        bool opened;
         try
         {
-            SetLinkError(await launchUri(uri) ? null : "Updates.BrowserFailed");
+            opened = await launchUri(uri);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
         }
         catch (Exception)
         {
-            SetLinkError("Updates.BrowserFailed");
+            opened = false;
         }
+        if (opened)
+        {
+            SetLinkError(null);
+        }
+        else
+        {
+            await PresentLinkFailureAsync("Updates.BrowserFailed");
+        }
+    }
+
+    private Task PresentLinkFailureAsync(string key)
+    {
+        if (disposed)
+        {
+            return Task.CompletedTask;
+        }
+        if (PresentLinkFailure is { } present)
+        {
+            return present(key);
+        }
+        SetLinkError(key);
+        return Task.CompletedTask;
     }
 
     private void SetLinkError(string? key)

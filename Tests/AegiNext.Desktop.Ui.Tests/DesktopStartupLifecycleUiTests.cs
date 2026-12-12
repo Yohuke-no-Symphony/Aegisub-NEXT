@@ -180,7 +180,8 @@ public sealed class DesktopStartupLifecycleUiTests
         await coordinator.WelcomeWindow.ViewModel.OpenProjectCommand.ExecuteAsync(null);
         Assert.Null(coordinator.MainWindow);
         Assert.True(coordinator.WelcomeWindow.IsVisible);
-        Assert.True(coordinator.WelcomeWindow.ViewModel.HasError);
+        Assert.False(coordinator.WelcomeWindow.ViewModel.HasError);
+        Assert.Equal("Workbench.OpenProject", Assert.Single(dialogs.Errors).TitleKey);
         Assert.Equal(WelcomePhase.READY, coordinator.WelcomeWindow.ViewModel.Phase);
         Assert.False(UiTestActions.Find<Control>(coordinator.WelcomeWindow, "WelcomeLoadingOverlay").IsVisible);
         Assert.True(UiTestActions.Find<Button>(coordinator.WelcomeWindow, "WelcomeOpenProjectButton").IsEffectivelyEnabled);
@@ -315,9 +316,11 @@ public sealed class DesktopStartupLifecycleUiTests
         Assert.True(rejected.Session.IsClosing);
         Assert.Null(coordinator.MainWindow);
         Assert.Same(coordinator.WelcomeWindow, active);
-        Assert.True(coordinator.WelcomeWindow.ViewModel.HasError);
+        Assert.False(coordinator.WelcomeWindow.ViewModel.HasError);
+        var error = Assert.Single(dialogs.Errors);
+        Assert.Equal("Workbench.NewProject", error.TitleKey);
         Assert.Contains(ProjectCreationService.GetProjectPath(dialogs.NewProjectRequest!),
-            coordinator.WelcomeWindow.ViewModel.Error);
+            error.Message);
         rejectWorkbench = false;
         Assert.True(File.Exists(ProjectCreationService.GetProjectPath(dialogs.NewProjectRequest!)));
         dialogs.NewProjectRequest = new("Promotion retry", environment.DirectoryPath);

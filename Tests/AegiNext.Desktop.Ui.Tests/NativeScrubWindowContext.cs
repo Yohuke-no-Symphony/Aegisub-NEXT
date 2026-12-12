@@ -68,10 +68,7 @@ internal sealed class NativeScrubWindowContext : IAsyncDisposable
             var started = Stopwatch.GetTimestamp();
             while (Window.IsVisible)
             {
-                foreach (var dialog in Window.OwnedWindows.OfType<UnsavedProjectDialog>().ToArray())
-                {
-                    dialog.Close(2);
-                }
+                UiTestActions.DiscardUnsavedDialogs(Window);
                 Assert.True(Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(15), "Native scrub benchmark window did not close.");
                 await Task.Delay(5, TestContext.Current.CancellationToken);
             }

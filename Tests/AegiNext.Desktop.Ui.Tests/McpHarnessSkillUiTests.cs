@@ -1,4 +1,5 @@
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Mcp;
@@ -34,9 +35,9 @@ public sealed class McpHarnessSkillUiTests
         var model = window.ViewModel.Mcp;
         var statusStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var pendingStatus = new TaskCompletionSource<McpServiceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var confirmation = new TaskCompletionSource<McpSkillReplacementDialog>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var confirmation = new TaskCompletionSource<CommonMessageBox>(TaskCreationOptions.RunContinuationsAsynchronously);
         var dialogs = new WindowWorkbenchDialogService(window,
-            registerWindow: dialog => confirmation.TrySetResult(Assert.IsType<McpSkillReplacementDialog>(dialog)));
+            registerWindow: dialog => confirmation.TrySetResult(Assert.IsType<CommonMessageBox>(dialog)));
         try
         {
             model.Attach(null, environment.DirectoryPath);
@@ -89,11 +90,10 @@ public sealed class McpHarnessSkillUiTests
             AssertSkillButton(window, McpHarnessKind.CODEX, "更新 Skill", "Refresh", enabled: true);
             UiTestActions.Click(window, FindInstall(window, McpHarnessKind.CODEX));
             var prompt = await confirmation.Task.WaitAsync(timeout);
-            Assert.Same(prompt, Assert.Single(window.OwnedWindows.OfType<McpSkillReplacementDialog>()));
-            var cancel = UiTestActions.Find<Button>(prompt, "McpSkillCancelButton");
-            Assert.True(cancel.IsDefault);
+            Assert.Same(prompt, Assert.Single(window.OwnedWindows.OfType<CommonMessageBox>()));
+            var cancel = UiTestActions.Find<Button>(prompt, "MessageBoxCancelButton");
             Assert.True(cancel.IsFocused);
-            Assert.Equal(target, UiTestActions.Find<SelectableTextBlock>(prompt, "McpSkillTargetPath").Text);
+            Assert.Equal(target, UiTestActions.Find<SelectableTextBlock>(prompt, "MessageBoxDetail").Text);
             Localization.SetLanguage("ja-JP");
             Assert.Equal("Skill を置き換え", prompt.Title);
             prompt.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
@@ -104,20 +104,20 @@ public sealed class McpHarnessSkillUiTests
             confirmation = new(TaskCreationOptions.RunContinuationsAsynchronously);
             UiTestActions.Click(window, FindInstall(window, McpHarnessKind.CODEX));
             prompt = await confirmation.Task.WaitAsync(timeout);
-            UiTestActions.Click(prompt, "McpSkillReplaceButton");
+            UiTestActions.Click(prompt, "MessageBoxOkButton");
             await AwaitInstallAsync(model);
             Assert.Equal(bundled, await File.ReadAllTextAsync(target));
             Assert.Equal(bundled, await File.ReadAllTextAsync(legacySkill));
             Assert.Equal(legacyWriteTime, File.GetLastWriteTimeUtc(legacySkill));
             Assert.Equal(Localization.Get("Settings.McpSkillInstalled"), model.Feedback);
             AssertSkillButton(window, McpHarnessKind.CODEX, "Skill はインストール済み", "Check", enabled: false);
-            Assert.Empty(window.OwnedWindows.OfType<McpSkillReplacementDialog>());
+            Assert.Empty(window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            foreach (var prompt in window.OwnedWindows.OfType<McpSkillReplacementDialog>().ToArray())
+            foreach (var prompt in window.OwnedWindows.OfType<CommonMessageBox>().ToArray())
             {
-                prompt.Close(false);
+                prompt.Close();
             }
             window.Close();
             pendingStatus.TrySetCanceled();

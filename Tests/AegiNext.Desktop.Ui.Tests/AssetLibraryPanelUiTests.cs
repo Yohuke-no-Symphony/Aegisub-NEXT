@@ -3,6 +3,7 @@ using AegiNext.Desktop.Panels.Assets;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings.Assets;
 using AegiNext.Desktop.Views;
@@ -160,18 +161,18 @@ public sealed class AssetLibraryPanelUiTests
             model.SelectedFolder = model.Folders[0].Children.Single(folder => folder.Id == second.Id);
             var remove = tree.ContextMenu.Items.OfType<MenuItem>().Single(item => item.Name == "RemoveFolderMenuItem");
             UiTestActions.ClickFontMenuItem(remove);
-            var dialog = await FindDialogAsync<AssetFolderDeletionDialog>(context.Window);
-            Assert.Contains("First", UiTestActions.Find<TextBlock>(dialog, "AssetFolderDeletionMessage").Text);
-            Click(dialog, UiTestActions.Find<Button>(dialog, "CancelButton"));
+            var dialog = await FindDialogAsync<CommonMessageBox>(context.Window);
+            Assert.Contains("First", UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage").Text);
+            Click(dialog, UiTestActions.Find<Button>(dialog, "MessageBoxCancelButton"));
             await WaitUntilAsync(() => !context.Session.IsProjectBusy);
             Assert.Same(original, context.Session.Editor.Snapshot);
             Assert.False(context.Session.Editor.CanUndo);
         }
         finally
         {
-            foreach (var dialog in context.Window.OwnedWindows.OfType<AssetFolderDeletionDialog>().ToArray())
+            foreach (var dialog in context.Window.OwnedWindows.OfType<CommonMessageBox>().ToArray())
             {
-                dialog.Close(false);
+                dialog.Close();
             }
             window.Close();
         }
@@ -225,13 +226,13 @@ public sealed class AssetLibraryPanelUiTests
         var model = context.ViewModel.Assets;
         var target = model.CaptureFolderTarget(first.Id)!;
         var pending = model.RenameFolderAsync(target);
-        var rename = await FindDialogAsync<AssetFolderRenameDialog>(context.Window);
-        var input = UiTestActions.Find<TextBox>(rename, "AssetFolderNameInput");
+        var rename = await FindDialogAsync<InputStringMessageBox>(context.Window);
+        var input = UiTestActions.Find<TextBox>(rename, "MessageBoxStringInput");
         input.Text = "   ";
-        Assert.False(UiTestActions.Find<Button>(rename, "ConfirmButton").IsEnabled);
+        Assert.False(UiTestActions.Find<Button>(rename, "MessageBoxOkButton").IsEffectivelyEnabled);
         input.Text = "Renamed";
         model.SelectedFolder = model.Folders[0].Children.Single(folder => folder.Id == second.Id);
-        Click(rename, UiTestActions.Find<Button>(rename, "ConfirmButton"));
+        Click(rename, UiTestActions.Find<Button>(rename, "MessageBoxOkButton"));
         await pending;
         Assert.Equal("Renamed", context.Session.Editor.Snapshot.AssetLibrary.Folders.Single(folder => folder.Id == first.Id).Name);
         Assert.Equal("Second", context.Session.Editor.Snapshot.AssetLibrary.Folders.Single(folder => folder.Id == second.Id).Name);
@@ -239,17 +240,17 @@ public sealed class AssetLibraryPanelUiTests
         Assert.Same(original, context.Session.Editor.Snapshot);
 
         pending = model.RemoveFolderAsync(model.CaptureFolderTarget(first.Id)!);
-        var deletion = await FindDialogAsync<AssetFolderDeletionDialog>(context.Window);
+        var deletion = await FindDialogAsync<CommonMessageBox>(context.Window);
         Assert.Same(original, context.Session.Editor.Snapshot);
-        Assert.Contains("First", UiTestActions.Find<TextBlock>(deletion, "AssetFolderDeletionMessage").Text);
-        Click(deletion, UiTestActions.Find<Button>(deletion, "CancelButton"));
+        Assert.Contains("First", UiTestActions.Find<SelectableTextBlock>(deletion, "MessageBoxMessage").Text);
+        Click(deletion, UiTestActions.Find<Button>(deletion, "MessageBoxCancelButton"));
         await pending;
         Assert.Same(original, context.Session.Editor.Snapshot);
         Assert.False(context.Session.Editor.CanUndo);
 
         pending = model.RemoveFolderAsync(model.CaptureFolderTarget(first.Id)!);
-        deletion = await FindDialogAsync<AssetFolderDeletionDialog>(context.Window);
-        Click(deletion, UiTestActions.Find<Button>(deletion, "DeleteButton"));
+        deletion = await FindDialogAsync<CommonMessageBox>(context.Window);
+        Click(deletion, UiTestActions.Find<Button>(deletion, "MessageBoxOkButton"));
         await pending;
         Assert.DoesNotContain(context.Session.Editor.Snapshot.AssetLibrary.Folders, folder => folder.Id == first.Id);
         Assert.Null(context.Session.Editor.Snapshot.AssetLibrary.Folders.Single(folder => folder.Id == child.Id).ParentId);
@@ -268,18 +269,18 @@ public sealed class AssetLibraryPanelUiTests
         context.Session.Editor.Reset(original);
         var model = context.ViewModel.Assets;
         var pending = model.RenameFolderAsync(model.CaptureFolderTarget(folder.Id)!);
-        var dialog = await FindDialogAsync<AssetFolderRenameDialog>(context.Window);
+        var dialog = await FindDialogAsync<InputStringMessageBox>(context.Window);
         var replacement = original with { Name = "Replacement", AssetLibrary = new() { Folders = [folder with { Name = "Replacement folder" }] } };
         context.Session.Editor.Reset(replacement);
-        UiTestActions.Find<TextBox>(dialog, "AssetFolderNameInput").Text = "Should not apply";
-        Click(dialog, UiTestActions.Find<Button>(dialog, "ConfirmButton"));
+        UiTestActions.Find<TextBox>(dialog, "MessageBoxStringInput").Text = "Should not apply";
+        Click(dialog, UiTestActions.Find<Button>(dialog, "MessageBoxOkButton"));
         await pending;
         Assert.Same(replacement, context.Session.Editor.Snapshot);
         Assert.False(context.Session.Editor.CanUndo);
         var stale = model.CaptureFolderTarget(folder.Id)!;
         context.Session.Editor.Reset(original);
         await model.RemoveFolderAsync(stale);
-        Assert.DoesNotContain(context.Window.OwnedWindows, window => window is AssetFolderDeletionDialog);
+        Assert.DoesNotContain(context.Window.OwnedWindows, window => window is CommonMessageBox);
         Assert.Same(original, context.Session.Editor.Snapshot);
     }
 
@@ -398,13 +399,13 @@ public sealed class AssetLibraryPanelUiTests
             Capture(window, icons ? "asset-menu-icons-dark.png" : "asset-menu-list-dark.png");
             model.SelectedItem = model.Items.Single(item => item.Id == second.Id);
             UiTestActions.ClickFontMenuItem(rename);
-            var dialog = await FindDialogAsync<AssetItemRenameDialog>(context.Window);
-            var input = UiTestActions.Find<TextBox>(dialog, "AssetItemNameInput");
+            var dialog = await FindDialogAsync<InputStringMessageBox>(context.Window);
+            var input = UiTestActions.Find<TextBox>(dialog, "MessageBoxStringInput");
             Assert.Equal(first.Name, input.Text);
             input.Text = "   ";
-            Assert.False(UiTestActions.Find<Button>(dialog, "ConfirmButton").IsEnabled);
+            Assert.False(UiTestActions.Find<Button>(dialog, "MessageBoxOkButton").IsEffectivelyEnabled);
             input.Text = "Renamed";
-            Click(dialog, UiTestActions.Find<Button>(dialog, "ConfirmButton"));
+            Click(dialog, UiTestActions.Find<Button>(dialog, "MessageBoxOkButton"));
             await WaitUntilAsync(() => context.Session.Editor.Snapshot.AssetLibrary.Items.Any(item => item.Name == "Renamed"));
             Assert.Equal(second, context.Session.Editor.Snapshot.AssetLibrary.Items.Single(item => item.Id == second.Id));
             Assert.True(context.Session.Editor.Undo());
@@ -439,9 +440,9 @@ public sealed class AssetLibraryPanelUiTests
         }
         finally
         {
-            foreach (var dialog in context.Window.OwnedWindows.OfType<AssetItemRenameDialog>().ToArray())
+            foreach (var dialog in context.Window.OwnedWindows.OfType<InputStringMessageBox>().ToArray())
             {
-                dialog.Close(null);
+                dialog.Close();
             }
             window.Close();
             Localization.SetLanguage("en-US");

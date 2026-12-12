@@ -1,3 +1,4 @@
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Layouts;
 using Avalonia;
 using Avalonia.Controls;
@@ -37,7 +38,7 @@ internal sealed class WorkbenchWindowSizeMemory : IDisposable
     private void OnOpening(Window window, RoutedEventArgs args)
     {
         var type = window.GetType();
-        if (type.Assembly != typeof(WorkbenchWindowSizeMemory).Assembly || window is WorkbenchFloatingHostWindow ||
+        if (type.Assembly != typeof(WorkbenchWindowSizeMemory).Assembly || window is WorkbenchFloatingHostWindow or MessageBoxWindow ||
             !window.CanResize || !tracked.Add(window))
         {
             return;

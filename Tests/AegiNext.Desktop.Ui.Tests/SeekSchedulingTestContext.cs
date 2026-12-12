@@ -52,10 +52,7 @@ internal sealed class SeekSchedulingTestContext : IAsyncDisposable
             var deadline = DateTime.UtcNow.AddSeconds(5);
             while (Window.IsVisible)
             {
-                foreach (var dialog in Window.OwnedWindows.OfType<UnsavedProjectDialog>().ToArray())
-                {
-                    dialog.Close(2);
-                }
+                UiTestActions.DiscardUnsavedDialogs(Window);
 
                 Assert.True(DateTime.UtcNow < deadline, "Main window did not complete asynchronous close with a pending seek.");
                 await Task.Delay(5, TestContext.Current.CancellationToken);

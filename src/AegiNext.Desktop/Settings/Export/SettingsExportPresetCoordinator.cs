@@ -64,7 +64,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         return RunAsync(async token =>
         {
             await applicationContext.RunExportPresetOperationAsync(() =>
-                applicationContext.ExportPresetLibrary.UpsertAsync(preset, CancellationToken.None));
+                applicationContext.ExportPresetLibrary.UpsertAsync(preset, CancellationToken.None), reportError: false);
             if (!disposed)
             {
                 window.ViewModel.ExportPresets.UpdatePresets(applicationContext.ExportPresetLibrary.Snapshot.Presets, preset.Id);
@@ -91,13 +91,13 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         {
             if (!disposed)
             {
-                window.ShowError(error.Message);
+                await window.ShowOperationErrorAsync(error.Message, token);
             }
         }
         return 2;
     }
 
-    private void OnCaptureRequested(object? sender, EventArgs e)
+    private async void OnCaptureRequested(object? sender, EventArgs e)
     {
         if (disposed || session is not { IsClosing: false } active)
         {
@@ -111,7 +111,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         }
         catch (Exception error)
         {
-            window.ShowError(error.Message);
+            await window.ShowOperationErrorAsync(error.Message, cancellation.Token);
         }
     }
 
@@ -123,7 +123,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
             if (paths.Count > 0)
             {
                 await applicationContext.RunExportPresetOperationAsync(() =>
-                    applicationContext.ExportPresetLibrary.ImportAsync(paths, CancellationToken.None));
+                    applicationContext.ExportPresetLibrary.ImportAsync(paths, CancellationToken.None), reportError: false);
             }
         });
     }
@@ -166,7 +166,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
             if (!e.IsDraftOnly)
             {
                 await applicationContext.RunExportPresetOperationAsync(() =>
-                    applicationContext.ExportPresetLibrary.RemoveAsync(e.Ids, CancellationToken.None));
+                    applicationContext.ExportPresetLibrary.RemoveAsync(e.Ids, CancellationToken.None), reportError: false);
             }
             if (!disposed && window.ViewModel.ExportPresets.Draft?.Id is { } current
                 && (e.IsDraftOnly ? current == e.DraftId : e.Ids.Contains(current)))
@@ -229,11 +229,11 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         {
             if (!disposed)
             {
-                window.ShowError(error.Message);
                 if (session is { IsClosing: false } active)
                 {
-                    active.ShowError(error);
+                    active.LogError("Settings", error);
                 }
+                await window.ShowOperationErrorAsync(error.Message, token);
             }
             return false;
         }

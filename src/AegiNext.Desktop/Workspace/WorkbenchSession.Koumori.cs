@@ -21,6 +21,7 @@ internal sealed partial class WorkbenchSession
     private long koumoriAudioEpoch;
     private int koumoriForegroundRequests;
     private CancellationTokenSource koumoriContextCancellation = new();
+    internal CancellationToken KoumoriContextToken => koumoriContextCancellation.Token;
     private string? koumoriContextIdentity;
 
     internal event EventHandler? KoumoriContextChanged;

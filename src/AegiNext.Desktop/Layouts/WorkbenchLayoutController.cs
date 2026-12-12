@@ -1,3 +1,4 @@
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Windowing;
 using AegiNext.Application.Tasks;
@@ -391,10 +392,19 @@ internal sealed class WorkbenchLayoutController : IDisposable
     internal async Task ShowSaveAsAsync()
     {
         EnsureUsable();
-        var dialog = new LayoutPresetNameWindow();
-        RegisterAuxiliaryWindow(dialog);
-        var name = await dialog.ShowDialog<string?>(owner);
-        if (name is not null)
+        var result = await ShowMessageBox.InputString(new()
+        {
+            Owner = owner,
+            RegisterWindow = RegisterAuxiliaryWindow,
+            TitleProvider = () => Localization.Get("Layout.SaveAs").TrimEnd('…'),
+            LabelProvider = () => Localization.Get("Layout.Name"),
+            OkButtonTextProvider = () => Localization.Get("Layout.Save"),
+            CancelButtonTextProvider = () => Localization.Get("Layout.Cancel"),
+            MaxLength = 80,
+            RejectBlank = true,
+            Trim = true
+        });
+        if (result.Value is { } name)
         {
             await SaveAsAsync(name);
         }

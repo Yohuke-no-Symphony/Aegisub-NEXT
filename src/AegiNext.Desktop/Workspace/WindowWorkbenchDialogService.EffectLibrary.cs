@@ -17,7 +17,7 @@ internal sealed partial class WindowWorkbenchDialogService
         IWorkbenchDialogService? scopedDialogs = null;
         await using var model = new EffectLibraryExportDialogViewModel(snapshot,
             (request, token) => exportAsync(request, scopedDialogs!, token), cancellationToken);
-        var dialog = new EffectLibraryExportDialog(model);
+        var dialog = new EffectLibraryExportDialog(model, registerWindow);
         scopedDialogs = new WindowWorkbenchDialogService(dialog, storageProvider, registerWindow);
         try
         {

@@ -145,7 +145,7 @@ public sealed class SettingsStyleCaptureUiTests
     }
 
     [AvaloniaFact]
-    public async Task CaptureFailureIsVisibleInsideTheLibraryWindowAndCanBeRetried()
+    public async Task CaptureFailureOpensAnOwnedMessageBoxAndCanBeRetried()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.Styles.Completion;
@@ -163,6 +163,9 @@ public sealed class SettingsStyleCaptureUiTests
         Assert.True(UiTestActions.Find<Button>(library, "CaptureStyleButton").IsEffectivelyEnabled);
 
         UiTestActions.Click(library, "CaptureStyleButton");
+        var failure = await UiTestActions.WaitForMessageBoxAsync(library);
+        Assert.Contains("capture-test.ttf", UiTestActions.Find<SelectableTextBlock>(failure, "MessageBoxDetail").Text, StringComparison.Ordinal);
+        UiTestActions.Click(failure, "MessageBoxOkButton");
         await context.Session.Styles.Completion.WaitAsync(TimeSpan.FromSeconds(15))
             .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         Dispatcher.UIThread.RunJobs();
@@ -172,8 +175,7 @@ public sealed class SettingsStyleCaptureUiTests
         Assert.NotNull(context.Session.LastError);
         Assert.True(library.ViewModel.HasError);
         var error = UiTestActions.Find<TextBlock>(library, "EffectLibraryError");
-        Assert.True(error.IsVisible);
-        Assert.Contains("capture-test.ttf", error.Text, StringComparison.Ordinal);
+        Assert.False(error.IsVisible);
         Assert.True(UiTestActions.Find<Button>(library, "CaptureStyleButton").IsEffectivelyEnabled);
 
         var path = Path.Combine(context.Session.ProjectDirectory, font.RelativePath);
@@ -192,9 +194,9 @@ public sealed class SettingsStyleCaptureUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData("CancelButton", false, false)]
-    [InlineData("DiscardButton", true, false)]
-    [InlineData("SaveButton", true, true)]
+    [InlineData("MessageBoxCancelButton", false, false)]
+    [InlineData("MessageBoxThirdButton", true, false)]
+    [InlineData("MessageBoxOkButton", true, true)]
     public async Task OverwriteRespectsTheExistingLibraryDraftAndKeepsTheSelectedStyle(string decisionButton,
         bool captureAccepted, bool draftSaved)
     {

@@ -59,8 +59,6 @@
         </StackPanel>
       </Border>
       <TextBlock Name="EffectLibraryTransferStatus" Text="{Binding Status}" IsVisible="{Binding HasStatus}" Classes="field" TextWrapping="Wrap" />
-      <TextBlock Name="EffectLibraryTransferError" Text="{Binding Error}" IsVisible="{Binding HasError}"
-                 Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

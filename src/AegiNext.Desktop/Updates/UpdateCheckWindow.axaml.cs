@@ -1,4 +1,6 @@
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Windowing;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -28,6 +30,7 @@ public sealed class UpdateCheckWindow : Window, IWindowTitleBarHost
             HyperlinkCommand = viewModel.OpenLinkCommand
         };
         DataContext = viewModel;
+        viewModel.PresentLinkFailure = ShowLinkFailureAsync;
         chrome = WindowChrome.Attach(this, TitleBar);
         Closed += OnClosed;
     }
@@ -46,10 +49,19 @@ public sealed class UpdateCheckWindow : Window, IWindowTitleBarHost
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
 
+    private Task ShowLinkFailureAsync(string key) => !IsVisible ? Task.CompletedTask : ShowMessageBox.Common(new()
+    {
+        Owner = this,
+        TitleProvider = () => Localization.Get("Updates.Title"),
+        MessageProvider = () => Localization.Get(key),
+        IconKind = MessageBoxIcon.ERROR
+    });
+
     private void OnClosed(object? sender, EventArgs e)
     {
         Closed -= OnClosed;
         ReleaseChrome();
+        ViewModel.PresentLinkFailure = null;
         ViewModel.Dispose();
     }
 }

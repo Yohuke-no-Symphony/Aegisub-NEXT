@@ -307,15 +307,23 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
         }
         catch (Exception error)
         {
-            if (!disposed)
+            if (!disposed && !token.IsCancellationRequested)
             {
+                var message = Localization.Format("EffectLibrary.TransferFailed", error.Message);
                 if (reportError is null)
                 {
                     model.ShowError(error.Message);
                 }
                 else
                 {
-                    reportError(Localization.Format("EffectLibrary.TransferFailed", error.Message));
+                    reportError(message);
+                }
+                try
+                {
+                    await dialogs.ShowOperationErrorAsync("EffectLibrary.Transfer", message, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
                 }
             }
         }

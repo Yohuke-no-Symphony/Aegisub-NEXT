@@ -75,7 +75,7 @@ internal sealed class MainWindowTestContext : IAsyncDisposable
             var deadline = DateTime.UtcNow.AddSeconds(5);
             while (Window.IsVisible)
             {
-                DiscardUnsavedDialogs(Window);
+                UiTestActions.DiscardUnsavedDialogs(Window);
 
                 Assert.True(DateTime.UtcNow < deadline,
                     $"Main window did not complete asynchronous close. Closing={Session.IsClosing}; Error={Session.LastError}; " +
@@ -91,18 +91,6 @@ internal sealed class MainWindowTestContext : IAsyncDisposable
         finally
         {
             environment.Dispose();
-        }
-    }
-
-    private static void DiscardUnsavedDialogs(Avalonia.Controls.Window owner)
-    {
-        foreach (var window in owner.OwnedWindows.ToArray())
-        {
-            DiscardUnsavedDialogs(window);
-            if (window is UnsavedProjectDialog dialog)
-            {
-                dialog.Close(2);
-            }
         }
     }
 

@@ -3,6 +3,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Koumori;
 using AegiNext.Desktop.Layouts;
@@ -203,7 +204,7 @@ public sealed class KoumoriUiTests
             var resultsOrigin = results.TranslatePoint(default, window)!.Value;
             Assert.InRange(resultsOrigin.Y, 0, window.ClientSize.Height);
             Assert.InRange(results.Bounds.Height, 80, window.ClientSize.Height);
-            Assert.False(UiTestActions.Find<TextBlock>(window, "AnalysisError").IsEffectivelyVisible);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), item => item.Name == "AnalysisError");
 
             Localization.SetLanguage(language == "zh-CN" ? "en-US" : "zh-CN");
             Dispatcher.UIThread.RunJobs();
@@ -217,6 +218,38 @@ public sealed class KoumoriUiTests
             window.Close();
             Assert.DoesNotContain(window, context.WindowRegistry.Windows);
             Assert.False(window.IsVisible);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AutomaticTimingFailureShowsAnOwnedErrorAfterClickingAnalyze()
+    {
+        await using var context = new MainWindowTestContext((_, _, position, _) =>
+            Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
+        await context.Session.ApplicationContext.Initialization;
+        context.Session.ApplicationContext.UpdatePreferences(value => value with
+        {
+            Koumori = value.Koumori with { Enabled = true, ModelSource = KoumoriModelSource.MANUAL, ModelDirectory = string.Empty }
+        });
+        await context.OpenMediaAsync();
+        var (window, model) = await OpenTimingDockAsync(context);
+        try
+        {
+            Assert.Empty(window.OwnedWindows);
+            UiTestActions.Click(window, "AnalyzeButton");
+            var analysis = Assert.IsAssignableFrom<Task>(model.RunCommand.ExecutionTask);
+            var error = await UiTestActions.WaitForMessageBoxAsync(window, analysis);
+            Assert.Equal(Localization.Get("Layout.speechAnalysis"), error.Title);
+            Assert.Contains(Localization.Get("Koumori.ManualDirectoryRequired"),
+                UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxDetail").Text);
+            UiTestActions.Click(error, "MessageBoxOkButton");
+            await analysis.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Empty(window.OwnedWindows);
+            Assert.False(model.IsBusy);
+        }
+        finally
+        {
+            window.Close();
         }
     }
 
@@ -293,7 +326,7 @@ public sealed class KoumoriUiTests
             await analysis.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             Dispatcher.UIThread.RunJobs();
             Assert.False(model.IsBusy);
-            Assert.False(model.HasError);
+            Assert.Empty(window.OwnedWindows);
             Assert.Same(model.RunCommand, button.Command);
             Assert.Equal(Localization.Get("Koumori.Run"), start.Text);
             Assert.Equal("AUTO_TIMING", start.IconKey);

@@ -1,6 +1,7 @@
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Desktop.Views;
@@ -32,7 +33,7 @@ public sealed class SubtitleMoveUiTests
         AssertSelection(context, selected, timeline);
         var operation = ExecuteMove(menu, timeline);
         menu.Close();
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<IntegerInputDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<InputNumberMessageBox>());
         try
         {
             Assert.True(dialog.IsDialog);
@@ -40,12 +41,12 @@ public sealed class SubtitleMoveUiTests
             Assert.Same(original, context.Session.DocumentSnapshot);
             Assert.False(context.Session.Editor.CanUndo);
             SetIntegerText(dialog, milliseconds > 0 ? "+125" : "-125");
-            UiTestActions.Click(dialog, "ConfirmButton");
+            UiTestActions.Click(dialog, "MessageBoxOkButton");
             await operation;
             Flush(context.Window);
 
             Assert.False(dialog.IsVisible);
-            Assert.Empty(context.Window.OwnedWindows.OfType<IntegerInputDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<InputNumberMessageBox>());
             Assert.Null(context.Session.LastError);
             var moved = context.Session.DocumentSnapshot;
             var offset = new MediaTime(milliseconds, 1000);
@@ -87,10 +88,10 @@ public sealed class SubtitleMoveUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false, "CancelButton")]
+    [InlineData(false, "MessageBoxCancelButton")]
     [InlineData(false, "Escape")]
     [InlineData(false, "Close")]
-    [InlineData(true, "CancelButton")]
+    [InlineData(true, "MessageBoxCancelButton")]
     [InlineData(true, "Escape")]
     [InlineData(true, "Close")]
     public async Task CancellingTheMoveDialogPreservesSelectionAndHistory(bool timeline, string action)
@@ -101,7 +102,7 @@ public sealed class SubtitleMoveUiTests
         var menu = OpenMenu(context, original, timeline, 1);
         var operation = ExecuteMove(menu, timeline);
         menu.Close();
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<IntegerInputDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<InputNumberMessageBox>());
         try
         {
             SetIntegerText(dialog, "125");
@@ -126,7 +127,7 @@ public sealed class SubtitleMoveUiTests
             Assert.Null(context.Session.LastError);
             AssertSelection(context, selected, timeline);
             Assert.False(dialog.IsVisible);
-            Assert.Empty(context.Window.OwnedWindows.OfType<IntegerInputDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<InputNumberMessageBox>());
         }
         finally
         {
@@ -148,11 +149,11 @@ public sealed class SubtitleMoveUiTests
         AssertSelection(context, selected, timeline);
         var operation = ExecuteMove(menu, timeline);
         menu.Close();
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<IntegerInputDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<InputNumberMessageBox>());
         try
         {
             SetIntegerText(dialog, "125");
-            UiTestActions.Click(dialog, "ConfirmButton");
+            UiTestActions.Click(dialog, "MessageBoxOkButton");
             await operation;
             Flush(context.Window);
 
@@ -253,9 +254,9 @@ public sealed class SubtitleMoveUiTests
         return command.ExecuteAsync(null);
     }
 
-    private static void SetIntegerText(IntegerInputDialog dialog, string text)
+    private static void SetIntegerText(InputNumberMessageBox dialog, string text)
     {
-        var input = UiTestActions.Find<NumericDraftInput>(dialog, "IntegerInput");
+        var input = UiTestActions.Find<NumericDraftInput>(dialog, "MessageBoxNumberInput");
         var box = Assert.Single(input.GetVisualDescendants().OfType<TextBox>());
         Assert.True(box.Focus());
         box.SelectAll();

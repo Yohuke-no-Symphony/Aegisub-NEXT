@@ -14,7 +14,6 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
     private RecentProjectListItem? selectedProject;
     private WelcomePhase phase;
     private string? error;
-    private string? errorKey;
     private string title = Localization.Get("Welcome.Title");
 
     internal WelcomeViewModel(RecentProjectService history, Func<Task> createProject,
@@ -163,26 +162,14 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
 
     public string? Error
     {
-        get => errorKey is { } key ? Localization.Get(key) : error;
+        get => error;
         internal set
         {
-            if (errorKey is null && error == value)
+            if (SetProperty(ref error, value))
             {
-                return;
+                OnPropertyChanged(nameof(HasError));
             }
-            errorKey = null;
-            error = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasError));
         }
-    }
-
-    internal void SetLocalizedError(string? key)
-    {
-        error = null;
-        errorKey = key;
-        OnPropertyChanged(nameof(Error));
-        OnPropertyChanged(nameof(HasError));
     }
 
     internal void RefreshAvailability()

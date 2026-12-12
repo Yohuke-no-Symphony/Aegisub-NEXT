@@ -11,6 +11,7 @@ internal sealed class LayoutPresetManagerViewModel : ObservableObject, IDisposab
 {
     private readonly WorkbenchLayoutController controller;
     private readonly Func<PresetDeletionRequest, CancellationToken, Task<bool>> confirmDeletion;
+    private readonly Func<string, CancellationToken, Task>? presentFailure;
     private readonly CancellationTokenSource cancellation = new();
     private LayoutPresetRow? selected;
     private ImmutableArray<string> selectedIds = [];
@@ -20,10 +21,12 @@ internal sealed class LayoutPresetManagerViewModel : ObservableObject, IDisposab
     private bool disposed;
 
     internal LayoutPresetManagerViewModel(WorkbenchLayoutController controller,
-        Func<PresetDeletionRequest, CancellationToken, Task<bool>>? confirmDeletion = null)
+        Func<PresetDeletionRequest, CancellationToken, Task<bool>>? confirmDeletion = null,
+        Func<string, CancellationToken, Task>? presentFailure = null)
     {
         this.controller = controller;
         this.confirmDeletion = confirmDeletion ?? ((_, _) => Task.FromResult(false));
+        this.presentFailure = presentFailure;
         ApplyCommand = new AsyncRelayCommand(ApplyAsync, () => CanEdit && SelectedIds.Length == 1);
         RenameCommand = new AsyncRelayCommand(RenameAsync, () => CanEdit && SelectedIds.Length == 1 && Selected is { IsReadOnly: false });
         DeleteCommand = new AsyncRelayCommand(DeleteAsync, () => CanEdit && SelectedIds.Length > 0
@@ -160,6 +163,8 @@ internal sealed class LayoutPresetManagerViewModel : ObservableObject, IDisposab
             return;
         }
         isBusy = true;
+        var token = cancellation.Token;
+        Error = null;
         OnPropertyChanged(nameof(CanEdit));
         NotifyCommands();
         try
@@ -170,12 +175,16 @@ internal sealed class LayoutPresetManagerViewModel : ObservableObject, IDisposab
                 Error = succeeded ? null : controller.LastError;
             }
         }
-        catch (OperationCanceledException) when (disposed)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            if (!disposed)
+            if (!disposed && presentFailure is not null)
+            {
+                await presentFailure(exception.Message, token);
+            }
+            else if (!disposed)
             {
                 Error = exception.Message;
             }

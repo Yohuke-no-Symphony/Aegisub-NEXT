@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Mcp;
@@ -121,27 +122,27 @@ public sealed class McpSpeechSettingsUiTests
             var showing = dialog.ShowDialog(owner);
             var reveal = UiTestActions.Find<Button>(dialog, "SpeechOpenModelDirectory");
             var close = UiTestActions.Find<Button>(dialog, "SpeechCloseManager");
-            var error = UiTestActions.Find<TextBlock>(dialog, "SpeechModelDirectoryError");
             Assert.Equal(close.Bounds.Height, reveal.Bounds.Height);
             Assert.Equal(close.Bounds.Center.Y, reveal.Bounds.Center.Y);
             Assert.True(reveal.Bounds.Right < close.Bounds.Left);
             Assert.False(Directory.Exists(store.DirectoryPath));
-            Assert.False(error.IsVisible);
+            Assert.Empty(dialog.OwnedWindows);
 
             UiTestActions.Click(dialog, reveal);
             Assert.Equal(store.DirectoryPath, Assert.Single(openedDirectories));
             Assert.True(Directory.Exists(store.DirectoryPath));
-            Assert.True(error.IsVisible);
-
+            var error = await UiTestActions.WaitForMessageBoxAsync(dialog);
             Localization.SetLanguage("zh-CN");
-            Assert.Equal("无法打开模型目录。", error.Text);
+            Assert.Equal("无法打开模型目录。", UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxMessage").Text);
+            UiTestActions.Click(error, "MessageBoxOkButton");
+            Assert.Empty(dialog.OwnedWindows);
             var categories = UiTestActions.Find<ListBox>(dialog, "SpeechModelCategories");
             categories.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
 
             UiTestActions.Click(dialog, reveal);
             Assert.Equal(new[] { store.DirectoryPath, speakers.DirectoryPath }, openedDirectories);
-            Assert.False(error.IsVisible);
+            Assert.Empty(dialog.OwnedWindows);
             dialog.Close();
             await showing.WaitAsync(timeout);
         }
@@ -189,10 +190,12 @@ public sealed class McpSpeechSettingsUiTests
             Assert.True(Assert.Single(rows.Items.Cast<SpeechModelEntry>(), row => row.Id == imported.Id).IsActive);
 
             UiTestActions.Click(dialog, ModelButton(dialog, "SpeechActivateModel", existing.Id));
+            var activationError = await UiTestActions.WaitForMessageBoxAsync(dialog, model.Completion);
+            Assert.Equal(Localization.Get("Settings.McpSpeechInvalidModel"),
+                UiTestActions.Find<SelectableTextBlock>(activationError, "MessageBoxMessage").Text);
+            UiTestActions.Click(activationError, "MessageBoxOkButton");
             await model.Completion.WaitAsync(timeout);
-            Dispatcher.UIThread.RunJobs();
             Assert.Equal(imported, store.ReadActiveModel());
-            Assert.Equal(Localization.Get("Settings.McpSpeechInvalidModel"), model.Error);
 
             var localAction = ModelButton(dialog, "SpeechRemoveModel", imported.Id);
             Assert.IsType<MaterialIcon>(localAction.Content);
@@ -200,13 +203,12 @@ public sealed class McpSpeechSettingsUiTests
             Assert.Equal("Uninstall", ToolTip.GetTip(localAction));
             Assert.Equal("Uninstall", AutomationProperties.GetName(localAction));
             UiTestActions.Click(dialog, localAction);
-            var confirmation = Assert.Single(dialog.OwnedWindows.OfType<SpeechModelUninstallDialog>());
-            var message = UiTestActions.Find<TextBlock>(confirmation, "SpeechUninstallMessage");
+            var confirmation = Assert.Single(dialog.OwnedWindows.OfType<CommonMessageBox>());
+            var message = UiTestActions.Find<SelectableTextBlock>(confirmation, "MessageBoxMessage");
             Assert.Contains(imported.DisplayName, message.Text);
             Assert.True(store.IsPresent(imported));
-            var cancel = UiTestActions.Find<Button>(confirmation, "SpeechCancelUninstall");
-            Assert.True(cancel.IsDefault);
-            Assert.True(cancel.IsCancel);
+            var cancel = UiTestActions.Find<Button>(confirmation, "MessageBoxCancelButton");
+            Assert.True(cancel.IsFocused);
             Localization.SetLanguage("zh-CN");
             Assert.Equal("卸载转写模型", confirmation.Title);
             Assert.Equal("取消", cancel.Content);
@@ -216,13 +218,13 @@ public sealed class McpSpeechSettingsUiTests
             Assert.Equal(imported, store.ReadActiveModel());
 
             UiTestActions.Click(dialog, localAction);
-            Assert.Single(dialog.OwnedWindows.OfType<SpeechModelUninstallDialog>()).Close();
+            Assert.Single(dialog.OwnedWindows.OfType<CommonMessageBox>()).Close();
             Dispatcher.UIThread.RunJobs();
             Assert.True(store.IsPresent(imported));
 
             UiTestActions.Click(dialog, localAction);
-            confirmation = Assert.Single(dialog.OwnedWindows.OfType<SpeechModelUninstallDialog>());
-            UiTestActions.Click(confirmation, "SpeechConfirmUninstall");
+            confirmation = Assert.Single(dialog.OwnedWindows.OfType<CommonMessageBox>());
+            UiTestActions.Click(confirmation, "MessageBoxOkButton");
             Dispatcher.UIThread.RunJobs();
             await model.Completion.WaitAsync(timeout);
             Dispatcher.UIThread.RunJobs();

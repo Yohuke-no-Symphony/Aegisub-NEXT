@@ -1,0 +1,33 @@
+<box:MessageBoxWindow xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:box="using:AegiNext.Desktop.Controls.MessageBox"
+                      xmlns:editing="using:AegiNext.Desktop.Controls"
+                      x:Class="AegiNext.Desktop.Controls.MessageBox.InputStringMessageBox"
+                      x:DataType="box:InputStringMessageBoxViewModel"
+                      Classes="business-surface" Title="{Binding Title}">
+  <box:MessageBoxContent Name="MessageBoxLayout">
+    <box:MessageBoxContent.InputContent>
+      <StackPanel Spacing="6">
+        <StackPanel.Styles>
+          <Style Selector="TextBox.code-input">
+            <Setter Property="FontFamily" Value="Cascadia Code, Menlo, Consolas" />
+            <Setter Property="LineHeight" Value="{StaticResource WorkbenchInputLineHeight}" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+          </Style>
+        </StackPanel.Styles>
+        <TextBlock Text="{Binding Label}" IsVisible="{Binding HasLabel}" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="Auto,*">
+          <editing:ScriptLineNumberMargin Name="MessageBoxCodeLineNumbers" IsVisible="{Binding UseCodeEditor}"
+                                          IsHitTestVisible="False" Opacity="0.6" AutomationProperties.AccessibilityView="Raw" />
+          <TextBox Name="MessageBoxStringInput" Grid.Column="1" Text="{Binding Value, Mode=TwoWay}" MaxLength="{Binding MaxLength}"
+                   Classes.multiline-input="{Binding AcceptsReturn}" Classes.code-input="{Binding UseCodeEditor}"
+                   AcceptsReturn="{Binding AcceptsReturn}" AcceptsTab="{Binding UseCodeEditor}" TextWrapping="{Binding TextWrapping}"
+                   MinHeight="{Binding MinInputHeight}" MinWidth="232" MaxHeight="300"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{Binding Label}" />
+        </Grid>
+        <TextBlock Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource PreviewMuted}" />
+      </StackPanel>
+    </box:MessageBoxContent.InputContent>
+  </box:MessageBoxContent>
+</box:MessageBoxWindow>

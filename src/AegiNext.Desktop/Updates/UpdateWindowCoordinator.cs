@@ -1,4 +1,6 @@
 using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Controls.MessageBox;
+using AegiNext.Desktop.I18n;
 using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -16,13 +18,14 @@ internal sealed class UpdateWindowCoordinator : IDisposable
     private UpdateCheckCompletedEventArgs? presentedResult;
     private bool pendingPresentation;
     private bool disposed;
+    private CancellationTokenSource? failureLifetime;
 
     internal UpdateWindowCoordinator(UpdateCheckService service, Func<WorkbenchPreferences> preferences,
         Func<Uri, Task<bool>>? launchUri = null)
     {
         this.service = service;
         this.preferences = preferences;
-        this.launchUri = launchUri ?? (uri => CurrentWindow?.Launcher.LaunchUriAsync(uri) ?? Task.FromResult(false));
+        this.launchUri = launchUri ?? (uri => (CurrentWindow ?? owner)?.Launcher.LaunchUriAsync(uri) ?? Task.FromResult(false));
         service.Completed += OnCheckCompleted;
     }
 
@@ -44,6 +47,10 @@ internal sealed class UpdateWindowCoordinator : IDisposable
     internal Task CheckManuallyAsync()
     {
         if (disposed)
+        {
+            return Task.CompletedTask;
+        }
+        if (failureLifetime is not null)
         {
             return Task.CompletedTask;
         }
@@ -73,6 +80,7 @@ internal sealed class UpdateWindowCoordinator : IDisposable
 
     internal void BeginOwnerTransition()
     {
+        failureLifetime?.Cancel();
         if (CurrentWindow is { } window)
         {
             retainedResult = presentedResult;
@@ -112,6 +120,7 @@ internal sealed class UpdateWindowCoordinator : IDisposable
     public void Dispose()
     {
         disposed = true;
+        failureLifetime?.Cancel();
         service.Completed -= OnCheckCompleted;
         CurrentWindow?.Close();
         owner = null;
@@ -166,6 +175,14 @@ internal sealed class UpdateWindowCoordinator : IDisposable
         pendingPresentation = false;
         retainedResult = null;
         presentedResult = result;
+        if (result.Result.Status == UpdateCheckStatus.FAILED)
+        {
+            if (failureLifetime is null)
+            {
+                _ = PresentFailureAsync(result, CurrentWindow is { IsVisible: true } updateWindow ? updateWindow : owner);
+            }
+            return;
+        }
         if (CurrentWindow is { } existing)
         {
             existing.ViewModel.Update(result.Result, result.Channel);
@@ -180,6 +197,71 @@ internal sealed class UpdateWindowCoordinator : IDisposable
         window.Closed += OnWindowClosed;
         registerWindow?.Invoke(window);
         window.Show(owner);
+    }
+
+    private async Task PresentFailureAsync(UpdateCheckCompletedEventArgs result, Window host)
+    {
+        var originalOwner = owner;
+        using var lifetime = new CancellationTokenSource();
+        failureLifetime = lifetime;
+        var rateLimited = result.Result.Error is UpdateRateLimitException;
+        MessageBoxAction action;
+        try
+        {
+            var answer = await ShowMessageBox.Common(new()
+            {
+                Owner = host,
+                RegisterWindow = registerWindow,
+                CancellationToken = lifetime.Token,
+                TitleProvider = () => Localization.Get("Updates.Title"),
+                MessageProvider = () => UpdateCheckViewModel.FormatMessage(result.Result, result.Channel),
+                IconKind = MessageBoxIcon.ERROR,
+                ShowCancel = true,
+                ShowThird = rateLimited,
+                DefaultAction = MessageBoxAction.CANCEL,
+                OkButtonTextProvider = () => Localization.Get("Updates.Retry"),
+                CancelButtonTextProvider = () => Localization.Get("Updates.Close"),
+                ThirdButtonTextProvider = () => Localization.Get("Updates.OpenRelease")
+            });
+            action = answer.Action;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        finally
+        {
+            failureLifetime = null;
+        }
+
+        if (disposed || lifetime.IsCancellationRequested || !ReferenceEquals(owner, originalOwner) || !host.IsVisible)
+        {
+            return;
+        }
+        if (action == MessageBoxAction.OK)
+        {
+            await CheckAsync(UpdateCheckTrigger.MANUAL);
+        }
+        else if (action == MessageBoxAction.THIRD)
+        {
+            bool opened;
+            try
+            {
+                opened = await launchUri(GitHubReleaseSource.ReleasesPageUri);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception)
+            {
+                opened = false;
+            }
+            if (!opened && !disposed && ReferenceEquals(owner, originalOwner) && host.IsVisible)
+            {
+                await ShowMessageBox.Error(host, Localization.Get("Updates.Title"), Localization.Get("Updates.BrowserFailed"));
+            }
+        }
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)

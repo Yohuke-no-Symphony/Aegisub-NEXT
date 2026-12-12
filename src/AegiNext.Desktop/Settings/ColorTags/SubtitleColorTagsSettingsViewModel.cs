@@ -36,6 +36,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
 
     internal Func<SubtitleColorTagLibraryDocument, SubtitleColorTagLibraryDocument,
         Task<SubtitleColorTagLibraryDocument?>>? SaveDraftAsync { get; set; }
+    internal Func<string, Task>? PresentSaveFailure { get; set; }
 
     internal Func<Task<int>>? ConfirmLeaveAsync { get; set; }
     internal Task Completion => pendingSave ?? Task.CompletedTask;
@@ -206,6 +207,22 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
 
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception failure)
+        {
+            if (!disposed && PresentSaveFailure is { } present)
+            {
+                await present(failure.Message);
+            }
+            else if (!disposed)
+            {
+                SetError(failure.Message);
+            }
+            return false;
+        }
         finally
         {
             saving = false;
@@ -345,6 +362,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
     {
         disposed = true;
         SaveDraftAsync = null;
+        PresentSaveFailure = null;
         ConfirmLeaveAsync = null;
         foreach (var item in Tags)
         {

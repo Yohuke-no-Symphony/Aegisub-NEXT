@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.I18n;
@@ -11,6 +12,7 @@ using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Windowing;
+using AegiNext.Desktop.Workspace;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -363,13 +365,13 @@ internal sealed class WorkspaceProbe
             }
         }
 
-        var dialog = new UnsavedProjectDialog();
-        Task<int>? dialogCompletion = null;
+        var dialog = new CommonMessageBox(WindowWorkbenchDialogService.CreateUnsavedChangesArgs(MainWindow));
+        Task<CommonMessageBoxResult?>? dialogCompletion = null;
         try
         {
             MainWindow.WindowRegistry.RegisterAuxiliary(dialog);
             roots.Add(dialog, NativeMenu.GetMenu(dialog));
-            dialogCompletion = dialog.ShowDialog<int>(MainWindow);
+            dialogCompletion = dialog.ShowDialog<CommonMessageBoxResult?>(MainWindow);
             await WaitForMacOsKeyWindowAsync("modal-focused", dialog, windowMenuMode, roots);
             Verify(dialog.IsDialog && dialog.IsVisible, "Actual unsaved-project modal dialog opened");
             CaptureActualMacOsMenu("modal-focused", dialog, windowMenuMode, roots);
@@ -380,7 +382,7 @@ internal sealed class WorkspaceProbe
         {
             if (dialog.IsVisible)
             {
-                dialog.Close(0);
+                dialog.Close();
             }
 
             if (dialogCompletion is not null)

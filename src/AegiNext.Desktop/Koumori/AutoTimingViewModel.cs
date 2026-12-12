@@ -14,6 +14,7 @@ namespace AegiNext.Desktop.Koumori;
 internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
 {
     private readonly WorkbenchSession session;
+    private readonly Func<string, CancellationToken, Task> presentError;
     private KoumoriPreview? preview;
     private KoumoriPreviewRow? selectedRow;
     private bool isBusy;
@@ -25,14 +26,14 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     private AegiTaskSnapshot? taskSnapshot;
     private double? analysisFraction;
     private bool cancelRequested;
-    private string errorMessage = string.Empty;
 
-    internal AutoTimingViewModel(WorkbenchSession session)
+    internal AutoTimingViewModel(WorkbenchSession session, Func<string, CancellationToken, Task> presentError)
     {
         this.session = session;
+        this.presentError = presentError;
         RunCommand = new AsyncRelayCommand(RunAsync, () => CanRun);
         CancelCommand = new RelayCommand(CancelAnalysis, () => IsBusy && !IsCancelling && taskSnapshot?.CanCancel != false);
-        ApplyCommand = new RelayCommand(Apply, () => !IsBusy && preview is not null && selectedCount > 0);
+        ApplyCommand = new AsyncRelayCommand(ApplyAsync, () => !IsBusy && preview is not null && selectedCount > 0);
         AuditionCommand = new AsyncRelayCommand(AuditionAsync, () => !IsBusy && preview is not null && SelectedRow is not null);
         SelectAllCommand = new RelayCommand(() => SelectAll(true), () => CanEdit && selectedCount < Rows.Count);
         SelectNoneCommand = new RelayCommand(() => SelectAll(false), () => CanEdit && selectedCount > 0);
@@ -47,7 +48,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     public ObservableCollection<KoumoriPreviewRow> Rows { get; } = [];
     public IAsyncRelayCommand RunCommand { get; }
     public IRelayCommand CancelCommand { get; }
-    public IRelayCommand ApplyCommand { get; }
+    public IAsyncRelayCommand ApplyCommand { get; }
     public IAsyncRelayCommand AuditionCommand { get; }
     public IRelayCommand SelectAllCommand { get; }
     public IRelayCommand SelectNoneCommand { get; }
@@ -77,18 +78,6 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
     public bool ShowEmptyState => HasNoResults && !IsBusy;
     public string EmptyText => Localization.Get(session.CanAnalyzeKoumori ? "SpeechAnalysis.EmptyTiming" : "Koumori.Unavailable");
     public string SelectionSummary => Localization.Format("SpeechAnalysis.SelectedIntervals", selectedCount);
-    public string Error
-    {
-        get => errorMessage;
-        private set
-        {
-            if (SetProperty(ref errorMessage, value))
-            {
-                OnPropertyChanged(nameof(HasError));
-            }
-        }
-    }
-    public bool HasError => !string.IsNullOrWhiteSpace(Error);
     public KoumoriPreviewRow? SelectedRow
     {
         get => selectedRow;
@@ -103,15 +92,16 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
+        using var lifetime = CreateOperationLifetime(cancellationToken);
+        Exception? failure = null;
         cancelRequested = false;
         analysisFraction = null;
         IsBusy = true;
         preview = null;
         ResetRows();
-        Error = string.Empty;
         try
         {
-            var value = await session.AnalyzeKoumoriAsync(cancellationToken, progress: null, observeTask: ObserveAnalysisTask);
+            var value = await session.AnalyzeKoumoriAsync(lifetime.Token, progress: null, observeTask: ObserveAnalysisTask);
             if (disposed || !session.IsKoumoriPreviewContextCurrent(value))
             {
                 return;
@@ -134,10 +124,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         }
         catch (Exception error)
         {
-            if (!disposed)
-            {
-                Error = error.Message;
-            }
+            failure = error;
         }
         finally
         {
@@ -150,6 +137,11 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
                 OnPropertyChanged(nameof(AnalysisStage));
                 OnPropertyChanged(nameof(AnalysisFraction));
             }
+        }
+
+        if (failure is not null)
+        {
+            await ReportFailureAsync(failure, lifetime.Token);
         }
     }
 
@@ -208,37 +200,41 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Apply()
+    private async Task ApplyAsync(CancellationToken cancellationToken)
     {
         if (preview is not { } value)
         {
             return;
         }
-        try
+        using var lifetime = CreateOperationLifetime(cancellationToken);
+        var intervals = new List<MediaTimeRange>();
+        foreach (var row in Rows.Where(row => row.IsSelected))
         {
-            Error = string.Empty;
-            var intervals = new List<MediaTimeRange>();
-            foreach (var row in Rows.Where(row => row.IsSelected))
+            if (!row.TryRead(value.Duration, out var start, out var end))
             {
-                if (!row.TryRead(value.Duration, out var start, out var end))
-                {
-                    Error = Localization.Get("Koumori.InvalidInterval");
-                    return;
-                }
-                intervals.Add(new(start, end));
-            }
-            if (intervals.Count == 0)
-            {
-                Error = Localization.Get("Koumori.SelectRows");
+                await presentError(Localization.Get("Koumori.InvalidInterval"), lifetime.Token);
                 return;
             }
+            intervals.Add(new(start, end));
+        }
+        if (intervals.Count == 0)
+        {
+            await presentError(Localization.Get("Koumori.SelectRows"), lifetime.Token);
+            return;
+        }
+
+        try
+        {
             session.ApplyKoumoriPreview(value, intervals);
             preview = null;
             RefreshCommands();
         }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+        }
         catch (Exception error)
         {
-            Error = error.Message;
+            await ReportFailureAsync(error, lifetime.Token);
         }
     }
 
@@ -248,22 +244,34 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         {
             return;
         }
-        Error = string.Empty;
+        using var lifetime = CreateOperationLifetime(cancellationToken);
         if (!row.TryRead(value.Duration, out var start, out var end))
         {
-            Error = Localization.Get("Koumori.InvalidInterval");
+            await presentError(Localization.Get("Koumori.InvalidInterval"), lifetime.Token);
             return;
         }
         try
         {
-            await session.AuditionKoumoriAsync(value, new(start, end), cancellationToken);
+            await session.AuditionKoumoriAsync(value, new(start, end), lifetime.Token);
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception error)
         {
-            Error = error.Message;
+            await ReportFailureAsync(error, lifetime.Token);
+        }
+    }
+
+    private CancellationTokenSource CreateOperationLifetime(CancellationToken cancellationToken) =>
+        CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, session.ProjectOperationsToken, session.KoumoriContextToken);
+
+    private async Task ReportFailureAsync(Exception error, CancellationToken cancellationToken)
+    {
+        if (!disposed && !cancellationToken.IsCancellationRequested)
+        {
+            session.LogError("Koumori", error);
+            await presentError(error.Message, cancellationToken);
         }
     }
 
@@ -349,7 +357,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         }
 
         preview = null;
-        Error = string.Empty;
+        ApplyCommand.Cancel();
         AuditionCommand.Cancel();
         ResetRows();
         RefreshCommands();
@@ -406,6 +414,7 @@ internal sealed class AutoTimingViewModel : ObservableObject, IDisposable
         ResetRows();
         Rows.CollectionChanged -= OnRowsChanged;
         RunCommand.Cancel();
+        ApplyCommand.Cancel();
         AuditionCommand.Cancel();
     }
 }

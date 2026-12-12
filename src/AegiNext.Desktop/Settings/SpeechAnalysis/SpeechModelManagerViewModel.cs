@@ -201,12 +201,11 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             : Task.FromResult(false);
     }
 
-    internal void ShowImportError(Exception error)
+    internal Func<string, Task>? PresentOperationError { get; set; }
+
+    internal Task ShowImportErrorAsync(Exception error)
     {
-        if (CanManage)
-        {
-            ShowError(error, selectedCategory.IsWhisper);
-        }
+        return CanManage ? PresentFailureAsync(error, selectedCategory.IsWhisper) : Task.CompletedTask;
     }
 
     private Task TransferSpeakerAsync(SpeakerModelPackage package, IReadOnlyList<string>? sources,
@@ -243,6 +242,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             SetError(null);
             UpdateProgress(default);
             RefreshActions();
+            Exception? failure = null;
             try
             {
                 var report = new Progress<McpSpeechTransferProgress>(value =>
@@ -263,11 +263,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
                 HttpRequestException or TimeoutException or McpOperationException or ArgumentException or System.ComponentModel.Win32Exception)
             {
-                if (!disposed && !request.IsCancellationRequested)
-                {
-                    ShowError(exception, isWhisper, kind == SpeechModelOperation.REMOVE);
-                }
-                return false;
+                failure = exception;
             }
             finally
             {
@@ -281,6 +277,12 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                     RefreshActions();
                 }
             }
+
+            if (!disposed && !request.IsCancellationRequested && failure is not null)
+            {
+                await PresentFailureAsync(failure, isWhisper, kind == SpeechModelOperation.REMOVE);
+            }
+            return false;
         }
     }
 
@@ -379,9 +381,25 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(OperationStatus));
     }
 
-    private void ShowError(Exception exception, bool isWhisper, bool removing = false)
+    private Task PresentFailureAsync(Exception error, bool isWhisper, bool removing = false)
     {
-        var key = exception switch
+        var key = GetErrorKey(error, isWhisper, removing);
+        if (PresentOperationError is { } present)
+        {
+            return present(Localization.Format(key, error.Message));
+        }
+        SetError(key, error.Message);
+        return Task.CompletedTask;
+    }
+
+    private void ShowError(Exception exception, bool isWhisper)
+    {
+        SetError(GetErrorKey(exception, isWhisper, removing: false), exception.Message);
+    }
+
+    private static string GetErrorKey(Exception exception, bool isWhisper, bool removing)
+    {
+        return exception switch
         {
             InvalidDataException => isWhisper ? "Settings.McpSpeechInvalidModel" : "Settings.SpeakerModelsInvalidFiles",
             TimeoutException => isWhisper ? "Settings.McpSpeechTimeout" : "Settings.SpeakerModelsTimedOut",
@@ -390,7 +408,6 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             _ => isWhisper ? removing ? "Settings.McpSpeechUninstallFailed" : "Settings.McpSpeechFailed"
                 : "Settings.SpeakerModelsFailed"
         };
-        SetError(key, exception.Message);
     }
 
     private void SetError(string? key, string? detail = null)

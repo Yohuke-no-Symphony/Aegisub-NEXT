@@ -95,7 +95,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["preview"] = new PreviewPanelView(ViewModel.Preview, Session),
             [WorkbenchPanelIds.VIDEO_INFO] = new VideoInfoPanelView(ViewModel.VideoInfo),
             ["timeline"] = new TimelinePanelView(ViewModel.Timeline, Session, FocusContinuedSubtitleInput),
-            [WorkbenchPanelIds.SPEECH_ANALYSIS] = new SpeechAnalysisPanelView(Session),
+            [WorkbenchPanelIds.SPEECH_ANALYSIS] = new SpeechAnalysisPanelView(Session, this, RegisterAuxiliaryWindow),
             ["subtitles"] = new SubtitlesPanelView(ViewModel.Subtitles, Session),
             [WorkbenchPanelIds.ASSETS] = new AssetsPanelView(ViewModel.Assets, Session),
             [WorkbenchPanelIds.DRAWING_TOOLS] = new DrawingToolsPanelView(ViewModel.DrawingTools),

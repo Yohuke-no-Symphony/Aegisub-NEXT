@@ -105,7 +105,7 @@ public sealed partial class ProjectSettingsView : UserControl
 
     private async void OnBrowseWorkspace(object? sender, RoutedEventArgs args)
     {
-        if (DataContext is not ProjectSettingsViewModel model || TopLevel.GetTopLevel(this) is not { } owner)
+        if (DataContext is not ProjectSettingsViewModel model || TopLevel.GetTopLevel(this) is not SettingsWindow owner)
         {
             return;
         }
@@ -125,7 +125,7 @@ public sealed partial class ProjectSettingsView : UserControl
         }
         catch (Exception error)
         {
-            model.ShowError(error.Message);
+            await owner.ShowOperationErrorAsync(error.Message);
         }
     }
 }

@@ -1,10 +1,12 @@
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
+using AegiNext.Desktop.Workspace;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.EffectLibrary;
 using Avalonia.Controls;
@@ -72,20 +74,22 @@ public sealed class BusinessTypographyUiTests
         var panel = context.Window.Panels[WorkbenchPanelIds.PREVIEW];
         var icon = panel.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Classes.Contains("ui-icon"));
         Assert.True(double.IsNaN(icon.LineHeight) || icon.LineHeight >= icon.FontSize);
-        var dialog = new UnsavedProjectDialog();
+        var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
+        var answer = service.ConfirmUnsavedAsync();
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
-            context.WindowRegistry.RegisterAuxiliary(dialog);
-            dialog.Show();
             dialog.UpdateLayout();
             Assert.Contains("business-surface", dialog.Classes);
-            var body = dialog.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == Localization.Get("Workbench.UnsavedText"));
+            var body = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage");
+            Assert.Equal(Localization.Get("Workbench.UnsavedText"), body.Text);
             Assert.Contains("PingFang SC", body.FontFamily.Name, StringComparison.Ordinal);
             Assert.Equal(20, body.LineHeight);
         }
         finally
         {
             dialog.Close();
+            await answer;
             floating.Close();
         }
         var settings = new SettingsWindow(new());

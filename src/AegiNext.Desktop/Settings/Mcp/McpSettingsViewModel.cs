@@ -37,7 +37,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     public McpSettingsViewModel()
     {
         supportEnabled = savedPreferences.Enabled;
-        RefreshCommand = new AsyncRelayCommand(RefreshAsync, () => !IsBusy);
+        RefreshCommand = new AsyncRelayCommand(() => RefreshAsync(interactive: true), () => !IsBusy);
         RegisterCommand = new AsyncRelayCommand<McpHarnessRow>(RegisterAsync, row => !IsBusy && status?.Listening == true && row?.CanRegister == true);
         RevokeCommand = new AsyncRelayCommand<McpHarnessRow>(RevokeAsync, row => !IsBusy && status is not null && row?.CanRevoke == true);
         InstallSkillCommand = new AsyncRelayCommand<McpHarnessRow>(InstallSkillAsync,
@@ -50,6 +50,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     internal Func<CancellationToken, Task<McpServiceStatus>>? ReadStatusAsync { get; set; }
     internal Func<McpPreferencesChange, CancellationToken, Task<McpServiceStatus>>? SavePreferencesAsync { get; set; }
     internal Func<string, CancellationToken, Task<bool>>? ConfirmSkillReplacementAsync { get; set; }
+    internal Func<string, CancellationToken, Task>? PresentOperationError { get; set; }
     public IAsyncRelayCommand RefreshCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RegisterCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RevokeCommand { get; }
@@ -189,7 +190,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task RefreshAsync()
+    private async Task RefreshAsync(bool interactive = false)
     {
         if (disposed || IsBusy)
         {
@@ -208,11 +209,21 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
                 await RefreshStatusAsync();
             }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException or ArgumentException)
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             if (!disposed && revision == operationRevision && scan == harnessScanRevision)
             {
-                ShowOperationError(("Settings.McpFailed", exception.Message));
+                if (interactive)
+                {
+                    await PresentFailureAsync("Settings.McpFailed", exception.Message);
+                }
+                else
+                {
+                    ShowOperationError(("Settings.McpFailed", exception.Message));
+                }
             }
         }
     }
@@ -398,8 +409,11 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         {
             await operation(lifetime.Token);
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
-                                          ArgumentException or McpOperationException or OperationCanceledException or InvalidOperationException)
+                                          ArgumentException or McpOperationException or InvalidOperationException)
         {
             if (!disposed)
             {
@@ -410,7 +424,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
                     McpOperationException { Code: McpHarnessSkillInstaller.RESOURCE_MISSING } => "Settings.McpSkillResourceMissing",
                     _ => "Settings.McpFailed"
                 };
-                ShowOperationError((key, exception.Message));
+                await PresentFailureAsync(key, exception.Message);
             }
         }
         finally
@@ -472,6 +486,16 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     }
 
     private void ShowOperationError((string Key, string Detail)? error) => SetProperty(ref operationError, error, nameof(Error));
+
+    private Task PresentFailureAsync(string key, string detail)
+    {
+        if (PresentOperationError is { } present)
+        {
+            return present(Localization.Format(key, detail), lifetime.Token);
+        }
+        ShowOperationError((key, detail));
+        return Task.CompletedTask;
+    }
 
     private void RefreshCommands()
     {

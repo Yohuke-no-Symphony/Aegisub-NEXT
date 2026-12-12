@@ -24,7 +24,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private IWorkbenchDialogService? dialogs;
     private bool disposed;
     private IWindowChrome? chrome;
-    private CancellationTokenSource? deletionCancellation;
+    private CancellationTokenSource? windowLifetime;
     private bool deletionActive;
     private EffectLibraryTransferCoordinator? transfer;
     private VoiceLibraryController? voiceLibrary;
@@ -39,7 +39,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     internal EffectLibraryWindow? Window { get; private set; }
 
     internal async Task OpenAsync(Window owner, WorkbenchSession? session = null, EffectLibraryPage? page = null,
-        Action<Window>? registerWindow = null)
+        Action<Window>? registerWindow = null, Action<Window>? registerAuxiliaryWindow = null)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         ArgumentNullException.ThrowIfNull(owner);
@@ -60,8 +60,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         var window = new EffectLibraryWindow(applicationContext.Preferences);
         Window = window;
         this.session = session;
-        dialogs = createDialogs?.Invoke(window) ?? new WindowWorkbenchDialogService(window);
-        deletionCancellation = new();
+        dialogs = createDialogs?.Invoke(window) ?? new WindowWorkbenchDialogService(window, registerWindow: registerAuxiliaryWindow);
+        windowLifetime = new();
         try
         {
             window.ViewModel.Styles.SetFonts(applicationContext.Fonts);
@@ -76,7 +76,6 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets);
             window.UpdateEffects(applicationContext.EffectScriptLibrary.Snapshot.Presets);
             RefreshAvailability();
-            window.ShowError(applicationContext.EffectLibraryLoadError?.Message);
             if (page is { } selected)
             {
                 window.SelectPage(selected);
@@ -94,7 +93,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         }
         catch
         {
-            CancelDeletion();
+            CancelWindowOperations();
             DisposeTransfer();
             DisposeVoiceLibrary();
             Unsubscribe(window);
@@ -119,7 +118,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             return;
         }
         disposed = true;
-        CancelDeletion();
+        CancelWindowOperations();
         DisposeTransfer();
         DisposeVoiceLibrary();
         Window?.CloseImmediately();
@@ -131,7 +130,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ViewModel.PropertyChanged += OnPageChanged;
         window.ViewModel.Styles.SaveDraftAsync = preset => RunAsync(() => SaveStylePresetAsync(preset));
         window.ViewModel.Effects.SaveDraftAsync = preset => RunAsync(() =>
-            applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(preset)), true);
+            applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(preset), reportError: false), true);
         window.ViewModel.Styles.ConfirmLeaveAsync = () => dialogs!.ConfirmPresetChangesAsync(false);
         window.ViewModel.Effects.ConfirmLeaveAsync = () => dialogs!.ConfirmPresetChangesAsync(true);
         applicationContext.PreferencesChanged += OnPreferencesChanged;
@@ -203,7 +202,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     {
         if (sender is EffectLibraryWindow window && ReferenceEquals(Window, window))
         {
-            CancelDeletion();
+            CancelWindowOperations();
             DisposeTransfer();
             DisposeVoiceLibrary();
             closedDisposalCompletion = Task.WhenAll(closedDisposalCompletion, window.DisposalCompletion);
@@ -216,11 +215,11 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         }
     }
 
-    private void CancelDeletion()
+    private void CancelWindowOperations()
     {
-        deletionCancellation?.Cancel();
-        deletionCancellation?.Dispose();
-        deletionCancellation = null;
+        windowLifetime?.Cancel();
+        windowLifetime?.Dispose();
+        windowLifetime = null;
         deletionActive = false;
     }
 
@@ -268,9 +267,10 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     {
         if (kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY)
         {
-            Window?.ShowError(error.Message);
+            Window?.ViewModel.SetBackgroundError(error.Message);
         }
     }
+
     private void OnSessionStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(WorkbenchViewModel.IsBusy))
@@ -286,6 +286,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         Window?.UpdateSelectionAvailability(session is { HasSelectedCue: true, IsProjectBusy: false, IsClosing: false });
         if (Window is { } window)
         {
+            window.ViewModel.SetLoadError(applicationContext.EffectLibraryLoadError?.Message);
             window.ViewModel.Transfer.ExternalBusy = deletionActive || applicationContext.StylesBusy || applicationContext.EffectsBusy;
         }
     }
@@ -354,13 +355,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     {
         if (transfer is { } current && Window is { } target)
         {
-            _ = current.ExportDialogAsync(message =>
-            {
-                if (ReferenceEquals(Window, target))
-                {
-                    target.ShowError(message);
-                }
-            });
+            _ = current.ExportDialogAsync(target.ViewModel.RecordOperationError);
         }
     }
 
@@ -368,13 +363,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     {
         if (transfer is { } current && Window is { } target)
         {
-            _ = current.ExportSourceAsync(e.Presets, message =>
-            {
-                if (ReferenceEquals(Window, target))
-                {
-                    target.ShowError(message);
-                }
-            });
+            _ = current.ExportSourceAsync(e.Presets, target.ViewModel.RecordOperationError);
         }
     }
 
@@ -385,7 +374,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             var current = applicationContext.StyleLibrary.Snapshot.Presets.FirstOrDefault(value => value.Id == preset.Id);
             var updated = current is null ? preset : preset with { TimingPostProcessor = current.TimingPostProcessor };
             return applicationContext.StyleLibrary.UpsertAsync(updated);
-        });
+        }, reportError: false);
     }
 
     private void OnUpsertStyleRequested(object? sender, LibraryStyleEventArgs e)
@@ -401,7 +390,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private void RequestPresetDeletion(ImmutableArray<Guid> ids, bool isDraftOnly, Guid? draftId, bool effects)
     {
         if (disposed || deletionActive || Window is not { } target || dialogs is not { } service
-            || deletionCancellation is not { } cancellation || (effects ? applicationContext.EffectsBusy : applicationContext.StylesBusy))
+            || windowLifetime is not { } cancellation || (effects ? applicationContext.EffectsBusy : applicationContext.StylesBusy))
         {
             return;
         }
@@ -429,11 +418,11 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
                 {
                     if (effects)
                     {
-                        await applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.RemoveAsync(ids, token));
+                        await applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.RemoveAsync(ids, token), reportError: false);
                     }
                     else
                     {
-                        await applicationContext.RunStyleOperationAsync(() => applicationContext.StyleLibrary.RemoveAsync(ids, token));
+                        await applicationContext.RunStyleOperationAsync(() => applicationContext.StyleLibrary.RemoveAsync(ids, token), reportError: false);
                     }
                 }
                 if (disposed || !ReferenceEquals(Window, target))
@@ -490,11 +479,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     {
         if (session is { } active)
         {
-            _ = RunAsync(() =>
-            {
-                active.Styles.Queue(() => active.Styles.ApplyAsync(e.Preset));
-                return active.Styles.Completion;
-            });
+            _ = RunAsync(() => active.Styles.QueueAsync(() => active.Styles.ApplyAsync(e.Preset)));
         }
     }
 
@@ -508,7 +493,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
 
     private void OnUpsertEffectRequested(object? sender, LibraryEffectEventArgs e)
     {
-        _ = RunAsync(() => applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(e.Preset)), true);
+        _ = RunAsync(() => applicationContext.RunEffectOperationAsync(() =>
+            applicationContext.EffectScriptLibrary.UpsertAsync(e.Preset), reportError: false), true);
     }
 
     private void OnDeleteEffectRequested(object? sender, LibraryEffectDeleteEventArgs e)
@@ -518,13 +504,14 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
 
     private async Task<bool> RunAsync(Func<Task> operation, bool effectOperation = false)
     {
-        if (disposed || Window is not { } targetWindow)
+        if (disposed || Window is not { } targetWindow || dialogs is not { } service || windowLifetime is not { } lifetime)
         {
             return false;
         }
 
         var targetSession = session;
-        targetWindow.ShowError(null);
+        var token = lifetime.Token;
+        targetWindow.ViewModel.RecordOperationError(null);
         try
         {
             await operation();
@@ -535,18 +522,25 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         }
         catch (Exception error)
         {
-            if (ReferenceEquals(Window, targetWindow))
-            {
-                targetWindow.ShowError(error.Message);
-            }
-
             if (effectOperation)
             {
                 ReportEffectError(targetSession, error);
             }
             else if (targetSession is { IsClosing: false })
             {
-                targetSession.ShowError(error);
+                targetSession.ShowError(error, presentInline: false);
+            }
+
+            if (!token.IsCancellationRequested && ReferenceEquals(Window, targetWindow))
+            {
+                targetWindow.ViewModel.RecordOperationError(error.Message);
+                try
+                {
+                    await service.ShowOperationErrorAsync("EffectLibrary.Title", error.Message, token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                }
             }
         }
         return false;
@@ -556,7 +550,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     {
         if (targetSession is { IsClosing: false })
         {
-            targetSession.ShowError(error, false);
+            targetSession.ShowError(error, false, presentInline: false);
             EffectScriptErrorReported?.Invoke(targetSession.LogError("Effects", error));
         }
     }

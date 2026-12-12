@@ -1,4 +1,5 @@
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Windowing;
 using Avalonia.Controls;
@@ -13,7 +14,6 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
 {
     private readonly SpeechModelManagerViewModel? model;
     private readonly WindowTitleBar titleBar;
-    private readonly TextBlock directoryError;
     private readonly Func<DirectoryInfo, Task<bool>> openDirectory;
     private IWindowChrome? chrome;
     private bool pickingImport;
@@ -34,7 +34,10 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
         DataContext = model;
         AvaloniaXamlLoader.Load(this);
         titleBar = this.FindControl<WindowTitleBar>("SpeechModelManagerTitleBar")!;
-        directoryError = this.FindControl<TextBlock>("SpeechModelDirectoryError")!;
+        if (model is not null)
+        {
+            model.PresentOperationError = ShowErrorAsync;
+        }
         chrome = WindowChrome.Attach(this, titleBar);
     }
 
@@ -86,11 +89,14 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
                 }
             }
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (Exception exception)
         {
             if (!closed)
             {
-                model.ShowImportError(exception);
+                await model.ShowImportErrorAsync(exception);
             }
         }
         finally
@@ -125,11 +131,20 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
         confirmingUninstall = true;
         try
         {
-            var confirmation = item.Speaker is null
-                ? new SpeechModelUninstallDialog(item.Name)
-                : new SpeechModelUninstallDialog(item.Name, "Settings.SpeakerModelsRemoveTitle", "Settings.SpeakerModelsRemovePrompt");
-            confirmation.RequestedThemeVariant = ActualThemeVariant;
-            if (await confirmation.ShowDialog<bool>(this) && !closed)
+            var (titleKey, promptKey) = item.Speaker is null
+                ? ("Settings.McpSpeechUninstallTitle", "Settings.McpSpeechUninstallPrompt")
+                : ("Settings.SpeakerModelsRemoveTitle", "Settings.SpeakerModelsRemovePrompt");
+            var result = await ShowMessageBox.Common(new()
+            {
+                Owner = this,
+                TitleProvider = () => Localization.Get(titleKey),
+                MessageProvider = () => Localization.Format(promptKey, item.Name),
+                OkButtonTextProvider = () => Localization.Get("Settings.McpSpeechUninstall"),
+                IconKind = MessageBoxIcon.WARN,
+                DefaultAction = MessageBoxAction.CANCEL,
+                ShowCancel = true
+            });
+            if (result.IsConfirmed && !closed)
             {
                 await model.RemoveAsync(item);
             }
@@ -148,20 +163,20 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
         }
 
         revealingDirectory = true;
-        directoryError.IsVisible = false;
         try
         {
-            var opened = await openDirectory(Directory.CreateDirectory(model.DirectoryPath));
-            if (!closed)
+            bool opened;
+            try
             {
-                directoryError.IsVisible = !opened;
+                opened = await openDirectory(Directory.CreateDirectory(model.DirectoryPath));
             }
-        }
-        catch (Exception)
-        {
-            if (!closed)
+            catch (Exception)
             {
-                directoryError.IsVisible = true;
+                opened = false;
+            }
+            if (!opened)
+            {
+                await ShowErrorAsync(() => Localization.Get("Settings.McpSpeechRevealFailed"));
             }
         }
         finally
@@ -169,6 +184,17 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
             revealingDirectory = false;
         }
     }
+
+    private Task ShowErrorAsync(string message) => ShowErrorAsync(() => message);
+
+    private Task ShowErrorAsync(Func<string> message) => closed || !IsVisible ? Task.CompletedTask
+        : ShowMessageBox.Common(new()
+        {
+            Owner = this,
+            TitleProvider = () => Title ?? string.Empty,
+            MessageProvider = message,
+            IconKind = MessageBoxIcon.ERROR
+        });
 
     private void OnCloseOrCancel(object? sender, RoutedEventArgs e)
     {
@@ -219,7 +245,11 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
     protected override void OnClosed(EventArgs e)
     {
         closed = true;
-        model?.CloseDialog();
+        if (model is not null)
+        {
+            model.PresentOperationError = null;
+            model.CloseDialog();
+        }
         ReleaseChrome();
         base.OnClosed(e);
     }

@@ -192,13 +192,12 @@ public sealed class TransferSettingsUiTests
             {
                 dialogs.Inner.SavePath = destination;
                 UiTestActions.Click(window, "ExportUserSettingsButton");
+                var error = await UiTestActions.WaitForMessageBoxAsync(window, coordinator.TransferCompletion);
+                Assert.False(window.ViewModel.HasError);
+                UiTestActions.Click(error, "MessageBoxOkButton");
                 await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));
                 var current = await File.ReadAllBytesAsync(formalPath);
-                var aliasTarget = useAlias ? new DirectoryInfo(alias).ResolveLinkTarget(true)?.FullName : null;
                 Assert.Equal(1, dialogs.Inner.SaveCount);
-                Assert.True(window.ViewModel.HasError,
-                    $"configuration={formalPath}; destination={destination}; aliasTarget={aliasTarget}; " +
-                    $"saveCount={dialogs.Inner.SaveCount}; status={window.ViewModel.Transfer.Status}; preferencesUnchanged={before.AsSpan().SequenceEqual(current)}");
                 Assert.Equal(before, current);
             }
             finally
@@ -285,8 +284,10 @@ public sealed class TransferSettingsUiTests
             await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));
             UiTestActions.Find<CheckBox>(window, "KeepWorkspaceRootToggle").IsChecked = false;
             UiTestActions.Click(window, "StageSettingsRestoreButton");
+            var error = await UiTestActions.WaitForMessageBoxAsync(window, coordinator.TransferCompletion);
+            Assert.False(window.ViewModel.HasError);
+            UiTestActions.Click(error, "MessageBoxOkButton");
             await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.True(window.ViewModel.HasError);
             Assert.True(window.ViewModel.Transfer.HasPreview);
             Assert.False(context.SettingsRestore.HasPending);
 

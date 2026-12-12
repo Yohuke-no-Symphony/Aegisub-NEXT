@@ -1,9 +1,11 @@
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
+using AegiNext.Desktop.Workspace;
 using AegiNext.Media.Playback;
 using Avalonia;
 using Avalonia.Automation;
@@ -372,20 +374,20 @@ public sealed class PreviewTransportUiTests
     public async Task RegisteredUnsavedDialogFitsItsContentsAndPreservesTheChosenResult(int expected)
     {
         await using var context = new MainWindowTestContext();
-        var dialog = new UnsavedProjectDialog();
+        var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
+        var answer = service.ConfirmUnsavedAsync();
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
-            context.WindowRegistry.RegisterAuxiliary(dialog);
-            var answer = dialog.ShowDialog<int>(context.Window);
             dialog.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(SizeToContent.Height, dialog.SizeToContent);
-            Assert.InRange(dialog.ClientSize.Height, 100, 200);
-            var save = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "SaveButton");
+            Assert.True(dialog.CanResize);
+            Assert.InRange(dialog.ClientSize.Height, 100, 300);
+            var save = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "MessageBoxOkButton");
             var bottom = save.TranslatePoint(new Point(0, save.Bounds.Height), dialog)!.Value.Y;
-            Assert.InRange(dialog.ClientSize.Height - bottom, 19, 21);
+            Assert.InRange(bottom, 1, dialog.ClientSize.Height);
             Capture(dialog, "unsaved-dialog-auto-height.png");
-            var name = expected switch { 0 => "CancelButton", 1 => "SaveButton", _ => "DiscardButton" };
+            var name = expected switch { 0 => "MessageBoxCancelButton", 1 => "MessageBoxOkButton", _ => "MessageBoxThirdButton" };
             var button = dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name);
             var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), dialog)!.Value;
             dialog.MouseDown(point, MouseButton.Left);
@@ -394,7 +396,7 @@ public sealed class PreviewTransportUiTests
         }
         finally
         {
-            dialog.Close(0);
+            dialog.Close();
         }
     }
 

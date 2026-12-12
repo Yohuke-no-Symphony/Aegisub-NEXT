@@ -73,7 +73,7 @@ Copy the prompt into **Settings → MCP → Timing requirements**. [Timing requi
 
 Koumori analyzes audio locally through ONNX Runtime, predicting subtitle boundaries using timing conventions learned from corrected subtitles. Smart snapping aligns clips with model candidates as you move them or trim either edge. It also works with classic Aegisub mouse timing.
 
-1. In **Settings → Automatic timing**, select **Enable the local timing model** and use an available built-in model or manually specify a complete model directory.
+1. In **Settings → Speech analysis**, select **Enable the local timing model** and use an available built-in model or manually specify a complete model directory.
 2. Open media with an audio track and let background analysis prepare snap candidates. Follow progress or cancel in the task center while continuing to edit.
 3. Enable **Smart snapping**, the magic-wand button in the timeline toolbar, then drag a subtitle clip or either edge.
 

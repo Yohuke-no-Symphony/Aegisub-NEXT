@@ -80,7 +80,7 @@
         <Grid Grid.Row="1" IsVisible="{Binding IsVoicesVisible}">
           <voices:VoiceLibraryView Name="VoicesView" DataContext="{Binding Voices}" />
         </Grid>
-        <TextBlock Name="EffectLibraryError" Grid.Row="2" Text="{Binding Error}" IsVisible="{Binding HasError}"
+        <TextBlock Name="EffectLibraryError" Grid.Row="2" Text="{Binding InlineError}" IsVisible="{Binding HasInlineError}"
                    Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" MaxHeight="64" />
       </Grid>
     </Grid>

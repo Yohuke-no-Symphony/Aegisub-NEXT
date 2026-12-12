@@ -5,12 +5,14 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
+using AegiNext.Desktop.Workspace;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -423,25 +425,29 @@ public sealed class LocalizationUiTests
 
     /// <summary>Programmatic dialogs stop their localization bindings when closed even while callers still hold them.</summary>
     [AvaloniaFact]
-    public void ClosedProgrammaticDialogsStopRefreshingTheirTitleAndButtonBindings()
+    public async Task ClosedDialogsStopRefreshingTheirTitleAndButtonBindings()
     {
         using var environment = new UiTestEnvironment();
         var owner = new Window();
         try
         {
             owner.Show();
-            foreach (var dialog in new Window[] { new TrackStyleChangeDialog("Track", "Style", 1), new UnsavedProjectDialog() })
+            var service = new WindowWorkbenchDialogService(owner);
+            foreach (var show in new Func<Task>[] { () => service.ConfirmTrackStyleChangeAsync("Track", "Style", 1), service.ConfirmUnsavedAsync })
             {
+                var answer = show();
+                var dialog = Assert.Single(owner.OwnedWindows.OfType<CommonMessageBox>());
                 try
                 {
-                    dialog.Show(owner);
                     Localization.SetLanguage("zh-CN");
                     dialog.Close();
                     Assert.Empty(owner.OwnedWindows);
                     Assert.True(owner.IsVisible);
+                    await answer;
                     var title = dialog.Title;
-                    var content = Assert.IsType<StackPanel>(dialog.Content);
-                    var buttons = content.Children.OfType<StackPanel>().Single().Children.OfType<Button>().ToArray();
+                    var buttons = dialog.GetVisualDescendants().OfType<Button>()
+                        .Where(button => button.Name is "MessageBoxOkButton" or "MessageBoxCancelButton" or "MessageBoxThirdButton").ToArray();
+                    Assert.Equal(3, buttons.Length);
                     var buttonContents = buttons.Select(button => button.Content).ToArray();
 
                     Localization.SetLanguage("en-US");
@@ -599,16 +605,17 @@ public sealed class LocalizationUiTests
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference<TrackStyleChangeDialog> CreateClosedTrackStyleChangeDialog(Window owner)
+    private static WeakReference<CommonMessageBox> CreateClosedTrackStyleChangeDialog(Window owner)
     {
-        var window = new TrackStyleChangeDialog("Business track", "User preset", 3);
+        _ = new WindowWorkbenchDialogService(owner).ConfirmTrackStyleChangeAsync("Business track", "User preset", 3);
+        var window = Assert.Single(owner.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
-            window.Show(owner);
             window.UpdateLayout();
             Localization.SetLanguage("zh-CN");
             Assert.Equal("更新轨道字幕样式？", window.Title);
-            var message = Assert.Single(window.GetVisualDescendants().OfType<TextBlock>(), block => block.Text?.Contains("Business track", StringComparison.Ordinal) == true);
+            var message = UiTestActions.Find<SelectableTextBlock>(window, "MessageBoxMessage");
+            Assert.Contains("Business track", message.Text, StringComparison.Ordinal);
             Assert.Contains("User preset", message.Text, StringComparison.Ordinal);
             Assert.Contains("3", message.Text, StringComparison.Ordinal);
             return new(window);

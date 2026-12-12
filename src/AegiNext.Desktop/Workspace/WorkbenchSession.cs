@@ -365,23 +365,28 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         }
     }
 
-    internal WorkbenchLogEntry? ShowError(Exception error, bool recordLog = true)
+    internal WorkbenchLogEntry? ShowError(Exception error, bool recordLog = true, bool presentInline = true)
     {
         var entry = recordLog ? LogError("Workspace", error) : null;
         LastError = error;
-        var text = error.Message;
-        ViewModel.Error = text.Length > 700 ? text[..700] + "…" : text;
+        if (presentInline)
+        {
+            var text = error.Message;
+            ViewModel.Error = text.Length > 700 ? text[..700] + "…" : text;
+        }
         ViewModel.RefreshCommands();
         return entry;
     }
 
-    internal async Task RunCommandAsync(Func<Task> command, Action<WorkbenchLogEntry>? onFailure = null)
+    internal async Task RunCommandAsync(Func<Task> command, Action<WorkbenchLogEntry>? onFailure = null,
+        Func<WorkbenchLogEntry, Task>? presentFailure = null)
     {
         if (closing)
         {
             return;
         }
 
+        WorkbenchLogEntry? failure = null;
         try
         {
             LastError = null;
@@ -399,8 +404,9 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         {
             if (!closing)
             {
-                var entry = ShowError(error)!;
+                var entry = ShowError(error, presentInline: presentFailure is null)!;
                 onFailure?.Invoke(entry);
+                failure = entry;
             }
         }
         finally
@@ -412,7 +418,15 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
                 ViewModel.RefreshCommands();
             }
         }
+
+        if (failure is not null && !closing && presentFailure is not null)
+        {
+            await presentFailure(failure);
+        }
     }
+
+    internal Task PresentOperationErrorAsync(string titleKey, string message, CancellationToken cancellationToken) =>
+        dialogs.ShowErrorAsync(titleKey, message, cancellationToken);
 
     internal void DismissError(Exception error)
     {

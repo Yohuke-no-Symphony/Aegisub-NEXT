@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AegiNext.Core.Projects;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Views;
@@ -31,7 +32,7 @@ public sealed class SubtitleConversionDialogUiTests
                 "Ass.Note" + index, "Conversion note " + index, SubtitleId: line.Id)).ToImmutableArray(), [line]);
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var answer = service.ConfirmSubtitleConversionAsync(review);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<SubtitleConversionDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             UiTestCapture.CaptureExportPanel(dialog, $"subtitle-conversion-{theme.ToString().ToLowerInvariant()}-{language}");
@@ -41,56 +42,56 @@ public sealed class SubtitleConversionDialogUiTests
             dialog.UpdateLayout();
             Assert.Contains("business-surface", dialog.Classes);
             Assert.Equal(Localization.Get("Workbench.SubtitleConversionTitle"), dialog.Title);
-            Assert.Equal(review.FormatSummary(), UiTestActions.Find<TextBlock>(dialog, "ConversionSummary").Text);
-            var details = UiTestActions.Find<TextBox>(dialog, "ConversionDetails");
-            Assert.True(details.IsReadOnly);
+            Assert.Contains(review.FormatSummary(), UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage").Text);
+            var details = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail");
             Assert.Contains("Subtitle 中文 ABC 123", details.Text);
             Assert.Contains("00:00:01.000 → 00:00:02.000", details.Text);
             Assert.Contains("Conversion note 199", details.Text);
             Assert.DoesNotContain(line.Id.ToString(), details.Text);
             Assert.True(details.Bounds.Height > 30);
-            var scroller = Assert.Single(details.GetVisualDescendants().OfType<ScrollViewer>());
+            var scroller = UiTestActions.Find<ScrollViewer>(dialog, "MessageBoxScroll");
             Assert.True(scroller.Extent.Height > scroller.Viewport.Height);
             scroller.Offset = new(0, scroller.Extent.Height);
             dialog.UpdateLayout();
             Assert.True(scroller.Offset.Y > 0);
-            var button = UiTestActions.Find<Button>(dialog, "ContinueButton");
+            var button = UiTestActions.Find<Button>(dialog, "MessageBoxOkButton");
             var bottom = button.TranslatePoint(new(0, button.Bounds.Height), dialog)!.Value.Y;
             Assert.InRange(bottom, 1, dialog.ClientSize.Height);
 
-            UiTestActions.Click(dialog, proceed ? "ContinueButton" : "CancelButton");
+            UiTestActions.Click(dialog, proceed ? "MessageBoxOkButton" : "MessageBoxCancelButton");
 
             Assert.Equal(proceed, await answer);
-            Assert.Empty(context.Window.OwnedWindows.OfType<SubtitleConversionDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
         }
     }
 
     [AvaloniaFact]
-    public void LanguageChangesRefreshVisiblePositionAndSummaryAndReleaseOnClose()
+    public async Task LanguageChangesRefreshVisiblePositionAndSummaryAndReleaseOnClose()
     {
         using var environment = new UiTestEnvironment();
         var line = new SubtitleLine { Start = new(1), End = new(2), Text = "Business 中文" };
         var review = new SubtitleConversionReview([new("Ass.Note", "Business diagnostic", SubtitleId: line.Id)], [line]);
         var owner = new Window();
-        var dialog = new SubtitleConversionDialog(review);
+        owner.Show();
+        var answer = new WindowWorkbenchDialogService(owner).ConfirmSubtitleConversionAsync(review);
+        var dialog = Assert.Single(owner.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
-            owner.Show();
-            dialog.Show(owner);
-            var details = UiTestActions.Find<TextBox>(dialog, "ConversionDetails");
-            var summary = UiTestActions.Find<TextBlock>(dialog, "ConversionSummary");
+            var details = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail");
+            var summary = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage");
             Localization.SetLanguage("zh-CN");
             Assert.Contains("字幕 1", details.Text);
-            Assert.Equal("1 条转换提示，涉及 1 条字幕", summary.Text);
+            Assert.Contains("1 条转换提示，涉及 1 条字幕", summary.Text);
             Localization.SetLanguage("en-US");
             Assert.Contains("Subtitle 1", details.Text);
-            Assert.Equal("Conversion notes: 1 · Subtitles: 1", summary.Text);
+            Assert.Contains("Conversion notes: 1 · Subtitles: 1", summary.Text);
             Assert.Contains("Business diagnostic", details.Text);
             dialog.Close();
+            Assert.False(await answer);
             var previousDetails = details.Text;
             var previousSummary = summary.Text;
             Localization.SetLanguage("zh-CN");
@@ -118,7 +119,7 @@ public sealed class SubtitleConversionDialogUiTests
         });
         var review = new SubtitleConversionReview([new("Ass.Note", "Note")], []);
         var answer = service.ConfirmSubtitleConversionAsync(review, cancellation.Token);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<SubtitleConversionDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             await cancellation.CancelAsync();
@@ -126,15 +127,15 @@ public sealed class SubtitleConversionDialogUiTests
 
             Assert.False(await answer.WaitAsync(TimeSpan.FromSeconds(5)));
             Assert.False(dialog.IsVisible);
-            Assert.Empty(context.Window.OwnedWindows.OfType<SubtitleConversionDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 service.ConfirmSubtitleConversionAsync(review, cancellation.Token));
             Assert.Same(dialog, Assert.Single(registeredWindows));
-            Assert.Empty(context.Window.OwnedWindows.OfType<SubtitleConversionDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
         }
     }
 
@@ -144,16 +145,16 @@ public sealed class SubtitleConversionDialogUiTests
         await using var context = new MainWindowTestContext();
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var answer = service.ConfirmSubtitleConversionAsync(new([new("Ass.Note", "Note")], []));
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<SubtitleConversionDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             dialog.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
             Assert.False(await answer);
-            Assert.Empty(context.Window.OwnedWindows.OfType<SubtitleConversionDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
         }
     }
 }

@@ -35,6 +35,7 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
     }
 
     internal event EventHandler? Created;
+    internal Func<string, CancellationToken, Task>? PresentOperationError { get; set; }
     internal bool WasCreated { get; private set; }
     internal Task Completion => Task.WhenAll(CreateCommand.ExecutionTask ?? Task.CompletedTask,
         BrowseCommand.ExecutionTask ?? Task.CompletedTask);
@@ -137,9 +138,9 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         {
             ProjectCreationService.Validate(request);
         }
-        catch (ArgumentException failure)
+        catch (ArgumentException validationError)
         {
-            SetError(failure.ParamName == nameof(ProjectCreationRequest.Name)
+            SetError(validationError.ParamName == nameof(ProjectCreationRequest.Name)
                 ? string.IsNullOrWhiteSpace(ProjectName) ? "Workbench.NewProjectNameRequired" : "Workbench.NewProjectNameInvalid"
                 : string.IsNullOrWhiteSpace(ProjectLocation) ? "Workbench.NewProjectLocationRequired" : "Workbench.NewProjectLocationInvalid");
             return;
@@ -152,6 +153,8 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         IsBusy = true;
         SetError(null);
         IsCreating = true;
+        Exception? failure = null;
+        var creationFailed = false;
         try
         {
             var result = await create(request, token);
@@ -166,18 +169,17 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
             }
             else if (result.Status == ProjectOpenStatus.FAILED)
             {
-                SetError(result.Error is null ? "Workbench.NewProjectFailed" : null, result.Error);
+                creationFailed = true;
+                failure = result.Error;
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
-        catch (Exception failure)
+        catch (Exception exception)
         {
-            if (!disposed)
-            {
-                SetError(null, failure);
-            }
+            creationFailed = true;
+            failure = exception;
         }
         finally
         {
@@ -186,6 +188,10 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
             {
                 IsBusy = false;
             }
+        }
+        if (creationFailed)
+        {
+            await PresentFailureAsync(failure, token);
         }
     }
 
@@ -197,6 +203,7 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         }
         var token = cancellation.Token;
         IsBusy = true;
+        Exception? failure = null;
         try
         {
             var selected = await selectLocation(token);
@@ -208,12 +215,9 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
-        catch (Exception failure)
+        catch (Exception exception)
         {
-            if (!disposed)
-            {
-                SetError(null, failure);
-            }
+            failure = exception;
         }
         finally
         {
@@ -222,6 +226,24 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
                 IsBusy = false;
             }
         }
+        if (failure is not null)
+        {
+            await PresentFailureAsync(failure, token);
+        }
+    }
+
+    private Task PresentFailureAsync(Exception? failure, CancellationToken cancellationToken)
+    {
+        if (disposed || cancellationToken.IsCancellationRequested)
+        {
+            return Task.CompletedTask;
+        }
+        if (PresentOperationError is { } present)
+        {
+            return present(failure?.Message ?? Localization.Get("Workbench.NewProjectFailed"), cancellationToken);
+        }
+        SetError(failure is null ? "Workbench.NewProjectFailed" : null, failure);
+        return Task.CompletedTask;
     }
 
     private void SetError(string? key, Exception? failure = null)

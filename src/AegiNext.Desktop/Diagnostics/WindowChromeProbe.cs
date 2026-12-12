@@ -1,10 +1,10 @@
 using System.Text.Json;
-using AegiNext.Desktop.Controls.Common;
-using AegiNext.Desktop.Views;
-using AegiNext.Desktop.Windowing;
+using AegiNext.Desktop.Controls.MessageBox;
+using AegiNext.Desktop.Workspace;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -124,45 +124,52 @@ internal sealed class WindowChromeProbe : IDisposable
 
     private async Task VerifyAutoHeightDialogAsync(bool wrapped)
     {
-        var dialog = new UnsavedProjectDialog();
-        var body = (StackPanel)dialog.Content!;
-        var message = (TextBlock)body.Children[0];
-        var originalMessage = message.Text;
         var wrappedMessage = string.Join(" ", Enumerable.Repeat("The project contains unsaved changes. Please choose whether to save them before continuing.", 4));
+        var args = WindowWorkbenchDialogService.CreateUnsavedChangesArgs(MainWindow) with { Width = 410 };
         if (wrapped)
         {
-            message.Text = wrappedMessage;
+            args = args with { MessageProvider = () => wrappedMessage };
         }
-        var titleBar = new WindowTitleBar();
-        var root = new DockPanel();
-        DockPanel.SetDock(titleBar, Avalonia.Controls.Dock.Top);
-        root.Children.Add(titleBar);
-        dialog.Content = null;
-        root.Children.Add(body);
-        dialog.Content = root;
-        using var chrome = WindowChrome.Attach(dialog, titleBar);
-        Task<int>? completion = null;
+
+        var dialog = new CommonMessageBox(args)
+        {
+            RequestedThemeVariant = wrapped ? ThemeVariant.Dark : ThemeVariant.Light
+        };
+        Task<CommonMessageBoxResult?>? completion = null;
         try
         {
-            completion = dialog.ShowDialog<int>(MainWindow);
+            completion = dialog.ShowDialog<CommonMessageBoxResult?>(MainWindow);
             await SettleAsync();
             dialog.UpdateLayout();
-            CaptureAutoHeightDialog(dialog, root, body, wrapped ? "wrapped" : "short");
+            CaptureAutoHeightDialog(dialog, wrapped ? "wrapped-dark" : "short-light");
             if (!wrapped)
             {
-                message.Text = wrappedMessage;
+                var originalHeight = dialog.ClientSize.Height;
+                var message = dialog.GetVisualDescendants().OfType<SelectableTextBlock>()
+                    .Single(control => control.Name == "MessageBoxMessage");
+                var originalMessage = message.Text;
+                message.SetCurrentValue(TextBlock.TextProperty, wrappedMessage);
                 await SettleAsync();
                 dialog.UpdateLayout();
-                CaptureAutoHeightDialog(dialog, root, body, "grown");
-                message.Text = originalMessage;
+                CaptureAutoHeightDialog(dialog, "grown-light");
+                if (dialog.ClientSize.Height <= originalHeight)
+                {
+                    report.Failures.Add("Wrapping the dialog message did not increase its client height.");
+                }
+
+                message.SetCurrentValue(TextBlock.TextProperty, originalMessage);
                 await SettleAsync();
                 dialog.UpdateLayout();
-                CaptureAutoHeightDialog(dialog, root, body, "shrunk");
+                CaptureAutoHeightDialog(dialog, "shrunk-light");
+                if (Math.Abs(dialog.ClientSize.Height - originalHeight) > 2)
+                {
+                    report.Failures.Add($"Restoring the dialog message did not restore its client height to {originalHeight}.");
+                }
             }
         }
         finally
         {
-            dialog.Close(0);
+            dialog.Close();
             if (completion is not null)
             {
                 await completion;
@@ -170,15 +177,17 @@ internal sealed class WindowChromeProbe : IDisposable
         }
     }
 
-    private void CaptureAutoHeightDialog(Window dialog, Control root, StackPanel body, string scenario)
+    private void CaptureAutoHeightDialog(Window dialog, string scenario)
     {
-        var button = dialog.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "SaveButton");
+        var root = (Control)dialog.Content!;
+        var button = dialog.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "MessageBoxOkButton");
         var bottom = button.TranslatePoint(new Point(0, button.Bounds.Height), dialog)!.Value.Y;
         var gap = dialog.ClientSize.Height - bottom;
         report.AutoHeightDialogs.Add(new(scenario, dialog.SizeToContent.ToString(),
             dialog.ClientSize.Height, root.DesiredSize.Height, gap));
-        if (dialog.SizeToContent != SizeToContent.Height || Math.Abs(dialog.ClientSize.Height - root.DesiredSize.Height) > 2 ||
-            Math.Abs(gap - body.Margin.Bottom) > 2)
+        var expectedHeight = Math.Clamp(root.DesiredSize.Height, dialog.MinHeight, dialog.MaxHeight);
+        if (dialog.SizeToContent != SizeToContent.Height || Math.Abs(dialog.ClientSize.Height - expectedHeight) > 2 ||
+            Math.Abs(gap - 20) > 2)
         {
             report.Failures.Add($"Auto-height dialog did not fit its contents ({scenario}): client={dialog.ClientSize.Height}, desired={root.DesiredSize.Height}, bottom gap={gap}.");
         }

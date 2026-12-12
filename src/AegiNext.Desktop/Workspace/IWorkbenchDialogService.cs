@@ -26,6 +26,8 @@ internal interface IWorkbenchDialogService
     Task<string?> SaveFileAsync(string title, string typeName, string[] patterns, string extension, string suggestedName,
         string? suggestedDirectory = null);
     Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default);
+    Task ShowOperationErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default)
+        => ShowErrorAsync(titleKey, message, cancellationToken);
     Task<bool> ShowNewProjectAsync(string workspaceRoot,
         Func<ProjectCreationRequest, CancellationToken, Task<ProjectOpenResult>> create,
         CancellationToken cancellationToken = default) => Task.FromResult(false);

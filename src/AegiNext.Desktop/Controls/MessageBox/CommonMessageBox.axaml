@@ -1,0 +1,8 @@
+<box:MessageBoxWindow xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:box="using:AegiNext.Desktop.Controls.MessageBox"
+                      x:Class="AegiNext.Desktop.Controls.MessageBox.CommonMessageBox"
+                      x:DataType="box:CommonMessageBoxViewModel"
+                      Classes="business-surface" Title="{Binding Title}">
+  <box:MessageBoxContent Name="MessageBoxLayout" />
+</box:MessageBoxWindow>

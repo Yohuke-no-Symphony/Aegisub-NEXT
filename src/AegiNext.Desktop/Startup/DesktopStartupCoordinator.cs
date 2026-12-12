@@ -72,7 +72,8 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         effectLibrary = new(this.context);
         updates = new(this.context.Updates, () => this.context.Preferences);
         var viewModel = new WelcomeViewModel(this.context.RecentProjects,
-            () => BeginOpen(true, null), path => BeginOpen(false, path), OpenSettingsAsync, OpenEffectLibraryAsync,
+            () => BeginOpen(true, null, interactive: true), path => BeginOpen(false, path, interactive: true),
+            OpenSettingsAsync, OpenEffectLibraryAsync,
             OpenAbout, updates.CheckManuallyAsync)
         {
             Phase = WelcomePhase.INITIALIZING
@@ -175,7 +176,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
     }
 
     private Task<ProjectOpenResult> BeginOpen(bool create, string? path, ProjectCreationRequest? creation = null,
-        ProjectOpenOptions? options = null, CancellationToken cancellationToken = default)
+        ProjectOpenOptions? options = null, CancellationToken cancellationToken = default, bool interactive = false)
     {
         if (closing || cancellationToken.IsCancellationRequested || MainWindow is not null || WelcomeWindow.ViewModel.IsBusy ||
             HasBlockingWelcomeWindow())
@@ -185,18 +186,19 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         WelcomeWindow.ViewModel.Phase = WelcomePhase.WAITING_FOR_INPUT;
         WelcomeWindow.ViewModel.Error = null;
         updates.BeginOwnerTransition();
-        var preparation = PrepareAsync(create, path, creation, options, cancellationToken);
+        var preparation = PrepareAsync(create, path, creation, options, cancellationToken, interactive);
         operation = preparation;
         return preparation;
     }
 
     private async Task<ProjectOpenResult> PrepareAsync(bool create, string? path, ProjectCreationRequest? creation,
-        ProjectOpenOptions? options, CancellationToken cancellationToken)
+        ProjectOpenOptions? options, CancellationToken cancellationToken, bool interactive)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cancellation.Token);
         var cancellationTokenForOpen = lifetime.Token;
         WorkbenchSession? candidate = null;
         MainWindow? pendingWindow = null;
+        string? interactiveFailure = null;
         try
         {
             if (effectLibrary.Window is { } library)
@@ -277,7 +279,14 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
             }
             if (result.Status != ProjectOpenStatus.OPENED)
             {
-                WelcomeWindow.ViewModel.Error = result.Error?.Message;
+                if (interactive)
+                {
+                    interactiveFailure = result.Error?.Message;
+                }
+                else
+                {
+                    WelcomeWindow.ViewModel.Error = result.Error?.Message;
+                }
                 return result;
             }
             foreach (var diagnostic in result.Diagnostics)
@@ -307,9 +316,17 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         {
             if (!closing)
             {
-                WelcomeWindow.ViewModel.Error = create && candidate?.ProjectPath is { } createdPath
+                var message = create && candidate?.ProjectPath is { } createdPath
                     ? Localization.Format("Workbench.NewProjectActivationFailed", createdPath, error.Message)
                     : error.Message;
+                if (interactive)
+                {
+                    interactiveFailure = message;
+                }
+                else
+                {
+                    WelcomeWindow.ViewModel.Error = message;
+                }
             }
             return new(ProjectOpenStatus.FAILED, error);
         }
@@ -332,6 +349,17 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
                 if (!closing)
                 {
                     updates.SetOwner(activeWindow, MainWindow is { } main ? main.WindowRegistry.RegisterAuxiliary : null);
+                }
+            }
+            if (!closing && !cancellationTokenForOpen.IsCancellationRequested && interactiveFailure is not null)
+            {
+                try
+                {
+                    await dialogs.ShowOperationErrorAsync(create ? "Workbench.NewProject" : "Workbench.OpenProject",
+                        interactiveFailure, cancellationTokenForOpen);
+                }
+                catch (OperationCanceledException) when (cancellationTokenForOpen.IsCancellationRequested)
+                {
                 }
             }
         }

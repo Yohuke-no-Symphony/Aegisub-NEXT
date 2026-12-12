@@ -3,6 +3,7 @@ using AegiNext.Desktop.Settings.Koumori;
 using AegiNext.Application.Presets;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings.Projects;
@@ -23,7 +24,9 @@ public sealed partial class SettingsWindow : Window
 {
     private bool allowClose;
     private bool preparingClose;
+    private readonly HashSet<CancellationTokenSource> operationErrorPresentations = [];
     internal Task CloseCompletion { get; private set; } = Task.CompletedTask;
+    internal Action<Window>? RegisterOperationDialog { get; set; }
     /// <summary>供 XAML 加载器构造默认设置宿主。</summary>
     public SettingsWindow() : this(new WorkbenchPreferences())
     {
@@ -136,6 +139,10 @@ public sealed partial class SettingsWindow : Window
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        foreach (var presentation in operationErrorPresentations.ToArray())
+        {
+            presentation.Cancel();
+        }
         if (allowClose)
         {
             return;
@@ -193,6 +200,7 @@ public sealed partial class SettingsWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        RegisterOperationDialog = null;
         ViewModel.Mcp.Dispose();
         ViewModel.SpeechAnalysis.Dispose();
         Localization.LanguageChanged -= OnLanguageChanged;
@@ -308,5 +316,34 @@ public sealed partial class SettingsWindow : Window
     public void ShowError(string? message)
     {
         ViewModel.ShowError(message);
+    }
+
+    internal async Task ShowOperationErrorAsync(string message, CancellationToken cancellationToken = default)
+    {
+        if (!IsVisible || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        using var presentation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        operationErrorPresentations.Add(presentation);
+        try
+        {
+            await ShowMessageBox.Common(new()
+            {
+                Owner = this,
+                TitleProvider = () => Title ?? string.Empty,
+                Detail = message,
+                IconKind = MessageBoxIcon.ERROR,
+                RegisterWindow = RegisterOperationDialog,
+                CancellationToken = presentation.Token
+            });
+        }
+        catch (OperationCanceledException) when (presentation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            operationErrorPresentations.Remove(presentation);
+        }
     }
 }

@@ -17,6 +17,7 @@ using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Shortcuts;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Editing;
 using Avalonia.Controls.Primitives;
 using CommunityToolkit.Mvvm.Input;
@@ -25,6 +26,35 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 internal static class UiTestActions
 {
+    internal static void DiscardUnsavedDialogs(Window owner)
+    {
+        foreach (var window in owner.OwnedWindows.ToArray())
+        {
+            DiscardUnsavedDialogs(window);
+            if (window is CommonMessageBox dialog && dialog.Title == Localization.Get("Workbench.UnsavedTitle"))
+            {
+                dialog.Close(new CommonMessageBoxResult(MessageBoxAction.THIRD));
+            }
+        }
+    }
+
+    internal static async Task<CommonMessageBox> WaitForMessageBoxAsync(Window owner, Task? opening = null)
+    {
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (true)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (owner.OwnedWindows.OfType<CommonMessageBox>().SingleOrDefault() is { } messageBox)
+            {
+                return messageBox;
+            }
+
+            Assert.False(opening?.IsCompleted == true, "The operation completed before opening its message box.");
+            Assert.True(DateTime.UtcNow < until, "The owner did not open its message box.");
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
     internal static async Task<Guid> CreateSubtitleAsync(MainWindowTestContext context, MediaTime? duration = null, string text = "Subtitle ABC 中文 123")
     {
         var before = context.Session.DocumentSnapshot.Subtitles.Select(line => line.Id).ToHashSet();

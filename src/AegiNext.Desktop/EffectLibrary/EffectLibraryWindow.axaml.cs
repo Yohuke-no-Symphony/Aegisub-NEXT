@@ -287,10 +287,4 @@ public sealed partial class EffectLibraryWindow : Window
         ViewModel.Styles.HasSelectedSubtitle = available;
     }
 
-    /// <summary>同步效果库页面的宿主状态。</summary>
-    public void ShowError(string? message)
-    {
-        ViewModel.ShowError(message);
-    }
-
 }

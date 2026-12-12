@@ -42,7 +42,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     internal SettingsWindow? Window { get; private set; }
 
     internal Task OpenAsync(Window owner, WorkbenchSession? session = null, SettingsPage? page = null,
-        Action<Window>? registerWindow = null, bool modal = false)
+        Action<Window>? registerWindow = null, bool modal = false, Action<Window>? registerAuxiliaryWindow = null)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         ArgumentNullException.ThrowIfNull(owner);
@@ -58,13 +58,14 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         }
 
         var window = new SettingsWindow(applicationContext.Preferences);
+        window.RegisterOperationDialog = registerAuxiliaryWindow;
         window.ViewModel.AudioAnalysis.UpdateAudioTrackHeights(applicationContext.AudioTrackHeights.Current);
         window.ViewModel.Mcp.Attach(applicationContext.McpAutomation, applicationContext.PreferencesStore.DirectoryPath);
         window.ViewModel.SpeechAnalysis.Attach(applicationContext.PreferencesStore.DirectoryPath);
         Window = window;
         this.session = session;
         presentedPreferences = applicationContext.Preferences;
-        dialogs = createDialogs?.Invoke(window) ?? new WindowWorkbenchDialogService(window);
+        dialogs = createDialogs?.Invoke(window) ?? new WindowWorkbenchDialogService(window, registerWindow: registerAuxiliaryWindow);
         try
         {
             Subscribe(window);
@@ -136,10 +137,18 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     private void Subscribe(SettingsWindow window)
     {
         window.ViewModel.ColorTags.SaveDraftAsync = async (document, expected) =>
-            await RunAsync(() => SaveColorTagsAsync(document, expected, window))
-                ? applicationContext.ColorTagLibrary.Snapshot : null;
+        {
+            await SaveColorTagsAsync(document, expected, window);
+            return applicationContext.ColorTagLibrary.Snapshot;
+        };
+        window.ViewModel.ColorTags.PresentSaveFailure = message => window.ShowOperationErrorAsync(message);
         window.ViewModel.ColorTags.ConfirmLeaveAsync = () => dialogs!.ConfirmColorTagChangesAsync();
         window.ViewModel.Mcp.ConfirmSkillReplacementAsync = dialogs!.ConfirmMcpSkillReplacementAsync;
+        window.ViewModel.Mcp.PresentOperationError = window.ShowOperationErrorAsync;
+        if (window.ViewModel.SpeechAnalysis.WhisperCompute is { } compute)
+        {
+            compute.PresentSaveFailure = message => window.ShowOperationErrorAsync(message);
+        }
         applicationContext.PreferencesChanged += OnPreferencesChanged;
         applicationContext.AudioTrackHeights.Changed += OnAudioTrackHeightsChanged;
         applicationContext.StylesChanged += OnStylesChanged;
@@ -175,6 +184,12 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.ViewModel.ColorTags.SaveDraftAsync = null;
         window.ViewModel.ColorTags.ConfirmLeaveAsync = null;
         window.ViewModel.Mcp.ConfirmSkillReplacementAsync = null;
+        window.ViewModel.Mcp.PresentOperationError = null;
+        window.ViewModel.ColorTags.PresentSaveFailure = null;
+        if (window.ViewModel.SpeechAnalysis.WhisperCompute is { } compute)
+        {
+            compute.PresentSaveFailure = null;
+        }
         applicationContext.PreferencesChanged -= OnPreferencesChanged;
         applicationContext.AudioTrackHeights.Changed -= OnAudioTrackHeightsChanged;
         applicationContext.StylesChanged -= OnStylesChanged;
@@ -266,7 +281,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
             {
                 throw new InvalidDataException(Localization.Get("Settings.ColorTagLibraryChanged"));
             }
-        }));
+        }), reportError: false);
 
     private void OnBusyChanged(object? sender, EventArgs e)
     {
@@ -401,14 +416,14 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         try
         {
             await applicationContext.RunStyleOperationAsync(() =>
-                applicationContext.StyleLibrary.SetTimingPostProcessorAsync(request.StyleIds, request.Options));
+                applicationContext.StyleLibrary.SetTimingPostProcessorAsync(request.StyleIds, request.Options), reportError: false);
             saved = true;
         }
         catch (Exception error)
         {
             if (ReferenceEquals(Window, target))
             {
-                target.ShowError(Localization.Format("Settings.TimingAssociationFailed", error.Message));
+                await target.ShowOperationErrorAsync(Localization.Format("Settings.TimingAssociationFailed", error.Message));
             }
         }
         finally
@@ -439,29 +454,21 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
 
     private void UpdatePreferences(Func<WorkbenchPreferences, WorkbenchPreferences> update)
     {
-        _ = RunAsync(() =>
-        {
-            applicationContext.UpdatePreferences(update);
-            return Task.CompletedTask;
-        });
+        _ = RunAsync(() => applicationContext.UpdatePreferencesAsync(update, reportError: false));
     }
 
     private void OnPreviewDecodeModeChanged(object? sender, SettingsPreviewDecodeModeChangedEventArgs e)
     {
         var active = session;
-        var targetWindow = Window;
         _ = RunAsync(async () =>
         {
             if (active is null)
             {
-                applicationContext.UpdatePreferences(value => value with { PreviewDecodeMode = e.Mode });
+                await applicationContext.UpdatePreferencesAsync(value => value with { PreviewDecodeMode = e.Mode }, reportError: false);
             }
-            else if (!await active.SetPreviewDecodeModeAsync(e.Mode) && active.LastError is { } error)
+            else
             {
-                if (ReferenceEquals(Window, targetWindow))
-                {
-                    targetWindow?.ShowError(error.Message);
-                }
+                await active.SetPreviewDecodeModeAsync(e.Mode, throwOnFailure: true);
             }
 
             RefreshMediaSettings();
@@ -501,14 +508,13 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         }
         catch (Exception error)
         {
-            if (ReferenceEquals(Window, targetWindow))
-            {
-                targetWindow.ShowError(error.Message);
-            }
-
             if (targetSession is { IsClosing: false })
             {
-                targetSession.ShowError(error);
+                targetSession.LogError("Settings", error);
+            }
+            if (ReferenceEquals(Window, targetWindow))
+            {
+                await targetWindow.ShowOperationErrorAsync(error.Message);
             }
         }
         return false;

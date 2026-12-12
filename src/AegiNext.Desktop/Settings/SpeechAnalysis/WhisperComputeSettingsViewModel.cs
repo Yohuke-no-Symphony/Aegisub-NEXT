@@ -11,6 +11,7 @@ public sealed class WhisperComputeSettingsViewModel : ObservableObject
     private WhisperComputeModeChoice selectedMode;
     private McpSpeechComputeMode savedMode;
     private string? errorDetail;
+    internal Func<string, Task>? PresentSaveFailure { get; set; }
 
     internal WhisperComputeSettingsViewModel(McpSpeechModelStore store)
     {
@@ -75,7 +76,14 @@ public sealed class WhisperComputeSettingsViewModel : ObservableObject
                     continue;
                 }
                 SetProperty(ref selectedMode, Modes.Single(mode => mode.Mode == savedMode), nameof(SelectedMode));
-                SetError(exception.Message);
+                if (PresentSaveFailure is { } present)
+                {
+                    await present(Localization.Format("Settings.McpSpeechComputeModeFailed", exception.Message));
+                }
+                else
+                {
+                    SetError(exception.Message);
+                }
                 return;
             }
         }

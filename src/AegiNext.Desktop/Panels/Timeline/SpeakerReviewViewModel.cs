@@ -21,7 +21,6 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     private SpeakerChoice? filter;
     private SpeakerChoice? assignment;
     private SpeakerChoice? profile;
-    private string? error;
     private bool refreshing;
     private int generatableCount;
     private int selectedIndex = -1;
@@ -111,11 +110,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         }
     }
 
-    public string? Error
-    {
-        get => error;
-        private set => SetProperty(ref error, value);
-    }
+    internal Func<string, CancellationToken, Task>? PresentError { get; set; }
 
     public bool HasSelection => selectedTurnId.HasValue;
     public bool CanEditTranscript => SelectedPreviewTurn is not null;
@@ -176,7 +171,6 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         if (snapshot.Analysis?.ResultId != analysis?.ResultId)
         {
             textDrafts.Clear();
-            Error = null;
         }
         else
         {
@@ -373,8 +367,10 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
 
     private Task RunAsync(Func<Task> operation)
     {
-        Error = null;
-        return session.RunCommandAsync(operation, entry => Error = entry.Message);
+        var token = session.ProjectOperationsToken;
+        return session.RunCommandAsync(operation, presentFailure: entry =>
+            token.IsCancellationRequested || PresentError is not { } present
+                ? Task.CompletedTask : present(entry.Message, token));
     }
 
     private static SpeakerChoice ToChoice(ProjectSpeaker speaker) => new(speaker.Id, speaker.Name);

@@ -174,7 +174,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal bool ExportPresetsBusy => Volatile.Read(ref queuedExports) > 0;
     internal bool ColorTagsBusy => Volatile.Read(ref queuedColorTags) > 0;
 
-    internal void UpdatePreferences(Func<WorkbenchPreferences, WorkbenchPreferences> update)
+    internal void UpdatePreferences(Func<WorkbenchPreferences, WorkbenchPreferences> update) =>
+        _ = UpdatePreferencesAsync(update, reportError: true);
+
+    internal Task UpdatePreferencesAsync(Func<WorkbenchPreferences, WorkbenchPreferences> update, bool reportError)
     {
         ArgumentNullException.ThrowIfNull(update);
         WorkbenchPreferences value;
@@ -187,13 +190,14 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             value.Validate();
             if (preferences == value)
             {
-                return;
+                return Task.CompletedTask;
             }
 
             languageChanged = !string.Equals(preferences.Language, value.Language, StringComparison.OrdinalIgnoreCase);
             preferences = value;
         }
 
+        Task save;
         try
         {
             Tasks.MaximumConcurrentTasks = value.MaximumConcurrentTasks;
@@ -205,14 +209,15 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         {
             if (AegiTaskExecutionContext.Current is { } stage)
             {
-                _ = stage.RunStageAsync("Tasks.PreferencesSave", _ => SavePreferencesAsync(value),
+                save = stage.RunStageAsync("Tasks.PreferencesSave", _ => SavePreferencesAsync(value, reportError),
                     [AegiTaskResource.DeferredStoragePath(Path.Combine(PreferencesStore.DirectoryPath, "preferences.json"))]);
             }
             else
             {
-                _ = Tasks.Submit(new PreferencesWriteTask(this, value)).Completion;
+                save = Tasks.Submit(new PreferencesWriteTask(this, value, reportError)).Completion;
             }
         }
+        return save;
     }
 
     internal Task RebuildAudioAnalysisAsync(AudioAnalysisPreferences value)
@@ -226,14 +231,14 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         return Task.WhenAll(subscribers.Select(subscriber => subscriber(options)));
     }
 
-    internal Task RunStyleOperationAsync(Func<Task> operation)
+    internal Task RunStyleOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.STYLE, true);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.STYLE, true, reportError);
     }
 
-    internal Task RunEffectOperationAsync(Func<Task> operation)
+    internal Task RunEffectOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT, true);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT, true, reportError);
     }
 
     internal async Task<EffectLibraryImportPlan> AnalyzeEffectLibraryImportAsync(IEnumerable<string> paths,
@@ -248,14 +253,14 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT_LIBRARY, true, reportError);
     }
 
-    internal Task RunExportPresetOperationAsync(Func<Task> operation)
+    internal Task RunExportPresetOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EXPORT, true);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EXPORT, true, reportError);
     }
 
-    internal Task RunColorTagOperationAsync(Func<Task> operation)
+    internal Task RunColorTagOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.COLOR_TAG, true);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.COLOR_TAG, true, reportError);
     }
 
     /// <inheritdoc />
@@ -543,7 +548,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         }
     }
 
-    internal async Task SavePreferencesAsync(WorkbenchPreferences value)
+    internal async Task SavePreferencesAsync(WorkbenchPreferences value, bool reportError = true)
     {
         try
         {
@@ -566,6 +571,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                         workspaceLoadError = error;
                     }
                     await PreferencesStore.SaveAsync(value);
+                    if (!reportError)
+                    {
+                        throw;
+                    }
                     ReportError(error);
                     return;
                 }
@@ -576,7 +585,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                 preferencesLoadError = null;
             }
         }
-        catch (Exception error)
+        catch (Exception error) when (reportError)
         {
             ReportError(error);
             throw;

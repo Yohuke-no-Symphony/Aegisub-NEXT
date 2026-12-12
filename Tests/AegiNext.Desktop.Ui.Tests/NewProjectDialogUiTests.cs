@@ -119,10 +119,12 @@ public sealed class NewProjectDialogUiTests
         using var environment = new UiTestEnvironment();
         var owner = new Window();
         var attempts = 0;
-        using var model = new NewProjectDialogViewModel(environment.DirectoryPath, (_, _) =>
+        var first = new TaskCompletionSource<ProjectOpenResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failure = new ProjectOpenResult(ProjectOpenStatus.FAILED, new IOException("Retry later"));
+        using var model = new NewProjectDialogViewModel(environment.DirectoryPath, (_, token) =>
         {
             attempts++;
-            return Task.FromResult(new ProjectOpenResult(ProjectOpenStatus.FAILED, new IOException("Retry later")));
+            return attempts == 1 ? first.Task.WaitAsync(token) : Task.FromResult(failure);
         }, _ => Task.FromResult<string?>(null));
         var dialog = new NewProjectDialog(model);
         owner.Show();
@@ -141,12 +143,18 @@ public sealed class NewProjectDialogUiTests
             input.SelectAll();
             dialog.KeyTextInput("项目 ABC 123");
             dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
-            await model.Completion;
             Assert.Equal(1, attempts);
             dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
             Assert.Equal(1, attempts);
             dialog.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+            first.TrySetResult(failure);
+            var error = await UiTestActions.WaitForMessageBoxAsync(dialog, model.Completion);
+            UiTestActions.Click(error, "MessageBoxOkButton");
+            await model.Completion;
+
             UiTestActions.Press(dialog, Key.Enter);
+            error = await UiTestActions.WaitForMessageBoxAsync(dialog, model.Completion);
+            UiTestActions.Click(error, "MessageBoxOkButton");
             await model.Completion;
             Assert.Equal(2, attempts);
             Assert.Equal("项目 ABC 123", model.ProjectName);
@@ -326,11 +334,14 @@ public sealed class NewProjectDialogUiTests
             Assert.Equal("bad/name", UiTestActions.Find<TextBox>(dialog, "ProjectNameInput").Text);
             UiTestActions.SetText(UiTestActions.Find<TextBox>(dialog, "ProjectNameInput"), "Retry 中文");
             UiTestActions.Click(dialog, "CreateProjectButton");
+            var error = await UiTestActions.WaitForMessageBoxAsync(dialog, model.Completion);
+            Assert.Contains("Cannot write", UiTestActions.Find<SelectableTextBlock>(error, "MessageBoxMessage").Text);
+            UiTestActions.Click(error, "MessageBoxOkButton");
             await model.Completion;
             Assert.Equal(1, attempts);
             Assert.True(dialog.IsVisible);
             Assert.False(overlay.IsVisible);
-            Assert.Contains("Cannot write", UiTestActions.Find<TextBlock>(dialog, "NewProjectError").Text);
+            Assert.False(UiTestActions.Find<TextBlock>(dialog, "NewProjectError").IsEffectivelyVisible);
             Assert.Equal("Retry 中文", model.ProjectName);
             UiTestActions.Click(dialog, "CreateProjectButton");
 

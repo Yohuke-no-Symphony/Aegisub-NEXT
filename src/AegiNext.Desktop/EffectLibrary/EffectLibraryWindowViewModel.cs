@@ -14,7 +14,9 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
 {
     private int pageIndex;
     private bool navigating;
-    private string? externalError;
+    private string? loadError;
+    private string? backgroundError;
+    private string? operationError;
     private string title = Localization.Get("EffectLibrary.Title");
 
     /// <summary>创建独立的素材页面，偏好由窗口宿主呈现。</summary>
@@ -46,13 +48,15 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         EffectLibraryPage.VOICES => "Voices",
         _ => "Transfer"
     }));
-    public string? Error => externalError ?? (CurrentPage switch
+    public string? InlineError => backgroundError ?? loadError ?? (CurrentPage switch
     {
         EffectLibraryPage.STYLES => Styles.Error,
         EffectLibraryPage.EFFECTS => Effects.Error,
-        EffectLibraryPage.VOICES => Voices.Error,
+        EffectLibraryPage.VOICES => Voices.MigrationError,
         _ => null
     });
+    public bool HasInlineError => !string.IsNullOrWhiteSpace(InlineError);
+    public string? Error => operationError ?? InlineError ?? (CurrentPage == EffectLibraryPage.VOICES ? Voices.Error : null);
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
     internal Task NavigationCompletion { get; private set; } = Task.CompletedTask;
 
@@ -125,11 +129,35 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>显示当前库操作的错误。</summary>
-    public void ShowError(string? message)
+    internal void SetLoadError(string? message)
     {
-        externalError = message;
-        RefreshError();
+        if (loadError != message)
+        {
+            loadError = message;
+            RefreshError();
+        }
+    }
+
+    internal void RecordOperationError(string? message)
+    {
+        if (operationError != message || message is null && backgroundError is not null)
+        {
+            if (message is null)
+            {
+                backgroundError = null;
+            }
+            operationError = message;
+            RefreshError();
+        }
+    }
+
+    internal void SetBackgroundError(string message)
+    {
+        if (backgroundError != message)
+        {
+            backgroundError = message;
+            RefreshError();
+        }
     }
 
     /// <summary>刷新语言并保留编辑与导入选择。</summary>
@@ -148,13 +176,16 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(Error))
         {
-            externalError = null;
+            operationError = null;
+            backgroundError = null;
             RefreshError();
         }
     }
 
     private void RefreshError()
     {
+        OnPropertyChanged(nameof(InlineError));
+        OnPropertyChanged(nameof(HasInlineError));
         OnPropertyChanged(nameof(Error));
         OnPropertyChanged(nameof(HasError));
     }

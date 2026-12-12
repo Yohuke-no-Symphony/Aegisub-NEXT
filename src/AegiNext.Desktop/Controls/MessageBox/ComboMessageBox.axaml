@@ -1,0 +1,18 @@
+<box:MessageBoxWindow xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:box="using:AegiNext.Desktop.Controls.MessageBox"
+                      x:Class="AegiNext.Desktop.Controls.MessageBox.ComboMessageBox"
+                      x:DataType="box:ComboMessageBoxViewModel"
+                      Classes="business-surface" Title="{Binding Title}">
+  <box:MessageBoxContent Name="MessageBoxLayout">
+    <box:MessageBoxContent.InputContent>
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Label}" IsVisible="{Binding HasLabel}" TextWrapping="Wrap" />
+        <ComboBox Name="MessageBoxComboInput" ItemsSource="{Binding Items}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}"
+                  HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Label}" />
+        <TextBlock Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource PreviewMuted}" />
+      </StackPanel>
+    </box:MessageBoxContent.InputContent>
+  </box:MessageBoxContent>
+</box:MessageBoxWindow>

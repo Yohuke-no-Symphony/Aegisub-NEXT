@@ -3,7 +3,6 @@
              xmlns:icons="using:Material.Icons.Avalonia"
              xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis"
              xmlns:timeline="using:AegiNext.Desktop.Panels.Timeline"
-             xmlns:converters="using:Avalonia.Data.Converters"
              x:Class="AegiNext.Desktop.Panels.SpeechAnalysis.SpeakerReviewView" x:DataType="timeline:SpeakerReviewViewModel">
   <UserControl.Resources>
     <DataTemplate x:Key="SpeakerChoiceTemplate" x:DataType="timeline:SpeakerChoice">
@@ -140,11 +139,9 @@
         </Grid>
       </Border>
     </Grid>
-    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <TextBlock Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                 Grid.ColumnSpan="2" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" MaxHeight="60" />
-      <TextBlock Grid.Row="1" Classes="field" VerticalAlignment="Center" Text="{Binding GenerationSummary}" TextWrapping="Wrap" />
-      <Button Name="SpeakerApply" Grid.Row="1" Grid.Column="1" Classes="accent" Command="{Binding ApplyCommand}"
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBlock Classes="field" VerticalAlignment="Center" Text="{Binding GenerationSummary}" TextWrapping="Wrap" />
+      <Button Name="SpeakerApply" Grid.Column="1" Classes="accent" Command="{Binding ApplyCommand}"
               ToolTip.Tip="{Loc Key=Workbench.SpeakerApplyFiltered}">
         <common:IconText Text="{Loc Key=Workbench.SpeakerApply}" IconKey="Add" />
       </Button>

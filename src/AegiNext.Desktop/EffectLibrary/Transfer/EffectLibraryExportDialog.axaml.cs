@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Windowing;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -26,7 +28,7 @@ public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarH
     {
     }
 
-    internal EffectLibraryExportDialog(EffectLibraryExportDialogViewModel? model)
+    internal EffectLibraryExportDialog(EffectLibraryExportDialogViewModel? model, Action<Window>? registerWindow = null)
     {
         this.model = model;
         DataContext = model;
@@ -37,6 +39,15 @@ public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarH
         chrome = WindowChrome.Attach(this, titleBar);
         if (model is not null)
         {
+            model.PresentErrorAsync = (message, token) => ShowMessageBox.Common(new()
+            {
+                Owner = this,
+                RegisterWindow = registerWindow,
+                CancellationToken = token,
+                TitleProvider = () => Localization.Get("EffectLibrary.ExportDialogTitle"),
+                DetailProvider = () => Localization.Format("EffectLibrary.ExportDialogFailed", message),
+                IconKind = MessageBoxIcon.ERROR
+            });
             model.Exported += OnExported;
             model.PropertyChanged += OnModelChanged;
             UpdateFormatControl();

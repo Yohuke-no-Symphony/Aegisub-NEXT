@@ -125,6 +125,11 @@ public sealed class ExportSettingsUiTests
             var bytes = await File.ReadAllBytesAsync(libraryPath);
 
             UiTestActions.Click(window, "ImportExportPresetsButton");
+            if (corruptSecondFile)
+            {
+                var error = await UiTestActions.WaitForMessageBoxAsync(window, coordinator.ExportCompletion);
+                UiTestActions.Click(error, "MessageBoxOkButton");
+            }
             await coordinator.ExportCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Equal(1, dialogs.InputRequests);
@@ -134,7 +139,7 @@ public sealed class ExportSettingsUiTests
                 Assert.Same(before, context.ExportPresetLibrary.Snapshot);
                 Assert.Equal(bytes, await File.ReadAllBytesAsync(libraryPath));
                 Assert.Single(window.ViewModel.ExportPresets.ExportPresets);
-                Assert.True(window.ViewModel.HasError);
+                Assert.False(window.ViewModel.HasError);
             }
             else
             {

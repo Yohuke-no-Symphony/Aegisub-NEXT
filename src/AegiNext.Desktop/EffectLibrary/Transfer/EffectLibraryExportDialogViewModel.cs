@@ -56,6 +56,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
     internal bool WasExported { get; private set; }
     internal Task Completion => operationCompletion?.Task ?? Task.CompletedTask;
     internal Task DisposalCompletion => disposalCompletion ?? Task.CompletedTask;
+    internal Func<string, CancellationToken, Task>? PresentErrorAsync { get; set; }
     public IReadOnlyList<EffectLibraryExportNode> Roots { get; }
     public EffectLibraryExportNode StyleRoot { get; }
     public EffectLibraryExportNode EffectRoot { get; }
@@ -268,7 +269,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
                 Exported?.Invoke(this, EventArgs.Empty);
             }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException)
         {
         }
         catch (Exception failure)
@@ -276,6 +277,16 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             if (!disposed && !token.IsCancellationRequested)
             {
                 SetError(failure);
+                if (PresentErrorAsync is { } presentError)
+                {
+                    try
+                    {
+                        await presentError(failure.Message, token);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                    }
+                }
             }
         }
         finally
@@ -330,6 +341,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             node.SetEnabled(false);
         }
         Exported = null;
+        PresentErrorAsync = null;
         cancellation.Cancel();
         OnPropertyChanged(nameof(CanInteract));
         RefreshCommands();

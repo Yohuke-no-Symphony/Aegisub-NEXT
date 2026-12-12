@@ -3,7 +3,7 @@ using AegiNext.Desktop.Settings;
 
 namespace AegiNext.Desktop.Startup;
 
-internal sealed class PreferencesWriteTask(DesktopApplicationContext owner, WorkbenchPreferences preferences) : AegiTask
+internal sealed class PreferencesWriteTask(DesktopApplicationContext owner, WorkbenchPreferences preferences, bool reportError = true) : AegiTask
 {
     public override string Name => "Tasks.PreferencesSave";
     public override bool CanCancel => false;
@@ -14,6 +14,6 @@ internal sealed class PreferencesWriteTask(DesktopApplicationContext owner, Work
     protected override Task ExecuteAsync(AegiTaskExecutionContext context)
     {
         context.EnterCommit();
-        return owner.SavePreferencesAsync(preferences);
+        return owner.SavePreferencesAsync(preferences, reportError);
     }
 }

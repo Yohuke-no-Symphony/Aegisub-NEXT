@@ -1,6 +1,7 @@
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
@@ -32,12 +33,12 @@ public sealed class SubtitleSplitUiTests
 
         UiTestActions.Click(context.Window, "SplitCueButton");
 
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<ErrorDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             Assert.Equal(Localization.Get("Settings.SPLIT_SUBTITLE"), dialog.Title);
-            Assert.Equal(Localization.Get("Workbench.SplitPlayhead"), UiTestActions.Find<TextBox>(dialog, "ErrorDetails").Text);
-            UiTestActions.Click(dialog, "ErrorConfirmButton");
+            Assert.Equal(Localization.Get("Workbench.SplitPlayhead"), UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxDetail").Text);
+            UiTestActions.Click(dialog, "MessageBoxOkButton");
             await command.ExecutionTask!.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Same(document, context.Session.DocumentSnapshot);
             Assert.Equal(line.Id, context.Session.SelectedCueId);
@@ -80,7 +81,7 @@ public sealed class SubtitleSplitUiTests
         Assert.NotEqual(line.Id, split[1].Id);
         Assert.Equal(split.Select(clip => ((Guid?)clip.Id, clip.Start, clip.End)),
             document.Layers.Select(layer => (layer.SubtitleId, layer.Start, layer.End)));
-        Assert.Empty(context.Window.OwnedWindows.OfType<ErrorDialog>());
+        Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         Assert.True(context.Session.Editor.CanUndo);
         await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.UNDO);
         Assert.Equal(line, Assert.Single(context.Session.DocumentSnapshot.Subtitles));

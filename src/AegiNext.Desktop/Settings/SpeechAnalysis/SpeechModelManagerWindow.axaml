@@ -120,8 +120,6 @@
           </StackPanel>
           <TextBlock Name="SpeechModelError" Text="{Binding Error}" IsVisible="{Binding HasError}"
                      Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
-          <TextBlock Name="SpeechModelDirectoryError" IsVisible="False" Foreground="{DynamicResource SettingsError}"
-                     Text="{Loc Key=Settings.McpSpeechRevealFailed}" TextWrapping="Wrap" />
         </StackPanel>
         <Border Grid.Row="4" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">

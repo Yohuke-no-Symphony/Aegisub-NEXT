@@ -1,5 +1,6 @@
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
@@ -18,8 +19,8 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class TimelineTrackDeletionUiTests
 {
     [AvaloniaTheory]
-    [InlineData("DeleteButton", true)]
-    [InlineData("CancelButton", false)]
+    [InlineData("MessageBoxOkButton", true)]
+    [InlineData("MessageBoxCancelButton", false)]
     [InlineData("Escape", false)]
     [InlineData("Close", false)]
     public async Task PopulatedTrackMenuUsesRealConfirmationAndOneUndo(string action, bool deleted)
@@ -36,14 +37,13 @@ public sealed class TimelineTrackDeletionUiTests
         TimelineTrackTestActions.Execute(item);
         menu.Close();
         var operation = context.ViewModel.Timeline.DeleteTrackCommand.ExecutionTask!;
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<TrackDeletionDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             Assert.True(context.Session.IsProjectBusy);
             Assert.Contains("business-surface", dialog.Classes);
-            Assert.True(UiTestActions.Find<Button>(dialog, "CancelButton").IsDefault);
-            Assert.False(UiTestActions.Find<Button>(dialog, "DeleteButton").IsDefault);
-            Assert.Contains(ProjectTrack.Default.Name, UiTestActions.Find<TextBlock>(dialog, "TrackDeletionMessage").Text);
+            Assert.True(UiTestActions.Find<Button>(dialog, "MessageBoxCancelButton").IsFocused);
+            Assert.Contains(ProjectTrack.Default.Name, UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage").Text);
             if (action == "Escape")
             {
                 dialog.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
@@ -81,7 +81,7 @@ public sealed class TimelineTrackDeletionUiTests
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
             await operation;
         }
     }
@@ -96,7 +96,7 @@ public sealed class TimelineTrackDeletionUiTests
         TimelineTrackTestActions.Execute(TimelineTrackTestActions.Item(menu, "DeleteSubtitleTrackMenuItem"));
         menu.Close();
         await context.ViewModel.Timeline.DeleteTrackCommand.ExecutionTask!;
-        Assert.Empty(context.Window.OwnedWindows.OfType<TrackDeletionDialog>());
+        Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         Assert.Empty(context.Session.DocumentSnapshot.Tracks);
         var before = context.Session.DocumentSnapshot;
         var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
@@ -131,21 +131,21 @@ public sealed class TimelineTrackDeletionUiTests
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var name = "字幕 ABC 123 " + new string('x', 110);
         var answer = service.ConfirmTrackDeletionAsync(name, 123, TestContext.Current.CancellationToken);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<TrackDeletionDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             Dispatcher.UIThread.RunJobs();
             dialog.UpdateLayout();
-            var message = UiTestActions.Find<TextBlock>(dialog, "TrackDeletionMessage");
-            var cancel = UiTestActions.Find<Button>(dialog, "CancelButton");
-            var delete = UiTestActions.Find<Button>(dialog, "DeleteButton");
+            var message = UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage");
+            var cancel = UiTestActions.Find<Button>(dialog, "MessageBoxCancelButton");
+            var delete = UiTestActions.Find<Button>(dialog, "MessageBoxOkButton");
             Assert.Equal(Localization.Format("Workbench.DeleteTrackConfirmation", name, 123), message.Text);
             Assert.Equal(Localization.Get("Workbench.DeleteTrack"), dialog.Title);
             Assert.Contains("PingFang SC", message.FontFamily.Name, StringComparison.Ordinal);
             Assert.Equal(20, message.LineHeight);
-            Assert.Equal(SizeToContent.Height, dialog.SizeToContent);
+            Assert.True(dialog.CanResize);
             var bottom = delete.TranslatePoint(new(0, delete.Bounds.Height), dialog)!.Value.Y;
-            Assert.InRange(dialog.ClientSize.Height - bottom, 19, 21);
+            Assert.InRange(bottom, 1, dialog.ClientSize.Height);
             Assert.True(message.Bounds.Width <= dialog.ClientSize.Width - 40);
             Localization.SetLanguage(language == "en-US" ? "zh-CN" : "en-US");
             Assert.Equal(Localization.Format("Workbench.DeleteTrackConfirmation", name, 123), message.Text);
@@ -157,11 +157,11 @@ public sealed class TimelineTrackDeletionUiTests
             Localization.SetLanguage(language);
             Assert.Equal(title, dialog.Title);
             Assert.Equal(text, message.Text);
-            Assert.Empty(context.Window.OwnedWindows.OfType<TrackDeletionDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
             await answer;
         }
     }
@@ -173,7 +173,7 @@ public sealed class TimelineTrackDeletionUiTests
         using var cancellation = new CancellationTokenSource();
         var service = new WindowWorkbenchDialogService(context.Window, registerWindow: context.WindowRegistry.RegisterAuxiliary);
         var answer = service.ConfirmTrackDeletionAsync("Cancel", 1, cancellation.Token);
-        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<TrackDeletionDialog>());
+        var dialog = Assert.Single(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         try
         {
             cancellation.Cancel();
@@ -181,11 +181,11 @@ public sealed class TimelineTrackDeletionUiTests
             Assert.False(await answer);
             Assert.False(dialog.IsVisible);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ConfirmTrackDeletionAsync("Cancel", 1, cancellation.Token));
-            Assert.Empty(context.Window.OwnedWindows.OfType<TrackDeletionDialog>());
+            Assert.Empty(context.Window.OwnedWindows.OfType<CommonMessageBox>());
         }
         finally
         {
-            dialog.Close(false);
+            dialog.Close();
             await answer;
         }
     }

@@ -1,0 +1,28 @@
+<box:MessageBoxWindow xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:box="using:AegiNext.Desktop.Controls.MessageBox"
+                      xmlns:inputs="using:AegiNext.Desktop.Controls"
+                      x:Class="AegiNext.Desktop.Controls.MessageBox.InputNumberMessageBox"
+                      x:DataType="box:InputNumberMessageBoxViewModel"
+                      Classes="business-surface" Title="{Binding Title}">
+  <box:MessageBoxContent Name="MessageBoxLayout">
+    <box:MessageBoxContent.InputContent>
+      <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+          <TextBlock Text="{Binding Label}" IsVisible="{Binding ShowPlainLabel}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <inputs:NumericDragLabel Name="MessageBoxNumberLabel" Text="{Binding Label}" IsVisible="{Binding ShowDragLabel}"
+                                   VerticalAlignment="Center" Input="{Binding #MessageBoxNumberInput}" />
+          <inputs:NumericDraftInput Name="MessageBoxNumberInput" Grid.Column="1" RawText="{Binding RawText, Mode=TwoWay}"
+                                    Minimum="{Binding InputMinimum}" Maximum="{Binding InputMaximum}" Increment="1"
+                                    PreserveDoublePrecision="True" AutomationProperties.Name="{Binding Label}" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" IsVisible="{Binding ShowUpDown}">
+            <Button Content="−" Command="{Binding DecreaseCommand}" />
+            <Button Content="+" Command="{Binding IncreaseCommand}" />
+          </StackPanel>
+        </Grid>
+        <TextBlock Name="MessageBoxNumberHint" Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource PreviewMuted}" />
+      </StackPanel>
+    </box:MessageBoxContent.InputContent>
+  </box:MessageBoxContent>
+</box:MessageBoxWindow>

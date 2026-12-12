@@ -1,4 +1,6 @@
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Windowing;
 using Avalonia.Controls;
@@ -92,8 +94,17 @@ public sealed partial class WelcomeWindow : Window
 
         if (!isClosed)
         {
-            ViewModel.SetLocalizedError(opened ? null : "Welcome.OpenProjectFolderFailed");
             item.Refresh();
+            if (!opened)
+            {
+                await ShowMessageBox.Common(new()
+                {
+                    Owner = this,
+                    TitleProvider = () => Localization.Get("Workbench.OpenProject"),
+                    MessageProvider = () => Localization.Get("Welcome.OpenProjectFolderFailed"),
+                    IconKind = MessageBoxIcon.ERROR
+                });
+            }
         }
     }
 

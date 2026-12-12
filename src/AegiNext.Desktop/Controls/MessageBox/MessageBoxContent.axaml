@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:box="using:AegiNext.Desktop.Controls.MessageBox"
+             xmlns:converters="using:Avalonia.Data.Converters"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:icons="using:Material.Icons.Avalonia"
+             x:Class="AegiNext.Desktop.Controls.MessageBox.MessageBoxContent" x:Name="Root"
+             x:DataType="box:MessageBoxViewModel">
+  <UserControl.Resources>
+    <DataTemplate x:Key="MessageBoxActionText" x:DataType="x:String">
+      <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center" />
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="PathIcon.message-box-glyph, icons|MaterialIcon.message-box-glyph">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+    </Style>
+    <Style Selector="Button.message-box-action">
+      <Setter Property="MinWidth" Value="72" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="ContentTemplate" Value="{StaticResource MessageBoxActionText}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <common:WindowTitleBar Name="MessageBoxTitleBar" />
+    <Grid Grid.Row="1" Name="MessageBoxBody" MaxWidth="740" Margin="20" RowDefinitions="*,Auto" RowSpacing="12">
+      <ScrollViewer Name="MessageBoxScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <Grid ColumnDefinitions="Auto,*">
+          <Grid Margin="0,0,12,0" VerticalAlignment="Top" IsVisible="{Binding HasIcon}">
+            <PathIcon Classes="message-box-glyph" Data="{Binding IconGeometry}" IsVisible="{Binding HasCustomIcon}" />
+            <icons:MaterialIcon Name="MessageBoxStandardIcon" Classes="message-box-glyph" Kind="{Binding IconKind}"
+                                Foreground="{DynamicResource PreviewMuted}" IsVisible="{Binding HasStandardIcon}" />
+          </Grid>
+          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
+            <SelectableTextBlock Name="MessageBoxMessage" Text="{Binding Message}" IsVisible="{Binding HasMessage}" TextWrapping="Wrap"
+                                 FontFamily="{StaticResource WorkbenchBodyFontFamily}"
+                                 LineHeight="{StaticResource WorkbenchInputLineHeight}" />
+            <SelectableTextBlock Name="MessageBoxDetail" Text="{Binding Detail}" IsVisible="{Binding HasDetail}"
+                                 TextWrapping="Wrap" FontFamily="{StaticResource WorkbenchBodyFontFamily}"
+                                 LineHeight="{StaticResource WorkbenchInputLineHeight}" />
+            <ContentPresenter Content="{Binding InputContent, ElementName=Root}"
+                              IsVisible="{Binding InputContent, ElementName=Root, Converter={x:Static converters:ObjectConverters.IsNotNull}}" />
+            <TextBlock Name="MessageBoxValidationError" Text="{Binding Error}" IsVisible="{Binding HasError}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource PreviewError}" />
+            <TextBlock Name="MessageBoxFooter" Text="{Binding Footer}" IsVisible="{Binding HasFooter}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource PreviewMuted}" />
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+      <UniformGrid Grid.Row="1" Rows="1" HorizontalAlignment="Center" ColumnSpacing="8">
+        <Button Name="MessageBoxThirdButton" Classes="message-box-action" Classes.accent="{Binding IsThirdDefault}"
+                Content="{Binding ThirdButtonText}" IsVisible="{Binding ShowThird}"
+                Command="{Binding ChooseActionCommand}" CommandParameter="{x:Static box:MessageBoxAction.THIRD}" />
+        <Button Name="MessageBoxCancelButton" Classes="message-box-action" Classes.accent="{Binding IsCancelDefault}"
+                Content="{Binding CancelButtonText}" IsVisible="{Binding ShowCancel}"
+                Command="{Binding ChooseActionCommand}" CommandParameter="{x:Static box:MessageBoxAction.CANCEL}" />
+        <Button Name="MessageBoxOkButton" Classes="message-box-action" Classes.accent="{Binding IsOkDefault}"
+                Content="{Binding OkButtonText}"
+                Command="{Binding ChooseActionCommand}" CommandParameter="{x:Static box:MessageBoxAction.OK}" />
+      </UniformGrid>
+    </Grid>
+  </Grid>
+</UserControl>

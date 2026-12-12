@@ -1,4 +1,5 @@
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Windowing;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -33,6 +34,7 @@ public sealed partial class NewProjectDialog : Window, IWindowTitleBarHost
         if (viewModel is not null)
         {
             viewModel.Created += OnCreated;
+            viewModel.PresentOperationError = ShowOperationErrorAsync;
         }
         Opened += OnOpened;
         Closed += OnClosed;
@@ -65,6 +67,21 @@ public sealed partial class NewProjectDialog : Window, IWindowTitleBarHost
     }
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);
+
+    private async Task ShowOperationErrorAsync(string message, CancellationToken cancellationToken)
+    {
+        if (closed || !IsVisible || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        try
+        {
+            await ShowMessageBox.Error(this, Title ?? string.Empty, message, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
@@ -121,6 +138,7 @@ public sealed partial class NewProjectDialog : Window, IWindowTitleBarHost
         if (viewModel is not null)
         {
             viewModel.Created -= OnCreated;
+            viewModel.PresentOperationError = null;
             viewModel.Dispose();
         }
         chrome?.Dispose();

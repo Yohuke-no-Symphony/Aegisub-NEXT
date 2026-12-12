@@ -289,7 +289,6 @@ internal sealed class SettingsTransferCoordinator : IDisposable
         activeOperation = true;
         RefreshAvailability();
         window.ShowError(null);
-        window.ViewModel.Transfer.ShowError(null);
         window.ViewModel.Transfer.ShowStatus(null);
         Completion = ExecuteAsync(operation, cancellation.Token);
         return Completion;
@@ -306,9 +305,9 @@ internal sealed class SettingsTransferCoordinator : IDisposable
         }
         catch (Exception error)
         {
-            if (!disposed)
+            if (!disposed && !token.IsCancellationRequested)
             {
-                window.ViewModel.Transfer.ShowError(error.Message);
+                await window.ShowOperationErrorAsync(error.Message, token);
             }
         }
         finally

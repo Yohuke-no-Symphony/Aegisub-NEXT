@@ -24,6 +24,7 @@ internal sealed class StartupTestDialogService : IWorkbenchDialogService
     internal string? SaveExtension { get; private set; }
     internal string? SuggestedSaveName { get; private set; }
     internal bool UnavailableMediaChoice { get; set; }
+    internal List<(string TitleKey, string Message)> Errors { get; } = [];
     internal int UnavailableMediaCount { get; private set; }
     internal TaskCompletionSource<bool>? PendingMediaConfirmation { get; set; }
 
@@ -98,10 +99,11 @@ internal sealed class StartupTestDialogService : IWorkbenchDialogService
         return PendingSaveSelection?.Task ?? Task.FromResult(SavePath);
     }
 
-    /// <summary>不展示原生错误窗口；错误由会话和日志断言验证。</summary>
+    /// <summary>记录启动流程请求展示的错误。</summary>
     public Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        Errors.Add((titleKey, message));
         return Task.CompletedTask;
     }
 
