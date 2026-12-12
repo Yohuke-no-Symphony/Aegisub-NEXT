@@ -8,7 +8,7 @@ namespace AegiNext.Desktop.Windowing;
 
 internal static class WindowChrome
 {
-    internal static IWindowChrome Attach(Window window, WindowTitleBar titleBar)
+    internal static IWindowChrome Attach(Window window, WindowTitleBar titleBar, bool useSrgbColorSpace = false)
     {
         titleBar.Bind(WindowTitleBar.TitleProperty, new Binding(nameof(Window.Title)) { Source = window });
         window.WindowDecorations = WindowDecorations.Full;
@@ -19,7 +19,7 @@ internal static class WindowChrome
 
         if (OperatingSystem.IsMacOS() && window.TryGetPlatformHandle() is IPlatformHandle { HandleDescriptor: "NSWindow", Handle: not 0 })
         {
-            return new MacOsWindowChrome(window, titleBar);
+            return new MacOsWindowChrome(window, titleBar, useSrgbColorSpace);
         }
 
         return new ManagedWindowChrome(window);
