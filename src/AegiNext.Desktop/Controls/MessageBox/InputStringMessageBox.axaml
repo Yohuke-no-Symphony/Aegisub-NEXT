@@ -24,6 +24,9 @@
                    AcceptsReturn="{Binding AcceptsReturn}" AcceptsTab="{Binding UseCodeEditor}" TextWrapping="{Binding TextWrapping}"
                    MinHeight="{Binding MinInputHeight}" MinWidth="232" MaxHeight="300"
                    ScrollViewer.VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{Binding Label}" />
+          <Border Name="MessageBoxStringErrorBorder" Grid.Column="1" IsVisible="{Binding HasError}"
+                  BorderBrush="{DynamicResource PreviewError}" BorderThickness="1" CornerRadius="{Binding #MessageBoxStringInput.CornerRadius}"
+                  IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
         </Grid>
         <TextBlock Text="{Binding Hint}" IsVisible="{Binding HasHint}" TextWrapping="Wrap"
                    Foreground="{DynamicResource PreviewMuted}" />

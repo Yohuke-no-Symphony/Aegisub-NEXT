@@ -31,7 +31,8 @@
       </Button>
     </WrapPanel>
     <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="12">
-      <ListBox Name="EffectScriptList" SelectionMode="Multiple" SelectionChanged="SelectionChanged" IsEnabled="{Binding !IsBusy}">
+      <ListBox Name="EffectScriptList" SelectionMode="Multiple" SelectionChanged="SelectionChanged"
+               AutoScrollToSelectedItem="True" IsEnabled="{Binding !IsBusy}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="effects:EffectScriptLibraryItem">
             <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
@@ -39,13 +40,12 @@
         </ListBox.ItemTemplate>
       </ListBox>
       <Grid Grid.Column="1" ColumnDefinitions="*,240" ColumnSpacing="12">
-        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
-          <TextBlock Text="{Binding EditorStatus}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-          <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <Grid RowDefinitions="Auto,*" RowSpacing="8">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
             <TextBlock Text="{Loc Key=Settings.Name}" VerticalAlignment="Center" />
             <TextBox Name="EffectScriptNameInput" Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}" IsEnabled="{Binding !IsBusy}" MaxLength="128" />
           </Grid>
-          <controls:EffectScriptEditor Name="EffectScriptEditor" Grid.Row="2" Source="{Binding Source, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}"
+          <controls:EffectScriptEditor Name="EffectScriptEditor" Grid.Row="1" Source="{Binding Source, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}"
                IsEnabled="{Binding !IsBusy}" DiagnosticLine="{Binding DiagnosticLine}" DiagnosticColumn="{Binding DiagnosticColumn}" />
         </Grid>
         <ScrollViewer Name="EffectPreviewScrollViewer" Grid.Column="1" HorizontalScrollBarVisibility="Disabled"

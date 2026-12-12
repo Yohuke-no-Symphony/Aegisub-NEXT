@@ -21,7 +21,7 @@ internal sealed class InputStringMessageBoxViewModel : MessageBoxInputViewModel
     public int MaxLength => args.MaxLength ?? int.MaxValue;
     public TextWrapping TextWrapping => AcceptsReturn && !UseCodeEditor ? TextWrapping.Wrap : TextWrapping.NoWrap;
     public double MinInputHeight => AcceptsReturn ? 112 : 32;
-    public override string? Error => CanConfirm ? null : Localization.Get("Workbench.TextInputInvalid");
+    public override string? Error => CanConfirm ? null : Localization.Get(args.ValidationErrorKey);
 
     public string Value
     {
@@ -35,10 +35,17 @@ internal sealed class InputStringMessageBoxViewModel : MessageBoxInputViewModel
         }
     }
 
-    protected override bool CanConfirm =>
-        ResultValue.Length <= MaxLength &&
-        (!args.RejectBlank || !string.IsNullOrWhiteSpace(ResultValue)) &&
-        (!args.RejectControlCharacters || !ResultValue.Any(char.IsControl));
+    protected override bool CanConfirm
+    {
+        get
+        {
+            var candidate = ResultValue;
+            return candidate.Length <= MaxLength &&
+                (!args.RejectBlank || !string.IsNullOrWhiteSpace(candidate)) &&
+                (!args.RejectControlCharacters || !candidate.Any(char.IsControl)) &&
+                (args.OnValidation?.Invoke(candidate) ?? true);
+        }
+    }
 
     private string ResultValue => args.Trim ? Value.Trim() : Value;
 

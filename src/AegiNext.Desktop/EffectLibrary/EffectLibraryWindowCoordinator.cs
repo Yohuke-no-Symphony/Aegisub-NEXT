@@ -128,9 +128,27 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private void Subscribe(EffectLibraryWindow window)
     {
         window.ViewModel.PropertyChanged += OnPageChanged;
-        window.ViewModel.Styles.SaveDraftAsync = preset => RunAsync(() => SaveStylePresetAsync(preset));
-        window.ViewModel.Effects.SaveDraftAsync = preset => RunAsync(() =>
-            applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(preset), reportError: false), true);
+        var token = windowLifetime!.Token;
+        window.ViewModel.Styles.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
+            "Settings.NewStyle", "Settings.Name", suggestion, validate, token);
+        window.ViewModel.Effects.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
+            "Settings.NewEffect", "Settings.Name", suggestion, validate, token);
+        window.ViewModel.Styles.SaveDraftAsync = preset => RunAsync(async () =>
+        {
+            await SaveStylePresetAsync(preset);
+            if (!disposed && ReferenceEquals(Window, window))
+            {
+                window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets, preset.Id);
+            }
+        });
+        window.ViewModel.Effects.SaveDraftAsync = preset => RunAsync(async () =>
+        {
+            await applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(preset), reportError: false);
+            if (!disposed && ReferenceEquals(Window, window))
+            {
+                window.UpdateEffects(applicationContext.EffectScriptLibrary.Snapshot.Presets, preset.Id);
+            }
+        }, true);
         window.ViewModel.Styles.ConfirmLeaveAsync = () => dialogs!.ConfirmPresetChangesAsync(false);
         window.ViewModel.Effects.ConfirmLeaveAsync = () => dialogs!.ConfirmPresetChangesAsync(true);
         applicationContext.PreferencesChanged += OnPreferencesChanged;
@@ -165,6 +183,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private void Unsubscribe(EffectLibraryWindow window)
     {
         window.ViewModel.PropertyChanged -= OnPageChanged;
+        window.ViewModel.Styles.PromptNameAsync = null;
+        window.ViewModel.Effects.PromptNameAsync = null;
         window.ViewModel.Styles.SaveDraftAsync = null;
         window.ViewModel.Effects.SaveDraftAsync = null;
         window.ViewModel.Styles.ConfirmLeaveAsync = null;

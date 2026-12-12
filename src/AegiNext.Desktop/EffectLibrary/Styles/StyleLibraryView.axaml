@@ -9,10 +9,10 @@
         RowDefinitions="Auto,*" RowSpacing="12">
     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
       <StackPanel Name="StyleLibraryToolbar" Orientation="Horizontal" Spacing="8">
-        <Button Name="AddStyleButton" Command="{Binding AddCommand}" Click="FocusName">
+        <Button Name="AddStyleButton" Command="{Binding AddCommand}">
           <controlsCommon:IconText Text="{Loc Key=Settings.Add}" IconKey="Add" />
         </Button>
-        <Button Name="DuplicateStyleButton" Command="{Binding DuplicateCommand}" Click="FocusName">
+        <Button Name="DuplicateStyleButton" Command="{Binding DuplicateCommand}">
           <controlsCommon:IconText Text="{Loc Key=Settings.Duplicate}" IconKey="File" />
         </Button>
         <Button Name="DeleteStyleButton" Command="{Binding DeleteCommand}">
@@ -25,7 +25,7 @@
           <controlsCommon:IconText Text="{Loc Key=EffectLibrary.OpenExportDialog}" IconKey="Export" />
         </Button>
         <Button Name="CaptureStyleButton" Command="{Binding CaptureCommand}">
-          <controlsCommon:IconText Text="{Loc Key=Settings.OverwriteCurrentStyle}" IconKey="Subtitles" />
+          <controlsCommon:IconText Text="{Loc Key=Settings.CaptureFromSelectedClip}" IconKey="Subtitles" />
         </Button>
         <Button Name="SaveStyleButton" Click="SaveStyle" IsEnabled="{Binding CanEdit}" Classes="accent">
           <controlsCommon:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
@@ -34,7 +34,7 @@
     </ScrollViewer>
     <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="16">
       <Grid>
-        <ListBox Name="StyleList" ItemsSource="{Binding Styles}" SelectionMode="Multiple"
+        <ListBox Name="StyleList" ItemsSource="{Binding Styles}" SelectionMode="Multiple" AutoScrollToSelectedItem="True"
                  Background="{DynamicResource SettingsSurface}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="presets:SubtitleStylePreset">

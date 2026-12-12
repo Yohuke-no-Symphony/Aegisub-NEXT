@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Projects;
+using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
@@ -103,7 +104,18 @@ internal sealed class VoiceLibraryController : IDisposable
 
     private async Task CreateAsync(CancellationToken token)
     {
-        var created = await context.VoiceLibrary.CreateRoleAsync(token);
+        IEnumerable<string> CurrentNames() =>
+            context.EffectLibrary.Snapshot.Voices.Select(voice => voice.Speaker.Name);
+
+        var suggestedName = LibraryEntryName.Suggest(Localization.Get("EffectLibrary.VoiceDefaultRoleName"), CurrentNames());
+        var input = await dialogs.PromptLibraryNameAsync("EffectLibrary.VoiceNewRole", "Workbench.SpeakerName", suggestedName,
+            name => LibraryEntryName.IsAvailable(name, CurrentNames()), token);
+        if (input is null || LibraryEntryName.Normalize(input) is not { } name)
+        {
+            return;
+        }
+
+        var created = await context.VoiceLibrary.CreateRoleAsync(name, token);
         if (!disposed)
         {
             model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices, created.Id);

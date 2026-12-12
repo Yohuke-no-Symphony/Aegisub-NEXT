@@ -10,6 +10,8 @@ internal interface IWorkbenchDialogService
     Task<IReadOnlyList<string>> OpenFilesAsync(string title, string typeName, string[] patterns);
     Task<string?> OpenFolderAsync(string title);
     Task<int?> ShowIntegerInputAsync(IntegerInputRequest request, CancellationToken cancellationToken = default);
+    Task<string?> PromptLibraryNameAsync(string titleKey, string labelKey, string suggestedName, Func<string, bool> isNameAvailable,
+        CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
     Task<int> ConfirmPresetChangesAsync(bool effects);
     Task<int> ConfirmExportPresetChangesAsync() => ConfirmPresetChangesAsync(false);
     Task<int> ConfirmColorTagChangesAsync() => ConfirmPresetChangesAsync(false);

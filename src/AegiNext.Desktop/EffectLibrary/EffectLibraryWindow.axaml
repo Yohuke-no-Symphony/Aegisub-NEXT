@@ -57,10 +57,14 @@
         </ListBox>
       </Border>
       <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="24,20" RowSpacing="16">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
           <TextBlock Name="PageTitle" Classes="heading" Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold"
                      VerticalAlignment="Center" />
-          <Button Name="ExportVoicesButton" Grid.Column="1" IsVisible="{Binding IsVoicesVisible}"
+          <Button Name="VoiceCreateRole" Grid.Column="1" IsVisible="{Binding IsVoicesVisible}"
+                  Command="{Binding Voices.CreateCommand}" VerticalAlignment="Center">
+            <controls:IconText IconKey="Add" Text="{Loc Key=Settings.Add}" />
+          </Button>
+          <Button Name="ExportVoicesButton" Grid.Column="2" IsVisible="{Binding IsVoicesVisible}"
                   Command="{Binding Voices.ExportCommand}" VerticalAlignment="Center">
             <controls:IconText IconKey="Export" Text="{Loc Key=EffectLibrary.VoiceExport}" />
           </Button>

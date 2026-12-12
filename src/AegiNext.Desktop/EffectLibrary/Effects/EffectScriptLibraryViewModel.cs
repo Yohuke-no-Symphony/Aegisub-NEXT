@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
+using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -79,8 +80,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     public bool CanDelete => !IsBusy && !changingSelection && (newDraft is not null ||
         !SelectedIds.IsEmpty && SelectedIds.All(id => items.Any(item => item.Id == id && !item.IsBuiltin)));
     public bool IsDirty => newDraft is not null || SelectedIds.Length == 1 && selectedEffect is { } selected && drafts.ContainsKey(selected.Id);
-    public string EditorStatus => SelectedIds.Length > 1 ? Localization.Format("Settings.MultipleScriptsSelected", SelectedIds.Length) :
-        Localization.Get("Settings." + (IsReadOnly ? "BuiltinScriptReadOnly" : IsDirty ? "ScriptUnsaved" : "ScriptSaved"));
+    internal Func<string, Func<string, bool>, Task<string?>>? PromptNameAsync { get; set; }
     internal Func<EffectScriptPreset, Task<bool>>? SaveDraftAsync { get; set; }
     internal Func<Task<int>>? ConfirmLeaveAsync { get; set; }
     internal Task SelectionCompletion { get; private set; } = Task.CompletedTask;
@@ -446,6 +446,21 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         RefreshActions();
         try
         {
+            var suggestedName = UniqueName(Localization.Get("Settings.NewEffect"));
+            var save = SaveDraftAsync;
+            var prompt = PromptNameAsync;
+            var name = suggestedName;
+            if (prompt is not null && save is not null)
+            {
+                var input = await prompt(suggestedName, candidate =>
+                    LibraryEntryName.IsAvailable(candidate, Effects.Select(item => item.Name)));
+                if (input is null || LibraryEntryName.Normalize(input) is not { } normalized)
+                {
+                    return;
+                }
+                name = normalized;
+            }
+
             if (!await PrepareToLeaveAsync())
             {
                 return;
@@ -453,8 +468,14 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 
             var id = Guid.NewGuid();
             var scriptId = "effect-" + id.ToString("N");
-            newDraft = new(id, UniqueName(Localization.Get("Settings.NewEffect")),
+            var preset = new EffectScriptPreset(id, name,
                 $"effect \"{scriptId}\" version 3\nshort-clip compress\nscope clip current\nsegment enter fixed 300ms\n    at 0 opacity 0 ease-out\n    at 1 opacity base\nend\nsegment stay flex 1\n    at 0 opacity base hold\n    at 1 opacity base\nend\nend\n");
+            if (prompt is not null && save is not null)
+            {
+                await save(preset);
+                return;
+            }
+            newDraft = preset;
             selectedEffect = null;
             selectedIds = [];
             NotifySelection();
@@ -563,7 +584,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 
     private void RefreshActions()
     {
-        foreach (var property in new[] { nameof(Draft), nameof(HasDraft), nameof(HasSelection), nameof(IsReadOnly), nameof(CanEdit), nameof(CanDelete), nameof(IsDirty), nameof(EditorStatus) })
+        foreach (var property in new[] { nameof(Draft), nameof(HasDraft), nameof(HasSelection), nameof(IsReadOnly), nameof(CanEdit), nameof(CanDelete), nameof(IsDirty) })
         {
             OnPropertyChanged(property);
         }

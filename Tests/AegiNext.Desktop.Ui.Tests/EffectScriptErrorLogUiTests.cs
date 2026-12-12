@@ -1,3 +1,4 @@
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
@@ -27,9 +28,9 @@ public sealed class EffectScriptErrorLogUiTests
         await using var context = new MainWindowTestContext();
         await context.Session.EffectScripts.Completion;
         var settings = await OpenSettingsAsync(context);
-        UiTestActions.Click(settings, "AddEffectScriptButton");
+        await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", "Validation fixture");
         var model = settings.ViewModel.Effects;
-        var draftId = model.Draft!.Id;
+        var saved = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
         model.Source = "effect broken\n";
         var log = context.Window.Panels[WorkbenchPanelIds.LOG];
         if (logState == "hidden")
@@ -52,13 +53,13 @@ public sealed class EffectScriptErrorLogUiTests
         }
         Flush(context.Window);
         Assert.True(settings.IsVisible);
-        Assert.Equal(draftId, model.Draft!.Id);
-        Assert.DoesNotContain(model.Effects, item => item.Id == draftId);
+        Assert.Equal(saved.Id, model.Draft!.Id);
+        Assert.Equal(saved, Assert.Single(model.Effects, item => item.Id == saved.Id).Preset);
         Assert.Equal("effect broken\n", model.Source);
         Assert.True(model.IsDirty);
         Assert.Equal(1, model.DiagnosticLine);
         Assert.Same(original, context.Session.DocumentSnapshot);
-        Assert.Empty(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal(saved, Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets));
         var entry = Assert.Single(context.Session.Journal.Entries);
         Assert.Equal(WorkbenchLogLevel.ERROR, entry.Level);
         Assert.Contains("EffectScriptException", entry.Details);
@@ -84,23 +85,32 @@ public sealed class EffectScriptErrorLogUiTests
     }
 
     [AvaloniaFact]
-    public async Task FailedNewSaveRevealsTheRecordedIoErrorOnceAndRetryInsertsOnlyAfterCommit()
+    public async Task FailedCreationRevealsTheRecordedIoErrorOnceAndRetryInsertsOnlyAfterCommit()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.EffectScripts.Completion;
         var settings = await OpenSettingsAsync(context);
-        UiTestActions.Click(settings, "AddEffectScriptButton");
         var model = settings.ViewModel.Effects;
-        var draftId = model.Draft!.Id;
-        var source = model.Source;
+        var selectedId = model.SelectedEffect!.Id;
+        const string name = "Retried effect";
         var blocked = context.Session.ApplicationContext.EffectLibrary.ManifestPath;
         Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
         File.Delete(blocked);
         Directory.CreateDirectory(blocked);
         context.Window.Layouts.Hide(WorkbenchPanelIds.LOG);
         context.Session.Journal.Clear();
-        UiTestActions.Click(settings, "SaveEffectScriptButton");
-        var operation = model.SaveCommand.ExecutionTask!;
+        UiTestActions.Click(settings, "AddEffectScriptButton");
+        var operation = model.AddCommand.ExecutionTask!;
+        var prompt = Assert.Single(settings.OwnedWindows.OfType<InputStringMessageBox>());
+        try
+        {
+            UiTestActions.Find<TextBox>(prompt, "MessageBoxStringInput").Text = name;
+            UiTestActions.Click(prompt, "MessageBoxOkButton");
+        }
+        finally
+        {
+            prompt.CloseIfOpen();
+        }
         var dialog = await UiTestActions.WaitForMessageBoxAsync(settings, operation);
         try
         {
@@ -121,18 +131,18 @@ public sealed class EffectScriptErrorLogUiTests
         Assert.Equal(context.Session.LastError!.ToString(), entry.Details);
         AssertErrorVisible(context, entry);
         Assert.True(settings.IsVisible);
-        Assert.Equal(source, model.Source);
-        Assert.True(model.IsDirty);
-        Assert.DoesNotContain(model.Effects, item => item.Id == draftId);
+        Assert.Equal(selectedId, model.SelectedEffect!.Id);
+        Assert.False(model.IsDirty);
+        Assert.All(model.Effects, item => Assert.True(item.IsBuiltin));
         Assert.Empty(context.Session.EffectScriptLibrary.Snapshot.Presets);
         Directory.Delete(blocked);
-        UiTestActions.Click(settings, "SaveEffectScriptButton");
-        await model.SaveCommand.ExecutionTask!;
+        await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", name);
+        var saved = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal(name, saved.Name);
         Assert.False(model.IsDirty);
-        Assert.Equal(draftId, model.SelectedEffect!.Id);
-        Assert.Equal(source, model.Source);
-        Assert.Equal(draftId, Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets).Id);
-        Assert.Contains(model.Effects, item => item.Id == draftId);
+        Assert.Equal(saved.Id, model.SelectedEffect!.Id);
+        Assert.Equal(saved.Source, model.Source);
+        Assert.Contains(model.Effects, item => item.Id == saved.Id);
         Assert.Single(context.Session.Journal.Entries, item => item.Level == WorkbenchLogLevel.ERROR);
     }
 
@@ -159,7 +169,7 @@ public sealed class EffectScriptErrorLogUiTests
         await using var context = new MainWindowTestContext();
         await context.Session.EffectScripts.Completion;
         var settings = await OpenSettingsAsync(context);
-        UiTestActions.Click(settings, "AddEffectScriptButton");
+        await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", "Viewport fixture");
         settings.ViewModel.Effects.Source = "effect broken";
         context.Session.Journal.Clear();
         for (var index = 0; index < 150; index++)
@@ -184,14 +194,13 @@ public sealed class EffectScriptErrorLogUiTests
         await using var context = new MainWindowTestContext();
         await context.Session.EffectScripts.Completion;
         var settings = await OpenSettingsAsync(context);
-        UiTestActions.Click(settings, "AddEffectScriptButton");
+        await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", "Validation forwarding fixture");
         var model = settings.ViewModel.Effects;
         model.Source = "effect broken";
         settings.Close();
         UiTestActions.Click(Assert.Single(settings.OwnedWindows), "MessageBoxThirdButton");
         await settings.CloseCompletion;
         Assert.False(settings.IsVisible);
-        await model.AddCommand.ExecuteAsync(null);
         model.Source = "effect broken";
         var failures = 0;
         model.ValidationFailed += (_, _) => failures++;

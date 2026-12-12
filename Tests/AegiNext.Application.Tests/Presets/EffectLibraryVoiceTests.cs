@@ -119,6 +119,26 @@ public sealed class EffectLibraryVoiceTests
         Assert.Equal("New display name", second.Snapshot.Voices.Single(voice => voice.Speaker.Id == role.Id).Speaker.Name);
     }
 
+    [Fact]
+    public async Task ConcurrentNamedCreationCommitsOnlyOneEquivalentName()
+    {
+        using var directory = new TemporaryProjectDirectory();
+        using var first = new EffectLibraryRepository(Path.Combine(directory.Path, "library"));
+        using var second = new EffectLibraryRepository(first.DirectoryPath);
+        var candidates = await Task.WhenAll(first.TryCreateNamedVoiceAsync(new() { Name = "Café" }),
+            second.TryCreateNamedVoiceAsync(new() { Name = "  CAFE\u0301  " }));
+
+        var created = Assert.Single(candidates.OfType<ProjectSpeaker>());
+        Assert.Contains(created.Name, new[] { "Café", "CAFE\u0301" });
+        using var reopened = new EffectLibraryRepository(first.DirectoryPath);
+        await reopened.LoadAsync();
+        var stored = Assert.Single(reopened.Snapshot.Voices);
+        Assert.Equal(created, stored.Speaker);
+        Assert.Empty(stored.Samples);
+        Assert.Null(await reopened.TryCreateNamedVoiceAsync(new() { Name = "café" }));
+        Assert.Same(stored, Assert.Single(reopened.Snapshot.Voices));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

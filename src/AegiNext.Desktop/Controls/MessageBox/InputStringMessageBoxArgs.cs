@@ -11,4 +11,9 @@ public record InputStringMessageBoxArgs : MessageBoxInputArgs
     public bool RejectBlank { get; init; }
     public bool RejectControlCharacters { get; init; }
     public bool SelectInitialValue { get; init; } = true;
+
+    /// <summary>校验确认时将返回的文本。回调可在输入变化和尝试确认时重复调用。</summary>
+    public Func<string, bool>? OnValidation { get; init; }
+
+    internal string ValidationErrorKey { get; init; } = "Workbench.TextInputInvalid";
 }

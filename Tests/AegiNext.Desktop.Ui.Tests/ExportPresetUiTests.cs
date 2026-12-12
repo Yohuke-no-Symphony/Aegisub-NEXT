@@ -1,15 +1,77 @@
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Startup;
 using AegiNext.Export;
 using AegiNext.Export.Presets;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class ExportPresetUiTests
 {
+    [AvaloniaFact]
+    public async Task EncodingPresetsAreSavedAndSelectedByNameAndNumberedCopy()
+    {
+        using var environment = new UiTestEnvironment();
+        await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
+        await context.Initialization;
+        using var coordinator = new SettingsWindowCoordinator(context);
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            await coordinator.OpenAsync(owner, page: SettingsPage.EXPORT_PRESETS);
+            var settings = Assert.IsType<SettingsWindow>(coordinator.Window);
+            var model = settings.ViewModel.ExportPresets;
+            var list = UiTestActions.Find<ListBox>(settings, "ExportPresetList");
+            var name = "Daily encoding";
+
+            await UiTestActions.AddLibraryEntryAsync(settings, "AddExportPresetButton", $"  {name}  ");
+            var saved = Assert.Single(context.ExportPresetLibrary.Snapshot.Presets);
+            Assert.Equal(name, saved.Name);
+            Assert.Equal(saved, list.SelectedItem);
+            Assert.False(model.IsDirty);
+
+            model.Name = "Unfinished edit";
+            UiTestActions.Click(settings, "AddExportPresetButton");
+            var dialog = Assert.Single(settings.OwnedWindows.OfType<InputStringMessageBox>());
+            UiTestActions.Find<TextBox>(dialog, "MessageBoxStringInput").Text = "daily ENCODING";
+            Assert.False(UiTestActions.Find<Button>(dialog, "MessageBoxOkButton").IsEffectivelyEnabled);
+            dialog.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+            await model.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Empty(settings.OwnedWindows);
+            Assert.Equal("Unfinished edit", model.Name);
+            Assert.Equal(saved, Assert.Single(context.ExportPresetLibrary.Snapshot.Presets));
+
+            UiTestActions.Click(settings, "DuplicateExportPresetButton");
+            var unsaved = await UiTestActions.WaitForMessageBoxAsync(settings, model.SelectionCompletion);
+            UiTestActions.Click(unsaved, "MessageBoxThirdButton");
+            await model.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+            var copy = Assert.IsType<VideoExportPreset>(list.SelectedItem);
+            Assert.NotEqual(saved.Id, copy.Id);
+            Assert.Equal(name + Localization.Format("Settings.NumberedCopySuffix", 1), copy.Name);
+            Assert.Equal(saved.Settings, copy.Settings);
+            Assert.Contains(copy, context.ExportPresetLibrary.Snapshot.Presets);
+            Assert.False(model.IsDirty);
+
+            coordinator.Close();
+            await settings.CloseCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+            await coordinator.OpenAsync(owner, page: SettingsPage.EXPORT_PRESETS);
+            Assert.Contains(copy, coordinator.Window!.ViewModel.ExportPresets.ExportPresets);
+        }
+        finally
+        {
+            coordinator.Dispose();
+            owner.Close();
+        }
+    }
+
     /// <summary>压制面板仅套用预设，选择完整配置不产生工程事务。</summary>
     [AvaloniaFact]
     public async Task SelectingPresetAppliesCompleteConfigurationWithoutProjectChanges()

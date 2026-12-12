@@ -400,11 +400,6 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
         this.FindControl<VideoFramePresenter>("StylePreviewFrame")!.Dispose();
     }
 
-    private void FocusName(object? sender, RoutedEventArgs e)
-    {
-        this.FindControl<TextBox>("StyleNameInput")!.Focus();
-    }
-
     private void SaveStyle(object? sender, RoutedEventArgs e)
     {
         Submit(false);

@@ -278,10 +278,12 @@ public sealed class EffectScriptPageLayoutUiTests
         Assert.DoesNotContain(page.GetVisualDescendants().OfType<Button>(), button => button.Name == "RestoreEffectScriptButton");
         var editor = UiTestActions.Find<EffectScriptEditor>(window, "EffectScriptEditor");
         var editorGrid = Assert.IsType<Grid>(editor.GetVisualParent());
-        Assert.Equal(3, editorGrid.RowDefinitions.Count);
-        Assert.Equal(2, Grid.GetRow(editor));
-        Assert.Equal(window.ViewModel.Effects.EditorStatus, Assert.Single(editorGrid.Children.OfType<TextBlock>()).Text);
-        Assert.DoesNotContain(editorGrid.Children, child => Grid.GetRow(child) > Grid.GetRow(editor));
+        Assert.Equal(2, editorGrid.RowDefinitions.Count);
+        Assert.Equal(1, Grid.GetRow(editor));
+        var nameRow = Assert.Single(editorGrid.Children.OfType<Grid>());
+        Assert.Equal(0, Grid.GetRow(nameRow));
+        Assert.Contains(nameRow.Children, child => child.Name == "EffectScriptNameInput");
+        Assert.Equal(2, editorGrid.Children.Count);
         var editorBounds = BoundsIn(editor, page);
         var list = UiTestActions.Find<ListBox>(window, "EffectScriptList");
         Assert.InRange(Math.Abs(editorBounds.Bottom - BoundsIn(list, page).Bottom), 0, 1);

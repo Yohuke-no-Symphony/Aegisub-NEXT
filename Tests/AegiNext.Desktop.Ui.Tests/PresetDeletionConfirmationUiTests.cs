@@ -128,18 +128,14 @@ public sealed class PresetDeletionConfirmationUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData(PresetDeletionTestPage.STYLES, false)]
-    [InlineData(PresetDeletionTestPage.STYLES, true)]
-    [InlineData(PresetDeletionTestPage.EFFECTS, false)]
-    [InlineData(PresetDeletionTestPage.EFFECTS, true)]
-    [InlineData(PresetDeletionTestPage.EXPORT_PRESETS, false)]
-    [InlineData(PresetDeletionTestPage.EXPORT_PRESETS, true)]
-    public async Task UnsavedDraftDiscardRequiresConfirmationAndNeverChangesPersonalLibrary(PresetDeletionTestPage page, bool accepted)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CapturedEncodingDraftDiscardRequiresConfirmationAndNeverChangesPersonalLibrary(bool accepted)
     {
+        const PresetDeletionTestPage page = PresetDeletionTestPage.EXPORT_PRESETS;
         await WithSettingsAsync(page, async (context, coordinator, window, dialogs, directory, _) =>
         {
-            UiTestActions.Click(window, AddButton(page));
-            await SelectionCompletion(window, page).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.IsType<SettingsWindow>(window).ViewModel.ExportPresets.CaptureFromSettings(new());
             SetInvalidDraft(window, page);
             var draftId = DraftId(window, page);
             var snapshot = Snapshot(context, page);
@@ -337,13 +333,6 @@ public sealed class PresetDeletionConfirmationUiTests
         _ => "DeleteExportPresetButton"
     };
 
-    private static string AddButton(PresetDeletionTestPage page) => page switch
-    {
-        PresetDeletionTestPage.STYLES => "AddStyleButton",
-        PresetDeletionTestPage.EFFECTS => "AddEffectScriptButton",
-        _ => "AddExportPresetButton"
-    };
-
     private static string LibraryPath(string directory, PresetDeletionTestPage page) => Path.Combine(directory, page switch
     {
         PresetDeletionTestPage.STYLES or PresetDeletionTestPage.EFFECTS => Path.Combine("effect-library", "manifest.json"),
@@ -390,13 +379,6 @@ public sealed class PresetDeletionConfirmationUiTests
         EffectLibraryWindow library => library.CloseCompletion,
         SettingsWindow settings => settings.CloseCompletion,
         _ => throw new ArgumentOutOfRangeException(nameof(window))
-    };
-
-    private static Task SelectionCompletion(Window window, PresetDeletionTestPage page) => page switch
-    {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.SelectionCompletion,
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.SelectionCompletion,
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.SelectionCompletion
     };
 
     private static ImmutableArray<Guid> SelectedIds(Window window, PresetDeletionTestPage page) => page switch

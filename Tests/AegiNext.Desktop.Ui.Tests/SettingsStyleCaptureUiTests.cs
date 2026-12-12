@@ -1,8 +1,10 @@
 using AegiNext.Application;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
+using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
@@ -18,14 +20,14 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class SettingsStyleCaptureUiTests
 {
     [AvaloniaTheory]
-    [InlineData("zh-CN", "覆盖到当前样式")]
-    [InlineData("en-US", "Overwrite current style")]
-    [InlineData("ja-JP", "現在のスタイルに上書き")]
-    public async Task OverwriteLabelAndAvailabilityFollowTheSelectedSavedStyle(string language, string label)
+    [InlineData("zh-CN", "从选中的片段获取")]
+    [InlineData("en-US", "Get from selected clip")]
+    [InlineData("ja-JP", "選択したクリップから取得")]
+    public async Task CaptureLabelAndAvailabilityFollowTheSelectedClipAndSavedStyle(string language, string label)
     {
         await using var context = new MainWindowTestContext();
         await context.Session.Styles.Completion;
-        await UiTestActions.CreateSubtitleAsync(context);
+        var cueId = await UiTestActions.CreateSubtitleAsync(context);
         await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_STYLE_LIBRARY);
         var library = Assert.Single(context.Window.OwnedWindows.OfType<EffectLibraryWindow>());
         library.SelectPage(EffectLibraryPage.STYLES);
@@ -34,15 +36,73 @@ public sealed class SettingsStyleCaptureUiTests
         Assert.Equal(label, Assert.IsType<IconText>(overwrite.Content).Text);
         Assert.False(overwrite.IsEffectivelyEnabled);
 
-        UiTestActions.Click(library, "AddStyleButton");
-        await library.ViewModel.Styles.SelectionCompletion;
-        Assert.True(library.ViewModel.Styles.HasDraft);
-        Assert.False(overwrite.IsEffectivelyEnabled);
-        UiTestActions.Find<TextBox>(library, "StyleNameInput").Text = "New saved target";
-        UiTestActions.Click(library, "SaveStyleButton");
-        await library.ViewModel.Styles.SelectionCompletion;
-        Dispatcher.UIThread.RunJobs();
+        await UiTestActions.AddLibraryEntryAsync(library, "AddStyleButton", "New saved target");
+        var saved = Assert.Single(context.Session.StyleLibrary.Snapshot.Presets);
+        Assert.Equal("New saved target", saved.Name);
+        Assert.Equal(saved.Id, library.ViewModel.Styles.SelectedStyle?.Id);
+        Assert.Equal(saved, UiTestActions.Find<ListBox>(library, "StyleList").SelectedItem);
+        Assert.False(library.ViewModel.Styles.IsDirty);
         Assert.True(overwrite.IsEffectivelyEnabled);
+
+        Assert.True(context.Session.SelectSubtitleRows(null, []));
+        Assert.False(overwrite.IsEffectivelyEnabled);
+        context.Session.SelectCue(cueId);
+        Assert.True(overwrite.IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
+    public async Task DuplicateStyleResolvesSourceEditsThenSavesAndSelectsNumberedCopies()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.Styles.Completion;
+        var source = new SubtitleStylePreset(Guid.NewGuid(), "要复制的样式", new() { FontSize = 20 })
+        {
+            TimingPostProcessor = new() { LeadInMilliseconds = 240 }
+        };
+        await context.Session.ApplicationContext.RunStyleOperationAsync(() => context.Session.StyleLibrary.UpsertAsync(source));
+        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_STYLE_LIBRARY);
+        var window = Assert.Single(context.Window.OwnedWindows.OfType<EffectLibraryWindow>());
+        var model = window.ViewModel.Styles;
+        Localization.SetLanguage("zh-CN");
+        UiTestActions.Find<NumericDraftInput>(window, "FontSizeInput").RawText = "36";
+
+        UiTestActions.Click(window, "DuplicateStyleButton");
+        await ChooseDuplicateDecisionAsync("MessageBoxCancelButton");
+        Assert.Equal(source, Assert.Single(context.Session.StyleLibrary.Snapshot.Presets));
+        Assert.Equal(source.Id, model.SelectedStyle?.Id);
+        Assert.Equal(36m, model.FontSize);
+        Assert.True(model.IsDirty);
+
+        UiTestActions.Click(window, "DuplicateStyleButton");
+        await ChooseDuplicateDecisionAsync("MessageBoxThirdButton");
+        var firstCopy = Assert.IsType<SubtitleStylePreset>(model.SelectedStyle);
+        Assert.NotEqual(source.Id, firstCopy.Id);
+        Assert.Equal(source with { Id = firstCopy.Id, Name = "要复制的样式副本（1）" }, firstCopy);
+        Assert.Contains(firstCopy, context.Session.StyleLibrary.Snapshot.Presets);
+        Assert.Equal(firstCopy, UiTestActions.Find<ListBox>(window, "StyleList").SelectedItem);
+        Assert.False(model.IsDirty);
+
+        Assert.True(await model.SelectStylesAsync(source.Id, [source.Id]));
+        UiTestActions.Find<NumericDraftInput>(window, "FontSizeInput").RawText = "42";
+        UiTestActions.Click(window, "DuplicateStyleButton");
+        await ChooseDuplicateDecisionAsync("MessageBoxOkButton");
+        var secondCopy = Assert.IsType<SubtitleStylePreset>(model.SelectedStyle);
+        var updatedSource = source with { Style = source.Style with { FontSize = 42 } };
+        Assert.NotEqual(source.Id, secondCopy.Id);
+        Assert.NotEqual(firstCopy.Id, secondCopy.Id);
+        Assert.Equal(updatedSource with { Id = secondCopy.Id, Name = "要复制的样式副本（2）" }, secondCopy);
+        Assert.Equal(new[] { updatedSource, firstCopy, secondCopy }, context.Session.StyleLibrary.Snapshot.Presets);
+        Assert.Equal(secondCopy, UiTestActions.Find<ListBox>(window, "StyleList").SelectedItem);
+        Assert.False(model.IsDirty);
+
+        async Task ChooseDuplicateDecisionAsync(string button)
+        {
+            var dialog = await UiTestActions.WaitForMessageBoxAsync(window, model.SelectionCompletion);
+            UiTestActions.Click(dialog, button);
+            await model.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+            Dispatcher.UIThread.RunJobs();
+            Assert.DoesNotContain(window.OwnedWindows, child => child is InputStringMessageBox);
+        }
     }
 
     [AvaloniaFact]
@@ -297,12 +357,7 @@ public sealed class SettingsStyleCaptureUiTests
             library.SelectPage(EffectLibraryPage.STYLES);
             Assert.False(library.ViewModel.HasError);
             Assert.False(UiTestActions.Find<Button>(library, "CaptureStyleButton").IsEffectivelyEnabled);
-            UiTestActions.Click(library, "AddStyleButton");
-            await library.ViewModel.Styles.SelectionCompletion;
-            UiTestActions.Find<TextBox>(library, "StyleNameInput").Text = "Target in new library";
-            UiTestActions.Click(library, "SaveStyleButton");
-            await library.ViewModel.Styles.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
-            Dispatcher.UIThread.RunJobs();
+            await UiTestActions.AddLibraryEntryAsync(library, "AddStyleButton", "Target in new library");
             var target = Assert.Single(session.StyleLibrary.Snapshot.Presets);
             Assert.True(UiTestActions.Find<Button>(library, "CaptureStyleButton").IsEffectivelyEnabled);
 

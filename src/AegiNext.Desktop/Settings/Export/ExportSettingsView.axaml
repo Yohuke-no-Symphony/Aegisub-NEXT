@@ -32,7 +32,7 @@
     </WrapPanel>
     <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="16">
       <Grid>
-        <ListBox Name="ExportPresetList" ItemsSource="{Binding ExportPresets}" SelectionMode="Multiple"
+        <ListBox Name="ExportPresetList" ItemsSource="{Binding ExportPresets}" SelectionMode="Multiple" AutoScrollToSelectedItem="True"
                  Background="{DynamicResource SettingsSurface}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="presets:VideoExportPreset">

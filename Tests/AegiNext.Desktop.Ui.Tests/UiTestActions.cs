@@ -55,6 +55,32 @@ internal static class UiTestActions
         }
     }
 
+    internal static async Task AddLibraryEntryAsync(Window owner, string addButton, string? name = null)
+    {
+        Click(owner, addButton);
+        var completion = owner switch
+        {
+            EffectLibraryWindow library when addButton == "AddStyleButton" => library.ViewModel.Styles.SelectionCompletion,
+            EffectLibraryWindow library => library.ViewModel.Effects.SelectionCompletion,
+            SettingsWindow settings => settings.ViewModel.ExportPresets.SelectionCompletion,
+            _ => throw new ArgumentException("Unknown library window.", nameof(owner))
+        };
+        var dialog = Assert.Single(owner.OwnedWindows.OfType<InputStringMessageBox>());
+        try
+        {
+            if (name is not null)
+            {
+                Find<TextBox>(dialog, "MessageBoxStringInput").Text = name;
+            }
+            Click(dialog, "MessageBoxOkButton");
+            await completion.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            dialog.CloseIfOpen();
+        }
+    }
+
     internal static async Task<Guid> CreateSubtitleAsync(MainWindowTestContext context, MediaTime? duration = null, string text = "Subtitle ABC 中文 123")
     {
         var before = context.Session.DocumentSnapshot.Subtitles.Select(line => line.Id).ToHashSet();

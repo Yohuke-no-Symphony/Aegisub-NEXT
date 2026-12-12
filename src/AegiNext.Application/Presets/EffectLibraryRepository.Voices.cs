@@ -76,6 +76,31 @@ public sealed partial class EffectLibraryRepository
         return created;
     }
 
+    /// <summary>以指定名称原子创建空角色。已有同名角色时返回空值。</summary>
+    public async Task<ProjectSpeaker?> TryCreateNamedVoiceAsync(ProjectSpeaker speaker, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(speaker);
+        speaker = speaker with { Name = speaker.Name?.Trim() ?? string.Empty };
+        speaker.Validate();
+        var name = speaker.Name.Normalize();
+        var created = false;
+        await UpdateContentAsync(snapshot =>
+        {
+            if (snapshot.Voices.Any(voice => voice.Speaker.Id == speaker.Id))
+            {
+                throw new InvalidOperationException("声库角色标识已存在。");
+            }
+            if (snapshot.Voices.Any(voice =>
+                    string.Equals(voice.Speaker.Name.Trim().Normalize(), name, StringComparison.OrdinalIgnoreCase)))
+            {
+                return snapshot;
+            }
+            created = true;
+            return snapshot with { Voices = snapshot.Voices.Add(new(speaker, [])) };
+        }, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return created ? speaker : null;
+    }
+
     /// <summary>Changes the library name in place, leaving the profile ID, color and recordings intact.</summary>
     public Task RenameVoiceAsync(Guid speakerId, string name, CancellationToken cancellationToken = default)
     {

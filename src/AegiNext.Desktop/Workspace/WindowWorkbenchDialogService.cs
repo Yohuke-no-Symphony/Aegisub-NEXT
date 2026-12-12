@@ -354,6 +354,32 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         };
     }
 
+    /// <summary>确认新增素材或预设的名称，取消时返回空值。</summary>
+    public async Task<string?> PromptLibraryNameAsync(string titleKey, string labelKey, string suggestedName,
+        Func<string, bool> isNameAvailable, CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+
+        var result = await ShowMessageBox.InputString(new()
+        {
+            Owner = ownerProvider(),
+            RegisterWindow = registerWindow,
+            CancellationToken = cancellationToken,
+            TitleProvider = () => Localization.Get(titleKey),
+            LabelProvider = () => Localization.Get(labelKey),
+            Value = suggestedName,
+            Trim = true,
+            RejectBlank = true,
+            RejectControlCharacters = true,
+            OnValidation = isNameAvailable,
+            ValidationErrorKey = "Settings.LibraryNameInvalid"
+        });
+        return result.Value;
+    }
+
     private async Task<string?> RenameAssetAsync(string name, string titleKey, string placeholderKey, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

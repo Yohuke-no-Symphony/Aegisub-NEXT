@@ -31,8 +31,8 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
     /// <summary>创建预设草稿命令；存储和会话操作由组合根提供。</summary>
     public ExportSettingsViewModel()
     {
-        AddCommand = new(() => SelectionCompletion = CreateDraftAsync(false), () => !IsBusy && !switching);
-        DuplicateCommand = new(() => SelectionCompletion = CreateDraftAsync(true), () => CanEdit && !switching);
+        AddCommand = new(() => SelectionCompletion = AddAsync(), () => !IsBusy && !switching);
+        DuplicateCommand = new(() => SelectionCompletion = DuplicateAsync(), () => CanEdit && !switching);
         SaveCommand = new(() => SelectionCompletion = SavePendingAsync(), () => CanEdit && !switching);
         DeleteCommand = new(Delete, () => CanDelete);
         CaptureCommand = new(() => SelectionCompletion = CaptureAsync(), () => HasWorkspace && !IsBusy && !switching);
@@ -54,6 +54,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
     public RelayCommand CaptureCommand { get; }
     public RelayCommand ImportCommand { get; }
     public RelayCommand ExportCommand { get; }
+    internal Func<string, Func<string, bool>, Task<string?>>? PromptNameAsync { get; set; }
     internal Func<VideoExportPreset, Task<bool>>? SaveDraftAsync { get; set; }
     internal Func<Task<int>>? ConfirmLeaveAsync { get; set; }
     internal Task SelectionCompletion { get; private set; } = Task.CompletedTask;
@@ -292,8 +293,41 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         }
     }
 
-    private async Task CreateDraftAsync(bool duplicate)
+    private async Task AddAsync()
     {
+        switching = true;
+        RefreshActions();
+        try
+        {
+            var suggestedName = LibraryEntryName.Suggest(Localization.Get("Settings.NewExportPreset"),
+                ExportPresets.Select(value => value.Name));
+            if (PromptNameAsync is not { } prompt || SaveDraftAsync is not { } save)
+            {
+                if (await PrepareToLeaveAsync())
+                {
+                    SetSelection(null, []);
+                    LoadDraft(new(Guid.NewGuid(), suggestedName, new()), true);
+                }
+                return;
+            }
+
+            var input = await prompt(suggestedName, candidate =>
+                LibraryEntryName.IsAvailable(candidate, ExportPresets.Select(value => value.Name)));
+            if (input is not null && LibraryEntryName.Normalize(input) is { } name && await PrepareToLeaveAsync())
+            {
+                await save(new(Guid.NewGuid(), name, new()));
+            }
+        }
+        finally
+        {
+            switching = false;
+            RefreshActions();
+        }
+    }
+
+    private async Task DuplicateAsync()
+    {
+        var sourceId = Draft?.Id;
         switching = true;
         RefreshActions();
         try
@@ -302,14 +336,26 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
             {
                 return;
             }
-            var source = duplicate ? CreatePreset(true) : null;
-            if (duplicate && source is null)
+
+            if (SaveDraftAsync is not { } save)
             {
+                if (CreatePreset(true) is { } draftSource)
+                {
+                    SetSelection(null, []);
+                    LoadDraft(draftSource with
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = LibraryEntryName.Copy(draftSource.Name, ExportPresets.Select(value => value.Name))
+                    }, true);
+                }
                 return;
             }
-            SetSelection(null, []);
-            LoadDraft(new(Guid.NewGuid(), UniqueName(source is null ? Localization.Get("Settings.NewExportPreset") :
-                source.Name + " " + Localization.Get("Settings.CopySuffix")), source?.Settings ?? new()), true);
+
+            if (sourceId is { } id && ExportPresets.FirstOrDefault(value => value.Id == id) is { } source)
+            {
+                var name = LibraryEntryName.Copy(source.Name, ExportPresets.Select(value => value.Name));
+                await save(source with { Id = Guid.NewGuid(), Name = name });
+            }
         }
         finally
         {

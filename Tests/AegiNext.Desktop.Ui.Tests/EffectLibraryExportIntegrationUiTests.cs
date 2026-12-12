@@ -159,14 +159,14 @@ public sealed class EffectLibraryExportIntegrationUiTests
         {
             await coordinator.OpenAsync(owner, page: page);
             var window = coordinator.Window!;
-            window.ViewModel.Styles.AddCommand.Execute(null);
             window.ViewModel.Styles.FontSizeText = "7e-";
-            await window.ViewModel.Effects.AddCommand.ExecuteAsync(null);
+            var scriptId = Assert.Single(before.Effects.Presets).Id;
+            window.ViewModel.Effects.SelectEffects(scriptId, [scriptId]);
             window.ViewModel.Effects.Source = "effect broken";
             var styleDraft = window.ViewModel.Styles.Draft;
             var effectDraft = window.ViewModel.Effects.Draft;
-            Assert.Empty(window.ViewModel.Styles.SelectedIds);
-            Assert.Empty(window.ViewModel.Effects.SelectedIds);
+            Assert.Equal(Assert.Single(before.Styles.Presets).Id, Assert.Single(window.ViewModel.Styles.SelectedIds));
+            Assert.Equal(scriptId, Assert.Single(window.ViewModel.Effects.SelectedIds));
 
             UiTestActions.Click(window, page switch
             {

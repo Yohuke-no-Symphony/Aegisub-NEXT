@@ -70,6 +70,13 @@ internal sealed class StartupTestDialogService : IWorkbenchDialogService
         return Task.FromResult<int?>(null);
     }
 
+    public Task<string?> PromptLibraryNameAsync(string titleKey, string labelKey, string suggestedName,
+        Func<string, bool> isNameAvailable, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(isNameAvailable(suggestedName) ? suggestedName : null);
+    }
+
     public Task<int> ConfirmPresetChangesAsync(bool effects)
     {
         PresetConfirmationRequests++;

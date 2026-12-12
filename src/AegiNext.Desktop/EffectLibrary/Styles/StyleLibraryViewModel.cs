@@ -27,6 +27,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
     private bool loading;
     private bool switching;
     private ImmutableArray<Guid> selectedIds = [];
+    internal Func<string, Func<string, bool>, Task<string?>>? PromptNameAsync { get; set; }
     internal Func<SubtitleStylePreset, Task<bool>>? SaveDraftAsync { get; set; }
     internal Func<Task<int>>? ConfirmLeaveAsync { get; set; }
     internal Func<bool>? CommitPendingInputs { get; set; }
@@ -727,22 +728,32 @@ public sealed class StyleLibraryViewModel : ObservableObject
         {
             return;
         }
-        DraftChanging?.Invoke(this, EventArgs.Empty);
         switching = true;
         RefreshActions();
         try
         {
-            if (SaveDraftAsync is not null && !await PrepareToLeaveAsync())
-            {
-                return;
-            }
             if (duplicate)
             {
-                Duplicate();
+                await DuplicateAsync();
+                return;
             }
-            else
+
+            if (PromptNameAsync is not { } prompt || SaveDraftAsync is not { } save)
             {
-                Add();
+                DraftChanging?.Invoke(this, EventArgs.Empty);
+                if (SaveDraftAsync is null || await PrepareToLeaveAsync())
+                {
+                    Add();
+                }
+                return;
+            }
+
+            var suggestedName = LibraryEntryName.Suggest(Localization.Get("Settings.NewStyle"), Styles.Select(value => value.Name));
+            var name = await prompt(suggestedName, candidate =>
+                LibraryEntryName.IsAvailable(candidate, Styles.Select(value => value.Name)));
+            if (name is not null && LibraryEntryName.Normalize(name) is { } normalized && await PrepareToLeaveAsync())
+            {
+                await save(new(Guid.NewGuid(), normalized, new()));
             }
         }
         finally
@@ -750,6 +761,26 @@ public sealed class StyleLibraryViewModel : ObservableObject
             switching = false;
             RefreshActions();
         }
+    }
+
+    private async Task DuplicateAsync()
+    {
+        if (SaveDraftAsync is not { } save)
+        {
+            DraftChanging?.Invoke(this, EventArgs.Empty);
+            Duplicate();
+            return;
+        }
+
+        var sourceId = SelectedStyle?.Id;
+        if (sourceId is null || !await PrepareToLeaveAsync() ||
+            Styles.FirstOrDefault(value => value.Id == sourceId) is not { } source)
+        {
+            return;
+        }
+
+        var name = LibraryEntryName.Copy(source.Name, Styles.Select(value => value.Name));
+        await save(source with { Id = Guid.NewGuid(), Name = name });
     }
 
     private void Delete()

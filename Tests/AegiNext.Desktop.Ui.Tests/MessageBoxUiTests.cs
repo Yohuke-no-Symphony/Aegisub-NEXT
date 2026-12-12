@@ -16,6 +16,54 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class MessageBoxUiTests
 {
     [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StringValidationKeepsRejectedTextEditableAndReturnsTheValidatedValue(bool dark)
+    {
+        using var environment = new UiTestEnvironment();
+        var owner = new Window { RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light };
+        owner.Show();
+        var answer = ShowMessageBox.InputString(new()
+        {
+            Owner = owner,
+            Value = "reserved",
+            Trim = true,
+            OnValidation = static text => text == "available"
+        });
+        var dialog = Assert.Single(owner.OwnedWindows.OfType<InputStringMessageBox>());
+        try
+        {
+            var input = UiTestActions.Find<TextBox>(dialog, "MessageBoxStringInput");
+            var error = UiTestActions.Find<TextBlock>(dialog, "MessageBoxValidationError");
+            var border = UiTestActions.Find<Border>(dialog, "MessageBoxStringErrorBorder");
+            var confirm = UiTestActions.Find<Button>(dialog, "MessageBoxOkButton");
+            Assert.True(input.IsFocused);
+            Assert.True(error.IsEffectivelyVisible);
+            Assert.True(border.IsEffectivelyVisible);
+            Assert.NotNull(border.BorderBrush);
+            Assert.False(confirm.IsEffectivelyEnabled);
+            UiTestActions.Press(dialog, Key.Enter);
+            Assert.False(answer.IsCompleted);
+            Assert.Equal("reserved", input.Text);
+
+            input.Text = "  available  ";
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(error.IsEffectivelyVisible);
+            Assert.False(border.IsEffectivelyVisible);
+            Assert.True(confirm.IsEffectivelyEnabled);
+            dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
+            var result = await answer.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(result.IsConfirmed);
+            Assert.Equal("available", result.Value);
+        }
+        finally
+        {
+            dialog.CloseIfOpen();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaTheory]
     [InlineData("Common")]
     [InlineData("Combo")]
     [InlineData("Number")]

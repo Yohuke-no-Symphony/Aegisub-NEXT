@@ -23,6 +23,9 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         this.dialogs = dialogs;
         this.session = session;
         var viewModel = window.ViewModel.ExportPresets;
+        var token = cancellation.Token;
+        viewModel.PromptNameAsync = (suggestion, validate) => dialogs.PromptLibraryNameAsync("Settings.NewExportPreset",
+            "Settings.Name", suggestion, validate, token);
         viewModel.SaveDraftAsync = SaveAsync;
         viewModel.ConfirmLeaveAsync = ConfirmLeaveAsync;
         viewModel.CaptureRequested += OnCaptureRequested;
@@ -48,6 +51,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         disposed = true;
         cancellation.Cancel();
         var viewModel = window.ViewModel.ExportPresets;
+        viewModel.PromptNameAsync = null;
         viewModel.SaveDraftAsync = null;
         viewModel.ConfirmLeaveAsync = null;
         viewModel.CaptureRequested -= OnCaptureRequested;

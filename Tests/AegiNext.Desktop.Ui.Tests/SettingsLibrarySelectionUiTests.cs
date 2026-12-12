@@ -134,31 +134,40 @@ public sealed class SettingsLibrarySelectionUiTests
             await coordinator.OpenAsync(owner, page: effects ? EffectLibraryPage.EFFECTS : EffectLibraryPage.STYLES);
             var window = coordinator.Window!;
             var originalPage = window.CurrentPage;
+            var changedName = effects ? "Changed 脚本 123" : "Changed 样式 123";
+            string savedName;
             if (effects)
             {
-                window.ViewModel.Effects.AddCommand.Execute(null);
-                window.ViewModel.Effects.Name = "Changed 脚本 123";
-                Assert.Null(window.ViewModel.Effects.SelectedEffect);
-                Assert.Equal(BuiltinEffectScripts.Templates.Length, window.ViewModel.Effects.Effects.Length);
+                var model = window.ViewModel.Effects;
+                await model.AddCommand.ExecuteAsync(null);
+                var saved = Assert.Single(context.EffectScriptLibrary.Snapshot.Presets);
+                savedName = saved.Name;
+                Assert.Equal(saved.Id, model.SelectedEffect!.Id);
+                model.Name = changedName;
             }
             else
             {
-                window.ViewModel.Styles.AddCommand.Execute(null);
-                window.ViewModel.Styles.CommitFont("Noto Sans");
-                window.ViewModel.Styles.Name = "Changed 样式 123";
-                Assert.Empty(window.ViewModel.Styles.Styles);
+                var model = window.ViewModel.Styles;
+                model.AddCommand.Execute(null);
+                await model.SelectionCompletion;
+                var saved = Assert.Single(context.StyleLibrary.Snapshot.Presets);
+                savedName = saved.Name;
+                Assert.Equal(saved.Id, model.SelectedStyle!.Id);
+                model.Name = changedName;
             }
             UiTestActions.SelectEffectLibraryPage(window, EffectLibraryPage.TRANSFER);
             await window.ViewModel.NavigationCompletion;
             Assert.Equal(1, dialogs.PresetConfirmationRequests);
             Assert.Equal(choice == 2 ? originalPage : EffectLibraryPage.TRANSFER, window.CurrentPage);
             Assert.Equal(window.CurrentPage, UiTestActions.Find<ListBox>(window, "Navigation").SelectedValue);
-            var count = effects ? context.EffectScriptLibrary.Snapshot.Presets.Length : context.StyleLibrary.Snapshot.Presets.Length;
-            Assert.Equal(choice == 0 ? 1 : 0, count);
+            var storedName = effects
+                ? Assert.Single(context.EffectScriptLibrary.Snapshot.Presets).Name
+                : Assert.Single(context.StyleLibrary.Snapshot.Presets).Name;
+            Assert.Equal(choice == 0 ? changedName : savedName, storedName);
             Assert.Equal(choice == 2, effects ? window.ViewModel.Effects.IsDirty : window.ViewModel.Styles.IsDirty);
             if (choice == 1)
             {
-                Assert.Null(effects ? (object?)window.ViewModel.Effects.Draft : window.ViewModel.Styles.Draft);
+                Assert.Equal(savedName, effects ? window.ViewModel.Effects.Draft?.Name : window.ViewModel.Styles.Draft?.Name);
             }
         }
         finally
@@ -187,15 +196,18 @@ public sealed class SettingsLibrarySelectionUiTests
             var window = coordinator.Window!;
             if (effects)
             {
-                window.ViewModel.Effects.AddCommand.Execute(null);
+                await window.ViewModel.Effects.AddCommand.ExecuteAsync(null);
                 window.ViewModel.Effects.Source = "effect broken";
             }
             else
             {
                 window.ViewModel.Styles.AddCommand.Execute(null);
+                await window.ViewModel.Styles.SelectionCompletion;
                 window.ViewModel.Styles.CommitFont("Noto Sans");
                 window.ViewModel.Styles.FontSizeText = "7e-";
             }
+            var savedStyles = context.StyleLibrary.Snapshot.Presets;
+            var savedEffects = context.EffectScriptLibrary.Snapshot.Presets;
             window.SelectPage(EffectLibraryPage.TRANSFER);
             await window.ViewModel.NavigationCompletion;
             Assert.Equal(effects ? EffectLibraryPage.EFFECTS : EffectLibraryPage.STYLES, window.CurrentPage);
@@ -208,8 +220,8 @@ public sealed class SettingsLibrarySelectionUiTests
             window.Close();
             await window.CloseCompletion;
             Assert.Null(coordinator.Window);
-            Assert.Empty(context.StyleLibrary.Snapshot.Presets);
-            Assert.Empty(context.EffectScriptLibrary.Snapshot.Presets);
+            Assert.Equal(savedStyles, context.StyleLibrary.Snapshot.Presets);
+            Assert.Equal(savedEffects, context.EffectScriptLibrary.Snapshot.Presets);
         }
         finally
         {
@@ -222,7 +234,7 @@ public sealed class SettingsLibrarySelectionUiTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task StorageFailureKeepsNewDraftOutOfListAndCanBeRetried(bool effects)
+    public async Task StorageFailureKeepsSavedEntryAndPendingEditCanBeRetried(bool effects)
     {
         using var environment = new UiTestEnvironment();
         var context = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
@@ -235,34 +247,42 @@ public sealed class SettingsLibrarySelectionUiTests
             owner.Show();
             await coordinator.OpenAsync(owner, page: effects ? EffectLibraryPage.EFFECTS : EffectLibraryPage.STYLES);
             var window = coordinator.Window!;
+            var editedName = effects ? "Retry Script 中文 123" : "Retry Style 中文 123";
+            string savedName;
             if (effects)
             {
-                window.ViewModel.Effects.AddCommand.Execute(null);
-                window.ViewModel.Effects.Name = "Retry Script 中文 123";
+                await window.ViewModel.Effects.AddCommand.ExecuteAsync(null);
+                savedName = Assert.Single(context.EffectScriptLibrary.Snapshot.Presets).Name;
+                window.ViewModel.Effects.Name = editedName;
             }
             else
             {
                 window.ViewModel.Styles.AddCommand.Execute(null);
-                window.ViewModel.Styles.CommitFont("Noto Sans");
-                window.ViewModel.Styles.Name = "Retry Style 中文 123";
+                await window.ViewModel.Styles.SelectionCompletion;
+                savedName = Assert.Single(context.StyleLibrary.Snapshot.Presets).Name;
+                window.ViewModel.Styles.Name = editedName;
             }
             var path = context.EffectLibrary.ManifestPath;
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.Delete(path);
+            var backup = Path.Combine(environment.DirectoryPath, "manifest-backup.json");
+            File.Move(path, backup);
             Directory.CreateDirectory(path);
             window.SelectPage(EffectLibraryPage.TRANSFER);
             await window.ViewModel.NavigationCompletion;
             Assert.Equal(effects ? EffectLibraryPage.EFFECTS : EffectLibraryPage.STYLES, window.CurrentPage);
             Assert.True(window.ViewModel.HasError);
             Assert.True(effects ? window.ViewModel.Effects.IsDirty : window.ViewModel.Styles.IsDirty);
-            Assert.Empty(context.StyleLibrary.Snapshot.Presets);
-            Assert.Empty(context.EffectScriptLibrary.Snapshot.Presets);
+            Assert.Equal(savedName, effects
+                ? Assert.Single(context.EffectScriptLibrary.Snapshot.Presets).Name
+                : Assert.Single(context.StyleLibrary.Snapshot.Presets).Name);
             Directory.Delete(path);
+            File.Move(backup, path);
             window.SelectPage(EffectLibraryPage.TRANSFER);
             await window.ViewModel.NavigationCompletion;
             Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
             Assert.False(window.ViewModel.HasError);
-            Assert.Equal(1, effects ? context.EffectScriptLibrary.Snapshot.Presets.Length : context.StyleLibrary.Snapshot.Presets.Length);
+            Assert.Equal(editedName, effects
+                ? Assert.Single(context.EffectScriptLibrary.Snapshot.Presets).Name
+                : Assert.Single(context.StyleLibrary.Snapshot.Presets).Name);
         }
         finally
         {
@@ -288,7 +308,9 @@ public sealed class SettingsLibrarySelectionUiTests
             await coordinator.OpenAsync(owner, page: EffectLibraryPage.STYLES);
             var window = coordinator.Window!;
             window.ViewModel.Styles.AddCommand.Execute(null);
-            window.ViewModel.Styles.CommitFont("Noto Sans");
+            await window.ViewModel.Styles.SelectionCompletion;
+            var saved = Assert.Single(context.StyleLibrary.Snapshot.Presets);
+            window.ViewModel.Styles.Name = "Pending style";
             window.SelectPage(EffectLibraryPage.EFFECTS);
             var navigation = window.ViewModel.NavigationCompletion;
             Assert.False(navigation.IsCompleted);
@@ -302,7 +324,7 @@ public sealed class SettingsLibrarySelectionUiTests
             await window.CloseCompletion;
             Assert.Null(coordinator.Window);
             Assert.Equal(1, dialogs.PresetConfirmationRequests);
-            Assert.Empty(context.StyleLibrary.Snapshot.Presets);
+            Assert.Equal(saved, Assert.Single(context.StyleLibrary.Snapshot.Presets));
         }
         finally
         {
@@ -326,7 +348,9 @@ public sealed class SettingsLibrarySelectionUiTests
             owner.Show();
             await coordinator.OpenAsync(owner, page: EffectLibraryPage.EFFECTS);
             var settings = coordinator.Window!;
-            settings.ViewModel.Effects.AddCommand.Execute(null);
+            await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", "Saved script");
+            var saved = Assert.Single(context.EffectScriptLibrary.Snapshot.Presets);
+            settings.ViewModel.Effects.Name = "Pending name";
             owner.Close();
             UiTestActions.Click(Assert.Single(settings.OwnedWindows), "MessageBoxCancelButton");
             await settings.CloseCompletion;
@@ -338,7 +362,7 @@ public sealed class SettingsLibrarySelectionUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.False(owner.IsVisible);
             Assert.False(settings.IsVisible);
-            Assert.Empty(context.EffectScriptLibrary.Snapshot.Presets);
+            Assert.Equal(saved, Assert.Single(context.EffectScriptLibrary.Snapshot.Presets));
         }
         finally
         {
@@ -364,8 +388,8 @@ public sealed class SettingsLibrarySelectionUiTests
             owner.Show();
             await coordinator.OpenAsync(owner, page: EffectLibraryPage.STYLES);
             var window = coordinator.Window!;
-            window.ViewModel.Styles.AddCommand.Execute(null);
-            window.ViewModel.Styles.CommitFont("Noto Sans");
+            await UiTestActions.AddLibraryEntryAsync(window, "AddStyleButton", "Saved style");
+            var savedStyle = Assert.Single(context.StyleLibrary.Snapshot.Presets);
             window.ViewModel.Styles.Name = "字幕 Style 123";
             window.SelectPage(EffectLibraryPage.EFFECTS);
             var dialog = Assert.Single(window.OwnedWindows);
@@ -379,13 +403,14 @@ public sealed class SettingsLibrarySelectionUiTests
             UiTestActions.Click(Assert.Single(window.OwnedWindows), "MessageBoxThirdButton");
             await window.ViewModel.NavigationCompletion;
             Assert.Equal(EffectLibraryPage.EFFECTS, window.CurrentPage);
-            Assert.Null(window.ViewModel.Styles.Draft);
-            window.ViewModel.Effects.AddCommand.Execute(null);
+            Assert.Equal(savedStyle, window.ViewModel.Styles.Draft);
+            await UiTestActions.AddLibraryEntryAsync(window, "AddEffectScriptButton", "Initial name");
+            window.ViewModel.Effects.Name = "Saved on close";
             window.Close();
             UiTestActions.Click(Assert.Single(window.OwnedWindows), "MessageBoxOkButton");
             await window.CloseCompletion;
             Assert.Null(coordinator.Window);
-            Assert.Single(context.EffectScriptLibrary.Snapshot.Presets);
+            Assert.Equal("Saved on close", Assert.Single(context.EffectScriptLibrary.Snapshot.Presets).Name);
         }
         finally
         {

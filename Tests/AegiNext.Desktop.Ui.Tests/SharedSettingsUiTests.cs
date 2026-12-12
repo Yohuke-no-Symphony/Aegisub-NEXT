@@ -45,19 +45,13 @@ public sealed class SharedSettingsUiTests
                 Assert.False(library.ViewModel.HasError);
             }
             library.SelectPage(EffectLibraryPage.STYLES);
-            UiTestActions.Click(library, "AddStyleButton");
+            await UiTestActions.AddLibraryEntryAsync(library, "AddStyleButton", "个人样式 01");
             Assert.False(UiTestActions.Find<Button>(library, "CaptureStyleButton").IsEffectivelyEnabled);
             Assert.False(library.ViewModel.Styles.HasPositionMeasurementError);
-            UiTestActions.Find<TextBox>(library, "StyleNameInput").Text = "个人样式 01";
-            UiTestActions.Click(library, "SaveStyleButton");
-            await context.Completion;
             Assert.Equal("个人样式 01", Assert.Single(context.StyleLibrary.Snapshot.Presets).Name);
 
             library.SelectPage(EffectLibraryPage.EFFECTS);
-            UiTestActions.Click(library, "AddEffectScriptButton");
-            UiTestActions.Find<TextBox>(library, "EffectScriptNameInput").Text = "个人特效 01";
-            UiTestActions.Click(library, "SaveEffectScriptButton");
-            await context.Completion;
+            await UiTestActions.AddLibraryEntryAsync(library, "AddEffectScriptButton", "个人特效 01");
             Assert.Equal("个人特效 01", Assert.Single(context.EffectScriptLibrary.Snapshot.Presets).Name);
 
             window.SelectPage(SettingsPage.MEDIA);
@@ -94,11 +88,12 @@ public sealed class SharedSettingsUiTests
             owner.Show();
             await coordinator.OpenAsync(owner);
             var window = Assert.IsType<EffectLibraryWindow>(coordinator.Window);
+            window.SelectPage(EffectLibraryPage.EFFECTS);
+            await UiTestActions.AddLibraryEntryAsync(window, "AddEffectScriptButton", "Saved effect");
             window.SelectPage(EffectLibraryPage.STYLES);
             UiTestActions.Find<TextBox>(window, "StyleNameInput").Text = "Unsaved 样式";
             window.ViewModel.Styles.FontSizeText = "invalid draft";
             var draftVersion = window.ViewModel.Styles.DraftVersion;
-            window.ViewModel.Effects.AddCommand.Execute(null);
             window.ViewModel.Effects.Source = "effect broken\n";
             window.ViewModel.Effects.ValidateCommand.Execute(null);
             var effectId = window.ViewModel.Effects.Draft!.Id;
@@ -189,9 +184,7 @@ public sealed class SharedSettingsUiTests
             Assert.True(window.ViewModel.HasError);
             Assert.False(window.ViewModel.Effects.IsBusy);
 
-            UiTestActions.Click(window, "AddEffectScriptButton");
-            UiTestActions.Click(window, "SaveEffectScriptButton");
-            await context.Completion;
+            await UiTestActions.AddLibraryEntryAsync(window, "AddEffectScriptButton");
             Assert.Single(context.EffectScriptLibrary.Snapshot.Presets);
             Assert.False(window.ViewModel.HasError);
         }

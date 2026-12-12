@@ -1,3 +1,4 @@
+using AegiNext.Core.Presets;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.Settings;
@@ -102,6 +103,8 @@ public sealed class UpdateSettingsUiTests
         using var environment = new UiTestEnvironment();
         await using var application = new DesktopApplicationContext(new(environment.DirectoryPath));
         await application.Initialization;
+        var original = new SubtitleStylePreset(Guid.NewGuid(), "Saved navigation style", new());
+        await application.RunStyleOperationAsync(() => application.StyleLibrary.UpsertAsync(original));
         var dialogs = new StartupTestDialogService { PresetChoice = choice };
         using var coordinator = new SettingsWindowCoordinator(application, _ => dialogs);
         using var libraryCoordinator = new EffectLibraryWindowCoordinator(application, _ => dialogs);
@@ -111,8 +114,7 @@ public sealed class UpdateSettingsUiTests
             owner.Show();
             await libraryCoordinator.OpenAsync(owner, page: EffectLibraryPage.STYLES);
             var library = Assert.IsType<EffectLibraryWindow>(libraryCoordinator.Window);
-            library.ViewModel.Styles.AddCommand.Execute(null);
-            await library.ViewModel.Styles.SelectionCompletion;
+            Assert.Equal(original.Id, library.ViewModel.Styles.SelectedStyle?.Id);
             library.ViewModel.Styles.Name = "Update navigation draft";
             var draft = library.ViewModel.Styles.Draft;
             Assert.True(library.ViewModel.Styles.IsDirty);
@@ -126,7 +128,7 @@ public sealed class UpdateSettingsUiTests
             Assert.Equal(draft, library.ViewModel.Styles.Draft);
             Assert.Equal("Update navigation draft", library.ViewModel.Styles.Name);
             Assert.True(library.ViewModel.Styles.IsDirty);
-            Assert.Empty(application.StyleLibrary.Snapshot.Presets);
+            Assert.Equal(original, Assert.Single(application.StyleLibrary.Snapshot.Presets));
             Assert.Single(owner.OwnedWindows.OfType<SettingsWindow>());
             Assert.Single(owner.OwnedWindows.OfType<EffectLibraryWindow>());
         }

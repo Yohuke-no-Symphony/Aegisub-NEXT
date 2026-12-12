@@ -24,16 +24,16 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
         return speaker;
     }
 
-    internal async Task<ProjectSpeaker> CreateRoleAsync(CancellationToken token)
+    internal async Task<ProjectSpeaker> CreateRoleAsync(string name, CancellationToken token)
     {
         EnsureWritable();
-        var candidate = CreateRole(Localization.Get("EffectLibrary.VoiceDefaultRoleName"));
-        ProjectSpeaker created = candidate;
+        var candidate = CreateRole(name);
+        ProjectSpeaker? created = null;
         await context.RunEffectLibraryOperationAsync(async () =>
         {
-            created = await context.EffectLibrary.CreateVoiceAsync(candidate, token);
+            created = await context.EffectLibrary.TryCreateNamedVoiceAsync(candidate, token);
         }, reportError: false);
-        return created;
+        return created ?? throw new InvalidOperationException(Localization.Get("EffectLibrary.VoiceDuplicateRoleName"));
     }
 
     internal Task RenameRoleAsync(Guid roleId, string name, CancellationToken token)

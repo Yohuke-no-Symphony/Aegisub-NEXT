@@ -76,7 +76,9 @@ Final muxing also verifies sample trimming at both ends and source chapters. Exp
 
 ## Manage encoding presets
 
-In **Settings → Encoding presets**, add or duplicate a preset, edit its name and encoding parameters, then save. Saving changes to an existing preset updates it. **Capture current settings** copies the active workbench configuration into a new, independent draft. When changing selection, leaving the page, or closing Settings, pending changes can be saved, restored, or kept by cancelling the transition.
+In **Settings → Encoding presets**, choose **Add**, enter a name and confirm to save and select a preset with the default parameters. Choose **Duplicate** to save and select a numbered copy of a preset. If the original has unsaved edits, first choose whether to save, discard, or cancel. Use **Save** to commit later edits to the selected preset.
+
+**Capture current settings** copies the active workbench configuration into a new, independent draft. When changing selection, leaving the page, or closing Settings, pending changes can be saved, restored, or kept by cancelling the transition.
 
 The list supports multiple selection. **Export** writes selected saved presets into one `.aegiexports` file. **Import** accepts multiple exchange files, each of which may contain multiple presets. New files use version 2; version 1 presets migrate with their existing settings preserved. Older applications cannot read the new format. Invalid versions, parameters, or conflicting identities/names reject the whole import without partial changes. Exchange files contain no project, media, output, or tool paths.
 

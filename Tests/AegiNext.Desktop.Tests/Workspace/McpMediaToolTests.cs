@@ -277,7 +277,7 @@ public sealed class McpMediaToolTests
         await using var application = new DesktopApplicationContext(new WorkbenchPreferencesStore(Path.Combine(directory.Path, "preferences")),
             initialPreferences: new() { Volume = 0 });
         await application.Initialization.WaitAsync(token);
-        var role = await application.VoiceLibrary.CreateRoleAsync(token);
+        var role = await application.VoiceLibrary.CreateRoleAsync("Independent role", token);
         await using (var source = await OpenMediaAsync(media, MediaTime.Zero, new(12), videoStream: null, audioStream: 0, application: application))
         {
             var tools = new McpMediaTools();

@@ -434,8 +434,7 @@ public sealed class MainWorkspaceIntegrationUiTests
         await main.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_STYLE_LIBRARY);
         var library = Assert.Single(main.OwnedWindows.OfType<EffectLibraryWindow>());
         library.SelectPage(EffectLibraryPage.STYLES);
-        UiTestActions.Click(library, "AddStyleButton");
-        await library.ViewModel.Styles.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        await UiTestActions.AddLibraryEntryAsync(library, "AddStyleButton", "New style from actual library");
         UiTestActions.SetText(UiTestActions.Find<TextBox>(library, "StyleNameInput"), "Saved from actual library");
         UiTestActions.Click(library, "SaveStyleButton");
         await library.ViewModel.Styles.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));

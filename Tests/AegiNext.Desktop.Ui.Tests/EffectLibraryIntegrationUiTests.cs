@@ -22,8 +22,7 @@ public sealed class EffectLibraryIntegrationUiTests
         await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY);
         var settings = Assert.Single(context.Window.OwnedWindows.OfType<EffectLibraryWindow>());
         settings.SelectPage(EffectLibraryPage.EFFECTS);
-        UiTestActions.Click(settings, "AddEffectScriptButton");
-        settings.ViewModel.Effects.Name = "Personal pairs";
+        await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", "Personal pairs");
         settings.ViewModel.Effects.Source = """
             effect "personal-pairs" version 3
             short-clip compress
@@ -77,7 +76,9 @@ public sealed class EffectLibraryIntegrationUiTests
         await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY);
         var settings = Assert.Single(context.Window.OwnedWindows.OfType<EffectLibraryWindow>());
         settings.SelectPage(EffectLibraryPage.EFFECTS);
-        UiTestActions.Click(settings, "AddEffectScriptButton");
+        await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", "Timing template");
+        var created = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal(created.Id, settings.ViewModel.Effects.SelectedEffect!.Id);
         settings.ViewModel.Effects.Name = "Personal timing script";
         var source = settings.ViewModel.Effects.Source;
         UiTestActions.Click(settings, "SaveEffectScriptButton");
@@ -85,6 +86,7 @@ public sealed class EffectLibraryIntegrationUiTests
         await context.Session.EffectScripts.Completion;
         Dispatcher.UIThread.RunJobs();
         var preset = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal(created.Id, preset.Id);
         Assert.Equal(source, preset.Source);
         Assert.Equal("Personal timing script", preset.Name);
         Assert.False(settings.ViewModel.Effects.IsDirty);
@@ -116,15 +118,16 @@ public sealed class EffectLibraryIntegrationUiTests
         await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY);
         var settings = Assert.Single(context.Window.OwnedWindows.OfType<EffectLibraryWindow>());
         settings.SelectPage(EffectLibraryPage.EFFECTS);
-        UiTestActions.Click(settings, "AddEffectScriptButton");
-        var valid = settings.ViewModel.Effects.Source;
+        await UiTestActions.AddLibraryEntryAsync(settings, "AddEffectScriptButton", "Test script");
+        var created = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        var valid = created.Source;
         var original = context.Session.DocumentSnapshot;
         settings.ViewModel.Effects.Source = "effect broken";
         UiTestActions.Click(settings, "SaveEffectScriptButton");
         await settings.ViewModel.Effects.SaveCommand.ExecutionTask!;
         await context.Session.EffectScripts.Completion;
         Assert.NotNull(settings.ViewModel.Effects.Error);
-        Assert.Empty(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal(created, Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets));
         Assert.Same(original, context.Session.DocumentSnapshot);
         settings.ViewModel.Effects.Source = valid;
         UiTestActions.Click(settings, "SaveEffectScriptButton");
@@ -132,6 +135,7 @@ public sealed class EffectLibraryIntegrationUiTests
         await context.Session.EffectScripts.Completion;
         Assert.Same(original, context.Session.DocumentSnapshot);
         var preset = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal(created.Id, preset.Id);
         settings.Close();
         UiTestActions.SelectEffectPreset(context.Window, preset.Id.ToString("D"));
         UiTestActions.Click(context.Window, "ApplyPresetButton");

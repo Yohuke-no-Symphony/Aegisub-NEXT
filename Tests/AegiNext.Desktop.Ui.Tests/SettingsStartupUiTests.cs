@@ -262,7 +262,7 @@ public sealed class SettingsStartupUiTests
         var originals = await WriteLegacyLibraryAsync(environment.DirectoryPath, manifestDirectory);
         await using var application = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
         await application.Initialization;
-        using var coordinator = new EffectLibraryWindowCoordinator(application, _ => new StartupTestDialogService());
+        using var coordinator = new EffectLibraryWindowCoordinator(application);
         var owner = new Window();
         try
         {
@@ -276,10 +276,8 @@ public sealed class SettingsStartupUiTests
             Assert.False(library.ViewModel.HasError);
             Assert.True(UiTestActions.Find<Button>(library, "AddStyleButton").IsEffectivelyEnabled);
 
-            UiTestActions.Click(library, "AddStyleButton");
-            await library.ViewModel.Styles.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+            await UiTestActions.AddLibraryEntryAsync(library, "AddStyleButton", "New style after upgrade");
             library.ViewModel.Styles.CommitFont("Noto Sans");
-            UiTestActions.Find<TextBox>(library, "StyleNameInput").Text = "New style after upgrade";
             UiTestActions.Click(library, "SaveStyleButton");
             await library.ViewModel.Styles.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
             await application.Completion.WaitAsync(TimeSpan.FromSeconds(5));
