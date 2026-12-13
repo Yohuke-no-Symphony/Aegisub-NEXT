@@ -19,6 +19,7 @@ internal sealed class WorkbenchDockPanel : Tool, IDeferredContentPresentation
     }
 
     public Control View { get; }
+    internal WorkbenchDockReturnPosition? ReturnPosition { get; set; }
     public ICommand? ShowVideoInfoCommand { get; init; }
     public bool DeferContentPresentation => false;
 }

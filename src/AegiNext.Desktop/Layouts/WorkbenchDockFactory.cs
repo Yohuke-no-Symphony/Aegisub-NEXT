@@ -10,6 +10,39 @@ internal sealed class WorkbenchDockFactory : Factory
     private readonly Action changed;
     private readonly Func<bool> commitDrafts;
 
+    internal Action<IDockable>? CaptureReturnPosition { get; set; }
+    internal Func<IDockable, bool>? RestoreFloating { get; set; }
+
+    /// <summary>菜单中的浮动操作在浮窗内用于返回停靠，拖动仍走 SplitToWindow。</summary>
+    public override void FloatDockable(IDockable dockable, DockWindowOptions? options)
+    {
+        if (RestoreFloating?.Invoke(dockable) != true)
+        {
+            base.FloatDockable(dockable, options);
+        }
+    }
+
+    public override void FloatAllDockables(IDockable dockable, DockWindowOptions? options)
+    {
+        if (dockable.Owner is IDock dock)
+        {
+            if (RestoreFloating?.Invoke(dock) == true)
+            {
+                return;
+            }
+            CaptureReturnPosition?.Invoke(dock);
+        }
+        base.FloatAllDockables(dockable, options);
+    }
+
+    /// <summary>拖动和菜单共用的浮动入口，必须在移除面板及折叠原容器之前记录位置。</summary>
+    public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y,
+        double width, double height, DockWindowOptions? options)
+    {
+        CaptureReturnPosition?.Invoke(dockable);
+        base.SplitToWindow(dock, dockable, x, y, width, height, options);
+    }
+
     internal WorkbenchDockFactory(Func<IHostWindow?> createHost, Action cancelGestures, Action changed, Func<bool>? commitDrafts = null)
     {
         this.cancelGestures = cancelGestures;
