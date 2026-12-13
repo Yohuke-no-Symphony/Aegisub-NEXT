@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Windows.Input;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Shortcuts;
+using AegiNext.Desktop.Styling;
 using AegiNext.Desktop.Workspace;
 using Avalonia;
 using Avalonia.Controls;
@@ -33,7 +34,7 @@ internal sealed class SubtitleAuditionMenu : IDisposable
     internal SubtitleAuditionMenu(WorkbenchSession session, string name)
     {
         this.session = session;
-        Item = new() { Name = name, IsEnabled = false };
+        Item = new() { Name = name, IsEnabled = false, Icon = WorkbenchIcon.Create("SubtitleActions") };
         titleBinding = Item.Bind(HeaderedSelectingItemsControl.HeaderProperty,
             Localization.Observe("Workbench.SubtitleActions").ToBinding());
         foreach (var id in auditionCommands)
@@ -41,7 +42,7 @@ internal sealed class SubtitleAuditionMenu : IDisposable
             var command = new AsyncRelayCommand(() => clipId is { } target
                 ? session.AuditionSubtitleClipAsync(id, projectId, target) : Task.CompletedTask,
                 CanAudition, AsyncRelayCommandOptions.AllowConcurrentExecutions);
-            var item = new MenuItem { Command = command };
+            var item = new MenuItem { Command = command, Icon = WorkbenchIcon.Create(id.ToString()) };
             entries.Add((id, item, command));
             Item.Items.Add(item);
         }

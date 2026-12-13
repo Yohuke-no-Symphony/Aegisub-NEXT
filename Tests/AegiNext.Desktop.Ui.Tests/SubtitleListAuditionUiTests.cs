@@ -18,6 +18,8 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using Material.Icons;
+using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
@@ -276,8 +278,12 @@ public sealed class SubtitleListAuditionUiTests
                 : new[] { "OpenSubtitleDetailsMenuItem", "MoveSubtitleRowsMenuItem", null, "SubtitleRowsActionsMenuItem",
                     null, "SubtitleRowsColorTagMenuItem", null, "DeleteSubtitleRowsMenuItem" };
             Assert.Equal(expectedNames, menu.Items.Select(item => item is Separator ? null : Assert.IsType<MenuItem>(item).Name));
+            Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.IsType<MaterialIcon>(item.Icon));
             var actions = Actions(menu, timeline);
+            Assert.Equal(MaterialIconKind.PlaylistPlay, Assert.IsType<MaterialIcon>(actions.Icon).Kind);
             var entries = actions.Items.Cast<MenuItem>().ToArray();
+            Assert.Equal(new MaterialIconKind?[] { MaterialIconKind.Rewind, MaterialIconKind.FastForward, MaterialIconKind.SkipPrevious,
+                MaterialIconKind.Play, MaterialIconKind.SkipNext }, entries.Select(item => Assert.IsType<MaterialIcon>(item.Icon).Kind));
             Assert.Equal(new Key?[] { Key.Q, Key.W, Key.E, Key.R, null }, entries.Select(item => item.InputGesture?.Key));
             Assert.False(actions.IsEnabled);
 

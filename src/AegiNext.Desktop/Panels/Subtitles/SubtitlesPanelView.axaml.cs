@@ -46,10 +46,20 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
         list = this.FindControl<ListBox>("SubtitleList")!;
         list.SelectionChanged += OnSelectionChanged;
         list.AddHandler(KeyDownEvent, OnSubtitleKeyDown, RoutingStrategies.Tunnel);
-        var detailItem = new MenuItem { Name = "OpenSubtitleDetailsMenuItem", Command = viewModel.DetailsCommand };
+        var detailItem = new MenuItem
+        {
+            Name = "OpenSubtitleDetailsMenuItem",
+            Command = viewModel.DetailsCommand,
+            Icon = WorkbenchIcon.Create("SubtitleEditor")
+        };
         detailMenuBinding = detailItem.Bind(MenuItem.HeaderProperty,
             AegiNext.Desktop.I18n.Localization.Observe("Workbench.SubtitleDetails").ToBinding());
-        var moveItem = new MenuItem { Name = "MoveSubtitleRowsMenuItem", Command = viewModel.MoveCommand };
+        var moveItem = new MenuItem
+        {
+            Name = "MoveSubtitleRowsMenuItem",
+            Command = viewModel.MoveCommand,
+            Icon = WorkbenchIcon.Create("Move")
+        };
         moveMenuBinding = moveItem.Bind(MenuItem.HeaderProperty,
             AegiNext.Desktop.I18n.Localization.Observe("Workbench.Move").ToBinding());
         var deleteItem = new MenuItem
