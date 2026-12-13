@@ -4,11 +4,9 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
-using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Panels.SpeechAnalysis;
-using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Workspace;
@@ -38,8 +36,8 @@ public sealed class TimelineSpeakerAnalysisUiTests
         {
             window.Show();
             window.UpdateLayout();
-            var a = new TimelineSpeakerTurn(Guid.NewGuid(), new(1), new(3), "A", false);
-            var b = new TimelineSpeakerTurn(Guid.NewGuid(), new(2), new(4), "B", true);
+            var a = new TimelineSpeakerTurn(Guid.NewGuid(), new(1), new(3), false);
+            var b = new TimelineSpeakerTurn(Guid.NewGuid(), new(2), new(4), true);
             var first = new TimelineSpeakerRow(Guid.NewGuid(), "甲", "#648ACB", [a]);
             var second = new TimelineSpeakerRow(Guid.NewGuid(), "乙", "#DEB45A", [b]);
             TimelineSpeakerRow[] rows = [first, second];
@@ -97,8 +95,8 @@ public sealed class TimelineSpeakerAnalysisUiTests
             timeline.SetDocument(document, line.Id, layer);
             timeline.KoumoriBoundaries = [new(KoumoriAnalyzer.SAMPLE_RATE, KoumoriBoundaryKind.Start, 1, 0)];
             var correct = new MediaTime(202, 100);
-            var trusted = new TimelineSpeakerTurn(Guid.NewGuid(), correct, new(4), "甲", false);
-            var uncertain = new TimelineSpeakerTurn(Guid.NewGuid(), near, new(3), "?", true);
+            var trusted = new TimelineSpeakerTurn(Guid.NewGuid(), correct, new(4), false);
+            var uncertain = new TimelineSpeakerTurn(Guid.NewGuid(), near, new(3), true);
             var other = uncertain with { Id = Guid.NewGuid(), NeedsReview = false };
             timeline.SetSpeakerRows([new(a.Id, a.Name, a.Color, [trusted, uncertain]), new(b.Id, b.Name, b.Color, [other])],
                 null, false);
@@ -141,12 +139,12 @@ public sealed class TimelineSpeakerAnalysisUiTests
         Assert.False(UiTestActions.Find<Button>(window, "SpeakerClear").IsEffectivelyEnabled);
         var timingStatus = UiTestActions.Find<TextBlock>(window, "SpeakerTimingFallback");
         Assert.False(timingStatus.IsVisible);
-        var pending = new SpeakerTurnPreview(Guid.NewGuid(), a.Id, new(5), new(6), "临时转写", false, null, false, 2);
+        var pending = new SpeakerTurnPreview(Guid.NewGuid(), a.Id, new(5), new(6), string.Empty, false, null, false, 2);
         var analysis = new SpeakerAnalysisPreview(Guid.NewGuid(), new(0), new(6), [a, b],
             [new(first.Id, a.Id, first.Start, first.End, first.Text, false, null, false, 0),
              new(second.Id, b.Id, second.Start, second.End, second.Text, false, null, false, 1), pending])
         {
-            TimingMode = "whisper_only",
+            TimingMode = "activity_only",
             TimingFallbackReason = "koumori_unavailable"
         };
         InstallSpeakerPreview(context.Session, analysis);
@@ -172,7 +170,7 @@ public sealed class TimelineSpeakerAnalysisUiTests
         {
             Localization.SetLanguage("ja-JP");
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("Koumori の時間解析に失敗したため、Whisper のタイムスタンプを使用しました。", timingStatus.Text);
+            Assert.Equal("Koumori の時間解析に失敗したため、発話区間を使用しました。", timingStatus.Text);
         }
         finally
         {
@@ -189,7 +187,7 @@ public sealed class TimelineSpeakerAnalysisUiTests
         results.SelectedItem = review.Results[0];
         Assert.Equal(first.Id, context.Session.SelectedCueId);
         Assert.Equal(first.Id, review.SelectedTurnId);
-        Assert.Equal("你好", review.SelectionText);
+        Assert.Equal("00:00:01.000 – 00:00:02.000", review.SelectedResult?.RangeText);
         Assert.False(review.PlayTargetCommand.CanExecute(null));
         Assert.Same(document, context.Session.DocumentSnapshot);
         Assert.False(context.Session.Editor.CanUndo);
@@ -213,10 +211,10 @@ public sealed class TimelineSpeakerAnalysisUiTests
         Assert.True(UiTestActions.Find<Button>(reopened, "SpeakerConfirm").IsEnabled);
         await review.AssignCommand.ExecuteAsync(null);
         Assert.Equal(a.Id, context.Session.DocumentSnapshot.Subtitles.Single(line => line.Id == second.Id).SpeakerId);
+        Assert.Equal(second.Text, context.Session.DocumentSnapshot.Subtitles.Single(line => line.Id == second.Id).Text);
         Assert.True(context.Session.Editor.Undo());
         Assert.Equal(b.Id, context.Session.DocumentSnapshot.Subtitles.Single(line => line.Id == second.Id).SpeakerId);
         review.SelectTurn(pending.Id);
-        review.TextDraft = "尚未确认";
         var saved = context.Session.DocumentSnapshot;
         var clear = UiTestActions.Find<Button>(reopened, "SpeakerClear");
         Assert.True(clear.IsEffectivelyEnabled);
@@ -224,7 +222,6 @@ public sealed class TimelineSpeakerAnalysisUiTests
         UiTestActions.Click(reopened, clear);
         Assert.Empty(review.Results);
         Assert.Null(review.SelectedTurnId);
-        Assert.Equal(string.Empty, review.TextDraft);
         Assert.False(clear.IsEffectivelyEnabled);
         Assert.False(UiTestActions.Find<TextBlock>(reopened, "SpeakerTimingFallback").IsVisible);
         Assert.False(toggle.IsChecked);
@@ -252,7 +249,6 @@ public sealed class TimelineSpeakerAnalysisUiTests
         var review = context.ViewModel.Timeline.SpeakerReview;
         review.Refresh(original, analysis);
         review.SelectTurn(line.Id);
-        Assert.Equal("已校对", review.TextDraft);
         Assert.True(review.PlayTargetCommand.CanExecute(null));
         Assert.Equal(4, review.Rows.Sum(row => row.Turns.Count));
         Assert.DoesNotContain(review.Results, row => row.Id == previous.Id);
@@ -264,10 +260,9 @@ public sealed class TimelineSpeakerAnalysisUiTests
         Assert.DoesNotContain(review.Assignments, choice => choice.Id == Guid.Empty);
         review.Filter = all;
         review.SelectTurn(line.Id);
-        review.TextDraft = "尚未确认";
         var changed = line with { SpeakerId = b.Id, Start = new(2), Text = "手工修正" };
         review.Refresh(original with { Subtitles = [changed, previous] }, analysis);
-        Assert.Equal("手工修正", review.TextDraft);
+        Assert.Equal("00:00:02.000 – 00:00:03.000", review.SelectedResult?.RangeText);
         Assert.Equal(b.Id, review.Assignment?.Id);
         Assert.False(review.PlayTargetCommand.CanExecute(null));
         var row = review.Rows.Single(item => item.Id == b.Id);
@@ -275,8 +270,71 @@ public sealed class TimelineSpeakerAnalysisUiTests
         Assert.Single(review.Rows.SelectMany(item => item.Turns), turn => turn.Id == line.Id);
         review.Refresh(original, analysis);
         Assert.Equal(a.Id, review.Assignment?.Id);
-        Assert.Equal("已校对", review.TextDraft);
         Assert.True(review.PlayTargetCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
+    public async Task SuggestionsStayProvisionalAndGroupReviewCreatesFilteredBlankLinesWithoutOverwritingCorrections()
+    {
+        await using var context = new MainWindowTestContext((_, _, position, _) =>
+            Task.FromResult(new AudioPlaybackSession(new UiAuditionAudioSource(), new UiAuditionAudioOutput(), position)));
+        await context.Session.ApplicationContext.Initialization;
+        await context.OpenMediaAsync();
+        var libraryRole = new ProjectSpeaker { Name = "甲" };
+        var other = new ProjectSpeaker { Name = "乙" };
+        var provisional = new ProjectSpeaker { Name = "S1" };
+        var group = Guid.NewGuid();
+        var weak = new SpeakerTurnPreview(Guid.NewGuid(), provisional.Id, new(1), new(2), string.Empty, false,
+            "speaker_identity_uncertain", false, 0) { GroupId = group, SuggestedSpeakerId = libraryRole.Id };
+        var individual = weak with { Id = Guid.NewGuid(), Start = new(3), End = new(4), SourceIndex = 1 };
+        var unrelated = weak with { Id = Guid.NewGuid(), Start = new(5), End = new(6), SourceIndex = 2, GroupId = Guid.NewGuid() };
+        var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(0), new(6), [libraryRole, other, provisional],
+            [weak, individual, unrelated]);
+        var window = await OpenSpeakersAsync(context);
+        try
+        {
+            InstallSpeakerPreview(context.Session, preview);
+            var review = context.ViewModel.Timeline.SpeakerReview;
+            review.Refresh();
+            review.SelectTurn(individual.Id);
+            window.UpdateLayout();
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBox>(), control => control.Name == "SpeakerTranscript");
+            Assert.Equal(libraryRole.Id, review.Assignment?.Id);
+            Assert.Contains(libraryRole.Name, UiTestActions.Find<TextBlock>(window, "SpeakerSuggestion").Text);
+            Assert.True(review.SelectedResult?.NeedsReview);
+            Assert.False(review.ApplyCommand.CanExecute(null));
+            Assert.Equal(provisional.Id, context.Session.GetSpeakerPreview().Turns[1].SpeakerId);
+            review.Assignment = review.Assignments.Single(choice => choice.Id == other.Id);
+            await review.AssignCommand.ExecuteAsync(null);
+            Assert.False(review.AssignGroupCommand.CanExecute(null));
+            review.SelectTurn(weak.Id);
+            Assert.True(UiTestActions.Find<Button>(window, "SpeakerConfirmGroup").IsEffectivelyEnabled);
+            await review.AssignGroupCommand.ExecuteAsync(null);
+            var turns = context.Session.GetSpeakerPreview().Turns;
+            Assert.Equal(libraryRole.Id, turns[0].SpeakerId);
+            Assert.Equal(other.Id, turns[1].SpeakerId);
+            Assert.True(turns[2].NeedsReview);
+            Assert.Equal(provisional.Id, turns[2].SpeakerId);
+            review.Filter = review.Filters.Single(choice => choice.Id == libraryRole.Id);
+            Assert.True(review.ApplyCommand.CanExecute(null));
+            var original = context.Session.DocumentSnapshot;
+            await review.ApplyCommand.ExecuteAsync(null);
+            var generated = Assert.Single(context.Session.DocumentSnapshot.Subtitles, line => line.Id == weak.Id);
+            Assert.Equal(libraryRole.Id, generated.SpeakerId);
+            Assert.Equal(string.Empty, generated.Text);
+            Assert.Equal(weak.Start, generated.Start);
+            Assert.Equal(weak.End, generated.End);
+            Assert.Equal(original.Subtitles.Length + 1, context.Session.DocumentSnapshot.Subtitles.Length);
+            Assert.False(review.ApplyCommand.CanExecute(null));
+            Assert.False(review.AssignGroupCommand.CanExecute(null));
+            Assert.True(context.Session.Editor.Undo());
+            Assert.Equal(original.Subtitles, context.Session.DocumentSnapshot.Subtitles);
+            Assert.True(review.ApplyCommand.CanExecute(null));
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTheory]

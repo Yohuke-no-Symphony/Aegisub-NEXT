@@ -81,7 +81,7 @@ internal sealed class SpeakerModelStore(string preferencesDirectory, HttpClient?
             }
             return new(GetFilePath(segmentation, segmentation.Files[0]), GetFilePath(embedding, embedding.Files[0]),
                 extraction is null ? null : GetFilePath(extraction, extraction.Files[0]),
-                extraction is null ? null : GetFilePath(extraction, extraction.Files[1]), leases);
+                extraction is null ? null : GetFilePath(extraction, extraction.Files[1]), leases, embedding.Id);
         }
         catch
         {

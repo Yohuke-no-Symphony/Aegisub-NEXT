@@ -27,19 +27,13 @@ internal sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, lon
         {
             cancellationToken.ThrowIfCancellationRequested();
             var turn = Turns[turnIndex];
-            if (isolated)
-            {
-                var stem = new SpeakerWaveFile(turn.IsolatedAudioPath ??
-                    throw new InvalidOperationException("No isolated audio is available for this turn."));
-                await stem.CopyRangeAsync(0, stem.SampleCount, destination, cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                var source = new SpeakerWaveFile(OriginalAudioPath);
-                await source.CopyRangeAsync(SpeakerAnalysisEngine.ToSample(turn.StartTimeUs - StartTimeUs),
-                    Math.Min(source.SampleCount, SpeakerAnalysisEngine.ToSample(turn.EndTimeUs - StartTimeUs)), destination, cancellationToken)
-                    .ConfigureAwait(false);
-            }
+            var path = isolated
+                ? turn.IsolatedAudioPath ?? throw new InvalidOperationException("No isolated audio is available for this turn.")
+                : OriginalAudioPath;
+            var source = new SpeakerWaveFile(path);
+            var offset = isolated ? turn.StemStartSample : 0;
+            await source.CopyRangeAsync(turn.StartSample - offset, turn.EndSample - offset, destination, cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {

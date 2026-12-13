@@ -81,24 +81,13 @@ internal static class SpeakerAnalysisEngine
             }
             File.Delete(input);
             File.Delete(outputPath);
-            var originUs = Microseconds(request.Range.Start);
-            var precision = new SpeakerPrecisionAnalysis(original, directory, originUs, timing, request.MaximumSnapMilliseconds);
-            var transcriber = request.Transcriber;
-            var results = await precision.AnalyzeAsync(output, transcriber is null ? null : transcriber.RecognizeBatchAsync,
-                request.TargetRoleIds is { Count: > 0 }, Report, cancellationToken,
-                transcriber is { NeedsLanguageDetection: true } ? transcriber.PrimeLanguageAsync : null)
-                .ConfigureAwait(false);
             Report(new(FINALIZE));
-            foreach (var stem in output.Turns.Select(turn => turn.StemFile).OfType<string>())
-            {
-                File.Delete(Path.Combine(directory, stem));
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            var ordered = results.OrderBy(value => value.StartTimeUs).ThenBy(value => value.EndTimeUs).ThenBy(value => value.SpeakerId, StringComparer.Ordinal)
-                .Select((value, index) => value with { Index = index }).ToArray();
+            var ordered = SpeakerTimingAlignment.Align(output.Turns, timing.Ranges, original.SampleCount, request.Range, directory,
+                request.MaximumSnapMilliseconds, request.TargetRoleIds is { Count: > 0 }, cancellationToken);
             var used = ordered.Select(turn => turn.SpeakerId).ToHashSet(StringComparer.Ordinal);
             var speakers = output.Speakers.Where(speaker => used.Contains(speaker.SpeakerId)).ToArray();
-            var result = new SpeakerAnalysisResult(resultId, originUs, Microseconds(request.Range.End), directory, speakers, ordered)
+            var result = new SpeakerAnalysisResult(resultId, Microseconds(request.Range.Start), Microseconds(request.Range.End),
+                directory, speakers, ordered)
             {
                 TimingMode = timing.Mode,
                 TimingFallbackReason = timing.FallbackReason
@@ -125,9 +114,6 @@ internal static class SpeakerAnalysisEngine
             }
         }
     }
-
-    internal static long ToSample(long microseconds) =>
-        new MediaTime(microseconds, 1_000_000).ToTimestamp(new(1, SpeakerWaveFile.SAMPLE_RATE), MediaTimeRounding.TO_EVEN).Value;
 
     private static long Microseconds(MediaTime time) => time.ToTimestamp(new(1, 1_000_000), MediaTimeRounding.TO_EVEN).Value;
 }

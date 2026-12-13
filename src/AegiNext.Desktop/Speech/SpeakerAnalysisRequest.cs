@@ -6,7 +6,7 @@ namespace AegiNext.Desktop.Speech;
 
 internal sealed record SpeakerAnalysisRequest(string MediaPath, int AudioStreamIndex, MediaTime MediaOrigin,
     MediaTimeRange Range, SpeakerAnalysisModels Models, IReadOnlyList<SpeakerVoiceReference> References,
-    SpeakerWhisperTranscription? Transcriber, string? KoumoriModelDirectory, string ScratchDirectory,
+    string? KoumoriModelDirectory, string ScratchDirectory,
     Action<AegiTaskProgress> ReportProgress)
 {
     internal IReadOnlyList<Guid>? TargetRoleIds { get; init; }

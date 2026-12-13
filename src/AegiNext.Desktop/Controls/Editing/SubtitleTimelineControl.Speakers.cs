@@ -22,16 +22,16 @@ public sealed partial class SubtitleTimelineControl
     private double SpeakerRowsHeight => areSpeakerRowsVisible ? speakerRows.Count * SPEAKER_ROW_HEIGHT : 0;
     private double SpeakerRowsTop => AudioTracksY + spectrumTrackHeight + waveformTrackHeight;
 
-    internal void SetSpeakerRows(IReadOnlyList<TimelineSpeakerRow> rows, Guid? selection, bool visible)
+    internal void SetSpeakerRows(IReadOnlyList<TimelineSpeakerRow> nextRows, Guid? selection, bool visible)
     {
-        var changedRows = !ReferenceEquals(speakerRows, rows);
+        var changedRows = !ReferenceEquals(speakerRows, nextRows);
         var changedVisibility = areSpeakerRowsVisible != visible;
         if (!changedRows && !changedVisibility && selectedSpeakerTurn == selection)
         {
             return;
         }
 
-        speakerRows = rows;
+        speakerRows = nextRows;
         areSpeakerRowsVisible = visible;
         selectedSpeakerTurn = selection;
         if (changedRows || changedVisibility)
@@ -104,10 +104,6 @@ public sealed partial class SubtitleTimelineControl
                 var border = new Pen(turn.Id == selectedSpeakerTurn ? drawingPalette.Foreground : row.Accent,
                     turn.Id == selectedSpeakerTurn ? 2 : 1, turn.NeedsReview ? DashStyle.Dash : null);
                 context.DrawRectangle(null, border, block, 3, 3);
-                if (block.Width > 26 && turn.Text.Length > 0)
-                {
-                    DrawCenteredText(context, turn.Text, block.Deflate(new Thickness(5, 0)), drawingPalette.Foreground, 11);
-                }
             }
         }
     }

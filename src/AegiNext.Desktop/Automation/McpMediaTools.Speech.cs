@@ -18,16 +18,33 @@ internal sealed partial class McpMediaTools
     {
         var source = session.CaptureMcpMediaSource();
         RequireAudio(source);
-        var range = ReadRange(arguments, source.Document, source.Duration);
+        var byTurn = arguments.TryGetProperty("resultId", out _) || arguments.TryGetProperty("turnId", out _) ||
+            arguments.TryGetProperty("source", out _);
+        var request = byTurn ? ReadSpeakerAudioRequest(session, arguments) : null;
+        var range = request is null ? ReadRange(arguments, source.Document, source.Duration)
+            : new MediaTimeRange(request.Turn.Start, request.Turn.End);
         var language = ReadString(arguments, "language", "auto").ToLowerInvariant();
         var recognizer = new SpeakerWhisperTranscription(session.PreferencesStore.DirectoryPath, language);
         await recognizer.VerifyAsync(cancellationToken);
         using var scratch = new McpMediaArtifactBatch(source.ArtifactRoot);
         var wav = scratch.Stage("speech.wav");
-        var ffmpeg = MediaToolchain.ResolveFfmpeg();
-        await MediaToolchain.ValidateFfmpegAsync(ffmpeg, cancellationToken);
-        await WriteWavAsync(ffmpeg, source, range, wav, true, cancellationToken);
-        var transcript = await recognizer.ReadAsync(wav, range, cancellationToken);
+        if (request is null)
+        {
+            var ffmpeg = MediaToolchain.ResolveFfmpeg();
+            await MediaToolchain.ValidateFfmpegAsync(ffmpeg, cancellationToken);
+            await WriteWavAsync(ffmpeg, source, range, wav, true, cancellationToken);
+        }
+        else
+        {
+            await request.WriteAsync(session, wav, cancellationToken);
+        }
+        var transcript = (await recognizer.ReadAsync(wav, range, cancellationToken)) with
+        {
+            ResultId = request?.ResultId,
+            TurnId = request?.Turn.Id,
+            SpeakerId = request?.Turn.SpeakerId,
+            Source = request?.Source
+        };
         using var artifacts = new McpMediaArtifactBatch(source.ArtifactRoot);
         const string TRANSCRIPT_FILE = "transcript.json";
         await using (var output = File.Open(artifacts.Stage(TRANSCRIPT_FILE), FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -36,9 +53,14 @@ internal sealed partial class McpMediaTools
         }
 
         session.VerifyMcpMediaSource(source);
+        request?.VerifyCurrent(session);
         var preview = TakeInlineTranscript(transcript.Segments);
         var response = McpToolResult.From(new
         {
+            transcript.ResultId,
+            transcript.TurnId,
+            transcript.SpeakerId,
+            transcript.Source,
             transcript.ModelId,
             transcript.ModelName,
             transcript.ComputeBackend,

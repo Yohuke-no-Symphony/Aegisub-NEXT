@@ -28,29 +28,11 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
                     Math.Clamp(windowStart + (long)Math.Round(segment.End * RATE), coreStart, coreEnd), segment.Confidence))
                 .Where(value => value.EndSample > value.StartSample).ToArray();
             var spans = SpeakerActivityMap.Split(local);
-            var occupied = new HashSet<int>();
-            var available = Profiles.ToArray();
             foreach (var group in local.GroupBy(value => value.Speaker))
             {
                 var evidence = GetEvidence(wave, group.Key, spans, group);
-                var matches = available.Where(profile => !occupied.Contains(profile.Index))
-                    .Select(profile => (Profile: profile, Score: SpeakerAcousticProfile.Similarity(profile.Embedding, evidence.Embedding)))
-                    .OrderByDescending(value => value.Score).Take(2).ToArray();
-                SpeakerAcousticProfile global;
-                if (matches.Length > 0 && matches[0].Score >= 0.65 &&
-                    (matches.Length == 1 || matches[0].Score - matches[1].Score >= 0.08))
-                {
-                    global = matches[0].Profile;
-                }
-                else
-                {
-                    global = new(Profiles.Count);
-                    Profiles.Add(global);
-                }
-                occupied.Add(global.Index);
-                global.Observe(evidence.Embedding);
-                global.CleanReference ??= evidence.CleanReference;
-                all.AddRange(group.Select(value => value with { Speaker = global.Index }));
+                Profiles.Add(evidence);
+                all.AddRange(group.Select(value => value with { Speaker = evidence.Index }));
             }
 
             reportProgress(coreEnd, wave.SampleCount);
@@ -87,9 +69,9 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
     }
 
     private SpeakerAcousticProfile GetEvidence(SpeakerWaveFile wave, int speaker, List<SpeakerInferenceTurn> turns,
-        IEnumerable<SpeakerActivityInterval> intervals)
+        IGrouping<int, SpeakerActivityInterval> intervals)
     {
-        var local = new SpeakerAcousticProfile(speaker);
+        var local = new SpeakerAcousticProfile(Profiles.Count);
         var candidates = turns.Where(turn => turn.Speaker == speaker && !turn.IsOverlap && turn.EndSample - turn.StartSample >= RATE)
             .OrderByDescending(turn => turn.EndSample - turn.StartSample).Take(5);
         foreach (var turn in candidates)
@@ -109,7 +91,7 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
             {
                 local.CleanReference = sample;
             }
-            local.Observe(vector);
+            local.Observe(vector, length);
         }
         return local;
     }

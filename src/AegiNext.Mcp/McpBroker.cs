@@ -188,7 +188,7 @@ internal sealed class McpBroker(McpProfile profile)
             resultTool = jobTool.GetString() ?? call.Name;
         }
         if (resultTool is "get_timing_result" or "run_timing_analysis" or "apply_timing_result" or "transcribe_clip" or
-            "run_speaker_analysis" or "get_speaker_result" or "get_speaker_audio" or "apply_speaker_result")
+            "run_speaker_analysis" or "get_speaker_result" or "get_speaker_evidence" or "get_speaker_audio" or "apply_speaker_result")
         {
             if (JsonNode.Parse(result.Data.GetRawText()) is JsonObject data)
             {

@@ -18,9 +18,9 @@ internal sealed class SpeakerTimelineSnapshot
         Speakers = document.Speakers.Concat(analysis?.Speakers ?? []).DistinctBy(speaker => speaker.Id).ToArray();
         Saved = document.Subtitles.Where(line => line.SpeakerId.HasValue || Turns.ContainsKey(line.Id)).ToDictionary(line => line.Id);
         var groups = Saved.Values.Select(line => (Speaker: line.SpeakerId ?? Guid.Empty,
-                Turn: new TimelineSpeakerTurn(line.Id, line.Start, line.End, line.Text, false)))
+                Turn: new TimelineSpeakerTurn(line.Id, line.Start, line.End, false)))
             .Concat(Turns.Values.Where(turn => !Saved.ContainsKey(turn.Id)).Select(turn => (Speaker: turn.SpeakerId,
-                Turn: new TimelineSpeakerTurn(turn.Id, turn.Start, turn.End, turn.Text, turn.NeedsReview))))
+                Turn: new TimelineSpeakerTurn(turn.Id, turn.Start, turn.End, turn.NeedsReview))))
             .ToLookup(item => item.Speaker, item => item.Turn);
         var rows = Speakers.Where(speaker => groups.Contains(speaker.Id))
             .Select(speaker => new TimelineSpeakerRow(speaker.Id, speaker.Name, speaker.Color, groups[speaker.Id])).ToList();
@@ -40,6 +40,6 @@ internal sealed class SpeakerTimelineSnapshot
     internal bool MatchesOriginalAudio(SpeakerTurnPreview turn) => !Saved.TryGetValue(turn.Id, out var line) ||
         line.SpeakerId == turn.SpeakerId && line.Start == turn.Start && line.End == turn.End;
 
-    internal bool CanGenerate(TimelineSpeakerTurn turn) => !Saved.ContainsKey(turn.Id) && Turns.ContainsKey(turn.Id) &&
-        !turn.NeedsReview && !string.IsNullOrWhiteSpace(turn.Text);
+    internal bool CanGenerate(TimelineSpeakerTurn turn) =>
+        !Saved.ContainsKey(turn.Id) && Turns.TryGetValue(turn.Id, out var preview) && preview.CanApply;
 }

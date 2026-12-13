@@ -39,12 +39,32 @@ public sealed class McpSpeakerToolTests
     {
         var tool = Assert.Single(McpMediaTools.Definitions, item => item.Name == "run_speaker_analysis");
         var schema = tool.InputSchema;
-        var timingResultId = schema.GetProperty("properties").GetProperty("timingResultId");
+        var properties = schema.GetProperty("properties");
+        var timingResultId = properties.GetProperty("timingResultId");
+        Assert.False(properties.GetProperty("transcribe").GetProperty("default").GetBoolean());
+        Assert.False(properties.TryGetProperty("language", out _));
 
         Assert.Equal("string", timingResultId.GetProperty("type").GetString());
         Assert.Equal("uuid", timingResultId.GetProperty("format").GetString());
         Assert.False(schema.TryGetProperty("required", out var required) &&
             required.EnumerateArray().Any(field => field.GetString() == "timingResultId"));
+    }
+
+    [Fact]
+    public void SpeakerEvidenceAndIndependentTranscriptionAreReadOnlyWhileGroupReviewIsAMutation()
+    {
+        var tools = McpMediaTools.Definitions;
+        var evidence = Assert.Single(tools, item => item.Name == "get_speaker_evidence");
+        Assert.True(evidence.ReadOnly);
+        var review = Assert.Single(tools, item => item.Name == "review_speaker_group");
+        Assert.False(review.ReadOnly);
+        var transcribe = Assert.Single(tools, item => item.Name == "transcribe_clip");
+        Assert.True(transcribe.ReadOnly);
+        Assert.True(transcribe.LongRunning);
+        var properties = transcribe.InputSchema.GetProperty("properties");
+        Assert.Equal("uuid", properties.GetProperty("resultId").GetProperty("format").GetString());
+        Assert.Equal("uuid", properties.GetProperty("turnId").GetProperty("format").GetString());
+        Assert.Equal(["original", "target"], properties.GetProperty("source").GetProperty("enum").EnumerateArray().Select(value => value.GetString()));
     }
 
     [Fact]

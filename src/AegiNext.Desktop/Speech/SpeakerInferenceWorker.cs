@@ -72,88 +72,24 @@ internal static class SpeakerInferenceWorker
             report(SpeakerInferenceProgress.REFERENCES, referenceCount, referenceCount);
         }
 
+        var index = new SpeakerVoiceIndex(library, SpeakerRecognitionPolicy.ForModel(models.EmbeddingModelId));
         var targeted = request.TargetRoleIds is { Count: > 0 };
-        var overlapCount = turns.Count(turn => turn.IsOverlap);
-        if (targeted || overlapCount > 0)
-        {
-            report(SpeakerInferenceProgress.EXTRACT, 0, targeted ? 0 : overlapCount);
-        }
-        using var voxLock = (targeted || overlapCount > 0) && models.VoxLockEnrollPath is not null && models.VoxLockChunkPath is not null
+        var extraction = targeted || turns.Any(turn => turn.IsOverlap) || index.Count > 1;
+        using var voxLock = extraction && models.VoxLockEnrollPath is not null && models.VoxLockChunkPath is not null
             ? new SpeakerVoxLock(ModelPath(models.VoxLockEnrollPath, "enroll.onnx"), ModelPath(models.VoxLockChunkPath, "chunk.onnx")) : null;
+        void ReportExtraction(long completed, long total) => report(SpeakerInferenceProgress.EXTRACT, completed, total);
         if (targeted)
         {
             if (voxLock is null)
             {
                 throw new InvalidOperationException("Target speaker analysis requires both VoxLock models.");
             }
-            return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, library, turns, wave, diarizer, voxLock,
-                (completed, total) => report(SpeakerInferenceProgress.EXTRACT, completed, total));
-        }
-        var speakers = new List<AnalyzedSpeaker>();
-        var matches = diarizer.Profiles.ToDictionary(profile => profile.Index, profile => Match(library, profile));
-        var processedOverlaps = 0L;
-        foreach (var profile in diarizer.Profiles)
-        {
-            var match = matches[profile.Index];
-            if (match.Enrollment is { } enrollment && matches.Any(other => other.Key != profile.Index &&
-                other.Value.Enrollment?.Reference.RoleId == enrollment.Reference.RoleId &&
-                other.Value.Score > match.Score - 0.08))
-            {
-                match = (null, match.Score);
-            }
-            var display = match.Enrollment?.Reference.Name ?? $"S{profile.Index + 1}";
-            speakers.Add(new(SpeakerId(profile.Index), match.Enrollment?.Reference.RoleId, display, match.Score));
-            var reference = match.Enrollment;
-            if (voxLock is not null && reference is { CanUseVoxLock: false } shortReference)
-            {
-                reference = library.Where(candidate => candidate.CanUseVoxLock && candidate.Reference.RoleId == shortReference.Reference.RoleId)
-                    .MaxBy(candidate => SpeakerAcousticProfile.Similarity(candidate.Embedding, profile.Embedding));
-            }
-            var samples = reference?.Samples ?? profile.CleanReference;
-            var enrolled = samples is not null && voxLock is not null && voxLock.Enroll(samples);
-            for (var i = 0; i < turns.Count; i++)
-            {
-                var turn = turns[i];
-                if (turn.Speaker != profile.Index)
-                {
-                    continue;
-                }
-                if (!turn.IsOverlap)
-                {
-                    if (match.Enrollment is null && match.Score.HasValue)
-                    {
-                        turns[i] = turn with { ReviewReason = "speaker_identity_uncertain" };
-                    }
-                    continue;
-                }
-                report(SpeakerInferenceProgress.EXTRACT, processedOverlaps++, overlapCount);
-                if (!enrolled || voxLock is null)
-                {
-                    turns[i] = turn with { ReviewReason = voxLock is null ? "extraction_model_unavailable" : "speaker_reference_unavailable" };
-                    continue;
-                }
-                var start = Math.Max(0, turn.StartSample - RATE / 4);
-                var end = Math.Min(wave.SampleCount, turn.EndSample + RATE / 4);
-                var mixture = wave.Read(start, checked((int)(end - start)));
-                var isolated = voxLock.Isolate(mixture);
-                var stem = isolated[(int)(turn.StartSample - start)..(int)(turn.EndSample - start)];
-                var verification = diarizer.Embed(stem);
-                if (!SpeakerDiarizer.HasSignal(stem) || (verification is not null &&
-                    SpeakerAcousticProfile.Similarity(verification, match.Enrollment?.Embedding ?? profile.Embedding) < 0.35))
-                {
-                    turns[i] = turn with { ReviewReason = "target_voice_unverified" };
-                    continue;
-                }
-                var filename = $"isolated-{i}.wav";
-                SpeakerWaveFile.Write(filename, stem);
-                turns[i] = turn with { StemFile = filename, ReviewReason = "overlap_review" };
-            }
-        }
-        if (overlapCount > 0)
-        {
-            report(SpeakerInferenceProgress.EXTRACT, overlapCount, overlapCount);
+            return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, index, turns, wave, diarizer, voxLock, ReportExtraction);
         }
 
+        var speakers = SpeakerIdentityResolver.Resolve(diarizer.Profiles, turns, index).ToList();
+        var extractionPass = new SpeakerMixtureAnalysis(wave, diarizer, index, voxLock);
+        extractionPass.Verify(turns, speakers, ReportExtraction);
         return new(speakers, turns);
     }
 
@@ -165,15 +101,6 @@ internal static class SpeakerInferenceWorker
         {
             yield return turn with { StartSample = start, EndSample = Math.Min(turn.EndSample, start + 60 * RATE) };
         }
-    }
-
-    private static (SpeakerEnrollment? Enrollment, double? Score) Match(List<SpeakerEnrollment> library, SpeakerAcousticProfile profile)
-    {
-        var ranked = library.Select(value => (Enrollment: value, Score: SpeakerAcousticProfile.Similarity(value.Embedding, profile.Embedding)))
-            .GroupBy(value => value.Enrollment.Reference.RoleId)
-            .Select(group => group.MaxBy(value => value.Score)).OrderByDescending(value => value.Score).Take(2).ToArray();
-        return ranked.Length > 0 && ranked[0].Score >= 0.65 && (ranked.Length == 1 || ranked[0].Score - ranked[1].Score >= 0.10)
-            ? ranked[0] : (null, ranked.Length > 0 && ranked[0].Score >= 0.5 ? ranked[0].Score : null);
     }
 
     private static string ModelPath(string path, string alias)

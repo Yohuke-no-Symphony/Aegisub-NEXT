@@ -12,8 +12,8 @@ internal sealed class SpeakerResultRow(TimelineSpeakerRow speaker, TimelineSpeak
     public Guid Id => Turn.Id;
     public string SpeakerName => speaker.Name;
     public IBrush Accent => speaker.Accent;
-    public string Text => Turn.Text;
     public bool NeedsReview => Turn.NeedsReview;
     public string StartText { get; } = TimelineTimeText.Format(turn.Start);
-    public string RangeText => $"{StartText} – {TimelineTimeText.Format(Turn.End)}";
+    public string EndText { get; } = TimelineTimeText.Format(turn.End);
+    public string RangeText => $"{StartText} – {EndText}";
 }

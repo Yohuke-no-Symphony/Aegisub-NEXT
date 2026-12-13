@@ -44,7 +44,7 @@ internal sealed partial class WorkbenchSession
             await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
             var token = lifetime.Token;
             token.ThrowIfCancellationRequested();
-            if (!target)
+            if (!target && (controller.Snapshot.Start ?? MediaTime.Zero) == speakerSource!.Binding.MediaOrigin)
             {
                 await AuditionMcpRangeAsync(turn.Start, turn.End, token);
                 return;
@@ -53,7 +53,7 @@ internal sealed partial class WorkbenchSession
             targetPlaybackCancellation = lifetime;
             using var scratch = new McpMediaArtifactBatch(ScratchDirectory);
             var wav = scratch.Stage("speaker.wav");
-            await WriteSpeakerAudioAsync(resultId, turn.Id, true, wav, token);
+            await WriteSpeakerAudioAsync(resultId, turn.Id, target, wav, token);
             GetSpeakerPreview(resultId);
             var duration = new MediaTime(new SpeakerWaveFile(wav).SampleCount, SpeakerWaveFile.SAMPLE_RATE);
             await SpeakerVoiceLibraryService.PlayFileAsync(wav, duration, ViewModel.Preview.IsMuted ? 0 : preferences.Volume, token);
@@ -127,7 +127,8 @@ internal sealed partial class WorkbenchSession
         }
 
         SpeakerVoiceLibraryService.ValidateSampleDuration(turn.End - turn.Start);
-        var (speaker, requireExisting) = ResolveVoiceRegistration(name, profileId, requireExistingProfile, turn.SpeakerId);
+        var (speaker, requireExisting) = ResolveVoiceRegistration(name, profileId, requireExistingProfile,
+            turn.SpeakerId == Guid.Empty ? null : turn.SpeakerId);
         var source = speakerSource!;
         using var scratch = new McpMediaArtifactBatch(ScratchDirectory);
         var path = scratch.Stage("reference.wav");
@@ -137,10 +138,22 @@ internal sealed partial class WorkbenchSession
         var saved = await applicationContext.VoiceLibrary.RegisterNormalizedAsync(speaker, path, requireExisting, token);
         if (SpeakerPreview is { } current && current.ResultId == preview.ResultId)
         {
+            var savedLines = DocumentSnapshot.Subtitles.Select(line => line.Id).ToHashSet();
+            var revised = current.Turns.Select(item =>
+            {
+                var sameGroup = turn.GroupId.HasValue && item.GroupId == turn.GroupId;
+                if ((item.Id != turn.Id && (!sameGroup || item.IsIndividuallyReviewed)) || savedLines.Contains(item.Id))
+                {
+                    return item;
+                }
+                return item with { SpeakerId = saved.Id, SuggestedSpeakerId = null, VoiceMatchScore = null,
+                    HasTargetAudio = (item.SuggestedSpeakerId ?? item.SpeakerId) == saved.Id && item.HasTargetAudio };
+            }).ToArray();
             SpeakerPreview = current with
             {
-                Speakers = current.Speakers.Where(role => role.Id != turn.SpeakerId && role.Id != saved.Id).Append(saved).ToArray(),
-                Turns = current.Turns.Select(item => item.SpeakerId == turn.SpeakerId ? item with { SpeakerId = saved.Id, VoiceMatchScore = null } : item).ToArray()
+                Speakers = current.Speakers.Where(role => role.Id != saved.Id &&
+                    (role.Id != turn.SpeakerId || revised.Any(item => item.SpeakerId == role.Id))).Append(saved).ToArray(),
+                Turns = revised
             };
             SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -153,7 +166,7 @@ internal sealed partial class WorkbenchSession
         var voices = applicationContext.EffectLibrary.Snapshot.Voices;
         if (profileId is { } existingId)
         {
-            if (voices.FirstOrDefault(voice => voice.Speaker.Id == existingId) is { } voice)
+            if (voices.FirstOrDefault(item => item.Speaker.Id == existingId) is { } voice)
             {
                 return (voice.Speaker, true);
             }

@@ -5,27 +5,26 @@ internal sealed class SpeakerAcousticProfile(int index)
     internal int Index { get; } = index;
     internal float[]? Embedding { get; private set; }
     internal float[]? CleanReference { get; set; }
-    private int observations;
+    private float[]? sum;
+    internal long EvidenceSamples { get; private set; }
+    internal List<float[]> Observations { get; } = [];
 
-    internal void Observe(float[]? embedding)
+    internal void Observe(float[] embedding, int samples)
     {
-        if (embedding is null)
+        sum ??= new float[embedding.Length];
+        if (embedding.Length != sum.Length)
         {
-            return;
+            throw new InvalidDataException("Incompatible speaker embedding dimensions.");
         }
-        if (Embedding is null)
+        for (var index = 0; index < sum.Length; index++)
         {
-            Embedding = embedding.ToArray();
+            sum[index] += embedding[index];
         }
-        else
-        {
-            for (var i = 0; i < Embedding.Length; i++)
-            {
-                Embedding[i] = (Embedding[i] * observations + embedding[i]) / (observations + 1);
-            }
-            Normalize(Embedding);
-        }
-        observations++;
+
+        var mean = sum.ToArray();
+        Embedding = Normalize(mean) ? mean : null;
+        EvidenceSamples += samples;
+        Observations.Add(embedding);
     }
 
     internal static bool Normalize(float[] value)

@@ -99,6 +99,10 @@ public sealed class McpMediaToolTests
         var unavailable = await Assert.ThrowsAsync<McpOperationException>(() => Analyze(
             new { timingResultId = Guid.NewGuid(), transcribe = false }));
 
+        var deprecated = await Assert.ThrowsAsync<McpOperationException>(() => Analyze(new { transcribe = true }));
+        Assert.Equal("invalid_arguments", deprecated.Code);
+        Assert.Contains("transcribe_clip", deprecated.Message, StringComparison.Ordinal);
+
         Assert.Equal("invalid_arguments", malformed.Code);
         Assert.Equal("invalid_arguments", empty.Code);
         Assert.Equal("timing_result_unavailable", unavailable.Code);
@@ -119,12 +123,10 @@ public sealed class McpMediaToolTests
             "歌詞", false, null, false, 1);
         var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), MediaTime.Zero, new(1), [speaker], [assigned, unassigned])
         {
-            TimingMode = "whisper_only",
+            TimingMode = "activity_only",
             TimingFallbackReason = "koumori_unavailable"
         };
-        const BindingFlags sessionMembers = BindingFlags.Instance | BindingFlags.NonPublic;
-        typeof(WorkbenchSession).GetProperty(nameof(WorkbenchSession.SpeakerPreview), sessionMembers)!.SetValue(context.Session, preview);
-        typeof(WorkbenchSession).GetField("speakerSource", sessionMembers)!.SetValue(context.Session, context.Session.CaptureMcpMediaSource());
+        InstallSpeakerPreview(context.Session, preview);
         var tools = new McpMediaTools();
         Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(context.Session, name,
             JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
@@ -132,7 +134,7 @@ public sealed class McpMediaToolTests
 
         var page = (await Call("get_speaker_result", new { resultId = preview.ResultId, offset = 1, limit = 1 })).Data;
         var item = Assert.Single(page.GetProperty("items").EnumerateArray());
-        Assert.Equal("whisper_only", page.GetProperty("timingMode").GetString());
+        Assert.Equal("activity_only", page.GetProperty("timingMode").GetString());
         Assert.Equal("koumori_unavailable", page.GetProperty("timingFallbackReason").GetString());
         Assert.Equal(speaker.Id, Assert.Single(page.GetProperty("speakers").EnumerateArray()).GetProperty("id").GetGuid());
         Assert.Equal(2, page.GetProperty("total").GetInt32());
@@ -156,6 +158,147 @@ public sealed class McpMediaToolTests
             Call("apply_speaker_result", new { resultId = preview.ResultId, turnIds = new[] { unassigned.Id } }));
         Assert.Equal("speaker_review_required", apply.Code);
         Assert.Same(original, context.Editor.Snapshot);
+    }
+
+    [Fact]
+    public async Task SpeakerEvidenceIsScopedAndGroupReviewSkipsIndividualCorrectionsAndSavedTurns()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "audio.wav");
+        SpeakerWaveFile.Write(path, new float[8 * SpeakerWaveFile.SAMPLE_RATE]);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(8), videoStream: null, audioStream: 0);
+        var a = new ProjectSpeaker { Name = "A" };
+        var b = new ProjectSpeaker { Name = "B" };
+        var resultId = Guid.NewGuid();
+        var groupId = Guid.NewGuid();
+        var first = new SpeakerTurnPreview(Guid.NewGuid(), a.Id, new(1), new(2), "", false, null, false, 0) { GroupId = groupId };
+        var weak = new SpeakerTurnPreview(Guid.NewGuid(), a.Id, new(2), new(5), "", false, "speaker_identity_uncertain", false, 1)
+        {
+            GroupId = groupId, SuggestedSpeakerId = b.Id, EvidenceCount = 2, EvidenceSamples = 48000,
+            SampleEvidence = [new(b.Id, 0, 0.66, 0.72)],
+            LocalCandidates = [new(b.Id, "B", 0.68, 0.69, 3, 3)],
+            Candidates = [new(b.Id, "B", 0.62, 0.66, 2, 3), new(a.Id, "A", 0.59, 0.61, 1, 2)]
+        };
+        var manual = first with { Id = Guid.NewGuid(), Start = new(5), End = new(6), SourceIndex = 2 };
+        var outside = weak with { Id = Guid.NewGuid(), GroupId = Guid.NewGuid(), Start = new(6), End = new(7), SourceIndex = 3 };
+        var preview = new SpeakerAnalysisPreview(resultId, MediaTime.Zero, new(8), [a, b], [first, weak, manual, outside]);
+        InstallSpeakerPreview(context.Session, preview);
+        var tools = new McpMediaTools();
+        Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(context.Session, name,
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+
+        var rows = (await Call("get_speaker_result", new { resultId, groupId, offset = 1, limit = 1 })).Data;
+        Assert.Equal(3, rows.GetProperty("total").GetInt32());
+        var row = Assert.Single(rows.GetProperty("items").EnumerateArray());
+        Assert.Equal(groupId, row.GetProperty("groupId").GetGuid());
+        Assert.Equal(b.Id, row.GetProperty("suggestedSpeakerId").GetGuid());
+        Assert.False(row.TryGetProperty("confirmedSpeakerId", out _));
+        Assert.False(row.GetProperty("canApply").GetBoolean());
+        var evidence = (await Call("get_speaker_evidence", new { resultId, turnId = weak.Id })).Data;
+        Assert.Equal(groupId, evidence.GetProperty("groupId").GetGuid());
+        Assert.Equal(3_000_000, evidence.GetProperty("evidenceDurationUs").GetInt64());
+        Assert.Equal(2, evidence.GetProperty("evidenceCount").GetInt32());
+        Assert.Equal(2, evidence.GetProperty("candidates").GetArrayLength());
+        Assert.Equal(2, evidence.GetProperty("candidates")[0].GetProperty("supportingSamples").GetInt32());
+        Assert.Equal(0.72, evidence.GetProperty("sampleEvidence")[0].GetProperty("peerScore").GetDouble());
+        Assert.Equal(0.68, evidence.GetProperty("localCandidates")[0].GetProperty("score").GetDouble());
+        Assert.Equal([first.Id, manual.Id], evidence.GetProperty("neighbors").EnumerateArray().Select(item => item.GetProperty("turnId").GetGuid()));
+        var group = (await Call("get_speaker_evidence", new { resultId, groupId })).Data;
+        Assert.Equal(weak.Id, group.GetProperty("representatives")[0].GetProperty("turnId").GetGuid());
+        Assert.Same(preview, context.Session.SpeakerPreview);
+        Assert.Equal("invalid_arguments", (await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("get_speaker_evidence", new { resultId, groupId, turnId = first.Id }))).Code);
+        Assert.Equal("speaker_group_missing", (await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("get_speaker_evidence", new { resultId, groupId = Guid.NewGuid() }))).Code);
+
+        await Call("apply_speaker_result", new { resultId, turnIds = new[] { first.Id } });
+        await Call("review_speaker_turn", new { resultId, turnId = manual.Id, speakerId = a.Id, text = "人工校正" });
+        var review = (await Call("review_speaker_group", new { resultId, groupId, speakerId = b.Id })).Data;
+        Assert.Equal(1, review.GetProperty("updatedCount").GetInt32());
+        var current = context.Session.GetSpeakerPreview(resultId);
+        Assert.Equal(a.Id, current.Turns[0].SpeakerId);
+        Assert.Equal(b.Id, current.Turns[1].SpeakerId);
+        Assert.Equal(a.Id, current.Turns[2].SpeakerId);
+        Assert.True(current.Turns[2].IsIndividuallyReviewed);
+        Assert.True(current.Turns[3].NeedsReview);
+        var before = context.Editor.Snapshot;
+        var applied = (await Call("apply_speaker_result", new { resultId })).Data;
+        Assert.Equal(2, applied.GetProperty("appliedCount").GetInt32());
+        var lines = context.Editor.Snapshot.Subtitles;
+        Assert.Contains(lines, line => line.Id == weak.Id && line.Text == "" && line.SpeakerId == b.Id);
+        Assert.Contains(lines, line => line.Id == manual.Id && line.Text == "人工校正" && line.SpeakerId == a.Id);
+        Assert.DoesNotContain(lines, line => line.Id == outside.Id);
+        Assert.Equal(0, (await Call("apply_speaker_result", new { resultId })).Data.GetProperty("appliedCount").GetInt32());
+        var savedPath = Path.Combine(temporary.Path, "speakers.aegn");
+        await ProjectStore.SaveAsync(context.Editor.Snapshot, savedPath);
+        var reopened = await ProjectStore.LoadAsync(savedPath);
+        Assert.Contains(reopened.Subtitles, line => line.Id == weak.Id && line.Text == "" && line.SpeakerId == b.Id);
+        Assert.Contains(reopened.Subtitles, line => line.Id == manual.Id && line.Text == "人工校正" && line.SpeakerId == a.Id);
+        Assert.Contains(reopened.Tracks, track => track.SpeakerId == b.Id);
+        Assert.True(context.Editor.Undo());
+        Assert.Same(before, context.Editor.Snapshot);
+    }
+
+    [Fact]
+    public async Task TranscribeTurnRejectsAmbiguousStaleAndUnavailableAudioBeforeLoadingWhisper()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "audio.wav");
+        SpeakerWaveFile.Write(path, new float[SpeakerWaveFile.SAMPLE_RATE]);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(1), videoStream: null, audioStream: 0);
+        var role = new ProjectSpeaker { Name = "A" };
+        var resultId = Guid.NewGuid();
+        var turnId = Guid.NewGuid();
+        var turn = new SpeakerTurnPreview(turnId, role.Id, new(0), new(1), "", false, null, false, 0);
+        var preview = new SpeakerAnalysisPreview(resultId, MediaTime.Zero, new(1), [role], [turn]);
+        InstallSpeakerPreview(context.Session, preview);
+        static async Task<string> Error(WorkbenchSession session, object args)
+        {
+            var error = await Assert.ThrowsAsync<McpOperationException>(() => new McpMediaTools().ExecuteAsync(session, "transcribe_clip",
+                JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None));
+            return error.Code;
+        }
+
+        Assert.Equal("invalid_arguments", await Error(context.Session, new { resultId, turnId, source = "original", startTimeUs = 0, endTimeUs = 100000 }));
+        Assert.Equal("invalid_arguments", await Error(context.Session, new { resultId, turnId, source = "original", subtitleId = Guid.NewGuid() }));
+        Assert.Equal("invalid_arguments", await Error(context.Session, new { resultId, turnId }));
+        Assert.Equal("invalid_arguments", await Error(context.Session, new { resultId, turnId, source = "unknown" }));
+        Assert.Equal("speaker_audio_unavailable", await Error(context.Session, new { resultId, turnId, source = "target" }));
+        Assert.Equal("speaker_result_unavailable", await Error(context.Session, new { resultId = Guid.NewGuid(), turnId, source = "original" }));
+        Assert.Equal("speaker_turn_missing", await Error(context.Session, new { resultId, turnId = Guid.NewGuid(), source = "original" }));
+        Assert.Equal("speech_model_missing", await Error(context.Session, new { resultId, turnId, source = "original" }));
+        Assert.Same(preview, context.Session.SpeakerPreview);
+    }
+
+    [Fact]
+    public async Task SpeakerTurnAudioTracksItsAnalysisAndRejectsLateAttributionChanges()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "audio.wav");
+        SpeakerWaveFile.Write(path, new float[8 * SpeakerWaveFile.SAMPLE_RATE]);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(8), videoStream: null, audioStream: 0);
+        var role = new ProjectSpeaker { Name = "A" };
+        var other = new ProjectSpeaker { Name = "B" };
+        var turn = new SpeakerTurnPreview(Guid.NewGuid(), role.Id, new(4), new(5), "", true, "overlap_review", true, 0);
+        var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(3), new(5), [role, other], [turn]);
+        var directory = Directory.CreateDirectory(Path.Combine(temporary.Path, "analysis")).FullName;
+        var stem = Path.Combine(directory, "stem.wav");
+        SpeakerWaveFile.Write(stem, Enumerable.Repeat(0.5f, SpeakerWaveFile.SAMPLE_RATE).ToArray());
+        var result = InstallSpeakerAudio(context.Session, preview, directory, stem);
+        SpeakerWaveFile.Write(result.OriginalAudioPath, Enumerable.Repeat(-0.2f, 2 * SpeakerWaveFile.SAMPLE_RATE).ToArray());
+        var request = new McpSpeakerAudioRequest(preview.ResultId, turn, "target");
+        var target = Path.Combine(temporary.Path, "target.wav");
+        await request.WriteAsync(context.Session, target, CancellationToken.None);
+        var mix = Path.Combine(temporary.Path, "mix.wav");
+        await (request with { Source = "original" }).WriteAsync(context.Session, mix, CancellationToken.None);
+        Assert.Equal(SpeakerWaveFile.SAMPLE_RATE, new SpeakerWaveFile(target).SampleCount);
+        Assert.Equal(0.5f, new SpeakerWaveFile(target).Read(0, 1)[0]);
+        Assert.InRange(new SpeakerWaveFile(mix).Read(0, 1)[0], -0.21f, -0.19f);
+        context.Session.AssignSpeakerTurn(preview.ResultId, turn.Id, other.Id);
+        Assert.Equal("speaker_turn_changed", Assert.Throws<McpOperationException>(() => request.VerifyCurrent(context.Session)).Code);
+        context.Session.ClearSpeakerAnalysis();
+        Assert.Equal("speaker_result_unavailable", Assert.Throws<McpOperationException>(() => request.VerifyCurrent(context.Session)).Code);
+        Assert.False(Directory.Exists(directory));
     }
 
     [PreviewQualityNativeFact]
@@ -230,9 +373,10 @@ public sealed class McpMediaToolTests
         var turn = Assert.Single(rows.Data.GetProperty("items").EnumerateArray());
         var turnId = turn.GetProperty("turnId").GetGuid();
         var speakerId = turn.GetProperty("speakerId").GetGuid();
-        Assert.True(turn.GetProperty("needsReview").GetBoolean());
-        Assert.Equal("speaker_review_required", (await Assert.ThrowsAsync<McpOperationException>(() =>
-            Call("apply_speaker_result", new { resultId, turnIds = new[] { turnId } }))).Code);
+        Assert.Equal(string.Empty, turn.GetProperty("text").GetString());
+        Assert.NotEqual(Guid.Empty, turn.GetProperty("groupId").GetGuid());
+        var evidence = await Call("get_speaker_evidence", new { resultId, turnId });
+        Assert.Equal(turnId, evidence.Data.GetProperty("turnId").GetGuid());
         var wav = await Call("get_speaker_audio", new { resultId, turnId, source = "original" });
         Assert.Equal("audio/wav", wav.Audio?.MimeType);
         Assert.True(wav.Audio!.Data.AsSpan(0, 4).SequenceEqual("RIFF"u8));
@@ -296,9 +440,7 @@ public sealed class McpMediaToolTests
             var turn = new SpeakerTurnPreview(Guid.NewGuid(), candidate.Id, new(6), new(10), string.Empty, false, null, false, 0);
             var shortTurn = turn with { Id = Guid.NewGuid(), End = new(8) };
             var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(6), new(10), [candidate], [shortTurn, turn]);
-            const BindingFlags sessionMembers = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(WorkbenchSession).GetProperty(nameof(WorkbenchSession.SpeakerPreview), sessionMembers)!.SetValue(source.Session, preview);
-            typeof(WorkbenchSession).GetField("speakerSource", sessionMembers)!.SetValue(source.Session, source.Session.CaptureMcpMediaSource());
+            InstallSpeakerPreview(source.Session, preview);
             var shortUtterance = await Assert.ThrowsAsync<InvalidDataException>(() => Call("register_speaker_sample",
                 new { speakerId = role.Id, resultId = preview.ResultId, turnId = shortTurn.Id }));
             Assert.Equal(Localization.Get("Speaker.SampleLength"), shortUtterance.Message);
@@ -353,7 +495,9 @@ public sealed class McpMediaToolTests
         Assert.True(File.Exists(media));
         Assert.True(File.Exists(existingModel));
         await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
-        var model = await new McpSpeechModelStore(context.DirectoryPath).ImportAsync(existingModel, null, CancellationToken.None);
+        var store = new McpSpeechModelStore(context.DirectoryPath);
+        var model = await store.ImportAsync(existingModel, null, CancellationToken.None);
+        await store.ActivateAsync(model, CancellationToken.None);
         var original = context.Editor.Snapshot;
         var tools = new McpMediaTools();
 
@@ -377,6 +521,46 @@ public sealed class McpMediaToolTests
         using var transcript = JsonDocument.Parse(await File.ReadAllTextAsync(path));
         Assert.Equal(model.Id, transcript.RootElement.GetProperty("modelId").GetString());
         Assert.Same(original, context.Editor.Snapshot);
+    }
+
+    [McpSpeechRuntimeFact]
+    public async Task TranscribesOnlyTheSelectedStemOnTheOriginalProjectClock()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "silent-mix.wav");
+        SpeakerWaveFile.Write(path, new float[17 * SpeakerWaveFile.SAMPLE_RATE]);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(17), videoStream: null, audioStream: 0);
+        var store = new McpSpeechModelStore(context.DirectoryPath);
+        var model = await store.ImportAsync(
+            Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MODEL")!, null, CancellationToken.None);
+        await store.ActivateAsync(model, CancellationToken.None);
+        var role = new ProjectSpeaker { Name = "Selected" };
+        var turn = new SpeakerTurnPreview(Guid.NewGuid(), role.Id, new(7), new(16), "", true, "overlap_review", true, 0);
+        var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(6), new(16), [role], [turn]);
+        var directory = Directory.CreateDirectory(Path.Combine(temporary.Path, "analysis")).FullName;
+        var stem = Path.Combine(directory, "isolated.wav");
+        await McpMediaTools.WriteWavAsync(MediaToolchain.ResolveFfmpeg(), Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MEDIA")!,
+            0, new(1), new(9), stem, true, CancellationToken.None);
+        var audio = InstallSpeakerAudio(context.Session, preview, directory, stem);
+        SpeakerWaveFile.Write(audio.OriginalAudioPath, new float[10 * SpeakerWaveFile.SAMPLE_RATE]);
+        var original = context.Editor.Snapshot;
+        var request = JsonSerializer.SerializeToElement(new { preview.ResultId, TurnId = turn.Id, source = "target", language = "en" }, McpJson.Options);
+
+        var data = (await new McpMediaTools().ExecuteAsync(context.Session, "transcribe_clip", request, CancellationToken.None)).Data;
+
+        Assert.Equal(7_000_000, data.GetProperty("startTimeUs").GetInt64());
+        Assert.Equal(16_000_000, data.GetProperty("endTimeUs").GetInt64());
+        Assert.Equal("target", data.GetProperty("source").GetString());
+        Assert.Equal(turn.Id, data.GetProperty("turnId").GetGuid());
+        var segments = data.GetProperty("segments").EnumerateArray().ToArray();
+        Assert.Contains("country", string.Join(' ', segments.Select(segment => segment.GetProperty("text").GetString())), StringComparison.OrdinalIgnoreCase);
+        Assert.All(segments, segment =>
+        {
+            Assert.InRange(segment.GetProperty("startTimeUs").GetInt64(), 7_000_000, 15_999_999);
+            Assert.InRange(segment.GetProperty("endTimeUs").GetInt64(), 7_000_001, 16_000_000);
+        });
+        Assert.Same(original, context.Editor.Snapshot);
+        Assert.Same(preview, context.Session.SpeakerPreview);
     }
 
     [McpSpeechRuntimeFact(requireAlternate: true)]
@@ -513,6 +697,26 @@ public sealed class McpMediaToolTests
         Assert.True(context.Editor.Undo());
         Assert.Same(original, context.Editor.Snapshot);
         Assert.False(context.Editor.CanUndo);
+    }
+
+    private static SpeakerAnalysisResult InstallSpeakerAudio(WorkbenchSession session, SpeakerAnalysisPreview preview, string directory, string stem)
+    {
+        InstallSpeakerPreview(session, preview);
+        var turn = Assert.Single(preview.Turns);
+        static long Ticks(MediaTime time, int rate) => time.ToTimestamp(new(1, rate), MediaTimeRounding.TO_EVEN).Value;
+        var startSample = Ticks(turn.Start - preview.Start, SpeakerWaveFile.SAMPLE_RATE);
+        var endSample = Ticks(turn.End - preview.Start, SpeakerWaveFile.SAMPLE_RATE);
+        var result = new SpeakerAnalysisResult(preview.ResultId, Ticks(preview.Start, 1_000_000), Ticks(preview.End, 1_000_000),
+            directory, [], [new(0, "speaker-1", startSample, endSample, turn.Start, turn.End, turn.IsOverlap, turn.ReviewReason, stem, startSample)]);
+        typeof(WorkbenchSession).GetField("speakerAudio", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(session, result);
+        return result;
+    }
+
+    private static void InstallSpeakerPreview(WorkbenchSession session, SpeakerAnalysisPreview preview)
+    {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(WorkbenchSession).GetProperty(nameof(WorkbenchSession.SpeakerPreview), members)!.SetValue(session, preview);
+        typeof(WorkbenchSession).GetField("speakerSource", members)!.SetValue(session, session.CaptureMcpMediaSource());
     }
 
     private static async Task<WorkspaceSessionTestContext> OpenMediaAsync(string path, MediaTime origin, MediaTime duration,

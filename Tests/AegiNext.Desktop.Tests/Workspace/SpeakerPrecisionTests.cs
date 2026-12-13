@@ -1,204 +1,209 @@
 using AegiNext.Core.Timing;
-using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Speech;
+using AegiNext.Koumori;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
 public sealed class SpeakerPrecisionTests
 {
-    [Fact]
-    public void SharedSpeakerWindowsAbsorbCandidateFringesAndPreserveIndependentShortCandidates()
-    {
-        var windows = SpeakerPrecisionWindows.Plan([new(0, Samples(1), Samples(3.8), false), new(0, Samples(4.2), Samples(6), false)],
-            [new(Samples(0.75), Samples(4.05)), new(Samples(4.15), Samples(6.35)), new(Samples(7.2), Samples(7.5))], Samples(10), false);
+    private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
 
-        Assert.Collection(windows, window =>
+    [Fact]
+    public void AdjacentSentencesStaySeparateAndShortPausesStayEmpty()
+    {
+        var result = Align([new(0, 81_280, 230_560, false)],
+            [new(81_440, 118_560), new(119_840, 162_400), new(162_400, 195_360), new(201_120, 233_760)]);
+
+        Assert.Equal([(81_440L, 118_560L), (119_840L, 162_400L), (162_400L, 195_360L), (201_120L, 233_760L)],
+            result.Select(turn => (turn.StartSample, turn.EndSample)));
+        Assert.All(result, turn =>
         {
-            Assert.Equal((Samples(1), Samples(6)), (window.Start, window.End));
-            Assert.Equal(0, window.Region.Turn?.Speaker);
-            Assert.False(window.Region.Unassigned);
-        }, window =>
-        {
-            Assert.Equal((Samples(7.2), Samples(7.5)), (window.Start, window.End));
-            Assert.True(window.Region.Unassigned);
+            Assert.Equal("speaker-1", turn.SpeakerId);
+            Assert.Null(turn.ReviewReason);
         });
     }
 
     [Fact]
-    public void MostlyUnsupportedLongSpeakerActivityKeepsItsThinCandidateEdgesInReview()
+    public void ASharedCandidateNeverSpansASpeakerChangeOrLosesOverlap()
     {
-        var windows = SpeakerPrecisionWindows.Plan([new(0, Samples(3), Samples(14), false)],
-            [new(Samples(3.2), Samples(4.8)), new(Samples(12.4), Samples(14))], Samples(17), false);
+        SpeakerInferenceTurn[] turns =
+        [
+            new(1, 3 * RATE, 4 * RATE, false),
+            new(0, 2 * RATE, 3 * RATE, true, "overlap_review"),
+            new(1, 2 * RATE, 3 * RATE, true, "speaker_reference_unavailable"),
+            new(0, RATE, 2 * RATE, false),
+            new(2, 4 * RATE, 5 * RATE, false)
+        ];
 
-        Assert.True(windows.Length > 1);
-        Assert.All(windows, window =>
-        {
-            Assert.True(window.Region.Unassigned);
-            Assert.True(window.Region.ReviewActivity);
-        });
-        Assert.True(windows[0].Start < Samples(3));
-        Assert.True(windows[^1].End > Samples(14));
-    }
+        var result = Align(turns, [new(RATE, 5 * RATE)]);
 
-    [Fact]
-    public async Task ContinuousWindowsKeepCandidateGapsAndRecoverUnassignedVoiceOutsideKoumori()
-    {
-        var directory = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var path = Path.Combine(directory, "source.wav");
-            SpeakerWaveFile.Write(path, Enumerable.Repeat(0.1f, Samples(24)).ToArray());
-            var precision = new SpeakerPrecisionAnalysis(new(path), directory, 0,
-                new("koumori", null, [new(Samples(3), Samples(5)), new(Samples(6), Samples(8))]), null);
-            var results = await precision.AnalyzeAsync(new([], [new(0, Samples(3), Samples(8), false), new(1, Samples(11), Samples(21), false)]),
-                (windows, _, _, _, _) =>
-                {
-                    Assert.All(windows, input =>
-                    {
-                        var wave = new SpeakerWaveFile(input.AudioPath);
-                        Assert.InRange(wave.SampleCount, 1L, Samples(12));
-                        Assert.All(wave.Read(0, (int)wave.SampleCount), sample => Assert.InRange(sample, 0.09f, 0.11f));
-                    });
-                    var recognized = windows.Select(input => (IReadOnlyList<SpeakerRecognizedSegment>)(input.Range.Start < new MediaTime(6)
-                        ? [new(3_400_000, 7_400_000, "continuous speech")] : input.Range.Start < new MediaTime(12)
-                            ? [new(11_500_000, 13_500_000, "first phrase")] :
-                            input.Range.Start < new MediaTime(16) ? [new(15_900_000, 17_100_000, "second phrase")] :
-                                [new(19_000_000, 20_700_000, "last phrase")])).ToArray();
-                    return Task.FromResult(recognized);
-                }, false, _ => { }, default);
-
-            Assert.Equal("speaker-1", Assert.Single(results, turn => turn.Text == "continuous speech").SpeakerId);
-            var recovered = results.Where(turn => turn.Text.EndsWith("phrase", StringComparison.Ordinal)).ToArray();
-            Assert.Equal(new[] { "first phrase", "second phrase", "last phrase" }, recovered.Select(turn => turn.Text));
-            Assert.All(recovered, turn =>
-            {
-                Assert.Equal(string.Empty, turn.SpeakerId);
-                Assert.Equal("speaker_identity_uncertain", turn.ReviewReason);
-            });
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task EmptyPrimaryResultsRetryInShorterWindowsAndPreserveTheRole()
-    {
-        var directory = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var path = Path.Combine(directory, "source.wav");
-            SpeakerWaveFile.Write(path, Enumerable.Repeat(0.1f, Samples(10)).ToArray());
-            var calls = 0;
-            var precision = new SpeakerPrecisionAnalysis(new(path), directory, 0, new("whisper_only", null, null), null);
-            var results = await precision.AnalyzeAsync(new([], [new(0, Samples(1), Samples(9), false)]),
-                (windows, _, _, _, _) =>
-                {
-                    if (++calls == 1)
-                    {
-                        Assert.Single(windows);
-                        return Task.FromResult<IReadOnlyList<SpeakerRecognizedSegment>[]>([[]]);
-                    }
-
-                    Assert.Equal(2, windows.Count);
-                    Assert.All(windows, input => Assert.True(input.Range.Duration <= new MediaTime(7)));
-                    return Task.FromResult<IReadOnlyList<SpeakerRecognizedSegment>[]>([[new(1_100_000, 2_300_000, "first")],
-                        [new(6_400_000, 8_600_000, "second")]]);
-                }, false, _ => { }, default);
-
-            Assert.Equal(2, calls);
-            Assert.Equal(new[] { "first", "second" }, results.Select(turn => turn.Text));
-            Assert.All(results, turn => Assert.Equal("speaker-1", turn.SpeakerId));
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task RepeatedPhraseCoveringAnIndependentTimingCandidateIsRecheckedInItsOwnAudio()
-    {
-        var directory = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var path = Path.Combine(directory, "source.wav");
-            SpeakerWaveFile.Write(path, Enumerable.Repeat(0.1f, Samples(10)).ToArray());
-            var precision = new SpeakerPrecisionAnalysis(new(path), directory, 0,
-                new("koumori", null, [new(Samples(1), Samples(3.8)), new(Samples(6), Samples(6.8)), new(Samples(7.1), Samples(8.3))]), null);
-            var calls = 0;
-            var results = await precision.AnalyzeAsync(new([], [new(0, Samples(0.9), Samples(8.3), false)]),
-                (windows, _, _, _, _) =>
-                {
-                    var input = Assert.Single(windows);
-                    if (++calls == 1)
-                    {
-                        Assert.False(input.PreferDetectedLanguage);
-                        return Task.FromResult<IReadOnlyList<SpeakerRecognizedSegment>[]>([[new(1_200_000, 2_500_000, "Read the first sentence."),
-                            new(2_500_000, 3_700_000, "And read the next."),
-                            new(4_600_000, 6_800_000, "Read the first sentence, and read the next.")]]);
-                    }
-
-                    Assert.Equal(new MediaTime(23, 4), input.Range.Start);
-                    Assert.Equal(new MediaTime(141, 20), input.Range.End);
-                    Assert.True(input.PreferDetectedLanguage);
-                    return Task.FromResult<IReadOnlyList<SpeakerRecognizedSegment>[]>([[new(6_010_000, 6_720_000, "Yes")]]);
-                }, false, _ => { }, default);
-
-            Assert.Equal(2, calls);
-            Assert.Equal(new[] { "Read the first sentence.", "And read the next.", "Yes" }, results.Select(turn => turn.Text));
-            Assert.Equal(6_000_000, results[^1].StartTimeUs);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-
-    [Fact]
-    public async Task DetailedTranscriptUsesAbsoluteTokenTimesAndPhraseBoundaries()
-    {
-        var directory = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var path = Path.Combine(directory, "detailed.json");
-            await File.WriteAllTextAsync(path, """
-                {"transcription":[{"offsets":{"from":100,"to":3000},"text":"第一句。 次の文",
-                "tokens":[{"text":"[_BEG_]","t_dtw":-1},
-                {"text":"第一句。","offsets":{"from":100,"to":900},"p":0.91,"t_dtw":20},
-                {"text":" 次の文","offsets":{"from":1200,"to":2970},"p":0.95,"t_dtw":123}]}]}
-                """);
-
-            var recognized = await SpeakerWhisperTranscriptReader.ReadAsync(path, new(new MediaTime(20), new MediaTime(24)), default);
-            Assert.Equal(20_200_000L, Assert.Single(recognized).Tokens[0].StartTimeUs);
-            Assert.Equal(21_230_000L, Assert.Single(recognized).Tokens[1].StartTimeUs);
-            var region = new SpeakerPrecisionRegion(0, Samples(4), null, Unassigned: true);
-            var window = new SpeakerPrecisionWindow(region, 0, Samples(4), 0, Samples(4), 0, Samples(4));
-            var timing = new SpeakerPrecisionTranscript([new(Samples(0.25), Samples(1.25)), new(Samples(1.25), Samples(3))], 200);
-
-            var lines = timing.Collect(window, recognized, 20_000_000);
-
-            Assert.Equal(new[] { "第一句。", "次の文" }, lines.Select(line => line.Text));
-            Assert.Equal(Samples(0.25), lines[0].Start);
-            Assert.Equal(Samples(1.25), lines[1].Start);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        Assert.Equal(new[] { "speaker-1", "speaker-1", "speaker-2", "speaker-2", "speaker-3" }, result.Select(turn => turn.SpeakerId));
+        Assert.Equal(new long[] { RATE, 2 * RATE, 2 * RATE, 3 * RATE, 4 * RATE }, result.Select(turn => turn.StartSample));
+        Assert.All(result, turn => Assert.Equal(RATE, turn.EndSample - turn.StartSample));
+        Assert.Equal("overlap_review", result[1].ReviewReason);
+        Assert.Equal("speaker_reference_unavailable", result[2].ReviewReason);
+        Assert.Null(result[2].IsolatedAudioPath);
     }
 
     [Theory]
-    [InlineData("large-v3-turbo-q5_0", "large.v3.turbo")]
-    [InlineData("large-v2", "large.v2")]
-    [InlineData("medium.en-q8_0", "medium.en")]
-    [InlineData("local-unverified-family", null)]
-    public void AlignmentUsesVerifiedModelFamilies(string modelId, string? expected)
+    [InlineData(-160)]
+    [InlineData(160)]
+    [InlineData(2400)]
+    public void CutNearAHandoffDoesNotLeaveAFragmentOfTheOtherSentence(int offset)
     {
-        Assert.Equal(expected, SpeakerWhisperTranscription.AlignmentPreset(new McpSpeechModel(modelId, "", 0, "")));
+        var cut = 2 * RATE + offset;
+        var result = Align([new(0, RATE, 2 * RATE, false), new(1, 2 * RATE, 3 * RATE, false)],
+            [new(RATE, cut), new(cut, 3 * RATE)]);
+
+        Assert.Equal([("speaker-1", 16_000L, 32_000L), ("speaker-2", 32_000L, 48_000L)],
+            result.Select(turn => (turn.SpeakerId, turn.StartSample, turn.EndSample)));
     }
 
-    private static int Samples(double seconds) => checked((int)(seconds * SpeakerWaveFile.SAMPLE_RATE));
+    [Fact]
+    public void ShortIndependentActivityInsideACrossingSentenceIsRetained()
+    {
+        var result = Align([new(0, RATE, 2 * RATE, false), new(1, 2 * RATE, 2 * RATE + 1600, true)],
+            [new(RATE, 2 * RATE + 1600)]);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(("speaker-2", 32_000L, 33_600L), (result[1].SpeakerId, result[1].StartSample, result[1].EndSample));
+        Assert.True(result[1].IsOverlap);
+    }
+
+    [Fact]
+    public void PreservesIndependentMissingActivityAndDoesNotInventTargetVoices()
+    {
+        SpeakerInferenceTurn[] turns = [new(0, RATE, 2 * RATE, false), new(1, 6 * RATE, 7 * RATE, false)];
+        KoumoriAnalysisRange[] candidates = [new(RATE, 2 * RATE), new(3 * RATE, 3 * RATE + 3200)];
+
+        var results = Align(turns, candidates);
+        var independent = Assert.Single(results, value => value.SpeakerId.Length == 0);
+        Assert.Equal((3L * RATE, 3L * RATE + 3200), (independent.StartSample, independent.EndSample));
+        Assert.Equal("speaker_identity_uncertain", independent.ReviewReason);
+        Assert.Equal("speaker-2", results[^1].SpeakerId);
+        Assert.Null(results[^1].ReviewReason);
+        Assert.Equal(2, Align(turns, candidates, targeted: true).Count);
+        Assert.Empty(Align([], candidates, targeted: true));
+    }
+
+    [Fact]
+    public void ExpandedSpeechIsNotAlsoReportedAsUnassigned()
+    {
+        var result = SpeakerTimingAlignment.Align([new(1, RATE, 2 * RATE, false)], [new(RATE / 4, 2 * RATE + 12_000)],
+            3 * RATE, new(new(0), new(3)), string.Empty, maximumSnapMilliseconds: 750);
+
+        var turn = Assert.Single(result);
+        Assert.Equal("speaker-2", turn.SpeakerId);
+        Assert.Equal((4000L, 44_000L), (turn.StartSample, turn.EndSample));
+    }
+
+    [Fact]
+    public void AShortCandidateCannotExpandAStemBeyondItsAudio()
+    {
+        var result = Align([new(1, RATE, 2 * RATE, false, "target_extraction_review", "stem.wav")],
+            [new(RATE - 3000, 2 * RATE + 3000)]);
+
+        var turn = Assert.Single(result);
+        Assert.Equal((16_000L, 32_000L), (turn.StartSample, turn.EndSample));
+        Assert.Equal(RATE, turn.StemStartSample);
+    }
+
+    [Fact]
+    public void CancelledAlignmentReturnsNoPartialPreview()
+    {
+        using var lifetime = new CancellationTokenSource();
+        lifetime.Cancel();
+        Assert.Throws<OperationCanceledException>(() => SpeakerTimingAlignment.Align([], [], RATE, new(new(0), new(1)),
+            string.Empty, token: lifetime.Token));
+    }
+
+    [Fact]
+    public void MissingKoumoriDoesNotMarkReliableActivityForTranscriptionReview()
+    {
+        var result = Align([new(0, 1, 12_345, false), new(1, 15_432, 20_999, false, "speaker_identity_uncertain")], null);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal((1L, 12_345L), (result[0].StartSample, result[0].EndSample));
+        Assert.Null(result[0].ReviewReason);
+        Assert.Equal("speaker_identity_uncertain", result[1].ReviewReason);
+    }
+
+    [Fact]
+    public void RetainsSignificantUncoveredActivityInsidePartiallyTimedSpeech()
+    {
+        var result = Align([new(0, 3 * RATE, 14 * RATE, false)], [new(3 * RATE, 5 * RATE), new(12 * RATE, 14 * RATE)]);
+
+        Assert.Equal(3, result.Count);
+        Assert.Equal((5L * RATE, 12L * RATE), (result[1].StartSample, result[1].EndSample));
+        Assert.All(result, turn => Assert.Equal("speaker-1", turn.SpeakerId));
+    }
+
+    [Fact]
+    public void DuplicateAndOverlappingSlotsDoNotDuplicateSentencesOrCollapseTouchingCuts()
+    {
+        var result = Align([new(0, 0, 4 * RATE, false)],
+            [new(2 * RATE, 4 * RATE), new(0, 2 * RATE), new(RATE, 2 * RATE), new(0, 2 * RATE)]);
+
+        Assert.Equal([(0L, 2L * RATE), (2L * RATE, 4L * RATE)], result.Select(turn => (turn.StartSample, turn.EndSample)));
+    }
+
+    [Fact]
+    public void LongNonzeroRangesUseOneOriginAndNeverRoundPastTheRequestedEnd()
+    {
+        var start = new MediaTime(1_234_567, 30);
+        var range = new MediaTimeRange(start, start + new MediaTime(1_000_040, 1_000_000));
+        var result = SpeakerTimingAlignment.Align([new(0, 1, RATE + 30, false)], null, RATE + 80, range, string.Empty);
+
+        var turn = Assert.Single(result);
+        Assert.Equal(start + new MediaTime(1, RATE), turn.Start);
+        Assert.Equal(range.End, turn.End);
+        Assert.Equal(RATE + 1, turn.EndSample);
+        Assert.Equal(0, turn.Index);
+    }
+
+    [Fact]
+    public void CandidateExtendingBeyondMediaDoesNotShiftASelectedExcerpt()
+    {
+        var origin = new MediaTime(5400);
+        var result = SpeakerTimingAlignment.Align([], [new(-20, RATE), new(2 * RATE, 4 * RATE)], 3 * RATE,
+            new(origin, origin + new MediaTime(10)), string.Empty);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(origin, result[0].Start);
+        Assert.Equal(origin + new MediaTime(3), result[1].End);
+        Assert.All(result, turn => Assert.NotNull(turn.ReviewReason));
+    }
+
+    [Fact]
+    public async Task TimingSelectionUsesPrecomputedRangesBeforeAttemptingModelLoadAndFallsBackWithoutWhisper()
+    {
+        var directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var path = Path.Combine(directory, "input.wav");
+            SpeakerWaveFile.Write(path, new float[RATE]);
+            var wave = new SpeakerWaveFile(path);
+            var request = new SpeakerAnalysisRequest(path, 0, MediaTime.Zero, new(new(0), new(1)), new("", "", null, null), [],
+                directory, directory, _ => { });
+            var missing = await SpeakerPrecisionTiming.ResolveAsync(request, wave, _ => { }, default);
+            Assert.Equal("activity_only", missing.Mode);
+            Assert.Equal("koumori_unavailable", missing.FallbackReason);
+            var disabled = await SpeakerPrecisionTiming.ResolveAsync(request with { KoumoriModelDirectory = null }, wave, _ => { }, default);
+            Assert.Equal("activity_only", disabled.Mode);
+            Assert.Null(disabled.FallbackReason);
+            KoumoriAnalysisRange[] external = [new(5, 6000)];
+            var precalculated = await SpeakerPrecisionTiming.ResolveAsync(request with { PrecomputedRanges = external },
+                wave, _ => Assert.Fail("Cached timing must not load a model."), default);
+            Assert.Equal("koumori", precalculated.Mode);
+            Assert.Same(external, precalculated.Ranges);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static IReadOnlyList<SpeakerAnalysisTurn> Align(IReadOnlyList<SpeakerInferenceTurn> turns,
+        IReadOnlyList<KoumoriAnalysisRange>? ranges, bool targeted = false) =>
+        SpeakerTimingAlignment.Align(turns, ranges, 30 * RATE, new(new(0), new(30)), string.Empty, targeted: targeted);
 }

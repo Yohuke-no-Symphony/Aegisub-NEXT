@@ -6,7 +6,7 @@ internal static class TargetSpeakerExtraction
     private const int BLOCK = 45 * RATE;
     private const int CONTEXT = 2 * RATE;
 
-    internal static SpeakerInferenceOutput Analyze(IReadOnlyList<Guid> targetIds, List<SpeakerEnrollment> library,
+    internal static SpeakerInferenceOutput Analyze(IReadOnlyList<Guid> targetIds, SpeakerVoiceIndex library,
         List<SpeakerInferenceTurn> mixtureTurns, SpeakerWaveFile mixture, SpeakerDiarizer diarizer, SpeakerVoxLock voxLock,
         Action<long, long> reportProgress)
     {
@@ -18,16 +18,14 @@ internal static class TargetSpeakerExtraction
         reportProgress(0, totalBlocks);
         foreach (var roleId in roles)
         {
-            var choices = library.Where(value => value.Reference.RoleId == roleId).ToArray();
-            var reference = choices.Where(value => value.CanUseVoxLock)
-                .MaxBy(value => choices.Average(other => SpeakerAcousticProfile.Similarity(value.Embedding, other.Embedding)))
+            var reference = library.Reference(roleId)
                 ?? throw new InvalidDataException("A selected role has no usable VoxLock voice sample.");
             if (!voxLock.Enroll(reference.Samples))
             {
                 throw new InvalidDataException("VoxLock could not enroll the selected voice sample.");
             }
             var index = speakers.Count;
-            var scores = new List<double>();
+            var evidence = new SpeakerAcousticProfile(index);
             for (long coreStart = 0; coreStart < mixture.SampleCount; coreStart += BLOCK)
             {
                 reportProgress(index * blocksPerRole + coreStart / BLOCK, totalBlocks);
@@ -54,21 +52,21 @@ internal static class TargetSpeakerExtraction
                     }
                     var voice = isolated[speech.Start..speech.End];
                     var embedding = diarizer.Embed(voice);
-                    if (embedding is null || Energy(voice) < 1e-3 * Energy(original.AsSpan(speech.Start, voice.Length)))
+                    if (embedding is null || !SpeakerStemVerifier.HasVoice(voice, original.AsSpan(speech.Start, voice.Length)))
                     {
                         continue;
                     }
-                    var score = choices.Max(value => SpeakerAcousticProfile.Similarity(value.Embedding, embedding));
-                    var rival = library.Where(value => value.Reference.RoleId != roleId)
-                        .Select(value => SpeakerAcousticProfile.Similarity(value.Embedding, embedding)).DefaultIfEmpty(-1).Max();
-                    if (score < 0.35 || rival >= score)
+                    var candidates = library.Rank(embedding);
+                    var score = candidates[0].Score;
+                    var rival = candidates.Length > 1 ? candidates[1].Score : -1;
+                    if (score < SpeakerRecognitionPolicy.STEM_MINIMUM || candidates[0].RoleId != roleId)
                     {
                         continue;
                     }
                     var sourceStart = start + from;
                     var sourceEnd = start + to;
                     var overlap = mixtureTurns.Any(turn => turn.IsOverlap && turn.StartSample < sourceEnd && turn.EndSample > sourceStart);
-                    if (score < 0.55 || score - rival < 0.08)
+                    if (!SpeakerStemVerifier.Verified(score, rival))
                     {
                         turns.Add(new(index, sourceStart, sourceEnd, overlap, "target_voice_unverified"));
                         continue;
@@ -76,11 +74,20 @@ internal static class TargetSpeakerExtraction
                     var filename = $"target-{index}-{turns.Count}.wav";
                     SpeakerWaveFile.Write(filename, isolated.AsSpan(from, to - from));
                     turns.Add(new(index, sourceStart, sourceEnd, overlap, "target_extraction_review", filename));
-                    scores.Add(score);
+                    evidence.Observe(embedding, to - from);
                 }
             }
-            speakers.Add(new(SpeakerInferenceWorker.SpeakerId(index), roleId, reference.Reference.Name, scores.Count == 0 ? null : scores.Average()));
+            var ranked = library.Rank(evidence.Embedding);
+            speakers.Add(new(SpeakerInferenceWorker.SpeakerId(index), roleId, reference.Reference.Name,
+                ranked.FirstOrDefault(candidate => candidate.RoleId == roleId)?.Score)
+            {
+                Candidates = ranked.Take(2).ToArray(),
+                SampleEvidence = library.SampleEvidence(evidence.Embedding, ranked.Take(2)),
+                EvidenceCount = evidence.Observations.Count,
+                EvidenceSamples = evidence.EvidenceSamples
+            });
         }
+        SpeakerStemVerifier.RejectDuplicates(turns);
         var detectedOverlap = SpeakerActivityMap.Split(turns.Where(turn => turn.StemFile is not null)
             .Select(turn => new SpeakerActivityInterval(turn.Speaker, turn.StartSample, turn.EndSample, 1)).ToArray())
             .Where(turn => turn.IsOverlap).ToLookup(turn => turn.Speaker);
@@ -88,15 +95,5 @@ internal static class TargetSpeakerExtraction
             .Any(region => region.StartSample < turn.EndSample && region.EndSample > turn.StartSample) }).ToArray();
         reportProgress(totalBlocks, totalBlocks);
         return new(speakers, tagged);
-    }
-
-    private static double Energy(ReadOnlySpan<float> samples)
-    {
-        double sum = 0;
-        foreach (var sample in samples)
-        {
-            sum += (double)sample * sample;
-        }
-        return sum;
     }
 }

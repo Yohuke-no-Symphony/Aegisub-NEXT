@@ -127,16 +127,19 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 2. 在**本机客户端**点击放大镜图标**检测客户端**。在 ChatGPT / Codex、Claude Code、DeepSeek Harness、Google Antigravity 或 WorkBuddy 对应行点击**注册**，然后在本机客户端重载 MCP。已注册的客户端可读写打开的工程。换端口后点击**更新**，需要移除权限时点击**撤销**。
 3. 在对应客户端行点击**安装 Skill**，将 `aeginext-mcp` 安装到该客户端的用户 Skill 目录。Codex 默认使用 `~/.codex/skills`，设置了 `CODEX_HOME` 时使用该目录下的 `skills`。安装当前随包版本后，按钮显示**已安装 Skill**。若显示**更新 Skill**，点击后核对目标路径，再选择**替换**。回到客户端新建会话，让助手使用 `aeginext-mcp`。
 4. 在客户端中让助手先列出打开的工程，再指定要处理的工程和字幕。可以请它截取这句字幕的音视频、查看带时间戳的画面、读取 ONNX 打轴边界，或把时间、字幕、轨道、样式和特效的改动写回工程。改动会显示在对应窗口，可在工作台撤销。
-5. 打开 **设置 → 语音分析 → 管理模型… → Whisper 转写**。在**可安装**中选择一个模型并点击**下载**，或**导入**兼容 whisper.cpp 的 GGML 模型文件。勾选**显示全部模型**可查看更多版本。到**已安装**选择**使用此模型**，也可在这里卸载模型。
+5. 需要听写文字时，打开 **设置 → 语音分析 → 管理模型… → Whisper 转写**。在**可安装**中选择一个模型并点击**下载**，或**导入**兼容 whisper.cpp 的 GGML 模型文件。勾选**显示全部模型**可查看更多版本。到**已安装**选择**使用此模型**，也可在这里卸载模型。
 
 在**设置 → 语音分析**选择 **Whisper 计算方式**。**自动（优先 GPU）**在 Apple 芯片 Mac 上尝试 Metal，在兼容的 Windows x64 驱动上尝试 Vulkan。GPU 不可用时会改用 CPU。选**仅 GPU**时，工具会报告无法使用 GPU 的原因。选**仅 CPU**可直接用 CPU 转写。计算方式对下一次转写生效。MCP 响应和 `transcript.json` 都会记录实际 `computeBackend`，自动回退时还会记录 `computeFallbackReason`。
 
 调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。
 
-多人对白用 `run_speaker_analysis` 分析指定的工程时间范围。配置好 Koumori 和 Whisper 时，这个工具与桌面**多人声**共用识别流程，先用 Koumori 找候选语音边界，再用 Whisper 转写和细化时间。已用 `run_timing_analysis` 完成打轴时，可将其 `resultId` 作为 `timingResultId` 传入，复用同一工程、同一媒体的候选。结果已过期或 ID 不匹配时，工具返回 `timing_result_unavailable`。识别语言已知时可传 `language: "ja"` 等语言代码。
+### 通过 MCP 分析多人对白
 
-完成的分析任务和 `get_speaker_result` 都返回 `timingMode`。其中 `koumori` 表示结合了 Koumori，`whisper_only` 表示回退到 Whisper 自身的时间戳，`activity_only` 对应 `transcribe: false` 的纯说话人活动分析。回退时可查看 `timingFallbackReason`，例如 `koumori_unavailable` 表示模型未配置或不可用，`koumori_failed` 表示加载模型后运行出错。
-
-`get_speaker_result` 可按角色、重叠对象或时间分页查询，返回台词、起止时间、待核对原因和目标人声可用性。证据不足的候选可能留在结果中待核对。传入 `speakerId: "00000000-0000-0000-0000-000000000000"` 可只查看未归属的发言。复核并指定角色后才能将这些发言生成为角色字幕。用 `get_speaker_audio` 指定 `original` 或 `target` 试听，默认返回 WAV 音频内容，超过 30 秒或客户端需要本机文件时选 `delivery: "path"`。用 `review_speaker_turn` 核对角色和文字，`apply_speaker_result` 生成字幕。`list_project_speakers` 和 `list_subtitles` 可回读已保存的对应关系。[多人对白打轴](subtitle-editing.md#多人对白打轴)
+1. 用 `run_speaker_analysis` 分析指定的工程时间范围，识别说话人和发言区间。此步骤无需 Whisper。已用 `run_timing_analysis` 完成打轴时，可将其 `resultId` 作为 `timingResultId` 传入，复用同一工程、同一媒体的候选。结果已过期或 ID 不匹配时返回 `timing_result_unavailable`。旧客户端仍可传入 `transcribe: false`。需要文字时请单独调用 `transcribe_clip`。
+2. 轮询 `get_job`，用新的多人声分析 `resultId` 分页读取 `get_speaker_result`。返回的 `timingMode` 中，`koumori` 表示按短句打轴，`activity_only` 表示采用发言区间。若模型加载或运行失败，可查看 `timingFallbackReason`。可按角色、原始分组 `groupId`、重叠对象或时间筛选。传入 `speakerId: "00000000-0000-0000-0000-000000000000"` 可只查看未归属的发言。
+3. 遇到角色存疑或抢话时，助手可用 `resultId` 和 `turnId` 或 `groupId` 调用 `get_speaker_evidence`，比较候选角色得分和支持匹配的声样数量。用 `get_speaker_audio` 试听当前发言、同组独讲和相邻片段。`source: "original"` 返回混音，`hasTargetAudio` 为真时可用 `source: "target"` 取得分离人声。默认返回 WAV 音频，超过 30 秒或客户端需要本机文件时选 `delivery: "path"`。
+4. 用 `review_speaker_turn` 确认单条发言，整组核对后可用 `review_speaker_group` 确认该组，保留单独纠正过的发言及已生成的字幕。证据冲突时保留待复核。是否采用背景人声等角色由你决定。
+5. 需要台词时，向 `transcribe_clip` 传入 `resultId`、`turnId` 和 `source`，可另指定语言，如 `language: "ja"`。听写保留原分析结果和轴位置，需要时用 `review_speaker_turn` 补入校对后的文字。
+6. 要写入工程时，向 `apply_speaker_result` 传入选定且可生成的 `turnIds`。文字为空时会在角色轨上生成空白字幕。省略 `turnIds` 会应用全部可生成的发言，跳过待复核及已生成的字幕。一次撤销可回退整批操作。用 `list_project_speakers` 和 `list_subtitles` 回读结果。[多人对白打轴](subtitle-editing.md#多人对白打轴)
 
 针对指定声音，可用 `register_speaker_sample` 把清晰独讲的选区或本机录音登记到跨工程声库。用 `list_speaker_profiles` 获取有至少一条 3 秒或更长声样的 VoxLock 定向角色 ID，再将其放进 `run_speaker_analysis` 的 `targetRoleIds`。这次分析只返回所选角色。工程重新打开后仍可按 `speakerId` 筛选 `list_subtitles`，或用 `set_subtitle_speaker` 校正已有字幕的归属。

@@ -21,9 +21,20 @@ internal sealed partial class McpMediaTools
             McpJson.Schema("""
                 {"type":"object","properties":{"timeUs":{"type":"integer","minimum":0},"timesUs":{"type":"array","items":{"type":"integer","minimum":0},"minItems":1,"maxItems":6},"subtitleId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"sampleCount":{"type":"integer","minimum":1,"maximum":6,"default":3},"includeSubtitles":{"type":"boolean","default":false}}}
                 """), true, LongRunning: true),
-        new("transcribe_clip", "Recognize speech locally with the installed Whisper model. Select a subtitle or project-time range. Returns timestamped text and the actual compute backend.",
+        new("transcribe_clip", "Transcribe with local Whisper. Select only a subtitleId, a project-time range, or resultId + turnId + source from get_speaker_result. Choose target only when hasTargetAudio is true. Returns text and project timestamps without changing the turn or project.",
             McpJson.Schema("""
-                {"type":"object","properties":{"subtitleId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"language":{"type":"string","description":"Whisper language code such as zh, ja, or en, or auto to detect","default":"auto"}}}
+                {
+                  "type":"object",
+                  "properties":{
+                    "subtitleId":{"type":"string","format":"uuid"},
+                    "startTimeUs":{"type":"integer","minimum":0},
+                    "endTimeUs":{"type":"integer","minimum":1},
+                    "resultId":{"type":"string","format":"uuid"},
+                    "turnId":{"type":"string","format":"uuid"},
+                    "source":{"type":"string","enum":["original","target"]},
+                    "language":{"type":"string","description":"Whisper language code such as zh, ja, or en, or auto to detect","default":"auto"}
+                  }
+                }
                 """), true, LongRunning: true),
         new("run_timing_analysis", "Analyze the project's bound audio with the configured Koumori ONNX model. Returns an analysis ID without editing subtitles.",
             McpJson.Schema("""{"type":"object","properties":{}}"""), true, LongRunning: true),
@@ -45,9 +56,11 @@ internal sealed partial class McpMediaTools
         {
             "run_speaker_analysis" => RunSpeakerAnalysisAsync(session, arguments, cancellationToken),
             "get_speaker_result" => Task.FromResult(GetSpeakerResult(session, arguments)),
+            "get_speaker_evidence" => Task.FromResult(GetSpeakerEvidence(session, arguments)),
             "get_speaker_audio" => GetSpeakerAudioAsync(session, arguments, cancellationToken),
             "register_speaker_sample" => RegisterSpeakerSampleAsync(session, arguments, cancellationToken),
             "review_speaker_turn" => Task.FromResult(ReviewSpeakerTurn(session, arguments)),
+            "review_speaker_group" => Task.FromResult(ReviewSpeakerGroup(session, arguments)),
             "apply_speaker_result" => ApplySpeakerResultAsync(session, arguments, cancellationToken),
             "extract_media" => ExtractMediaAsync(session, arguments, cancellationToken),
             "capture_frames" => CaptureFramesAsync(session, arguments, cancellationToken),
