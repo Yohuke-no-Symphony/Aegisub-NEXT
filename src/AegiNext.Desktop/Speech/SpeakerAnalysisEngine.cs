@@ -2,9 +2,8 @@ using System.Diagnostics;
 using System.Text.Json;
 using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
-using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
-using AegiNext.Media.Probing;
+using AegiNext.Desktop.Koumori;
 using AegiNext.Media.Processes;
 
 namespace AegiNext.Desktop.Speech;
@@ -17,7 +16,8 @@ internal static class SpeakerAnalysisEngine
     private static readonly TimeSpan timeout = TimeSpan.FromHours(24);
     private static readonly TimeSpan inactivityTimeout = TimeSpan.FromMinutes(5);
 
-    internal static async Task<SpeakerAnalysisResult> AnalyzeAsync(SpeakerAnalysisRequest request, CancellationToken cancellationToken)
+    internal static async Task<SpeakerAnalysisResult> AnalyzeAsync(SpeakerAnalysisRequest request,
+        CancellationToken cancellationToken, Func<string, CancellationToken, Task<SpeakerPrecisionTiming>>? prepareInput = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var resultId = Guid.NewGuid();
@@ -33,20 +33,16 @@ internal static class SpeakerAnalysisEngine
 
         try
         {
-            var duration = Microseconds(request.Range.Duration);
-            Report(new(DECODE, 0, duration));
+            Report(new(DECODE));
             var sourcePath = Path.Combine(directory, SpeakerInferenceWorker.INPUT);
-            var ffmpeg = MediaToolchain.ResolveFfmpeg();
-            await MediaToolchain.ValidateFfmpegAsync(ffmpeg, cancellationToken).ConfigureAwait(false);
-            await McpMediaTools.WriteWavAsync(ffmpeg, request.MediaPath, request.AudioStreamIndex, request.MediaOrigin + request.Range.Start,
-                request.Range.Duration, sourcePath, forRecognition: true, cancellationToken,
-                completed => Report(new(DECODE, Math.Clamp(completed, 0, duration), duration))).ConfigureAwait(false);
+            var timing = await (prepareInput is null
+                ? PrepareStandaloneAsync(request, sourcePath, Report, cancellationToken)
+                : prepareInput(sourcePath, cancellationToken)).ConfigureAwait(false);
             var original = new SpeakerWaveFile(sourcePath);
-            var timing = await SpeakerPrecisionTiming.ResolveAsync(request, original, Report, cancellationToken).ConfigureAwait(false);
 
             var input = Path.Combine(directory, "request.json");
             await File.WriteAllBytesAsync(input, JsonSerializer.SerializeToUtf8Bytes(new SpeakerInferenceRequest(request.Models, request.References,
-                request.TargetRoleIds)), cancellationToken)
+                request.TargetRoleIds, timing.Ranges)), cancellationToken)
                 .ConfigureAwait(false);
             Report(new(LOAD_MODELS));
             SpeakerInferenceProgress? lastProgress = null;
@@ -79,16 +75,28 @@ internal static class SpeakerAnalysisEngine
                 output = await JsonSerializer.DeserializeAsync<SpeakerInferenceOutput>(report, cancellationToken: cancellationToken).ConfigureAwait(false)
                     ?? throw new InvalidDataException("Missing speaker analysis result.");
             }
+            original.DeleteDiarizationContext();
             File.Delete(input);
             File.Delete(outputPath);
             Report(new(FINALIZE));
             var ordered = SpeakerTimingAlignment.Align(output.Turns, timing.Ranges, original.SampleCount, request.Range, directory,
-                request.MaximumSnapMilliseconds, request.TargetRoleIds is { Count: > 0 }, cancellationToken);
+                request.MaximumSnapMilliseconds, request.TargetRoleIds is { Count: > 0 }, cancellationToken,
+                output.Speakers, output.SentenceSpeakers);
+            if (timing.CandidateIndices.Count > 0)
+            {
+                ordered = ordered.Select(turn => turn with
+                {
+                    CandidateIndices = turn.CandidateIndices.Select(index => timing.CandidateIndices[index]).ToArray()
+                }).ToArray();
+            }
             var used = ordered.Select(turn => turn.SpeakerId).ToHashSet(StringComparer.Ordinal);
             var speakers = output.Speakers.Where(speaker => used.Contains(speaker.SpeakerId)).ToArray();
             var result = new SpeakerAnalysisResult(resultId, Microseconds(request.Range.Start), Microseconds(request.Range.End),
                 directory, speakers, ordered)
             {
+                TimingResultId = timing.TimingResultId,
+                TimingReused = timing.Reused,
+                TimingCandidates = timing.Ranges ?? [],
                 TimingMode = timing.Mode,
                 TimingFallbackReason = timing.FallbackReason
             };
@@ -113,6 +121,18 @@ internal static class SpeakerAnalysisEngine
                 }
             }
         }
+    }
+
+    private static async Task<SpeakerPrecisionTiming> PrepareStandaloneAsync(SpeakerAnalysisRequest request,
+        string sourcePath, Action<AegiTaskProgress> report, CancellationToken token)
+    {
+        await using var audio = await KoumoriMediaSource.OpenAsync(request.MediaPath, request.AudioStreamIndex,
+            request.MediaOrigin, request.MediaDuration ?? request.Range.End, Path.ChangeExtension(sourcePath, ".f32"),
+            token).ConfigureAwait(false);
+        var timing = await SpeakerPrecisionTiming.ResolveAsync(request, audio, report, token).ConfigureAwait(false);
+        await SpeakerWaveFile.WriteAnalysisInputAsync(sourcePath, audio, SpeakerTimingRanges.OnProjectGrid(request.Range),
+            (done, total) => report(new(DECODE, done, total)), token).ConfigureAwait(false);
+        return timing;
     }
 
     private static long Microseconds(MediaTime time) => time.ToTimestamp(new(1, 1_000_000), MediaTimeRounding.TO_EVEN).Value;

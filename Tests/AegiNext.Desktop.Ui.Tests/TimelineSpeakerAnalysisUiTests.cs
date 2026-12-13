@@ -288,8 +288,12 @@ public sealed class TimelineSpeakerAnalysisUiTests
             "speaker_identity_uncertain", false, 0) { GroupId = group, SuggestedSpeakerId = libraryRole.Id };
         var individual = weak with { Id = Guid.NewGuid(), Start = new(3), End = new(4), SourceIndex = 1 };
         var unrelated = weak with { Id = Guid.NewGuid(), Start = new(5), End = new(6), SourceIndex = 2, GroupId = Guid.NewGuid() };
+        var conflict = weak with
+        {
+            Id = Guid.NewGuid(), Start = new(4), End = new(5), SourceIndex = 3, ReviewReason = "speaker_identity_conflict"
+        };
         var preview = new SpeakerAnalysisPreview(Guid.NewGuid(), new(0), new(6), [libraryRole, other, provisional],
-            [weak, individual, unrelated]);
+            [weak, individual, unrelated, conflict]);
         var window = await OpenSpeakersAsync(context);
         try
         {
@@ -315,6 +319,11 @@ public sealed class TimelineSpeakerAnalysisUiTests
             Assert.Equal(other.Id, turns[1].SpeakerId);
             Assert.True(turns[2].NeedsReview);
             Assert.Equal(provisional.Id, turns[2].SpeakerId);
+            Assert.Equal(conflict, turns[3]);
+            review.SelectTurn(conflict.Id);
+            Assert.False(review.AssignGroupCommand.CanExecute(null));
+            Assert.True(review.AssignCommand.CanExecute(null));
+            review.SelectTurn(weak.Id);
             review.Filter = review.Filters.Single(choice => choice.Id == libraryRole.Id);
             Assert.True(review.ApplyCommand.CanExecute(null));
             var original = context.Session.DocumentSnapshot;

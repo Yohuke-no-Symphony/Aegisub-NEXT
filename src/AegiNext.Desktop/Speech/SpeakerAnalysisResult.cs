@@ -1,3 +1,5 @@
+using AegiNext.Koumori;
+
 namespace AegiNext.Desktop.Speech;
 
 internal sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, long endTimeUs, string directory,
@@ -13,6 +15,10 @@ internal sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, lon
     internal string OriginalAudioPath { get; } = Path.Combine(directory, SpeakerInferenceWorker.INPUT);
     internal IReadOnlyList<AnalyzedSpeaker> Speakers { get; } = speakers;
     internal IReadOnlyList<SpeakerAnalysisTurn> Turns { get; } = turns;
+    internal Guid? TimingResultId { get; init; }
+    internal bool TimingReused { get; init; }
+    internal IReadOnlyList<KoumoriAnalysisRange> TimingCandidates { get; init; } = [];
+    internal int CandidateCount => TimingCandidates.Count;
     internal string TimingMode { get; init; } = "activity_only";
     internal string? TimingFallbackReason { get; init; }
 

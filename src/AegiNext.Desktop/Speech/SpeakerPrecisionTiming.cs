@@ -10,13 +10,32 @@ internal sealed record SpeakerPrecisionTiming(string Mode, string? FallbackReaso
     private const string LOAD_MODELS = "SpeechAnalysis.ProgressLoadModels";
     private const string TIMING = "SpeechAnalysis.ProgressTiming";
 
-    internal static async Task<SpeakerPrecisionTiming> ResolveAsync(SpeakerAnalysisRequest request, SpeakerWaveFile original,
+    internal Guid? TimingResultId { get; init; }
+    internal bool Reused { get; init; }
+    internal IReadOnlyList<int> CandidateIndices { get; init; } = [];
+
+    internal static SpeakerPrecisionTiming FromResult(KoumoriAnalysisResult result, KoumoriAnalysisRange requested,
+        Guid resultId, bool reused)
+    {
+        if (!SpeakerTimingRanges.Covers(result.Range, requested))
+        {
+            throw new ArgumentException("The timing result does not cover the requested audio.", nameof(result));
+        }
+        var indices = new List<int>();
+        var candidates = SpeakerTimingRanges.Clip(result.Segments, requested, indices);
+        return new("koumori", null, candidates)
+        {
+            TimingResultId = resultId, Reused = reused, CandidateIndices = indices
+        };
+    }
+
+    internal static async Task<SpeakerPrecisionTiming> ResolveAsync(SpeakerAnalysisRequest request, IKoumoriAudioSource original,
         Action<AegiTaskProgress> report, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (request.PrecomputedRanges is { } external)
         {
-            return new("koumori", null, external);
+            return new("koumori", null, external) { Reused = true };
         }
 
         if (request.KoumoriModelDirectory is not { Length: > 0 } directory)
@@ -41,8 +60,9 @@ internal sealed record SpeakerPrecisionTiming(string Mode, string? FallbackReaso
             report(new(TIMING));
             try
             {
-                var timing = await analyzer.AnalyzeAsync(original, cancellationToken: token).ConfigureAwait(false);
-                return new("koumori", null, timing.Segments.Select(segment => new KoumoriAnalysisRange(segment.StartSample, segment.EndSample)).ToArray());
+                var requested = SpeakerTimingRanges.OnProjectGrid(request.Range);
+                var timing = await analyzer.AnalyzeAsync(original, requested, cancellationToken: token).ConfigureAwait(false);
+                return FromResult(timing, requested, Guid.NewGuid(), false);
             }
             catch (Exception error) when (IsModelFailure(error))
             {
@@ -52,7 +72,7 @@ internal sealed record SpeakerPrecisionTiming(string Mode, string? FallbackReaso
         }
     }
 
-    private static bool IsModelFailure(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException or
+    internal static bool IsModelFailure(Exception error) => error is IOException or InvalidDataException or UnauthorizedAccessException or
         System.Text.Json.JsonException or OnnxRuntimeException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException ||
         error is TypeInitializationException { InnerException: { } inner } && IsModelFailure(inner);
 }

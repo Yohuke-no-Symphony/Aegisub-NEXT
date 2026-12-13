@@ -8,6 +8,9 @@ namespace AegiNext.Desktop.Speech;
 internal sealed class SpeakerWaveFile : IKoumoriAudioSource
 {
     internal const int SAMPLE_RATE = 16_000;
+    private const int CONTEXT_SAMPLES = 4 * SAMPLE_RATE;
+    private const string BEFORE = ".before.wav";
+    private const string AFTER = ".after.wav";
     private readonly string path;
     private readonly long dataOffset;
 
@@ -61,6 +64,40 @@ internal sealed class SpeakerWaveFile : IKoumoriAudioSource
 
     public long SampleCount { get; }
 
+    internal (long Start, float[] Pcm) ReadDiarizationWindow(long coreStart, long coreEnd)
+    {
+        if (coreStart < 0 || coreEnd <= coreStart || coreEnd > SampleCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(coreEnd));
+        }
+
+        var start = coreStart - CONTEXT_SAMPLES;
+        var end = checked(coreEnd + CONTEXT_SAMPLES);
+        var before = start < 0 && File.Exists(path + BEFORE) ? new SpeakerWaveFile(path + BEFORE) : null;
+        var after = end > SampleCount && File.Exists(path + AFTER) ? new SpeakerWaveFile(path + AFTER) : null;
+        start = Math.Max(start, -(before?.SampleCount ?? 0));
+        end = Math.Min(end, SampleCount + (after?.SampleCount ?? 0));
+        var pcm = new float[checked((int)(end - start))];
+        if (before is not null)
+        {
+            before.Read(before.SampleCount + start, pcm.AsSpan(0, checked((int)-start)));
+        }
+        var from = Math.Max(0, start);
+        var to = Math.Min(SampleCount, end);
+        Read(from, pcm.AsSpan(checked((int)(from - start)), checked((int)(to - from))));
+        if (after is not null)
+        {
+            after.Read(0, pcm.AsSpan(checked((int)(to - start))));
+        }
+        return (start, pcm);
+    }
+
+    internal void DeleteDiarizationContext()
+    {
+        File.Delete(path + BEFORE);
+        File.Delete(path + AFTER);
+    }
+
     internal float[] Read(long start, int count)
     {
         var result = new float[count];
@@ -111,7 +148,7 @@ internal sealed class SpeakerWaveFile : IKoumoriAudioSource
         {
             throw new ArgumentOutOfRangeException(nameof(end));
         }
-        var size = checked((uint)((end - start) * 2));
+        var size = checked((end - start) * 2);
         using var input = OpenRead();
         input.Position = dataOffset + start * 2;
         var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -123,7 +160,7 @@ internal sealed class SpeakerWaveFile : IKoumoriAudioSource
                 var buffer = ArrayPool<byte>.Shared.Rent(65536);
                 try
                 {
-                    var remaining = (long)size;
+                    var remaining = size;
                     while (remaining > 0)
                     {
                         var slice = buffer.AsMemory(0, (int)Math.Min(remaining, buffer.Length));
@@ -145,10 +182,60 @@ internal sealed class SpeakerWaveFile : IKoumoriAudioSource
         }
     }
 
+    internal static async Task WriteAnalysisInputAsync(string destination, IKoumoriAudioSource source,
+        KoumoriAnalysisRange selection, Action<long, long>? progress, CancellationToken token)
+    {
+        await WriteAsync(destination, source, selection, progress, token).ConfigureAwait(false);
+        if (selection.StartSample > 0)
+        {
+            var before = new KoumoriAnalysisRange(Math.Max(0, selection.StartSample - CONTEXT_SAMPLES), selection.StartSample);
+            await WriteAsync(destination + BEFORE, source, before, null, token).ConfigureAwait(false);
+        }
+        if (selection.EndSample < source.SampleCount)
+        {
+            var after = new KoumoriAnalysisRange(selection.EndSample, Math.Min(source.SampleCount, selection.EndSample + CONTEXT_SAMPLES));
+            await WriteAsync(destination + AFTER, source, after, null, token).ConfigureAwait(false);
+        }
+    }
+
+    internal static async Task WriteAsync(string destination, IKoumoriAudioSource source, KoumoriAnalysisRange selection,
+        Action<long, long>? progress, CancellationToken token)
+    {
+        var total = selection.EndSample - selection.StartSample;
+        if (selection.StartSample < 0 || total <= 0 || selection.EndSample > source.SampleCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(selection));
+        }
+        token.ThrowIfCancellationRequested();
+        await using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        WriteHeader(output, checked(total * 2));
+        var samples = new float[65_536];
+        long position = 0;
+        while (position < total)
+        {
+            token.ThrowIfCancellationRequested();
+            var length = (int)Math.Min(samples.Length, total - position);
+            var count = await source.ReadAsync(selection.StartSample + position, samples.AsMemory(0, length), token)
+                .ConfigureAwait(false);
+            if (count <= 0 || count > length)
+            {
+                throw new EndOfStreamException("The selected audio range is incomplete.");
+            }
+            WritePcm(output, samples.AsSpan(0, count));
+            position += count;
+            progress?.Invoke(position, total);
+        }
+    }
+
     internal static void Write(string destination, ReadOnlySpan<float> samples)
     {
         using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        WriteHeader(output, checked((uint)(samples.Length * 2L)));
+        WriteHeader(output, samples.Length * 2L);
+        WritePcm(output, samples);
+    }
+
+    private static void WritePcm(Stream output, ReadOnlySpan<float> samples)
+    {
         Span<short> pcm = stackalloc short[2048];
         while (!samples.IsEmpty)
         {
@@ -162,12 +249,23 @@ internal sealed class SpeakerWaveFile : IKoumoriAudioSource
         }
     }
 
-    private static void WriteHeader(Stream output, uint size)
+    private static void WriteHeader(Stream output, long size)
     {
         using var writer = new BinaryWriter(output, Encoding.UTF8, leaveOpen: true);
-        writer.Write("RIFF"u8);
-        writer.Write(checked(size + 36u));
-        writer.Write("WAVEfmt "u8);
+        var extended = size > uint.MaxValue - 36;
+        writer.Write(extended ? "RF64"u8 : "RIFF"u8);
+        writer.Write(extended ? uint.MaxValue : checked((uint)(size + 36)));
+        writer.Write("WAVE"u8);
+        if (extended)
+        {
+            writer.Write("ds64"u8);
+            writer.Write(28);
+            writer.Write(checked(size + 72));
+            writer.Write(size);
+            writer.Write(size / 2);
+            writer.Write(0);
+        }
+        writer.Write("fmt "u8);
         writer.Write(16);
         writer.Write((short)1);
         writer.Write((short)1);
@@ -176,7 +274,7 @@ internal sealed class SpeakerWaveFile : IKoumoriAudioSource
         writer.Write((short)2);
         writer.Write((short)16);
         writer.Write("data"u8);
-        writer.Write(size);
+        writer.Write(extended ? uint.MaxValue : checked((uint)size));
     }
 
     private FileStream OpenRead() => new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);

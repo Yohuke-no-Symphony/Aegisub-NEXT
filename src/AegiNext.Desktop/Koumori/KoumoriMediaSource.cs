@@ -36,6 +36,23 @@ internal sealed class KoumoriMediaSource : IKoumoriAudioSource, IDisposable, IAs
             FileOptions.Asynchronous | FileOptions.RandomAccess | FileOptions.DeleteOnClose);
     }
 
+    internal static async Task<KoumoriMediaSource> OpenAsync(string path, int streamIndex, MediaTime origin,
+        MediaTime duration, string cachePath, CancellationToken token)
+    {
+        var decoder = await Task.Run(() => FfmpegAudioDecoder.Open(path, streamIndex,
+            new(KoumoriAnalyzer.SAMPLE_RATE, 1), token, AudioTimestampPolicy.FFMPEG_ASYNC_ONE), token).ConfigureAwait(false);
+        try
+        {
+            var count = duration.ToTimestamp(new(1, KoumoriAnalyzer.SAMPLE_RATE), MediaTimeRounding.TO_EVEN).Value;
+            return new(decoder, count, origin, cachePath);
+        }
+        catch
+        {
+            decoder.Dispose();
+            throw;
+        }
+    }
+
     public long SampleCount { get; }
     public long CachedSampleCount => Interlocked.Read(ref cachedSampleCount);
     public bool IsCanceled => Volatile.Read(ref disposed) != 0 || lifetime.IsCancellationRequested;

@@ -81,6 +81,7 @@ internal static class TargetSpeakerExtraction
             speakers.Add(new(SpeakerInferenceWorker.SpeakerId(index), roleId, reference.Reference.Name,
                 ranked.FirstOrDefault(candidate => candidate.RoleId == roleId)?.Score)
             {
+                IdentitySource = "target",
                 Candidates = ranked.Take(2).ToArray(),
                 SampleEvidence = library.SampleEvidence(evidence.Embedding, ranked.Take(2)),
                 EvidenceCount = evidence.Observations.Count,

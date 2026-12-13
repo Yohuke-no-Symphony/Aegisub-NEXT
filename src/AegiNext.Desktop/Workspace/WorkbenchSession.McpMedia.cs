@@ -9,6 +9,7 @@ namespace AegiNext.Desktop.Workspace;
 internal sealed partial class WorkbenchSession
 {
     private KoumoriPreview? mcpTimingPreview;
+    private KoumoriPreview? speakerTimingPreview;
 
     internal MediaTime? GetMcpMediaDuration(VideoPreviewSnapshot snapshot)
     {
@@ -52,12 +53,17 @@ internal sealed partial class WorkbenchSession
 
     internal KoumoriPreview GetMcpTimingResult(Guid? requestedId = null)
     {
-        if (mcpTimingPreview is not { } preview || requestedId is { } id && id != preview.ResultId ||
-            !IsKoumoriAnalysisSourceCurrent(preview))
+        if (mcpTimingPreview is { } primary && Matches(primary))
         {
-            throw new McpOperationException("timing_result_unavailable", "No completed Koumori result matches the current project and media.");
+            return primary;
         }
+        if (speakerTimingPreview is { } selected && Matches(selected))
+        {
+            return selected;
+        }
+        throw new McpOperationException("timing_result_unavailable", "No completed Koumori result matches the current project and media.");
 
-        return preview;
+        bool Matches(KoumoriPreview preview) =>
+            (!requestedId.HasValue || requestedId == preview.ResultId) && IsKoumoriAnalysisSourceCurrent(preview);
     }
 }

@@ -4,7 +4,6 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Koumori;
 using AegiNext.Koumori;
-using AegiNext.Media.Audio;
 
 namespace AegiNext.Desktop.Workspace;
 
@@ -93,9 +92,11 @@ internal sealed partial class WorkbenchSession
         var snapshot = controller.Snapshot;
         var path = snapshot.FilePath!;
         var media = controller.MediaInfo!;
-        var origin = media.Start ?? MediaTime.Zero;
-        var duration = snapshot.Duration!.Value;
         var source = editor.Snapshot;
+        var binding = workflow.IsPreviewBindingSynchronized() ? source.Media : null;
+        var streamIndex = binding?.AudioStreamIndex ?? media.AudioStreamIndex!.Value;
+        var origin = binding?.MediaOrigin ?? media.Start ?? MediaTime.Zero;
+        var duration = snapshot.Duration!.Value;
         var generation = projectGeneration;
         var directory = KoumoriModelDirectory;
         if (string.IsNullOrWhiteSpace(directory))
@@ -122,30 +123,8 @@ internal sealed partial class WorkbenchSession
                 koumoriModelIdentity = identity;
             }
             var analyzer = koumoriAnalyzer;
-            var audioIdentity = FormattableString.Invariant($"{KoumoriMediaSource.PCM_CONTRACT}|{stamp.FullName}|{media.AudioStreamIndex}|{origin}|{duration}|{length}|{modified.Ticks}|{snapshot.Epoch}");
-            if (koumoriAudioSource is null || koumoriAudioSource.IsCanceled || audioIdentity != koumoriAudioIdentity)
-            {
-                stages?.ReportProgress(new("SpeechAnalysis.ProgressDecode"));
-                await ReleaseKoumoriAudioSourceAsync();
-                var decoder = await Task.Run(() => FfmpegAudioDecoder.Open(path, media.AudioStreamIndex!.Value,
-                    new(KoumoriAnalyzer.SAMPLE_RATE, 1), cancellationToken,
-                    AudioTimestampPolicy.FFMPEG_ASYNC_ONE), cancellationToken);
-                var cacheName = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(audioIdentity))) + ".f32";
-                try
-                {
-                    koumoriAudioSource = new(decoder,
-                        checked((long)Math.Round(ToSeconds(duration) * KoumoriAnalyzer.SAMPLE_RATE)), origin,
-                        Path.Combine(ScratchDirectory, "koumori", cacheName));
-                }
-                catch
-                {
-                    decoder.Dispose();
-                    throw;
-                }
-                koumoriAudioIdentity = audioIdentity;
-                koumoriAudioEpoch = snapshot.Epoch;
-            }
-            var audio = koumoriAudioSource;
+            var audio = await GetKoumoriAudioAsync(path, streamIndex, origin, duration, snapshot.Epoch,
+                length, modified, cancellationToken, stages);
             if (range is { } requested)
             {
                 range = new(Math.Clamp(requested.StartSample, 0, audio.SampleCount), Math.Clamp(requested.EndSample, 0, audio.SampleCount));
@@ -168,12 +147,31 @@ internal sealed partial class WorkbenchSession
         }
     }
 
+    private async Task<KoumoriMediaSource> GetKoumoriAudioAsync(string path, int streamIndex, MediaTime origin,
+        MediaTime duration, long epoch, long length, DateTime modified, CancellationToken token, AegiTaskExecutionContext? stages)
+    {
+        var identity = FormattableString.Invariant($"{KoumoriMediaSource.PCM_CONTRACT}|{Path.GetFullPath(path)}|{streamIndex}|{origin}|{duration}|{length}|{modified.Ticks}|{epoch}");
+        if (koumoriAudioSource is null || koumoriAudioSource.IsCanceled || identity != koumoriAudioIdentity)
+        {
+            stages?.ReportProgress(new("SpeechAnalysis.ProgressDecode"));
+            await ReleaseKoumoriAudioSourceAsync();
+            var cacheName = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity))) + ".f32";
+            koumoriAudioSource = await KoumoriMediaSource.OpenAsync(path, streamIndex, origin, duration,
+                Path.Combine(ScratchDirectory, "koumori", cacheName), token);
+            koumoriAudioIdentity = identity;
+            koumoriAudioEpoch = epoch;
+        }
+
+        return koumoriAudioSource;
+    }
+
     internal bool IsKoumoriPreviewCurrent(KoumoriPreview preview) =>
         ReferenceEquals(preview.Document, editor.Snapshot) && !HasProjectDrafts && SceneEditing.GestureTarget is null &&
         IsKoumoriAnalysisSourceCurrent(preview);
 
     internal bool IsKoumoriPreviewContextCurrent(KoumoriPreview preview) => CanAnalyzeKoumori &&
         preview.Generation == projectGeneration && preview.MediaEpoch == controller.Snapshot.Epoch &&
+        preview.Document.Media == editor.Snapshot.Media && preview.Duration == controller.Snapshot.Duration &&
         preview.MediaPath == controller.Snapshot.FilePath && preview.ModelDirectory == KoumoriModelDirectory;
 
     private bool IsKoumoriAnalysisSourceCurrent(KoumoriPreview preview) => !IsProjectBusy &&
@@ -265,7 +263,7 @@ internal sealed partial class WorkbenchSession
             timeline.SetKoumoriSnapStatus(KoumoriSnapState.Idle);
             return;
         }
-        var sampleCount = checked((long)Math.Round(ToSeconds(controller.Snapshot.Duration!.Value) * KoumoriAnalyzer.SAMPLE_RATE));
+        var sampleCount = controller.Snapshot.Duration!.Value.ToTimestamp(new(1, KoumoriAnalyzer.SAMPLE_RATE), MediaTimeRounding.TO_EVEN).Value;
         var required = KoumoriSnapCache.RequiredRange(timeline.ViewStart, timeline.VisibleDuration,
             preferences.Koumori.MaximumSnapMilliseconds, sampleCount);
         if (koumoriForegroundRequests > 0)
@@ -310,13 +308,16 @@ internal sealed partial class WorkbenchSession
             koumoriAudioSource.Cancel();
         }
         var modelStamp = preferences.Koumori.Enabled ? KoumoriModelStamp() : "disabled";
-        var identity = $"{projectGeneration}:{snapshot.Epoch}:{snapshot.FilePath}:{snapshot.Duration}:{KoumoriModelDirectory}:{modelStamp}:{preferences.Koumori.Enabled}";
+        var binding = editor.Snapshot.Media;
+        var identity = $"{projectGeneration}:{snapshot.Epoch}:{snapshot.FilePath}:{snapshot.Duration}:{binding?.MediaOrigin}:" +
+            $"{binding?.AudioStreamIndex}:{KoumoriModelDirectory}:{modelStamp}:{preferences.Koumori.Enabled}";
         if (identity == koumoriContextIdentity)
         {
             return;
         }
         koumoriContextIdentity = identity;
         mcpTimingPreview = null;
+        speakerTimingPreview = null;
         koumoriPreparationRequest = null;
         koumoriSnapCancellation?.Cancel();
         koumoriContextCancellation.Cancel();

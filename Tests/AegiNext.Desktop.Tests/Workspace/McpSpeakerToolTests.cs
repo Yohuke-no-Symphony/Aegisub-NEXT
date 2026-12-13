@@ -58,6 +58,15 @@ public sealed class McpSpeakerToolTests
         Assert.True(evidence.ReadOnly);
         var review = Assert.Single(tools, item => item.Name == "review_speaker_group");
         Assert.False(review.ReadOnly);
+        var result = Assert.Single(tools, item => item.Name == "get_speaker_result");
+        foreach (var tool in new[] { evidence, review, result })
+        {
+            var fields = tool.InputSchema.GetProperty("properties");
+            Assert.Equal("uuid", fields.GetProperty("groupId").GetProperty("format").GetString());
+            Assert.Equal("uuid", fields.GetProperty("identityId").GetProperty("format").GetString());
+        }
+        Assert.Equal(["resultId", "speakerId"],
+            review.InputSchema.GetProperty("required").EnumerateArray().Select(value => value.GetString()));
         var transcribe = Assert.Single(tools, item => item.Name == "transcribe_clip");
         Assert.True(transcribe.ReadOnly);
         Assert.True(transcribe.LongRunning);

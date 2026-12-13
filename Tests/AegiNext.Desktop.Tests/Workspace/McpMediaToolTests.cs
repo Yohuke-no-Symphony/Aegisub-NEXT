@@ -9,6 +9,7 @@ using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Controllers;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Settings.Koumori;
 using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
@@ -277,6 +278,7 @@ public sealed class McpMediaToolTests
         await Call("review_speaker_turn", new { resultId, turnId = manual.Id, speakerId = a.Id, text = "人工校正" });
         var review = (await Call("review_speaker_group", new { resultId, groupId, speakerId = b.Id })).Data;
         Assert.Equal(1, review.GetProperty("updatedCount").GetInt32());
+        Assert.Equal(2, review.GetProperty("skippedCount").GetInt32());
         var current = context.Session.GetSpeakerPreview(resultId);
         Assert.Equal(a.Id, current.Turns[0].SpeakerId);
         Assert.Equal(b.Id, current.Turns[1].SpeakerId);
@@ -299,6 +301,111 @@ public sealed class McpMediaToolTests
         Assert.Contains(reopened.Tracks, track => track.SpeakerId == b.Id);
         Assert.True(context.Editor.Undo());
         Assert.Same(before, context.Editor.Snapshot);
+    }
+
+    [Fact]
+    public async Task SpeakerIdentityKeepsOriginalGroupsAndCandidateLinksAndProtectsConflictingTurns()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "audio.wav");
+        SpeakerWaveFile.Write(path, new float[8 * SpeakerWaveFile.SAMPLE_RATE]);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(8), videoStream: null, audioStream: 0);
+        var role = new ProjectSpeaker { Name = "A" };
+        var resultId = Guid.NewGuid();
+        var timingResultId = Guid.NewGuid();
+        var output = Directory.CreateDirectory(Path.Combine(temporary.Path, "analysis"));
+        using var analysis = new SpeakerAnalysisResult(resultId, 0, 8_000_000, output.FullName,
+            [
+                new("speaker-4", null, "", null) { IdentityIndex = 3, SuggestedSpeakerId = role.Id },
+                new("speaker-8", null, "", null)
+                {
+                    IdentityIndex = 3, SuggestedSpeakerId = role.Id, IdentitySource = "suggestion",
+                    VideoEvidence = [new(5, role.Id, 0.68, 2), new(1, role.Id, 0.65, 1)]
+                },
+                new("speaker-6", role.Id, role.Name, 0.83) { IdentityIndex = 5 },
+                new("speaker-9", null, "", null)
+            ],
+            [
+                new(0, "speaker-8", 0, 16000, new(0), new(1), false, null, null)
+                    { CandidateIndices = [12], TimingReason = "koumori" },
+                new(1, "speaker-4", 16000, 32000, new(1), new(2), false, null, null),
+                new(2, "speaker-4", 32000, 48000, new(2), new(3), false, "speaker_identity_conflict", null),
+                new(3, "speaker-4", 48000, 49600, new(3), new(31, 10), false, null, null),
+                new(4, "speaker-6", 64000, 96000, new(4), new(6), false, null, null),
+                new(5, "speaker-9", 96000, 112000, new(6), new(7), false, null, null),
+                new(6, "speaker-6", 112000, 128000, new(7), new(8), false, "speaker_identity_uncertain", null)
+                    { SuggestedSpeakerId = Guid.NewGuid() }
+            ])
+        {
+            TimingResultId = timingResultId, TimingReused = true, TimingMode = "koumori", TimingCandidates = [new(0, 16000)]
+        };
+        var preview = SpeakerAnalysisPreview.Create(analysis, new(new(0), new(8)), new Dictionary<Guid, ProjectSpeaker> { [role.Id] = role });
+        InstallSpeakerPreview(context.Session, preview);
+        var tools = new McpMediaTools();
+        Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(context.Session, name,
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+
+        var first = preview.Turns[0];
+        var identityId = first.IdentityId;
+        Assert.NotNull(identityId);
+        Assert.NotEqual(first.GroupId, identityId);
+        Assert.NotEqual(first.GroupId, preview.Turns[1].GroupId);
+        Assert.Equal(first.SpeakerId, preview.Turns[1].SpeakerId);
+        Assert.NotEqual(identityId, preview.Turns[5].IdentityId);
+        Assert.False(first.CanApply);
+        var reorderedDirectory = Directory.CreateDirectory(Path.Combine(temporary.Path, "reordered"));
+        using var reordered = new SpeakerAnalysisResult(resultId, 0, 8_000_000, reorderedDirectory.FullName,
+            analysis.Speakers.Reverse().ToArray(), analysis.Turns);
+        var rebuilt = SpeakerAnalysisPreview.Create(reordered, new(new(0), new(8)), new Dictionary<Guid, ProjectSpeaker>());
+        Assert.Equal(first.GroupId, rebuilt.Turns[0].GroupId);
+        Assert.Equal(first.IdentityId, rebuilt.Turns[0].IdentityId);
+        Assert.Equal(first.SpeakerId, rebuilt.Turns[0].SpeakerId);
+        Assert.False(preview.Turns[4].CanAssignGroup(first.SpeakerId));
+        var rows = (await Call("get_speaker_result", new { resultId, identityId })).Data;
+        Assert.Equal(timingResultId, rows.GetProperty("timingResultId").GetGuid());
+        Assert.True(rows.GetProperty("timingReused").GetBoolean());
+        Assert.Equal(1, rows.GetProperty("candidateCount").GetInt32());
+        Assert.Equal(7, rows.GetProperty("turnCount").GetInt32());
+        Assert.Equal(4, rows.GetProperty("total").GetInt32());
+        var row = rows.GetProperty("items")[0];
+        Assert.Equal(identityId, row.GetProperty("identityId").GetGuid());
+        Assert.Equal(12, row.GetProperty("candidateIndices")[0].GetInt32());
+        Assert.Equal("koumori", row.GetProperty("timingReason").GetString());
+        Assert.Equal("suggestion", row.GetProperty("identitySource").GetString());
+        var evidence = (await Call("get_speaker_evidence", new { resultId, turnId = first.Id })).Data;
+        var matches = evidence.GetProperty("videoEvidence");
+        Assert.Equal(preview.Turns[4].GroupId, matches[0].GetProperty("groupId").GetGuid());
+        Assert.Equal(preview.Turns[4].Id, matches[0].GetProperty("representatives")[0].GetProperty("turnId").GetGuid());
+        Assert.True(matches[0].GetProperty("canAudition").GetBoolean());
+        Assert.False(matches[1].GetProperty("canAudition").GetBoolean());
+        Assert.Equal("no_surviving_turns", matches[1].GetProperty("unavailableReason").GetString());
+        Assert.Empty(matches[1].GetProperty("representatives").EnumerateArray());
+        var byIdentity = (await Call("get_speaker_evidence", new { resultId, identityId })).Data;
+        Assert.Equal(4, byIdentity.GetProperty("memberCount").GetInt32());
+        var groups = byIdentity.GetProperty("groups");
+        Assert.Equal(2, groups.GetArrayLength());
+        Assert.Equal(first.GroupId, groups[0].GetProperty("groupId").GetGuid());
+        Assert.Equal(first.Id, groups[0].GetProperty("turnId").GetGuid());
+        Assert.Equal(2, groups[0].GetProperty("videoEvidence").GetArrayLength());
+        Assert.Equal(preview.Turns[1].GroupId, groups[1].GetProperty("groupId").GetGuid());
+        Assert.Equal(3, groups[1].GetProperty("needsReviewCount").GetInt32());
+        Assert.Contains("speaker_identity_conflict", groups[1].GetProperty("reviewReasons").EnumerateArray().Select(value => value.GetString()));
+        var details = (await Call("get_speaker_evidence", new { resultId, groupId = groups[1].GetProperty("groupId").GetGuid() })).Data;
+        Assert.Equal(3, details.GetProperty("memberCount").GetInt32());
+        Assert.Equal("speaker_identity_conflict", preview.Turns[6].ReviewReason);
+        Assert.False(preview.Turns[6].CanAssignGroup(role.Id));
+        Assert.Equal("invalid_arguments", (await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("review_speaker_group", new { resultId, identityId, first.GroupId, speakerId = role.Id }))).Code);
+        var review = (await Call("review_speaker_group", new { resultId, identityId, speakerId = role.Id })).Data;
+        Assert.Equal(2, review.GetProperty("updatedCount").GetInt32());
+        Assert.Equal(2, review.GetProperty("skippedCount").GetInt32());
+        var turns = context.Session.GetSpeakerPreview(resultId).Turns;
+        Assert.Equal(identityId, turns[0].IdentityId);
+        Assert.Equal("manual_group", turns[1].IdentitySource);
+        Assert.Equal("speaker_identity_conflict", turns[2].ReviewReason);
+        Assert.False(turns[3].Assign(role.Id, individual: true).CanApply);
+        Assert.False(turns[5].CanApply);
+        Assert.True(turns[5].Assign(turns[5].SpeakerId, individual: true).CanApply);
     }
 
     [Fact]
@@ -528,11 +635,8 @@ public sealed class McpMediaToolTests
         Assert.False(Directory.EnumerateDirectories(Path.Combine(context.DirectoryPath, "automation", "artifacts"), ".staging-*").Any());
     }
 
-    [McpSpeakerRuntimeFact]
-    public async Task SpeakerRuntimeCanAnalyzeReviewAuditionAndApplyThroughMcp()
+    private static async Task InstallSpeakerTestModelsAsync(WorkspaceSessionTestContext context)
     {
-        var media = Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_WAV")!;
-        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(30), videoStream: null, audioStream: 0);
         var store = new SpeakerModelStore(context.Session.PreferencesStore.DirectoryPath);
         foreach (var (id, key) in new[] { ("pyannote-3.0", "AEGINEXT_SPEAKER_TEST_SEGMENTATION"), ("campplus-zh-en", "AEGINEXT_SPEAKER_TEST_EMBEDDING") })
         {
@@ -540,6 +644,61 @@ public sealed class McpMediaToolTests
             await store.ImportAsync(package, [Environment.GetEnvironmentVariable(key)!], null, CancellationToken.None);
             await store.ActivateAsync(package, CancellationToken.None);
         }
+    }
+
+    [McpSpeakerRuntimeFact(requireKoumori: true)]
+    public async Task SpeakerRuntimeSharesTimingAndRejectsAnIncompleteSelection()
+    {
+        var media = Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_WAV")!;
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(30), videoStream: null, audioStream: 0);
+        await InstallSpeakerTestModelsAsync(context);
+        context.Session.ApplicationContext.UpdatePreferences(value => value with
+        {
+            Koumori = value.Koumori with
+            {
+                Enabled = true,
+                SnapEnabled = false,
+                ModelSource = KoumoriModelSource.MANUAL,
+                ModelDirectory = Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_KOUMORI")!
+            }
+        });
+        var original = context.Editor.Snapshot;
+        var tools = new McpMediaTools();
+        Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(context.Session, name,
+            JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
+        var selected = (await Call("run_speaker_analysis", new
+        {
+            startTimeUs = 4_000_000, endTimeUs = 18_000_000, extractOverlaps = false
+        })).Data;
+        Assert.False(selected.GetProperty("timingReused").GetBoolean());
+        var partial = selected.GetProperty("timingResultId").GetGuid();
+        var segments = (await Call("get_timing_result", new { resultId = partial })).Data;
+        Assert.Equal(64_000, segments.GetProperty("rangeStartSample").GetInt64());
+        Assert.Equal(288_000, segments.GetProperty("rangeEndSample").GetInt64());
+        Assert.Equal(segments.GetProperty("total").GetInt32(), selected.GetProperty("candidateCount").GetInt32());
+        var invalid = await Assert.ThrowsAsync<McpOperationException>(() =>
+            Call("run_speaker_analysis", new { timingResultId = partial, extractOverlaps = false }));
+        Assert.Equal("timing_result_unavailable", invalid.Code);
+
+        var full = (await Call("run_timing_analysis", new { })).Data;
+        var timingResultId = full.GetProperty("resultId").GetGuid();
+        var explicitRun = (await Call("run_speaker_analysis", new { timingResultId, extractOverlaps = false })).Data;
+        Assert.True(explicitRun.GetProperty("timingReused").GetBoolean());
+        Assert.Equal(timingResultId, explicitRun.GetProperty("timingResultId").GetGuid());
+        Assert.Equal(full.GetProperty("segmentCount").GetInt32(), explicitRun.GetProperty("candidateCount").GetInt32());
+        var automatic = (await Call("run_speaker_analysis", new { extractOverlaps = false })).Data;
+        Assert.True(automatic.GetProperty("timingReused").GetBoolean());
+        Assert.Equal(timingResultId, automatic.GetProperty("timingResultId").GetGuid());
+        Assert.Equal(explicitRun.GetProperty("turnCount").GetInt32(), automatic.GetProperty("turnCount").GetInt32());
+        Assert.Same(original, context.Editor.Snapshot);
+    }
+
+    [McpSpeakerRuntimeFact]
+    public async Task SpeakerRuntimeCanAnalyzeReviewAuditionAndApplyThroughMcp()
+    {
+        var media = Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_WAV")!;
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(30), videoStream: null, audioStream: 0);
+        await InstallSpeakerTestModelsAsync(context);
         var tools = new McpMediaTools();
         Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(context.Session, name,
             JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
@@ -878,6 +1037,8 @@ public sealed class McpMediaToolTests
 
         var read = await tools.ExecuteAsync(context.Session, "get_timing_result", McpJson.Schema("{}"), CancellationToken.None);
         Assert.Equal(preview.ResultId, read.Data.GetProperty("resultId").GetGuid());
+        Assert.Equal(preview.Result.Range.StartSample, read.Data.GetProperty("rangeStartSample").GetInt64());
+        Assert.Equal(preview.Result.Range.EndSample, read.Data.GetProperty("rangeEndSample").GetInt64());
         Assert.Same(original, context.Editor.Snapshot);
 
         var args = JsonSerializer.SerializeToElement(new

@@ -4,6 +4,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Koumori;
 using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
 using AegiNext.Koumori;
@@ -58,30 +59,90 @@ internal sealed partial class WorkbenchSession
         {
             throw new McpOperationException("speaker_reference_unavailable", Localization.Get("Speaker.ReferenceRequired"));
         }
-        IReadOnlyList<KoumoriAnalysisRange>? precomputedRanges = null;
-        if (timingResultId is { } id)
-        {
-            var timing = GetMcpTimingResult(id);
-            if (timing.Document.Media != source.Binding)
-            {
-                throw new McpOperationException("timing_result_unavailable", "No completed Koumori result matches the current project and media.");
-            }
-
-            precomputedRanges = SpeakerTimingRanges.ToRequestSamples(timing.Result.Segments, timing.Origin,
-                source.Binding.MediaOrigin, range);
-        }
-
-        var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ProjectOperationsToken);
+        RefreshKoumoriAnalysisContext();
+        var timing = GetSpeakerTimingPreview(source, range, timingResultId);
+        var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ProjectOperationsToken, KoumoriContextToken);
         speakerAnalysisCancellation = lifetime;
         pendingSpeakerSource = source;
         SpeakerAnalysisStatusChanged?.Invoke(this, EventArgs.Empty);
         speakerAnalysisCompletion = RunSpeakerAnalysisCoreAsync(source, range, extractOverlaps,
-            targets, precomputedRanges, lifetime);
+            targets, timing, lifetime);
         return speakerAnalysisCompletion;
     }
 
+    internal KoumoriPreview? GetSpeakerTimingPreview(McpMediaSource source, MediaTimeRange range, Guid? timingResultId)
+    {
+        var requested = SpeakerTimingRanges.OnProjectGrid(range);
+        if (timingResultId is not { } id)
+        {
+            if (CanReuse(mcpTimingPreview))
+            {
+                return mcpTimingPreview;
+            }
+            return CanReuse(speakerTimingPreview) ? speakerTimingPreview : null;
+        }
+
+        var timing = GetMcpTimingResult(id);
+        if (!CanReuse(timing))
+        {
+            throw new McpOperationException("timing_result_unavailable",
+                "The Koumori result must match the media binding and cover the entire requested range.");
+        }
+        return timing;
+
+        bool CanReuse(KoumoriPreview? preview) =>
+            preview is not null && preview.Document.Media == source.Binding && preview.Origin == source.Binding.MediaOrigin &&
+            SpeakerTimingRanges.Covers(preview.Result.Range, requested) && IsKoumoriAnalysisSourceCurrent(preview);
+    }
+
+    private async Task<(KoumoriPreview? Preview, SpeakerPrecisionTiming Timing)> PrepareSpeakerTimingAsync(
+        KoumoriPreview? cached, string? directory, KoumoriAnalysisRange requested,
+        AegiTaskExecutionContext context, CancellationToken token)
+    {
+        if (cached is not null)
+        {
+            return (cached, SpeakerPrecisionTiming.FromResult(cached.Result, requested, cached.ResultId, true));
+        }
+        if (directory is null)
+        {
+            return (null, new("activity_only", null, null));
+        }
+        if (string.IsNullOrWhiteSpace(directory) || !File.Exists(Path.Combine(directory, "manifest.json")))
+        {
+            return (null, new("activity_only", "koumori_unavailable", null));
+        }
+        try
+        {
+            var preview = await AnalyzeKoumoriCoreAsync(requested, null, token, context);
+            return (preview, SpeakerPrecisionTiming.FromResult(preview.Result, requested, preview.ResultId, false));
+        }
+        catch (Exception error) when (SpeakerPrecisionTiming.IsModelFailure(error))
+        {
+            System.Diagnostics.Trace.TraceWarning("Could not analyze speaker timing: {0}", error.Message);
+            return (null, new("activity_only", "koumori_failed", null));
+        }
+    }
+
+    private async Task<SpeakerPrecisionTiming> PrepareSpeakerInputAsync(string path, McpMediaSource source,
+        KoumoriAnalysisRange requested, SpeakerPrecisionTiming timing, AegiTaskExecutionContext context, CancellationToken token)
+    {
+        await koumoriGate.WaitAsync(token);
+        try
+        {
+            var audio = await GetKoumoriAudioAsync(source.SourcePath, source.Binding.AudioStreamIndex!.Value,
+                source.Binding.MediaOrigin, source.Duration, source.MediaEpoch, source.FileLength, source.FileModified, token, context);
+            await SpeakerWaveFile.WriteAnalysisInputAsync(path, audio, requested,
+                (done, total) => context.ReportProgress(new("SpeechAnalysis.ProgressDecode", done, total)), token);
+            return timing;
+        }
+        finally
+        {
+            koumoriGate.Release();
+        }
+    }
+
     private async Task RunSpeakerAnalysisCoreAsync(McpMediaSource source, MediaTimeRange range,
-        bool extractOverlaps, IReadOnlySet<Guid>? targets, IReadOnlyList<KoumoriAnalysisRange>? precomputedRanges,
+        bool extractOverlaps, IReadOnlySet<Guid>? targets, KoumoriPreview? timingPreview,
         CancellationTokenSource lifetime)
     {
         SpeakerAnalysisResult? result = null;
@@ -90,9 +151,10 @@ internal sealed partial class WorkbenchSession
         {
             var koumori = preferences.Koumori.Enabled ? KoumoriModelDirectory : null;
             var snapLimit = preferences.Koumori.MaximumSnapMilliseconds;
+            var lifetimeToken = lifetime.Token;
             var work = new SpeakerAnalysisTask(this, async context =>
             {
-                using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token, context.CancellationToken);
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, context.CancellationToken);
                 var token = linked.Token;
                 context.ReportProgress(new("SpeechAnalysis.ProgressReferences"));
                 using var references = new McpMediaArtifactBatch(ScratchDirectory);
@@ -117,9 +179,13 @@ internal sealed partial class WorkbenchSession
                 {
                     TargetRoleIds = targets?.ToArray(),
                     MaximumSnapMilliseconds = snapLimit,
-                    PrecomputedRanges = precomputedRanges
+                    MediaDuration = source.Duration
                 };
-                return await SpeakerAnalysisEngine.AnalyzeAsync(request, token);
+                var requested = SpeakerTimingRanges.OnProjectGrid(range);
+                var prepared = await PrepareSpeakerTimingAsync(timingPreview, koumori, requested, context, token);
+                timingPreview = prepared.Preview;
+                return await SpeakerAnalysisEngine.AnalyzeAsync(request, token, (path, cancellation) =>
+                    PrepareSpeakerInputAsync(path, source, requested, prepared.Timing, context, cancellation));
             });
             var tasks = applicationContext.Tasks;
             var handle = tasks.Submit(work);
@@ -138,47 +204,19 @@ internal sealed partial class WorkbenchSession
 
             lifetime.Token.ThrowIfCancellationRequested();
             VerifyMcpMediaSource(source);
-            var profiles = DocumentSnapshot.Speakers.Concat(SpeakerProfiles).DistinctBy(speaker => speaker.Id).ToDictionary(speaker => speaker.Id);
-            var identities = new Dictionary<int, ProjectSpeaker>();
-            var groups = new Dictionary<string, (Guid GroupId, ProjectSpeaker Role, AnalyzedSpeaker Evidence)>(StringComparer.Ordinal);
-            foreach (var speaker in result.Speakers)
+            if (timingPreview is not null)
             {
-                var identity = speaker.IdentityIndex ?? groups.Count;
-                if (!identities.TryGetValue(identity, out var role))
+                if (!IsKoumoriAnalysisSourceCurrent(timingPreview))
                 {
-                    role = speaker.RoleId is { } id && profiles.TryGetValue(id, out var known) ? known : new ProjectSpeaker
-                    {
-                        Id = speaker.RoleId ?? Guid.NewGuid(),
-                        Name = speaker.RoleId.HasValue ? speaker.DisplayName : Localization.Format("Speaker.Number", identities.Count + 1),
-                        Color = SpeakerVoiceLibraryService.SpeakerColor((uint)identities.Count)
-                    };
-                    identities.Add(identity, role);
+                    throw new McpOperationException("timing_result_unavailable", "The Koumori timing context changed during analysis.");
                 }
-                groups.Add(speaker.SpeakerId, (Guid.NewGuid(), role, speaker));
-            }
-            var turns = result.Turns.Select(turn =>
-            {
-                var found = groups.TryGetValue(turn.SpeakerId, out var group);
-                var evidence = group.Evidence;
-                return new SpeakerTurnPreview(Guid.NewGuid(), group.Role?.Id ?? Guid.Empty,
-                    turn.Start, turn.End, string.Empty, turn.IsOverlap,
-                    turn.ReviewReason, turn.IsolatedAudioPath is not null, turn.Index, evidence?.MatchScore)
+                if (!result.TimingReused)
                 {
-                    GroupId = found ? group.GroupId : null,
-                    SuggestedSpeakerId = turn.SuggestedSpeakerId ?? evidence?.SuggestedSpeakerId,
-                    LocalCandidates = turn.LocalCandidates,
-                    Candidates = evidence?.Candidates ?? [],
-                    SampleEvidence = evidence?.SampleEvidence ?? [],
-                    EvidenceSamples = evidence?.EvidenceSamples ?? 0,
-                    EvidenceCount = evidence?.EvidenceCount ?? 0
-                };
-            }).ToArray();
-            var preview = new SpeakerAnalysisPreview(result.ResultId, range.Start, range.End,
-                identities.Values.DistinctBy(role => role.Id).ToArray(), turns)
-            {
-                TimingMode = result.TimingMode,
-                TimingFallbackReason = result.TimingFallbackReason
-            };
+                    speakerTimingPreview = timingPreview;
+                }
+            }
+            var profiles = DocumentSnapshot.Speakers.Concat(SpeakerProfiles).DistinctBy(speaker => speaker.Id).ToDictionary(speaker => speaker.Id);
+            var preview = SpeakerAnalysisPreview.Create(result, range, profiles);
             var previous = speakerAudio;
             speakerAudio = result;
             result = null;
@@ -297,20 +335,29 @@ internal sealed partial class WorkbenchSession
         SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    internal int AssignSpeakerGroup(Guid resultId, Guid groupId, Guid speakerId)
+    internal (int UpdatedCount, int SkippedCount) AssignSpeakerGroup(Guid resultId, Guid? groupId, Guid speakerId,
+        Guid? identityId = null)
     {
         var preview = GetSpeakerPreview(resultId);
-        if (!preview.Turns.Any(item => item.GroupId == groupId))
+        if (groupId.HasValue == identityId.HasValue)
         {
-            throw new McpOperationException("speaker_group_missing", Localization.Get("Speaker.TurnMissing"));
+            throw new McpOperationException("invalid_arguments", "Choose exactly one groupId or identityId.");
         }
 
+        var matched = 0;
         var role = FindSpeaker(speakerId);
         var saved = DocumentSnapshot.Subtitles.Select(line => line.Id).ToHashSet();
         var count = 0;
         var turns = preview.Turns.Select(turn =>
         {
-            if (turn.GroupId != groupId || turn.IsIndividuallyReviewed || saved.Contains(turn.Id))
+            if (groupId.HasValue ? turn.GroupId != groupId : turn.IdentityId != identityId)
+            {
+                return turn;
+            }
+
+            matched++;
+            if (!turn.CanAssignGroup(role.Id) || saved.Contains(turn.Id) ||
+                (turn.CanApply && turn.SpeakerId == role.Id))
             {
                 return turn;
             }
@@ -322,6 +369,11 @@ internal sealed partial class WorkbenchSession
             }
             return changed;
         }).ToArray();
+        if (matched == 0)
+        {
+            throw new McpOperationException(groupId.HasValue ? "speaker_group_missing" : "speaker_identity_missing",
+                Localization.Get("Speaker.TurnMissing"));
+        }
         if (count > 0)
         {
             SpeakerPreview = preview with
@@ -331,7 +383,7 @@ internal sealed partial class WorkbenchSession
             };
             SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
         }
-        return count;
+        return (count, matched - count);
     }
 
     internal void AssignSubtitleSpeaker(Guid subtitleId, Guid speakerId)

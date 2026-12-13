@@ -160,10 +160,10 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 ### 通过 MCP 分析多人对白
 
-1. 用 `run_speaker_analysis` 分析指定的工程时间范围，识别说话人和发言区间。此步骤无需 Whisper。已用 `run_timing_analysis` 完成打轴时，可将其 `resultId` 作为 `timingResultId` 传入，复用同一工程、同一媒体的候选。结果已过期或 ID 不匹配时返回 `timing_result_unavailable`。旧客户端仍可传入 `transcribe: false`。需要文字时请单独调用 `transcribe_clip`。
-2. 轮询 `get_job`，用新的多人声分析 `resultId` 分页读取 `get_speaker_result`。返回的 `timingMode` 中，`koumori` 表示按短句打轴，`activity_only` 表示采用发言区间。若模型加载或运行失败，可查看 `timingFallbackReason`。可按角色、原始分组 `groupId`、重叠对象或时间筛选。传入 `speakerId: "00000000-0000-0000-0000-000000000000"` 可只查看未归属的发言。
-3. 遇到角色存疑或抢话时，助手可用 `resultId` 和 `turnId` 或 `groupId` 调用 `get_speaker_evidence`，比较候选角色得分和支持匹配的声样数量。用 `get_speaker_audio` 试听当前发言、同组独讲和相邻片段。`source: "original"` 返回混音，`hasTargetAudio` 为真时可用 `source: "target"` 取得分离人声。默认返回 WAV 音频，超过 30 秒或客户端需要本机文件时选 `delivery: "path"`。
-4. 用 `review_speaker_turn` 确认单条发言，整组核对后可用 `review_speaker_group` 确认该组，保留单独纠正过的发言及已生成的字幕。证据冲突时保留待复核。是否采用背景人声等角色由你决定。
+1. 用 `get_timing_result` 读取 Koumori 短句，根据 `sampleRate`、`rangeStartSample` 和 `rangeEndSample` 核对覆盖范围。也可先用 `run_timing_analysis` 生成候选。将打轴结果 ID 作为 `timingResultId` 传给 `run_speaker_analysis`。指定的结果已过期、来源不匹配或覆盖不足时会返回 `timing_result_unavailable`。省略 ID 时，分析可自动复用有效结果或重新打轴。此步骤无需 Whisper，旧客户端仍可传入 `transcribe: false`。
+2. 轮询 `get_job`，用多人声分析的 `resultId` 分页读取 `get_speaker_result`。核对实际使用的 `timingResultId`、复用状态 `timingReused`、原始候选数 `candidateCount` 和最终发言数 `turnCount`。在 `koumori` 模式下，`candidateIndices` 对应从零开始的原始短句下标，`timingReason` 说明打轴依据。若回退至 `activity_only`，可查看 `timingFallbackReason`。可按原始分组 `groupId`、归并身份 `identityId`、角色 `speakerId`、重叠对象或时间筛选。全零的角色 UUID 可筛出未归属发言。
+3. 遇到角色存疑或抢话时，助手可用 `resultId` 和 `turnId`、`groupId`、`identityId` 三者之一调用 `get_speaker_evidence`。查询归并身份时，用 `groups` 逐组核对，顶层分数对应返回的 `turnId`。视频内证据标有 `canAudition: false` 时，没有可供试听的独讲片段。查看归属依据 `identitySource`，对照声库候选与视频内证据 `videoEvidence`，用 `get_speaker_audio` 试听相似独讲和相邻片段。`source: "original"` 返回混音，`hasTargetAudio` 为真时可用 `source: "target"` 取得分离人声。超过 30 秒或客户端需要本机 WAV 文件时选 `delivery: "path"`。
+4. 用 `review_speaker_turn` 确认单条发言。核对相关分组后，可向 `review_speaker_group` 传入 `groupId` 或 `identityId` 之一，检查更新数 `updatedCount` 和跳过数 `skippedCount`。批量操作跳过单独纠正、已生成字幕、身份冲突、需单独复核的短片段和无需变更的发言。证据不足时保留待复核。是否采用背景人声由你决定。
 5. 需要台词时，向 `transcribe_clip` 传入 `resultId`、`turnId` 和 `source`，可另指定语言，如 `language: "ja"`。听写保留原分析结果和轴位置，需要时用 `review_speaker_turn` 补入校对后的文字。
 6. 要写入工程时，向 `apply_speaker_result` 传入选定且可生成的 `turnIds`。文字为空时会在角色轨上生成空白字幕。省略 `turnIds` 会应用全部可生成的发言，跳过待复核及已生成的字幕。一次撤销可回退整批操作。用 `list_project_speakers` 和 `list_subtitles` 回读结果。[多人对白打轴](subtitle-editing.md#多人对白打轴)
 

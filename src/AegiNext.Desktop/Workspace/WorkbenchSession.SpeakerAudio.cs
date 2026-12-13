@@ -142,7 +142,7 @@ internal sealed partial class WorkbenchSession
             var revised = current.Turns.Select(item =>
             {
                 var sameGroup = turn.GroupId.HasValue && item.GroupId == turn.GroupId;
-                if ((item.Id != turn.Id && (!sameGroup || item.IsIndividuallyReviewed)) || savedLines.Contains(item.Id))
+                if ((item.Id != turn.Id && (!sameGroup || !item.CanAssignGroup(saved.Id))) || savedLines.Contains(item.Id))
                 {
                     return item;
                 }

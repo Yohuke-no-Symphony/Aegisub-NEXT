@@ -6,187 +6,213 @@ namespace AegiNext.Desktop.Speech;
 internal static class SpeakerTimingAlignment
 {
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
-    private const int SPEECH_GAP = RATE / 2;
+    internal const int MINIMUM_SAMPLES = 150 * RATE / 1000;
+    internal const int SHORT_SAMPLES = RATE / 2;
+    private const int SHORT_PAUSE = 300 * RATE / 1000;
 
     internal static IReadOnlyList<SpeakerAnalysisTurn> Align(IReadOnlyList<SpeakerInferenceTurn> activity,
         IReadOnlyList<KoumoriAnalysisRange>? ranges, long sampleCount, MediaTimeRange range, string directory,
-        int? maximumSnapMilliseconds = null, bool targeted = false, CancellationToken token = default)
+        int? maximumSnapMilliseconds = null, bool targeted = false, CancellationToken token = default,
+        IReadOnlyList<AnalyzedSpeaker>? speakers = null, IReadOnlyList<int>? sentenceSpeakers = null)
     {
         token.ThrowIfCancellationRequested();
-        var limit = Math.Min(sampleCount, range.Duration.ToTimestamp(new(1, RATE), MediaTimeRounding.TO_EVEN).Value);
+        var selection = SpeakerTimingRanges.OnProjectGrid(range);
+        var limit = Math.Min(sampleCount, selection.EndSample - selection.StartSample);
         var snap = (maximumSnapMilliseconds ?? 250) * (RATE / 1000);
-        var candidates = Sentences(ranges ?? [], limit);
+        var resolver = new SpeakerSentenceResolver(speakers, targeted);
         var turns = activity.Where(turn => turn.StartSample < limit && turn.EndSample > 0 && turn.EndSample > turn.StartSample)
             .OrderBy(turn => turn.StartSample).ThenBy(turn => turn.EndSample).ToArray();
-        var result = new List<SpeakerAnalysisTurn>();
-        var previousEnd = 0L;
-        var firstCandidate = 0;
-        for (var index = 0; index < turns.Length; index++)
+        var candidates = Sentences(ranges ?? [], limit, turns, resolver, snap);
+        var spans = new List<SpeakerAlignedSpan>();
+        var first = 0;
+        var active = new List<SpeakerInferenceTurn>();
+        foreach (var candidate in candidates)
         {
             token.ThrowIfCancellationRequested();
-            var turn = turns[index];
-            var start = Math.Max(0, turn.StartSample);
-            var end = Math.Min(limit, turn.EndSample);
-            var next = index + 1 == turns.Length ? limit : turns[index + 1].StartSample;
-            var protectStart = turn.IsOverlap || index > 0 && previousEnd >= start;
-            var protectEnd = turn.IsOverlap || index + 1 < turns.Length && next <= end;
-            var left = index == 0 ? 0 : previousEnd + (start - previousEnd) / 2;
-            var right = index + 1 == turns.Length ? limit : end + (next - end) / 2;
-            previousEnd = Math.Max(previousEnd, end);
-            while (firstCandidate < candidates.Count && candidates[firstCandidate].EndSample <= start)
+            while (first < turns.Length && turns[first].EndSample <= candidate.Start)
             {
-                firstCandidate++;
+                first++;
             }
-
-            var first = firstCandidate;
-            var afterLast = first;
-            while (afterLast < candidates.Count && candidates[afterLast].StartSample < end)
+            active.Clear();
+            for (var i = first; i < turns.Length && turns[i].StartSample < candidate.End; i++)
             {
-                afterLast++;
-            }
-
-            if (first < afterLast)
-            {
-                var leading = candidates[first];
-                var trailing = candidates[afterLast - 1];
-                if (IsBoundaryFragment(leading.EndSample - start, start - leading.StartSample, snap))
+                if (turns[i].EndSample > candidate.Start)
                 {
-                    first++;
-                }
-                if (IsBoundaryFragment(end - trailing.StartSample, trailing.EndSample - end, snap))
-                {
-                    afterLast--;
+                    active.Add(turns[i]);
                 }
             }
 
-            var cursor = start;
-            for (var i = first; i < afterLast; i++)
-            {
-                var candidate = candidates[i];
-                var from = Math.Max(cursor, candidate.StartSample);
-                var to = Math.Min(end, candidate.EndSample);
-                if (to <= from)
-                {
-                    continue;
-                }
-
-                if (candidate.StartSample < start && start - candidate.StartSample <= snap && !protectStart && turn.StemFile is null)
-                {
-                    from = Math.Max(left, candidate.StartSample);
-                }
-                if (candidate.EndSample > end && candidate.EndSample - end <= snap && !protectEnd && turn.StemFile is null)
-                {
-                    to = Math.Min(right, candidate.EndSample);
-                }
-
-                if (cursor == start && from > start && (protectStart || from - start > snap) && from - start < SPEECH_GAP)
-                {
-                    from = start;
-                }
-                else if (from - cursor >= SPEECH_GAP)
-                {
-                    Add(turn, cursor, from);
-                }
-
-                var final = i + 1 == afterLast;
-                if (final && to < end && (protectEnd || end - to > snap) && end - to < SPEECH_GAP)
-                {
-                    to = end;
-                }
-                Add(turn, from, to);
-                cursor = to;
-            }
-
-            if (cursor == start || end - cursor >= SPEECH_GAP)
-            {
-                Add(turn, cursor, end);
-            }
+            var index = candidate.CandidateIndices[0];
+            var sentence = sentenceSpeakers is not null && index < sentenceSpeakers.Count ? sentenceSpeakers[index] : -1;
+            resolver.Resolve(spans, candidate, sentence, active);
         }
 
-        if (!targeted && candidates.Count > 0)
+        AddUncovered(spans, turns, candidates, limit, token);
+        var ordered = spans.OrderBy(item => item.Start).ThenBy(item => item.End)
+            .ThenBy(item => item.Source?.Speaker ?? -1).ToArray();
+        var result = new List<SpeakerAnalysisTurn>();
+        foreach (var item in Repair(ordered, resolver, targeted))
         {
-            var covered = result.OrderBy(turn => turn.StartSample).ToArray();
-            foreach (var missing in Unassigned(candidates, covered))
+            token.ThrowIfCancellationRequested();
+            var turn = item.Source;
+            var reason = turn?.ReviewReason;
+            if (turn is null || speakers is not null && resolver.Profile(turn.Speaker)?.RoleId is null)
             {
-                token.ThrowIfCancellationRequested();
-                Add(null, missing.StartSample, missing.EndSample);
+                reason ??= "speaker_identity_uncertain";
             }
-        }
-
-        return result.OrderBy(turn => turn.StartSample).ThenBy(turn => turn.EndSample)
-            .ThenBy(turn => turn.SpeakerId, StringComparer.Ordinal).Select((turn, index) => turn with { Index = index }).ToArray();
-
-        void Add(SpeakerInferenceTurn? turn, long from, long to)
-        {
+            if (item.Duration < SHORT_SAMPLES || item.Reason == "uncovered_pause")
+            {
+                reason ??= "speaker_fragment";
+            }
             var speakerId = turn is null ? string.Empty : SpeakerInferenceWorker.SpeakerId(turn.Speaker);
-            var reason = turn is null ? "speaker_identity_uncertain" : turn.ReviewReason;
             var path = turn?.StemFile is { } stem ? Path.Combine(directory, stem) : null;
-            var projectStart = range.Start + new MediaTime(from, RATE);
-            var projectEnd = range.Start + new MediaTime(to, RATE);
-            result.Add(new(0, speakerId, from, to, projectStart, projectEnd > range.End ? range.End : projectEnd,
+            var projectStart = new MediaTime(selection.StartSample + item.Start, RATE);
+            var projectEnd = new MediaTime(selection.StartSample + item.End, RATE);
+            result.Add(new(result.Count, speakerId, item.Start, item.End,
+                projectStart < range.Start ? range.Start : projectStart, projectEnd > range.End ? range.End : projectEnd,
                 turn?.IsOverlap == true, reason, path, turn?.StartSample ?? 0)
             {
                 SuggestedSpeakerId = turn?.SuggestedSpeakerId,
-                LocalCandidates = turn?.LocalCandidates ?? []
+                LocalCandidates = turn?.LocalCandidates ?? [],
+                TimingReason = item.Reason,
+                CandidateIndices = item.CandidateIndices
             });
-        }
-    }
-
-    private static bool IsBoundaryFragment(long inside, long outside, int snap) =>
-        inside <= snap && inside < SPEECH_GAP && outside > inside;
-
-    private static List<KoumoriAnalysisRange> Sentences(IReadOnlyList<KoumoriAnalysisRange> ranges, long limit)
-    {
-        var result = new List<KoumoriAnalysisRange>();
-        foreach (var candidate in ranges.OrderBy(value => Math.Max(0, value.StartSample)).ThenByDescending(value => value.EndSample))
-        {
-            var start = Math.Max(0, candidate.StartSample);
-            var end = Math.Min(limit, candidate.EndSample);
-            if (end <= start || result.Count > 0 && result[^1].EndSample >= end)
-            {
-                continue;
-            }
-
-            if (result.Count > 0 && result[^1].EndSample > start)
-            {
-                start += (result[^1].EndSample - start) / 2;
-                result[^1] = result[^1] with { EndSample = start };
-            }
-            result.Add(new(start, end));
         }
         return result;
     }
 
-    private static IEnumerable<KoumoriAnalysisRange> Unassigned(IReadOnlyList<KoumoriAnalysisRange> candidates,
-        IReadOnlyList<SpeakerAnalysisTurn> activity)
+    private static List<SpeakerAlignedSpan> Sentences(IReadOnlyList<KoumoriAnalysisRange> ranges, long limit,
+        SpeakerInferenceTurn[] turns, SpeakerSentenceResolver resolver, int snap)
     {
-        var index = 0;
-        foreach (var candidate in candidates)
+        var handoffs = new List<long>();
+        for (var i = 1; i < turns.Length; i++)
         {
-            var from = candidate.StartSample;
-            while (index < activity.Count && activity[index].EndSample <= from)
+            var left = turns[i - 1];
+            var right = turns[i];
+            if (left.EndSample == right.StartSample && !left.IsOverlap && !right.IsOverlap &&
+                !resolver.SameVoice(left.Speaker, right.Speaker))
             {
-                index++;
-            }
-
-            for (var i = index; i < activity.Count && activity[i].StartSample < candidate.EndSample; i++)
-            {
-                var turn = activity[i];
-                if (turn.StartSample - from >= SPEECH_GAP)
-                {
-                    yield return new(from, turn.StartSample);
-                }
-                from = Math.Max(from, turn.EndSample);
-                if (from >= candidate.EndSample)
-                {
-                    break;
-                }
-            }
-
-            if (from == candidate.StartSample || candidate.EndSample - from >= SPEECH_GAP)
-            {
-                yield return new(from, candidate.EndSample);
+                handoffs.Add(right.StartSample);
             }
         }
+
+        var result = new List<SpeakerAlignedSpan>();
+        foreach (var (index, candidate) in ranges.Index().OrderBy(item => Math.Max(0, item.Item.StartSample))
+                     .ThenByDescending(item => item.Item.EndSample))
+        {
+            var start = Math.Max(0, candidate.StartSample);
+            var end = Math.Min(limit, candidate.EndSample);
+            if (end <= start)
+            {
+                continue;
+            }
+
+            if (result.Count > 0 && result[^1].End >= end)
+            {
+                var previous = result[^1];
+                result[^1] = previous with { CandidateIndices = [.. previous.CandidateIndices, index] };
+                continue;
+            }
+
+            if (result.Count > 0 && result[^1].End > start)
+            {
+                start += (result[^1].End - start) / 2;
+                result[^1] = result[^1] with { End = start };
+            }
+
+            result.Add(new(start, end, null, "koumori", [index]));
+        }
+
+        for (var i = 1; i < result.Count; i++)
+        {
+            var a = result[i - 1];
+            var b = result[i];
+            if (a.End != b.Start || handoffs.Count == 0)
+            {
+                continue;
+            }
+            var at = handoffs.BinarySearch(b.Start);
+            if (at >= 0)
+            {
+                continue;
+            }
+            at = ~at;
+            if (at > 0 && (at == handoffs.Count || b.Start - handoffs[at - 1] < handoffs[at] - b.Start))
+            {
+                at--;
+            }
+            var split = handoffs[at];
+            if (Math.Abs(split - b.Start) <= snap && split - a.Start >= MINIMUM_SAMPLES && b.End - split >= MINIMUM_SAMPLES)
+            {
+                result[i - 1] = a with { End = split, Reason = "speaker_change" };
+                result[i] = b with { Start = split, Reason = "speaker_change" };
+            }
+        }
+
+        return result;
+    }
+
+    private static void AddUncovered(List<SpeakerAlignedSpan> output, SpeakerInferenceTurn[] turns,
+        List<SpeakerAlignedSpan> candidates, long limit, CancellationToken token)
+    {
+        var first = 0;
+        foreach (var turn in turns)
+        {
+            token.ThrowIfCancellationRequested();
+            var start = Math.Max(0, turn.StartSample);
+            var end = Math.Min(limit, turn.EndSample);
+            var cursor = start;
+            while (first < candidates.Count && candidates[first].End <= start)
+            {
+                first++;
+            }
+            for (var i = first; i < candidates.Count && candidates[i].Start < end; i++)
+            {
+                var candidate = candidates[i];
+                if (candidate.Start - cursor >= SHORT_SAMPLES)
+                {
+                    var internalPause = cursor > start && candidate.Start - cursor < RATE && !turn.IsOverlap;
+                    output.Add(new(cursor, candidate.Start, turn, internalPause ? "uncovered_pause" : "uncovered_activity", []));
+                }
+                cursor = Math.Max(cursor, candidate.End);
+            }
+            if (cursor == start || end - cursor >= SHORT_SAMPLES)
+            {
+                output.Add(new(cursor, end, turn, candidates.Count == 0 ? "activity_only" : "uncovered_activity", []));
+            }
+        }
+    }
+
+    private static IEnumerable<SpeakerAlignedSpan> Repair(SpeakerAlignedSpan[] spans, SpeakerSentenceResolver resolver,
+        bool targeted)
+    {
+        for (var i = 0; i < spans.Length; i++)
+        {
+            var current = spans[i];
+            while (!targeted && i + 1 < spans.Length && CanJoin(current, spans[i + 1], resolver))
+            {
+                var next = spans[++i];
+                current = new(current.Start, next.End, current.Duration >= next.Duration ? current.Source : next.Source,
+                    "fragment_join", [.. current.CandidateIndices, .. next.CandidateIndices]);
+            }
+            yield return current;
+        }
+    }
+
+    private static bool CanJoin(SpeakerAlignedSpan left, SpeakerAlignedSpan right, SpeakerSentenceResolver resolver)
+    {
+        var gap = right.Start - left.End;
+        if (gap is < 0 or > SHORT_PAUSE || left.Source is not { IsOverlap: false, StemFile: null } a ||
+            right.Source is not { IsOverlap: false, StemFile: null } b || a.ReviewReason != b.ReviewReason ||
+            !resolver.SameVoice(a.Speaker, b.Speaker))
+        {
+            return false;
+        }
+        if (left.CandidateIndices.Count == 0 && right.CandidateIndices.Count == 0 && gap == 0 && a.Speaker != b.Speaker)
+        {
+            return true;
+        }
+        return (left.Duration < SHORT_SAMPLES || right.Duration < SHORT_SAMPLES) &&
+            (a.EndSample > right.Start || b.StartSample < left.End || gap == 0 && a.Speaker == b.Speaker);
     }
 }

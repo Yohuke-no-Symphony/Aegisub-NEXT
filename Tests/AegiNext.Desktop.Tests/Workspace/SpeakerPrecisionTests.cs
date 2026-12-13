@@ -9,6 +9,138 @@ public sealed class SpeakerPrecisionTests
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
 
     [Fact]
+    public void CompleteSentencesRecoverMissingDiarizationAndKeepTheirOriginalGroup()
+    {
+        var role = Guid.NewGuid();
+        var result = SpeakerTimingAlignment.Align(
+            [new(0, 0, RATE, false), new(1, 3 * RATE, 4 * RATE, false)],
+            [new(5 * RATE, 7 * RATE), new(0, 4 * RATE)], 8 * RATE, new(new(0), new(8)), "",
+            speakers: [Known(0, role), Known(1, role), Known(2, role), Known(3, role)],
+            sentenceSpeakers: [2, 3]);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal(("speaker-1", 0L, 4L * RATE), (result[0].SpeakerId, result[0].StartSample, result[0].EndSample));
+        Assert.Equal(1, Assert.Single(result[0].CandidateIndices));
+        Assert.Equal("speaker-3", result[1].SpeakerId);
+        Assert.Equal(0, Assert.Single(result[1].CandidateIndices));
+        Assert.All(result, item => Assert.Null(item.ReviewReason));
+    }
+
+    [Fact]
+    public void ABlockBoundaryAndBriefDuplicateOverlapAreNotSpeakerChanges()
+    {
+        var role = Guid.NewGuid();
+        const int CUT = 180 * RATE;
+        var result = SpeakerTimingAlignment.Align(
+            [new(0, CUT - RATE, CUT, false), new(1, CUT, CUT + 270, false),
+                new(1, CUT + 270, CUT + 5000, true, "target_voice_unverified"),
+                new(0, CUT + 270, CUT + 5000, true, "target_voice_unverified"),
+                new(1, CUT + 5000, CUT + RATE, false)],
+            [new(CUT - RATE, CUT + RATE)], CUT + RATE, new(new(0), new(181)), "",
+            speakers: [Known(0, role), Known(1, role), Known(2, role)], sentenceSpeakers: [2]);
+
+        var turn = Assert.Single(result);
+        Assert.False(turn.IsOverlap);
+        Assert.Equal(((long)CUT - RATE, (long)CUT + RATE), (turn.StartSample, turn.EndSample));
+    }
+
+    [Fact]
+    public void ConfirmedHandoffOverridesAWholeSentenceVote()
+    {
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var result = SpeakerTimingAlignment.Align(
+            [new(0, 0, RATE, false), new(1, RATE, 2 * RATE, false)],
+            [new(0, 2 * RATE)], 2 * RATE, new(new(0), new(2)), "",
+            speakers: [Known(0, a), Known(1, b), Known(2, a)], sentenceSpeakers: [2]);
+
+        Assert.Equal(["speaker-1", "speaker-2"], result.Select(item => item.SpeakerId));
+        Assert.Equal(RATE, result[0].EndSample);
+        Assert.Equal(RATE, result[1].StartSample);
+    }
+
+    [Fact]
+    public void DistinctAnonymousGroupsWithMultipleCleanExcerptsKeepTheirHandoff()
+    {
+        var first = new AnalyzedSpeaker("speaker-1", null, "S1", null)
+        {
+            IdentityIndex = 0,
+            EvidenceSamples = 4 * RATE,
+            EvidenceCount = 2
+        };
+        var second = first with { SpeakerId = "speaker-2", IdentityIndex = 1 };
+        var result = SpeakerTimingAlignment.Align([new(0, 0, RATE, false), new(1, RATE, 2 * RATE, false)],
+            [new(0, 2 * RATE)], 2 * RATE, new(new(0), new(2)), "", speakers: [first, second]);
+
+        Assert.Equal(["speaker-1", "speaker-2"], result.Select(item => item.SpeakerId));
+        Assert.All(result, item => Assert.NotNull(item.ReviewReason));
+    }
+
+    [Fact]
+    public void AStrongSentenceCannotSilentlyReplaceAConflictingGroup()
+    {
+        var result = SpeakerTimingAlignment.Align([new(0, 0, RATE, false)],
+            [new(0, RATE)], RATE, new(new(0), new(1)), "",
+            speakers: [Known(0, Guid.NewGuid()), Known(1, Guid.NewGuid())], sentenceSpeakers: [1]);
+
+        Assert.Equal("speaker_identity_conflict", Assert.Single(result).ReviewReason);
+    }
+
+    [Fact]
+    public void ABriefActivityHitCannotConfirmTheRestOfALongCandidateWithoutSentenceEvidence()
+    {
+        var result = SpeakerTimingAlignment.Align([new(0, 0, 270, false)],
+            [new(0, 3 * RATE)], 3 * RATE, new(new(0), new(3)), "",
+            speakers: [Known(0, Guid.NewGuid())]);
+
+        var turn = Assert.Single(result);
+        Assert.Equal("speaker_identity_uncertain", turn.ReviewReason);
+        Assert.Equal(3 * RATE, turn.EndSample);
+    }
+
+    [Fact]
+    public void WholeSentenceEvidenceCanSupportTheOriginalGroupButCannotOverrideFailedIsolation()
+    {
+        var role = Guid.NewGuid();
+        var result = SpeakerTimingAlignment.Align(
+            [new(0, 0, RATE, false, "speaker_identity_uncertain"),
+                new(0, RATE, 2 * RATE, false, "speaker_identity_uncertain"),
+                new(0, 2 * RATE, 3 * RATE, false, "target_voice_unverified")],
+            [new(0, RATE), new(RATE, 3 * RATE)], 3 * RATE, new(new(0), new(3)), "",
+            speakers: [Known(0, role), Known(1, role), Known(2, role)], sentenceSpeakers: [1, 2]);
+
+        Assert.Equal(2, result.Count);
+        Assert.Equal("speaker-1", result[0].SpeakerId);
+        Assert.Null(result[0].ReviewReason);
+        Assert.Equal("target_voice_unverified", result[1].ReviewReason);
+    }
+
+    [Fact]
+    public void AShortCandidateOnlyJoinsAcrossAGapSupportedByContinuousSpeech()
+    {
+        var result = Align([new(0, 0, 3 * RATE, false), new(0, 3 * RATE + 800, 3 * RATE + 1000, false)],
+            [new(0, 3600), new(4000, 3 * RATE)]);
+        Assert.Equal(2, result.Count);
+        Assert.Equal((0L, 3L * RATE), (result[0].StartSample, result[0].EndSample));
+        Assert.Equal([0, 1], result[0].CandidateIndices);
+        Assert.Equal(200, result[1].EndSample - result[1].StartSample);
+        Assert.NotNull(result[1].ReviewReason);
+    }
+
+    [Fact]
+    public void UnidentifiedSoloAndIndependentShortSoundRemainPending()
+    {
+        var result = SpeakerTimingAlignment.Align([new(0, 0, 2 * RATE, false), new(1, 3 * RATE, 3 * RATE + 270, false)],
+            null, 4 * RATE, new(new(0), new(4)), "",
+            speakers: [new("speaker-1", null, "Unknown", 0.2), Known(1, Guid.NewGuid())]);
+        Assert.Equal(2, result.Count);
+        Assert.All(result, item => Assert.NotNull(item.ReviewReason));
+    }
+
+    private static AnalyzedSpeaker Known(int index, Guid role) =>
+        new(SpeakerInferenceWorker.SpeakerId(index), role, "Known", 0.8) { IdentityIndex = 0 };
+
+    [Fact]
     public void AdjacentSentencesStaySeparateAndShortPausesStayEmpty()
     {
         var result = Align([new(0, 81_280, 230_560, false)],
@@ -129,6 +261,42 @@ public sealed class SpeakerPrecisionTests
     }
 
     [Fact]
+    public void ABriefBreathInsideOneContinuousDetectionIsNotReadyToApply()
+    {
+        var result = Align([new(0, 0, 6 * RATE, false)], [new(0, 2 * RATE), new(44_000, 6 * RATE)]);
+        Assert.Equal("uncovered_pause", result[1].TimingReason);
+        Assert.Equal("speaker_fragment", result[1].ReviewReason);
+        Assert.Null(result[2].ReviewReason);
+    }
+
+    [Fact]
+    public void AVerifiedSoloHeadDoesNotConfirmTheMixedEndOfTheSameSentence()
+    {
+        var role = Guid.NewGuid();
+        AnalyzedSpeaker[] profiles =
+        [
+            new("speaker-1", null, "A", 0.62) { SuggestedSpeakerId = role },
+            new("speaker-2", Guid.NewGuid(), "B", 0.7),
+            new("speaker-3", role, "C", 0.71)
+        ];
+        SpeakerInferenceTurn[] turns =
+        [
+            new(0, 0, 3 * RATE, false, "speaker_identity_uncertain")
+            {
+                LocalCandidates = [new(role, "C", 0.64, 0.69, 2, 4)]
+            },
+            new(0, 3 * RATE, 4 * RATE, true, "overlap_review"),
+            new(1, 3 * RATE, 4 * RATE, true, "overlap_review")
+        ];
+        var result = SpeakerTimingAlignment.Align(turns, [new(0, 4 * RATE)], 4 * RATE, new(new(0), new(4)), "",
+            speakers: profiles, sentenceSpeakers: [2]);
+        Assert.Equal(3, result.Count);
+        Assert.Equal("speaker-3", result[0].SpeakerId);
+        Assert.Null(result[0].ReviewReason);
+        Assert.All(result.Skip(1), item => Assert.Equal("overlap_review", item.ReviewReason));
+    }
+
+    [Fact]
     public void RetainsSignificantUncoveredActivityInsidePartiallyTimedSpeech()
     {
         var result = Align([new(0, 3 * RATE, 14 * RATE, false)], [new(3 * RATE, 5 * RATE), new(12 * RATE, 14 * RATE)]);
@@ -155,10 +323,22 @@ public sealed class SpeakerPrecisionTests
         var result = SpeakerTimingAlignment.Align([new(0, 1, RATE + 30, false)], null, RATE + 80, range, string.Empty);
 
         var turn = Assert.Single(result);
-        Assert.Equal(start + new MediaTime(1, RATE), turn.Start);
+        Assert.Equal(new MediaTime(658_435_734, RATE), turn.Start);
         Assert.Equal(range.End, turn.End);
         Assert.Equal(RATE + 1, turn.EndSample);
         Assert.Equal(0, turn.Index);
+    }
+
+    [Fact]
+    public void SelectionDurationIsTheDifferenceOfRoundedAbsoluteSamplePositions()
+    {
+        var range = new MediaTimeRange(new(4, RATE * 10), new(10_006, RATE * 10));
+        var result = SpeakerTimingAlignment.Align([new(0, 0, 1_001, false)], null, 1_001, range, string.Empty);
+
+        var turn = Assert.Single(result);
+        Assert.Equal(1_001, turn.EndSample);
+        Assert.Equal(range.Start, turn.Start);
+        Assert.Equal(range.End, turn.End);
     }
 
     [Fact]

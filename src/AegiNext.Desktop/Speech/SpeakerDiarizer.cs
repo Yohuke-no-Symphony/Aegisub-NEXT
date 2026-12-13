@@ -1,3 +1,4 @@
+using AegiNext.Koumori;
 using System.Runtime.ExceptionServices;
 using SherpaOnnx;
 
@@ -7,7 +8,6 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
 {
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
     private const int BLOCK_SAMPLES = 180 * RATE;
-    private const int CONTEXT_SAMPLES = 4 * RATE;
     private readonly OfflineSpeakerDiarization diarizer = Create(segmentation, embedding);
     private readonly SpeakerEmbeddingExtractor extractor = new(new() { Model = embedding, NumThreads = 2 });
     internal List<SpeakerAcousticProfile> Profiles { get; } = [];
@@ -19,9 +19,7 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
         for (long coreStart = 0; coreStart < wave.SampleCount; coreStart += BLOCK_SAMPLES)
         {
             var coreEnd = Math.Min(wave.SampleCount, coreStart + BLOCK_SAMPLES);
-            var windowStart = Math.Max(0, coreStart - CONTEXT_SAMPLES);
-            var windowEnd = Math.Min(wave.SampleCount, coreEnd + CONTEXT_SAMPLES);
-            var pcm = wave.Read(windowStart, checked((int)(windowEnd - windowStart)));
+            var (windowStart, pcm) = wave.ReadDiarizationWindow(coreStart, coreEnd);
             var detected = ProcessBlock(pcm, coreStart, coreEnd, wave.SampleCount, reportProgress);
             var local = detected.Select(segment => new SpeakerActivityInterval(segment.Speaker,
                     Math.Clamp(windowStart + (long)Math.Round(segment.Start * RATE), coreStart, coreEnd),
@@ -91,9 +89,44 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
             {
                 local.CleanReference = sample;
             }
-            local.Observe(vector, length);
+            local.Observe(vector, length, turn.StartSample + (turn.EndSample - turn.StartSample - length) / 2);
         }
         return local;
+    }
+
+    internal int[] AnalyzeSentences(SpeakerWaveFile wave, IReadOnlyList<KoumoriAnalysisRange> ranges,
+        Action<long, long> progress)
+    {
+        var ids = new int[ranges.Count];
+        Array.Fill(ids, -1);
+        for (var index = 0; index < ranges.Count; index++)
+        {
+            progress(index, ranges.Count);
+            var range = ranges[index];
+            var start = Math.Max(0, range.StartSample);
+            var end = Math.Min(wave.SampleCount, range.EndSample);
+            if (end - start < RATE / 2)
+            {
+                continue;
+            }
+
+            var profile = new SpeakerAcousticProfile(Profiles.Count) { IsSentence = true };
+            for (var from = start; from < end; from += 8 * RATE)
+            {
+                var length = (int)Math.Min(end - from, 8 * RATE);
+                if (Embed(wave.Read(from, length)) is { } vector)
+                {
+                    profile.Observe(vector, length, from);
+                }
+            }
+            if (profile.Embedding is not null)
+            {
+                ids[index] = profile.Index;
+                Profiles.Add(profile);
+            }
+        }
+        progress(ranges.Count, ranges.Count);
+        return ids;
     }
 
     internal float[]? Embed(float[] samples)

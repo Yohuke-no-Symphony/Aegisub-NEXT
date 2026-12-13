@@ -4,12 +4,14 @@ internal sealed class SpeakerAcousticProfile(int index)
 {
     internal int Index { get; } = index;
     internal float[]? Embedding { get; private set; }
+    internal bool IsSentence { get; init; }
+    internal List<(long Start, long End)> Intervals { get; } = [];
     internal float[]? CleanReference { get; set; }
     private float[]? sum;
     internal long EvidenceSamples { get; private set; }
     internal List<float[]> Observations { get; } = [];
 
-    internal void Observe(float[] embedding, int samples)
+    internal void Observe(float[] embedding, int samples, long startSample = -1)
     {
         sum ??= new float[embedding.Length];
         if (embedding.Length != sum.Length)
@@ -25,6 +27,7 @@ internal sealed class SpeakerAcousticProfile(int index)
         Embedding = Normalize(mean) ? mean : null;
         EvidenceSamples += samples;
         Observations.Add(embedding);
+        Intervals.Add((startSample, startSample + samples));
     }
 
     internal static bool Normalize(float[] value)

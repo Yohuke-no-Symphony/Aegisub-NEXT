@@ -87,10 +87,14 @@ internal static class SpeakerInferenceWorker
             return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, index, turns, wave, diarizer, voxLock, ReportExtraction);
         }
 
+        var sentences = request.Sentences is { Count: > 0 } ranges
+            ? diarizer.AnalyzeSentences(wave, ranges, (completed, total) =>
+                report(SpeakerInferenceProgress.REFERENCES, referenceCount + completed, referenceCount + total))
+            : null;
         var speakers = SpeakerIdentityResolver.Resolve(diarizer.Profiles, turns, index).ToList();
         var extractionPass = new SpeakerMixtureAnalysis(wave, diarizer, index, voxLock);
         extractionPass.Verify(turns, speakers, ReportExtraction);
-        return new(speakers, turns);
+        return new(speakers, turns, sentences);
     }
 
     internal static string SpeakerId(int cluster) => $"speaker-{cluster + 1}";

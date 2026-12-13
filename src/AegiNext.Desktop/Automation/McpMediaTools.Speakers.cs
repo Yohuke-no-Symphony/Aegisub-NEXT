@@ -10,7 +10,7 @@ internal sealed partial class McpMediaTools
 {
     private static McpToolDefinition[] CreateSpeakerDefinitions() =>
     [
-        new("run_speaker_analysis", "Identify speakers and time turns in project microseconds. Use timingResultId to reuse Koumori timing. With targetRoleIds, extract only enrolled speakers using VoxLock (at least one 3-second solo sample each). Poll get_job for resultId, check get_speaker_result and get_speaker_evidence, then use transcribe_clip separately if text is requested.",
+        new("run_speaker_analysis", "Identify speakers and time turns in project microseconds. Use a covering timingResultId to reuse Koumori timing. Returns timingResultId, timingReused, candidateCount and turnCount. With targetRoleIds, extract only enrolled speakers using VoxLock (at least one 3-second solo sample each). Poll get_job for resultId, check get_speaker_result and get_speaker_evidence, then use transcribe_clip separately if text is requested.",
             McpJson.Schema("""
                 {
                   "type": "object",
@@ -20,19 +20,20 @@ internal sealed partial class McpMediaTools
                     "transcribe": {"type":"boolean","default":false,"deprecated":true,"description":"Only false is supported. Use transcribe_clip for text."},
                     "extractOverlaps": {"type":"boolean","default":true},
                     "targetRoleIds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"uuid"}},
-                    "timingResultId": {"type":"string","format":"uuid","description":"Completed Koumori result ID for the same project and media."}
+                    "timingResultId": {"type":"string","format":"uuid","description":"A current Koumori result covering the requested interval for this project, media, stream and model."}
                   }
                 }
                 """), true, LongRunning: true),
-        new("get_speaker_result", "Page speaker turns and original group IDs. Filter by group, speaker, overlapping partner or project time range. Check needsReview and candidate evidence before assigning a suggested speaker.",
-            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"groupId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid","description":"Filter by speaker ID. Use 00000000-0000-0000-0000-000000000000 to filter for unassigned turns."},"overlapWithSpeakerId":{"type":"string","format":"uuid"},"overlapOnly":{"type":"boolean"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":500}}}"""), true),
-        new("get_speaker_evidence", "Inspect voice matches, competing roles and related turns to audition. Supply resultId and exactly one groupId or turnId. Compare similarity scores across roles. This reads the existing analysis.",
+        new("get_speaker_result", "Page turns with zero-based Koumori candidateIndices, timingReason and identitySource. Filter by original groupId, merged identityId, speakerId, overlapping partner or project time range. Check needsReview and candidate evidence before assigning a suggested speaker.",
+            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"groupId":{"type":"string","format":"uuid"},"identityId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid","description":"Filter by speaker ID. Use 00000000-0000-0000-0000-000000000000 to filter for unassigned turns."},"overlapWithSpeakerId":{"type":"string","format":"uuid"},"overlapOnly":{"type":"boolean"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":500}}}"""), true),
+        new("get_speaker_evidence", "Inspect library matches, videoEvidence, competing roles and turns to audition. Supply resultId and exactly one of groupId, identityId or turnId. An identity includes groups with their own candidates and representative turn IDs. Check canAudition on video matches. This reads the existing analysis.",
             McpJson.Schema("""
                 {
                   "type":"object",
                   "properties":{
                     "resultId":{"type":"string","format":"uuid"},
                     "groupId":{"type":"string","format":"uuid"},
+                    "identityId":{"type":"string","format":"uuid"},
                     "turnId":{"type":"string","format":"uuid"}
                   },
                   "required":["resultId"]
@@ -44,8 +45,8 @@ internal sealed partial class McpMediaTools
             McpJson.Schema("""{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":128},"speakerId":{"type":"string","format":"uuid"},"audioPath":{"type":"string","minLength":1},"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1}}}"""), false, LongRunning: true),
         new("review_speaker_turn", "Confirm or correct the speaker and optionally the text of one analysis turn before applying it.",
             McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid"},"text":{"type":"string","maxLength":131072}},"required":["resultId","turnId","speakerId"]}"""), false),
-        new("review_speaker_group", "Confirm one speaker for an original analysis group. Skips individually corrected turns and saved subtitles. Review the group evidence first.",
-            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"groupId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid"}},"required":["resultId","groupId","speakerId"]}"""), false),
+        new("review_speaker_group", "After checking the evidence, confirm one speaker for either an original groupId or a merged identityId. Reports updatedCount and skippedCount. Skips individual corrections, saved subtitles, conflicts, short fragments and unchanged turns.",
+            McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"groupId":{"type":"string","format":"uuid"},"identityId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid"}},"required":["resultId","speakerId"]}"""), false),
         new("apply_speaker_result", "Create attributed subtitles in one undo step. Text can be empty. Omit turnIds to apply all ready turns, skipping pending reviews and existing subtitles.",
             McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"turnIds":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"uuid"}}},"required":["resultId"]}"""), false)
     ];
@@ -73,6 +74,7 @@ internal sealed partial class McpMediaTools
         return McpToolResult.From(new
         {
             preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason,
+            preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
             TurnCount = preview.Turns.Count, StartTimeUs = ToMicroseconds(preview.Start), EndTimeUs = ToMicroseconds(preview.End)
         });
     }
@@ -81,7 +83,8 @@ internal sealed partial class McpMediaTools
     {
         var preview = session.GetSpeakerPreview(args.TryGetProperty("resultId", out var resultId) ? ReadId(resultId, "resultId") : null);
         var group = args.TryGetProperty("groupId", out var groupId) ? ReadId(groupId, "groupId") : (Guid?)null;
-        var speaker = args.TryGetProperty("speakerId", out var identity) ? ReadId(identity, "speakerId", allowEmpty: true) : (Guid?)null;
+        var identity = args.TryGetProperty("identityId", out var identityId) ? ReadId(identityId, "identityId") : (Guid?)null;
+        var speaker = args.TryGetProperty("speakerId", out var roleId) ? ReadId(roleId, "speakerId", allowEmpty: true) : (Guid?)null;
         var partner = args.TryGetProperty("overlapWithSpeakerId", out var other) ? ReadId(other, "overlapWithSpeakerId") : (Guid?)null;
         var overlapOnly = ReadFlag(args, "overlapOnly", false);
         var range = OptionalSpeakerRange(args, session.CaptureMcpMediaSource().Duration);
@@ -90,6 +93,7 @@ internal sealed partial class McpMediaTools
         var inRange = range is null ? preview.Turns : preview.Turns.Where(turn => turn.Start < range.End && range.Start < turn.End).ToArray();
         var partners = FindOverlapPartners(inRange);
         var turns = inRange.Where(turn => (!group.HasValue || turn.GroupId == group) &&
+            (!identity.HasValue || turn.IdentityId == identity) &&
             (!speaker.HasValue || turn.SpeakerId == speaker) &&
             (!overlapOnly || turn.IsOverlap || partners.ContainsKey(turn.Id)) &&
             (!partner.HasValue || (partners.TryGetValue(turn.Id, out var ids) && ids.Contains(partner.Value)))).ToArray();
@@ -100,7 +104,8 @@ internal sealed partial class McpMediaTools
         var saved = session.DocumentSnapshot.Subtitles.Select(line => line.Id).ToHashSet();
         var items = turns.Skip(offset).Take(limit).Select(turn => new
         {
-            TurnId = turn.Id, turn.GroupId, turn.SpeakerId, turn.Text,
+            TurnId = turn.Id, turn.GroupId, turn.IdentityId, turn.SpeakerId, turn.Text,
+            turn.CandidateIndices, turn.TimingReason, turn.IdentitySource,
             ConfirmedSpeakerId = turn.NeedsReview ? (Guid?)null : turn.SpeakerId,
             turn.SuggestedSpeakerId, turn.Candidates, turn.IsIndividuallyReviewed,
             CanApply = turn.CanApply && !saved.Contains(turn.Id),
@@ -111,7 +116,8 @@ internal sealed partial class McpMediaTools
         return McpToolResult.From(new
         {
             preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason,
-            Offset = offset, Total = turns.Length, NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null,
+            preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
+            TurnCount = preview.Turns.Count, Offset = offset, Total = turns.Length, NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null,
             Items = items
         });
     }
@@ -120,28 +126,36 @@ internal sealed partial class McpMediaTools
     {
         var preview = session.GetSpeakerPreview(RequiredSpeakerId(args, "resultId"));
         var byTurn = args.TryGetProperty("turnId", out var turnId);
-        if (byTurn == args.TryGetProperty("groupId", out var group))
+        var byGroup = args.TryGetProperty("groupId", out var group);
+        var byIdentity = args.TryGetProperty("identityId", out var identity);
+        if (new[] { byTurn, byGroup, byIdentity }.Count(selected => selected) != 1)
         {
-            throw InvalidArguments("Choose exactly one turnId or groupId.");
+            throw InvalidArguments("Choose exactly one of turnId, groupId or identityId.");
         }
         var turn = byTurn ? WorkbenchSession.FindSpeakerTurn(preview, ReadId(turnId, "turnId")) : null;
-        var groupId = byTurn ? turn!.GroupId : ReadId(group, "groupId");
-        var members = groupId.HasValue ? preview.Turns.Where(item => item.GroupId == groupId).ToArray() : [turn!];
+        var groupId = byGroup ? ReadId(group, "groupId") : turn?.GroupId;
+        var identityId = byIdentity ? ReadId(identity, "identityId") : (Guid?)null;
+        var members = byIdentity ? preview.Turns.Where(item => item.IdentityId == identityId).ToArray()
+            : groupId.HasValue ? preview.Turns.Where(item => item.GroupId == groupId).ToArray() : [turn!];
         if (members.Length == 0)
         {
-            throw new McpOperationException("speaker_group_missing", "The requested group is absent from this analysis.");
+            throw new McpOperationException(byIdentity ? "speaker_identity_missing" : "speaker_group_missing",
+                "The requested group or identity is absent from this analysis.");
         }
 
         var partners = FindOverlapPartners(preview.Turns);
-        var solos = members.Where(item => !item.IsOverlap && !partners.ContainsKey(item.Id))
-            .OrderByDescending(item => item.End - item.Start).ThenBy(item => item.Start).Take(3).ToArray();
+        var solos = Representatives(members).ToArray();
+        var groups = preview.Turns.Where(item => item.GroupId.HasValue).ToLookup(item => item.GroupId);
         var anchor = turn ?? solos.FirstOrDefault() ?? members[0];
         var previous = preview.Turns.Where(item => item.End <= anchor.Start).MaxBy(item => item.End);
         var next = preview.Turns.Where(item => item.Start >= anchor.End).MinBy(item => item.Start);
         var simultaneous = preview.Turns.Where(item => item.Id != anchor.Id && item.Start < anchor.End && item.End > anchor.Start);
         return McpToolResult.From(new
         {
-            preview.ResultId, groupId, TurnId = anchor.Id, MemberCount = members.Length,
+            preview.ResultId, preview.TimingResultId, groupId, anchor.IdentityId, TurnId = anchor.Id, MemberCount = members.Length,
+            anchor.CandidateIndices, anchor.TimingReason, anchor.IdentitySource, anchor.RecognizedSpeakerId,
+            Groups = byIdentity ? members.GroupBy(item => item.GroupId).Select(DescribeGroup) : null,
+            VideoEvidence = anchor.VideoEvidence.Select(match => DescribeMatch(match, includeAudio: true)),
             anchor.SpeakerId, anchor.SuggestedSpeakerId, anchor.NeedsReview, anchor.ReviewReason, anchor.HasTargetAudio,
             anchor.Candidates, anchor.LocalCandidates, anchor.SampleEvidence, anchor.EvidenceCount,
             EvidenceDurationUs = ToMicroseconds(new(anchor.EvidenceSamples, SpeakerWaveFile.SAMPLE_RATE)),
@@ -150,9 +164,41 @@ internal sealed partial class McpMediaTools
             Simultaneous = simultaneous.Select(Describe)
         });
 
+        bool IsSolo(SpeakerTurnPreview item) => !item.IsOverlap && !partners.ContainsKey(item.Id);
+
+        IEnumerable<SpeakerTurnPreview> Representatives(IEnumerable<SpeakerTurnPreview> items) =>
+            items.Where(IsSolo).OrderByDescending(item => item.End - item.Start).ThenBy(item => item.Start).Take(3);
+
+        object DescribeGroup(IGrouping<Guid?, SpeakerTurnPreview> items)
+        {
+            var representative = Representatives(items).FirstOrDefault() ?? items.First();
+            return new
+            {
+                GroupId = items.Key, TurnId = representative.Id, MemberCount = items.Count(),
+                NeedsReviewCount = items.Count(item => item.NeedsReview),
+                ReviewReasons = items.Select(item => item.ReviewReason).OfType<string>().Distinct(),
+                SuggestedSpeakerIds = items.Select(item => item.SuggestedSpeakerId).Where(id => id.HasValue).Distinct(),
+                representative.IdentitySource, representative.RecognizedSpeakerId, representative.Candidates,
+                VideoEvidence = representative.VideoEvidence.Select(match => DescribeMatch(match, includeAudio: false))
+            };
+        }
+
+        object DescribeMatch(SpeakerVideoEvidence match, bool includeAudio)
+        {
+            var source = preview.FindGroup(match.GroupIndex);
+            var canAudition = groups[source].Any(IsSolo);
+            return new
+            {
+                GroupId = source, match.RoleId, match.Score, match.SupportingClips, match.CombinedLibraryScore, canAudition,
+                UnavailableReason = canAudition ? null : groups.Contains(source) ? "no_solo_turns" : "no_surviving_turns",
+                Representatives = includeAudio ? Representatives(groups[source]).Select(Describe) : null
+            };
+        }
+
         object Describe(SpeakerTurnPreview item) => new
         {
-            TurnId = item.Id, item.GroupId, item.SpeakerId, item.NeedsReview, item.HasTargetAudio, item.LocalCandidates,
+            TurnId = item.Id, item.GroupId, item.IdentityId, item.SpeakerId, item.IdentitySource,
+            item.NeedsReview, item.ReviewReason, item.HasTargetAudio, item.LocalCandidates,
             IsOverlap = item.IsOverlap || partners.ContainsKey(item.Id),
             StartTimeUs = ToMicroseconds(item.Start), EndTimeUs = ToMicroseconds(item.End)
         };
@@ -239,10 +285,11 @@ internal sealed partial class McpMediaTools
     private static McpToolResult ReviewSpeakerGroup(WorkbenchSession session, JsonElement args)
     {
         var resultId = RequiredSpeakerId(args, "resultId");
-        var groupId = RequiredSpeakerId(args, "groupId");
+        var groupId = args.TryGetProperty("groupId", out var group) ? ReadId(group, "groupId") : (Guid?)null;
+        var identityId = args.TryGetProperty("identityId", out var identity) ? ReadId(identity, "identityId") : (Guid?)null;
         var speakerId = RequiredSpeakerId(args, "speakerId");
-        var updatedCount = session.AssignSpeakerGroup(resultId, groupId, speakerId);
-        return McpToolResult.From(new { resultId, groupId, speakerId, updatedCount });
+        var (updatedCount, skippedCount) = session.AssignSpeakerGroup(resultId, groupId, speakerId, identityId);
+        return McpToolResult.From(new { resultId, groupId, identityId, speakerId, updatedCount, skippedCount });
     }
 
     private static async Task<McpToolResult> RegisterSpeakerSampleAsync(WorkbenchSession session, JsonElement args, CancellationToken token)

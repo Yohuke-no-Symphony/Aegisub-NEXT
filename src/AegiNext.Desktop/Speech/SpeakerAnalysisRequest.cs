@@ -9,6 +9,7 @@ internal sealed record SpeakerAnalysisRequest(string MediaPath, int AudioStreamI
     string? KoumoriModelDirectory, string ScratchDirectory,
     Action<AegiTaskProgress> ReportProgress)
 {
+    internal MediaTime? MediaDuration { get; init; }
     internal IReadOnlyList<Guid>? TargetRoleIds { get; init; }
     internal int? MaximumSnapMilliseconds { get; init; }
     internal IReadOnlyList<KoumoriAnalysisRange>? PrecomputedRanges { get; init; }

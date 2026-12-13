@@ -77,6 +77,8 @@ internal sealed partial class McpMediaTools
             preview.Result.ModelId,
             DurationUs = ToMicroseconds(preview.Duration),
             SampleRate = KoumoriAnalyzer.SAMPLE_RATE,
+            RangeStartSample = preview.Result.Range.StartSample,
+            RangeEndSample = preview.Result.Range.EndSample,
             Kind = kind,
             Offset = offset,
             Total = count,

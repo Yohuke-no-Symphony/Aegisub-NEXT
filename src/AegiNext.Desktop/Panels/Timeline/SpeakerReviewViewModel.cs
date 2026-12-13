@@ -37,7 +37,8 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         PreviousCommand = new(() => MoveSelection(-1), () => selectedIndex > 0);
         NextCommand = new(() => MoveSelection(1), () => selectedIndex < Results.Count - 1);
         AssignCommand = new(() => RunAsync(AssignAsync), () => selectedTurnId.HasValue && Assignment?.Id is not null);
-        AssignGroupCommand = new(() => RunAsync(AssignGroupAsync), () => CanReviewGroup && Assignment?.Id is not null);
+        AssignGroupCommand = new(() => RunAsync(AssignGroupAsync), () => CanReviewGroup &&
+            Assignment?.Id is { } role && SelectedPreviewTurn?.CanAssignGroup(role) == true);
         PlayMixCommand = new(() => PlayAsync(false), () => SelectedSavedLine is not null
             ? session.SelectedCueId == selectedTurnId && session.CanAuditionSubtitle : SelectedPreviewTurn is not null);
         PlayTargetCommand = new(() => PlayAsync(true), () => OriginalAudioTurn?.HasTargetAudio == true);
@@ -129,7 +130,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     internal Func<string, CancellationToken, Task>? PresentError { get; set; }
 
     public bool HasSelection => selectedTurnId.HasValue;
-    public bool CanReviewGroup => SelectedSavedLine is null && SelectedPreviewTurn is { GroupId: not null, IsIndividuallyReviewed: false };
+    public bool CanReviewGroup => SelectedSavedLine is null && SelectedPreviewTurn is { GroupId: not null, CanReviewTogether: true };
     public string? SuggestionText => SuggestedSpeaker is { } choice
         ? Localization.Format("SpeechAnalysis.SuggestedSpeaker", choice.Name) : null;
     public string SelectionLabel
@@ -141,7 +142,9 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
             {
                 return overlap ?? string.Empty;
             }
-            var review = Localization.Get("SpeechAnalysis.NeedsReview");
+            var review = SelectedPreviewTurn?.IsTooShort == true
+                ? Localization.Get("SpeechAnalysis.FragmentTooShort")
+                : Localization.Get("SpeechAnalysis.NeedsReview");
             return overlap is null ? review : $"{overlap} · {review}";
         }
     }
