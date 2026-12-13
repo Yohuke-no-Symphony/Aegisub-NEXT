@@ -871,6 +871,7 @@
     "Settings.EXPORT_LRC": "Export LRC lyrics",
     "Settings.EXPORT_ENHANCED_LRC": "Export Enhanced LRC lyrics",
     "Settings.OPEN_SUBTITLE_DETAILS": "Open subtitle details",
+    "Workbench.SubtitleActions": "Actions",
     "Workbench.SubtitleDetails": "Subtitle details",
     "Workbench.SubtitleType": "Type",
     "Workbench.SubtitleNumber": "No.",

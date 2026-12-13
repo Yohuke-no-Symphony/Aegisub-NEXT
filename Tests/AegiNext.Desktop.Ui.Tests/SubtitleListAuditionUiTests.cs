@@ -3,6 +3,8 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Editing;
+using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Panels.Timeline;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Media.Audio;
@@ -15,6 +17,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
@@ -254,6 +257,130 @@ public sealed class SubtitleListAuditionUiTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ContextMenuGroupsActionsAndShowsConfiguredAuditionShortcuts(bool timeline)
+    {
+        await using var context = new MainWindowTestContext();
+        var document = await PrepareAsync(context);
+        var cueId = document.Subtitles[0].Id;
+        var menu = timeline ? OpenTimelineMenu(context, PrepareTimeline(context), cueId) : OpenRowMenu(context, cueId);
+        var language = Localization.SelectedLanguageID;
+        try
+        {
+            var expectedNames = timeline
+                ? new[] { "CreateTimelineSubtitleMenuItem", null, "CopyTimelineClipsMenuItem", "PasteTimelineClipsMenuItem",
+                    "MoveTimelineClipsMenuItem", null, "TimelineClipActionsMenuItem", null, "TimelineColorTagMenuItem",
+                    "ClearClipAnimationTracksMenuItem", null, "DeleteTimelineClipsMenuItem" }
+                : new[] { "OpenSubtitleDetailsMenuItem", "MoveSubtitleRowsMenuItem", null, "SubtitleRowsActionsMenuItem",
+                    null, "SubtitleRowsColorTagMenuItem", null, "DeleteSubtitleRowsMenuItem" };
+            Assert.Equal(expectedNames, menu.Items.Select(item => item is Separator ? null : Assert.IsType<MenuItem>(item).Name));
+            var actions = Actions(menu, timeline);
+            var entries = actions.Items.Cast<MenuItem>().ToArray();
+            Assert.Equal(new Key?[] { Key.Q, Key.W, Key.E, Key.R, null }, entries.Select(item => item.InputGesture?.Key));
+            Assert.False(actions.IsEnabled);
+
+            Localization.SetLanguage("en-US");
+            Assert.Equal("Actions", actions.Header);
+            Assert.Equal(new[] { "Play audio before subtitle", "Play audio after subtitle", "Play subtitle beginning",
+                "Play current subtitle", "Play subtitle ending" }, entries.Select(item => Assert.IsType<string>(item.Header)));
+            Localization.SetLanguage("zh-CN");
+            Assert.Equal("操作", actions.Header);
+            Assert.Equal("试听字幕结尾的片段", entries[^1].Header);
+
+            menu.Close();
+            var bindings = context.Session.Preferences.ShortcutBindings.Select(binding => binding.Command switch
+            {
+                WorkbenchCommand.AUDITION_BEFORE_SUBTITLE => binding with { Gesture = string.Empty },
+                WorkbenchCommand.AUDITION_SUBTITLE_END => binding with { Gesture = "F2" },
+                _ => binding
+            }).ToImmutableArray();
+            context.Session.UpdatePreferences(current => current with { ShortcutBindings = bindings });
+            menu = timeline ? OpenTimelineMenu(context, PrepareTimeline(context), cueId) : OpenRowMenu(context, cueId);
+            Assert.Null(entries[0].InputGesture);
+            Assert.Equal(Key.F2, entries[^1].InputGesture?.Key);
+        }
+        finally
+        {
+            menu.Close();
+            Localization.SetLanguage(language);
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, 4, 2500, 3000)]
+    [InlineData(true, 3, 2000, 3000)]
+    public async Task ContextMenuAuditionsTheRightClickedSubtitle(bool timeline, int entryIndex, int startMs, int endMs)
+    {
+        var source = new UiAuditionAudioSource();
+        var output = new UiAuditionAudioOutput();
+        await using var context = CreateContext(source, output);
+        var document = await PrepareAsync(context);
+        await FreezeAsync(context);
+        var cueId = document.Subtitles[0].Id;
+        var primaryId = document.Subtitles[1].Id;
+        Assert.True(context.Session.SelectSubtitleRows(primaryId, [cueId, primaryId]));
+        Flush(context.Window);
+        var menu = timeline ? OpenTimelineMenu(context, PrepareTimeline(context), cueId) : OpenRowMenu(context, cueId);
+        try
+        {
+            var actions = Actions(menu, timeline);
+            Assert.True(actions.IsEffectivelyEnabled);
+            UiTestActions.ClickFontMenuItem(actions);
+            Assert.True(actions.IsSubMenuOpen);
+            var entry = Assert.IsType<MenuItem>(actions.Items[entryIndex]);
+            Assert.True(entry.IsEffectivelyEnabled);
+            UiTestActions.ClickFontMenuItem(entry);
+            await Assert.IsAssignableFrom<IAsyncRelayCommand>(entry.Command).ExecutionTask!;
+            await AssertPlaybackAsync(context, source, output, startMs, endMs);
+
+            Assert.Equal(timeline ? primaryId : cueId, context.Session.SelectedCueId);
+            Assert.Equal(new[] { cueId, primaryId }.Order(), context.ViewModel.Timeline.SelectedLayerIds.Order());
+            Assert.Same(document, context.Session.DocumentSnapshot);
+            Assert.False(context.Session.Editor.CanUndo);
+        }
+        finally
+        {
+            menu.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TimelineActionsAreDisabledForBlankSpaceAndGraphicsEvenWithAudio(bool graphic)
+    {
+        var source = new UiAuditionAudioSource();
+        var output = new UiAuditionAudioOutput();
+        await using var context = CreateContext(source, output);
+        var document = await PrepareAsync(context);
+        var shape = new ProjectLayer
+        {
+            Kind = LayerKind.SHAPE, Start = new(7), End = new(8), Shape = new(ShapeKind.RECTANGLE, 40, 20)
+        };
+        context.Session.Editor.Reset(document with { Layers = document.Layers.Add(shape) });
+        await FreezeAsync(context);
+        var cueId = document.Subtitles[0].Id;
+        Assert.True(context.Session.SelectSubtitleRows(cueId, [cueId]));
+        var timeline = PrepareTimeline(context);
+        var position = graphic ? timeline.GetClipRectangle(shape.Id)!.Value.Center :
+            new Point(timeline.HeaderWidth + timeline.PixelsPerSecond, timeline.GetClipRectangle(cueId)!.Value.Center.Y);
+        var menu = OpenTimelineMenu(context, timeline, position);
+        try
+        {
+            Assert.True(context.Controller.Snapshot.AudioAvailable);
+            var actions = Actions(menu, true);
+            Assert.False(actions.IsEnabled);
+            Assert.All(actions.Items.Cast<MenuItem>(), item => Assert.False(item.Command!.CanExecute(null)));
+            Assert.Equal(0, output.PlaybackStartCount);
+        }
+        finally
+        {
+            menu.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task ShortcutRecordingCapturesTheAuditionKeyWithoutStartingListPlayback()
     {
@@ -341,6 +468,48 @@ public sealed class SubtitleListAuditionUiTests
     private static TextBlock RowHeader(ListBoxItem item) => item.GetVisualDescendants().OfType<TextBlock>().Single(block =>
         block.DataContext is SubtitleRow row && block.Text == row.ContentType && Grid.GetColumn(block) == 0 &&
         block.GetVisualParent() is Grid { ColumnDefinitions.Count: 5 });
+
+    private static ContextMenu OpenRowMenu(MainWindowTestContext context, Guid cueId)
+    {
+        var header = RowHeader(RowItem(context.Window, cueId));
+        var position = new Point(header.Bounds.Width / 2, header.Bounds.Height / 2);
+        OpenContextMenu(context.Window, header, position);
+        var list = UiTestActions.Find<ListBox>(context.Window, "SubtitleList");
+        var menu = Assert.IsType<ContextMenu>(list.ContextMenu);
+        Assert.True(menu.IsOpen);
+        return menu;
+    }
+
+    private static SubtitleTimelineControl PrepareTimeline(MainWindowTestContext context)
+    {
+        var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
+        timeline.PixelsPerSecond = 60;
+        timeline.ViewStart = 0;
+        Flush(context.Window);
+        return timeline;
+    }
+
+    private static ContextMenu OpenTimelineMenu(MainWindowTestContext context, SubtitleTimelineControl timeline, Guid clipId) =>
+        OpenTimelineMenu(context, timeline, timeline.GetClipRectangle(clipId)!.Value.Center);
+
+    private static ContextMenu OpenTimelineMenu(MainWindowTestContext context, SubtitleTimelineControl timeline, Point position)
+    {
+        OpenContextMenu(context.Window, timeline, position);
+        var menu = Assert.Single(timeline.GetVisualAncestors().OfType<TimelinePanelView>()).ClipMenu;
+        Assert.True(menu.IsOpen);
+        return menu;
+    }
+
+    private static void OpenContextMenu(Window window, Visual target, Point local)
+    {
+        var point = target.TranslatePoint(local, window)!.Value;
+        window.MouseDown(point, MouseButton.Right);
+        window.MouseUp(point, MouseButton.Right);
+        Flush(window);
+    }
+
+    private static MenuItem Actions(ContextMenu menu, bool timeline) => menu.Items.OfType<MenuItem>()
+        .Single(item => item.Name == (timeline ? "TimelineClipActionsMenuItem" : "SubtitleRowsActionsMenuItem"));
 
     private static void SelectRow(Window window, Guid cueId, RawInputModifiers modifiers = RawInputModifiers.None)
     {

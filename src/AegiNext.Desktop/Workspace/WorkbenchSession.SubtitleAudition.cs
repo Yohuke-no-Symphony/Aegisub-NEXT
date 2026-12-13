@@ -1,3 +1,4 @@
+using AegiNext.Core.Projects;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Media.Playback;
 
@@ -5,15 +6,51 @@ namespace AegiNext.Desktop.Workspace;
 
 internal sealed partial class WorkbenchSession
 {
-    internal bool CanAuditionSubtitle => !closing && !IsProjectBusy && !playback.HasPendingSeek &&
-        SelectedCue is { } cue && SelectedLayer?.SubtitleId == cue.Id &&
-        controller.Snapshot.AudioAvailable && controller.Snapshot.AudioError is null && controller.Snapshot.Error is null &&
-        controller.Snapshot.State is VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED;
+    internal bool CanAuditionSubtitle => CanPlaySubtitleAudition &&
+        SelectedCue is { } cue && SelectedLayer?.SubtitleId == cue.Id;
+
+    private bool CanPlaySubtitleAudition => !closing && !IsProjectBusy && !playback.HasPendingSeek &&
+        controller.Snapshot is
+        {
+            AudioAvailable: true, AudioError: null, Error: null,
+            State: VideoPlaybackState.PAUSED or VideoPlaybackState.PLAYING or VideoPlaybackState.ENDED
+        };
+
+    internal bool CanAuditionSubtitleClip(Guid projectId, Guid clipId) =>
+        DocumentSnapshot.Id == projectId && !IsSwitchingAudioDevice && !workflow.IsNewProjectDialogOpen &&
+        CanPlaySubtitleAudition && ClipIndex.TryGetClip(clipId, out var clip) && clip.SubtitleId.HasValue;
+
+    internal Task AuditionSubtitleClipAsync(WorkbenchCommand command, Guid projectId, Guid clipId)
+    {
+        if (!CanAuditionSubtitleClip(projectId, clipId))
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunCommandAsync(async () =>
+        {
+            InvalidateTimingSession();
+            LogInfo("Command", command.ToString());
+            if (TryCommitDrafts(false) && DocumentSnapshot.Id == projectId &&
+                ClipIndex.TryGetClip(clipId, out var clip) && clip.SubtitleId is { } subtitleId &&
+                FindSubtitle(DocumentSnapshot, subtitleId) is { } cue)
+            {
+                await PlaySubtitleAuditionRangeAsync(command, cue);
+            }
+        });
+    }
 
     internal async Task PlaySubtitleAuditionAsync(WorkbenchCommand command)
     {
-        if (!CanAuditionSubtitle || !TryCommitDrafts(false) || SelectedCue is not { } cue ||
-            controller.MediaInfo is not { } media ||
+        if (CanAuditionSubtitle && TryCommitDrafts(false) && SelectedCue is { } cue)
+        {
+            await PlaySubtitleAuditionRangeAsync(command, cue);
+        }
+    }
+
+    private async Task PlaySubtitleAuditionRangeAsync(WorkbenchCommand command, SubtitleLine cue)
+    {
+        if (controller.MediaInfo is not { } media ||
             SubtitleAuditionRange.Resolve(cue, media, command, Preferences.SubtitleAuditionMilliseconds) is not { } range)
         {
             return;

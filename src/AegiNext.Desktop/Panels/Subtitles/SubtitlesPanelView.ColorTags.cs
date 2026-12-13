@@ -19,7 +19,6 @@ internal sealed partial class SubtitlesPanelView
 
     private void InitializeColorTags()
     {
-        contextMenu.Items.Add(colorTagMenu.Item);
         colorTagFilterCombo = this.FindControl<ComboBox>("SubtitleColorTagFilterCombo")!;
         colorTagFilterCombo.SelectionChanged += OnColorTagFilterChanged;
         list.ContainerPrepared += OnColorTagContainerPrepared;

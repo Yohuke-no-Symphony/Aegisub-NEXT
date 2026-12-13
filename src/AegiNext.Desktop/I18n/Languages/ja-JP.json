@@ -838,6 +838,7 @@
     "Settings.EXPORT_LRC": "LRC 歌詞をエクスポート",
     "Settings.EXPORT_ENHANCED_LRC": "拡張 LRC 歌詞をエクスポート",
     "Settings.OPEN_SUBTITLE_DETAILS": "字幕の詳細編集を開く",
+    "Workbench.SubtitleActions": "操作",
     "Workbench.SubtitleDetails": "字幕の詳細",
     "Workbench.SubtitleType": "種類",
     "Workbench.SubtitleNumber": "番号",

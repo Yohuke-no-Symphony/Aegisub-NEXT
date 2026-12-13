@@ -871,6 +871,7 @@
     "Settings.EXPORT_LRC": "导出 LRC 歌词",
     "Settings.EXPORT_ENHANCED_LRC": "导出增强型 LRC 歌词",
     "Settings.OPEN_SUBTITLE_DETAILS": "打开字幕详细编辑",
+    "Workbench.SubtitleActions": "操作",
     "Workbench.SubtitleDetails": "字幕详细编辑",
     "Workbench.SubtitleType": "类型",
     "Workbench.SubtitleNumber": "序号",

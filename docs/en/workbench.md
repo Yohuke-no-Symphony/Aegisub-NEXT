@@ -24,6 +24,8 @@ Space plays/pauses outside text inputs. F8 creates a new timing segment; F9 fini
 
 Classic Aegisub audition keys target the primary selected subtitle: **Q** plays a short range before its start, **W** a short range after its end, **E** a short range from its start, and **R** the whole subtitle. A separate *Play subtitle ending* command plays the last short range before its end (same duration, stops at the end); it has no default key, assign one in **Settings → Shortcuts**. Timeline or a subtitle row must have focus; text inputs keep normal typing. Short ranges default to 500 ms, configurable in **Settings → Preview**. Ranges stay within media boundaries, and E also stops at the subtitle's end.
 
+Right-click a subtitle in the list or timeline and open **Actions** to access all five audition commands. To audition one clip in a timeline selection, right-click that selected clip. The menu plays that subtitle and preserves the selection.
+
 Classic mouse timing is off by default. Select a subtitle, then enable **Classic Aegisub timing** using the mouse icon at the timeline's bottom left. In the timeline body, **left click** sets the primary selected subtitle's start and **right click** sets its end at the clicked time. These clicks keep the primary selection; track headings and the top ruler retain their normal behavior. Turn the toggle off to restore normal selection, dragging, and clip context menus. See the [Quickstart control table](quick-start.md#classic-aegisub-controls).
 
 Right-clicking an effect keyframe or curve still opens its effect menu while classic mouse timing is enabled.

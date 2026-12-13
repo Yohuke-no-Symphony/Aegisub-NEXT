@@ -32,6 +32,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     private readonly MenuItem animationClearItem;
     private readonly MenuItem effectClipCollapseItem;
     private readonly MenuItem contextKeyframeDeleteItem;
+    private readonly SubtitleAuditionMenu auditionMenu;
     private readonly ToolbarToggleButton snapButton;
     private readonly ToolbarToggleButton stepButton;
     private readonly ToolbarToggleButton spectrumButton;
@@ -104,15 +105,20 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         autoTrackStyleItem.Bind(MenuItem.HeaderProperty, Localization.Observe("Workbench.TrackStyleAutoApply").ToBinding());
         TrackMenu.Items.Add(trackStyleItem);
         TrackMenu.Items.Add(autoTrackStyleItem);
+        auditionMenu = new(session, "TimelineClipActionsMenuItem");
         ClipMenu = new();
         ClipMenu.Items.Add(CreateMenuItem("CreateTimelineSubtitleMenuItem", "CreateTimelineSubtitle", viewModel.CreateSubtitleCommand));
         ClipMenu.Items.Add(new Separator());
         ClipMenu.Items.Add(CreateMenuItem("CopyTimelineClipsMenuItem", "CopyTimelineClips", viewModel.CopyClipsCommand));
         ClipMenu.Items.Add(CreateMenuItem("PasteTimelineClipsMenuItem", "PasteTimelineClips", viewModel.PasteClipsCommand));
         ClipMenu.Items.Add(CreateMenuItem("MoveTimelineClipsMenuItem", "Move", viewModel.MoveClipsCommand));
-        ClipMenu.Items.Add(CreateMenuItem("ClearClipAnimationTracksMenuItem", "ClearClipAnimationTracks", viewModel.ClearClipAnimationTracksCommand));
-        ClipMenu.Items.Add(CreateMenuItem("DeleteTimelineClipsMenuItem", "DeleteTimelineClips", viewModel.DeleteClipsCommand));
+        ClipMenu.Items.Add(new Separator());
+        ClipMenu.Items.Add(auditionMenu.Item);
+        ClipMenu.Items.Add(new Separator());
         ClipMenu.Items.Add(colorTagMenu.Item);
+        ClipMenu.Items.Add(CreateMenuItem("ClearClipAnimationTracksMenuItem", "ClearClipAnimationTracks", viewModel.ClearClipAnimationTracksCommand));
+        ClipMenu.Items.Add(new Separator());
+        ClipMenu.Items.Add(CreateMenuItem("DeleteTimelineClipsMenuItem", "DeleteTimelineClips", viewModel.DeleteClipsCommand));
         AnimationMenu = new();
         contextKeyframeDeleteItem = CreateMenuItem("DeleteTimelineKeyframeMenuItem", "DeleteKeyframe", viewModel.DeleteContextKeyframeCommand);
         AnimationMenu.Items.Add(contextKeyframeDeleteItem);
@@ -555,6 +561,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         TrackMenu.Close();
         ClipMenu.Close();
         viewModel.SetClipContext(e);
+        auditionMenu.Refresh(e.LayerId);
         RefreshColorTagMenu();
         ClipMenu.Open(timeline);
     }
@@ -737,6 +744,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             animationRowCollapsePointer = null;
             TrackMenu.Close();
             ClipMenu.Close();
+            auditionMenu.Dispose();
             colorTagMenu.Dispose();
             AnimationMenu.Close();
             overview.CancelGesture();
