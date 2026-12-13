@@ -18,7 +18,7 @@ using Dock.Model.Core;
 
 namespace AegiNext.Desktop.Layouts;
 
-internal sealed class WorkbenchLayoutController : IDisposable
+internal sealed partial class WorkbenchLayoutController : IDisposable
 {
     private readonly Window owner;
     private readonly Func<bool> commitDrafts;
@@ -64,6 +64,8 @@ internal sealed class WorkbenchLayoutController : IDisposable
                 ShowVideoInfoCommand = pair.Key == WorkbenchPanelIds.PREVIEW ? showVideoInfo : null
             }, StringComparer.Ordinal);
         factory = new(CreateFloatingHost, cancelGestures, ScheduleCapture, commitDrafts);
+        factory.CaptureReturnPosition = CaptureReturnPosition;
+        factory.RestoreFloating = RestoreFloating;
         codec = new(factory, panels);
         store = new(personalDirectory, tasks);
         windowSizes = new(personalDirectory);
@@ -513,6 +515,10 @@ internal sealed class WorkbenchLayoutController : IDisposable
             dockHost.Layout = null;
             CloseFloatingHosts();
             restoredWindowScales.Clear();
+            foreach (var panel in panels.Values)
+            {
+                panel.ReturnPosition = null;
+            }
             root = codec.BuildRoot(snapshot.Main);
             foreach (var id in snapshot.HiddenPanelIds)
             {

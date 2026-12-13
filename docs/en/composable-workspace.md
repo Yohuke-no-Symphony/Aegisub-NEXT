@@ -27,7 +27,7 @@ Read the consuming panel and closest shared control before adding an API. Shared
 4. Commit valid drafts before changing editing targets; invalid raw input retains the target and Esc restores one field.
 5. Give each completed gesture one transaction; cancel on capture loss or target changes. Close drains asynchronous work and disposes owned resources.
 
-Layouts control space without owning editor, Undo, playback, or export. Current layout and named presets are independent. Persistence validates app-owned snapshots, writes atomically, and constrains restored windows to available monitors. Floating close hides panels; main close flushes layouts and drains the session.
+Layouts control space without owning editor, Undo, playback, or export. Current layout and named presets are independent. Persistence validates app-owned snapshots, writes atomically, and constrains restored windows to available monitors. Choosing Float again in a floating panel returns it to its previous container and position, then falls back to one remembered neighboring panel and finally the nearest saved main-window edge. These return anchors are held on the panel for the current workspace session; floating windows loaded without an anchor return to the right edge. Floating close hides panels; main close flushes layouts and drains the session.
 
 Use `Controls/Common/PropertySection` for collapsible property categories. Its type theme in `WorkbenchTheme.axaml` supplies a compact 28-DIP header, transparent background, muted typography, and a separator matching shortcut settings. Consumers provide Header, Content, and IsExpanded; the control does not store folding preferences or commit edits.
 
