@@ -339,7 +339,8 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     {
         UpdatePreferences(value => value with
         {
-            AccentColor = e.AccentColor, AudioGraph = e.AudioGraph, TimelineClips = e.TimelineClips, TimelineGrid = e.TimelineGrid
+            AccentColor = e.AccentColor, LightPalette = e.LightPalette, DarkPalette = e.DarkPalette,
+            AudioGraph = e.AudioGraph, TimelineClips = e.TimelineClips, TimelineGrid = e.TimelineGrid
         });
     }
 

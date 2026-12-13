@@ -39,7 +39,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
     private readonly List<IDisposable> bindings = [];
     private readonly RichSubtitleEditor rich = new() { Name = "RichSubtitleInput", RestoreOnEscape = false };
     private readonly KaraokeClipAxis axis = new() { Name = "KaraokeAxis" };
-    private readonly TextBlock error = new() { Foreground = Brushes.IndianRed, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock error = new() { TextWrapping = TextWrapping.Wrap };
     private readonly NumericDraftInput duration = TimingInput("KaraokeDurationInput");
     private readonly ComboBox kind = new() { Name = "KaraokeHighlightKindInput", Width = 200 };
     private readonly ComboBox presets = new()
@@ -84,6 +84,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
 
     internal SubtitleDetailsPanelView(WorkbenchSession session)
     {
+        error.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("PreviewError"));
         this.session = session;
         coordinator = session.Details;
         Focusable = true;

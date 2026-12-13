@@ -210,29 +210,13 @@
         <Setter Property="Background" Value="{DynamicResource PreviewMuted}"/>
       </Style>
     </ControlTheme>
-    <ResourceDictionary.ThemeDictionaries>
-      <ResourceDictionary x:Key="Light">
-        <SolidColorBrush x:Key="PreviewBackground">#F2F4F8</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewSurface">#FFFFFF</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewBorder">#DDE2EA</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewMuted">#627087</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewError">#B42318</SolidColorBrush>
-        <SolidColorBrush x:Key="WorkbenchAppearanceInactive">#B45309</SolidColorBrush>
-        <SolidColorBrush x:Key="WorkbenchAppearanceActive">#15803D</SolidColorBrush>
-      </ResourceDictionary>
-      <ResourceDictionary x:Key="Dark">
-        <SolidColorBrush x:Key="PreviewBackground">#12151C</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewSurface">#1C222D</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewBorder">#303949</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewMuted">#9AAAC2</SolidColorBrush>
-        <SolidColorBrush x:Key="PreviewError">#FF9A9A</SolidColorBrush>
-        <SolidColorBrush x:Key="WorkbenchAppearanceInactive">#FBBF24</SolidColorBrush>
-        <SolidColorBrush x:Key="WorkbenchAppearanceActive">#4ADE80</SolidColorBrush>
-      </ResourceDictionary>
-    </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
   </Styles.Resources>
-  <Style Selector="Window"><Setter Property="FontSize" Value="{StaticResource WorkbenchBodyFontSize}"/><Setter Property="Background" Value="{DynamicResource PreviewBackground}"/></Style>
+  <Style Selector=":is(Window)">
+    <Setter Property="FontSize" Value="{StaticResource WorkbenchBodyFontSize}"/>
+    <Setter Property="Background" Value="{DynamicResource PreviewBackground}"/>
+    <Setter Property="Foreground" Value="{DynamicResource PreviewForeground}"/>
+  </Style>
   <Style Selector=":is(Window).integrated-windows-titlebar">
     <Setter Property="WindowDecorationsTheme" Value="{StaticResource WorkbenchWindowsDecorations}" />
   </Style>

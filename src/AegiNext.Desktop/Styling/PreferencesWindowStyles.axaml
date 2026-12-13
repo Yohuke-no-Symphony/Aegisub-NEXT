@@ -16,13 +16,13 @@
       <Setter Property="HorizontalAlignment" Value="Stretch" />
     </Style>
     <Style Selector="TextBlock.field">
-      <Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource SettingsMuted}" />
+      <Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
     </Style>
     <Style Selector="ListBoxItem">
       <Setter Property="Padding" Value="12,8" /><Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="{DynamicResource SettingsSurface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource SettingsBorder}" />
+      <Setter Property="Background" Value="{DynamicResource PreviewSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}" />
     </Style>
 </Styles>

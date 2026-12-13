@@ -9,9 +9,15 @@ namespace AegiNext.Desktop.Tests;
 public sealed class SettingsPaletteTests
 {
     [Fact]
-    public void RestoringDefaultColorsCommitsBothColorsOnceAndClearsInvalidDrafts()
+    public void RestoringDefaultColorsCommitsAllPalettesOnceAndClearsInvalidDrafts()
     {
-        var original = new WorkbenchPreferences { AccentColor = "#B54880", AudioGraph = AudioGraphPalettes.Get(2) };
+        var original = new WorkbenchPreferences
+        {
+            AccentColor = "#B54880",
+            LightPalette = InterfacePalette.Light with { Background = "#FAF4EE" },
+            DarkPalette = InterfacePalette.Dark with { Muted = "#90A0B0" },
+            AudioGraph = AudioGraphPalettes.Get(2)
+        };
         var model = new ColorsSettingsViewModel(original);
         model.AccentDraft.HexText = "#bad";
         model.HighDraft.HexText = "#bad";
@@ -23,6 +29,8 @@ public sealed class SettingsPaletteTests
         var value = Assert.Single(changes);
         var defaults = new WorkbenchPreferences();
         Assert.Equal(defaults.AccentColor, value.AccentColor);
+        Assert.Equal(defaults.LightPalette, value.LightPalette);
+        Assert.Equal(defaults.DarkPalette, value.DarkPalette);
         Assert.Equal(defaults.AudioGraph, value.AudioGraph);
         Assert.False(model.AccentDraft.HasError);
         Assert.False(model.HighDraft.HasError);
@@ -81,10 +89,19 @@ public sealed class SettingsPaletteTests
         var previous = store.Load();
         Assert.Null(store.LoadError);
         Assert.Equal(new AudioGraphPalette(), previous.AudioGraph);
-        var expected = previous with { AudioGraph = AudioGraphPalettes.Get(1) with { Waveform = "#01020380" } };
+        Assert.Equal(InterfacePalette.Light, previous.LightPalette);
+        Assert.Equal(InterfacePalette.Dark, previous.DarkPalette);
+        var expected = previous with
+        {
+            LightPalette = previous.LightPalette with { Surface = "#FCF6EC" },
+            DarkPalette = previous.DarkPalette with { Surface = "#25314A" },
+            AudioGraph = AudioGraphPalettes.Get(1) with { Waveform = "#01020380" }
+        };
         await store.SaveAsync(expected);
         Assert.Equal(expected, store.Load());
         Assert.Equal(expected, JsonSerializer.Deserialize<WorkbenchPreferences>(JsonSerializer.Serialize(expected)));
+        Assert.NotEqual(expected, expected with { LightPalette = previous.LightPalette });
+        Assert.NotEqual(expected, expected with { DarkPalette = previous.DarkPalette });
         Assert.NotEqual(expected, expected with { AudioGraph = new() });
         Assert.Single(Directory.GetFiles(directory.Path));
     }

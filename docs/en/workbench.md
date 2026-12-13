@@ -119,7 +119,9 @@ Videos inside the project directory use relative references; external videos sta
 
 ## Preferences and logs
 
-Settings manages language, theme, accent/audio/timeline colors, shortcuts, media, projects, preview, and timing options. Shortcut recording captures a real chord; Esc cancels, and Clear disables it. macOS can choose system or window menus.
+Settings manages language, theme, colors, shortcuts, media, projects, preview, and timing options. Shortcut recording captures a real chord; Esc cancels, and Clear disables it. macOS can choose system or window menus.
+
+In **Settings → Colors**, use the **Light** and **Dark** columns under **Interface colors** to set the background, panel, border, text, secondary text, and success, warning, and error colors for each theme. Enter a six-digit hex value or use the eyedropper. Changes apply immediately to windows using that theme. Both themes share the accent color. **Restore default colors** resets the accent color, both interface palettes, and the audio graph and timeline colors.
 
 Log supports filtering, copying, and clearing up to 2,000 session records. Errors mark View without stealing focus; records are not retained after restart.
 

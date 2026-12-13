@@ -10,7 +10,7 @@ public sealed class SettingsAccentColorConverter : IValueConverter
     /// <inheritdoc />
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        return Color.Parse(value as string ?? "#5273E8");
+        return Color.Parse(value as string ?? WorkbenchPreferences.DEFAULT_ACCENT_COLOR);
     }
 
     /// <inheritdoc />

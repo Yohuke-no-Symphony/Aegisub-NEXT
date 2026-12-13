@@ -6,11 +6,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Colors;
 
-/// <summary>主色、音频图与时间轴个人配色草稿，提交后由工作台保存并应用。</summary>
+/// <summary>界面、音频图与时间轴个人配色草稿，提交后由工作台保存并应用。</summary>
 public sealed class ColorsSettingsViewModel : ObservableObject
 {
     private bool updating;
-    private string accentColor = "#5273E8";
+    private string accentColor = WorkbenchPreferences.DEFAULT_ACCENT_COLOR;
+    private InterfacePalette lightPalette = InterfacePalette.Light;
+    private InterfacePalette darkPalette = InterfacePalette.Dark;
     private AudioGraphPalette audioGraph = new();
     private TimelineClipPalette timelineClips = new();
     private TimelineGridPalette timelineGrid = new();
@@ -20,6 +22,17 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     /// <summary>从已验证的个人偏好构造颜色输入，不持有控件或工程。</summary>
     public ColorsSettingsViewModel(WorkbenchPreferences preferences)
     {
+        InterfaceColors =
+        [
+            CreateRow("Settings.Interface.Background", p => p.Background, (p, color) => p with { Background = color }),
+            CreateRow("Settings.Interface.Surface", p => p.Surface, (p, color) => p with { Surface = color }),
+            CreateRow("Settings.Interface.Border", p => p.Border, (p, color) => p with { Border = color }),
+            CreateRow("Settings.Interface.Foreground", p => p.Foreground, (p, color) => p with { Foreground = color }),
+            CreateRow("Settings.Interface.Muted", p => p.Muted, (p, color) => p with { Muted = color }),
+            CreateRow("Settings.Interface.Success", p => p.Success, (p, color) => p with { Success = color }),
+            CreateRow("Settings.Interface.Warning", p => p.Warning, (p, color) => p with { Warning = color }),
+            CreateRow("Settings.Interface.Error", p => p.Error, (p, color) => p with { Error = color })
+        ];
         ResetColorsCommand = new(ResetColors);
         AccentDraft.Committed += (_, args) =>
         {
@@ -48,6 +61,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
 
     public event EventHandler<SettingsColorsChangedEventArgs>? Changed;
     public RelayCommand ResetColorsCommand { get; }
+    public IReadOnlyList<InterfaceColorRow> InterfaceColors { get; }
     public ColorDraft AccentDraft { get; } = new() { IsAlphaEnabled = false };
     public ColorDraft LowDraft { get; } = new() { IsAlphaEnabled = false };
     public ColorDraft MidDraft { get; } = new() { IsAlphaEnabled = false };
@@ -114,11 +128,10 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         updating = true;
         try
         {
-            accentColor = value.AccentColor;
+            LoadInterfaceColors(value, false);
             audioGraph = value.AudioGraph;
             timelineClips = value.TimelineClips;
             timelineGrid = value.TimelineGrid;
-            AccentDraft.Load(Parse(accentColor), false);
             LoadPalette(false);
             LoadTimelinePalette(false);
             LoadGridPalette(false);
@@ -149,6 +162,10 @@ public sealed class ColorsSettingsViewModel : ObservableObject
             }
             OnPropertyChanged(nameof(SchemeIndex));
             OnPropertyChanged(nameof(SelectedScheme));
+            foreach (var row in InterfaceColors)
+            {
+                row.RefreshLanguage();
+            }
             foreach (var draft in new[]
                      {
                          AccentDraft, LowDraft, MidDraft, HighDraft, WaveformDraft,
@@ -162,6 +179,38 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         finally
         {
             updating = wasUpdating;
+        }
+    }
+
+    private InterfaceColorRow CreateRow(string labelKey, Func<InterfacePalette, string> read,
+        Func<InterfacePalette, string, InterfacePalette> write)
+    {
+        var row = new InterfaceColorRow(labelKey, read);
+        row.Light.Committed += (_, args) =>
+        {
+            lightPalette = write(lightPalette, ColorHexCodec.Format(args.Value, false));
+            row.Light.Load(args.Value);
+            NotifyChanged();
+        };
+        row.Dark.Committed += (_, args) =>
+        {
+            darkPalette = write(darkPalette, ColorHexCodec.Format(args.Value, false));
+            row.Dark.Load(args.Value);
+            NotifyChanged();
+        };
+        return row;
+    }
+
+    private void LoadInterfaceColors(WorkbenchPreferences preferences, bool discardDrafts)
+    {
+        accentColor = preferences.AccentColor;
+        lightPalette = preferences.LightPalette;
+        darkPalette = preferences.DarkPalette;
+        AccentDraft.Load(Parse(accentColor), discardDrafts);
+        foreach (var row in InterfaceColors)
+        {
+            row.Light.Load(Parse(row.Read(lightPalette)), discardDrafts);
+            row.Dark.Load(Parse(row.Read(darkPalette)), discardDrafts);
         }
     }
 
@@ -182,11 +231,10 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         updating = true;
         try
         {
-            accentColor = defaults.AccentColor;
+            LoadInterfaceColors(defaults, true);
             audioGraph = defaults.AudioGraph;
             timelineClips = defaults.TimelineClips;
             timelineGrid = defaults.TimelineGrid;
-            AccentDraft.Load(Parse(accentColor));
             LoadPalette(true);
             LoadTimelinePalette(true);
             LoadGridPalette(true);
@@ -249,10 +297,12 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     {
         if (!updating)
         {
+            lightPalette.Validate();
+            darkPalette.Validate();
             audioGraph.Validate();
             timelineClips.Validate();
             timelineGrid.Validate();
-            Changed?.Invoke(this, new(accentColor, audioGraph, timelineClips, timelineGrid));
+            Changed?.Invoke(this, new(accentColor, lightPalette, darkPalette, audioGraph, timelineClips, timelineGrid));
         }
     }
 

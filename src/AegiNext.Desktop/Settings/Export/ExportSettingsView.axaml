@@ -33,7 +33,7 @@
     <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="16">
       <Grid>
         <ListBox Name="ExportPresetList" ItemsSource="{Binding ExportPresets}" SelectionMode="Multiple" AutoScrollToSelectedItem="True"
-                 Background="{DynamicResource SettingsSurface}">
+                 Background="{DynamicResource PreviewSurface}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="presets:VideoExportPreset">
               <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />

@@ -46,7 +46,7 @@
             <SelectableTextBlock Text="{Binding Endpoint}" TextWrapping="Wrap" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="{Binding ServiceState}" Classes="field" VerticalAlignment="Center" />
           </Grid>
-          <TextBlock Text="{Binding ServiceError}" TextWrapping="Wrap" Foreground="{DynamicResource SettingsError}"
+          <TextBlock Text="{Binding ServiceError}" TextWrapping="Wrap" Foreground="{DynamicResource PreviewError}"
                      IsVisible="{Binding !!ServiceError}" />
           <Grid ColumnDefinitions="*,160">
             <TextBlock Text="{Loc Key=Settings.McpPort}" VerticalAlignment="Center" />

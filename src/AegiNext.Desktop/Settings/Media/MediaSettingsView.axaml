@@ -33,7 +33,7 @@
                 RawText="{Binding ExtraDelayMillisecondsText, Mode=TwoWay}" IsEnabled="{Binding CanCalibrate}"
                 Minimum="-1000" Maximum="1000" Increment="1" FormatString="0" PreserveDoublePrecision="True" />
           </Grid>
-          <TextBlock Text="{Binding AudioCalibrationError}" Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding AudioCalibrationError}" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" />
           <TextBlock Text="{Binding AudioCalibrationStatus}" Classes="field" />
         </StackPanel>
       </Border>

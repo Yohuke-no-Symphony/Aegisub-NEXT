@@ -7,14 +7,7 @@
         x:DataType="speech:SpeechModelManagerViewModel"
         Title="{Loc Key=Settings.SpeechModelsDialogTitle}" Classes="business-surface"
         Width="800" Height="440" MinWidth="720" MinHeight="380" ShowInTaskbar="False"
-        Background="{DynamicResource SettingsBackground}" WindowStartupLocation="CenterOwner">
-  <Window.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="/Styling/PreferencesWindowResources.axaml" />
-      </ResourceDictionary.MergedDictionaries>
-    </ResourceDictionary>
-  </Window.Resources>
+        Background="{DynamicResource PreviewBackground}" WindowStartupLocation="CenterOwner">
   <Window.Styles>
     <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
     <Style Selector="ListBox.model-rows ListBoxItem">
@@ -29,7 +22,7 @@
   <Grid RowDefinitions="Auto,*">
     <controls:WindowTitleBar Name="SpeechModelManagerTitleBar" Title="{Loc Key=Settings.SpeechModelsDialogTitle}" />
     <Grid Grid.Row="1" ColumnDefinitions="180,*">
-      <Border BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,0,1,0" Padding="12">
+      <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,1,0" Padding="12">
         <ListBox Name="SpeechModelCategories" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
                  IsEnabled="{Binding !IsBusy}" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListBox.ItemTemplate>
@@ -60,10 +53,10 @@
           </Button>
         </Grid>
 
-        <Border Grid.Row="2" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
+        <Border Grid.Row="2" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
                 VerticalAlignment="Stretch" HorizontalAlignment="Stretch">
           <Grid RowDefinitions="Auto,*">
-            <Border Padding="10,6" Background="{DynamicResource SettingsSurface}" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,0,0,1">
+            <Border Padding="10,6" Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
               <Grid ColumnDefinitions="*,76,120,176" ColumnSpacing="6">
                 <TextBlock Classes="field" Text="{Loc Key=Settings.SpeechModelName}" />
                 <TextBlock Grid.Column="1" Classes="field" Text="{Loc Key=Settings.McpSpeechModelSize}" />
@@ -79,7 +72,7 @@
                      IsEnabled="{Binding !IsBusy}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="speech:SpeechModelEntry">
-                  <Border Padding="10,7" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,0,0,1">
+                  <Border Padding="10,7" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*,76,120,176" ColumnSpacing="6" MinHeight="{StaticResource WorkbenchControlHeight}">
                       <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                  ToolTip.Tip="{Binding Name}" />
@@ -119,9 +112,9 @@
             <TextBlock Classes="field" Text="{Binding OperationStatus}" TextWrapping="Wrap" />
           </StackPanel>
           <TextBlock Name="SpeechModelError" Text="{Binding Error}" IsVisible="{Binding HasError}"
-                     Foreground="{DynamicResource SettingsError}" TextWrapping="Wrap" />
+                     Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" />
         </StackPanel>
-        <Border Grid.Row="4" BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+        <Border Grid.Row="4" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
             <Button Name="SpeechOpenModelDirectory" IsEnabled="{Binding !IsBusy}" Click="OnOpenModelDirectory" VerticalAlignment="Stretch">
               <StackPanel Orientation="Horizontal" Spacing="8">

@@ -26,9 +26,9 @@ internal sealed class KaraokeDurationLabelsAdorner : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        var background = this.TryFindResource("PreviewSurface", out var surface) && surface is IBrush brush ? brush : Brushes.Black;
-        var foreground = this.TryFindResource("PreviewMuted", out var ink) && ink is IBrush inkBrush ? inkBrush : Brushes.White;
-        var border = this.TryFindResource("PreviewBorder", out var edge) && edge is IBrush edgeBrush ? edgeBrush : Brushes.Gray;
+        var background = this.TryFindResource("PreviewSurface", ActualThemeVariant, out var surface) && surface is IBrush brush ? brush : Brushes.Black;
+        var foreground = this.TryFindResource("PreviewMuted", ActualThemeVariant, out var ink) && ink is IBrush inkBrush ? inkBrush : Brushes.White;
+        var border = this.TryFindResource("PreviewBorder", ActualThemeVariant, out var edge) && edge is IBrush edgeBrush ? edgeBrush : Brushes.Gray;
         foreach (var label in labels)
         {
             context.DrawRectangle(background, new Pen(border), label.Bounds, 3, 3);

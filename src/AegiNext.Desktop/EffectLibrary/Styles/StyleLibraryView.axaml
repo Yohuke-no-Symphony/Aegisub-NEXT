@@ -35,7 +35,7 @@
     <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="16">
       <Grid>
         <ListBox Name="StyleList" ItemsSource="{Binding Styles}" SelectionMode="Multiple" AutoScrollToSelectedItem="True"
-                 Background="{DynamicResource SettingsSurface}">
+                 Background="{DynamicResource PreviewSurface}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="presets:SubtitleStylePreset">
               <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
@@ -51,7 +51,7 @@
             <TextBlock Text="{Loc Key=Settings.PreviewText}" Classes="field" />
             <TextBox Name="StylePreviewTextInput" Text="{Binding PreviewText, Mode=TwoWay}"
                      AcceptsReturn="True" TextWrapping="Wrap" MaxLength="4096" MinHeight="64" />
-            <Border BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="1" CornerRadius="6"
+            <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="6"
                     ClipToBounds="True" Height="180">
               <controls:PreviewViewportControl Name="StylePreviewViewport"
                                                ToolTip.Tip="{Loc Key=Settings.StylePreviewNavigationHint}">
@@ -60,7 +60,7 @@
               </controls:PreviewViewportControl>
             </Border>
             <TextBlock Text="{Binding PreviewError}" IsVisible="{Binding HasPreviewError}"
-                       TextWrapping="Wrap" Foreground="{DynamicResource SettingsError}" Classes="field" />
+                       TextWrapping="Wrap" Foreground="{DynamicResource PreviewError}" Classes="field" />
           </StackPanel>
           <StackPanel Spacing="8">
             <TextBlock Text="{Loc Key=Settings.Name}" Classes="field" />

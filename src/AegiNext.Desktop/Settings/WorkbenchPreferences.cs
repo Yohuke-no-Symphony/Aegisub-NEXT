@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Buffers;
 using System.Globalization;
 using AegiNext.Desktop.Settings.Koumori;
 using AegiNext.Desktop.Shortcuts;
@@ -18,11 +17,13 @@ public sealed record WorkbenchPreferences
 {
     internal const double DEFAULT_TIMELINE_HEADER_WIDTH = 128;
     internal const double MINIMUM_TIMELINE_HEADER_WIDTH = 88;
-    private static readonly SearchValues<char> hexadecimalCharacters = SearchValues.Create("0123456789abcdefABCDEF");
+    internal const string DEFAULT_ACCENT_COLOR = "#5273E8";
     public int Version { get; init; } = 1;
     public string Language { get; init; } = "system";
     public WorkbenchTheme Theme { get; init; }
-    public string AccentColor { get; init; } = "#5273E8";
+    public string AccentColor { get; init; } = DEFAULT_ACCENT_COLOR;
+    public InterfacePalette LightPalette { get; init; } = InterfacePalette.Light;
+    public InterfacePalette DarkPalette { get; init; } = InterfacePalette.Dark;
     public AudioGraphPalette AudioGraph { get; init; } = new();
     public AudioAnalysisPreferences AudioAnalysis { get; init; } = new();
     public KoumoriPreferences Koumori { get; init; } = new();
@@ -62,8 +63,8 @@ public sealed record WorkbenchPreferences
         if (Version != 1 || !IsValidLanguage(Language) ||
             !double.IsFinite(TimelineHeaderWidth) || TimelineHeaderWidth < MINIMUM_TIMELINE_HEADER_WIDTH ||
             !Enum.IsDefined(Theme) || !Enum.IsDefined(PreviewQuality) || !Enum.IsDefined(PreviewDecodeMode) || !Enum.IsDefined(UpdateChannel) || !float.IsFinite(Volume) || Volume is < 0 or > 1 ||
-            SubtitleAuditionMilliseconds < 1 || MaximumConcurrentTasks is < 1 or > 32 || AccentColor is null || AccentColor.Length != 7 || AccentColor[0] != '#' ||
-            AccentColor.AsSpan(1).ContainsAnyExcept(hexadecimalCharacters) || ShortcutBindings.IsDefault ||
+            SubtitleAuditionMilliseconds < 1 || MaximumConcurrentTasks is < 1 or > 32 || !InterfacePalette.IsValidColor(AccentColor) ||
+            LightPalette is null || DarkPalette is null || ShortcutBindings.IsDefault ||
             AudioGraph is null || AudioAnalysis is null || Koumori is null || TimelineClips is null || TimelineGrid is null ||
             Projects is null || AssetBrowser is null || TimingPostProcessor is null)
         {
@@ -75,6 +76,8 @@ public sealed record WorkbenchPreferences
         {
             throw new InvalidDataException("特效面板分类偏好无效。");
         }
+        LightPalette.Validate();
+        DarkPalette.Validate();
         AudioGraph.Validate();
         AudioAnalysis.Validate();
         Koumori.Validate();
@@ -125,7 +128,8 @@ public sealed record WorkbenchPreferences
     public bool Equals(WorkbenchPreferences? other)
     {
         return other is not null && Version == other.Version && Language == other.Language && Theme == other.Theme &&
-               AccentColor == other.AccentColor && AudioGraph == other.AudioGraph && AudioAnalysis == other.AudioAnalysis &&
+               AccentColor == other.AccentColor && LightPalette == other.LightPalette && DarkPalette == other.DarkPalette &&
+               AudioGraph == other.AudioGraph && AudioAnalysis == other.AudioAnalysis &&
                Koumori == other.Koumori && TimelineClips == other.TimelineClips && TimelineGrid == other.TimelineGrid &&
                Volume.Equals(other.Volume) && WindowMenuOnMac == other.WindowMenuOnMac && PreviewQuality == other.PreviewQuality && PreviewDecodeMode == other.PreviewDecodeMode &&
                SubtitleAuditionMilliseconds == other.SubtitleAuditionMilliseconds && MaximumConcurrentTasks == other.MaximumConcurrentTasks && TimelineClassicTimingEnabled == other.TimelineClassicTimingEnabled &&
@@ -153,6 +157,8 @@ public sealed record WorkbenchPreferences
         hash.Add(Language);
         hash.Add(Theme);
         hash.Add(AccentColor);
+        hash.Add(LightPalette);
+        hash.Add(DarkPalette);
         hash.Add(AudioGraph);
         hash.Add(AudioAnalysis);
         hash.Add(Koumori);

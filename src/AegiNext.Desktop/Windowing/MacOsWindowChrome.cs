@@ -12,17 +12,15 @@ internal sealed class MacOsWindowChrome : IWindowChrome
 {
     private readonly Window window;
     private readonly WindowTitleBar titleBar;
-    private readonly bool useSrgbColorSpace;
     private double minimumTitleBarHeight;
     private double appliedTitleBarHeight;
     private bool disposed;
     private bool refreshQueued;
 
-    internal MacOsWindowChrome(Window window, WindowTitleBar titleBar, bool useSrgbColorSpace)
+    internal MacOsWindowChrome(Window window, WindowTitleBar titleBar)
     {
         this.window = window;
         this.titleBar = titleBar;
-        this.useSrgbColorSpace = useSrgbColorSpace;
         minimumTitleBarHeight = titleBar.Height;
         appliedTitleBarHeight = minimumTitleBarHeight;
         window.ExtendClientAreaToDecorationsHint = true;
@@ -116,11 +114,6 @@ internal sealed class MacOsWindowChrome : IWindowChrome
         if (disposed || window.TryGetPlatformHandle() is not { HandleDescriptor: "NSWindow", Handle: not 0 } handle)
         {
             return;
-        }
-
-        if (useSrgbColorSpace)
-        {
-            MacOsWindowColorSpace.ApplySrgb(handle.Handle);
         }
 
         if (MacOsCaptionButtons.IsFullScreen(handle.Handle))

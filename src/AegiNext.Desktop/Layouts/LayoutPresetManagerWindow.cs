@@ -42,6 +42,7 @@ internal sealed class LayoutPresetManagerWindow : Window, IDisposable
         name.Bind(IsEnabledProperty, new Binding(nameof(viewModel.CanEdit)));
         var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         error.Bind(TextBlock.TextProperty, new Binding(nameof(viewModel.Error)));
+        error.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("PreviewError"));
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var apply = new Button { Command = viewModel.ApplyCommand };
         localizationBindings.Add(apply.Bind(ContentControl.ContentProperty, Localization.Observe("Layout.Apply").ToBinding()));

@@ -16,7 +16,7 @@
           </Button>
         </TextBox.InnerRightContent>
       </TextBox>
-      <Border Grid.Row="1" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource SettingsBorder}"
+      <Border Grid.Row="1" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource PreviewBorder}"
               BorderThickness="1" CornerRadius="6" ClipToBounds="True">
         <Panel>
           <ListBox Name="VoiceRoles" ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole, Mode=TwoWay}"
@@ -91,14 +91,14 @@
           </Button>
         </Grid>
         <StackPanel Grid.Row="1" Spacing="4">
-          <TextBlock IsVisible="{Binding HasInvalidRoleName}" Classes="field" Foreground="{DynamicResource SettingsError}"
+          <TextBlock IsVisible="{Binding HasInvalidRoleName}" Classes="field" Foreground="{DynamicResource PreviewError}"
                      Text="{Loc Key=EffectLibrary.VoiceInvalidRoleName}" TextWrapping="Wrap" />
           <TextBlock Classes="field" Text="{Loc Key=EffectLibrary.VoiceSavedSamples}" />
         </StackPanel>
-        <Border Grid.Row="2" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource SettingsBorder}"
+        <Border Grid.Row="2" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource PreviewBorder}"
                 BorderThickness="1" CornerRadius="6" ClipToBounds="True">
           <Grid RowDefinitions="Auto,*">
-            <Border IsVisible="{Binding HasSamples}" Background="{DynamicResource SettingsSurface}" BorderBrush="{DynamicResource SettingsBorder}"
+            <Border IsVisible="{Binding HasSamples}" Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}"
                     BorderThickness="0,0,0,1">
               <Grid Width="{Binding #VoiceSamples.Scroll.Viewport.Width, FallbackValue=0}" HorizontalAlignment="Left">
                 <Grid ColumnDefinitions="*,84,72" ColumnSpacing="8" Margin="10,6">

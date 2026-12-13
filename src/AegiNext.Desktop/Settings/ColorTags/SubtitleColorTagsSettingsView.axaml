@@ -29,7 +29,7 @@
       <Grid>
         <ListBox Name="ColorTagList" ItemsSource="{Binding Tags}"
                  SelectedItem="{Binding SelectedTag, Mode=TwoWay}" IsEnabled="{Binding IsAvailable}"
-                 Background="{DynamicResource SettingsSurface}">
+                 Background="{DynamicResource PreviewSurface}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="colorTags:SubtitleColorTagSettingsItem">
               <Grid ColumnDefinitions="20,*" ColumnSpacing="8">

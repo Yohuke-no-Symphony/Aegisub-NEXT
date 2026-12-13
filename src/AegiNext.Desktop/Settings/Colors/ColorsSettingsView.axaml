@@ -15,6 +15,29 @@
         </Grid>
       </Border>
       <Border Classes="card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,1.65*,1.65*" ColumnSpacing="12">
+            <TextBlock Text="{Loc Key=Settings.InterfaceColors}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Light}" Foreground="{DynamicResource PreviewMuted}" />
+            <TextBlock Grid.Column="2" Text="{Loc Key=Settings.Dark}" Foreground="{DynamicResource PreviewMuted}" />
+          </Grid>
+          <ItemsControl Name="InterfaceColorRows" ItemsSource="{Binding InterfaceColors}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:InterfaceColorRow">
+                <Grid ColumnDefinitions="*,1.65*,1.65*" ColumnSpacing="12">
+                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <controls:ColorDraftInput Grid.Column="1" Draft="{Binding Light}" VerticalAlignment="Top" />
+                  <controls:ColorDraftInput Grid.Column="2" Draft="{Binding Dark}" VerticalAlignment="Top" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
         <StackPanel Spacing="12">
           <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
             <TextBlock Text="{Loc Key=Settings.AudioPalette}" VerticalAlignment="Center" />

@@ -15,14 +15,13 @@ using AegiNext.Desktop.Settings.AudioAnalysis;
 using AegiNext.Desktop.Settings.Colors;
 using AegiNext.Desktop.Settings.Transfer;
 using AegiNext.Desktop.Speech;
+using AegiNext.Desktop.Styling;
 using AegiNext.Desktop.Updates;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Media.Analysis;
 using AegiNext.Rendering.Fonts;
 using AegiNext.Rendering.SubtitleFormats;
-using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.Themes.Fluent;
 
 namespace AegiNext.Desktop.Startup;
 
@@ -184,7 +183,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(update);
         WorkbenchPreferences value;
-        bool languageChanged;
+        WorkbenchPreferences previous;
         lock (lifetime)
         {
             ObjectDisposedException.ThrowIf(closing, this);
@@ -196,7 +195,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                 return Task.CompletedTask;
             }
 
-            languageChanged = !string.Equals(preferences.Language, value.Language, StringComparison.OrdinalIgnoreCase);
+            previous = preferences;
             preferences = value;
         }
 
@@ -205,7 +204,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         {
             Tasks.MaximumConcurrentTasks = value.MaximumConcurrentTasks;
             AudioAnalysisBudget.UpdateMaximumWorkers(value.AudioAnalysis.Execution.MaximumWorkers);
-            ApplyAppearance(value, languageChanged);
+            ApplyAppearance(value, previous);
             PreferencesChanged?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -624,9 +623,9 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         }
     }
 
-    private static void ApplyAppearance(WorkbenchPreferences value, bool applyLanguage = true)
+    private static void ApplyAppearance(WorkbenchPreferences value, WorkbenchPreferences? previous = null)
     {
-        if (applyLanguage)
+        if (!string.Equals(value.Language, previous?.Language, StringComparison.OrdinalIgnoreCase))
         {
             WorkbenchCompositionRoot.ApplyLanguagePreference(value.Language);
         }
@@ -641,22 +640,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             WorkbenchTheme.DARK => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
-        var accent = Color.Parse(value.AccentColor);
-        application.Resources["SystemAccentColor"] = accent;
-        if (application.Styles.OfType<FluentTheme>().FirstOrDefault() is not { } fluent)
+        if (previous is null || previous.AccentColor != value.AccentColor ||
+            previous.LightPalette != value.LightPalette || previous.DarkPalette != value.DarkPalette)
         {
-            return;
-        }
-
-        foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark })
-        {
-            if (!fluent.Palettes.TryGetValue(variant, out var palette))
-            {
-                palette = new();
-                fluent.Palettes[variant] = palette;
-            }
-
-            palette.Accent = accent;
+            WorkbenchThemeColors.Apply(application, value.AccentColor, value.LightPalette, value.DarkPalette);
         }
     }
 

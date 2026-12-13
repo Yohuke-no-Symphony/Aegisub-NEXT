@@ -5,7 +5,7 @@
   <Border Classes="card">
     <StackPanel Spacing="12">
       <TextBlock Text="{Loc Key=Settings.SpeechTimingGroup}" FontWeight="SemiBold" />
-      <Border Height="1" Background="{DynamicResource SettingsBorder}" />
+      <Border Height="1" Background="{DynamicResource PreviewBorder}" />
       <CheckBox Content="{Loc Key=Koumori.Enable}" IsChecked="{Binding Enabled, Mode=TwoWay}" />
       <Grid ColumnDefinitions="*,*" ColumnSpacing="16" MaxWidth="528" HorizontalAlignment="Left">
         <StackPanel Spacing="4">

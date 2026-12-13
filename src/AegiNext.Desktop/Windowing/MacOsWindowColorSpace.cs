@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Avalonia;
+using Avalonia.Controls;
 
 namespace AegiNext.Desktop.Windowing;
 
@@ -13,7 +15,41 @@ internal static partial class MacOsWindowColorSpace
     private static readonly nint setColorSpaceSelector = RegisterSelector("setColorSpace:");
     private static readonly nint isEqualSelector = RegisterSelector("isEqual:");
 
-    internal static void ApplySrgb(nint window)
+    private static IDisposable? registration;
+
+    internal static void Install()
+    {
+        registration ??= Visual.IsVisibleProperty.Changed.AddClassHandler<TopLevel>((topLevel, _) =>
+        {
+            if (topLevel.IsVisible)
+            {
+                ApplySrgb(topLevel);
+                topLevel.ScalingChanged += OnScalingChanged;
+            }
+            else
+            {
+                topLevel.ScalingChanged -= OnScalingChanged;
+            }
+        });
+    }
+
+    private static void OnScalingChanged(object? sender, EventArgs args)
+    {
+        if (sender is TopLevel topLevel)
+        {
+            ApplySrgb(topLevel);
+        }
+    }
+
+    private static void ApplySrgb(TopLevel topLevel)
+    {
+        if (topLevel.TryGetPlatformHandle() is { HandleDescriptor: "NSWindow", Handle: not 0 } handle)
+        {
+            ApplySrgb(handle.Handle);
+        }
+    }
+
+    private static void ApplySrgb(nint window)
     {
         var srgb = GetObject(colorSpaceClass, srgbColorSpaceSelector);
         var current = GetObject(window, colorSpaceSelector);

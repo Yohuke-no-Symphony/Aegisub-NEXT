@@ -36,6 +36,6 @@
                 </Button>
             </Grid>
         </Border>
-        <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="Tomato" FontSize="11" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" Foreground="{DynamicResource PreviewError}" FontSize="11" TextWrapping="Wrap" />
     </StackPanel>
 </UserControl>

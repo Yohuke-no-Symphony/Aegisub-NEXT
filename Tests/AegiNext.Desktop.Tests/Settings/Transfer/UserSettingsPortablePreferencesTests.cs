@@ -30,13 +30,20 @@ public sealed class UserSettingsPortablePreferencesTests
     }
 
     [Fact]
-    public void AudioTrackDisplayRoundTripsAndOlderPreferencesUseTheOverlay()
+    public void OptionalDisplaySettingsRoundTripAndOlderPreferencesUseDefaults()
     {
-        var expected = new WorkbenchPreferences { AudioAnalysis = new() { ShowAudioOnSeparateTracks = true } };
+        var expected = new WorkbenchPreferences
+        {
+            AudioAnalysis = new() { ShowAudioOnSeparateTracks = true },
+            LightPalette = InterfacePalette.Light with { Foreground = "#172433" },
+            DarkPalette = InterfacePalette.Dark with { Error = "#FE9595" }
+        };
         var saved = WorkbenchPreferencesStore.Serialize(expected);
         Assert.Equal(expected, WorkbenchPreferencesStore.Deserialize(saved));
 
         var older = JsonNode.Parse(saved)!.AsObject();
+        Assert.True(older.Remove("LightPalette"));
+        Assert.True(older.Remove("DarkPalette"));
         Assert.True(older["AudioAnalysis"]!.AsObject().Remove("ShowAudioOnSeparateTracks"));
         var restored = WorkbenchPreferencesStore.Deserialize(Encoding.UTF8.GetBytes(older.ToJsonString()));
         Assert.Equal(new WorkbenchPreferences(), restored);

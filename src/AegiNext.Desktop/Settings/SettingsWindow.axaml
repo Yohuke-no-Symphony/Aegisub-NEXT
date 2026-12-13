@@ -24,21 +24,14 @@
         x:Class="AegiNext.Desktop.Settings.SettingsWindow" x:DataType="settings:SettingsWindowViewModel"
         Classes="business-surface" Title="{Binding Title}"
         Width="980" Height="720" MinWidth="860" MinHeight="580"
-        WindowStartupLocation="CenterOwner" Background="{DynamicResource SettingsBackground}">
-  <Window.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="/Styling/PreferencesWindowResources.axaml" />
-      </ResourceDictionary.MergedDictionaries>
-    </ResourceDictionary>
-  </Window.Resources>
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource PreviewBackground}">
   <Window.Styles>
     <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
   </Window.Styles>
   <Grid RowDefinitions="Auto,*">
     <controls:WindowTitleBar Name="SettingsTitleBar" Title="{Binding Title}" />
     <Grid Grid.Row="1" ColumnDefinitions="208,*">
-      <Border BorderBrush="{DynamicResource SettingsBorder}" BorderThickness="0,0,1,0" Padding="12,16">
+      <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,1,0" Padding="12,16">
         <Grid RowDefinitions="Auto,*" RowSpacing="16">
           <TextBlock Classes="heading" Text="{Loc Key=Settings.Settings}" Margin="12,0" FontSize="20" FontWeight="SemiBold" />
           <ListBox Name="Navigation" Grid.Row="1" IsEnabled="{Binding IsNavigationAvailable}"
@@ -68,7 +61,7 @@
               <Style Selector="TextBlock.navigation-section-title">
                 <Setter Property="FontSize" Value="12" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="{DynamicResource SettingsMuted}" />
+                <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
                 <Setter Property="VerticalAlignment" Value="Center" />
               </Style>
               <Style Selector="TextBlock">
@@ -244,7 +237,7 @@
                                          IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
         <TextBlock Name="SettingsError" Grid.Row="2" Text="{Binding Error}"
-                   Foreground="{DynamicResource SettingsError}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource PreviewError}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
                    MaxHeight="64" TextTrimming="CharacterEllipsis" />
       </Grid>
     </Grid>

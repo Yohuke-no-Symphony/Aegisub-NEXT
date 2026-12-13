@@ -11,7 +11,7 @@
     <StackPanel Name="EffectPanel" Margin="4" Spacing="6">
       <TextBlock Name="ValidationMessage" Text="{Binding ValidationError}"
                  IsVisible="{Binding ValidationError, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-                 Foreground="Tomato" TextWrapping="Wrap" />
+                 Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" />
       <TextBlock Name="NumericInputRecoveryNotice" Text="{Loc Key=Workbench.EffectNumericInputRestored}"
                  IsVisible="{Binding HasNumericInputRecoveryNotice}" Classes="field" TextWrapping="Wrap" />
       <TextBlock Name="EditingTarget" Text="{Binding EditTargetLabel}" IsVisible="{Binding EditTargetLabel, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Classes="field" />

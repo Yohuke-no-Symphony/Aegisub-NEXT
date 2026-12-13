@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using AegiNext.Desktop.Views;
+using AegiNext.Desktop.Styling;
+using AegiNext.Desktop.Windowing;
 using AegiNext.Desktop.Diagnostics;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Startup;
@@ -26,9 +28,14 @@ public class App : Avalonia.Application
         }
         AvaloniaXamlLoader.Load(this);
         Resources.MergedDictionaries.Add(new FrameworkMenuResources());
-        if (OperatingSystem.IsMacOS() && NativeMenu.GetMenu(this) is null)
+        WorkbenchThemeColors.Apply(this, WorkbenchPreferences.DEFAULT_ACCENT_COLOR, InterfacePalette.Light, InterfacePalette.Dark);
+        if (OperatingSystem.IsMacOS())
         {
-            NativeMenu.SetMenu(this, new NativeMenu());
+            MacOsWindowColorSpace.Install();
+            if (NativeMenu.GetMenu(this) is null)
+            {
+                NativeMenu.SetMenu(this, new NativeMenu());
+            }
         }
     }
 

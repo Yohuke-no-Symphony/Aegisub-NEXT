@@ -78,8 +78,7 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
 
         var native = new WorkbenchNativeMenu(WorkbenchMenuCatalog.Groups, catalog.GetCommand, GetIcon);
         NativeMenu.SetMenu(window, native.Menu);
-        var chrome = WindowChrome.Attach(window, titleBar,
-            useSrgbColorSpace: role is WorkbenchWindowRole.MAIN or WorkbenchWindowRole.FLOATING);
+        var chrome = WindowChrome.Attach(window, titleBar);
         var entry = new WorkbenchWindowEntry(window, titleBar, chrome,
             new(catalog), native, titleProvider, [], role);
         windows.Add(window, entry);

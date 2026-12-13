@@ -9,8 +9,8 @@
       <Setter Property="Focusable" Value="True" />
       <Setter Property="MinHeight" Value="{StaticResource WorkbenchControlHeight}" />
       <Setter Property="Padding" Value="8,3" />
-      <Setter Property="Background" Value="{DynamicResource SettingsSurface}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource SettingsBorder}" />
+      <Setter Property="Background" Value="{DynamicResource PreviewSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />
     </Style>
@@ -25,7 +25,7 @@
       <TextBlock Text="{Loc Key=Settings.Action}" Classes="field" /><TextBlock Grid.Column="1" Text="{Loc Key=Settings.Gesture}" Classes="field" />
     </Grid>
     <ListBox Name="ShortcutList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-             Grid.Row="1" Background="{DynamicResource SettingsSurface}">
+             Grid.Row="1" Background="{DynamicResource PreviewSurface}">
       <ListBox.Styles>
         <Style Selector="ListBoxItem" x:DataType="vm:ShortcutSettingsListItem">
           <Setter Property="IsEnabled" Value="{Binding IsCommand}" />
@@ -36,10 +36,10 @@
       <ListBox.ItemTemplate>
         <DataTemplate x:DataType="vm:ShortcutSettingsListItem">
           <Panel>
-            <Border IsVisible="{Binding !IsCommand}" BorderBrush="{DynamicResource SettingsBorder}"
+            <Border IsVisible="{Binding !IsCommand}" BorderBrush="{DynamicResource PreviewBorder}"
                     BorderThickness="0,0,0,1" Padding="0,6,0,8">
               <TextBlock Text="{Binding SectionTitle}" FontWeight="SemiBold"
-                         Foreground="{DynamicResource SettingsMuted}" />
+                         Foreground="{DynamicResource PreviewMuted}" />
             </Border>
             <Grid IsVisible="{Binding IsCommand}" ColumnDefinitions="*,180" ColumnSpacing="12">
               <TextBlock Text="{Binding Row.DisplayName, FallbackValue='', TargetNullValue=''}"

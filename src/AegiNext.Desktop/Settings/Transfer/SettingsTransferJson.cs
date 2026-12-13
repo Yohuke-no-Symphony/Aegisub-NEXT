@@ -57,6 +57,7 @@ internal static class SettingsTransferJson
                     var optionalPreference = info.Type == typeof(WorkbenchPreferences) &&
                         (WorkspaceSettingsTransfer.IsLocalPreference(property.Name) ||
                             property.Name is nameof(WorkbenchPreferences.AutoCheckUpdates) or nameof(WorkbenchPreferences.UpdateChannel) or
+                                nameof(WorkbenchPreferences.LightPalette) or nameof(WorkbenchPreferences.DarkPalette) or
                                 nameof(WorkbenchPreferences.TimelineDragOffsetTooltipEnabled) or
                                 nameof(WorkbenchPreferences.TimelineDragTimestampTooltipEnabled) or
                                 nameof(WorkbenchPreferences.TimelineDragTimestampTooltipOnClick)) ||
