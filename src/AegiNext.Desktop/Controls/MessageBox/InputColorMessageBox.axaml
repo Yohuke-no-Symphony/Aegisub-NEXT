@@ -37,6 +37,11 @@
     <Style Selector="Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="BorderBrush" Value="{DynamicResource PreviewMuted}" />
     </Style>
+    <Style Selector="ColorPreviewer">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="IsAccentColorsVisible" Value="False" />
+    </Style>
     <Style Selector="ColorSpectrum#ColorWheel /template/ Ellipse#BorderEllipse">
       <Setter Property="Fill" Value="Black" />
       <Setter Property="Opacity" Value="{Binding Draft.WheelShade}" />
@@ -94,8 +99,11 @@
           <TextBlock Text="{Binding Label}" IsVisible="{Binding HasLabel}" TextWrapping="Wrap" FontWeight="SemiBold" />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
             <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
-              <ColorPreviewer Name="ColorPreview" Height="32" HsvColor="{Binding Draft.Hsv, Mode=OneWay}"
-                              IsAccentColorsVisible="False" AutomationProperties.Name="{Loc Key=Settings.ColorPreview}" />
+              <Grid ColumnDefinitions="*,*">
+                <ColorPreviewer Name="OriginalColorPreview" HsvColor="{Binding OriginalHsv, Mode=OneWay}" />
+                <ColorPreviewer Name="ColorPreview" Grid.Column="1" HsvColor="{Binding Draft.Hsv, Mode=OneWay}"
+                                AutomationProperties.Name="{Loc Key=Settings.ColorPreview}" />
+              </Grid>
             </Border>
             <Button Name="RestoreOriginalColor" Grid.Column="1" Classes="icon-button" Width="34" Height="34"
                     VerticalAlignment="Top" Command="{Binding RestoreCommand}" ToolTip.Tip="{Loc Key=ColorPicker.Restore}"

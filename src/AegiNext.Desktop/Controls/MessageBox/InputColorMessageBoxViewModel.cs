@@ -24,6 +24,7 @@ internal sealed class InputColorMessageBoxViewModel : MessageBoxInputViewModel
     {
         this.args = args;
         Draft = new(args.Value, args.IsAlphaEnabled);
+        OriginalHsv = Draft.Hsv;
         BasicColors = basicColors.Select(hex => CreateSwatch(SceneColorConversion.FromColor(Color.Parse(hex)))).ToArray();
         SelectCommand = new(Select);
         RestoreCommand = new(() => Draft.SetValue(args.Value));
@@ -35,6 +36,7 @@ internal sealed class InputColorMessageBoxViewModel : MessageBoxInputViewModel
     }
 
     public ColorPickerDraft Draft { get; }
+    public HsvColor OriginalHsv { get; }
     public IReadOnlyList<ColorSwatch> BasicColors { get; }
     public IReadOnlyList<ColorSwatch> RecentColors { get; private set; } = [];
     public IReadOnlyList<ColorSwatch> SavedColors { get; private set; } = [];
