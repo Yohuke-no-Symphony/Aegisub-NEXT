@@ -106,17 +106,30 @@ public sealed partial class EffectLibraryRepository
     {
         ArgumentNullException.ThrowIfNull(name);
         var requested = name.Trim();
+        return UpdateVoiceSpeakerAsync(speakerId, speaker => speaker with { Name = requested }, cancellationToken);
+    }
+
+    /// <summary>Updates the library character's opaque sRGB display color.</summary>
+    public Task SetVoiceColorAsync(Guid speakerId, string color, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(color);
+        return UpdateVoiceSpeakerAsync(speakerId, speaker => speaker with { Color = color }, cancellationToken);
+    }
+
+    private Task UpdateVoiceSpeakerAsync(Guid speakerId, Func<ProjectSpeaker, ProjectSpeaker> update,
+        CancellationToken cancellationToken)
+    {
         return UpdateContentAsync(snapshot =>
         {
             var existing = snapshot.Voices.FirstOrDefault(voice => voice.Speaker.Id == speakerId)
                 ?? throw new InvalidOperationException("角色已从声库移除，请刷新后重试。");
-            if (existing.Speaker.Name == requested)
+            var speaker = update(existing.Speaker);
+            if (speaker == existing.Speaker)
             {
                 return snapshot;
             }
-            var renamed = existing.Speaker with { Name = requested };
-            renamed.Validate();
-            return snapshot with { Voices = snapshot.Voices.Replace(existing, existing with { Speaker = renamed }) };
+            speaker.Validate();
+            return snapshot with { Voices = snapshot.Voices.Replace(existing, existing with { Speaker = speaker }) };
         }, cancellationToken: cancellationToken);
     }
 

@@ -1319,6 +1319,8 @@
     "EffectLibrary.VoiceNewRole": "新しいキャラクター",
     "EffectLibrary.VoiceDefaultRoleName": "新規キャラクター",
     "EffectLibrary.VoiceRenameRole": "キャラクター名を変更",
+    "EffectLibrary.VoiceRoleColor": "キャラクターカラー",
+    "EffectLibrary.VoiceQuickColors": "キャラクターカラーのプリセット",
     "EffectLibrary.VoiceNoSamples": "音声サンプルはありません",
     "EffectLibrary.VoiceInvalidRoleName": "有効なキャラクター名を入力してください。",
     "EffectLibrary.VoiceDuplicateRoleName": "同じ名前のキャラクターが既に存在します。",

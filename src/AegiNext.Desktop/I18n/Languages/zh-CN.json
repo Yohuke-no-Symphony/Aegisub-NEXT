@@ -1555,6 +1555,8 @@
     "EffectLibrary.VoiceNewRole": "新建角色",
     "EffectLibrary.VoiceDefaultRoleName": "新角色",
     "EffectLibrary.VoiceRenameRole": "重命名角色",
+    "EffectLibrary.VoiceRoleColor": "角色代表色",
+    "EffectLibrary.VoiceQuickColors": "常用角色颜色",
     "EffectLibrary.VoiceNoSamples": "暂无声样",
     "EffectLibrary.VoiceInvalidRoleName": "请输入有效的角色名。",
     "EffectLibrary.VoiceDuplicateRoleName": "已存在同名角色。",

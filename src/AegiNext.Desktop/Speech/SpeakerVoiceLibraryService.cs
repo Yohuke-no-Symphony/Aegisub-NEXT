@@ -12,9 +12,10 @@ namespace AegiNext.Desktop.Speech;
 
 internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext context)
 {
-    private static readonly string[] speakerColors = ["#6C9BDD", "#E09A66", "#62B4A4", "#B193D1", "#D67986", "#A7AA65", "#78AAC0"];
+    internal static IReadOnlyList<string> SpeakerColors { get; } = Array.AsReadOnly<string>(
+        ["#6C9BDD", "#E09A66", "#62B4A4", "#B193D1", "#D67986", "#A7AA65", "#78AAC0"]);
 
-    internal static string SpeakerColor(uint index) => speakerColors[index % speakerColors.Length];
+    internal static string SpeakerColor(uint index) => SpeakerColors[(int)(index % SpeakerColors.Count)];
 
     internal static ProjectSpeaker CreateRole(string name, Guid? id = null)
     {
@@ -40,6 +41,12 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
     {
         EnsureWritable();
         return context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RenameVoiceAsync(roleId, name, token), reportError: false);
+    }
+
+    internal Task SetRoleColorAsync(Guid roleId, string color, CancellationToken token)
+    {
+        EnsureWritable();
+        return context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.SetVoiceColorAsync(roleId, color, token), reportError: false);
     }
 
     internal async Task<ProjectSpeaker> RegisterFileAsync(ProjectSpeaker speaker, string audioPath, bool requireExisting,

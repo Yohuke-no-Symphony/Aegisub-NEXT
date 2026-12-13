@@ -1555,6 +1555,8 @@
     "EffectLibrary.VoiceNewRole": "New character",
     "EffectLibrary.VoiceDefaultRoleName": "New character",
     "EffectLibrary.VoiceRenameRole": "Rename character",
+    "EffectLibrary.VoiceRoleColor": "Character color",
+    "EffectLibrary.VoiceQuickColors": "Preset character colors",
     "EffectLibrary.VoiceNoSamples": "No voice samples",
     "EffectLibrary.VoiceInvalidRoleName": "Enter a valid character name.",
     "EffectLibrary.VoiceDuplicateRoleName": "A character with this name already exists.",

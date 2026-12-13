@@ -87,6 +87,8 @@ Select a subtitle clip and one saved library style to enable **Get from selected
 
 In **Character Voice Library**, choose **Add** next to **Export…**, enter a name and confirm. The library saves and selects the new character. Use **Rename character** in its actions menu to change the name. Use **Add sample** to add solo speech from a local file, the current playback range or a selected solo utterance. You can audition and delete individual samples. Deleting the last sample keeps the character. Recordings are stored in the local Effect Library for audition and export across projects.
 
+Select a character to edit its **Character color**. Choose a preset swatch, enter a HEX or RGBA value, or open the color picker. Character colors are opaque. Select **Save** to update the character’s color in the library. Existing projects keep their own speaker colors.
+
 Click **Export…** on any library page to open **Export effect library**. Each export starts with an unchecked tree of saved styles, scripts, and characters. The dialog retains your current editor page and unsaved draft; save a draft before opening it if you want to share that version.
 
 Check the materials to share, or search by name or script ID. Tree rows show the name and count or script ID on one line. The category checkboxes affect only the matching visible entries; checked entries hidden by search stay selected. The toolbar's **Select all** and **Select none** actions apply to the entire personal library, including hidden entries. The search field's × clears the search without changing any checks.

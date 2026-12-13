@@ -2,6 +2,7 @@
              xmlns:voice="using:AegiNext.Desktop.EffectLibrary.Voices"
              xmlns:models="using:AegiNext.Application.Speakers"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:controls="using:AegiNext.Desktop.Controls"
              xmlns:icons="using:Material.Icons.Avalonia"
              x:Class="AegiNext.Desktop.EffectLibrary.Voices.VoiceLibraryView"
              x:DataType="voice:VoiceLibraryViewModel" Classes="business-surface">
@@ -87,6 +88,39 @@
         <StackPanel Grid.Row="1" Spacing="4">
           <TextBlock IsVisible="{Binding HasInvalidRoleName}" Classes="field" Foreground="{DynamicResource SettingsError}"
                      Text="{Loc Key=EffectLibrary.VoiceInvalidRoleName}" TextWrapping="Wrap" />
+          <common:PropertyRowControl Header="{Loc Key=EffectLibrary.VoiceRoleColor}" IsEnabled="{Binding CanEdit}"
+                                     Padding="0,0,0,8" SeparatorThickness="0">
+            <StackPanel Spacing="4">
+              <ItemsControl Name="VoiceRoleColors" ItemsSource="{Binding RoleColors}"
+                            AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceQuickColors}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="4" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Button Classes="icon-button" Width="32" Height="32" CommandParameter="{Binding}"
+                            Command="{Binding $parent[voice:VoiceLibraryView].((voice:VoiceLibraryViewModel)DataContext).SelectRoleColorCommand}"
+                            ToolTip.Tip="{Binding}" AutomationProperties.Name="{Binding}">
+                      <Ellipse Width="16" Height="16" Fill="{Binding}" Stroke="{DynamicResource PreviewBorder}" StrokeThickness="1" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+                <controls:ColorDraftInput Name="VoiceRoleColorInput" Draft="{Binding RoleColorDraft}" CommitOnLostFocus="False"
+                                          MinWidth="168" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceRoleColor}" />
+                <Button Name="VoiceSaveRoleColor" Grid.Column="1" Height="34" VerticalAlignment="Top"
+                        Content="{Loc Key=Workbench.Save}" Command="{Binding SaveRoleColorCommand}" />
+                <Button Name="VoiceCancelRoleColor" Grid.Column="2" Classes="icon-button" Width="34" Height="34"
+                        VerticalAlignment="Top" Command="{Binding CancelRoleColorCommand}"
+                        ToolTip.Tip="{Loc Key=Workbench.Cancel}" AutomationProperties.Name="{Loc Key=Workbench.Cancel}">
+                  <icons:MaterialIcon Kind="Close" Width="16" Height="16" />
+                </Button>
+              </Grid>
+            </StackPanel>
+          </common:PropertyRowControl>
           <TextBlock Classes="field" Text="{Loc Key=EffectLibrary.VoiceSavedSamples}" />
         </StackPanel>
         <Border Grid.Row="2" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource SettingsBorder}"

@@ -99,6 +99,8 @@ Windows 将模型放入 `AegiNext/models/koumori/`，macOS 放入 `AegiNext.app/
 
 Koumori 支持 `win-x64` 与 `osx-arm64`。schema 1/2/3 分别包含 4/7/8 个运行文件；schema 3 增加 `snap-model.onnx`，自动生成与吸附共用编码器并使用独立输出图。手动部署也需保留完整运行模型包；运行时加载仍会检查模型契约与 SHA-256 摘要。新版运行库兼容三种格式，旧运行库不能加载 schema 3；回滚旧程序时也需恢复兼容的模型包。自动打轴设置默认选择“内置”；未放入内置模型时，请先补齐模型或改用手动目录再分析。CPU 推理固定使用 ONNX Runtime 1.31.0，其 Apple Silicon 原生库要求 macOS 14.0 及以上；随应用部署该库时，整个应用包的最低版本也随之提高。Windows 与 macOS 的原生运行验收仍须分别执行。
 
+Koumori `2026.12.12.1` 是本轮训练的声学候选。选出的 Whisper-small 上下文候选 `2026.12.12.1-context` 使用 schema 2 模型包，可供手动试用。在同一验证集上，上下文分支的区间 F1@50 ms 从 25.95% 升至 33.01%。此次语料包含 95 条音频，归为 93 个独立来源组，训练、验证和测试分别使用 75、9 和 11 条音频。训练集含 12,030 个已校字幕区间，已校音频覆盖约 14.83 小时。ONNX 导出通过了数值一致性和文件摘要校验。试用时，在 AegiNext 的自动打轴设置中选择“手动指定”，指向完整候选模型目录。参见 [Koumori 训练流程](https://github.com/Yohuke-no-Symphony/Aegisub-NEXT-Koumori-Model/blob/33757ceb4c41ae143b4fada8a42f2b992e302183/README.zh-CN.md#3-分析与一键训练)。
+
 - `media-runtime.json` 指定包内工具。
 - `package-manifest.json` 记录产品版本、原始标签、渠道、发布序号、系统构建号、`IsTestPackage` 标记、RID、Git 身份/脏状态、运行时/工具版本、依赖/许可来源、实际系统要求和文件哈希。
 - macOS ARM64/x64 从各自的 SDK 递归收集动态库，重写 Mach-O 依赖路径并签名，最高原生库要求决定最低系统版本；默认临时签名，公证另行处理。
