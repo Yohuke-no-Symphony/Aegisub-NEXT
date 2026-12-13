@@ -11,9 +11,23 @@ internal sealed partial class McpMediaTools
     internal static IReadOnlyList<McpToolDefinition> Definitions { get; } =
     [
         .. CreateSpeakerDefinitions(),
-        new("extract_media", "Extract WAV audio, MP4 video, or both from a subtitle or a project-time range. Returns local file paths.",
+        new("extract_media", "Extract a subtitle or a project-time range, optionally with context. Returns local paths by default. " +
+            "To listen directly, use format wav and delivery inline. Poll get_job for the WAV audio block (16 kHz mono PCM, " +
+            "up to 30 seconds including context). targetStartTimeUs and targetEndTimeUs identify the requested interval within the excerpt.",
             McpJson.Schema("""
-                {"type":"object","properties":{"subtitleId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"format":{"type":"string","enum":["wav","mp4","both"]}},"required":["format"]}
+                {
+                  "type":"object",
+                  "properties":{
+                    "subtitleId":{"type":"string","format":"uuid"},
+                    "startTimeUs":{"type":"integer","minimum":0},
+                    "endTimeUs":{"type":"integer","minimum":1},
+                    "format":{"type":"string","enum":["wav","mp4","both"]},
+                    "delivery":{"type":"string","enum":["path","inline"],"default":"path","description":"Inline delivery is available for wav only."},
+                    "paddingBeforeUs":{"type":"integer","minimum":0,"default":0,"description":"Extra context before the target, clipped at media start."},
+                    "paddingAfterUs":{"type":"integer","minimum":0,"default":0,"description":"Extra context after the target, clipped at media end."}
+                  },
+                  "required":["format"]
+                }
                 """), true, LongRunning: true),
         new("capture_frames", "Capture PNG frames without moving playback. Supply timeUs, timesUs, a subtitleId, or a project-time range. The range returns evenly spaced samples.",
             McpJson.Schema("""

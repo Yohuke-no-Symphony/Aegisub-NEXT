@@ -210,25 +210,17 @@ internal sealed partial class McpMediaTools
     {
         var request = ReadSpeakerAudioRequest(session, args);
         var turn = request.Turn;
-        var delivery = ReadString(args, "delivery", "inline");
-        if (delivery is not ("inline" or "path"))
-        {
-            throw InvalidArguments("Choose inline or path delivery.");
-        }
-        if (delivery == "inline" && turn.End - turn.Start > new MediaTime(30))
-        {
-            throw InvalidArguments("For turns over 30 seconds, request path delivery.");
-        }
+        var inline = ReadInlineDelivery(args, "inline", turn.End - turn.Start);
         var media = session.CaptureMcpMediaSource();
-        using var batch = new McpMediaArtifactBatch(delivery == "path" ? media.ArtifactRoot : session.ScratchDirectory);
+        using var batch = new McpMediaArtifactBatch(inline ? session.ScratchDirectory : media.ArtifactRoot);
         var path = batch.Stage("turn.wav");
         await request.WriteAsync(session, path, token);
-        var audio = delivery == "inline" ? new McpAudio("audio/wav", await File.ReadAllBytesAsync(path, token)) : null;
+        var audio = inline ? await ReadInlineWavAsync(path, token) : null;
         request.VerifyCurrent(session);
         var result = McpToolResult.From(new { request.ResultId, TurnId = turn.Id, turn.SpeakerId, request.Source,
             StartTimeUs = ToMicroseconds(turn.Start), EndTimeUs = ToMicroseconds(turn.End),
-            Path = delivery == "path" ? batch.GetPublishedPath("turn.wav") : null });
-        if (delivery == "path")
+            Path = inline ? null : batch.GetPublishedPath("turn.wav") });
+        if (!inline)
         {
             batch.Publish(token);
         }

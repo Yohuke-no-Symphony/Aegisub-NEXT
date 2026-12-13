@@ -356,11 +356,110 @@ public sealed class McpMediaToolTests
         Assert.Equal(SpeakerWaveFile.SAMPLE_RATE, new SpeakerWaveFile(target).SampleCount);
         Assert.Equal(0.5f, new SpeakerWaveFile(target).Read(0, 1)[0]);
         Assert.InRange(new SpeakerWaveFile(mix).Read(0, 1)[0], -0.21f, -0.19f);
+        var tools = new McpMediaTools();
+        var inline = await tools.ExecuteAsync(context.Session, "get_speaker_audio", JsonSerializer.SerializeToElement(new
+        {
+            preview.ResultId, TurnId = turn.Id, source = "target"
+        }, McpJson.Options), CancellationToken.None);
+        Assert.Equal("audio/wav", inline.Audio?.MimeType);
+        Assert.Equal(await File.ReadAllBytesAsync(target), inline.Audio!.Data);
+        Assert.False(inline.Data.TryGetProperty("path", out _));
+        var file = await tools.ExecuteAsync(context.Session, "get_speaker_audio", JsonSerializer.SerializeToElement(new
+        {
+            preview.ResultId, TurnId = turn.Id, source = "original", delivery = "path"
+        }, McpJson.Options), CancellationToken.None);
+        Assert.Null(file.Audio);
+        Assert.Equal(await File.ReadAllBytesAsync(mix), await File.ReadAllBytesAsync(file.Data.GetProperty("path").GetString()!));
         context.Session.AssignSpeakerTurn(preview.ResultId, turn.Id, other.Id);
         Assert.Equal("speaker_turn_changed", Assert.Throws<McpOperationException>(() => request.VerifyCurrent(context.Session)).Code);
         context.Session.ClearSpeakerAnalysis();
         Assert.Equal("speaker_result_unavailable", Assert.Throws<McpOperationException>(() => request.VerifyCurrent(context.Session)).Code);
         Assert.False(Directory.Exists(directory));
+    }
+
+    [Fact]
+    public void ExcerptsAdvertiseOptionalContextAndOptInAudioDelivery()
+    {
+        var tool = Assert.Single(McpMediaTools.Definitions, entry => entry.Name == "extract_media");
+        var properties = tool.InputSchema.GetProperty("properties");
+        Assert.Equal("path", properties.GetProperty("delivery").GetProperty("default").GetString());
+        Assert.Contains(properties.GetProperty("delivery").GetProperty("enum").EnumerateArray(), item => item.GetString() == "inline");
+        foreach (var name in new[] { "paddingBeforeUs", "paddingAfterUs" })
+        {
+            Assert.Equal(0, properties.GetProperty(name).GetProperty("minimum").GetInt64());
+        }
+    }
+
+    [Fact]
+    public async Task ExcerptsRejectInvalidDeliveryAndPaddingBeforeAccessingAudio()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "test.wav");
+        await File.WriteAllBytesAsync(path, []);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(40), null, 0);
+        var tools = new McpMediaTools();
+        var args = new { format = "wav", delivery = "inline", startTimeUs = 0, endTimeUs = 30_000_000, paddingAfterUs = 0 };
+        foreach (var invalid in new object[]
+        {
+            args with { delivery = "unknown" }, args with { format = "mp4" }, args with { format = "both" },
+            args with { endTimeUs = 30_000_001 }, args with { paddingAfterUs = 1 }, args with { paddingAfterUs = -1 },
+            new { args.format, args.delivery, args.startTimeUs, args.endTimeUs, paddingBeforeUs = 0.1 },
+            new { args.format, delivery = "path", args.startTimeUs, endTimeUs = 40_000_001, paddingBeforeUs = 100_000 }
+        })
+        {
+            var failure = await Assert.ThrowsAsync<McpOperationException>(() => tools.ExecuteAsync(context.Session,
+                "extract_media", JsonSerializer.SerializeToElement(invalid), CancellationToken.None));
+            Assert.Equal("invalid_arguments", failure.Code);
+        }
+    }
+
+    [PreviewQualityNativeFact]
+    public async Task InlineExcerptsPreserveTargetTimesAndClipOnlyContextWithoutPublishingFiles()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "source.wav");
+        var samples = new float[30 * SpeakerWaveFile.SAMPLE_RATE];
+        samples.AsSpan(SpeakerWaveFile.SAMPLE_RATE, SpeakerWaveFile.SAMPLE_RATE).Fill(0.5f);
+        SpeakerWaveFile.Write(path, samples);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(30), null, 0);
+        var original = context.Editor.Snapshot;
+        var position = context.Session.Controller.Snapshot.Position;
+        var tools = new McpMediaTools();
+        var subtitleId = Assert.Single(original.Subtitles).Id;
+        var excerpt = await tools.ExecuteAsync(context.Session, "extract_media", JsonSerializer.SerializeToElement(new
+        {
+            subtitleId, format = "wav", delivery = "inline", paddingBeforeUs = 1_500_000, paddingAfterUs = 600_000
+        }), CancellationToken.None);
+        Assert.Equal(100_000, excerpt.Data.GetProperty("targetStartTimeUs").GetInt64());
+        Assert.Equal(900_000, excerpt.Data.GetProperty("targetEndTimeUs").GetInt64());
+        Assert.Equal(0, excerpt.Data.GetProperty("startTimeUs").GetInt64());
+        Assert.Equal(1_500_000, excerpt.Data.GetProperty("endTimeUs").GetInt64());
+        Assert.Equal(1_500_000, excerpt.Data.GetProperty("durationUs").GetInt64());
+        Assert.Equal(16_000, excerpt.Data.GetProperty("sampleRate").GetInt32());
+        Assert.Equal(1, excerpt.Data.GetProperty("channels").GetInt32());
+        Assert.Equal("audio/wav", excerpt.Data.GetProperty("mimeType").GetString());
+        Assert.False(excerpt.Data.TryGetProperty("files", out _));
+        Assert.Equal("audio/wav", excerpt.Audio?.MimeType);
+        var returned = Path.Combine(temporary.Path, "returned.wav");
+        await File.WriteAllBytesAsync(returned, excerpt.Audio!.Data);
+        var wave = new SpeakerWaveFile(returned);
+        Assert.Equal(24_000, wave.SampleCount);
+        Assert.Equal(0f, wave.Read(15_999, 1)[0]);
+        Assert.Equal(0.5f, wave.Read(16_000, 1)[0]);
+
+        var full = await tools.ExecuteAsync(context.Session, "extract_media", McpJson.Schema("""
+            {"format":"wav","delivery":"inline","startTimeUs":1000000,"endTimeUs":2000000,
+             "paddingBeforeUs":1000000,"paddingAfterUs":9223372036854775807}
+            """), CancellationToken.None);
+        Assert.Equal(30_000_000, full.Data.GetProperty("endTimeUs").GetInt64());
+        Assert.Equal(2_000_000, full.Data.GetProperty("targetEndTimeUs").GetInt64());
+        await File.WriteAllBytesAsync(returned, full.Audio!.Data);
+        Assert.Equal(samples.Length, new SpeakerWaveFile(returned).SampleCount);
+        var artifacts = Path.Combine(context.DirectoryPath, "automation", "artifacts");
+        Assert.False(Directory.Exists(artifacts) && Directory.EnumerateFileSystemEntries(artifacts).Any());
+        Assert.False(Directory.EnumerateDirectories(context.Session.ScratchDirectory, ".staging-*").Any());
+        Assert.Same(original, context.Editor.Snapshot);
+        Assert.Equal(position, context.Session.Controller.Snapshot.Position);
     }
 
     [PreviewQualityNativeFact]
@@ -371,8 +470,8 @@ public sealed class McpMediaToolTests
         var ffmpeg = MediaToolchain.ResolveFfmpeg();
         var created = await MediaToolProcess.RunAsync(ffmpeg,
             ["-v", "error", "-nostdin", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=2",
-                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=16000:duration=2", "-map", "0:v:0", "-map", "1:a:0",
-                "-c:v", "ffv1", "-threads", "1", "-c:a", "pcm_s16le", "-output_ts_offset", "1.5", "-n", path],
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2", "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "ffv1", "-threads", "1", "-c:a", "pcm_s16le", "-ac", "2", "-output_ts_offset", "1.5", "-n", path],
             TimeSpan.FromSeconds(30), 65536, 65536, CancellationToken.None);
         Assert.True(created.ExitCode == 0, created.StandardError);
 
@@ -388,6 +487,7 @@ public sealed class McpMediaToolTests
             {"timesUs":[250000,750000],"includeSubtitles":true}
             """), CancellationToken.None);
 
+        Assert.Null(media.Audio);
         var files = media.Data.GetProperty("files");
         var probe = new FfprobeMediaProbe(new(MediaToolchain.ResolveFfprobe()));
         var wav = await probe.ProbeAsync(files.GetProperty("wav").GetString()!);
@@ -395,6 +495,24 @@ public sealed class McpMediaToolTests
         Assert.Equal("pcm_s24le", Assert.Single(wav.Asset.Streams).CodecName);
         Assert.Equal(new MediaTime(1, 2), wav.Asset.ReportedDuration);
         Assert.Equal(["h264", "aac"], mp4.Asset.Streams.Select(stream => stream.CodecName));
+        var inline = await tools.ExecuteAsync(context.Session, "extract_media", McpJson.Schema("""
+            {"startTimeUs":250000,"endTimeUs":750000,"format":"wav","delivery":"inline"}
+            """), CancellationToken.None);
+        var returned = Path.Combine(temporary.Path, "inline.wav");
+        await File.WriteAllBytesAsync(returned, inline.Audio!.Data);
+        var speech = new SpeakerWaveFile(returned);
+        Assert.Equal(8_000, speech.SampleCount);
+        Assert.Contains(speech.Read(0, 1_000), value => Math.Abs(value) > 0.01f);
+        var padded = await tools.ExecuteAsync(context.Session, "extract_media", McpJson.Schema("""
+            {"startTimeUs":250000,"endTimeUs":750000,"format":"wav","delivery":"path","paddingBeforeUs":100000,"paddingAfterUs":200000}
+            """), CancellationToken.None);
+        Assert.Null(padded.Audio);
+        Assert.Equal(150_000, padded.Data.GetProperty("startTimeUs").GetInt64());
+        Assert.Equal(950_000, padded.Data.GetProperty("endTimeUs").GetInt64());
+        Assert.Equal(250_000, padded.Data.GetProperty("targetStartTimeUs").GetInt64());
+        Assert.Equal(750_000, padded.Data.GetProperty("targetEndTimeUs").GetInt64());
+        var paddedWav = await probe.ProbeAsync(padded.Data.GetProperty("files").GetProperty("wav").GetString()!);
+        Assert.Equal(new MediaTime(4, 5), paddedWav.Asset.ReportedDuration);
         Assert.Equal([200_000L, 700_000L], frames.Data.GetProperty("frames").EnumerateArray()
             .Select(frame => frame.GetProperty("frameTimeUs").GetInt64()));
         Assert.All(frames.Data.GetProperty("frames").EnumerateArray(), frame =>

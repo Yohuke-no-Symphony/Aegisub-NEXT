@@ -131,7 +131,17 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 在**设置 → 语音分析**选择 **Whisper 计算方式**。**自动（优先 GPU）**在 Apple 芯片 Mac 上尝试 Metal，在兼容的 Windows x64 驱动上尝试 Vulkan。GPU 不可用时会改用 CPU。选**仅 GPU**时，工具会报告无法使用 GPU 的原因。选**仅 CPU**可直接用 CPU 转写。计算方式对下一次转写生效。MCP 响应和 `transcript.json` 都会记录实际 `computeBackend`，自动回退时还会记录 `computeFallbackReason`。
 
-调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。
+调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 默认返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。
+
+### 让助手听取字幕原声
+
+当客户端能将 MCP 音频传给支持音频输入的模型时，可以让助手直接听一小段原声，核对人名、歌词或转写存疑的内容。这一步无需安装 Whisper 或先做多人声分析。
+
+1. 调用 `extract_media`，传入 `projectId`、`format: "wav"` 和 `delivery: "inline"`。用 `subtitleId` 指定一行字幕，或用 `startTimeUs` 和 `endTimeUs` 指定工程时间范围。
+2. 需要前后文时，可把 `paddingBeforeUs` 和 `paddingAfterUs` 分别设为 `1500000`，前后各多听 1.5 秒。目标区间必须在媒体内。前后文会在媒体两端截短。
+3. 用 `get_job` 轮询。任务完成后，从 `content` 的音频块读取 16 kHz 单声道、16 位 PCM WAV。`result` 中的 `startTimeUs` 和 `endTimeUs` 是截取范围，`targetStartTimeUs` 和 `targetEndTimeUs` 是要核对的原区间。断句时只保留目标区间的内容。
+
+直接返回的 WAV 含前后文最长 30 秒。更长的片段可缩小范围分段试听，或用 `delivery: "path"` 获取本地文件。MP4 和 `both` 仅支持文件路径。客户端无法传递音频时，可选择本机 Whisper 转写。
 
 ### 核对已有字轴和转写
 

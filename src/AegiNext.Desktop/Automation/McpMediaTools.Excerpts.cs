@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Probing;
@@ -10,19 +11,48 @@ namespace AegiNext.Desktop.Automation;
 
 internal sealed partial class McpMediaTools
 {
+    private const int MAX_INLINE_AUDIO_SECONDS = 30;
     private static readonly TimeSpan mediaToolTimeout = TimeSpan.FromHours(24);
+
+    private static bool ReadInlineDelivery(JsonElement arguments, string defaultDelivery, MediaTime duration)
+    {
+        var delivery = ReadString(arguments, "delivery", defaultDelivery);
+        if (delivery is not ("inline" or "path"))
+        {
+            throw InvalidArguments("Choose inline or path delivery.");
+        }
+        if (delivery == "inline" && duration > new MediaTime(MAX_INLINE_AUDIO_SECONDS))
+        {
+            throw InvalidArguments($"Inline audio including context cannot exceed {MAX_INLINE_AUDIO_SECONDS} seconds. Shorten the range or request path delivery.");
+        }
+        return delivery == "inline";
+    }
+
+    private static async Task<McpAudio> ReadInlineWavAsync(string path, CancellationToken token) =>
+        new("audio/wav", await File.ReadAllBytesAsync(path, token).ConfigureAwait(false));
 
     private static async Task<McpToolResult> ExtractMediaAsync(WorkbenchSession session, JsonElement arguments,
         CancellationToken cancellationToken)
     {
         var source = session.CaptureMcpMediaSource();
-        var range = ReadRange(arguments, source.Document, source.Duration);
+        var target = ReadRange(arguments, source.Document, source.Duration);
+        var before = arguments.TryGetProperty("paddingBeforeUs", out var left) ? ReadTime(left, "paddingBeforeUs") : MediaTime.Zero;
+        var after = arguments.TryGetProperty("paddingAfterUs", out var right) ? ReadTime(right, "paddingAfterUs") : MediaTime.Zero;
+        var padded = before > MediaTime.Zero || after > MediaTime.Zero;
+        var range = padded ? new MediaTimeRange(
+            before >= target.Start ? MediaTime.Zero : target.Start - before,
+            after >= source.Duration - target.End ? source.Duration : target.End + after) : target;
         var format = ReadString(arguments, "format");
         if (format is not ("wav" or "mp4" or "both"))
         {
             throw InvalidArguments("format must be wav, mp4, or both.");
         }
 
+        var inline = ReadInlineDelivery(arguments, "path", range.Duration);
+        if (inline && format != "wav")
+        {
+            throw InvalidArguments("Inline delivery requires format wav. Use path delivery for mp4 or both.");
+        }
         var wav = format is "wav" or "both";
         var mp4 = format is "mp4" or "both";
         if (wav)
@@ -34,9 +64,14 @@ internal sealed partial class McpMediaTools
             RequireVideo(source);
         }
 
-        using var artifacts = new McpMediaArtifactBatch(source.ArtifactRoot);
         var ffmpeg = MediaToolchain.ResolveFfmpeg();
         await MediaToolchain.ValidateFfmpegAsync(ffmpeg, cancellationToken);
+        if (inline)
+        {
+            return await ExtractInlineWavAsync(session, source, ffmpeg, target, range, cancellationToken);
+        }
+
+        using var artifacts = new McpMediaArtifactBatch(source.ArtifactRoot);
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
         if (wav)
         {
@@ -52,9 +87,34 @@ internal sealed partial class McpMediaTools
         }
 
         session.VerifyMcpMediaSource(source);
-        var result = McpToolResult.From(new { StartTimeUs = ToMicroseconds(range.Start), EndTimeUs = ToMicroseconds(range.End), Files = files });
+        var result = McpToolResult.From(new
+        {
+            StartTimeUs = ToMicroseconds(range.Start), EndTimeUs = ToMicroseconds(range.End),
+            TargetStartTimeUs = padded ? ToMicroseconds(target.Start) : (long?)null,
+            TargetEndTimeUs = padded ? ToMicroseconds(target.End) : (long?)null,
+            Files = files
+        });
         artifacts.Publish(cancellationToken);
         return result;
+    }
+
+    private static async Task<McpToolResult> ExtractInlineWavAsync(WorkbenchSession session, McpMediaSource source, string ffmpeg,
+        MediaTimeRange target, MediaTimeRange range, CancellationToken cancellationToken)
+    {
+        using var scratch = new McpMediaArtifactBatch(session.ScratchDirectory);
+        var path = scratch.Stage("audio.wav");
+        await WriteWavAsync(ffmpeg, source, range, path, true, cancellationToken);
+        var audio = await ReadInlineWavAsync(path, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        session.VerifyMcpMediaSource(source);
+        var startTimeUs = ToMicroseconds(range.Start);
+        var endTimeUs = ToMicroseconds(range.End);
+        return McpToolResult.From(new
+        {
+            startTimeUs, endTimeUs, DurationUs = endTimeUs - startTimeUs,
+            TargetStartTimeUs = ToMicroseconds(target.Start), TargetEndTimeUs = ToMicroseconds(target.End),
+            SampleRate = SpeakerWaveFile.SAMPLE_RATE, Channels = 1, audio.MimeType
+        }) with { Audio = audio };
     }
 
     internal static Task WriteWavAsync(string ffmpeg, McpMediaSource source, MediaTimeRange range, string outputPath,
@@ -72,7 +132,7 @@ internal sealed partial class McpMediaTools
             "-af", "aresample=async=1:first_pts=0", "-rf64", "auto"]);
         if (forRecognition)
         {
-            arguments.AddRange(["-ac", "1", "-ar", "16000"]);
+            arguments.AddRange(["-ac", "1", "-ar", SpeakerWaveFile.SAMPLE_RATE.ToString(CultureInfo.InvariantCulture)]);
         }
 
         MediaToolProcessMonitor? monitor = null;

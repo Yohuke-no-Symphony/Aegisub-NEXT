@@ -131,7 +131,17 @@ When opening a different project from an editor window, choose **Open in This Wi
 
 Choose **Whisper compute mode** on the **Speech analysis** settings page. **Automatic (prefer GPU)** tries Metal on Apple Silicon and Vulkan on Windows x64 with compatible drivers. It uses the CPU if the GPU is unavailable. **GPU only** reports a reason if GPU compute cannot start. **CPU only** runs transcription on the CPU. The next transcription uses the saved choice. The MCP result and `transcript.json` report the actual `computeBackend` and include `computeFallbackReason` after automatic fallback.
 
-When calling tools directly, use `list_projects` to identify the open project session. Edits use its `expectedRevision` and a unique `requestId`. Long-running tools return a `jobId` and `instanceId` for `get_job`. `extract_media` returns local WAV or MP4 paths, `capture_frames` returns PNG frames with their actual times, and `transcribe_clip` returns text, project times, and the model used for the job. Switching models takes effect on the next transcription. Use `run_timing_analysis` to start Koumori ONNX analysis or `get_timing_result` to read existing results.
+When calling tools directly, use `list_projects` to identify the open project session. Edits use its `expectedRevision` and a unique `requestId`. Long-running tools return a `jobId` and `instanceId` for `get_job`. `extract_media` returns local WAV or MP4 paths by default, `capture_frames` returns PNG frames with their actual times, and `transcribe_clip` returns text, project times, and the model used for the job. Switching models takes effect on the next transcription. Use `run_timing_analysis` to start Koumori ONNX analysis or `get_timing_result` to read existing results.
+
+### Let the assistant listen to a subtitle
+
+If your client can pass MCP audio to a model that accepts audio input, ask the assistant to listen to a short passage to check a name, lyric, or uncertain transcription. Listening works without Whisper or speaker analysis.
+
+1. Call `extract_media` with `projectId`, `format: "wav"`, and `delivery: "inline"`. Select a line with `subtitleId` or provide a project time range with `startTimeUs` and `endTimeUs`.
+2. For context, set `paddingBeforeUs` and `paddingAfterUs` to `1500000` each to hear an extra 1.5 seconds on each side. The target must fall within the media. Context stops at the media boundaries.
+3. Poll `get_job`. The completed response includes a 16 kHz mono, 16-bit PCM WAV audio block in `content`. In `result`, `startTimeUs` and `endTimeUs` describe the excerpt. Use `targetStartTimeUs` and `targetEndTimeUs` to keep neighboring words out of the cue.
+
+Inline WAV audio can last up to 30 seconds including context. For longer passages, listen in shorter sections or use `delivery: "path"` to get a local file. MP4 and `both` require path delivery. If your client cannot pass audio to the model, you can use local Whisper transcription.
 
 ### Check existing karaoke timing and transcription
 

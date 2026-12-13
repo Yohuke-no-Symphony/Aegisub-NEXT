@@ -29,7 +29,7 @@ public sealed class McpBrokerTests
             var requirements = await broker.CallToolAsync(new("test", "get_timing_requirements", McpJson.Schema("{}")), token);
             Assert.Equal(REQUIREMENTS, requirements.Data.GetProperty("timingRequirements").GetString());
 
-            foreach (var name in new[] { "transcribe_clip", "run_timing_analysis", "get_timing_result", "apply_timing_result",
+            foreach (var name in new[] { "extract_media", "transcribe_clip", "run_timing_analysis", "get_timing_result", "apply_timing_result",
                          "run_speaker_analysis", "get_speaker_result", "get_speaker_audio", "get_speaker_evidence", "apply_speaker_result" })
             {
                 var args = JsonSerializer.SerializeToElement(new { instanceId, jobId = Guid.NewGuid(), toolName = name });
@@ -44,6 +44,11 @@ public sealed class McpBrokerTests
                         error = status == "failed" ? new { code = "example" } : null });
                     var job = await broker.CallToolAsync(new("test", "get_job", poll), token);
                     Assert.Equal(poll.GetRawText(), job.Data.GetRawText());
+                    if (status == "completed")
+                    {
+                        Assert.Equal("audio/wav", job.Audio?.MimeType);
+                        Assert.Equal(new byte[] { 1, 2 }, job.Audio!.Data);
+                    }
                 }
             }
         }
