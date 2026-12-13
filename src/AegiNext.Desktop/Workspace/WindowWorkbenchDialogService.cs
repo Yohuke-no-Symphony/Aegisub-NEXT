@@ -1,6 +1,9 @@
 using AegiNext.Application;
+using AegiNext.Core.Projects;
+using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings.Colors;
 using AegiNext.Desktop.Views;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
@@ -352,6 +355,52 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
             MessageProvider = messageProvider,
             IconKind = MessageBoxIcon.QUESTION
         };
+    }
+
+    internal static void AttachColorPicker(Window owner, ColorPaletteStore palette, Action<Window>? registerWindow)
+    {
+        var dialogs = new WindowWorkbenchDialogService(owner, registerWindow: registerWindow);
+        owner.SetValue(ColorDraftInput.OpenPickerProperty, async (value, alphaEnabled, token) =>
+        {
+            SceneColor? selected = null;
+            try
+            {
+                selected = await dialogs.PromptColorAsync("ColorPicker.Title", string.Empty, value, palette, alphaEnabled, token);
+                if (selected is { } color && !token.IsCancellationRequested)
+                {
+                    await palette.RememberAsync(color);
+                }
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                if (!token.IsCancellationRequested)
+                {
+                    await dialogs.ShowErrorAsync("ColorPicker.Title", error.Message, token);
+                }
+            }
+            return selected;
+        });
+    }
+
+    /// <summary>打开使用本地共享色板的颜色输入窗口。</summary>
+    public async Task<SceneColor?> PromptColorAsync(string titleKey, string label, SceneColor value, ColorPaletteStore palette,
+        bool isAlphaEnabled, CancellationToken cancellationToken = default)
+    {
+        var colors = await palette.ReadAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await ShowMessageBox.InputColor(new()
+        {
+            Owner = ownerProvider(),
+            RegisterWindow = registerWindow,
+            CancellationToken = cancellationToken,
+            TitleProvider = () => Localization.Get(titleKey),
+            Label = label,
+            Value = value,
+            IsAlphaEnabled = isAlphaEnabled,
+            Palette = colors,
+            SaveSlotAsync = palette.SaveSlotAsync
+        });
+        return result.Value;
     }
 
     /// <summary>确认新增素材或预设的名称，取消时返回空值。</summary>

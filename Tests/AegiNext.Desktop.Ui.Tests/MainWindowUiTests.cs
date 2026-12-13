@@ -57,7 +57,7 @@ public sealed class MainWindowUiTests
         UiTestActions.Find<ComboBox>(settings, "ThemeCombo").SelectedIndex = 2;
         var accent = Color.Parse("#C54885");
         settings.SelectPage(SettingsPage.COLORS);
-        UiTestActions.Find<ColorDraftInput>(settings, "AccentPicker").FindControl<ColorView>("Picker")!.Color = accent;
+        await UiTestActions.ChooseColorAsync(settings, UiTestActions.Find<ColorDraftInput>(settings, "AccentPicker"), "#C54885");
         Assert.Equal(ThemeVariant.Dark, window.RequestedThemeVariant);
         var application = Assert.IsType<App>(Avalonia.Application.Current);
         var theme = Assert.Single(application.Styles.OfType<FluentTheme>());

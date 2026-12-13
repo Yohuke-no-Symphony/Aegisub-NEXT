@@ -38,13 +38,16 @@ internal static class UiTestActions
         }
     }
 
-    internal static async Task<CommonMessageBox> WaitForMessageBoxAsync(Window owner, Task? opening = null)
+    internal static Task<CommonMessageBox> WaitForMessageBoxAsync(Window owner, Task? opening = null) =>
+        WaitForDialogAsync<CommonMessageBox>(owner, opening);
+
+    internal static async Task<T> WaitForDialogAsync<T>(Window owner, Task? opening) where T : MessageBoxWindow
     {
         var until = DateTime.UtcNow.AddSeconds(5);
         while (true)
         {
             Dispatcher.UIThread.RunJobs();
-            if (owner.OwnedWindows.OfType<CommonMessageBox>().SingleOrDefault() is { } messageBox)
+            if (owner.OwnedWindows.OfType<T>().SingleOrDefault() is { } messageBox)
             {
                 return messageBox;
             }
@@ -52,6 +55,23 @@ internal static class UiTestActions
             Assert.False(opening?.IsCompleted == true, "The operation completed before opening its message box.");
             Assert.True(DateTime.UtcNow < until, "The owner did not open its message box.");
             await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
+
+    internal static async Task ChooseColorAsync(Window owner, ColorDraftInput input, string hex)
+    {
+        Click(owner, input.FindControl<Button>("PickerButton")!);
+        var completion = input.PickerCommand.ExecutionTask!;
+        var dialog = await WaitForDialogAsync<InputColorMessageBox>(owner, completion);
+        try
+        {
+            SetText(Find<TextBox>(dialog, "ColorHex"), hex);
+            Click(dialog, "MessageBoxOkButton");
+            await completion.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            dialog.CloseIfOpen();
         }
     }
 

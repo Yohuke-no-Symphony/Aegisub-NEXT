@@ -58,6 +58,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             return;
         }
         var window = new EffectLibraryWindow(applicationContext.Preferences);
+        WindowWorkbenchDialogService.AttachColorPicker(window, applicationContext.ColorPalette, registerAuxiliaryWindow);
         Window = window;
         this.session = session;
         dialogs = createDialogs?.Invoke(window) ?? new WindowWorkbenchDialogService(window, registerWindow: registerAuxiliaryWindow);

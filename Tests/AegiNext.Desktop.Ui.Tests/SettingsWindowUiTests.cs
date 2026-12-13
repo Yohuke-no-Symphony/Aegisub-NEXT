@@ -31,7 +31,7 @@ public sealed class SettingsWindowUiTests
     ];
 
     [AvaloniaFact]
-    public void AppearanceEventsAndLanguageRefreshPreserveInvalidShortcutDraft()
+    public async Task AppearanceEventsAndLanguageRefreshPreserveInvalidShortcutDraft()
     {
         using var environment = new UiTestEnvironment();
         var preferences = new WorkbenchPreferences { Language = "en-US" };
@@ -61,7 +61,7 @@ public sealed class SettingsWindowUiTests
                 window.UpdatePreferences(preferences);
             };
             window.SelectPage(SettingsPage.COLORS);
-            UiTestActions.Find<ColorDraftInput>(window, "AccentPicker").FindControl<ColorView>("Picker")!.Color = Color.Parse("#C54885");
+            await UiTestActions.ChooseColorAsync(window, UiTestActions.Find<ColorDraftInput>(window, "AccentPicker"), "#C54885");
             Assert.Single(updates);
             Assert.Equal("#C54885", Assert.Single(colorUpdates).AccentColor);
 

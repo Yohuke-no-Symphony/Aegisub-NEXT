@@ -33,12 +33,6 @@
                         ToolTip.Tip="{Loc Key=Settings.OpenColorPicker}" AutomationProperties.Name="{Loc Key=Settings.OpenColorPicker}"
                         Padding="0" CornerRadius="0" BorderThickness="0" Background="Transparent">
                     <materialIcons:MaterialIcon Width="16" Height="16" Kind="Eyedropper" />
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <ColorView Name="Picker" IsColorPaletteVisible="False" IsColorComponentsVisible="False"
-                                       IsHexInputVisible="False" />
-                        </Flyout>
-                    </Button.Flyout>
                 </Button>
             </Grid>
         </Border>

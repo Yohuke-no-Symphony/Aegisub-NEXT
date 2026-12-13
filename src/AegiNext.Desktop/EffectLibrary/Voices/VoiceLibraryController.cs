@@ -3,7 +3,6 @@ using AegiNext.Application.Speakers;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
-using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
 using Avalonia.Threading;
@@ -32,7 +31,7 @@ internal sealed class VoiceLibraryController : IDisposable
         this.session = session;
         model.Create = () => RunAsync(CreateAsync);
         model.Rename = (roleId, name) => RunAsync(token => RenameAsync(roleId, name, token));
-        model.SetColor = (roleId, color) => RunAsync(token => SetRoleColorAsync(roleId, color, token));
+        model.EditColor = speaker => RunAsync(token => EditRoleColorAsync(speaker, token));
         model.Enroll = (source, role) => RunAsync(token => EnrollAsync(source, role, token));
         model.Remove = (role, sample) => RunAsync(token => RemoveAsync(role, sample, token));
         model.Audition = ToggleAuditionAsync;
@@ -133,14 +132,25 @@ internal sealed class VoiceLibraryController : IDisposable
         }
     }
 
-    private async Task SetRoleColorAsync(Guid roleId, string color, CancellationToken token)
+    private async Task EditRoleColorAsync(ProjectSpeaker speaker, CancellationToken token)
     {
-        await context.VoiceLibrary.SetRoleColorAsync(roleId, color, token);
-        if (!disposed)
+        if (!ColorHexCodec.TryParse(speaker.Color, 1, false, out var initial))
         {
-            model.UpdateSnapshot(context.EffectLibrary.Snapshot.Voices);
-            model.EndRoleColorEdit(roleId);
+            throw new InvalidDataException(Localization.Get("Settings.HexValidation"));
         }
+        var chosen = await dialogs.PromptColorAsync("EffectLibrary.VoiceRoleColor", speaker.Name, initial,
+            context.ColorPalette, isAlphaEnabled: false, token);
+        if (chosen is not { } color)
+        {
+            return;
+        }
+        token.ThrowIfCancellationRequested();
+        var hex = ColorHexCodec.Format(color, includeAlpha: false);
+        if (!string.Equals(hex, speaker.Color, StringComparison.OrdinalIgnoreCase))
+        {
+            await context.VoiceLibrary.SetRoleColorAsync(speaker.Id, hex, token);
+        }
+        await context.ColorPalette.RememberAsync(color);
     }
 
     private async Task EnrollAsync(VoiceSampleSource source, SpeakerVoiceProfile role, CancellationToken token)
@@ -341,7 +351,7 @@ internal sealed class VoiceLibraryController : IDisposable
         model.Enroll = null;
         model.Create = null;
         model.Rename = null;
-        model.SetColor = null;
+        model.EditColor = null;
         model.Remove = null;
         model.Audition = null;
         model.Export = null;

@@ -58,6 +58,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         }
 
         var window = new SettingsWindow(applicationContext.Preferences);
+        WindowWorkbenchDialogService.AttachColorPicker(window, applicationContext.ColorPalette, registerAuxiliaryWindow);
         window.RegisterOperationDialog = registerAuxiliaryWindow;
         window.ViewModel.AudioAnalysis.UpdateAudioTrackHeights(applicationContext.AudioTrackHeights.Current);
         window.ViewModel.Mcp.Attach(applicationContext.McpAutomation, applicationContext.PreferencesStore.DirectoryPath);

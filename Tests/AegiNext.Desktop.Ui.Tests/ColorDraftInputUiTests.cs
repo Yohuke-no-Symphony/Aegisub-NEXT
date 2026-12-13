@@ -8,6 +8,7 @@ using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Settings;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -36,7 +37,7 @@ public sealed class ColorDraftInputUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(alpha, window.ViewModel.Styles.Fill.Alpha);
             Assert.Equal(window.ViewModel.Styles.Fill, input.Draft!.Value);
-            Assert.Equal(alpha, input.FindControl<ColorView>("Picker")!.Color.A / 255d);
+            Assert.Equal(alpha, input.FindControl<ColorPreviewer>("ColorPreview")!.HsvColor.A);
             Assert.False(input.Draft.IsDirty);
         }
         finally

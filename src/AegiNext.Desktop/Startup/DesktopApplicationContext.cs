@@ -12,6 +12,7 @@ using AegiNext.Desktop.Layouts;
 using AegiNext.Application.Tasks;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.AudioAnalysis;
+using AegiNext.Desktop.Settings.Colors;
 using AegiNext.Desktop.Settings.Transfer;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Updates;
@@ -51,6 +52,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     {
         PreferencesStore = preferencesStore ?? new(Environment.GetEnvironmentVariable("AEGINEXT_PREFERENCES_DIRECTORY"));
         globalWorkspace = DesktopGlobalWorkspaceState.Open(PreferencesStore.DirectoryPath);
+        ColorPalette = new(globalWorkspace);
         AudioTrackHeights = new(PreferencesStore.DirectoryPath);
         LibraryPaths = new(PreferencesStore.DirectoryPath);
         this.initialPreferences = initialPreferences;
@@ -95,6 +97,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal event EventHandler? ErrorChanged;
     internal event Action<PersonalLibraryKind, Exception>? LibraryOperationFailed;
     internal WorkbenchPreferencesStore PreferencesStore { get; }
+    internal ColorPaletteStore ColorPalette { get; }
     internal TimelineAudioTrackHeightStore AudioTrackHeights { get; }
     internal AegiNext.Desktop.Automation.McpDesktopAutomation? McpAutomation { get; set; }
     internal PersonalLibraryPaths LibraryPaths { get; }

@@ -1,0 +1,184 @@
+<box:MessageBoxWindow xmlns="https://github.com/avaloniaui"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:box="using:AegiNext.Desktop.Controls.MessageBox"
+                      xmlns:editing="using:AegiNext.Desktop.Editing"
+                      xmlns:icons="using:Material.Icons.Avalonia"
+                      x:Class="AegiNext.Desktop.Controls.MessageBox.InputColorMessageBox"
+                      x:DataType="box:InputColorMessageBoxViewModel"
+                      Classes="business-surface" Title="{Binding Title}">
+  <box:MessageBoxWindow.Resources>
+    <ItemsPanelTemplate x:Key="ColorGrid">
+      <UniformGrid Columns="{x:Static editing:ColorPalette.COLUMNS}" ColumnSpacing="2" RowSpacing="2" />
+    </ItemsPanelTemplate>
+    <DataTemplate x:Key="SwatchContent" x:DataType="box:ColorSwatch">
+      <Border Background="{Binding Background}" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource PreviewBorder}">
+        <icons:MaterialIcon Kind="Check" Width="18" Height="18" Foreground="{Binding CheckBrush}"
+                            IsVisible="{Binding IsSelected}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="ColorChoice" x:DataType="box:ColorSwatch">
+      <Button Classes="swatch" Content="{Binding}" ContentTemplate="{StaticResource SwatchContent}"
+              Command="{Binding Owner.SelectCommand}" CommandParameter="{Binding}"
+              ToolTip.Tip="{Binding Hex}" AutomationProperties.Name="{Binding Hex}" />
+    </DataTemplate>
+  </box:MessageBoxWindow.Resources>
+  <box:MessageBoxWindow.Styles>
+    <Style Selector="Button.swatch">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="1" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Button.swatch:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource PreviewMuted}" />
+    </Style>
+    <Style Selector="ColorSpectrum#ColorWheel /template/ Ellipse#BorderEllipse">
+      <Setter Property="Fill" Value="Black" />
+      <Setter Property="Opacity" Value="{Binding Draft.WheelShade}" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="ColorSpectrum#ColorWheel /template/ Canvas#PART_InputTarget">
+      <Setter Property="ZIndex" Value="1" />
+    </Style>
+    <Style Selector="TextBox.component">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="Height" Value="34" />
+    </Style>
+    <Style Selector="TextBlock.component">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
+    </Style>
+    <Style Selector="Grid#ColorChannels">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Grid#HexField">
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <Style Selector="StackPanel#ColorPalettes">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <ContainerQuery Name="ColorEditor" Query="max-width: 590">
+      <Style Selector="Grid#ColorChannels">
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+      </Style>
+      <Style Selector="Grid#HexField">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+      </Style>
+      <Style Selector="Grid#ColorSpectrumArea">
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+      <Style Selector="StackPanel#ColorPalettes">
+        <Setter Property="Grid.Row" Value="1" />
+        <Setter Property="Grid.Column" Value="0" />
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+        <Setter Property="Margin" Value="0,12,0,0" />
+      </Style>
+    </ContainerQuery>
+  </box:MessageBoxWindow.Styles>
+  <box:MessageBoxContent Name="MessageBoxLayout">
+    <box:MessageBoxContent.InputContent>
+      <StackPanel Spacing="12" Container.Name="ColorEditor" Container.Sizing="Width">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Label}" IsVisible="{Binding HasLabel}" TextWrapping="Wrap" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+              <ColorPreviewer Name="ColorPreview" Height="32" HsvColor="{Binding Draft.Hsv, Mode=OneWay}"
+                              IsAccentColorsVisible="False" AutomationProperties.Name="{Loc Key=Settings.ColorPreview}" />
+            </Border>
+            <Button Name="RestoreOriginalColor" Grid.Column="1" Classes="icon-button" Width="34" Height="34"
+                    VerticalAlignment="Top" Command="{Binding RestoreCommand}" ToolTip.Tip="{Loc Key=ColorPicker.Restore}"
+                    AutomationProperties.Name="{Loc Key=ColorPicker.Restore}">
+              <icons:MaterialIcon Kind="Undo" Width="16" Height="16" />
+            </Button>
+          </Grid>
+          <TextBlock Text="{Binding Hint}" IsVisible="{Binding HasHint}" Foreground="{DynamicResource PreviewMuted}" TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid ColumnDefinitions="*,*,0.86*" ColumnSpacing="16" RowDefinitions="Auto,Auto">
+          <Grid Name="ColorChannels" ColumnDefinitions="Auto,*,Auto,*,Auto,*,Auto,*" ColumnSpacing="6">
+            <TextBlock Classes="component" Text="R" />
+            <TextBox Name="ColorRed" Grid.Column="1" Classes="component" Text="{Binding Draft.Red, Mode=TwoWay}" AutomationProperties.Name="R" />
+            <TextBlock Grid.Column="2" Classes="component" Text="G" />
+            <TextBox Name="ColorGreen" Grid.Column="3" Classes="component" Text="{Binding Draft.Green, Mode=TwoWay}" AutomationProperties.Name="G" />
+            <TextBlock Grid.Column="4" Classes="component" Text="B" />
+            <TextBox Name="ColorBlue" Grid.Column="5" Classes="component" Text="{Binding Draft.Blue, Mode=TwoWay}" AutomationProperties.Name="B" />
+            <TextBlock Grid.Column="6" Classes="component" Text="A" />
+            <TextBox Name="ColorAlpha" Grid.Column="7" Classes="component" Text="{Binding Draft.Alpha, Mode=TwoWay}"
+                     IsEnabled="{Binding Draft.IsAlphaEnabled}" AutomationProperties.Name="A" />
+          </Grid>
+          <Grid Name="HexField" ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <TextBlock Classes="component" Text="HEX" />
+            <TextBox Name="ColorHex" Grid.Column="1" Classes="component" Text="{Binding Draft.Hex, Mode=TwoWay}" AutomationProperties.Name="HEX" />
+          </Grid>
+        </Grid>
+        <Grid ColumnDefinitions="0.94*,*" RowDefinitions="Auto,Auto" ColumnSpacing="22">
+          <Grid Name="ColorSpectrumArea" ColumnDefinitions="*,32" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="6"
+                MaxWidth="310" VerticalAlignment="Center">
+            <ColorSpectrum Name="ColorWheel" Shape="Ring" Components="HueSaturation" Height="270" RenderTransform="scale(1,-1)"
+                           HsvColor="{Binding Draft.Hsv, Mode=TwoWay}" AutomationProperties.Name="{Loc Key=ColorPicker.Wheel}" />
+            <ColorSlider Name="ColorValueSlider" Grid.Column="1" Orientation="Vertical" ColorModel="Hsva" ColorComponent="Component3"
+                         IsAlphaVisible="False" IsPerceptive="False" IsRoundingEnabled="False" HsvColor="{Binding Draft.Hsv, Mode=TwoWay}"
+                         ToolTip.Tip="{Loc Key=ColorPicker.Brightness}" AutomationProperties.Name="{Loc Key=ColorPicker.Brightness}" />
+            <ColorSlider Name="ColorAlphaSlider" Grid.Row="1" Grid.ColumnSpan="2" ColorModel="Hsva" ColorComponent="Alpha"
+                         IsRoundingEnabled="False" HsvColor="{Binding Draft.Hsv, Mode=TwoWay}" IsVisible="{Binding Draft.IsAlphaEnabled}"
+                         ToolTip.Tip="{Loc Key=Workbench.Opacity}" AutomationProperties.Name="{Loc Key=Workbench.Opacity}" />
+          </Grid>
+          <StackPanel Name="ColorPalettes" Spacing="12" VerticalAlignment="Center">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="field" Text="{Loc Key=ColorPicker.Basic}" />
+              <ItemsControl Name="BasicColors" ItemsSource="{Binding BasicColors}" ItemsPanel="{StaticResource ColorGrid}"
+                            ItemTemplate="{StaticResource ColorChoice}" AutomationProperties.Name="{Loc Key=ColorPicker.Basic}" />
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding HasRecentColors}">
+              <TextBlock Classes="field" Text="{Loc Key=ColorPicker.Recent}" />
+              <ItemsControl Name="RecentColors" ItemsSource="{Binding RecentColors}" ItemsPanel="{StaticResource ColorGrid}"
+                            ItemTemplate="{StaticResource ColorChoice}" AutomationProperties.Name="{Loc Key=ColorPicker.Recent}" />
+            </StackPanel>
+            <StackPanel Spacing="4" IsVisible="{Binding HasSlots}">
+              <TextBlock Classes="field" Text="{Loc Key=ColorPicker.Saved}" />
+              <ItemsControl Name="SavedColors" ItemsSource="{Binding SavedColors}" ItemsPanel="{StaticResource ColorGrid}"
+                            AutomationProperties.Name="{Loc Key=ColorPicker.Saved}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="box:ColorSwatch">
+                    <Panel>
+                      <Button Classes="swatch" IsVisible="{Binding IsEmpty}" Command="{Binding Owner.SaveCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="{Loc Key=ColorPicker.SaveHere}"
+                              AutomationProperties.Name="{Loc Key=ColorPicker.SaveHere}">
+                        <Border Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}"
+                                BorderThickness="1" CornerRadius="5">
+                          <icons:MaterialIcon Kind="Plus" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                      </Button>
+                      <Button Classes="swatch" IsVisible="{Binding !IsEmpty}" Command="{Binding Owner.SelectCommand}"
+                              CommandParameter="{Binding}" Content="{Binding}" ContentTemplate="{StaticResource SwatchContent}"
+                              ToolTip.Tip="{Binding Hex}" AutomationProperties.Name="{Binding Hex}">
+                        <Button.ContextMenu>
+                          <ContextMenu>
+                            <MenuItem Header="{Loc Key=ColorPicker.Replace}" Command="{Binding Owner.SaveCommand}" CommandParameter="{Binding}" />
+                            <MenuItem Header="{Loc Key=ColorPicker.Clear}" Command="{Binding Owner.ClearCommand}" CommandParameter="{Binding}" />
+                          </ContextMenu>
+                        </Button.ContextMenu>
+                      </Button>
+                    </Panel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </box:MessageBoxContent.InputContent>
+  </box:MessageBoxContent>
+</box:MessageBoxWindow>

@@ -1,6 +1,8 @@
 using AegiNext.Application;
 using AegiNext.Application.Presets;
+using AegiNext.Core.Projects;
 using AegiNext.Desktop.EffectLibrary.Transfer;
+using AegiNext.Desktop.Settings.Colors;
 
 namespace AegiNext.Desktop.Workspace;
 
@@ -12,6 +14,8 @@ internal interface IWorkbenchDialogService
     Task<int?> ShowIntegerInputAsync(IntegerInputRequest request, CancellationToken cancellationToken = default);
     Task<string?> PromptLibraryNameAsync(string titleKey, string labelKey, string suggestedName, Func<string, bool> isNameAvailable,
         CancellationToken cancellationToken = default) => Task.FromResult<string?>(null);
+    Task<SceneColor?> PromptColorAsync(string titleKey, string label, SceneColor value, ColorPaletteStore palette,
+        bool isAlphaEnabled, CancellationToken cancellationToken = default) => Task.FromResult<SceneColor?>(null);
     Task<int> ConfirmPresetChangesAsync(bool effects);
     Task<int> ConfirmExportPresetChangesAsync() => ConfirmPresetChangesAsync(false);
     Task<int> ConfirmColorTagChangesAsync() => ConfirmPresetChangesAsync(false);

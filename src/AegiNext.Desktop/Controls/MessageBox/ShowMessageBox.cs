@@ -49,6 +49,23 @@ public static class ShowMessageBox
         });
     }
 
+    /// <summary>打开颜色对话框，等待已启动的存色操作完成后返回用户选择。</summary>
+    public static async Task<InputColorMessageBoxResult> InputColor(InputColorMessageBoxArgs args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        args.CancellationToken.ThrowIfCancellationRequested();
+        var model = new InputColorMessageBoxViewModel(args);
+        try
+        {
+            return await Show(args, () => new InputColorMessageBox(args, model),
+                static action => new InputColorMessageBoxResult(action, null));
+        }
+        finally
+        {
+            await model.PendingChanges;
+        }
+    }
+
     /// <summary>打开整数或小数输入窗口。</summary>
     public static Task<InputNumberMessageBoxResult> InputNumber(InputNumberMessageBoxArgs args)
     {

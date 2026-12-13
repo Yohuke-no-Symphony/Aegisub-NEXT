@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using AegiNext.Core.Projects;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using Avalonia;
@@ -9,18 +11,20 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>连贯的颜色预览、HEX / RGBA 输入、模式切换与取色弹层；只提交颜色语义。</summary>
+/// <summary>连贯的颜色预览、HEX / RGBA 输入、模式切换与取色对话框；只提交颜色语义。</summary>
 public sealed partial class ColorDraftInput : UserControl
 {
     public static readonly StyledProperty<ColorDraft?> DraftProperty = AvaloniaProperty.Register<ColorDraftInput, ColorDraft?>(nameof(Draft));
-    private readonly ColorView picker;
+    internal static readonly AttachedProperty<Func<SceneColor, bool, CancellationToken, Task<SceneColor?>>?> OpenPickerProperty =
+        AvaloniaProperty.RegisterAttached<ColorDraftInput, Visual, Func<SceneColor, bool, CancellationToken, Task<SceneColor?>>?>(
+            "OpenPicker", inherits: true);
     private readonly ColorPreviewer preview;
     private readonly StackPanel draftRoot;
     private ColorDraft? model;
-    private bool synchronizing;
     private int focusRevision;
 
     /// <summary>仅隔离内部编辑区的编译绑定上下文，外部 Draft 继续继承所属面板模型。</summary>
@@ -28,30 +32,25 @@ public sealed partial class ColorDraftInput : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         draftRoot = this.FindControl<StackPanel>("DraftRoot")!;
-        picker = this.FindControl<ColorView>("Picker")!;
+        var pickerButton = this.FindControl<Button>("PickerButton")!;
+        PickerCommand = new(OpenPickerAsync);
+        pickerButton.Command = PickerCommand;
         preview = this.FindControl<ColorPreviewer>("ColorPreview")!;
         this.FindControl<Button>("ModeButton")!.Click += (_, _) =>
         {
             focusRevision++;
             _ = model?.TryToggleInputMode();
         };
-        picker.ColorChanged += (_, args) =>
-        {
-            if (!synchronizing && model is not null && args.NewColor != SceneColorConversion.ToColor(model.Value))
-            {
-                model.SetValue(SceneColorConversion.FromColor(args.NewColor));
-                _ = model.TryCommit();
-            }
-        };
         AddHandler(KeyDownEvent, InputKeyDown, RoutingStrategies.Tunnel);
-        AddHandler(LostFocusEvent, (_, args) =>
+        AddHandler(LostFocusEvent, (sender, args) =>
         {
             if (CommitOnLostFocus && args.Source is TextBox { Name: "ColorInput" } && model is { IsDirty: true } current)
             {
                 var revision = ++focusRevision;
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (revision == focusRevision && ReferenceEquals(current, model) && this.IsAttachedToVisualTree())
+                    if (revision == focusRevision && !pickerButton.IsFocused && !PickerCommand.IsRunning &&
+                        ReferenceEquals(current, model) && this.IsAttachedToVisualTree())
                     {
                         _ = current.TryCommit();
                     }
@@ -72,6 +71,55 @@ public sealed partial class ColorDraftInput : UserControl
 
     /// <summary>由宿主统一管理事务时，可关闭颜色原始输入的自动失焦确认。</summary>
     public bool CommitOnLostFocus { get; set; } = true;
+
+    internal AsyncRelayCommand PickerCommand { get; }
+
+    private async Task OpenPickerAsync(CancellationToken token)
+    {
+        if (model is not { } current)
+        {
+            return;
+        }
+
+        focusRevision++;
+        var revision = current.Revision;
+        var initial = current.Value;
+        var alphaEnabled = current.IsAlphaEnabled;
+        try
+        {
+            SceneColor? selected;
+            if (GetValue(OpenPickerProperty) is { } open)
+            {
+                selected = await open(initial, alphaEnabled, token);
+            }
+            else if (TopLevel.GetTopLevel(this) is Window owner)
+            {
+                selected = (await ShowMessageBox.InputColor(new()
+                {
+                    Owner = owner,
+                    Value = initial,
+                    IsAlphaEnabled = alphaEnabled,
+                    TitleProvider = () => Localization.Get("ColorPicker.Title"),
+                    CancellationToken = token
+                })).Value;
+            }
+            else
+            {
+                return;
+            }
+
+            if (selected is { } color && !token.IsCancellationRequested && ReferenceEquals(current, model) &&
+                current.Revision == revision && current.Value == initial && current.IsAlphaEnabled == alphaEnabled &&
+                this.IsAttachedToVisualTree())
+            {
+                current.SetValue(color);
+                _ = current.TryCommit();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+    }
 
     /// <summary>按页面报告的字段定位本地输入，不触发验证或焦点回环。</summary>
     public bool TryFocusInvalidField(string? field = null)
@@ -104,6 +152,7 @@ public sealed partial class ColorDraftInput : UserControl
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        PickerCommand.Cancel();
         Localization.LanguageChanged -= OnLanguageChanged;
         base.OnDetachedFromVisualTree(e);
     }
@@ -118,6 +167,7 @@ public sealed partial class ColorDraftInput : UserControl
         {
             if (model is not null)
             {
+                PickerCommand.Cancel();
                 model.PropertyChanged -= ModelChanged;
             }
             model = Draft;
@@ -130,10 +180,7 @@ public sealed partial class ColorDraftInput : UserControl
             {
                 model.PropertyChanged += ModelChanged;
             }
-            if (picker is not null)
-            {
-                SynchronizePicker();
-            }
+            RefreshPreview();
         }
     }
 
@@ -141,27 +188,15 @@ public sealed partial class ColorDraftInput : UserControl
     {
         if (args.PropertyName is nameof(ColorDraft.Value) or nameof(ColorDraft.IsAlphaEnabled))
         {
-            SynchronizePicker();
+            RefreshPreview();
         }
     }
 
-    private void SynchronizePicker()
+    private void RefreshPreview()
     {
-        if (model is null)
+        if (model is not null && preview is not null)
         {
-            return;
-        }
-        synchronizing = true;
-        try
-        {
-            picker.Color = SceneColorConversion.ToColor(model.Value);
-            picker.IsAlphaEnabled = model.IsAlphaEnabled;
-            picker.IsAlphaVisible = model.IsAlphaEnabled;
-            preview.HsvColor = picker.Color.ToHsv();
-        }
-        finally
-        {
-            synchronizing = false;
+            preview.HsvColor = SceneColorConversion.ToColor(model.Value).ToHsv();
         }
     }
 

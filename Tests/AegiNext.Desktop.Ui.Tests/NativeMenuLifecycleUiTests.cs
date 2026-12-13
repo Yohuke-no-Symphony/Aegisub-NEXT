@@ -5,7 +5,6 @@ using AegiNext.Desktop.Shortcuts;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
-using Avalonia.Media;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
@@ -31,7 +30,7 @@ public sealed class NativeMenuLifecycleUiTests
         UiTestActions.Find<ComboBox>(settings, "ThemeCombo").SelectedIndex = 2;
         AssertStableTree(main, identities);
         settings.SelectPage(SettingsPage.COLORS);
-        UiTestActions.Find<ColorDraftInput>(settings, "AccentPicker").FindControl<ColorView>("Picker")!.Color = Color.Parse("#C54885");
+        await UiTestActions.ChooseColorAsync(settings, UiTestActions.Find<ColorDraftInput>(settings, "AccentPicker"), "#C54885");
         AssertStableTree(main, identities);
         settings.SelectPage(SettingsPage.APPEARANCE);
         var branchHeaders = CaptureBranchHeaders(identities);
@@ -64,7 +63,7 @@ public sealed class NativeMenuLifecycleUiTests
         AssertStableTree(main, mainIdentities);
         AssertStableTree(first, firstIdentities);
         first.SelectPage(SettingsPage.COLORS);
-        UiTestActions.Find<ColorDraftInput>(first, "AccentPicker").FindControl<ColorView>("Picker")!.Color = Color.Parse("#C54885");
+        await UiTestActions.ChooseColorAsync(first, UiTestActions.Find<ColorDraftInput>(first, "AccentPicker"), "#C54885");
         AssertStableTree(main, mainIdentities);
         AssertStableTree(first, firstIdentities);
         first.SelectPage(SettingsPage.APPEARANCE);

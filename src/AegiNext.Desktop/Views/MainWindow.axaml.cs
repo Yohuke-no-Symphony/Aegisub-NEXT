@@ -111,6 +111,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         menuCatalog = new(ViewModel.GetCommand);
         windowRegistry = new(menuCatalog, Session.InvalidateTimingSession, ViewModel.CancelGestures,
             includeApplicationMenu: preparedSession is null);
+        WindowWorkbenchDialogService.AttachColorPicker(this, Session.ApplicationContext.ColorPalette, RegisterAuxiliaryWindow);
         windowRegistry.Register(this, () => ViewModel.Title, this.FindControl<WindowTitleBar>("TitleBar")!,
             WorkbenchWindowRole.MAIN);
         ownsUpdates = updates is null;
@@ -349,6 +350,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private void RegisterWorkspaceWindow(Window window)
     {
+        WindowWorkbenchDialogService.AttachColorPicker(window, Session.ApplicationContext.ColorPalette, RegisterAuxiliaryWindow);
         windowRegistry.Register(window, () => window switch
         {
             WorkbenchFloatingHostWindow => $"{ViewModel.Title} — {floatingTitles.GetValueOrDefault(window, string.Empty)}",

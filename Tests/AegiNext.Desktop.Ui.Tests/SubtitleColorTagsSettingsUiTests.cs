@@ -132,6 +132,9 @@ public sealed class SubtitleColorTagsSettingsUiTests
             window.KeyTextInput("Reviewed 中文");
             var picker = UiTestActions.Find<ColorDraftInput>(window, "ColorTagColorInput");
             Assert.False(picker.Draft!.IsAlphaEnabled);
+            await UiTestActions.ChooseColorAsync(window, picker, "#204080");
+            Assert.Equal("#204080", model.SelectedTag.ColorDraft.HexText);
+            Assert.Same(original, application.ColorTagLibrary.Snapshot);
             var input = picker.FindControl<TextBox>("ColorInput")!;
             Assert.True(input.Focus());
             input.SelectAll();
@@ -144,6 +147,8 @@ public sealed class SubtitleColorTagsSettingsUiTests
             Directory.CreateDirectory(path);
 
             UiTestActions.Click(window, "SaveColorTagsButton");
+            var error = await UiTestActions.WaitForMessageBoxAsync(window, model.Completion);
+            UiTestActions.Click(error, "MessageBoxOkButton");
             await model.Completion;
 
             Assert.True(model.IsDirty);
