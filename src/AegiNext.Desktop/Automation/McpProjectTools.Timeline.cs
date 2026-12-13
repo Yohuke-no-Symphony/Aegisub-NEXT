@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using AegiNext.Application;
 using AegiNext.Core.Editing;
@@ -25,11 +26,12 @@ internal sealed partial class McpProjectTools
             Required("trackId", ID), Optional("name", NONEMPTY_TEXT), Optional("index", INDEX), Optional("autoApplyStyle", FLAG)),
         Write("delete_track", "Remove a track. Set deleteClips to true to allow deletion of its existing clips.", DeleteTrack, true,
             Required("trackId", ID), Optional("deleteClips", FLAG)),
-        Read("list_clips", "Read clip identities, tracks and times. Use get_clip for an individual clip.", ListClips,
+        Read("list_clips", "Read clips in start-time order, breaking ties by track display order. Use get_clip for an individual clip.", ListClips,
             Optional("trackId", ID), Optional("offset", INDEX), Optional("limit", Range(1, MAXIMUM_ITEMS))),
         Read("get_clip", "Read one clip with shape, mask, transforms, animation and effects.", GetClip, Required("clipId", ID)),
-        Read("list_subtitles", "Read subtitle text, timing, style and speaker IDs. Optionally filter by track or saved speaker.", ListSubtitles,
-            Optional("trackId", ID), Optional("speakerId", ID), Optional("offset", INDEX), Optional("limit", Range(1, MAXIMUM_ITEMS))),
+        Read("list_subtitles", "Read subtitles in start-time order, breaking ties by track display order. Filter by track or speaker. Set includeKaraoke for existing group text and project times in microseconds.", ListSubtitles,
+            Optional("trackId", ID), Optional("speakerId", ID), Optional("includeKaraoke", FLAG),
+            Optional("offset", INDEX), Optional("limit", Range(1, MAXIMUM_ITEMS))),
         Write("set_subtitle_speaker", "Assign a speaker to an existing subtitle while preserving its track and timing.", (session, arguments) =>
         {
             var subtitleId = GuidArgument(arguments, "subtitleId");
@@ -38,12 +40,19 @@ internal sealed partial class McpProjectTools
             session.AssignSubtitleSpeaker(subtitleId, speakerId);
             return Result(new { subtitleId, speakerId });
         }, false, Required("subtitleId", ID), Required("speakerId", ID)),
-        Read("get_subtitle", "Read one subtitle with local styles, ranges, and karaoke timing.", GetSubtitle,
+        Read("get_subtitle", "Read one subtitle with local styles, ranges, and original timing. Existing karaokeGroups include text, enabled state and project times in microseconds.", GetSubtitle,
             Required("subtitleId", ID)),
-        Write("add_subtitles", "Create an entire batch of nonoverlapping subtitles on one track using its usual creation style.", AddSubtitles, false,
+        Write("add_subtitles", "Create nonoverlapping subtitles on one track in one edit. " + SUBTITLE_CUE_HELP, AddSubtitles, false,
             Required("trackId", ID), Required("subtitles", $$$"""
-                {"type":"array","minItems":1,"maxItems":256,"items":{"type":"object","properties":{"start":{{{TIME}}},"end":{{{TIME}}},"text":{{{TEXT}}}},"required":["start","end","text"],"additionalProperties":false}}
+                {"type":"array","minItems":1,"maxItems":{{{MAXIMUM_ITEMS}}},"items":{{{SUBTITLE_CUE}}}}
                 """)),
+        WriteAsync("replace_subtitles", "Rebuild all subtitles on one track (scope track, omit subtitleIds) or only the specified subtitles " +
+            "(scope selection, require subtitleIds). Creates new IDs and leaves other clips intact. Review conversion losses before setting " +
+            "acceptConversionLosses. " + SUBTITLE_CUE_HELP, ReplaceSubtitlesAsync, true,
+            Required("trackId", ID), Required("scope", Choices("track", "selection")),
+            Optional("subtitleIds", """{"type":"array","items":{"type":"string","format":"uuid"},"minItems":1,"uniqueItems":true}"""),
+            Required("subtitles", $$$"""{"type":"array","minItems":1,"items":{{{SUBTITLE_CUE}}}}"""),
+            Optional("acceptConversionLosses", FLAG)),
         Write("edit_subtitle_text", "Replace text in a UTF-16 range whose endpoints are complete grapheme boundaries. Omit the range to replace the whole line.", EditSubtitleText, false,
             Required("subtitleId", ID), Required("text", TEXT), Optional("utf16Start", INDEX), Optional("utf16Length", INDEX)),
         Write("edit_clip_timing", "Move a clip to a track or crop or stretch its range. Move preserves the content duration.", EditClipTiming, false,
@@ -133,12 +142,12 @@ internal sealed partial class McpProjectTools
 
     private static McpToolResult ListClips(WorkbenchSession session, JsonElement arguments)
     {
-        var layers = FilterTrack(session, arguments);
-        var (offset, limit) = ReadPage(arguments);
+        var index = session.ClipIndex;
+        var (total, offset, page) = ReadTimelinePage(index, arguments, index.GetTrackClips, layer => layer.Start);
         return Result(new
         {
-            total = layers.Length, offset,
-            clips = layers.Skip(offset).Take(limit).Select(layer => new
+            total, offset,
+            clips = page.Select(layer => new
             {
                 layer.Id, layer.TrackId, layer.SubtitleId, layer.Name, layer.Kind, layer.Start, layer.End,
                 effects = layer.Effects.Length, animationTracks = layer.Tracks.Length
@@ -154,18 +163,23 @@ internal sealed partial class McpProjectTools
 
     private static McpToolResult ListSubtitles(WorkbenchSession session, JsonElement arguments)
     {
-        var layers = FilterTrack(session, arguments).Where(layer => layer.SubtitleId.HasValue)
-            .ToDictionary(layer => layer.SubtitleId!.Value);
+        var index = session.ClipIndex;
         var speakerId = arguments.TryGetProperty("speakerId", out _) ? GuidArgument(arguments, "speakerId") : (Guid?)null;
-        var lines = session.DocumentSnapshot.Subtitles.Where(line => layers.ContainsKey(line.Id) && (!speakerId.HasValue || line.SpeakerId == speakerId)).ToArray();
-        var (offset, limit) = ReadPage(arguments);
+        var includeKaraoke = Boolean(arguments, "includeKaraoke");
+        var (total, offset, page) = ReadTimelinePage(index, arguments, index.GetTrackSubtitles, line => line.Start,
+            speakerId.HasValue ? line => line.SpeakerId == speakerId : null);
         return Result(new
         {
-            total = lines.Length, offset,
-            subtitles = lines.Skip(offset).Take(limit).Select(line => new
+            total, offset,
+            subtitles = page.Select(line =>
             {
-                line.Id, clipId = layers[line.Id].Id, trackId = layers[line.Id].TrackId,
-                line.Start, line.End, line.Text, line.StyleName, line.StylePresetId, line.ColorTagId, line.SpeakerId, line.ContentKind
+                var layer = index.GetSubtitleClip(line.Id);
+                return new
+                {
+                    line.Id, clipId = layer.Id, layer.TrackId,
+                    line.Start, line.End, line.Text, line.StyleName, line.StylePresetId, line.ColorTagId, line.SpeakerId, line.ContentKind,
+                    karaokeGroups = includeKaraoke ? McpKaraokeGroup.Read(line, layer) : null
+                };
             })
         });
     }
@@ -175,28 +189,7 @@ internal sealed partial class McpProjectTools
         var id = GuidArgument(arguments, "subtitleId");
         var line = FindSubtitle(session, id);
         var layer = session.ClipIndex.GetSubtitleClip(id);
-        return Result(new { subtitle = line, clipId = layer.Id, layer.TrackId });
-    }
-
-    private static McpToolResult AddSubtitles(WorkbenchSession session, JsonElement arguments)
-    {
-        var trackId = GuidArgument(arguments, "trackId");
-        var lines = ArrayArgument(arguments, "subtitles").Select(item =>
-        {
-            if (item.ValueKind != JsonValueKind.Object || item.EnumerateObject().Count() != 3 ||
-                !item.TryGetProperty("start", out _) || !item.TryGetProperty("end", out _) || !item.TryGetProperty("text", out _))
-            {
-                throw Invalid("Each subtitle must have only start, end, and text.");
-            }
-            return new SubtitleLine
-            {
-                Start = Time(item, "start"),
-                End = Time(item, "end"),
-                Text = String(item, "text", allowEmpty: true)
-            };
-        }).ToArray();
-        session.Editor.AddSubtitles(lines, trackId);
-        return Result(new { trackId, subtitleIds = lines.Select(line => line.Id).ToArray() });
+        return Result(new { subtitle = line, clipId = layer.Id, layer.TrackId, karaokeGroups = McpKaraokeGroup.Read(line, layer) });
     }
 
     private static McpToolResult EditSubtitleText(WorkbenchSession session, JsonElement arguments)
@@ -350,15 +343,48 @@ internal sealed partial class McpProjectTools
         return Result(new { subtitleIds = ids, colorTagId = FindSubtitle(session, ids[0]).ColorTagId });
     }
 
-    private static ProjectLayer[] FilterTrack(WorkbenchSession session, JsonElement arguments)
+    private static (int Total, int Offset, IEnumerable<T> Page) ReadTimelinePage<T>(ProjectClipIndex index, JsonElement arguments,
+        Func<Guid, ImmutableArray<T>> readTrack, Func<T, MediaTime> start, Func<T, bool>? filter = null)
     {
-        var document = session.DocumentSnapshot;
         var trackId = OptionalGuid(arguments, "trackId");
-        if (trackId is { } id && !document.Tracks.Any(track => track.Id == id))
+        var tracks = index.Document.Tracks;
+        if (trackId is { } id && !tracks.Any(track => track.Id == id))
         {
             throw Missing("Track", id);
         }
-        return trackId is null ? document.Layers.ToArray() : document.Layers.Where(layer => layer.TrackId == trackId).ToArray();
+
+        var (offset, limit) = ReadPage(arguments);
+        var groups = trackId is { } selected ? [readTrack(selected)] : tracks.Select(track => readTrack(track.Id)).ToArray();
+        var total = groups.Sum(group => filter is null ? group.Length : group.Count(filter));
+        var items = groups.Length == 1 ? groups[0] : MergeByStart(groups, start);
+        if (filter is not null)
+        {
+            items = items.Where(filter);
+        }
+        return (total, offset, items.Skip(offset).Take(limit));
+    }
+
+    private static IEnumerable<T> MergeByStart<T>(ImmutableArray<T>[] groups, Func<T, MediaTime> start)
+    {
+        var queue = new PriorityQueue<(int Track, int Row), (MediaTime Start, int Track)>();
+        for (var track = 0; track < groups.Length; track++)
+        {
+            if (!groups[track].IsEmpty)
+            {
+                queue.Enqueue((track, 0), (start(groups[track][0]), track));
+            }
+        }
+
+        while (queue.TryDequeue(out var current, out _))
+        {
+            var group = groups[current.Track];
+            yield return group[current.Row];
+            var next = current.Row + 1;
+            if (next < group.Length)
+            {
+                queue.Enqueue((current.Track, next), (start(group[next]), current.Track));
+            }
+        }
     }
 
     private static (int Offset, int Limit) ReadPage(JsonElement arguments) =>

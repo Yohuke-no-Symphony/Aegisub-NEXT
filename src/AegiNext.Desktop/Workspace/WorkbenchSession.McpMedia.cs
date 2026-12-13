@@ -1,5 +1,6 @@
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
+using AegiNext.Desktop.Controllers;
 using AegiNext.Desktop.Koumori;
 using AegiNext.Mcp.Protocol;
 
@@ -9,13 +10,19 @@ internal sealed partial class WorkbenchSession
 {
     private KoumoriPreview? mcpTimingPreview;
 
+    internal MediaTime? GetMcpMediaDuration(VideoPreviewSnapshot snapshot)
+    {
+        return editor.Snapshot.Media is not null && snapshot is { IsOpening: false, Error: null, FilePath: not null } &&
+            snapshot.Duration is { } duration && duration > MediaTime.Zero && workflow.IsPreviewBindingSynchronized()
+            ? duration : null;
+    }
+
     internal McpMediaSource CaptureMcpMediaSource()
     {
         var document = editor.Snapshot;
         var snapshot = controller.Snapshot;
-        if (closing || closeRequested || IsProjectBusy || document.Media is not { } binding || snapshot is
-            { IsOpening: true } or { Error: not null } || snapshot.FilePath is not { } path ||
-            snapshot.Duration is not { } duration || duration <= MediaTime.Zero || !workflow.IsPreviewBindingSynchronized())
+        if (closing || closeRequested || IsProjectBusy || document.Media is not { } binding ||
+            snapshot.FilePath is not { } path || GetMcpMediaDuration(snapshot) is not { } duration)
         {
             throw new McpOperationException("media_unavailable", "The project must have a ready media binding with a known duration.");
         }

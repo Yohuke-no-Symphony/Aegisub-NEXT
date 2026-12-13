@@ -19,7 +19,7 @@ internal sealed partial class McpWhisperTranscriber(string? cpuExecutable, (stri
     internal async Task<McpWhisperExecution> TranscribeAsync(McpSpeechComputeMode mode, IReadOnlyList<string> arguments,
         string directory, string outputBase, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        var execution = await TranscribeCoreAsync(mode, arguments, directory, [outputBase], timeout, default, null, false, cancellationToken)
+        var execution = await TranscribeCoreAsync(mode, arguments, directory, [outputBase], timeout, default, null, true, cancellationToken)
             .ConfigureAwait(false);
         return new(execution.TranscriptPaths[0], execution.ComputeBackend, execution.ComputeFallbackReason);
     }

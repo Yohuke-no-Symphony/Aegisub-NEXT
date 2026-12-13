@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Projects;
+using AegiNext.Desktop.Controllers;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Export;
 using AegiNext.Mcp.Protocol;
@@ -12,8 +13,8 @@ internal sealed partial class McpProjectTools
 {
     private static McpProjectTool[] WorkflowTools() =>
     [
-        Read("get_project_details", "Read the selected project's canvas, media binding, and current preview status.", GetProjectDetails),
-        WriteAsync("bind_media", "Open a local media source and replace the project's current video/audio binding.", BindMediaAsync, false,
+        Read("get_project_details", "Read the selected project's canvas, media binding, mediaDurationUs upper bound when ready, and preview status.", GetProjectDetails),
+        WriteAsync("bind_media", "Open a local media source and replace the project's current video/audio binding. Returns mediaDurationUs when ready.", BindMediaAsync, false,
             Required("path", NONEMPTY_TEXT)),
         WriteAsync("set_preview_playback", "Play or pause the selected project's preview.", SetPreviewPlaybackAsync, false,
             Required("playing", FLAG)),
@@ -51,10 +52,13 @@ internal sealed partial class McpProjectTools
         {
             name = session.ProjectDisplayName, path = session.ProjectPath,
             canvas = new { document.Width, document.Height, document.FrameRate, document.ReferenceWhiteNits },
-            document.Media, session.CurrentTrackId, revision = session.TaskInputRevision,
+            document.Media, mediaDurationUs = MediaDurationUs(session, preview), session.CurrentTrackId, revision = session.TaskInputRevision,
             preview = new { preview.State, preview.Duration, preview.AudioAvailable, position = session.ProjectPosition }
         });
     }
+
+    private static long? MediaDurationUs(WorkbenchSession session, VideoPreviewSnapshot preview) =>
+        session.GetMcpMediaDuration(preview) is { } duration ? McpProjectTimeConverter.MediaDurationUs(duration) : null;
 
     private static async Task<McpToolResult> SetPreviewPlaybackAsync(WorkbenchSession session, JsonElement arguments,
         CancellationToken cancellationToken)
@@ -68,7 +72,7 @@ internal sealed partial class McpProjectTools
     {
         var path = ProjectAssetLocation.ResolveInputPath(String(arguments, "path"), session.ProjectDirectory);
         await session.BindMcpMediaAsync(path, cancellationToken);
-        return Result(new { path, binding = session.DocumentSnapshot.Media });
+        return Result(new { path, binding = session.DocumentSnapshot.Media, mediaDurationUs = MediaDurationUs(session, session.Controller.Snapshot) });
     }
 
     private static async Task<McpToolResult> SeekPreviewAsync(WorkbenchSession session, JsonElement arguments, CancellationToken cancellationToken)

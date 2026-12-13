@@ -8,8 +8,6 @@ namespace AegiNext.Desktop.Automation;
 
 internal sealed partial class McpMediaTools
 {
-    private static readonly MediaTimeBase microseconds = new(1, 1_000_000);
-
     internal static IReadOnlyList<McpToolDefinition> Definitions { get; } =
     [
         .. CreateSpeakerDefinitions(),
@@ -21,7 +19,7 @@ internal sealed partial class McpMediaTools
             McpJson.Schema("""
                 {"type":"object","properties":{"timeUs":{"type":"integer","minimum":0},"timesUs":{"type":"array","items":{"type":"integer","minimum":0},"minItems":1,"maxItems":6},"subtitleId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"sampleCount":{"type":"integer","minimum":1,"maximum":6,"default":3},"includeSubtitles":{"type":"boolean","default":false}}}
                 """), true, LongRunning: true),
-        new("transcribe_clip", "Transcribe with local Whisper. Select only a subtitleId, a project-time range, or resultId + turnId + source from get_speaker_result. Choose target only when hasTargetAudio is true. Returns text and project timestamps without changing the turn or project.",
+        new("transcribe_clip", "Transcribe with local Whisper. Select a subtitleId, project-time range, or resultId + turnId + source from get_speaker_result. Choose target only when hasTargetAudio is true. An explicit end beyond mediaDurationUs is clamped. Returns actual times, rangeClamped, segment review signals and transcriptPath with full tokens.",
             McpJson.Schema("""
                 {
                   "type":"object",
@@ -32,6 +30,7 @@ internal sealed partial class McpMediaTools
                     "resultId":{"type":"string","format":"uuid"},
                     "turnId":{"type":"string","format":"uuid"},
                     "source":{"type":"string","enum":["original","target"]},
+                    "includeTokens":{"type":"boolean","default":false,"description":"Include Whisper text tokens with available project times and probabilities in the inline preview."},
                     "language":{"type":"string","description":"Whisper language code such as zh, ja, or en, or auto to detect","default":"auto"}
                   }
                 }
@@ -72,7 +71,7 @@ internal sealed partial class McpMediaTools
         };
     }
 
-    private static long ToMicroseconds(MediaTime time) => time.ToTimestamp(microseconds, MediaTimeRounding.TO_EVEN).Value;
+    private static long ToMicroseconds(MediaTime time) => McpProjectTimeConverter.ToMicroseconds(time);
 
     private static MediaTime ReadTime(JsonElement value, string name)
     {
@@ -81,7 +80,7 @@ internal sealed partial class McpMediaTools
             throw InvalidArguments($"{name} must be a nonnegative integer in microseconds.");
         }
 
-        return new(ticks, microseconds.Denominator);
+        return new(ticks, McpProjectTimeConverter.Microseconds.Denominator);
     }
 
     private static Guid ReadId(JsonElement value, string name, bool allowEmpty = false)
@@ -107,6 +106,10 @@ internal sealed partial class McpMediaTools
 
         return value.GetString()!;
     }
+
+    private static bool ReadFlag(JsonElement args, string name, bool fallback) =>
+        !args.TryGetProperty(name, out var value) ? fallback : value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? value.GetBoolean() : throw InvalidArguments(name + " must be boolean.");
 
     private static int ReadInt(JsonElement arguments, string name, int fallback, int minimum, int maximum)
     {
@@ -145,12 +148,36 @@ internal sealed partial class McpMediaTools
 
     private static MediaTimeRange ReadExplicitRange(JsonElement arguments, MediaTime duration)
     {
+        var (start, end) = ReadEndpoints(arguments);
+        return CreateRange(start, end, duration);
+    }
+
+    private static MediaTimeRange ReadTranscriptionRange(JsonElement arguments, ProjectDocument document, MediaTime duration,
+        out bool rangeClamped)
+    {
+        rangeClamped = false;
+        if (arguments.TryGetProperty("subtitleId", out _))
+        {
+            return ReadRange(arguments, document, duration);
+        }
+
+        var (start, end) = ReadEndpoints(arguments);
+        if (end > duration)
+        {
+            end = new(McpProjectTimeConverter.MediaDurationUs(duration), McpProjectTimeConverter.Microseconds.Denominator);
+            rangeClamped = true;
+        }
+        return CreateRange(start, end, duration);
+    }
+
+    private static (MediaTime Start, MediaTime End) ReadEndpoints(JsonElement arguments)
+    {
         if (!arguments.TryGetProperty("startTimeUs", out var start) || !arguments.TryGetProperty("endTimeUs", out var end))
         {
             throw InvalidArguments("Supply both startTimeUs and endTimeUs for a time range.");
         }
 
-        return CreateRange(ReadTime(start, "startTimeUs"), ReadTime(end, "endTimeUs"), duration);
+        return (ReadTime(start, "startTimeUs"), ReadTime(end, "endTimeUs"));
     }
 
     private static MediaTimeRange CreateRange(MediaTime start, MediaTime end, MediaTime duration)

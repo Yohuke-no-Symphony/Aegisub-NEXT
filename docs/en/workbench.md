@@ -123,7 +123,7 @@ For debugging or bug reports, set the environment variable `AEGINEXT_DEBUG_LOG` 
 
 When opening a different project from an editor window, choose **Open in This Window**, **Open in a New Window**, or **Cancel**. Opening the same project file brings its existing window to the foreground.
 
-1. Open **Settings → MCP** to see the local address. The default is `http://127.0.0.1:17865/mcp`. Edit **Timing requirements** in Markdown. Changes save automatically and appear in timing tool responses. Drag the handle below the editor to adjust its height.
+1. Open **Settings → MCP** to see the local address. The default is `http://127.0.0.1:17865/mcp`. Edit **Timing requirements** in Markdown. Changes save automatically. Clients call `get_timing_requirements` before timing subtitles and again after the requirements change. Other tools and job polls omit this text. Drag the handle below the editor to adjust its height.
 2. Select the magnifying-glass **Detect clients** button in **Local clients**. Select **Register** for ChatGPT / Codex, Claude Code, DeepSeek Harness, Google Antigravity, or WorkBuddy, then reload MCP in the local client. Registered clients can read and edit open projects. Select **Update** after changing the port or **Revoke** to remove access.
 3. Select **Install Skill** on your client's row to install `aeginext-mcp` in that client's user skills directory. Codex defaults to `~/.codex/skills` and follows `CODEX_HOME` when set. The row shows **Skill installed** when the bundled version is present. If you see **Update Skill**, select it and review the path before choosing **Replace**. Start a new session in the client and ask your assistant to use `aeginext-mcp`.
 4. Ask your assistant to list open projects first, then specify the project and subtitle. It can extract audio or video, inspect timestamped frames, read ONNX timing boundaries, or edit timing, subtitles, tracks, styles, and effects. Changes appear in the selected window and can be undone in the workbench.
@@ -132,6 +132,21 @@ When opening a different project from an editor window, choose **Open in This Wi
 Choose **Whisper compute mode** on the **Speech analysis** settings page. **Automatic (prefer GPU)** tries Metal on Apple Silicon and Vulkan on Windows x64 with compatible drivers. It uses the CPU if the GPU is unavailable. **GPU only** reports a reason if GPU compute cannot start. **CPU only** runs transcription on the CPU. The next transcription uses the saved choice. The MCP result and `transcript.json` report the actual `computeBackend` and include `computeFallbackReason` after automatic fallback.
 
 When calling tools directly, use `list_projects` to identify the open project session. Edits use its `expectedRevision` and a unique `requestId`. Long-running tools return a `jobId` and `instanceId` for `get_job`. `extract_media` returns local WAV or MP4 paths, `capture_frames` returns PNG frames with their actual times, and `transcribe_clip` returns text, project times, and the model used for the job. Switching models takes effect on the next transcription. Use `run_timing_analysis` to start Koumori ONNX analysis or `get_timing_result` to read existing results.
+
+### Check existing karaoke timing and transcription
+
+- Read a line with `get_subtitle`, or pass `includeKaraoke: true` to `list_subtitles` for a page of lines. Existing `karaokeGroups` give the original text, `segmentId`, UTF-16 range, highlight mode and project times in microseconds. Use enabled groups first. Groups with `enabled: false` remain saved. A group can span several characters. After a crop, its timing may extend outside the visible line.
+- Once the media is ready, `bind_media` and `get_project_details` provide `mediaDurationUs` as a usable upper bound. When transcribing an explicit range, the tool trims an oversized `endTimeUs` to this limit. Both the response and file report the actual range and `rangeClamped`. Start before the limit and request a nonempty interval.
+- For possible cuts within a sentence, open the complete file at `transcriptPath` or pass `includeTokens: true` to `transcribe_clip` to see `segments[].tokens` in the preview. Each token gives its text and, when available, probability and project times in microseconds. A token can cover several characters. Check the audio and Koumori boundaries when times are missing.
+- Listen again when `needsReview` is true. The `reviewReasons` distinguish inputs under three seconds (`short_context`), low probabilities (`low_token_probability`) and missing probabilities (`probability_unavailable`). The mean natural log probability of exported text tokens is `avgTokenLogprob`. A mean below −1 or a zero probability triggers review. Names and short greetings can still be wrong at higher scores.
+
+### Insert and resegment subtitles
+
+`list_subtitles` and `list_clips` sort by start time before pagination, breaking ties by track display order. Use `add_subtitles` to insert lines. To resegment text, call `replace_subtitles` with a `trackId` and a nonempty `subtitles` array. Each cue supplies `start` and `end` in rational seconds and its `text`.
+
+- To turn two lines into three, for example, set `scope: "selection"` and list the old `subtitleIds`. Other lines keep their IDs and karaoke timing. To rebuild all subtitles on the track, use `scope: "track"` and omit `subtitleIds`. Images and shapes on the track remain intact.
+- Both tools accept a `colorTagId` or a unique project `colorTagName` per cue. To create or reuse a tag, specify both its name and `colorHex`, for example `"colorTagName": "Unclear", "colorHex": "#FF5252"`.
+- Replacing lines creates new IDs. If the job reports `conversion_confirmation_required`, review the listed losses of karaoke timing, styles, speakers, effects or tags. After confirmation, retry with a fresh `requestId` and `acceptConversionLosses: true`. Read the completed result with `get_job`. One undo restores the entire edit. Returned `subtitleIds` follow input order. Call `project_save` separately to save to disk.
 
 ### Multi-speaker analysis through MCP
 

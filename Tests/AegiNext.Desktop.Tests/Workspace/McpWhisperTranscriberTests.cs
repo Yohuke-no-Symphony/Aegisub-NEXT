@@ -19,6 +19,8 @@ public sealed class McpWhisperTranscriberTests
             Assert.Equal("gpu", executable);
             Assert.DoesNotContain("--no-gpu", arguments);
             Assert.DoesNotContain("--no-prints", arguments);
+            Assert.Contains("--output-json-full", arguments);
+            Assert.DoesNotContain("--output-json", arguments);
             WriteResult(temporary, arguments);
             return new(0, string.Empty, $"whisper_model_load: {buffer} total size = 573.40 MB\r\nwhisper_backend_init_gpu: using {device} backend\r\n");
         });
@@ -58,6 +60,8 @@ public sealed class McpWhisperTranscriberTests
         {
             calls.Add(executable);
             Assert.Equal("audio.wav", arguments[1]);
+            Assert.Contains("--output-json-full", arguments);
+            Assert.DoesNotContain("--output-json", arguments);
             WriteResult(temporary, arguments);
             if (executable == "gpu")
             {

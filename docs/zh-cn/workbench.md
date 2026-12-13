@@ -123,7 +123,7 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 从已有工程的窗口打开另一个工程时，可选择**本窗口打开**、**新窗口打开**或**取消**。再次打开同一个工程文件时，AegiNext 会切到已打开它的窗口。
 
-1. 打开**设置 → MCP**，查看本机连接地址。默认地址为 `http://127.0.0.1:17865/mcp`。用 Markdown 编辑**打轴要求**，内容会自动保存，并在打轴工具的响应中提供给客户端。拖动编辑器底部的手柄可调整高度。
+1. 打开**设置 → MCP**，查看本机连接地址。默认地址为 `http://127.0.0.1:17865/mcp`。用 Markdown 编辑**打轴要求**，内容会自动保存。客户端在开始打轴和要求变更后调用 `get_timing_requirements` 读取全文。其他工具和任务轮询会省略这段内容。拖动编辑器底部的手柄可调整高度。
 2. 在**本机客户端**点击放大镜图标**检测客户端**。在 ChatGPT / Codex、Claude Code、DeepSeek Harness、Google Antigravity 或 WorkBuddy 对应行点击**注册**，然后在本机客户端重载 MCP。已注册的客户端可读写打开的工程。换端口后点击**更新**，需要移除权限时点击**撤销**。
 3. 在对应客户端行点击**安装 Skill**，将 `aeginext-mcp` 安装到该客户端的用户 Skill 目录。Codex 默认使用 `~/.codex/skills`，设置了 `CODEX_HOME` 时使用该目录下的 `skills`。安装当前随包版本后，按钮显示**已安装 Skill**。若显示**更新 Skill**，点击后核对目标路径，再选择**替换**。回到客户端新建会话，让助手使用 `aeginext-mcp`。
 4. 在客户端中让助手先列出打开的工程，再指定要处理的工程和字幕。可以请它截取这句字幕的音视频、查看带时间戳的画面、读取 ONNX 打轴边界，或把时间、字幕、轨道、样式和特效的改动写回工程。改动会显示在对应窗口，可在工作台撤销。
@@ -132,6 +132,21 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 在**设置 → 语音分析**选择 **Whisper 计算方式**。**自动（优先 GPU）**在 Apple 芯片 Mac 上尝试 Metal，在兼容的 Windows x64 驱动上尝试 Vulkan。GPU 不可用时会改用 CPU。选**仅 GPU**时，工具会报告无法使用 GPU 的原因。选**仅 CPU**可直接用 CPU 转写。计算方式对下一次转写生效。MCP 响应和 `transcript.json` 都会记录实际 `computeBackend`，自动回退时还会记录 `computeFallbackReason`。
 
 调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。
+
+### 核对已有字轴和转写
+
+- 先用 `get_subtitle` 读取单句，或用 `list_subtitles` 加 `includeKaraoke: true` 批量读取。已有的 `karaokeGroups` 包含每组原文、`segmentId`、UTF-16 范围、高亮方式和工程起止微秒。优先使用启用的组。标有 `enabled: false` 的组仍保存在工程中。多字共用一个计时组时保留原分组，裁剪后组的时间可能超出当前字幕的可见区间。
+- 媒体就绪后，`bind_media` 和 `get_project_details` 返回可直接使用的 `mediaDurationUs`。按范围转写时，超出上界的 `endTimeUs` 会被截短，结果和文件均返回实际范围及 `rangeClamped`。起点必须早于上界，区间必须非空。
+- 需要句内切点时，查看 `transcriptPath` 指向的完整文件，或给 `transcribe_clip` 加 `includeTokens: true` 在预览中读取 `segments[].tokens`。每个 token 包含原文和可用的概率、工程起止微秒，一个 token 可能包含多个字。缺少时间时结合音频和 Koumori 边界复核。
+- `needsReview` 表示建议重听。`reviewReasons` 会区分输入不足 3 秒（`short_context`）、概率低（`low_token_probability`）和概率缺失（`probability_unavailable`）。`avgTokenLogprob` 是导出文本 token 的平均自然对数概率，低于 −1 或有零概率时会提示复核。即使分数较高，人名和短问候也可能识别错误。
+
+### 补行和重新断句
+
+`list_subtitles` 和 `list_clips` 按起点排序后分页，同刻按轨道显示顺序排列。补行用 `add_subtitles`。重新断句用 `replace_subtitles`，传入 `trackId` 和非空的 `subtitles`，每条包含有理秒 `start`、`end` 和 `text`。
+
+- 只改几句时，使用 `scope: "selection"` 并列出原 `subtitleIds`。例如可将两句改成三句，其他字幕保留原 ID 和逐字轴。整轨重建用 `scope: "track"` 并省略 `subtitleIds`。同轨图片和形状会保留。
+- 两个工具都支持逐行指定 `colorTagId` 或项目中唯一的 `colorTagName`。需要创建或复用标记时，同时提供名称和 `colorHex`，例如 `"colorTagName": "听不清", "colorHex": "#FF5252"`。
+- 替换会生成新 ID。若任务报告 `conversion_confirmation_required`，先核对会丢失的字轴、样式、说话人、特效或颜色等。确认后使用新的 `requestId` 并传入 `acceptConversionLosses: true` 重试。用 `get_job` 读取完成结果。一次替换可一步撤销，返回的 `subtitleIds` 与输入顺序一致。需要写盘时再调用 `project_save`。
 
 ### 通过 MCP 分析多人对白
 

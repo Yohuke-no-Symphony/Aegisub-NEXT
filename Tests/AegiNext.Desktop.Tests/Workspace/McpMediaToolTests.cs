@@ -26,6 +26,61 @@ namespace AegiNext.Desktop.Tests.Workspace;
 [Collection("Workspace session")]
 public sealed class McpMediaToolTests
 {
+    [Theory]
+    [InlineData(1663, 30, 55_433_333)]
+    [InlineData(2, 3, 666_666)]
+    public async Task BindingAndDetailsExposeTheSameUsableMediaLimit(int numerator, int denominator, long limit)
+    {
+        var duration = new MediaTime(numerator, denominator);
+        await using var context = new WorkspaceSessionTestContext(controllerFactory: update => new VideoPreviewController(
+            (_, _) => Task.FromResult(new VideoPreviewMedia(0, MediaTime.Zero, duration, null, 160, 90)),
+            (_, _) => new(_ => new PreviewTestSource(7, 0, 100, 200)),
+            () => new PreviewTestConverter(), DispatchAsync, update));
+        await context.InitializeAsync();
+        var tools = new McpProjectTools();
+        async Task<JsonElement> DetailsAsync() => (await tools.ExecuteAsync(context.Session, "get_project_details",
+            McpJson.Schema("{}"), CancellationToken.None)).Data;
+        Assert.False((await DetailsAsync()).TryGetProperty("mediaDurationUs", out _));
+        var path = Path.Combine(context.DirectoryPath, "media.mp4");
+        await File.WriteAllBytesAsync(path, []);
+        var bound = await tools.ExecuteAsync(context.Session, "bind_media", JsonSerializer.SerializeToElement(new { path }),
+            CancellationToken.None);
+        Assert.Equal(limit, bound.Data.GetProperty("mediaDurationUs").GetInt64());
+        var details = await DetailsAsync();
+        Assert.Equal(limit, details.GetProperty("mediaDurationUs").GetInt64());
+        var exact = details.GetProperty("preview").GetProperty("duration");
+        Assert.Equal(numerator, exact.GetProperty("numerator").GetInt64());
+        Assert.Equal(denominator, exact.GetProperty("denominator").GetInt64());
+    }
+
+    [Fact]
+    public async Task OnlyExplicitTranscriptionRangesAllowAnOvershootingEnd()
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var path = Path.Combine(temporary.Path, "test.mp4");
+        await File.WriteAllBytesAsync(path, []);
+        await using var context = await OpenMediaAsync(path, MediaTime.Zero, new(1663, 30), videoStream: 0, audioStream: 1);
+        var tools = new McpMediaTools();
+        async Task<string> FailureAsync(string tool, long start, long end)
+        {
+            var args = JsonSerializer.SerializeToElement(new
+            {
+                startTimeUs = start, endTimeUs = end, format = tool == "extract_media" ? "wav" : null
+            }, McpJson.Options);
+            var error = await Assert.ThrowsAsync<McpOperationException>(() =>
+                tools.ExecuteAsync(context.Session, tool, args, CancellationToken.None));
+            return error.Code;
+        }
+        Assert.Equal("invalid_arguments", await FailureAsync("extract_media", 0, 55_449_000));
+        Assert.Equal("invalid_arguments", await FailureAsync("transcribe_clip", -1, 100));
+        Assert.Equal("invalid_arguments", await FailureAsync("transcribe_clip", 500, 500));
+        Assert.Equal("invalid_arguments", await FailureAsync("transcribe_clip", 501, 500));
+        Assert.Equal("invalid_arguments", await FailureAsync("transcribe_clip", 55_433_333, 55_449_000));
+        Assert.Equal("invalid_arguments", await FailureAsync("transcribe_clip", 55_449_000, 55_449_001));
+        Assert.Equal("speech_model_missing", await FailureAsync("transcribe_clip", 0, 55_449_000));
+        Assert.Equal("speech_model_missing", await FailureAsync("transcribe_clip", 0, 55_433_333));
+    }
+
     [Fact]
     public async Task ReadsClipRelativeWhisperOffsetsOnProjectTimeline()
     {
@@ -39,14 +94,21 @@ public sealed class McpMediaToolTests
             ]}
             """);
 
-        var transcript = await McpMediaTools.ReadTranscriptAsync(path, new(new(2), new(13, 4)), CancellationToken.None);
+        var transcript = await McpWhisperOutput.ReadAsync(path, new(new(2), new(13, 4)), CancellationToken.None);
 
         Assert.Equal("ja", transcript.Language);
         Assert.Equal(2_000_000, transcript.StartTimeUs);
         Assert.Equal(3_250_000, transcript.EndTimeUs);
         Assert.Collection(transcript.Segments,
-            first => Assert.Equal(new(2_000_000, 2_550_000, "桜です。"), first),
-            second => Assert.Equal(new(2_555_000, 3_250_000, "続き"), second));
+            first => Assert.Equal((2_000_000L, 2_550_000L, "桜です。"), (first.StartTimeUs, first.EndTimeUs, first.Text)),
+            second => Assert.Equal((2_555_000L, 3_250_000L, "続き"), (second.StartTimeUs, second.EndTimeUs, second.Text)));
+        Assert.All(transcript.Segments, segment =>
+        {
+            Assert.Empty(segment.Tokens!);
+            Assert.True(segment.NeedsReview);
+            Assert.Contains("short_context", segment.ReviewReasons);
+            Assert.Contains("probability_unavailable", segment.ReviewReasons);
+        });
     }
 
     [Fact]
@@ -494,7 +556,7 @@ public sealed class McpMediaToolTests
         var existingModel = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MODEL")!;
         Assert.True(File.Exists(media));
         Assert.True(File.Exists(existingModel));
-        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
+        await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(10), videoStream: null, audioStream: 0);
         var store = new McpSpeechModelStore(context.DirectoryPath);
         var model = await store.ImportAsync(existingModel, null, CancellationToken.None);
         await store.ActivateAsync(model, CancellationToken.None);
@@ -502,17 +564,21 @@ public sealed class McpMediaToolTests
         var tools = new McpMediaTools();
 
         var result = await tools.ExecuteAsync(context.Session, "transcribe_clip", McpJson.Schema("""
-            {"startTimeUs":1000000,"endTimeUs":10000000,"language":"en"}
+            {"startTimeUs":1000000,"endTimeUs":10015000,"language":"en"}
             """), CancellationToken.None);
 
         var data = result.Data;
         Assert.Equal(model.Id, data.GetProperty("modelId").GetString());
+        Assert.True(data.GetProperty("rangeClamped").GetBoolean());
+        Assert.Equal(10_000_000, data.GetProperty("endTimeUs").GetInt64());
         Assert.Equal(model.DisplayName, data.GetProperty("modelName").GetString());
         Assert.Equal("en", data.GetProperty("language").GetString());
         var text = string.Join(' ', data.GetProperty("segments").EnumerateArray().Select(segment => segment.GetProperty("text").GetString()));
         Assert.Contains("country", text, StringComparison.OrdinalIgnoreCase);
         Assert.All(data.GetProperty("segments").EnumerateArray(), segment =>
         {
+            Assert.False(segment.TryGetProperty("tokens", out _));
+            Assert.True(segment.TryGetProperty("needsReview", out _));
             Assert.InRange(segment.GetProperty("startTimeUs").GetInt64(), 1_000_000, 9_999_999);
             Assert.InRange(segment.GetProperty("endTimeUs").GetInt64(), 1_000_001, 10_000_000);
         });
@@ -520,6 +586,11 @@ public sealed class McpMediaToolTests
         Assert.Equal(path, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!)));
         using var transcript = JsonDocument.Parse(await File.ReadAllTextAsync(path));
         Assert.Equal(model.Id, transcript.RootElement.GetProperty("modelId").GetString());
+        Assert.True(transcript.RootElement.GetProperty("rangeClamped").GetBoolean());
+        Assert.Equal(10_000_000, transcript.RootElement.GetProperty("endTimeUs").GetInt64());
+        var tokens = transcript.RootElement.GetProperty("segments").EnumerateArray()
+            .SelectMany(segment => segment.GetProperty("tokens").EnumerateArray());
+        Assert.Contains(tokens, token => token.TryGetProperty("probability", out _) && token.TryGetProperty("startTimeUs", out _));
         Assert.Same(original, context.Editor.Snapshot);
     }
 
@@ -544,15 +615,21 @@ public sealed class McpMediaToolTests
         var audio = InstallSpeakerAudio(context.Session, preview, directory, stem);
         SpeakerWaveFile.Write(audio.OriginalAudioPath, new float[10 * SpeakerWaveFile.SAMPLE_RATE]);
         var original = context.Editor.Snapshot;
-        var request = JsonSerializer.SerializeToElement(new { preview.ResultId, TurnId = turn.Id, source = "target", language = "en" }, McpJson.Options);
+        var request = JsonSerializer.SerializeToElement(new
+        {
+            preview.ResultId, TurnId = turn.Id, source = "target", language = "en", includeTokens = true
+        }, McpJson.Options);
 
         var data = (await new McpMediaTools().ExecuteAsync(context.Session, "transcribe_clip", request, CancellationToken.None)).Data;
 
         Assert.Equal(7_000_000, data.GetProperty("startTimeUs").GetInt64());
         Assert.Equal(16_000_000, data.GetProperty("endTimeUs").GetInt64());
+        Assert.False(data.GetProperty("rangeClamped").GetBoolean());
         Assert.Equal("target", data.GetProperty("source").GetString());
         Assert.Equal(turn.Id, data.GetProperty("turnId").GetGuid());
         var segments = data.GetProperty("segments").EnumerateArray().ToArray();
+        Assert.Contains(segments.SelectMany(segment => segment.GetProperty("tokens").EnumerateArray()),
+            token => token.TryGetProperty("startTimeUs", out var start) && start.GetInt64() >= 7_000_000);
         Assert.Contains("country", string.Join(' ', segments.Select(segment => segment.GetProperty("text").GetString())), StringComparison.OrdinalIgnoreCase);
         Assert.All(segments, segment =>
         {
@@ -610,7 +687,8 @@ public sealed class McpMediaToolTests
         var existingModel = Environment.GetEnvironmentVariable("AEGINEXT_WHISPER_TEST_MODEL")!;
         await using var context = await OpenMediaAsync(media, MediaTime.Zero, new(11), videoStream: null, audioStream: 0);
         var store = new McpSpeechModelStore(context.DirectoryPath);
-        await store.ImportAsync(existingModel, null, CancellationToken.None);
+        var model = await store.ImportAsync(existingModel, null, CancellationToken.None);
+        await store.ActivateAsync(model, CancellationToken.None);
         await store.SaveComputeModeAsync(McpSpeechComputeMode.CPU, CancellationToken.None);
         var tools = new McpMediaTools();
         var arguments = McpJson.Schema("""{"startTimeUs":1000000,"endTimeUs":10000000,"language":"en"}""");

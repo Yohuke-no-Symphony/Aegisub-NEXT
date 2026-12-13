@@ -52,7 +52,7 @@ internal sealed partial class McpMediaTools
 
     private static async Task<McpToolResult> RunSpeakerAnalysisAsync(WorkbenchSession session, JsonElement args, CancellationToken token)
     {
-        if (SpeakerFlag(args, "transcribe", false))
+        if (ReadFlag(args, "transcribe", false))
         {
             throw InvalidArguments("run_speaker_analysis now only identifies speakers and timings. Use transcribe_clip with resultId, turnId, source and optional language.");
         }
@@ -68,7 +68,7 @@ internal sealed partial class McpMediaTools
             targets = array.EnumerateArray().Select(item => ReadId(item, "targetRoleIds")).ToArray();
         }
         var timingResultId = args.TryGetProperty("timingResultId", out var timingResult) ? ReadId(timingResult, "timingResultId") : (Guid?)null;
-        await session.RunSpeakerAnalysisAsync(range, token, SpeakerFlag(args, "extractOverlaps", true), targets, timingResultId);
+        await session.RunSpeakerAnalysisAsync(range, token, ReadFlag(args, "extractOverlaps", true), targets, timingResultId);
         var preview = session.GetSpeakerPreview();
         return McpToolResult.From(new
         {
@@ -83,7 +83,7 @@ internal sealed partial class McpMediaTools
         var group = args.TryGetProperty("groupId", out var groupId) ? ReadId(groupId, "groupId") : (Guid?)null;
         var speaker = args.TryGetProperty("speakerId", out var identity) ? ReadId(identity, "speakerId", allowEmpty: true) : (Guid?)null;
         var partner = args.TryGetProperty("overlapWithSpeakerId", out var other) ? ReadId(other, "overlapWithSpeakerId") : (Guid?)null;
-        var overlapOnly = SpeakerFlag(args, "overlapOnly", false);
+        var overlapOnly = ReadFlag(args, "overlapOnly", false);
         var range = OptionalSpeakerRange(args, session.CaptureMcpMediaSource().Duration);
         var offset = ReadInt(args, "offset", 0, 0, int.MaxValue);
         var limit = ReadInt(args, "limit", 100, 1, 500);
@@ -309,8 +309,4 @@ internal sealed partial class McpMediaTools
 
     private static MediaTimeRange? OptionalSpeakerRange(JsonElement args, MediaTime duration) =>
         args.TryGetProperty("startTimeUs", out _) || args.TryGetProperty("endTimeUs", out _) ? ReadExplicitRange(args, duration) : null;
-
-    private static bool SpeakerFlag(JsonElement args, string name, bool fallback) =>
-        !args.TryGetProperty(name, out var value) ? fallback : value.ValueKind is JsonValueKind.True or JsonValueKind.False
-            ? value.GetBoolean() : throw InvalidArguments(name + " must be boolean.");
 }

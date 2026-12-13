@@ -4,6 +4,7 @@
     <IsPublishable>true</IsPublishable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AegiNext.Mcp.Tests" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
     <ProjectReference Include="../AegiNext.Mcp.Protocol/AegiNext.Mcp.Protocol.csproj" />
   </ItemGroup>

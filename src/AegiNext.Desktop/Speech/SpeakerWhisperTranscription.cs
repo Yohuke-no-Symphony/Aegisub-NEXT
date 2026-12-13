@@ -51,7 +51,7 @@ internal sealed class SpeakerWhisperTranscription
         var execution = await (transcriber ??= McpWhisperRuntime.CreateTranscriber()).TranscribeAsync(mode,
             ["--model", model.FileName, "--file", inputPath, "--language", language],
             store.DirectoryPath, scratch.Stage("transcript"), TimeSpan.FromHours(24), token).ConfigureAwait(false);
-        return (await McpMediaTools.ReadTranscriptAsync(execution.TranscriptPath, range, token).ConfigureAwait(false)) with
+        return (await McpWhisperOutput.ReadAsync(execution.TranscriptPath, range, token).ConfigureAwait(false)) with
         {
             ModelId = model.Id,
             ModelName = model.DisplayName,

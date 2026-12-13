@@ -6,6 +6,13 @@ namespace AegiNext.Desktop.Automation;
 
 internal sealed class McpProjectTimeConverter : JsonConverter<MediaTime>
 {
+    internal static MediaTimeBase Microseconds { get; } = new(1, 1_000_000);
+
+    internal static long ToMicroseconds(MediaTime time, MediaTimeRounding rounding = MediaTimeRounding.TO_EVEN) =>
+        time.ToTimestamp(Microseconds, rounding).Value;
+
+    internal static long MediaDurationUs(MediaTime duration) => ToMicroseconds(duration, MediaTimeRounding.FLOOR);
+
     public override MediaTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         using var document = JsonDocument.ParseValue(ref reader);
