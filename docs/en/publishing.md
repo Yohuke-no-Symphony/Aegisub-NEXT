@@ -15,7 +15,7 @@ git tag rel/beta/1.2.3.1
 pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1
 ```
 
-This builds Release and creates a macOS DMG for the host architecture or a Windows x64 NSIS installer. Output goes to a fresh `artifacts/releases/<RID>/<timestamp>-<ID>/` directory and is printed on success. Windows ARM64 hosts target x64.
+This builds Release and creates a macOS DMG for the host architecture or a Windows x64 Nano Installer installer. Output goes to a fresh `artifacts/releases/<RID>/<timestamp>-<ID>/` directory and is printed on success. Windows ARM64 hosts target x64.
 
 ```powershell
 pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1 -Version 1.2.3.1 -SkipBuild
@@ -23,7 +23,7 @@ pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1 -Version 1.2.3.1 -Skip
 
 For ordinary publishing, `-Tag` must point to HEAD. When omitted, a valid release tag is selected from HEAD; distinct release identities require explicit selection. Ordinary publishing fails without a valid tag, usable Git, or complete history. Optional `-Version` must have four numeric components and match the selected tag; it validates the version instead of overriding the tag.
 
-`-SkipBuild` reuses matching native output and still publishes the desktop app, export worker, and CLI. Use explicit `-FfmpegRoot`, `-SdlRoot`, or `-NsisPath` when needed; output must be a new directory. Publishing does not install dependencies. Scripts build and package locally; the publisher creates commits, creates/pushes tags, and uploads GitHub Releases.
+`-SkipBuild` reuses matching native output and still publishes the desktop app, export worker, CLI and MCP server. Use explicit `-FfmpegRoot`, `-SdlRoot`, or `-NanoInstallerPath` when needed; output must be a new directory. Publishing does not install dependencies. Scripts build and package locally; the publisher creates commits, creates/pushes tags, and uploads GitHub Releases.
 
 ## Test packages without a tag
 
@@ -35,7 +35,7 @@ pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.99 --force
 
 This mode requires an explicit `-Tag` and packages the current HEAD without creating or moving Git tags. It still rejects an existing tag that points to another commit. Tag format, the `0–65534` range of each numeric component, optional four-component `-Version` matching, and complete Git history remain required.
 
-Test packages retain manifest schema 2 and record `IsTestPackage: true`; ordinary publishing records `false`. Manifest `GitSha` and the system build number still come from the actual HEAD. Output still uses a fresh directory under `artifacts/releases/<RID>/<timestamp>-<ID>/`.
+Test packages retain manifest schema 3 and record `IsTestPackage: true`; ordinary publishing records `false`. Manifest `GitSha` and the system build number still come from the actual HEAD. Output still uses a fresh directory under `artifacts/releases/<RID>/<timestamp>-<ID>/`.
 
 ## Versions and increments
 
@@ -79,9 +79,13 @@ pwsh -NoProfile -File ./publish.ps1 -Tag rel/beta/1.2.3.1 -RuntimeIdentifier osx
 pwsh -NoProfile -File ./publish.ps1 -Tag rel/beta/1.2.3.1 -RuntimeIdentifier win-x64 -Configuration Release -FfmpegRoot C:/SDK/ffmpeg-shared -SdlRoot C:/SDK/SDL3 -OutputDirectory ./artifacts/releases/windows-local
 ```
 
-Add `-CreateDmg` on macOS or `-CreateInstaller` on Windows. NSIS requires 3.11+; `-NsisPath` requires installer creation. Packaging runs on the corresponding OS.
+Add `-CreateDmg` on macOS or `-CreateInstaller` on Windows. Run on the target OS. Windows portable builds work independently.
 
-On Windows, `install-dependency.ps1` installs NSIS when needed. To use a custom installation, pass its compiler path with `-NsisPath`.
+### Windows installer
+
+Install the Nano Installer 1.x CLI and matching Windows x64 templates from the same offline suite. They must support layout 2, protocol 2, computed expressions and uninstall actions. The dependency script checks tool availability. Both `release.ps1` and `publish.ps1 -CreateInstaller` prefer the executable specified by `-NanoInstallerPath`, then search PATH. Before building the app, they check the version, protocol, `layoutVersions` and `templateReady` through `nano-installer --version --json`. They then run `nano-installer validate scripts/publish/AegiNext.nsiw --syntax-only` to catch incompatible compilers even when version numbers match.
+
+The scripts use [AegiNext.nsiw](../../scripts/publish/AegiNext.nsiw) and the validated application tree to produce `AegiNext-{ProductVersion}-win-x64-setup.exe`, then run `nano-installer verify`. For project signing, set `NANO_SIGN_KEY` to a P-256 private key PEM outside the release tree and retain the generated `.exe.sig.json`. Windows code signing requires both `NANO_SIGN_THUMBPRINT` and `NANO_TIMESTAMP_URL`. Before release, test migration from NSIS, subsequent upgrades and removal on an offline Windows x64 machine.
 
 ## Package contents
 
@@ -93,7 +97,7 @@ The package also includes the self-contained `aegn-mcp` process with the ASP.NET
 
 `publish.ps1` and `release.ps1` automatically inspect `models/koumori/` at the repository root. A missing directory or one containing only a README is skipped. When `manifest.json` is present, publishing validates the schema 1/2/3 runtime files and SHA-256 digests, then copies only the manifest, its referenced ONNX files, frontend/decoder configuration, and the original encoder license for schema 2/3. Checkpoints, READMEs, and training material are excluded. Publishing fails if ONNX or frontend files are present without a manifest, or if the manifest is invalid, a referenced file is missing, or a digest does not match.
 
-Models are placed in `AegiNext/models/koumori/` on Windows and `AegiNext.app/Contents/MacOS/models/koumori/` on macOS, before application signing and NSIS/DMG creation. When models are included, `package-manifest.json` adds `Koumori` metadata, model files enter the complete file-hash inventory, and the encoder license is collected with other third-party notices. Publishing scripts do not accept an additional model source parameter.
+Models are placed in `AegiNext/models/koumori/` on Windows and `AegiNext.app/Contents/MacOS/models/koumori/` on macOS, before application signing and Nano Installer/DMG creation. When models are included, `package-manifest.json` adds `Koumori` metadata, model files enter the complete file-hash inventory, and the encoder license is collected with other third-party notices. Publishing scripts do not accept an additional model source parameter.
 
 Build and clean still leave models alone. For development, copy models manually to `models/koumori/` under the desktop output directory, or select **Specify manually** in automatic timing settings to use an existing model directory. Published packages without bundled models also support a manual directory. Adding models to a macOS `.app` after publishing requires signing and verifying the application again.
 
@@ -110,7 +114,9 @@ The selected FFmpeg SDK must provide H.264, HEVC, VP8, VP9, SVT-AV1, AAC/Opus, a
 
 ## Installers and icons
 
-The Windows wizard supports current-user and all-users scopes; current-user installation defaults to `%LOCALAPPDATA%\Programs\AegiNext`. Desktop shortcut creation is optional. Close the app, worker, and CLI before reinstalling/uninstalling. Reinstallation removes obsolete owned files; uninstall preserves extra files and personal preferences.
+The Windows wizard supports current-user and all-users installations. The current-user default is `%LOCALAPPDATA%\Programs\AegiNext`. Review the product version, installation folder, scope, shortcuts and available disk information before installing. Close the app, worker and CLI before reinstalling or uninstalling. Reinstallation removes obsolete files owned by the installer. Uninstall preserves extra files in the installation folder.
+
+Uninstall keeps personal data by default. To permanently delete **everything in the initiating user's `%APPDATA%\AegiNext` folder**, check the cleanup option and confirm the displayed path. Back up personal libraries, imported fonts, presets and any other files you want to keep first. Cleanup also removes settings and downloaded models. It runs only after a successful uninstall. Silent uninstall, recovery, an already elevated uninstaller and installations shared across both scopes leave the profile intact. The cleanup action never follows a custom profile or workspace path outside this folder.
 
 Silent install accepts `/S /CurrentUser` or `/S /AllUsers`; add `/DesktopShortcut` if desired and place an unquoted `/D=...` last. Synchronous automated uninstall uses the matching scope and `_?=...` last.
 
@@ -126,7 +132,7 @@ pwsh -NoProfile -File ./scripts/assets/export-app-icons.ps1 -SourcePng ./src/Aeg
 pwsh -NoProfile -File ./scripts/publish/verify-package.ps1 -PackageDirectory ./artifacts/releases/mac-local
 ```
 
-Verification checks complete file hashes and language-pack structure/encoding. New packages continue to use manifest schema 2, requiring desktop, worker, and CLI entry points with a self-contained .NET 10 runtime, and check that release identity matches the product display version. Historical schema 1/2 packages with three- or four-component numeric versions retain offline verification support. Publishing directly runs the packaged CLI help, version, and an SRT-to-ASS conversion on the host. Move the entire package; macOS copies/archives must retain extended attributes for signing. Use Finder or `ditto`, then verify the moved bundle's signature.
+Verification checks complete file hashes and language-pack structure/encoding. New packages use manifest schema 3, requiring desktop, worker, CLI and MCP entry points with a self-contained .NET 10 runtime, and check that release identity matches the product display version. Historical schema 1/2 packages with three- or four-component numeric versions retain offline verification support. Publishing directly runs the packaged CLI help, version, and an SRT-to-ASS conversion on the host. Move the entire package; macOS copies/archives must retain extended attributes for signing. Use Finder or `ditto`, then verify the moved bundle's signature.
 
 On each target OS, check startup, media opening, audible playback, subtitle editing, actual export/cancel, and relocated operation without developer tools on PATH. Use the packaged worker and tools for export checks, covering at least these distinct capabilities:
 

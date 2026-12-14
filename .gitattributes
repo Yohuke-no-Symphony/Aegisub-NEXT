@@ -2,3 +2,14 @@
 *.jpg filter=lfs diff=lfs merge=lfs -text
 *.onnx filter=lfs diff=lfs merge=lfs -text
 *.gif filter=lfs diff=lfs merge=lfs -text
+
+/README*.md text eol=crlf
+/docs/*/README.md text eol=crlf
+/docs/*/building.md text eol=crlf
+/docs/*/publishing.md text eol=crlf
+/*.ps1 text eol=crlf
+/scripts/build/*.ps*1 text eol=crlf
+/scripts/publish/*.ps*1 text eol=crlf
+/scripts/publish/*.nsiw text eol=crlf
+/Tests/Build/*.ps1 text eol=crlf
+/Tests/Build/Fixtures/*.nsi text eol=crlf

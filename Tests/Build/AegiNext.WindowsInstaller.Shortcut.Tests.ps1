@@ -2,111 +2,172 @@
 #Requires -Modules @{ ModuleName = 'Pester'; RequiredVersion = '5.7.1' }
 
 BeforeDiscovery {
-    $canRunInstallerIntegration = $false
-    if ($IsWindows)
+    $ready = $IsWindows -and [bool](Get-Command nano-installer -CommandType Application -ErrorAction SilentlyContinue)
+    $admin = $false
+    if ($ready)
     {
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-        $canRunInstallerIntegration = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -and
-            [bool](Get-Command makensis -CommandType Application -ErrorAction SilentlyContinue)
+        try
+        {
+            $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+            $admin = $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+        }
+        finally { $identity.Dispose() }
     }
+    $legacy = $ready -and [bool](Get-Command makensis -CommandType Application -ErrorAction SilentlyContinue)
+    $installScope = if ($admin) { 'AllUsers' } else { 'CurrentUser' }
 }
 
-Describe 'Native optional desktop shortcut lifecycle' -Tag InstallerIntegration -Skip:(!$canRunInstallerIntegration) {
+Describe 'Native Nano Installer lifecycle for <Mode>' -Tag InstallerIntegration -Skip:(!$ready) -ForEach @(
+    @{ Mode = $installScope }
+) {
     BeforeAll {
         $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
         Import-Module (Join-Path $repository 'scripts/publish/AegiNext.Publish.psm1') -Force
         $publishModule = Get-Module AegiNext.Publish
         $fixture = Join-Path $TestDrive 'shortcut fixture'
-        $fixtureRepository = Join-Path $fixture 'repository'
-        $fixturePayload = Join-Path $fixture 'payload'
-        $fixtureOutput = Join-Path $fixture 'package'
-        $desktop = Join-Path $fixture 'desktop'
-        $fixtureId = [guid]::NewGuid().ToString('N')
-        $registryKey = "Software\AegiNextInstallerTest-$fixtureId"
-        $startMenuFolder = "AegiNext-InstallerTest-$fixtureId"
-        foreach ($directory in @($fixturePayload, $fixtureOutput, $desktop,
-            (Join-Path $fixtureRepository 'scripts/publish'), (Join-Path $fixtureRepository 'src/AegiNext.Desktop/Assets')))
+        $project = Join-Path $fixture 'scripts/publish'
+        $assets = Join-Path $fixture 'src/AegiNext.Desktop/Assets'
+        $payload = Join-Path $fixture 'payload'
+        $output = Join-Path $fixture 'package'
+        $id = 'AegiNext-Test-' + [guid]::NewGuid().ToString('N')
+        $registryKey = "Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
+        foreach ($directory in @($project, $assets, $payload, $output))
         {
             [IO.Directory]::CreateDirectory($directory) | Out-Null
         }
-        $source = Get-Content -LiteralPath (Join-Path $repository 'scripts/publish/AegiNext.WindowsInstaller.nsi') -Raw
-        $source = $source.Replace('Software\Microsoft\Windows\CurrentVersion\Uninstall\AegiNext', $registryKey)
-        $source = $source.Replace('$SMPROGRAMS\AegiNext', ('$SMPROGRAMS\' + $startMenuFolder))
-        $source = $source.Replace('$DESKTOP\AegiNEXT.lnk', (Join-Path $desktop 'AegiNEXT.lnk'))
-        [IO.File]::WriteAllText((Join-Path $fixtureRepository 'scripts/publish/AegiNext.WindowsInstaller.nsi'), $source, [Text.UTF8Encoding]::new($false))
-        Copy-Item -LiteralPath (Join-Path $repository 'src/AegiNext.Desktop/Assets/AppIcon.ico') -Destination (Join-Path $fixtureRepository 'src/AegiNext.Desktop/Assets')
-        foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe'))
+        $source = Get-Content -LiteralPath (Join-Path $repository 'scripts/publish/AegiNext.nsiw') -Raw
+        $source = $source.Replace('Id=AegiNext', "Id=$id").Replace('Name=AegiNEXT', "Name=$id")
+        $source = $source.Replace('Name=AegiNext/', "Name=$id/").Replace('DirectoryName=AegiNext', "DirectoryName=$id")
+        if ($source -cnotmatch "(?m)^Id=$id\s*$" -or $source -cnotmatch "(?m)^RegistryId=$id\s*$" -or
+            $source -cnotmatch "(?m)^DirectoryName=$id\s*$" -or $source -cmatch '(?m)^Name=AegiNext/|^Name=AegiNEXT\s*$')
         {
-            Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32/cmd.exe') -Destination (Join-Path $fixturePayload $name)
+            throw 'Test product identity or shortcuts are not isolated.'
+        }
+        [IO.File]::WriteAllText((Join-Path $project 'AegiNext.nsiw'), $source, [Text.UTF8Encoding]::new($false))
+        foreach ($name in @('AppIcon.ico', 'AppIcon-256.png'))
+        {
+            Copy-Item -LiteralPath (Join-Path $repository "src/AegiNext.Desktop/Assets/$name") -Destination $assets
+        }
+        foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'aegn-mcp.exe'))
+        {
+            Set-Content -LiteralPath (Join-Path $payload $name) -Value 'packaged test fixture'
         }
         $installer = & $publishModule {
             param($Root, $Payload, $Output)
-            $compiler = Get-AegiNextNsisCompiler -RepositoryRoot $Root
+            $compiler = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $Root
+            $null = Invoke-AegiNextPublishCommand $compiler.Path @('validate', (Join-Path $Root 'scripts/publish/AegiNext.nsiw'), '--syntax-only') $Root
             New-AegiNextWindowsInstaller -RepositoryRoot $Root -PayloadDirectory $Payload -PublishDirectory $Output `
-                -ProductVersion 0.1.0 -FileVersion 0.1.0.271 -RuntimeIdentifier win-x64 -NsisCompiler $compiler.Path
-        } $fixtureRepository $fixturePayload $fixtureOutput
+                -ProductVersion 0.1.0 -FileVersion 0.1.0.271 -Tag rel/stable/0.1.0.1 -RuntimeIdentifier win-x64 -NanoInstallerCompiler $compiler.Path
+        } $fixture $payload $output
 
         function Invoke-InstallerFixture
         {
             param([string] $FilePath, [string] $Arguments)
             $process = Start-Process -FilePath $FilePath -ArgumentList $Arguments -Wait -PassThru
-            return $process.ExitCode
+            try { return $process.ExitCode }
+            finally { $process.Dispose() }
+        }
+
+        function New-LegacyFixture
+        {
+            $text = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Fixtures/AegiNext.Legacy.nsi') -Raw
+            $text = $text.Replace('Software\Microsoft\Windows\CurrentVersion\Uninstall\AegiNext', $registryKey)
+            $text = $text.Replace('$SMPROGRAMS\AegiNext', ('$SMPROGRAMS\' + $id))
+            $text = $text.Replace('$DESKTOP\AegiNEXT.lnk', ('$DESKTOP\' + $id + '.lnk'))
+            $text = $text.Replace('MULTIUSER_INSTALLMODE_INSTDIR "AegiNext"', ('MULTIUSER_INSTALLMODE_INSTDIR "' + $id + '"'))
+            $text = $text.Replace('MULTIUSER_EXECUTIONLEVEL Highest', 'MULTIUSER_EXECUTIONLEVEL User')
+            $legacyProject = Join-Path $fixture 'legacy.nsi'
+            $legacyExe = Join-Path $fixture 'legacy.exe'
+            $legacyConfig = Join-Path $fixture 'legacy.nsh'
+            $legacyFiles = Join-Path $fixture 'files.nsh'
+            [IO.File]::WriteAllText($legacyProject, $text)
+            @(
+                '!define AEGINEXT_PRODUCT_VERSION "0.0.1"'
+                '!define AEGINEXT_FILE_VERSION "0.0.1.1"'
+                '!define AEGINEXT_ESTIMATED_SIZE 1'
+                '!define AEGINEXT_ICON_FILE "' + (Join-Path $assets 'AppIcon.ico') + '"'
+                '!define AEGINEXT_OUTPUT_FILE "' + $legacyExe + '"'
+                '!define AEGINEXT_PAYLOAD_INCLUDE "' + $legacyFiles + '"'
+            ) | Set-Content -LiteralPath $legacyConfig -Encoding utf8NoBOM
+            @(
+                '!macro AegiNextCheckInstalledFiles'
+                '!macroend'
+                '!macro AegiNextInstallFiles'
+                'File "' + (Join-Path $payload 'aegi-next.exe') + '"'
+                '!macroend'
+                '!macro AegiNextUninstallFiles'
+                'Delete "$INSTDIR\aegi-next.exe"'
+                '!macroend'
+            ) | Set-Content -LiteralPath $legacyFiles -Encoding utf8NoBOM
+            & makensis /NOCD /V2 /INPUTCHARSET UTF8 "/DAEGINEXT_CONFIG_FILE=$legacyConfig" $legacyProject | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw 'Legacy migration fixture failed to compile.' }
+            return $legacyExe
         }
     }
 
     BeforeEach {
-        $installation = Join-Path $fixture ('installed with spaces ' + [guid]::NewGuid().ToString('N'))
-        $shortcut = Join-Path $desktop 'AegiNEXT.lnk'
-        $mode = 'CurrentUser'
+        $machine = $Mode -eq 'AllUsers'
+        $installation = if ($machine) { Join-Path $env:ProgramFiles $id } else { Join-Path $fixture "installed with spaces $id" }
+        $desktop = if ($machine) { 'CommonDesktopDirectory' } else { 'DesktopDirectory' }
+        $programs = if ($machine) { 'CommonPrograms' } else { 'Programs' }
+        $shortcut = Join-Path ([Environment]::GetFolderPath($desktop)) "$id.lnk"
+        $menu = Join-Path ([Environment]::GetFolderPath($programs)) $id
+        $hive = if ($machine) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
+        $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Registry64)
+        $uninstaller = Join-Path $installation 'Uninstall.exe'
+        $receipt = Join-Path $installation '.nano-install.json'
+        $profileFixture = New-Item -Path (Join-Path ([Environment]::GetFolderPath('ApplicationData')) $id) -ItemType Directory -ErrorAction Stop
+        $preferences = Join-Path $profileFixture.FullName 'preferences.json'
+        Set-Content -LiteralPath $preferences -Value 'personal data' -NoNewline
     }
 
     AfterEach {
-        $uninstaller = Join-Path $installation 'Uninstall.exe'
-        if ((Test-Path -LiteralPath $uninstaller) -and (Test-Path -LiteralPath (Join-Path $installation 'install-state.ini')))
+        try
         {
-            $null = Invoke-InstallerFixture -FilePath $uninstaller -Arguments "/S /$mode _?=$installation"
+            if ((Test-Path -LiteralPath $uninstaller) -and (Test-Path -LiteralPath $receipt))
+            {
+                $null = Invoke-InstallerFixture $uninstaller "/S /$Mode _?=$installation"
+            }
+            $root.DeleteSubKeyTree($registryKey, $false)
+            foreach ($path in @($shortcut, $menu, $installation))
+            {
+                if ($path.Contains($id) -and (Test-Path -LiteralPath $path))
+                {
+                    Remove-Item -LiteralPath $path -Recurse -Force
+                }
+            }
         }
-        if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }
-        foreach ($hive in @([Microsoft.Win32.RegistryHive]::CurrentUser, [Microsoft.Win32.RegistryHive]::LocalMachine))
+        finally
         {
-            $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Registry64)
-            try { $root.DeleteSubKeyTree($registryKey, $false) }
-            finally { $root.Dispose() }
-        }
-        foreach ($folder in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')))
-        {
-            $directory = Join-Path $folder $startMenuFolder
-            if (Test-Path -LiteralPath $directory) { Remove-Item -LiteralPath $directory -Recurse -Force }
+            $root.Dispose()
+            if ($profileFixture -and $profileFixture.Name -ceq $id -and [IO.Directory]::Exists($profileFixture.FullName))
+            {
+                [IO.File]::Delete($preferences)
+                $profileFixture.Delete()
+            }
         }
     }
 
-    It 'handles the optional shortcut for <Scope>, enabled=<Enabled>' -ForEach @(
-        @{ Scope = 'CurrentUser'; Enabled = $false }
-        @{ Scope = 'CurrentUser'; Enabled = $true }
-        @{ Scope = 'AllUsers'; Enabled = $false }
-        @{ Scope = 'AllUsers'; Enabled = $true }
+    It 'handles optional desktop shortcuts, enabled=<Enabled>' -ForEach @(
+        @{ Enabled = $false }
+        @{ Enabled = $true }
     ) {
-        $mode = $Scope
         $option = if ($Enabled) { ' /DesktopShortcut' } else { '' }
-        Invoke-InstallerFixture -FilePath $installer -Arguments "/S /$mode$option /D=$installation" | Should -Be 0
+        Invoke-InstallerFixture $installer "/S /$Mode$option /D=$installation" | Should -Be 0
         Test-Path -LiteralPath $shortcut | Should -Be $Enabled
-        $state = Get-Content -LiteralPath (Join-Path $installation 'install-state.ini') -Raw
-        $state | Should -Match "(?m)^Mode=$mode\s*$"
-        $state | Should -Match "(?m)^DesktopShortcut=$([int]$Enabled)\s*$"
-        $hive = if ($mode -eq 'AllUsers') { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
-        $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Registry64)
-        try
-        {
-            $key = $root.OpenSubKey($registryKey)
-            $key | Should -Not -BeNullOrEmpty
-            try { $key.GetValue('InstallLocation') | Should -Be $installation }
-            finally { $key.Dispose() }
-        }
-        finally { $root.Dispose() }
+        $state = Get-Content -LiteralPath $receipt -Raw | ConvertFrom-Json
+        $state.Id | Should -BeExactly $id
+        $state.Options.AllUsers | Should -Be $machine
+        $state.Options.DesktopShortcut | Should -Be $Enabled
+        $state.UninstallActions.Count | Should -Be 1
+        $state.UninstallActions[0].Values.Root | Should -BeExactly 'ProductAppData'
+        $state.UninstallActions[0].Values.Target | Should -BeExactly '.'
+        $key = $root.OpenSubKey($registryKey)
+        try { $key.GetValue('InstallLocation') | Should -Be $installation }
+        finally { $key.Dispose() }
         if ($Enabled)
         {
-            (Get-Item -LiteralPath $shortcut).Name | Should -BeExactly 'AegiNEXT.lnk'
             $shell = New-Object -ComObject WScript.Shell
             try
             {
@@ -120,41 +181,42 @@ Describe 'Native optional desktop shortcut lifecycle' -Tag InstallerIntegration 
             }
             finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) | Out-Null }
         }
-        Invoke-InstallerFixture -FilePath (Join-Path $installation 'Uninstall.exe') -Arguments "/S /$mode _?=$installation" | Should -Be 0
+        Invoke-InstallerFixture $uninstaller "/S /$Mode _?=$installation" | Should -Be 0
+        Get-Content -LiteralPath $preferences -Raw | Should -BeExactly 'personal data'
         Test-Path -LiteralPath $shortcut | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $installation 'aegi-next.exe') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $installation 'aegn-exporter.exe') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $installation 'aegnc.exe') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $installation 'install-state.ini') | Should -BeFalse
+        Test-Path -LiteralPath $menu | Should -BeFalse
+        Test-Path -LiteralPath $receipt | Should -BeFalse
+        foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'aegn-mcp.exe'))
+        {
+            Test-Path -LiteralPath (Join-Path $installation $name) | Should -BeFalse
+        }
     }
 
-    It 'preserves a desktop shortcut that this installation did not create' {
+    It 'preserves an existing desktop shortcut when it is not selected' {
         Set-Content -LiteralPath $shortcut -Value 'unowned desktop shortcut'
-        Invoke-InstallerFixture -FilePath $installer -Arguments "/S /CurrentUser /D=$installation" | Should -Be 0
-        Invoke-InstallerFixture -FilePath (Join-Path $installation 'Uninstall.exe') -Arguments "/S /CurrentUser _?=$installation" | Should -Be 0
+        Invoke-InstallerFixture $installer "/S /$Mode /D=$installation" | Should -Be 0
+        Invoke-InstallerFixture $uninstaller "/S /$Mode _?=$installation" | Should -Be 0
         Get-Content -LiteralPath $shortcut -Raw | Should -Match 'unowned desktop shortcut'
     }
 
-    It 'reports shortcut creation failure without recording ownership or removing the existing file' {
-        Set-Content -LiteralPath $shortcut -Value 'locked unowned shortcut'
-        $stream = [IO.File]::Open($shortcut, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
-        try
-        {
-            Invoke-InstallerFixture -FilePath $installer -Arguments "/S /CurrentUser /DesktopShortcut /D=$installation" | Should -Be 1
-            Get-Content -LiteralPath (Join-Path $installation 'install-state.ini') -Raw | Should -Match '(?m)^DesktopShortcut=0\s*$'
-        }
-        finally { $stream.Dispose() }
-        Invoke-InstallerFixture -FilePath (Join-Path $installation 'Uninstall.exe') -Arguments "/S /CurrentUser _?=$installation" | Should -Be 0
-        Get-Content -LiteralPath $shortcut -Raw | Should -Match 'locked unowned shortcut'
+    It 'refuses to take over an unowned desktop shortcut' {
+        Set-Content -LiteralPath $shortcut -Value 'unowned shortcut'
+        Invoke-InstallerFixture $installer "/S /$Mode /DesktopShortcut /D=$installation" | Should -Not -Be 0
+        Test-Path -LiteralPath $receipt | Should -BeFalse
+        Get-Content -LiteralPath $shortcut -Raw | Should -Match 'unowned shortcut'
     }
 
-    It 'preserves an unowned shortcut when a legacy installation state has no shortcut marker' {
-        Invoke-InstallerFixture -FilePath $installer -Arguments "/S /CurrentUser /D=$installation" | Should -Be 0
-        $state = Join-Path $installation 'install-state.ini'
-        (Get-Content -LiteralPath $state | Where-Object { $_ -notmatch '^DesktopShortcut=' }) |
-            Set-Content -LiteralPath $state -Encoding unicode
-        Set-Content -LiteralPath $shortcut -Value 'legacy unowned shortcut'
-        Invoke-InstallerFixture -FilePath (Join-Path $installation 'Uninstall.exe') -Arguments "/S /CurrentUser _?=$installation" | Should -Be 0
-        Get-Content -LiteralPath $shortcut -Raw | Should -Match 'legacy unowned shortcut'
+    It 'migrates the existing per-user NSIS install and preserves user files' -Skip:(!$legacy -or $admin) {
+        $old = New-LegacyFixture
+        Invoke-InstallerFixture $old "/S /CurrentUser /DesktopShortcut /D=$installation" | Should -Be 0
+        Set-Content -LiteralPath (Join-Path $installation 'personal.txt') -Value 'unowned data'
+        Invoke-InstallerFixture $installer '/S /CurrentUser' | Should -Be 0
+        Get-Content -LiteralPath $preferences -Raw | Should -BeExactly 'personal data'
+        Test-Path -LiteralPath $shortcut | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $installation 'install-state.ini') | Should -BeFalse
+        Test-Path -LiteralPath $receipt | Should -BeTrue
+        Invoke-InstallerFixture $uninstaller "/S /CurrentUser _?=$installation" | Should -Be 0
+        Get-Content -LiteralPath $preferences -Raw | Should -BeExactly 'personal data'
+        Get-Content -LiteralPath (Join-Path $installation 'personal.txt') -Raw | Should -Match 'unowned data'
     }
 }

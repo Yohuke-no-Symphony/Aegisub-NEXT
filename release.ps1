@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 <#
 .SYNOPSIS
-Builds and publishes a Windows NSIS installer or macOS DMG into a fresh artifacts/releases directory.
+Builds and publishes a Windows setup executable with Nano Installer or macOS DMG into a fresh artifacts/releases directory.
 #>
 [CmdletBinding()]
 param(
@@ -17,7 +17,7 @@ param(
     [string[]] $RuntimeDependencyDirectory = @(),
     [string] $SigningIdentity = '-',
     [switch] $SkipBuild,
-    [string] $NsisPath,
+    [string] $NanoInstallerPath,
     [ValidateRange(1, 128)][int] $Jobs = 2
 )
 

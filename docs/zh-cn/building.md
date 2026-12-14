@@ -8,7 +8,9 @@
 
 原生构建需要 CMake、Ninja、编译器、共享 FFmpeg SDK 和 SDL3。macOS 使用 Homebrew 与 Apple SDK，Windows 使用 Scoop 和 x64 MinGW。版本由 `ffmpeg-toolchain.json` 及原生依赖清单定义，只有命令行工具的 FFmpeg 包不够；当前媒体锁定 FFmpeg 9.1、SDL3 3.4.16。
 
-首次使用或锁定版本更新后，运行一键安装。它在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备 SDK，补齐缺失的工具，并缓存 Whisper 的锁定源码。macOS 会准备 FFmpeg、SDL3 和 HDR SDK。Windows 会准备 Gyan FFmpeg 共享开发包、SDL3 MinGW 开发包、MSVC x64 CRT、NSIS，以及发布 Vulkan 版 Whisper 所需的 LunarG SDK 和 Visual Studio 2022 x64 C++ Build Tools。普通构建使用现有的系统工具和项目 SDK。
+首次使用或锁定版本更新后，运行一键安装。它在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备 SDK，补齐缺失的工具，并缓存 Whisper 的锁定源码。macOS 会准备 FFmpeg、SDL3 和 HDR SDK。Windows 会准备 Gyan FFmpeg 共享开发包、SDL3 MinGW 开发包、MSVC x64 CRT，以及发布 Vulkan 版 Whisper 所需的 LunarG SDK 和 Visual Studio 2022 x64 C++ Build Tools。普通构建使用现有的系统工具和项目 SDK。
+
+仅制作 Windows 安装包时需要 Nano Installer 1.x。请在打包机上安装同一套离线包内的 CLI 和 Windows x64 模板，确保两者支持布局版本 2、协议 2、计算表达式和卸载动作。依赖脚本检查 PATH，缺少工具时会提示。显式传入的 `-NanoInstallerPath` 无效时会报错。详见[发布说明](publishing.md)。
 
 ```powershell
 pwsh -NoProfile -File ./install-dependency.ps1

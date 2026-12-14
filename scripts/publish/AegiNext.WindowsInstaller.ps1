@@ -1,15 +1,6 @@
 #Requires -Version 7.2
 
-. (Join-Path $PSScriptRoot '../build/AegiNext.Nsis.ps1')
-
-function ConvertTo-AegiNextNsisLiteral
-{
-    param([Parameter(Mandatory)][AllowEmptyString()][string] $Value, [switch] $CompileTime)
-    if ($Value -match '[\x00-\x1f]') { throw 'NSIS strings cannot contain control characters.' }
-    if ($Value.Contains('${')) { throw 'NSIS paths cannot contain preprocessor references.' }
-    if ($CompileTime) { return $Value.Replace('"', '$\"') }
-    return $Value.Replace('$', '$$').Replace('"', '$\"')
-}
+. (Join-Path $PSScriptRoot '../build/AegiNext.NanoInstaller.ps1')
 
 function New-AegiNextWindowsInstaller
 {
@@ -17,106 +8,66 @@ function New-AegiNextWindowsInstaller
     param([Parameter(Mandatory)][string] $RepositoryRoot, [Parameter(Mandatory)][string] $PayloadDirectory,
         [Parameter(Mandatory)][string] $PublishDirectory, [Parameter(Mandatory)][string] $ProductVersion,
         [Parameter(Mandatory)][version] $FileVersion,
-        [Parameter(Mandatory)][ValidateSet('win-x64')][string] $RuntimeIdentifier, [Parameter(Mandatory)][string] $NsisCompiler)
+        [Parameter(Mandatory)][ValidateSet('win-x64')][string] $RuntimeIdentifier, [Parameter(Mandatory)][string] $Tag,
+        [Parameter(Mandatory)][string] $NanoInstallerCompiler)
     $payload = (Resolve-Path -LiteralPath $PayloadDirectory).ProviderPath
     $publish = (Resolve-Path -LiteralPath $PublishDirectory).ProviderPath
-    $scriptPath = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.WindowsInstaller.nsi'
+    $scriptPath = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.nsiw'
     $icon = Join-Path $RepositoryRoot 'src/AegiNext.Desktop/Assets/AppIcon.ico'
-    foreach ($path in @($scriptPath, $icon))
+    $logo = Join-Path $RepositoryRoot 'src/AegiNext.Desktop/Assets/AppIcon-256.png'
+    foreach ($path in @($scriptPath, $icon, $logo))
     {
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing Windows installer asset: $path" }
     }
-    foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe'))
+    foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'aegn-mcp.exe'))
     {
         if (!(Test-Path -LiteralPath (Join-Path $payload $name) -PathType Leaf)) { throw "Missing published Windows executable: $name" }
     }
-    $entries = @(Get-ChildItem -LiteralPath $payload -Recurse -Force)
-    if (@($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -or
-        ((Get-Item -LiteralPath $payload).Attributes -band [IO.FileAttributes]::ReparsePoint))
+    foreach ($name in @('Uninstall.exe', 'install-state.ini', '.nano-install.json', '.nano-transaction'))
     {
-        throw 'Windows installer payload cannot contain symbolic links or reparse points.'
-    }
-    $files = @($entries | Where-Object { !$_.PSIsContainer } | Sort-Object FullName)
-    $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    foreach ($entry in $entries)
-    {
-        $relative = [IO.Path]::GetRelativePath($payload, $entry.FullName).Replace('\', '/')
-        if (!$paths.Add($relative)) { throw "Duplicate Windows installer path: $relative" }
-        if ($relative -in @('Uninstall.exe', 'install-state.ini')) { throw "Reserved installer path in payload: $relative" }
+        if (Test-Path -LiteralPath (Join-Path $payload $name)) { throw "Reserved installer path in payload: $name" }
     }
     $null = ConvertTo-AegiNextProductVersion -Value $ProductVersion
     $fileVersionText = $FileVersion.ToString()
     if ($FileVersion.Revision -lt 0 -or @($fileVersionText.Split('.') | Where-Object { [int]$_ -gt 65534 }).Count) { throw "Invalid Windows file version: $FileVersion" }
     $installer = Join-Path $publish "AegiNext-$ProductVersion-$RuntimeIdentifier-setup.exe"
-    if (Test-Path -LiteralPath $installer) { throw "Installer destination already exists: $installer" }
-    if (!$PSCmdlet.ShouldProcess($installer, 'Compile Windows NSIS installer')) { return }
-    $staging = Join-Path ([IO.Path]::GetTempPath()) "AegiNext-nsis-$([Guid]::NewGuid().ToString('N'))"
+    if ((Test-Path -LiteralPath $installer) -or (Test-Path -LiteralPath "$installer.sig.json"))
+    {
+        throw "Installer destination already exists: $installer"
+    }
+    if (!$PSCmdlet.ShouldProcess($installer, 'Build and verify the Windows installer with Nano Installer')) { return }
+    $staging = Join-Path $publish ('.nano-stage-' + [guid]::NewGuid().ToString('N'))
+    [IO.Directory]::CreateDirectory($staging) | Out-Null
     try
     {
-        [IO.Directory]::CreateDirectory($staging) | Out-Null
-        $include = Join-Path $staging 'payload.nsh'
-        $lines = [Collections.Generic.List[string]]::new()
-        $lines.Add('!macro AegiNextInstallFiles')
-        foreach ($directory in $entries | Where-Object PSIsContainer | Sort-Object FullName)
-        {
-            $relative = [IO.Path]::GetRelativePath($payload, $directory.FullName).Replace('/', '\')
-            $lines.Add('CreateDirectory "$INSTDIR\' + (ConvertTo-AegiNextNsisLiteral $relative) + '"')
-        }
-        foreach ($file in $files)
-        {
-            $relativeDirectory = [IO.Path]::GetRelativePath($payload, $file.DirectoryName).Replace('/', '\')
-            $target = if ($relativeDirectory -eq '.') { '$INSTDIR' } else { '$INSTDIR\' + (ConvertTo-AegiNextNsisLiteral $relativeDirectory) }
-            $lines.Add("SetOutPath `"$target`"")
-            $lines.Add('File "/oname=' + (ConvertTo-AegiNextNsisLiteral $file.Name) + '" "' + (ConvertTo-AegiNextNsisLiteral $file.FullName -CompileTime) + '"')
-        }
-        $lines.Add('!macroend')
-        $lines.Add('!macro AegiNextCheckInstalledFiles')
-        foreach ($file in $files)
-        {
-            $relative = [IO.Path]::GetRelativePath($payload, $file.FullName).Replace('/', '\')
-            $lines.Add('!insertmacro AegiNextCheckFile "$INSTDIR\' + (ConvertTo-AegiNextNsisLiteral $relative) + '"')
-        }
-        $lines.Add('!macroend')
-        $lines.Add('!macro AegiNextUninstallFiles')
-        foreach ($file in $files)
-        {
-            $relative = [IO.Path]::GetRelativePath($payload, $file.FullName).Replace('/', '\')
-            $target = '$INSTDIR\' + (ConvertTo-AegiNextNsisLiteral $relative)
-            $lines.Add("Delete `"$target`"")
-            $lines.Add('!insertmacro AegiNextCheckDelete')
-        }
-        foreach ($directory in $entries | Where-Object PSIsContainer | Sort-Object { $_.FullName.Length } -Descending)
-        {
-            $relative = [IO.Path]::GetRelativePath($payload, $directory.FullName).Replace('/', '\')
-            $lines.Add('RMDir "$INSTDIR\' + (ConvertTo-AegiNextNsisLiteral $relative) + '"')
-        }
-        $lines.Add('!macroend')
-        [IO.File]::WriteAllLines($include, $lines, [Text.UTF8Encoding]::new($false))
-        $definitions = [ordered]@{
-            AEGINEXT_PRODUCT_VERSION = $ProductVersion
-            AEGINEXT_FILE_VERSION = $fileVersionText
-            AEGINEXT_OUTPUT_FILE = Join-Path $staging ([IO.Path]::GetFileName($installer))
-            AEGINEXT_ICON_FILE = (Resolve-Path -LiteralPath $icon).ProviderPath
-            AEGINEXT_PAYLOAD_INCLUDE = $include
-            AEGINEXT_ESTIMATED_SIZE = [math]::Ceiling(($files | Measure-Object Length -Sum).Sum / 1024)
-        }
-        $configuration = Join-Path $staging 'configuration.nsh'
-        $content = foreach ($entry in $definitions.GetEnumerator())
-        {
-            '!define ' + $entry.Key + ' "' + (ConvertTo-AegiNextNsisLiteral ([string]$entry.Value) -CompileTime) + '"'
-        }
-        [IO.File]::WriteAllLines($configuration, [string[]]$content, [Text.UTF8Encoding]::new($false))
-        $null = Invoke-AegiNextPublishCommand $NsisCompiler @('/NOCD', '/WX', '/V3', '/INPUTCHARSET', 'UTF8', "/DAEGINEXT_CONFIG_FILE=$configuration", $scriptPath) $RepositoryRoot -StreamOutput
+        $buildArguments = @('build', $scriptPath, '--define', "Payload=$payload", '--define', "ProductVersion=$ProductVersion",
+            '--define', "FileVersion=$fileVersionText", '--define', "Tag=$Tag", '--output', $staging)
+        $null = Invoke-AegiNextPublishCommand $NanoInstallerCompiler $buildArguments $RepositoryRoot -StreamOutput
         $compiled = Join-Path $staging ([IO.Path]::GetFileName($installer))
         if (!(Test-Path -LiteralPath $compiled -PathType Leaf) -or (Get-Item -LiteralPath $compiled).Length -eq 0)
         {
-            throw 'NSIS did not create a nonempty Windows installer.'
+            throw 'Nano Installer did not create the expected nonempty Windows installer.'
         }
-        Move-Item -LiteralPath $compiled -Destination $installer
+        $null = Invoke-AegiNextPublishCommand $NanoInstallerCompiler @('verify', $compiled) $RepositoryRoot -StreamOutput
+        $signed = Test-Path -LiteralPath "$compiled.sig.json" -PathType Leaf
+        if (($env:NANO_SIGN_KEY -and !$signed) -or ($signed -and (Get-Item -LiteralPath "$compiled.sig.json").Length -eq 0))
+        {
+            throw 'Nano Installer did not create the expected detached signature.'
+        }
+        if ($signed) { [IO.File]::Move("$compiled.sig.json", "$installer.sig.json") }
+        try
+        {
+            [IO.File]::Move($compiled, $installer)
+        }
+        catch
+        {
+            if ($signed) { [IO.File]::Delete("$installer.sig.json") }
+            throw
+        }
         return $installer
     }
     finally
     {
-        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -Confirm:$false }
     }
 }

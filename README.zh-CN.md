@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://aeginext.yosymph.com/">官方网站</a> ·
   <a href="docs/zh-cn/quick-start.md">快速开始</a> ·
   <a href="docs/zh-cn/README.md">中文文档</a> ·
   <a href="docs/en/README.md">English Docs</a>
@@ -139,7 +140,7 @@ pwsh -NoProfile -File ./build-native.ps1
 pwsh -NoProfile -File ./release.ps1 -SkipBuild
 ```
 
-在已有发布标签的提交上，`-SkipBuild` 复用上一条命令生成的 Release 原生库。请在目标系统打包，macOS 生成 DMG，Windows 生成 NSIS 安装包。产物位于 `artifacts/releases/` 下的新目录。
+在已有发布标签的提交上，`-SkipBuild` 复用上一条命令生成的 Release 原生库。请在目标系统打包，macOS 生成 DMG，Windows 生成 Nano Installer 安装包。产物位于 `artifacts/releases/` 下的新目录。
 
 环境配置、启动与调试见[构建指南](docs/zh-cn/building.md)，打包见[发布指南](docs/zh-cn/publishing.md)。
 

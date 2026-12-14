@@ -67,14 +67,14 @@ Describe 'Automatic platform release' {
             Invoke-AegiNextRelease -RepositoryRoot $Fixture -RuntimeIdentifier win-x64 -Configuration Debug `
                 -Tag 'rel/stable/1.2.3.1' -Version 1.2.3.1 -OutputDirectory $output -FfmpegRoot 'sdk/ffmpeg' -SdlRoot 'sdk/sdl' `
                 -LicenseDirectory 'notices' -RuntimeDependencyDirectory @('runtime/one', 'runtime/two') `
-                -SigningIdentity 'test identity' -SkipBuild -NsisPath 'tools/makensis.exe' -Jobs 4
+                -SigningIdentity 'test identity' -SkipBuild -NanoInstallerPath 'tools/nano-installer.exe' -Jobs 4
 
             Should -Invoke Invoke-AegiNextPublish -Times 1 -Exactly -ParameterFilter {
                 $Configuration -eq 'Debug' -and $Tag -eq 'rel/stable/1.2.3.1' -and $Version -eq [version]'1.2.3.1' -and
                 $OutputDirectory -eq $output -and $FfmpegRoot -eq 'sdk/ffmpeg' -and $SdlRoot -eq 'sdk/sdl' -and
                 $LicenseDirectory -eq 'notices' -and $RuntimeDependencyDirectory.Count -eq 2 -and
                 $RuntimeDependencyDirectory[0] -eq 'runtime/one' -and $RuntimeDependencyDirectory[1] -eq 'runtime/two' -and
-                $SigningIdentity -eq 'test identity' -and $SkipBuild -and $NsisPath -eq 'tools/makensis.exe' -and $Jobs -eq 4
+                $SigningIdentity -eq 'test identity' -and $SkipBuild -and $NanoInstallerPath -eq 'tools/nano-installer.exe' -and $Jobs -eq 4
             }
         }
     }
@@ -142,8 +142,8 @@ Describe 'Release command line entry point' {
         @'
 function Invoke-AegiNextRelease
 {
-    param($RepositoryRoot, [string] $Tag, [version] $Version, [switch] $Force, [switch] $SkipBuild, $NsisPath, $OutputDirectory)
-    if ($NsisPath -eq 'fail') { throw 'release fixture failure' }
+    param($RepositoryRoot, [string] $Tag, [version] $Version, [switch] $Force, [switch] $SkipBuild, $NanoInstallerPath, $OutputDirectory)
+    if ($NanoInstallerPath -eq 'fail') { throw 'release fixture failure' }
     $record = @{} + $PSBoundParameters
     if ($PSBoundParameters.ContainsKey('Version')) { $record.Version = $Version.ToString() }
     if ($PSBoundParameters.ContainsKey('Force')) { $record.Force = [bool]$Force }
@@ -181,7 +181,7 @@ Export-ModuleMember -Function Invoke-AegiNextRelease
 
     It 'returns a nonzero exit code and reports the packaging error' {
         $PSNativeCommandUseErrorActionPreference = $false
-        $output = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -NsisPath fail 2>&1
+        $output = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -NanoInstallerPath fail 2>&1
         $LASTEXITCODE | Should -Be 1
         ($output | Out-String) | Should -Match 'release fixture failure'
     }

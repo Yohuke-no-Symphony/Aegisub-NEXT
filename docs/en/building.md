@@ -8,7 +8,9 @@ Run the commands from the repository root with **PowerShell 7.2+**. On macOS, se
 
 Native builds need CMake, Ninja, a compiler, the shared FFmpeg SDK, and SDL3. macOS uses Homebrew and the Apple SDK; Windows uses Scoop and x64 MinGW. Versions are defined in `ffmpeg-toolchain.json` and native dependency manifests; a CLI-only FFmpeg distribution is insufficient. Current media locks are FFmpeg 9.1 and SDL3 3.4.16.
 
-Run the installer on first use or after dependency locks change. It prepares SDKs under `.dependencies/<RID>/<name>/<version>/`, installs missing tools, and caches pinned Whisper sources. On macOS it prepares FFmpeg, SDL3, and the HDR SDKs. On Windows it prepares the Gyan FFmpeg shared SDK, SDL3 MinGW SDK, MSVC x64 CRT, NSIS, and the LunarG SDK and Visual Studio 2022 x64 C++ Build Tools used to publish Vulkan Whisper. Ordinary builds use the prepared project SDKs and system tools.
+Run the installer on first use or after dependency locks change. It prepares SDKs under `.dependencies/<RID>/<name>/<version>/`, installs missing tools, and caches pinned Whisper sources. On macOS it prepares FFmpeg, SDL3, and the HDR SDKs. On Windows it prepares the Gyan FFmpeg shared SDK, SDL3 MinGW SDK, MSVC x64 CRT, and the LunarG SDK and Visual Studio 2022 x64 C++ Build Tools used to publish Vulkan Whisper. Ordinary builds use the prepared project SDKs and system tools.
+
+To create a Windows installer, install the Nano Installer 1.x CLI and matching Windows x64 templates from the same offline suite. They must support layout 2, protocol 2, computed expressions and uninstall actions. The dependency script warns if the tool is missing from PATH and fails on an invalid explicit `-NanoInstallerPath`. See [Publishing](publishing.md).
 
 ```powershell
 pwsh -NoProfile -File ./install-dependency.ps1

@@ -20,14 +20,14 @@ function Invoke-AegiNextRelease
         [string[]] $RuntimeDependencyDirectory = @(),
         [string] $SigningIdentity = '-',
         [switch] $SkipBuild,
-        [string] $NsisPath,
+        [string] $NanoInstallerPath,
         [ValidateRange(1, 128)][int] $Jobs = 2
     )
 
     $hostInfo = Get-AegiNextHost
     if ($hostInfo.Platform -notin @('MacOS', 'Windows'))
     {
-        throw "Unsupported release host: $($hostInfo.Platform). Use macOS for DMG or Windows for NSIS installers."
+        throw "Unsupported release host: $($hostInfo.Platform). Use macOS for DMG or Windows for Nano Installer packages."
     }
 
     $rid = Get-AegiNextRuntimeIdentifier -HostInfo $hostInfo -RuntimeIdentifier $RuntimeIdentifier

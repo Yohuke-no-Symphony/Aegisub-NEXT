@@ -333,7 +333,7 @@ function Invoke-AegiNextPublish
     param([Parameter(Mandatory)][string] $RepositoryRoot, [string] $RuntimeIdentifier,
         [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release', [string] $Tag, [version] $Version, [string] $FfmpegRoot, [string] $SdlRoot,
         [string] $OutputDirectory, [string] $LicenseDirectory, [string[]] $RuntimeDependencyDirectory = @(), [string] $SigningIdentity = '-', [switch] $SkipBuild, [switch] $CreateDmg,
-        [switch] $CreateInstaller, [string] $NsisPath, [switch] $AllowMissingTag,
+        [switch] $CreateInstaller, [string] $NanoInstallerPath, [switch] $AllowMissingTag,
         [ValidateRange(1, 128)][int] $Jobs = 2)
     $versionArguments = @{ RepositoryRoot = $RepositoryRoot; RequireRelease = $true }
     if ($Tag) { $versionArguments.Tag = $Tag }
@@ -346,8 +346,13 @@ function Invoke-AegiNextPublish
     if ($rid -notin @('osx-arm64', 'osx-x64', 'win-x64')) { throw "Unsupported publish RID $rid." }
     if ($CreateDmg -and $hostInfo.Platform -ne 'MacOS') { throw 'CreateDmg is only supported on macOS.' }
     if ($CreateInstaller -and $hostInfo.Platform -ne 'Windows') { throw 'CreateInstaller is only supported on Windows.' }
-    if ($NsisPath -and !$CreateInstaller) { throw 'NsisPath requires -CreateInstaller.' }
-    $nsisCompiler = if ($CreateInstaller) { Get-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot -NsisPath $NsisPath } else { $null }
+    if ($NanoInstallerPath -and !$CreateInstaller) { throw 'NanoInstallerPath requires -CreateInstaller.' }
+    if ($CreateInstaller)
+    {
+        $nanoCompiler = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $RepositoryRoot -NanoInstallerPath $NanoInstallerPath
+        $installerProject = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.nsiw'
+        $null = Invoke-AegiNextPublishCommand $nanoCompiler.Path @('validate', $installerProject, '--syntax-only') $RepositoryRoot
+    }
     $report = Get-AegiNextEnvironment -RepositoryRoot $RepositoryRoot -HostInfo $hostInfo -Target Workbench -FfmpegRoot $FfmpegRoot -SdlRoot $SdlRoot -RuntimeDependencyDirectory $RuntimeDependencyDirectory
     if (!$report.Ready) { throw "Publish environment is not ready: $($report.Checks | Where-Object Status -in @('Missing','Invalid','Unsupported') | ConvertTo-Json -Compress)" }
     $compilerRuntime = if ($hostInfo.Platform -eq 'Windows') { Get-AegiNextWindowsCompilerRuntime $report.NativePrefixes['cxx'] } else { $null }
@@ -535,8 +540,8 @@ function Invoke-AegiNextPublish
     if ($CreateInstaller)
     {
         $null = Test-AegiNextPublishedLocalization -PayloadDirectory $payload
-        Write-Information -InformationAction Continue -MessageData '[publish] Creating the NSIS installer (compressing the complete application payload)...'
-        $null = New-AegiNextWindowsInstaller -RepositoryRoot $RepositoryRoot -PayloadDirectory $payload -PublishDirectory $publishRoot -ProductVersion $versionText -FileVersion $buildVersion.FileVersion -RuntimeIdentifier $rid -NsisCompiler $nsisCompiler.Path
+        Write-Information -InformationAction Continue -MessageData '[publish] Building and verifying the Windows installer with Nano Installer...'
+        $null = New-AegiNextWindowsInstaller -RepositoryRoot $RepositoryRoot -PayloadDirectory $payload -PublishDirectory $publishRoot -ProductVersion $versionText -FileVersion $buildVersion.FileVersion -RuntimeIdentifier $rid -Tag $buildVersion.ReleaseTag -NanoInstallerCompiler $nanoCompiler.Path
     }
     Write-Information -InformationAction Continue -MessageData '[publish] Writing and verifying the SHA-256 package manifest...'
     foreach ($file in Get-ChildItem -LiteralPath $publishRoot -File -Recurse)

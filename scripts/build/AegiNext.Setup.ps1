@@ -99,21 +99,8 @@ function Test-AegiNextWindowsReleaseCompiler
 
 function Install-AegiNextWindowsReleaseToolchain
 {
-    param([string] $RepositoryRoot, [string] $CMake, [string] $NsisPath)
-    if (!(Get-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot -NsisPath $NsisPath -AllowMissing))
-    {
-        $scoop = Find-AegiNextCommand 'scoop'
-        if (!$scoop) { throw 'Scoop is required to install NSIS. Install Scoop, then retry.' }
-        $buckets = Invoke-AegiNextCommand $scoop @('bucket', 'list') $RepositoryRoot
-        if ($buckets.ExitCode -ne 0) { throw "Could not list Scoop buckets: $($buckets.Output)" }
-        if ($buckets.Output -notmatch '(?mi)^\s*extras(?:\s|$)')
-        {
-            Invoke-AegiNextSdkCommand $scoop @('bucket', 'add', 'extras') $RepositoryRoot
-        }
-        Invoke-AegiNextSdkCommand $scoop @('install', 'extras/nsis') $RepositoryRoot
-        $null = Get-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot
-    }
-
+    param([string] $RepositoryRoot, [string] $CMake, [string] $NanoInstallerPath)
+    $null = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $RepositoryRoot -NanoInstallerPath $NanoInstallerPath -AllowMissing
     $probe = Test-AegiNextWindowsReleaseCompiler $CMake
     if ($probe.ExitCode -eq 0) { return }
 
@@ -155,7 +142,7 @@ function Invoke-AegiNextDependencyInstall
         [Parameter(Mandatory)][string] $RepositoryRoot,
         [string] $FfmpegRoot,
         [string] $SdlRoot,
-        [string] $NsisPath,
+        [string] $NanoInstallerPath,
         [ValidateRange(1, 128)][int] $Jobs = 2
     )
     $RepositoryRoot = (Resolve-Path -LiteralPath $RepositoryRoot).ProviderPath
@@ -164,9 +151,9 @@ function Invoke-AegiNextDependencyInstall
     {
         throw "AegiNext dependency setup requires macOS or Windows. Current host: $($hostInfo.Platform)."
     }
-    if ($NsisPath -and $hostInfo.Platform -ne 'Windows')
+    if ($NanoInstallerPath -and $hostInfo.Platform -ne 'Windows')
     {
-        throw '-NsisPath applies to Windows only.'
+        throw '-NanoInstallerPath applies to Windows only.'
     }
 
     $rid = Get-AegiNextRuntimeIdentifier -HostInfo $hostInfo
@@ -205,10 +192,10 @@ function Invoke-AegiNextDependencyInstall
     if ($hostInfo.Platform -eq 'Windows')
     {
         $null = Get-AegiNextWhisperVulkanSdk $RepositoryRoot -HostInfo $hostInfo
-        Install-AegiNextWindowsReleaseToolchain $RepositoryRoot $reports[0].NativePrefixes['cmake'] $NsisPath
+        Install-AegiNextWindowsReleaseToolchain $RepositoryRoot $reports[0].NativePrefixes['cmake'] $NanoInstallerPath
         $null = Get-AegiNextWhisperSpirvSource $RepositoryRoot
     }
     $null = Get-AegiNextWhisperSource $RepositoryRoot
-    Write-Information -InformationAction Continue -MessageData "AegiNext build and release dependencies are ready: $rid."
+    Write-Information -InformationAction Continue -MessageData "AegiNext build dependencies are ready: $rid."
     return 0
 }

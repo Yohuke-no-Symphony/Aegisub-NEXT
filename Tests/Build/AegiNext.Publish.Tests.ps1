@@ -206,6 +206,12 @@ Describe 'Platform publishing boundaries' {
             }
             Mock Invoke-AegiNextPublishCommand {
                 param($FilePath, $Arguments)
+                if ($Arguments[0] -eq 'validate')
+                {
+                    $FilePath | Should -Be 'fixture-nano-installer'
+                    $Arguments | Should -Be @('validate', (Join-Path $root 'scripts/publish/AegiNext.nsiw'), '--syntax-only')
+                    return ''
+                }
                 if ($Arguments[0] -eq 'publish')
                 {
                     $FilePath | Should -Be 'fixture-dotnet'
@@ -239,10 +245,11 @@ Describe 'Platform publishing boundaries' {
                 throw 'Unexpected publish command.'
             }
             Mock Copy-AegiNextWindowsDependencyClosure { @([pscustomobject]@{ Source = (Join-Path $Fixture 'msvc/x64/Microsoft.VC145.CRT/vcruntime140.dll'); Path = 'vcruntime140.dll' }) }
-            Mock Get-AegiNextNsisCompiler { [pscustomobject]@{ Path = 'fixture-makensis'; Version = '3.13' } }
+            Mock Get-AegiNextNanoInstallerCompiler { [pscustomobject]@{ Path = 'fixture-nano-installer'; Version = '1.0.0' } }
             Mock New-AegiNextWindowsInstaller {
-                param($PayloadDirectory, $PublishDirectory, $ProductVersion, $FileVersion, $RuntimeIdentifier, $NsisCompiler)
-                $NsisCompiler | Should -Be 'fixture-makensis'
+                param($PayloadDirectory, $PublishDirectory, $ProductVersion, $FileVersion, $RuntimeIdentifier, $NanoInstallerCompiler, $Tag)
+                $NanoInstallerCompiler | Should -Be 'fixture-nano-installer'
+                $Tag | Should -BeExactly $script:publishBuildVersion.ReleaseTag
                 $FileVersion.ToString() | Should -Be $script:publishBuildVersion.FileVersion
                 Test-Path -LiteralPath (Join-Path $PayloadDirectory 'media-runtime.json') | Should -BeTrue
                 Test-Path -LiteralPath (Join-Path $PayloadDirectory 'licenses') | Should -BeTrue
@@ -396,7 +403,8 @@ Describe 'Platform publishing boundaries' {
             $manifest.OperatingSystemPolicy.RequiredRuntimePolicy.Source | Should -Be 'https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md'
             if ($CreateInstaller)
             {
-                Should -Invoke Get-AegiNextNsisCompiler -Times 1 -Exactly
+                Should -Invoke Get-AegiNextNanoInstallerCompiler -Times 1 -Exactly
+                Should -Invoke Invoke-AegiNextPublishCommand -Times 1 -Exactly -ParameterFilter { $Arguments[0] -eq 'validate' }
                 Should -Invoke New-AegiNextWindowsInstaller -Times 1 -Exactly
                 @($manifest.Files | Where-Object Path -eq "AegiNext-$ExpectedVersion-win-x64-setup.exe").Count | Should -Be 1
                 $installer = Join-Path $Fixture "published command fixture/AegiNext-$ExpectedVersion-win-x64-setup.exe"
@@ -411,7 +419,8 @@ Describe 'Platform publishing boundaries' {
             }
             else
             {
-                Should -Invoke Get-AegiNextNsisCompiler -Times 0 -Exactly
+                Should -Invoke Get-AegiNextNanoInstallerCompiler -Times 0 -Exactly
+                Should -Invoke Invoke-AegiNextPublishCommand -Times 0 -Exactly -ParameterFilter { $Arguments[0] -eq 'validate' }
                 Should -Invoke New-AegiNextWindowsInstaller -Times 0 -Exactly
                 @($manifest.Files | Where-Object Path -like '*-setup.exe').Count | Should -Be 0
             }

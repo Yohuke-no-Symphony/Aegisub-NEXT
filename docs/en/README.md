@@ -23,7 +23,7 @@ Start with [Quickstart](quick-start.md): create a project, time a subtitle, and 
 | Guide | What to do |
 |---|---|
 | [Building](building.md) | Set up dependencies, run, debug, and test |
-| [Publishing](publishing.md) | Create and verify application packages |
+| [Publishing](publishing.md) | Build and verify portable packages, Nano Installer setups and DMGs |
 | [Architecture](architecture.md) | Find modules and storage contracts |
 | [Workspace integration](composable-workspace.md) | Panels, controls, layouts, localization, and effect-library storage |
 | [Media](media.md) | Work with probing, decoding, clocks, and preview |

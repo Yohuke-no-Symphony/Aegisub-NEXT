@@ -11,6 +11,7 @@
 </p>
 
 <p align="center">
+  <a href="https://aeginext.yosymph.com/">Official website</a> ·
   <a href="docs/en/quick-start.md">Quickstart</a> ·
   <a href="docs/en/README.md">English Docs</a> ·
   <a href="docs/zh-cn/README.md">中文文档</a>
@@ -137,7 +138,7 @@ pwsh -NoProfile -File ./build-native.ps1
 pwsh -NoProfile -File ./release.ps1 -SkipBuild
 ```
 
-On a tagged release commit, `-SkipBuild` reuses the Release native libraries from the previous step. Run on the target OS to create a macOS DMG or Windows NSIS installer under `artifacts/releases/`.
+On a tagged release commit, `-SkipBuild` reuses the Release native libraries from the previous step. Run on the target OS to create a macOS DMG or Windows Nano Installer installer under `artifacts/releases/`.
 
 See [Building](docs/en/building.md) for setup, launching, and debugging, or [Publishing](docs/en/publishing.md) for packaging.
 

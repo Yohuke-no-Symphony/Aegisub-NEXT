@@ -19,34 +19,79 @@ Describe 'Windows installer publishing boundaries' {
         }
     }
 
-    It 'requires CreateInstaller when an explicit NSIS path is supplied' {
+    It 'requires CreateInstaller when an explicit Nano Installer path is supplied' {
         InModuleScope AegiNext.Publish {
-            { Invoke-AegiNextPublish -RepositoryRoot '.' -NsisPath 'makensis.exe' } | Should -Throw '*NsisPath requires -CreateInstaller*'
+            { Invoke-AegiNextPublish -RepositoryRoot '.' -NanoInstallerPath 'nano-installer.exe' } | Should -Throw '*NanoInstallerPath requires -CreateInstaller*'
         }
     }
 
-    It 'fails NSIS preflight before building or writing a publish directory' {
+    It 'fails Nano Installer preflight before building or writing a publish directory' {
         InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive } {
             param($Fixture)
             Mock Get-AegiNextHost { [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64' } }
-            Mock Get-AegiNextNsisCompiler { throw 'Missing NSIS compiler fixture.' }
+            Mock Get-AegiNextNanoInstallerCompiler { throw 'Missing Nano Installer compiler fixture.' }
             Mock Get-AegiNextEnvironment { throw 'Must not inspect the build environment.' }
             Mock Invoke-AegiNextBuild { throw 'Must not build.' }
             $output = Join-Path $Fixture 'no partial publish'
-            { Invoke-AegiNextPublish -RepositoryRoot '.' -CreateInstaller -OutputDirectory $output } | Should -Throw '*Missing NSIS*'
+            { Invoke-AegiNextPublish -RepositoryRoot '.' -CreateInstaller -OutputDirectory $output } | Should -Throw '*Missing Nano Installer*'
             Test-Path -LiteralPath $output | Should -BeFalse
             Should -Invoke Get-AegiNextEnvironment -Times 0 -Exactly
             Should -Invoke Invoke-AegiNextBuild -Times 0 -Exactly
         }
     }
+
+    It 'rejects an incompatible DSL before inspecting the build environment or creating output' {
+        InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive; Repository = $repository } {
+            param($Fixture, $Repository)
+            Mock Get-AegiNextHost { [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64' } }
+            Mock Get-AegiNextNanoInstallerCompiler { [pscustomobject]@{ Path = 'same version.exe'; Version = '1.0.0' } }
+            Mock Invoke-AegiNextPublishCommand { throw 'Unsupported UninstallActions section.' }
+            Mock Get-AegiNextEnvironment { throw 'Must not inspect the build environment.' }
+            Mock Invoke-AegiNextBuild { throw 'Must not build.' }
+            $project = Join-Path $Repository 'scripts/publish/AegiNext.nsiw'
+            $output = Join-Path $Fixture 'no partial publish'
+            { Invoke-AegiNextPublish -RepositoryRoot $Repository -CreateInstaller -OutputDirectory $output } |
+                Should -Throw '*Unsupported UninstallActions*'
+            Should -Invoke Invoke-AegiNextPublishCommand -Times 1 -Exactly -ParameterFilter {
+                $FilePath -eq 'same version.exe' -and $WorkingDirectory -eq $Repository -and
+                $Arguments.Count -eq 3 -and $Arguments[0] -eq 'validate' -and
+                $Arguments[1] -eq $project -and $Arguments[2] -eq '--syntax-only'
+            }
+            Should -Invoke Get-AegiNextEnvironment -Times 0 -Exactly
+            Should -Invoke Invoke-AegiNextBuild -Times 0 -Exactly
+            Test-Path -LiteralPath $output | Should -BeFalse
+        }
+    }
 }
 
-Describe 'NSIS compiler discovery' {
-    It 'reports a missing compiler on PATH and in standard installation directories' {
+Describe 'Nano Installer compiler discovery' {
+    It 'reports a missing compiler on PATH without searching standard installation directories' {
         InModuleScope AegiNext.Publish {
             Mock Find-AegiNextCommand { $null }
             Mock Test-Path { $false }
-            { Get-AegiNextNsisCompiler -RepositoryRoot '.' } | Should -Throw '*Missing NSIS compiler*'
+            { Get-AegiNextNanoInstallerCompiler -RepositoryRoot '.' } | Should -Throw '*Missing Nano Installer compiler*'
+        }
+    }
+
+    It 'honors an explicit compiler path during optional dependency checks' {
+        InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive } {
+            param($Fixture)
+            Mock Find-AegiNextCommand { throw 'Must not fall back.' }
+            $missing = Join-Path $Fixture 'missing.exe'
+            { Get-AegiNextNanoInstallerCompiler -RepositoryRoot '.' -NanoInstallerPath $missing -AllowMissing } |
+                Should -Throw '*Missing Nano Installer compiler*'
+        }
+    }
+
+    It 'discovers a compatible CLI through PATH without downloading a tool' {
+        InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive } {
+            param($Fixture)
+            $script:nanoPath = Join-Path $Fixture 'on-path.exe'
+            Set-Content -LiteralPath $script:nanoPath -Value 'fixture'
+            Mock Find-AegiNextCommand { $script:nanoPath } -ParameterFilter { $Name -eq 'nano-installer' }
+            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = '{"version":"1.0.1","protocol":2,"layoutVersions":[1,2],"templateReady":true}' } }
+            (Get-AegiNextNanoInstallerCompiler -RepositoryRoot $Fixture).Path | Should -Be $script:nanoPath
+            Should -Invoke Find-AegiNextCommand -Times 1 -Exactly
         }
     }
 
@@ -56,23 +101,23 @@ Describe 'NSIS compiler discovery' {
             $compiler = Join-Path $Fixture 'broken compiler.exe'
             Set-Content -LiteralPath $compiler -Value 'fixture'
             Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 5; Output = 'Fixture failure' } }
-            { Get-AegiNextNsisCompiler -RepositoryRoot '.' -NsisPath $compiler } | Should -Throw '*version query failed*'
+            { Get-AegiNextNanoInstallerCompiler -RepositoryRoot '.' -NanoInstallerPath $compiler } | Should -Throw '*version query failed*'
         }
     }
 
     It 'validates an explicit compiler path containing spaces' {
         InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive } {
             param($Fixture)
-            $compiler = Join-Path $Fixture 'NSIS tools/makensis.exe'
+            $compiler = Join-Path $Fixture 'Nano Installer tools/nano-installer.exe'
             [IO.Directory]::CreateDirectory((Split-Path $compiler)) | Out-Null
             Set-Content -LiteralPath $compiler -Value 'compiler fixture'
             Mock Find-AegiNextCommand { throw 'Explicit paths must not fall back to PATH.' }
-            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = 'v3.13' } }
-            $result = Get-AegiNextNsisCompiler -RepositoryRoot $Fixture -NsisPath $compiler
+            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = '{"version":"1.1.0-beta.3","protocol":2,"layoutVersions":[1,2],"templateReady":true}' } }
+            $result = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $Fixture -NanoInstallerPath $compiler
             $result.Path | Should -Be $compiler
-            $result.Version | Should -Be '3.13'
+            $result.Version | Should -Be '1.1.0-beta.3'
             Should -Invoke Invoke-AegiNextCommand -Times 1 -Exactly -ParameterFilter {
-                $FilePath -eq $compiler -and $Arguments.Count -eq 1 -and $Arguments[0] -eq '/VERSION'
+                $FilePath -eq $compiler -and $Arguments.Count -eq 2 -and $Arguments[0] -eq '--version' -and $Arguments[1] -eq '--json'
             }
         }
     }
@@ -82,28 +127,36 @@ Describe 'NSIS compiler discovery' {
             param($Fixture)
             Mock Find-AegiNextCommand { throw 'Must not fall back.' }
             $missing = Join-Path $Fixture 'missing.exe'
-            { Get-AegiNextNsisCompiler -RepositoryRoot '.' -NsisPath $missing } | Should -Throw '*Missing NSIS compiler*'
+            { Get-AegiNextNanoInstallerCompiler -RepositoryRoot '.' -NanoInstallerPath $missing } | Should -Throw '*Missing Nano Installer compiler*'
         }
     }
 
-    It 'rejects unsupported or unrecognizable version <Version>' -TestCases @(
-        @{ Version = 'v2.51' }
-        @{ Version = 'v3.10' }
+    It 'rejects unsupported or incomplete CLI metadata <Version>' -TestCases @(
+        @{ Version = '{"version":"1.0.0","protocol":1,"templateReady":true}' }
+        @{ Version = '{"version":"2.0.0","protocol":2,"layoutVersions":[1,2],"templateReady":true}' }
+        @{ Version = '{"version":"0.9.9","protocol":2,"layoutVersions":[1,2],"templateReady":true}' }
+        @{ Version = '{"version":"1.0.0","protocol":2,"templateReady":true}' }
+        @{ Version = '{"version":"1.0.0","protocol":2,"layoutVersions":[1],"templateReady":true}' }
+        @{ Version = '{"version":"1.0.0","protocol":2,"layoutVersions":["2"],"templateReady":true}' }
+        @{ Version = '{"version":"1.0.0","protocol":2,"layoutVersions":[1,2],"templateReady":false}' }
+        @{ Version = '{"version":"1.0.0","protocol":2,"layoutVersions":[1,2],"templateReady":"true"}' }
+        @{ Version = '{"version":"1.0.0","protocol":"2","layoutVersions":[1,2],"templateReady":true}' }
+        @{ Version = '{"version":"1.0.0","protocol":2,"layoutVersions":[1,2]}' }
         @{ Version = 'unexpected output' }
     ) {
         param($Version)
         InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive; Version = $Version } {
             param($Fixture, $Version)
-            $compiler = Join-Path $Fixture 'old-makensis.exe'
+            $compiler = Join-Path $Fixture 'old-nano-installer.exe'
             Set-Content -LiteralPath $compiler -Value 'compiler fixture'
-            $script:nsisVersionFixture = $Version
-            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = $script:nsisVersionFixture } }
-            { Get-AegiNextNsisCompiler -RepositoryRoot $Fixture -NsisPath $compiler } | Should -Throw '*Requires NSIS 3.11 or newer*'
+            $script:nanoVersionFixture = $Version
+            Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = $script:nanoVersionFixture } }
+            { Get-AegiNextNanoInstallerCompiler -RepositoryRoot $Fixture -NanoInstallerPath $compiler } | Should -Throw '*Requires Nano Installer 1.x*'
         }
     }
 }
 
-Describe 'NSIS package compilation' {
+Describe 'Nano Installer package compilation' {
     It 'rejects an out-of-range Windows file version <FileVersion> before invoking the compiler' -TestCases @(
         @{ FileVersion = '65535.1.0.271' }
         @{ FileVersion = '0.65535.0.271' }
@@ -115,13 +168,13 @@ Describe 'NSIS package compilation' {
             param($Fixture, $Repository, $FileVersion)
             $payload = Join-Path $Fixture "invalid version payload $FileVersion"
             [IO.Directory]::CreateDirectory($payload) | Out-Null
-            foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe'))
+            foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'aegn-mcp.exe'))
             {
                 Set-Content -LiteralPath (Join-Path $payload $name) -Value 'fixture'
             }
             $installerArguments = @{
                 RepositoryRoot = $Repository; PayloadDirectory = $payload; PublishDirectory = $Fixture
-                ProductVersion = '0.1.0'; FileVersion = $FileVersion; RuntimeIdentifier = 'win-x64'; NsisCompiler = 'fixture'
+                ProductVersion = '0.1.0'; FileVersion = $FileVersion; RuntimeIdentifier = 'win-x64'; NanoInstallerCompiler = 'fixture'; Tag = 'rel/stable/0.1.0.1'
             }
             Mock Invoke-AegiNextPublishCommand { throw 'Compiler must not be invoked.' }
             { New-AegiNextWindowsInstaller @installerArguments -WhatIf } |
@@ -140,16 +193,20 @@ Describe 'NSIS package compilation' {
                 Set-Content -LiteralPath (Join-Path $payload $name) -Value 'fixture'
             }
             Mock Invoke-AegiNextPublishCommand { throw 'Compiler must not be invoked.' }
-            $arguments = @{ RepositoryRoot = $Repository; PayloadDirectory = $payload; PublishDirectory = $Fixture; ProductVersion = '0.1.0'; FileVersion = '0.1.0.271'; RuntimeIdentifier = 'win-x64'; NsisCompiler = 'fixture' }
+            $arguments = @{ RepositoryRoot = $Repository; PayloadDirectory = $payload; PublishDirectory = $Fixture; ProductVersion = '0.1.0'; FileVersion = '0.1.0.271'; RuntimeIdentifier = 'win-x64'; NanoInstallerCompiler = 'fixture'; Tag = 'rel/stable/0.1.0.1' }
             { New-AegiNextWindowsInstaller @arguments } |
                 Should -Throw '*aegnc.exe*'
             Should -Invoke Invoke-AegiNextPublishCommand -Times 0 -Exactly
         }
     }
 
-    It 'compiles explicit file ownership lists and cleans staging (<Outcome>)' -TestCases @(
+    It 'supplies separate build arguments, verifies the installer and cleans staging (<Outcome>)' -TestCases @(
         @{ Outcome = 'Success' }
+        @{ Outcome = 'Signed' }
+        @{ Outcome = 'EmptySignature' }
+        @{ Outcome = 'MissingSignature' }
         @{ Outcome = 'CompilerFailure' }
+        @{ Outcome = 'VerificationFailure' }
         @{ Outcome = 'MissingOutput' }
         @{ Outcome = 'EmptyOutput' }
     ) {
@@ -159,53 +216,79 @@ Describe 'NSIS package compilation' {
             $publish = Join-Path $Fixture "publish with spaces $Outcome"
             $payload = Join-Path $publish 'AegiNext'
             [IO.Directory]::CreateDirectory((Join-Path $payload 'tools/nested')) | Out-Null
-            foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'tools/nested/dollar$sign.txt', "tools/nested/quote's.txt"))
+            foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'aegn-mcp.exe', 'tools/nested/dollar$sign.txt', "tools/nested/quote's.txt"))
             {
                 Set-Content -LiteralPath (Join-Path $payload $name) -Value 'published fixture'
             }
             Set-Content -LiteralPath (Join-Path $publish 'package-manifest.json') -Value 'must not be installed'
             $script:installerStaging = $null
-            $script:installerIncludes = $null
+            $script:outcome = $Outcome
+            $script:expectedTemplate = Join-Path $Repository 'scripts/publish/AegiNext.nsiw'
+            $script:payloadPath = (Resolve-Path -LiteralPath $payload).ProviderPath
+            $script:fileName = 'AegiNext-0.1.0-beta.0-win-x64-setup.exe'
             Mock Invoke-AegiNextPublishCommand {
                 param($FilePath, $Arguments)
-                $FilePath | Should -Be 'fixture-makensis'
-                $Arguments | Should -Contain '/WX'
-                $Arguments | Should -Contain '/INPUTCHARSET'
-                $Arguments | Should -Contain 'UTF8'
-                $configPath = ($Arguments | Where-Object { $_.StartsWith('/DAEGINEXT_CONFIG_FILE=') }).Substring('/DAEGINEXT_CONFIG_FILE='.Length)
-                $script:installerStaging = Split-Path $configPath
-                $config = Get-Content -LiteralPath $configPath -Raw
-                $config | Should -Match 'AEGINEXT_PRODUCT_VERSION "0.1.0-beta.0"'
-                $config | Should -Match 'AEGINEXT_FILE_VERSION "0.1.0.271"'
-                $includePath = Join-Path $script:installerStaging 'payload.nsh'
-                $script:installerIncludes = Get-Content -LiteralPath $includePath -Raw
-                if ($Outcome -eq 'CompilerFailure') { throw 'Fixture compiler failure.' }
-                if ($Outcome -ne 'MissingOutput')
+                $FilePath | Should -Be 'fixture-nano-installer'
+                if ($Arguments[0] -eq 'verify')
                 {
-                    $outputPath = Join-Path $script:installerStaging 'AegiNext-0.1.0-beta.0-win-x64-setup.exe'
-                    [IO.File]::WriteAllBytes($outputPath, $(if ($Outcome -eq 'EmptyOutput') { [byte[]]@() } else { [Text.Encoding]::UTF8.GetBytes('installer fixture') }))
+                    $Arguments.Count | Should -Be 2
+                    $Arguments[1] | Should -Be (Join-Path $script:installerStaging $script:fileName)
+                    if ($script:outcome -eq 'VerificationFailure') { throw 'Verification failed.' }
+                    return 'verified'
                 }
-                return 'compiled fixture'
+                $script:installerStaging = $Arguments[-1]
+                $Arguments | Should -Be @('build', $script:expectedTemplate, '--define', "Payload=$script:payloadPath",
+                    '--define', 'ProductVersion=0.1.0-beta.0', '--define', 'FileVersion=0.1.0.271',
+                    '--define', 'Tag=rel/beta/0.1.0.0', '--output', $script:installerStaging)
+                $target = Join-Path $script:installerStaging $script:fileName
+                if ($script:outcome -eq 'CompilerFailure') { throw 'Compiler failed.' }
+                if ($script:outcome -ne 'MissingOutput')
+                {
+                    $bytes = if ($script:outcome -eq 'EmptyOutput') { [byte]0 } else { [byte]1 }
+                    [IO.File]::WriteAllBytes($target, [byte[]]::new($bytes))
+                    if ($script:outcome -in @('Signed', 'EmptySignature'))
+                    {
+                        $signature = if ($script:outcome -eq 'Signed') { 'signed metadata' } else { '' }
+                        [IO.File]::WriteAllText("$target.sig.json", $signature)
+                    }
+                }
+                return 'compiled'
             }
-            $arguments = @{ RepositoryRoot = $Repository; PayloadDirectory = $payload; PublishDirectory = $publish; ProductVersion = '0.1.0-beta.0'; FileVersion = '0.1.0.271'; RuntimeIdentifier = 'win-x64'; NsisCompiler = 'fixture-makensis' }
+            $arguments = @{
+                RepositoryRoot = $Repository; PayloadDirectory = $payload; PublishDirectory = $publish
+                ProductVersion = '0.1.0-beta.0'; FileVersion = '0.1.0.271'; Tag = 'rel/beta/0.1.0.0'
+                RuntimeIdentifier = 'win-x64'; NanoInstallerCompiler = 'fixture-nano-installer'
+            }
             $invoke = { New-AegiNextWindowsInstaller @arguments }
-            $installer = Join-Path $publish 'AegiNext-0.1.0-beta.0-win-x64-setup.exe'
-            if ($Outcome -eq 'Success')
+            $installer = Join-Path $publish $script:fileName
+            $script:signKey = $env:NANO_SIGN_KEY
+            $env:NANO_SIGN_KEY = if ($Outcome -in @('Signed', 'MissingSignature')) { 'fixture.pem' } else { $null }
+            try
             {
-                & $invoke | Should -Be $installer
-                Test-Path -LiteralPath $installer | Should -BeTrue
+                if ($Outcome -in @('Success', 'Signed'))
+                {
+                    & $invoke | Should -Be $installer
+                    Test-Path -LiteralPath $installer | Should -BeTrue
+                    if ($Outcome -eq 'Signed')
+                    {
+                        Get-Content -LiteralPath "$installer.sig.json" -Raw | Should -BeExactly 'signed metadata'
+                    }
+                    Should -Invoke Invoke-AegiNextPublishCommand -Times 1 -Exactly -ParameterFilter { $Arguments[0] -eq 'verify' }
+                    { New-AegiNextWindowsInstaller @arguments } | Should -Throw '*already exists*'
+                }
+                else
+                {
+                    $invoke | Should -Throw
+                    Test-Path -LiteralPath $installer | Should -BeFalse
+                    Test-Path -LiteralPath "$installer.sig.json" | Should -BeFalse
+                }
             }
-            else
+            finally
             {
-                $invoke | Should -Throw
-                Test-Path -LiteralPath $installer | Should -BeFalse
+                $env:NANO_SIGN_KEY = $script:signKey
             }
+            $script:installerStaging | Should -Not -BeNullOrEmpty
             Test-Path -LiteralPath $script:installerStaging | Should -BeFalse
-            $script:installerIncludes | Should -Match 'Delete "\$INSTDIR\\tools\\nested\\dollar\$\$sign.txt"'
-            $script:installerIncludes | Should -Match 'AegiNextCheckFile "\$INSTDIR\\aegn-exporter.exe"'
-            $script:installerIncludes | Should -Match 'AegiNextCheckFile "\$INSTDIR\\aegnc.exe"'
-            $script:installerIncludes | Should -Not -Match 'package-manifest.json|RMDir /r'
-            $script:installerIncludes.IndexOf('RMDir "$INSTDIR\tools\nested"') | Should -BeLessThan $script:installerIncludes.IndexOf('RMDir "$INSTDIR\tools"')
         }
     }
 
@@ -214,21 +297,38 @@ Describe 'NSIS package compilation' {
             param($Fixture, $Repository)
             $payload = Join-Path $Fixture 'reserved payload'
             [IO.Directory]::CreateDirectory($payload) | Out-Null
-            foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'install-state.ini'))
+            foreach ($name in @('aegi-next.exe', 'aegn-exporter.exe', 'aegnc.exe', 'aegn-mcp.exe', 'install-state.ini'))
             {
                 Set-Content -LiteralPath (Join-Path $payload $name) -Value 'fixture'
             }
-            $arguments = @{ RepositoryRoot = $Repository; PayloadDirectory = $payload; PublishDirectory = $Fixture; ProductVersion = '0.1.0'; FileVersion = '0.1.0.271'; RuntimeIdentifier = 'win-x64'; NsisCompiler = 'fixture' }
+            $arguments = @{ RepositoryRoot = $Repository; PayloadDirectory = $payload; PublishDirectory = $Fixture; ProductVersion = '0.1.0'; FileVersion = '0.1.0.271'; RuntimeIdentifier = 'win-x64'; NanoInstallerCompiler = 'fixture'; Tag = 'rel/stable/0.1.0.1' }
             { New-AegiNextWindowsInstaller @arguments } | Should -Throw '*Reserved installer path*'
         }
     }
 
-    It 'rejects control characters in generated NSIS strings' {
-        InModuleScope AegiNext.Publish {
-            { ConvertTo-AegiNextNsisLiteral "file`nSection injected" } | Should -Throw '*control characters*'
-            ConvertTo-AegiNextNsisLiteral 'dollar$sign"quote' | Should -Be 'dollar$$sign$\"quote'
-            ConvertTo-AegiNextNsisLiteral 'dollar$sign.txt' -CompileTime | Should -Be 'dollar$sign.txt'
-            { ConvertTo-AegiNextNsisLiteral '${AEGINEXT_INJECTED}' -CompileTime } | Should -Throw '*preprocessor references*'
+    It 'preserves existing identity, shortcuts and all four entry points in the checked-in project' {
+        $scriptText = Get-Content -LiteralPath (Join-Path $repository 'scripts/publish/AegiNext.nsiw') -Raw
+        foreach ($line in @('Id=AegiNext', 'Legacy=NSIS', 'RegistryId=AegiNext', 'DesktopShortcut=false', 'StartMenuShortcut=true',
+            'Name=AegiNEXT', 'Required=aegi-next.exe,aegn-exporter.exe,aegnc.exe,aegn-mcp.exe', 'Supported=en-US,zh-CN,ja-JP'))
+        {
+            ($scriptText -split '\r?\n') -ccontains $line | Should -BeTrue
+        }
+    }
+
+    It 'offers localized, opt-in cleanup limited to the AegiNext profile' {
+        $source = Get-Content -LiteralPath (Join-Path $repository 'scripts/publish/AegiNext.nsiw') -Raw
+        $sections = $source -split '(?m)(?=^\[)'
+        $uninstall = $sections | Where-Object { $_.StartsWith('[Uninstall]') }
+        foreach ($locale in @('', '.zh-CN', '.ja-JP'))
+        {
+            $uninstall | Should -Match ('(?m)^CleanupText' + [regex]::Escape($locale) + '=\S')
+        }
+        $actions = @($sections | Where-Object { $_.StartsWith('[UninstallActions.') })
+        $actions.Count | Should -Be 1
+        $lines = $actions[0] -split '\r?\n'
+        foreach ($line in @('Type=RemoveDirectory', 'Root=ProductAppData', 'Target=.', 'Condition=Uninstall.Cleanup'))
+        {
+            $lines -ccontains $line | Should -BeTrue
         }
     }
 }

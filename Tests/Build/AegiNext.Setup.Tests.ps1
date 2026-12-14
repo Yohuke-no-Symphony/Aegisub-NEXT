@@ -123,10 +123,10 @@ Describe 'Native modules build plan' {
 }
 
 Describe 'Windows release tools' {
-    It 'reuses a configured NSIS compiler and the tested x64 C++ toolchain' {
+    It 'reuses a configured Nano Installer compiler and the tested x64 C++ toolchain' {
         InModuleScope AegiNext.Build -Parameters @{ Root = $TestDrive } {
             param($Root)
-            Mock Get-AegiNextNsisCompiler { [pscustomobject]@{ Path = 'makensis.exe'; Version = '3.13' } }
+            Mock Get-AegiNextNanoInstallerCompiler { [pscustomobject]@{ Path = 'nano-installer.exe'; Version = '1.0.0' } }
             Mock Test-AegiNextWindowsReleaseCompiler { [pscustomobject]@{ ExitCode = 0; Output = '' } }
             Mock Invoke-AegiNextSdkCommand { throw 'Ready tools must not be reinstalled.' }
             Mock Invoke-AegiNextWinGetInstall { throw 'Ready tools must not be reinstalled.' }
@@ -139,16 +139,16 @@ Describe 'Windows release tools' {
         }
     }
 
-    It 'adds the Scoop extras bucket and installs the x64 C++ workload when missing' {
+    It 'keeps Nano Installer optional and installs only the missing x64 C++ workload' {
         InModuleScope AegiNext.Build -Parameters @{ Root = $TestDrive } {
             param($Root)
-            Mock Get-AegiNextNsisCompiler { if (!$AllowMissing) { [pscustomobject]@{ Path = 'makensis.exe'; Version = '3.13' } } }
+            Mock Get-AegiNextNanoInstallerCompiler { if (!$AllowMissing) { [pscustomobject]@{ Path = 'nano-installer.exe'; Version = '1.0.0' } } }
             Mock Test-AegiNextWindowsReleaseCompiler {
                 if ($script:vsInstallerRan) { [pscustomobject]@{ ExitCode = 0; Output = '' } }
                 else { [pscustomobject]@{ ExitCode = 1; Output = 'Missing C++ compiler' } }
             }
             Mock Test-Path { $false } -ParameterFilter { $LiteralPath -like '*vswhere.exe' }
-            Mock Find-AegiNextCommand { 'scoop-fixture' } -ParameterFilter { $Name -eq 'scoop' }
+            Mock Find-AegiNextCommand { throw 'Must not install Nano Installer through Scoop.' } -ParameterFilter { $Name -eq 'scoop' }
             Mock Invoke-AegiNextCommand { [pscustomobject]@{ ExitCode = 0; Output = 'main' } }
             Mock Invoke-AegiNextSdkCommand {}
             Mock Invoke-AegiNextWinGetInstall { $script:vsInstallerRan = $true }
@@ -156,8 +156,8 @@ Describe 'Windows release tools' {
 
             Install-AegiNextWindowsReleaseToolchain $Root 'cmake-fixture'
 
-            Should -Invoke Invoke-AegiNextSdkCommand -Times 1 -Exactly -ParameterFilter { $Arguments -join ' ' -eq 'bucket add extras' }
-            Should -Invoke Invoke-AegiNextSdkCommand -Times 1 -Exactly -ParameterFilter { $Arguments -join ' ' -eq 'install extras/nsis' }
+            Should -Invoke Invoke-AegiNextSdkCommand -Times 0 -Exactly
+            Should -Invoke Get-AegiNextNanoInstallerCompiler -Times 1 -Exactly -ParameterFilter { $AllowMissing }
             Should -Invoke Invoke-AegiNextWinGetInstall -Times 1 -Exactly -ParameterFilter {
                 $Package -eq 'Microsoft.VisualStudio.2022.BuildTools' -and $Options[1] -like '*Microsoft.VisualStudio.Component.VC.Tools.x86.x64*'
             }
