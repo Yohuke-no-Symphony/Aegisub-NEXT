@@ -13,7 +13,7 @@ internal sealed class SpectrumTransformPlan
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size);
         if ((size & (size - 1)) != 0 || !Enum.IsDefined(window))
         {
-            throw new ArgumentException("FFT 网格或窗函数无效。");
+            throw new ArgumentException("The FFT grid or window function is invalid.");
         }
         Window = new double[size];
         Reversed = new int[size];

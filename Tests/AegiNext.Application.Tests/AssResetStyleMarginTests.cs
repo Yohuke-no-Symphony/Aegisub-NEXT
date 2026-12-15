@@ -3,10 +3,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Tests;
 
-/// <summary>通过公开文件交换验证最终重置样式的整行边距。</summary>
+/// <summary>The final reset of the margin for entire rows in the style was achieved through exchange of public documents.</summary>
 public sealed class AssResetStyleMarginTests
 {
-    /// <summary>重置所在正文位置不改变最终样式控制整行边距的规则。</summary>
+    /// <summary>Resetting the position in the main text does not change the final style, but it does control the margin of the entire line.</summary>
     [Theory]
     [InlineData(@"{\rAlternate}Fj Fj Fj Fj")]
     [InlineData(@"Fj Fj {\rAlternate}Fj Fj")]
@@ -22,7 +22,7 @@ public sealed class AssResetStyleMarginTests
         AssertFileRoundTrip(parsed, 640, 360);
     }
 
-    /// <summary>非零 Dialogue 边距逐轴覆盖最终样式，零值继承该样式。</summary>
+    /// <summary>For non-zero values, the dialog margins will be applied layer by layer to create the final style. For zero-valued elements, they will inherit this style.</summary>
     [Theory]
     [InlineData(0, 0, 0, 280, 280, 70)]
     [InlineData(7, 0, 0, 7, 280, 70)]
@@ -37,7 +37,7 @@ public sealed class AssResetStyleMarginTests
         AssertFileRoundTrip(parsed, 640, 360);
     }
 
-    /// <summary>样式与 Dialogue 两种来源都只按各轴画布比例缩放一次。</summary>
+    /// <summary>Both "Style" and "Dialogue" are scaled once, based on the proportions of each axis in the canvas.</summary>
     [Fact]
     public void FinalStyleAndDialogueMarginsScaleOnceOnTheirOwnAxes()
     {
@@ -46,7 +46,7 @@ public sealed class AssResetStyleMarginTests
         AssertFileRoundTrip(parsed, 1280, 1080);
     }
 
-    /// <summary>裸重置及未知样式回到 Dialogue 原样式，保留逐轴 Dialogue 覆盖。</summary>
+    /// <summary>Return to the original style of Dialogue with naked resets and unknown styles. Keep the per-axis Dialogue overrides intact.</summary>
     [Theory]
     [InlineData(@"{\rAlternate}Fj Fj{\r} Fj Fj", false)]
     [InlineData(@"{\rAlternate}Fj Fj Fj Fj{\r}", false)]
@@ -60,7 +60,7 @@ public sealed class AssResetStyleMarginTests
         AssertFileRoundTrip(parsed, 640, 360);
     }
 
-    /// <summary>边距重置不覆盖全局首个对齐标签或已经解析的显式位置。</summary>
+    /// <summary>The margin reset does not override the globally first-aligned tag or explicitly defined positions that have already been resolved.</summary>
     [Theory]
     [InlineData(@"\an5\pos(230,120)\rAlternate")]
     [InlineData(@"\pos(230,120)\rAlternate\an5")]
@@ -78,7 +78,7 @@ public sealed class AssResetStyleMarginTests
         AssertFileRoundTrip(parsed, 640, 360);
     }
 
-    /// <summary>空对齐标签仍从当前重置样式取值，边距修复不改变其规则。</summary>
+    /// <summary>Empty alignment labels still take their values from the current reset style. The margin fixing does not change their properties.</summary>
     [Theory]
     [InlineData("an")]
     [InlineData("a")]
@@ -93,7 +93,7 @@ public sealed class AssResetStyleMarginTests
         AssertFileRoundTrip(parsed, 640, 360);
     }
 
-    /// <summary>工程来源编辑继续保留原生整行边距和位置。</summary>
+    /// <summary>The project editor continues to retain the native margin and position for each row.</summary>
     [Theory]
     [InlineData(@"\r")]
     [InlineData(@"\rMissing")]

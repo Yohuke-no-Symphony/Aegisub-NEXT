@@ -1,6 +1,6 @@
 namespace AegiNext.Media.Audio;
 
-/// <summary>输出时钟的观测依据；设备失效时不能继续把最后读数作为可信播放位置。</summary>
+/// <summary>The basis for observing the output clock; when the device fails, it is not possible to continue using the last reading as a reliable playback position.</summary>
 public enum AudioClockQuality
 {
     UNAVAILABLE,

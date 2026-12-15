@@ -3,10 +3,10 @@ using AegiNext.Export.Presets;
 
 namespace AegiNext.Export.Tests.Presets;
 
-/// <summary>个人压制预设库的完整提交、冲突保护和生命周期验证。</summary>
+/// <summary>The complete submission, conflict handling, and lifecycle verification of the personal rendered video export preset library.</summary>
 public sealed class VideoExportPresetLibraryTests
 {
-    /// <summary>本地库缺失时只发布空集合，不创建用户文件。</summary>
+    /// <summary>When the local database is missing, only an empty collection will be published, and no user files will be created.</summary>
     [Fact]
     public async Task MissingLibraryLoadsEmptyWithoutCreatingAFile()
     {
@@ -22,7 +22,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Throws<ArgumentException>(() => new VideoExportPresetLibrary("relative.aegiexports"));
     }
 
-    /// <summary>并发提交不丢失项目，修改、子集导出和删除可从磁盘读回。</summary>
+    /// <summary>Concurrent commits do not result in the loss of items. Modifications, subset exports, and deletions can be read back from the disk.</summary>
     [Fact]
     public async Task ConcurrentUpsertsEditExportAndRemovePreserveWholeLibrary()
     {
@@ -53,7 +53,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>第一次操作先加载已有库；损坏本地文件不能由修改操作覆盖。</summary>
+    /// <summary>For the first operation, please load the existing libraries first. Local files that are damaged cannot be overwritten through modification operations.</summary>
     [Fact]
     public async Task FirstMutationLoadsExistingLibraryAndRefusesCorruptFiles()
     {
@@ -75,7 +75,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Equal("invalid JSON", await File.ReadAllTextAsync(path));
     }
 
-    /// <summary>全部输入文件验证通过后一次提交，并保持既有预设和导入顺序。</summary>
+    /// <summary>After the entire input file passes the verification, it will be committed once, maintaining the existing preset and import order.</summary>
     [Fact]
     public async Task MultipleFilesImportAllPresetsAndReadBackInOrder()
     {
@@ -99,7 +99,7 @@ public sealed class VideoExportPresetLibraryTests
             (await VideoExportPresetStore.LoadAsync(path)).Presets.ToArray());
     }
 
-    /// <summary>后续损坏文件不会使已读取的文件部分入库。</summary>
+    /// <summary>Any subsequent damage to the files will not result in the recorded portions of the read files being saved properly.</summary>
     [Fact]
     public async Task LaterInvalidFilePreservesSnapshotAndDisk()
     {
@@ -121,7 +121,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>跨文件或与现有库的身份、名称冲突整体拒绝，不静默替换。</summary>
+    /// <summary>Rejection due to conflicts with existing libraries or identities. No silent replacement is allowed.</summary>
     [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]
@@ -150,7 +150,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
     }
 
-    /// <summary>取消、空批次、非法修改和未知删除均保留已经提交的库。</summary>
+    /// <summary>Commitments to the database remain intact even if the commits are canceled, empty batches are created, illegal modifications occur, or deletions are performed for reasons unknown.</summary>
     [Fact]
     public async Task CancellationEmptyBatchAndInvalidMutationsPreserveSnapshotAndDisk()
     {
@@ -178,7 +178,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>文件选择期间库变化时，单条导出仍使用先前捕获的不可变内容。</summary>
+    /// <summary>When the library changes during file selection, single exports still use the previously captured immutable content.</summary>
     [Fact]
     public async Task SnapshotExportUsesCapturedContentAndDoesNotModifyLibrary()
     {
@@ -200,7 +200,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
     }
 
-    /// <summary>多条导出固定捕获集合，后续库修改和输入集合修改不影响同一文件中的预设。</summary>
+    /// <summary>Exporting multiple preset collections does not affect the presets in the same file, as subsequent library modifications and input collection changes will not impact those presets.</summary>
     [Fact]
     public async Task BatchSnapshotExportCapturesSelectionAndDoesNotReadOrModifyLibrary()
     {
@@ -228,7 +228,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>非法批量中的身份冲突、名称冲突或参数错误均不能替换已有导出目标。</summary>
+    /// <summary>In the illegal batch, any identity conflicts, name conflicts, or parameter errors will not allow replacing existing exported targets.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -260,7 +260,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>真实父目录符号链接别名不能绕过绝对库路径保护；Windows 运行环境必须允许创建符号链接。</summary>
+    /// <summary>Real parent directory symbolic links cannot bypass the protection based on absolute library paths. The Windows operating system must allow the creation of symbolic links.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -301,7 +301,7 @@ public sealed class VideoExportPresetLibraryTests
         }
     }
 
-    /// <summary>子集或快照不能覆盖当前库，非法导出不能替换现有目标。</summary>
+    /// <summary>Subsets or snapshots cannot cover the current database. Illegal exports cannot replace existing targets.</summary>
     [Fact]
     public async Task ExportCannotOverwriteLibraryOrReplaceTargetWithInvalidContent()
     {
@@ -327,7 +327,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>磁盘提交失败不能提前发布待写入快照。</summary>
+    /// <summary>If the disk commit fails, it is not possible to publish the data that needs to be written to the snapshot in advance.</summary>
     [Fact]
     public async Task CommitFailureRetainsPublishedSnapshotAndCleansTemporaryFiles()
     {
@@ -346,7 +346,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>加载损坏文件保留最后成功发布的内存快照及原损坏文件。</summary>
+    /// <summary>Load the damaged file and retain the memory snapshot of the last successful release, along with the original damaged file.</summary>
     [Fact]
     public async Task FailedReloadKeepsLastSuccessfulSnapshotAndPreservesCorruptFile()
     {
@@ -363,7 +363,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Equal("invalid JSON", await File.ReadAllTextAsync(path));
     }
 
-    /// <summary>操作持有库时拒绝释放，失败释放不损伤当前操作和后续提交。</summary>
+    /// <summary>Rejecting the release when the operation is in progress does not cause any damage to the current operation or subsequent commits.</summary>
     [Fact]
     public async Task ActiveExportRejectsDisposeAndLibraryRemainsUsableAfterCompletion()
     {
@@ -381,7 +381,7 @@ public sealed class VideoExportPresetLibraryTests
         Assert.Equal(2, library.Snapshot.Presets.Length);
     }
 
-    /// <summary>释放后的库拒绝新操作，重复释放安全。</summary>
+    /// <summary>The released database refuses new operations, resulting in repeated security breaches.</summary>
     [Fact]
     public async Task DisposedLibraryRejectsFurtherOperations()
     {

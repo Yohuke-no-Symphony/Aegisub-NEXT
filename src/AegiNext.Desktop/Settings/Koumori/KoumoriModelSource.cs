@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings.Koumori;
 
-/// <summary>自动打轴模型的加载来源。</summary>
+/// <summary>The source of loading for the automatic timing model.</summary>
 public enum KoumoriModelSource
 {
     BUNDLED,

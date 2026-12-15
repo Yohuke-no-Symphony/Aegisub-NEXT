@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>冻结三维画布手势的原生属性和文字范围，由宿主先提交已有草稿。</summary>
+/// <summary>Freeze the native properties of the three-dimensional canvas and the text range. The host should first commit the existing draft.</summary>
 public sealed class CanvasSpatialGestureStartingEventArgs(Guid layerId, AnimationTrackTarget target) : EventArgs
 {
     public Guid LayerId { get; } = layerId;

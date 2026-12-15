@@ -19,7 +19,7 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>通过真实滚轮输入验证持久化缓存缩放后的双层发布和 Skia 像素覆盖。</summary>
+/// <summary>Verified the persistence of cache scaling and double-layer publishing through real-wheel input, as well as Skia pixel coverage.</summary>
 public sealed class TimelineRapidZoomAnalysisUiTests
 {
     private static JsonSerializerOptions CaptureJsonOptions { get; } = new()
@@ -27,7 +27,7 @@ public sealed class TimelineRapidZoomAnalysisUiTests
         WriteIndented = true
     };
 
-    /// <summary>不同片长从窄视口连续缩小到全片，在普通和高 DPI 宽矮时间线中完整绘制缓存双层。</summary>
+    /// <summary>The cache is continuously reduced from a narrow viewport to full size for different piece lengths. The double-layer cache is fully rendered in both normal and high DPI width timelines.</summary>
     [AvaloniaTheory]
     [InlineData(30, 1d)]
     [InlineData(60, 1d)]
@@ -61,11 +61,11 @@ public sealed class TimelineRapidZoomAnalysisUiTests
         Assert.Equal(scaling, model.RenderScaling);
         Assert.True(timeline.Viewport.Width > 0 && timeline.Viewport.Height > 0);
         Assert.Equal(24, timeline.RulerHeight);
-        Assert.True(timeline.Viewport.Height >= 240, "频谱像素验收需要完整的标尺高度和足够的音频绘制区域。");
+        Assert.True(timeline.Viewport.Height >= 240, "For spectral pixel acceptance, a complete scale height and sufficient audio rendering area are required.");
         if (scaling > 1)
         {
             Assert.InRange(timeline.Bounds.Height, 250, 300);
-            Assert.True(timeline.Bounds.Width > 1300, "高 DPI 用例需要覆盖截图相近的宽矮时间线。");
+            Assert.True(timeline.Bounds.Width > 1300, "The high-DPI case requires a wide, short timeline comparable to the screenshot.");
         }
         Assert.True(TimelineDrawingCache.CanCache(timeline.Bounds.Size, scaling, 5));
         model.Viewport = timeline.Viewport with
@@ -97,7 +97,7 @@ public sealed class TimelineRapidZoomAnalysisUiTests
             context.Window.MouseWheel(pointer, new(0, -6), RawInputModifiers.Control);
             while (timeline.VisibleDuration < duration)
             {
-                Assert.True(wheelEvents < 40, "真实 Ctrl+滚轮没有按预期扩大视口。");
+                Assert.True(wheelEvents < 40, "The Ctrl+mouse wheel gesture did not zoom out the viewport as expected.");
                 var scale = timeline.PixelsPerSecond;
                 context.Window.MouseWheel(pointer, new(0, -2), RawInputModifiers.Control);
                 Assert.True(timeline.PixelsPerSecond < scale);
@@ -139,7 +139,7 @@ public sealed class TimelineRapidZoomAnalysisUiTests
                 }
                 else
                 {
-                    Assert.True(level > 150, $"媒体内频谱列 {column}（中心 {center}）没有预期的音频能量。");
+                    Assert.True(level > 150, $"Spectrogram column {column} within the media (centered at {center}) does not contain the expected audio energy.");
                 }
             }
             Assert.Equal(originalPosition, context.Session.ProjectPosition);
@@ -165,9 +165,9 @@ public sealed class TimelineRapidZoomAnalysisUiTests
             var coverage = CountCoverage(image, timeline, duration, scaling);
             Save(context, timeline, image, duration, scaling, wheelEvents, source, finalViewport, waveform, spectrum, coverage);
             Assert.True(coverage.WaveformColumns >= coverage.Columns * 0.95,
-                $"最终视口仅 {coverage.WaveformColumns}/{coverage.Columns} 个像素列绘制了波形。");
+                $"The waveform covers only {coverage.WaveformColumns}/{coverage.Columns} pixel columns in the final viewport.");
             Assert.True(coverage.SpectrumColumns >= coverage.Columns * 0.95,
-                $"最终视口仅 {coverage.SpectrumColumns}/{coverage.Columns} 个像素列绘制了频谱能量。");
+                $"Spectral energy covers only {coverage.SpectrumColumns}/{coverage.Columns} pixel columns in the final viewport.");
         }
         finally
         {

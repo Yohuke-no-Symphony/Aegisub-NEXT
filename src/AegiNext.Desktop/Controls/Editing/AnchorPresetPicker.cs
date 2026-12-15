@@ -8,7 +8,7 @@ using Avalonia.Layout;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>仅提供九个非拉伸锚点的复用视图；通过标准按钮保留键盘与无障碍操作。</summary>
+/// <summary>Only nine non-stretch anchors are provided for reuse views; standard buttons are used to maintain keyboard accessibility and usability.</summary>
 public sealed class AnchorPresetPicker : UserControl
 {
     private readonly AnchorPresetGlyph[] glyphs = new AnchorPresetGlyph[9];
@@ -20,7 +20,7 @@ public sealed class AnchorPresetPicker : UserControl
         "BottomLeft", "BottomCenter", "BottomRight"
     ];
 
-    /// <summary>构造九宫格，每个格子显示父画布和对应单点 anchor。</summary>
+    /// <summary>Create a nine-square grid, where each cell displays the parent canvas and the corresponding single-anchor point.</summary>
     public AnchorPresetPicker()
     {
         var grid = new Grid
@@ -50,7 +50,7 @@ public sealed class AnchorPresetPicker : UserControl
 
     public event EventHandler<AnchorPresetSelectionEventArgs>? PresetSelected;
 
-    /// <summary>显示当前 anchor 与 pivot；连续数值无需强制吸附到预设。</summary>
+    /// <summary>Display the current anchor and pivot positions; continuous values do not need to be forced to the preset positions.</summary>
     public void SetSelection(ScenePoint? anchor, ScenePoint? pivot)
     {
         foreach (var glyph in glyphs)

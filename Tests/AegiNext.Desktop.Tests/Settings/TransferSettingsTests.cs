@@ -4,11 +4,11 @@ using AegiNext.Export.Presets;
 
 namespace AegiNext.Desktop.Tests.Settings;
 
-/// <summary>验证设置交换页的操作状态与既有草稿离开保护。</summary>
+/// <summary>Verify that the operation status of the exchange page is set correctly, and that there are no drafts left in the protection state.</summary>
 [Collection("Workspace session")]
 public sealed class TransferSettingsTests
 {
-    /// <summary>只有完成预览才能登记恢复，繁忙期间所有交换命令均禁用。</summary>
+    /// <summary>Previews must be completed before registration can proceed. During busy periods, all exchange commands are disabled.</summary>
     [Fact]
     public void PreviewAndPendingStatesControlAvailableOperations()
     {
@@ -38,7 +38,7 @@ public sealed class TransferSettingsTests
         Assert.False(model.RestartCommand.CanExecute(null));
     }
 
-    /// <summary>语言刷新和其他窗口的恢复状态更新保留已选文件及本机目录选择。</summary>
+    /// <summary>Language refresh and the restoration of the status of other windows are performed while keeping the selected files and local directories intact.</summary>
     [Fact]
     public void PresentationRefreshPreservesImportPreviewAndWorkspaceChoice()
     {
@@ -56,7 +56,7 @@ public sealed class TransferSettingsTests
         Assert.False(model.RestartCommand.CanExecute(null));
     }
 
-    /// <summary>分离效果库后，压制预设的草稿仍可取消进入设置传输页。</summary>
+    /// <summary>After separating the effect library, the draft of the rendered video export can still be canceled and moved to the settings page.</summary>
     [Fact]
     public async Task TransferNavigationRetainsExistingTemplateLeaveGuard()
     {

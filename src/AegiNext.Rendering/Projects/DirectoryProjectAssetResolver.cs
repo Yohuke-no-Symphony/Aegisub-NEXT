@@ -3,12 +3,12 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>从显式工程目录解析资源并校验可选 SHA-256。</summary>
+/// <summary>Parse resources from the explicit project directory and validate the optional SHA-256.</summary>
 public sealed class DirectoryProjectAssetResolver : IProjectAssetResolver
 {
     private readonly string projectDirectory;
 
-    /// <summary>绑定工程目录。</summary>
+    /// <summary>Bind the project directory.</summary>
     public DirectoryProjectAssetResolver(string projectDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);

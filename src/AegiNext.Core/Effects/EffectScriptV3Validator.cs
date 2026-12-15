@@ -12,14 +12,14 @@ internal static class EffectScriptV3Validator
             !Enum.IsDefined(script.ShortClipPolicy) || script.Parameters.IsDefault || script.Statements.IsDefault ||
             script.Statements.IsEmpty && (!script.Segments.IsEmpty || !script.Scopes.IsEmpty))
         {
-            throw new EffectScriptException("脚本标识、策略或声明集合无效。");
+            throw new EffectScriptException("The script identifier, policy, or declaration set is invalid.");
         }
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var parameter in script.Parameters)
         {
             if (parameter is null || string.IsNullOrEmpty(parameter.Name) || !names.Add(parameter.Name) || parameter.Options.IsDefault || parameter.Suggestions.IsDefault)
             {
-                throw new EffectScriptException("参数声明重复或无效。");
+                throw new EffectScriptException("The parameters are declared repeatedly or are invalid.");
             }
             EffectScriptParameterBinder.Validate(parameter.DefaultValue, parameter.Line, parameter.Column);
         }
@@ -51,7 +51,7 @@ internal static class EffectScriptV3Validator
                 case EffectScriptStatementKind.FOR:
                     if (symbols.ContainsKey(statement.Name) || statement.Name is "clip" or "effect" or "group" or "base")
                     {
-                        throw Error(statement, "循环索引只读，不能遮蔽已有变量。");
+                        throw Error(statement, "A loop index is read-only and cannot shadow an existing variable.");
                     }
                     foreach (var expression in expressions)
                     {
@@ -85,7 +85,7 @@ internal static class EffectScriptV3Validator
                     var property = EffectScriptParser.ParseProperty(statement.Text, statement.Line, statement.Column).Property;
                     if (property == EffectScriptProperty.PATH_PROGRESS && statement.ValueKind != EffectScriptValueKind.ABSOLUTE)
                     {
-                        throw Error(statement, "path-progress 需要显式数值。");
+                        throw Error(statement, "The path-progress property requires an explicit numeric value.");
                     }
                     if (statement.ValueKind == EffectScriptValueKind.BASE)
                     {
@@ -101,15 +101,15 @@ internal static class EffectScriptV3Validator
                     var actual = EffectScriptExpressionEvaluator.Infer(expressions[1], symbols);
                     if (actual != expected && !(property == EffectScriptProperty.ROTATION && actual == EffectScriptParameterKind.VECTOR3))
                     {
-                        throw Error(statement, "关键帧值维度与属性不匹配。");
+                        throw Error(statement, "The keyframe value dimension does not match the attribute.");
                     }
                     if (expected == EffectScriptParameterKind.COLOR && statement.ValueKind is not (EffectScriptValueKind.ABSOLUTE or EffectScriptValueKind.BASE))
                     {
-                        throw Error(statement, "颜色只支持 rgba 或 base。");
+                        throw Error(statement, "Colors can only be in the rgba or base format.");
                     }
                     if (property == EffectScriptProperty.PATH_PROGRESS && statement.ValueKind != EffectScriptValueKind.ABSOLUTE)
                     {
-                        throw Error(statement, "path-progress 需要显式数值。");
+                        throw Error(statement, "The path-progress property requires an explicit numeric value.");
                     }
                     break;
             }
@@ -139,7 +139,7 @@ internal static class EffectScriptV3Validator
         }
         if (expression.Text != function || count >= 0 && expression.Arguments.Length != count || count < 0 && expression.Arguments.IsEmpty)
         {
-            throw new EffectScriptException("目标或分组构造器参数无效。", expression.Line, expression.Column);
+            throw new EffectScriptException("Invalid parameters for the target or group constructor.", expression.Line, expression.Column);
         }
         foreach (var argument in expression.Arguments)
         {
@@ -151,7 +151,7 @@ internal static class EffectScriptV3Validator
     {
         if (EffectScriptExpressionEvaluator.Infer(expression, symbols) != kind)
         {
-            throw new EffectScriptException("表达式类型或单位不匹配。", expression.Line, expression.Column);
+            throw new EffectScriptException("The expression type or units do not match.", expression.Line, expression.Column);
         }
     }
 

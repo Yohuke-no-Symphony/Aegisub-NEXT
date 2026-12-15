@@ -633,7 +633,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
         QueueKoumoriSnapAnalysis();
     }
 
-    /// <summary>等待会话任务结束并释放资源；重复调用等待同一次释放。</summary>
+    /// <summary>Wait for the session task to complete and release resources. Repeat the process until the same resource is released.</summary>
     public ValueTask DisposeAsync()
     {
         if (closeOperation is { IsCompleted: false } pendingClose)

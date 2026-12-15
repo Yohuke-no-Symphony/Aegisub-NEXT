@@ -1,6 +1,7 @@
 using AegiNext.Application;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Media.Playback;
@@ -281,7 +282,8 @@ public sealed class UnavailableProjectMediaWorkflowTests
         await ProjectStore.SaveAsync(document with { Width = 2 }, path);
         var mismatch = await workflow.OpenProjectAsync(path);
         Assert.Equal(ProjectOpenStatus.FAILED, mismatch.Status);
-        Assert.IsType<InvalidDataException>(mismatch.Error);
+        Assert.Equal(Localization.Get("Workbench.MediaBindingDimensionMismatch"),
+            Assert.IsType<InvalidDataException>(mismatch.Error).Message);
         Assert.Equal(0, context.Dialogs.UnavailableMediaRequests);
         Assert.Null(context.Session.ProjectPath);
     }

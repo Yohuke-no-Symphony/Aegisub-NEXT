@@ -8,14 +8,14 @@ public sealed partial class SubtitleTimelineControl
     private Point? clipPastePointer;
     private bool clipPasteDisposed;
 
-    /// <summary>按当前视口将时间线内的鼠标位置投影为粘贴轨道和时间；无有效落点时返回空。</summary>
+    /// <summary>Project the mouse position within the timeline to the track and time based on the current viewport. If there is no valid drop point, it will return an empty result.</summary>
     public TimelineClipContextEventArgs? GetClipPasteTarget(KeyModifiers modifiers = KeyModifiers.None)
     {
         return !clipPasteDisposed && VisualRoot is not null && IsEffectivelyVisible && !HasActiveDrag && clipPastePointer is { } point
             ? ClipPasteTargetAt(point, modifiers) : null;
     }
 
-    /// <summary>将素材拖放位置投影到实际轨道与量化时间。</summary>
+    /// <summary>Drag and drop the material onto the appropriate position to project it onto the actual track and quantify the time.</summary>
     public TimelineClipContextEventArgs? GetClipPlacementTarget(Point point, KeyModifiers modifiers = KeyModifiers.None)
     {
         return !clipPasteDisposed && VisualRoot is not null && IsEffectivelyVisible && !HasActiveDrag

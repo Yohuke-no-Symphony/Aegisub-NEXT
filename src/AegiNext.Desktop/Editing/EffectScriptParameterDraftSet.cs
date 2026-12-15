@@ -3,12 +3,12 @@ using AegiNext.Core.Effects;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>组合模板参数草稿并原子捕获完整的强类型参数集合。</summary>
+/// <summary>The draft of the compose template parameters is captured atomically, along with a complete set of strongly typed parameters.</summary>
 public sealed class EffectScriptParameterDraftSet
 {
     private readonly EffectScript script;
 
-    /// <summary>解析源码并应用持久参数或模板默认值。</summary>
+    /// <summary>Analyze the source code and apply persistent parameters or template defaults as needed.</summary>
     public EffectScriptParameterDraftSet(string source, IReadOnlyDictionary<string, EffectScriptParameterValue>? values = null)
     {
         script = EffectScriptParser.Parse(source);
@@ -33,7 +33,7 @@ public sealed class EffectScriptParameterDraftSet
         }
     }
 
-    /// <summary>全部字段有效时返回带默认值的不可变参数，失败时保留原文。</summary>
+    /// <summary>When all fields are valid, immutable parameters with default values are returned. In case of failure, the original values remain unchanged.</summary>
     public bool TryCapture(out ImmutableDictionary<string, EffectScriptParameterValue> values)
     {
         var builder = ImmutableDictionary.CreateBuilder<string, EffectScriptParameterValue>(StringComparer.Ordinal);
@@ -53,7 +53,7 @@ public sealed class EffectScriptParameterDraftSet
         return valid;
     }
 
-    /// <summary>接受成功提交的参数并清除其草稿脏状态。</summary>
+    /// <summary>Accept the parameters that have been successfully committed and clear their draft dirty states.</summary>
     public void Accept(IReadOnlyDictionary<string, EffectScriptParameterValue> values)
     {
         foreach (var row in Rows)
@@ -62,7 +62,7 @@ public sealed class EffectScriptParameterDraftSet
         }
     }
 
-    /// <summary>将全部参数恢复为模板声明的默认值。</summary>
+    /// <summary>Restore all parameters to the default values specified in the template.</summary>
     public void ResetDefaults()
     {
         foreach (var row in Rows)

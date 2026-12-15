@@ -6,10 +6,10 @@ using AegiNext.Media.Decoding;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>成片尺寸回执只允许实际 AMF AV1 编码报告的右侧和底部补边。</summary>
+/// <summary>The batch size notice only allows for trimming the right and bottom edges of the report that have been encoded for AMF and AV1.</summary>
 public sealed class VideoExportGeometryTests
 {
-    /// <summary>经过验证的 AMF 补边必须保留编码后的实际尺寸。</summary>
+    /// <summary>The verified AMF edge-filling methods must maintain the encoded actual dimensions.</summary>
     [Theory]
     [InlineData(1920, 1080, 0, 0)]
     [InlineData(1920, 1082, 2, 0)]
@@ -26,7 +26,7 @@ public sealed class VideoExportGeometryTests
         ExportMuxer.ValidateCompletedVideo(request, encoded, CreateVideoStream(width, height));
     }
 
-    /// <summary>丢失尺寸回执的旧 worker 不能通过当前提交边界。</summary>
+    /// <summary>The old worker that lost the size confirmation cannot pass through the current commit boundary.</summary>
     [Theory]
     [InlineData("{\"type\":\"complete\",\"encoder\":\"av1_amf\"}")]
     [InlineData("{\"type\":\"complete\",\"encoder\":\"av1_amf\",\"outputGeometry\":null}")]
@@ -39,7 +39,7 @@ public sealed class VideoExportGeometryTests
             CreateRequest(), completed.Encoder, completed.OutputGeometry));
     }
 
-    /// <summary>无效尺寸、负补边、顶部或左侧补边以及缺少证据的尺寸漂移都必须拒绝。</summary>
+    /// <summary>Invalid dimensions, negative border supplements, border supplements at the top or left side, as well as dimensions that lack sufficient evidence, must be rejected.</summary>
     [Theory]
     [InlineData(0, 1080, 0, 0, 0, 0)]
     [InlineData(-1, 1080, 0, 0, 0, 0)]
@@ -66,7 +66,7 @@ public sealed class VideoExportGeometryTests
         Assert.Contains("output was not committed", error.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>允许补边的身份不能从软件模式、其他编码器或自动编码请求推断。</summary>
+    /// <summary>The identity that is allowed to perform edge filling cannot be inferred from the software mode, other encoders, or automatic encoding requests.</summary>
     [Theory]
     [InlineData(VideoCodec.Av1, VideoEncodingMode.HARDWARE, "av1_qsv")]
     [InlineData(VideoCodec.Av1, VideoEncodingMode.HARDWARE, "av1_nvenc")]
@@ -85,7 +85,7 @@ public sealed class VideoExportGeometryTests
             request, encoder, new(1920, 1082, PaddingBottom: 2)));
     }
 
-    /// <summary>其他编码器只能提交与工程完全相等的尺寸。</summary>
+    /// <summary>Other encoders can only commit projects of exactly the same size as the original project.</summary>
     [Theory]
     [InlineData(VideoCodec.H264, VideoEncodingMode.HARDWARE, "h264_amf")]
     [InlineData(VideoCodec.Hevc, VideoEncodingMode.HARDWARE, "hevc_qsv")]
@@ -101,7 +101,7 @@ public sealed class VideoExportGeometryTests
             request, encoder, new(1920, 1082)));
     }
 
-    /// <summary>画布和补边相加越界时必须拒绝，不能绕回成为有效尺寸。</summary>
+    /// <summary>When the canvas and the additional edges exceed the limit, they must be rejected. They cannot be reverted back to valid sizes.</summary>
     [Fact]
     public void CanvasAndPaddingArithmeticCannotOverflow()
     {
@@ -112,7 +112,7 @@ public sealed class VideoExportGeometryTests
             request, "av1_amf", new(int.MaxValue, int.MaxValue, PaddingBottom: 2, PaddingRight: 2)));
     }
 
-    /// <summary>回执必须直接读取原生尺寸与补边字段。</summary>
+    /// <summary>The receipt must directly read the native size and border-filling fields.</summary>
     [Fact]
     public void NativeGeometryReceiptReadsTheReportedFields()
     {
@@ -129,7 +129,7 @@ public sealed class VideoExportGeometryTests
         Assert.Equal(new(1944, 1106, 3, 23, 5, 19), NativeVideoExport.ReadGeometry(info));
     }
 
-    /// <summary>原生无效尺寸或超出托管表示范围的值不能截断。</summary>
+    /// <summary>Native invalid sizes or values that exceed the range of managed representation cannot be truncated.</summary>
     [Fact]
     public void NativeGeometryRejectsMissingDimensionsAndValuesOutsideManagedRange()
     {
@@ -143,7 +143,7 @@ public sealed class VideoExportGeometryTests
         Assert.Throws<InvalidDataException>(() => NativeVideoExport.ReadGeometry(info));
     }
 
-    /// <summary>补边不能放宽最终文件的编码、尺寸、像素格式或色彩校验。</summary>
+    /// <summary>The validation of the edge filling cannot relax the encoding, size, pixel format, or color verification of the final file.</summary>
     [Theory]
     [InlineData("codec")]
     [InlineData("width")]
@@ -180,7 +180,7 @@ public sealed class VideoExportGeometryTests
         Assert.Contains("padding(top/bottom/left/right)=0/2/0/0", error.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>编码结束即可验证尺寸，最终提交仍须等待封装验证完成。</summary>
+    /// <summary>Once the encoding is completed, the dimensions can be verified. However, the final commit still requires waiting for the mux verification to be completed.</summary>
     [Fact]
     public void GeometryCanBeValidatedBeforeFinalContainerVerification()
     {
@@ -193,7 +193,7 @@ public sealed class VideoExportGeometryTests
             request, encoded, CreateVideoStream(1920, 1082)));
     }
 
-    /// <summary>最终封装验证、实际编码和 HDR 位深合同仍是必需条件。</summary>
+    /// <summary>Final packaging verification, actual encoding, and the HDR bit depth contract are still necessary conditions.</summary>
     [Theory]
     [InlineData(0U, VideoCodec.Av1, 8, "yuv420p", 1)]
     [InlineData(1U, VideoCodec.Av1, 8, "yuv420p", 1)]
@@ -221,7 +221,7 @@ public sealed class VideoExportGeometryTests
             CreateRequest(), encoded, CreateVideoStream(1920, 1082)));
     }
 
-    /// <summary>新版完成回执完整往返尺寸和各边补边。</summary>
+    /// <summary>The new version includes complete round-trip dimensions and additional edges for filling in missing parts.</summary>
     [Fact]
     public void WorkerReceiptSerializesOutputGeometry()
     {
@@ -243,7 +243,7 @@ public sealed class VideoExportGeometryTests
         Assert.Equal(0, json.RootElement.GetProperty("outputGeometry").GetProperty("paddingLeft").GetInt32());
     }
 
-    /// <summary>新增尺寸属性保持旧构造器和六字段解构的源码兼容。</summary>
+    /// <summary>The newly added size attribute ensures compatibility with the original constructor and six-field deconstruction approach.</summary>
     [Fact]
     public void ExportResultPreservesItsExistingConstructorAndDeconstruction()
     {

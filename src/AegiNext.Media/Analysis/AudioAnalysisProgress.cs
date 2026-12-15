@@ -2,5 +2,5 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Media.Analysis;
 
-/// <summary>表示单次音频缓存构建已完成的工程时间范围。</summary>
+/// <summary>Indicates the time range for a completed project's cache construction for a single audio.</summary>
 public sealed record AudioAnalysisProgress(MediaTime Processed, MediaTime Duration, bool IsComplete);

@@ -4,14 +4,14 @@ using AegiNext.Export.Worker;
 
 namespace AegiNext.Export;
 
-/// <summary>通过独立 worker 复制原媒体流并追加字幕，验证后原子发布新文件。</summary>
+/// <summary>By using an independent worker to copy the original media stream and add subtitles, the new file is then released after verification.</summary>
 public sealed class SubtitleMuxExporter
 {
-    /// <summary>仅封装冻结工程快照；失败或取消不会发布不完整文件。</summary>
+    /// <summary>Only the remux only version of the project snapshot is frozen. In case of failure or cancellation, incomplete files will not be published.</summary>
     public Task<SubtitleMuxResult> ExportAsync(SubtitleMuxRequest request, IProgress<SubtitleMuxProgress>? progress = null,
         CancellationToken cancellationToken = default) => ExportAsync(request, progress, null, cancellationToken);
 
-    /// <summary>仅封装冻结工程快照，在原子发布前执行应用提交边界。</summary>
+    /// <summary>Only the project snapshot is frozen during the remux only process. The commit boundary is executed before the atomic release.</summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Exporter is a service instance used by the application boundary.")]
     public async Task<SubtitleMuxResult> ExportAsync(SubtitleMuxRequest request, IProgress<SubtitleMuxProgress>? progress,
         Action? beforeCommit, CancellationToken cancellationToken)
@@ -54,7 +54,7 @@ public sealed class SubtitleMuxExporter
             completed.Frames != 0 || completed.Encoder is not null || completed.Decoder is not null ||
             completed.OutputColor is not null || completed.RateControl is not null)
         {
-            throw new InvalidDataException("导出 worker 未确认仅封装操作及最终媒体、字幕校验；未提交输出。");
+            throw new InvalidDataException("The export worker did not confirm the mux-only operation and final media and subtitle verification. Output was not committed.");
         }
 
         return receipt;

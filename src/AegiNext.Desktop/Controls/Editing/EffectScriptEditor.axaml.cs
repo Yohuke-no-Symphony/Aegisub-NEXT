@@ -13,7 +13,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>可复用 DSL 编辑器，只处理文本输入、语法颜色、上下文补全与诊断定位。</summary>
+/// <summary>The DSL editor can be reused. It only handles text input, syntax coloring, context completion, and diagnostic purposes.</summary>
 public sealed partial class EffectScriptEditor : UserControl
 {
     public static readonly StyledProperty<string> SourceProperty = AvaloniaProperty.Register<EffectScriptEditor, string>(
@@ -29,7 +29,7 @@ public sealed partial class EffectScriptEditor : UserControl
     private bool consumingSpace;
     private int completionRevision;
 
-    /// <summary>装配本地原生文本框及补全导航，禁止访问工程、Dock 或主窗口。</summary>
+    /// <summary>Assemble the native text box and completion navigation. Access to the project, Dock, or main window is prohibited.</summary>
     public EffectScriptEditor()
     {
         AvaloniaXamlLoader.Load(this);
@@ -91,7 +91,7 @@ public sealed partial class EffectScriptEditor : UserControl
         set => SetValue(DiagnosticColumnProperty, value);
     }
 
-    /// <summary>刷新补全和诊断文字，不改变源代码、插入点和未提交草稿。</summary>
+    /// <summary>Refresh the completion and diagnostic text without changing the source code, insertion points, or uncommitted drafts.</summary>
     public void RefreshLanguage()
     {
         if (completionPopup.IsOpen)
@@ -115,7 +115,7 @@ public sealed partial class EffectScriptEditor : UserControl
 
     private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLanguage();
 
-    /// <summary>显式跳转到解析器报告的行列，不在失焦或自动验证时抢焦点。</summary>
+    /// <summary>Explicitly redirect to the rows and columns reported by the parser. It does not interfere with the focus during autofocus or automatic verification processes.</summary>
     public void RevealDiagnostic()
     {
         if (DiagnosticLine <= 0)
@@ -138,7 +138,7 @@ public sealed partial class EffectScriptEditor : UserControl
         input.SelectionEnd = Math.Min(input.CaretIndex + 1, Source.Length);
     }
 
-    /// <summary>诊断更新只显示定位入口；不触发隐式输入提交。</summary>
+    /// <summary>The diagnostic update only displays the entry point; it does not trigger implicit input commits.</summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -152,7 +152,7 @@ public sealed partial class EffectScriptEditor : UserControl
         }
     }
 
-    /// <summary>离开宿主时关闭补全浮层，并取消尚未执行的输入请求。</summary>
+    /// <summary>When leaving the host, turn off the completion overlay and cancel any pending input requests.</summary>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Localization.LanguageChanged -= OnLanguageChanged;

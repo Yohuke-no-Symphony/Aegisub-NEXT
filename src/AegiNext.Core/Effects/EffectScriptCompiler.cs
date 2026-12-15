@@ -5,10 +5,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>按目标片段精确分配固定和自由时间，生成可持久化的既有动画轨道。</summary>
+/// <summary>Precisely allocate fixed and free time according to the target clips, resulting in persistent animation tracks.</summary>
 public static partial class EffectScriptCompiler
 {
-    /// <summary>以目标内容时钟编译脚本；使用应用前基础值，共享端点冲突或越界值整体失败。</summary>
+    /// <summary>The script was compiled using the target content clock. Using the base values before applying the script resulted in overall failures due to conflicts or out-of-bound values at the shared endpoint.</summary>
     public static ImmutableArray<AnimationTrack> Compile(EffectScript script, ProjectLayer target, SubtitleStyle? subtitleStyle = null,
         AnimationTrackTarget? targetContext = null, SubtitleLine? subtitle = null)
     {
@@ -25,7 +25,7 @@ public static partial class EffectScriptCompiler
         target = EffectScriptRotationTracks.Expand(target, subtitle);
         if (script.Version != 1)
         {
-            throw new EffectScriptException("版本 2 会生成字幕范围，请使用 CompileTarget 接口保留完整编译结果。");
+            throw new EffectScriptException("Version 2 will generate subtitle ranges. Please use the CompileTarget interface to retain the complete compilation results.");
         }
         try
         {
@@ -33,7 +33,7 @@ public static partial class EffectScriptCompiler
         }
         catch (OverflowException error)
         {
-            throw new EffectScriptException("脚本的精确时间超出有理数表示范围，请简化时长、权重或段内位置。", innerException: error);
+            throw new EffectScriptException("The precise time of the script exceeds the range represented by rational numbers. Please simplify the duration, weight, or position within the segment.", innerException: error);
         }
     }
 
@@ -52,24 +52,24 @@ public static partial class EffectScriptCompiler
             }
             if (context.NodeId.HasValue)
             {
-                throw new EffectScriptException("脚本上下文只指定文字范围和视觉状态；蒙版节点由脚本选择器指定。");
+                throw new EffectScriptException("The script context only specifies the text range and visual state. The mask node is determined by the script selector.");
             }
             if ((context.TextRangeId.HasValue || context.State != SubtitleAnimationState.NORMAL) &&
                 (target.Kind != LayerKind.SUBTITLE || subtitle is null || target.SubtitleId != subtitle.Id))
             {
-                throw new EffectScriptException("文字范围和视觉状态脚本需要目标字幕及其应用前内容。");
+                throw new EffectScriptException("Scripts using text ranges or visual states require a target subtitle and its original content.");
             }
         }
         if (target.SubtitleId.HasValue && subtitleStyle is null &&
             script.Segments.Any(segment => segment.Keyframes.Any(frame => frame.Property is EffectScriptProperty.STROKE_WIDTH or EffectScriptProperty.FILL or EffectScriptProperty.STROKE)))
         {
-            throw new EffectScriptException("字幕颜色和描边属性需要应用前的字幕样式。");
+            throw new EffectScriptException("Subtitle color and stroke properties require the original subtitle style.");
         }
         var (origin, end) = LayerAnimationTiming.GetRange(target);
         var duration = end - origin;
         if (duration <= MediaTime.Zero)
         {
-            throw new EffectScriptException("片段中没有可应用特效的时间。");
+            throw new EffectScriptException("There is no time available in the clip where effect can be applied.");
         }
 
         var fixedTotal = script.Segments.Aggregate(MediaTime.Zero, (total, segment) => total + (segment.FixedDuration ?? MediaTime.Zero));
@@ -77,7 +77,7 @@ public static partial class EffectScriptCompiler
         var compress = duration < fixedTotal;
         if (compress && script.ShortClipPolicy == EffectScriptShortClipPolicy.REJECT)
         {
-            throw new EffectScriptException($"片段时长 {duration} 小于固定段总时长 {fixedTotal}，该脚本拒绝应用。");
+            throw new EffectScriptException($"The duration of the clip {duration} is less than the total duration of the fixed segment {fixedTotal}. This script cannot be applied.");
         }
 
         var remaining = compress ? MediaTime.Zero : duration - fixedTotal;
@@ -130,7 +130,8 @@ public static partial class EffectScriptCompiler
         if (AnimationPropertyMetadata.IsSubtitleOnlyProperty(property) &&
             (layer.Kind != LayerKind.SUBTITLE || !layer.SubtitleId.HasValue))
         {
-            throw new EffectScriptException("字幕排版、分通道模糊和阴影属性需要字幕片段。", frame.Line, frame.Column);
+            throw EffectScriptException.ForSubtitleTarget(
+                "Subtitle typography, per-channel blur, and shadow properties require a subtitle clip.", frame.Line, frame.Column);
         }
         if (!AnimationPropertyMetadata.IsNodeProperty(property))
         {
@@ -152,14 +153,14 @@ public static partial class EffectScriptCompiler
 
         if (targetContext is { } context && (context.TextRangeId.HasValue || context.State != SubtitleAnimationState.NORMAL))
         {
-            throw new EffectScriptException("蒙版属性不能应用到文字范围或卡拉 OK 视觉状态。", frame.Line, frame.Column);
+            throw new EffectScriptException("Mask properties cannot be applied to text ranges or karaoke visual states.", frame.Line, frame.Column);
         }
 
         var selector = frame.NodeSelector!.Value;
         if (layer.Mask is not VectorClipMask vector || selector.ContourNumber > vector.Contours.Length ||
             selector.NodeNumber > vector.Contours[selector.ContourNumber - 1].Nodes.Length)
         {
-            throw new EffectScriptException($"蒙版轮廓 {selector.ContourNumber} 的节点 {selector.NodeNumber} 不存在。", frame.Line, frame.Column);
+            throw new EffectScriptException($"Node {selector.NodeNumber} does not exist on mask contour {selector.ContourNumber}.", frame.Line, frame.Column);
         }
 
         return new(property, vector.Contours[selector.ContourNumber - 1].Nodes[selector.NodeNumber - 1].Id);
@@ -170,13 +171,13 @@ public static partial class EffectScriptCompiler
     {
         if (AnimationPropertyMetadata.IsSubtitleOnlyProperty(animationTarget.Property) && subtitleStyle is null)
         {
-            throw new EffectScriptException("字幕排版、分通道模糊和阴影属性需要应用前的字幕样式。", frame.Line, frame.Column);
+            throw new EffectScriptException("Subtitle typography, per-channel blur, and shadow properties require the original subtitle style.", frame.Line, frame.Column);
         }
         if (animationTarget.TextRangeId.HasValue || animationTarget.State != SubtitleAnimationState.NORMAL)
         {
             if (needsBase && !SubtitleAnimationEvaluation.IsBaseValueUniform(layer, subtitle, animationTarget))
             {
-                throw new EffectScriptException($"{frame.Property} 的基础值在目标文字范围内混合，请统一该属性或使用从片段起点开始的显式数值。",
+                throw new EffectScriptException($"The base value for {frame.Property} is mixed across the target text range. Use a uniform value or an explicit value beginning at the clip start.",
                     frame.Line, frame.Column);
             }
             return SubtitleAnimationEvaluation.GetBaseValue(layer, subtitle, animationTarget);
@@ -185,7 +186,7 @@ public static partial class EffectScriptCompiler
         {
             if (layer.Mask is not { } mask)
             {
-                throw new EffectScriptException("目标 Clip 尚无蒙版；脚本只动画现有几何。", frame.Line, frame.Column);
+                throw new EffectScriptException("The target clip has no mask. The script can animate existing geometry only.", frame.Line, frame.Column);
             }
 
             try
@@ -219,7 +220,7 @@ public static partial class EffectScriptCompiler
             AnimationProperty.FILL => subtitleStyle?.Fill ?? layer.Fill,
             AnimationProperty.STROKE => subtitleStyle?.Stroke ?? layer.Stroke,
             AnimationProperty.PATH_PROGRESS => 0,
-            _ => throw new EffectScriptException("未知脚本属性。", frame.Line, frame.Column)
+            _ => throw new EffectScriptException("Unknown script attributes.", frame.Line, frame.Column)
         };
     }
 
@@ -254,7 +255,7 @@ public static partial class EffectScriptCompiler
         {
             if (!frames[^1].Value.Equals(value))
             {
-                throw new EffectScriptException($"{source.Property} 的共享端点存在不同值，零时长段也不能产生跳变。", source.Line, source.Column);
+                throw new EffectScriptException($"{source.Property} has different values at a shared endpoint. Even a zero-duration segment cannot introduce a jump.", source.Line, source.Column);
             }
 
             frames[^1] = key;
@@ -265,7 +266,7 @@ public static partial class EffectScriptCompiler
             {
                 if (!preserveUnmentionedTime && !frames[^1].Value.Equals(value))
                 {
-                    throw new EffectScriptException($"{source.Property} 在未声明区间后发生跳变，请显式声明连续关键帧。", source.Line, source.Column);
+                    throw new EffectScriptException($"{source.Property} has a discontinuity after an undeclared interval. Declare consecutive keyframes explicitly.", source.Line, source.Column);
                 }
 
                 frames[^1] = frames[^1] with { Interpolation = KeyframeInterpolation.HOLD, Reverse = false };
@@ -293,7 +294,7 @@ public static partial class EffectScriptCompiler
             if (!double.IsFinite(number) || number < AnimationPropertyMetadata.GetMinimum(target.Property, component) ||
                 number > AnimationPropertyMetadata.GetMaximum(target.Property, component))
             {
-                throw new EffectScriptException($"{source.Property} 的求值结果超出项目允许范围。", source.Line, source.Column);
+                throw new EffectScriptException($"The evaluation result of {source.Property} exceeds the allowed range for this project.", source.Line, source.Column);
             }
         }
 

@@ -111,7 +111,7 @@ internal sealed partial class SubtitleDetailsCoordinator
             var contentStart = TimelineTimeText.Parse(start) + AnimationOffset;
             if (contentStart < MediaTime.Zero)
             {
-                throw new ArgumentOutOfRangeException(nameof(start), "计时组不能早于内容时间原点。");
+                throw new ArgumentOutOfRangeException(nameof(start), "The timing group cannot be set earlier than the content's time origin.");
             }
             field = "End";
             var contentEnd = TimelineTimeText.Parse(end) + AnimationOffset;
@@ -290,7 +290,7 @@ internal sealed partial class SubtitleDetailsCoordinator
         }
         if (durationClipId is not { } id)
         {
-            throw new InvalidOperationException("请选择要编辑的计时组。");
+            throw new InvalidOperationException("Please select the timing group you want to edit.");
         }
         if (field == "Duration")
         {
@@ -306,7 +306,7 @@ internal sealed partial class SubtitleDetailsCoordinator
     {
         if (durationClipId is not { } id)
         {
-            throw new InvalidOperationException("请选择要编辑的计时组。");
+            throw new InvalidOperationException("Please select the timing group you want to edit.");
         }
         var clip = document.Subtitles.Single(line => line.Id == draft!.Id).Karaoke.Single(clip => clip.Id == id);
         var start = clip.Start;
@@ -317,7 +317,7 @@ internal sealed partial class SubtitleDetailsCoordinator
             start = TimelineTimeText.Parse(startText) + AnimationOffset;
             if (start < MediaTime.Zero)
             {
-                throw new InvalidDataException("计时组不能早于内容时间原点。");
+                throw new InvalidDataException("The timing group cannot be set earlier than the content's time origin.");
             }
         }
         if (endDirty)

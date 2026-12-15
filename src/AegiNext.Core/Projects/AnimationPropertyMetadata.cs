@@ -2,12 +2,12 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>动画属性的稳定维度、分量名称及数值范围；不包含界面或本地化依赖。</summary>
+/// <summary>Stable dimensions of animation properties, names of components, and their value ranges; does not include dependencies related to the interface or localization settings.</summary>
 public static class AnimationPropertyMetadata
 {
     private const int MAXIMUM_TRACK_ENTRIES_PER_COMPONENT = 10000;
 
-    /// <summary>返回面板及脚本可使用的完整属性顺序，不包含旧分量。</summary>
+    /// <summary>Returns the order of all properties available in the panel and scripts, excluding those that are no longer used.</summary>
     public static ImmutableArray<AnimationProperty> CurrentProperties { get; } =
     [
         AnimationProperty.POSITION, AnimationProperty.SCALE, AnimationProperty.ROTATION_3D, AnimationProperty.OPACITY,
@@ -21,7 +21,7 @@ public static class AnimationPropertyMetadata
         AnimationProperty.PERSPECTIVE_DISTANCE
     ];
 
-    /// <summary>获取一个稳定属性的值类型，旧分量属性仍返回标量供显式迁移使用。</summary>
+    /// <summary>Obtain the value type of a stable attribute. The old component attributes will still be returned as scalars for explicit migration purposes.</summary>
     public static AnimationValueKind GetValueKind(AnimationProperty property) => property switch
     {
         AnimationProperty.POSITION or AnimationProperty.SCALE or AnimationProperty.MASK_RECTANGLE_TOP_LEFT or
@@ -34,7 +34,7 @@ public static class AnimationPropertyMetadata
         _ => throw new ArgumentOutOfRangeException(nameof(property))
     };
 
-    /// <summary>获取属性分量数量。</summary>
+    /// <summary>Gets the number of attribute components.</summary>
     public static int GetComponentCount(AnimationProperty property) => GetValueKind(property) switch
     {
         AnimationValueKind.VECTOR => 2,
@@ -43,13 +43,13 @@ public static class AnimationPropertyMetadata
         _ => 1
     };
 
-    /// <summary>获取完整属性轨道的关键帧或有序变换操作数量上限。</summary>
+    /// <summary>Get the upper limit of the number of keyframes or ordered transform operations for a complete property track.</summary>
     public static int GetMaximumTrackEntries(AnimationProperty property)
     {
         return MAXIMUM_TRACK_ENTRIES_PER_COMPONENT * GetComponentCount(property);
     }
 
-    /// <summary>获取分量稳定名称，标量属性返回空名称。</summary>
+    /// <summary>Obtain a stable name for the component. For scalar properties, return an empty name.</summary>
     public static string GetComponentName(AnimationProperty property, int component = 0)
     {
         ValidateComponent(property, component);
@@ -62,7 +62,7 @@ public static class AnimationPropertyMetadata
         };
     }
 
-    /// <summary>获取分量允许的最小值。</summary>
+    /// <summary>Get the minimum value allowed for components.</summary>
     public static double GetMinimum(AnimationProperty property, int component = 0)
     {
         ValidateComponent(property, component);
@@ -82,7 +82,7 @@ public static class AnimationPropertyMetadata
         };
     }
 
-    /// <summary>获取分量允许的最大值。</summary>
+    /// <summary>Get the maximum value allowed for components.</summary>
     public static double GetMaximum(AnimationProperty property, int component = 0)
     {
         ValidateComponent(property, component);
@@ -99,21 +99,21 @@ public static class AnimationPropertyMetadata
         };
     }
 
-    /// <summary>判断是否为应在载入或旧预设应用时迁移的分量属性。</summary>
+    /// <summary>Determine whether it is a component attribute that should be loaded or migrated when applying old presets.</summary>
     public static bool IsLegacyComponent(AnimationProperty property) => property is
         AnimationProperty.POSITION_X or AnimationProperty.POSITION_Y or AnimationProperty.SCALE_X or AnimationProperty.SCALE_Y or
         AnimationProperty.FILL_RED or AnimationProperty.FILL_GREEN or AnimationProperty.FILL_BLUE or AnimationProperty.FILL_ALPHA or
         AnimationProperty.STROKE_RED or AnimationProperty.STROKE_GREEN or AnimationProperty.STROKE_BLUE or AnimationProperty.STROKE_ALPHA;
 
-    /// <summary>判断是否裁切蒙版的几何或独立变换属性。</summary>
+    /// <summary>Determine whether it is a geometric or independent transform attribute for cutting the mask.</summary>
     public static bool IsMaskProperty(AnimationProperty property) => property is >= AnimationProperty.MASK_RECTANGLE_TOP_LEFT and <= AnimationProperty.MASK_NODE_OUT_HANDLE;
 
-    /// <summary>判断是否只适用于字幕样式的动画属性。</summary>
+    /// <summary>Determine whether the animation properties are only applicable to subtitle styles.</summary>
     public static bool IsSubtitleOnlyProperty(AnimationProperty property) => property is
         AnimationProperty.LETTER_SPACING or AnimationProperty.FILL_BLUR or AnimationProperty.STROKE_BLUR or
         AnimationProperty.FONT_SIZE or AnimationProperty.SHADOW_OFFSET or AnimationProperty.SHADOW_BLUR or AnimationProperty.SHADOW_COLOR;
 
-    /// <summary>判断是否可作用于独立文本范围；位置表示排版后的局部偏移，合成模糊仍属于整层。</summary>
+    /// <summary>Determine whether it can act on independent text ranges; the position indicates the local offset after typesetting, and a combined blur still belongs to the entire layer.</summary>
     public static bool IsTextRangeProperty(AnimationProperty property) => property is
         AnimationProperty.FONT_SIZE or AnimationProperty.LETTER_SPACING or AnimationProperty.FILL or AnimationProperty.STROKE or
         AnimationProperty.STROKE_WIDTH or AnimationProperty.FILL_BLUR or AnimationProperty.STROKE_BLUR or
@@ -121,17 +121,17 @@ public static class AnimationPropertyMetadata
         AnimationProperty.POSITION or AnimationProperty.SCALE or AnimationProperty.ROTATION or
         AnimationProperty.ROTATION_X or AnimationProperty.ROTATION_Y or AnimationProperty.ROTATION_3D or AnimationProperty.PERSPECTIVE_DISTANCE;
 
-    /// <summary>判断是否为可独立作用于演唱前及高亮状态的绘制属性。</summary>
+    /// <summary>Determine whether the drawing attributes can act independently before singing and in the highlight state.</summary>
     public static bool IsSubtitleVisualProperty(AnimationProperty property) => property is
         AnimationProperty.FILL or AnimationProperty.STROKE or AnimationProperty.STROKE_WIDTH or
         AnimationProperty.FILL_BLUR or AnimationProperty.STROKE_BLUR or AnimationProperty.SHADOW_OFFSET or
         AnimationProperty.SHADOW_BLUR or AnimationProperty.SHADOW_COLOR;
 
-    /// <summary>判断是否必须携带稳定节点标识的形变属性。</summary>
+    /// <summary>Determine whether it is necessary to include the deformation attributes of stable nodes.</summary>
     public static bool IsNodeProperty(AnimationProperty property) => property is
         AnimationProperty.MASK_NODE_POSITION or AnimationProperty.MASK_NODE_IN_HANDLE or AnimationProperty.MASK_NODE_OUT_HANDLE;
 
-    /// <summary>获取完整属性对应的旧分量属性，顺序与值分量一致。</summary>
+    /// <summary>Obtain the old component attributes corresponding to the complete properties. The order of these attributes is the same as that of their values.</summary>
     public static ImmutableArray<AnimationProperty> GetLegacyComponents(AnimationProperty property) => property switch
     {
         AnimationProperty.POSITION => [AnimationProperty.POSITION_X, AnimationProperty.POSITION_Y],

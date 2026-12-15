@@ -106,14 +106,14 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
     {
         if (peaks.Length == 0 || peaks.Length % 2 != 0)
         {
-            throw new ArgumentException("波形缓存块必须包含完整峰值对。", nameof(peaks));
+            throw new ArgumentException("The waveform cache block must contain complete peak pairs.", nameof(peaks));
         }
         var payload = new byte[checked(peaks.Length * sizeof(float))];
         for (var index = 0; index < peaks.Length; index++)
         {
             if (!float.IsFinite(peaks[index]) || index % 2 == 0 && peaks[index] > peaks[index + 1])
             {
-                throw new InvalidDataException("波形缓存包含无效峰值。");
+                throw new InvalidDataException("The waveform cache contains invalid peak values.");
             }
             BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(index * sizeof(float)), peaks[index]);
         }
@@ -124,7 +124,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
     {
         if (columns <= 0 || levels.Length != checked(columns * recipe.FrequencyBins))
         {
-            throw new ArgumentException("频谱缓存块尺寸无效。", nameof(levels));
+            throw new ArgumentException("The size of the spectrum cache block is invalid.", nameof(levels));
         }
         Append(AudioAnalysisTileKind.SPECTRUM, samplesPerColumn, firstColumn, columns, levels);
     }
@@ -140,13 +140,13 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             if (complete)
             {
-                throw new InvalidOperationException("完整缓存不可追加。");
+                throw new InvalidOperationException("Cannot append to a completed cache.");
             }
             EnsureWriter();
             var level = GetLevel(kind, resolution);
             if (level.Count != 0 && level[^1].FirstColumn + level[^1].Columns != firstColumn)
             {
-                throw new InvalidDataException("缓存块必须按同一层的连续网格追加。");
+                throw new InvalidDataException("Cache blocks must be added in consecutive grids within the same layer.");
             }
             var offset = data!.Length;
             data.Position = offset;
@@ -297,7 +297,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                 {
                     if (complete)
                     {
-                        throw new InvalidDataException("完整波形缓存缺少索引块。");
+                        throw new InvalidDataException("The complete waveform cache is missing index blocks.");
                     }
                     if (!availableOnly)
                     {
@@ -357,7 +357,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                 {
                     if (complete)
                     {
-                        throw new InvalidDataException("完整频谱缓存缺少索引块。");
+                        throw new InvalidDataException("The complete spectrum cache is missing index blocks.");
                     }
                     if (!availableOnly)
                     {
@@ -446,13 +446,13 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
             var count = RandomAccess.Read(data!.SafeFileHandle, bytes.AsSpan(read), entry.Offset + read);
             if (count == 0)
             {
-                throw new InvalidDataException("音频缓存数据已截断。");
+                throw new InvalidDataException("The audio cache data has been truncated.");
             }
             read += count;
         }
         if (!SHA256.HashData(bytes).AsSpan().SequenceEqual(entry.Digest))
         {
-            throw new InvalidDataException("音频缓存块校验失败。");
+            throw new InvalidDataException("The validation of the audio cache block failed.");
         }
         if (bytes.Length <= maximumCachedBytes)
         {
@@ -629,12 +629,12 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
             var length = new FileInfo(indexPath).Length;
             if (length < 160 || length > MAX_INDEX_BYTES)
             {
-                throw new InvalidDataException("音频缓存索引尺寸无效。");
+                throw new InvalidDataException("The size of the audio cache index is invalid.");
             }
             var bytes = File.ReadAllBytes(indexPath);
             if (!SHA256.HashData(bytes.AsSpan(0, bytes.Length - 32)).AsSpan().SequenceEqual(bytes.AsSpan(bytes.Length - 32)))
             {
-                throw new InvalidDataException("音频缓存索引校验失败。");
+                throw new InvalidDataException("The validation of the audio cache index failed.");
             }
             using var reader = new BinaryReader(new MemoryStream(bytes, 0, bytes.Length - 32), System.Text.Encoding.UTF8);
             if (reader.ReadInt64() != MAGIC || reader.ReadInt32() != VERSION ||
@@ -643,7 +643,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                 new MediaTime(reader.ReadInt64(), reader.ReadInt64()) != mapping.Origin ||
                 new MediaTime(reader.ReadInt64(), reader.ReadInt64()) != duration)
             {
-                throw new InvalidDataException("音频缓存身份或版本不匹配。");
+                throw new InvalidDataException("The audio cache identity or version does not match.");
             }
             var sourceEnd = reader.ReadInt64();
             var dataLength = reader.ReadInt64();
@@ -652,7 +652,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                 new FileInfo(Path.Combine(DirectoryPath, "data.bin")).Length != dataLength ||
                 count < 0 || count > (bytes.Length - reader.BaseStream.Position) / 64)
             {
-                throw new InvalidDataException("音频缓存索引范围无效。");
+                throw new InvalidDataException("The range of audio cache indexes is invalid.");
             }
             long expectedOffset = 0;
             for (var index = 0; index < count; index++)
@@ -669,19 +669,19 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                     payloadLength != checked(columns * (kind == AudioAnalysisTileKind.WAVEFORM ? 8 : recipe.FrequencyBins)) ||
                     offset != expectedOffset || payloadLength > dataLength - offset || digest.Length != 32)
                 {
-                    throw new InvalidDataException("音频缓存块描述无效。");
+                    throw new InvalidDataException("The audio cache block descriptor is invalid.");
                 }
                 var level = GetLevel(kind, resolution);
                 if (level.Count != 0 && level[^1].FirstColumn + level[^1].Columns != first)
                 {
-                    throw new InvalidDataException("音频缓存层存在空洞或重叠。");
+                    throw new InvalidDataException("There are holes or overlaps in the audio cache layer.");
                 }
                 level.Add(new(kind, resolution, first, columns, offset, payloadLength, digest));
                 expectedOffset += payloadLength;
             }
             if (reader.BaseStream.Position != reader.BaseStream.Length || expectedOffset != dataLength)
             {
-                throw new InvalidDataException("音频缓存索引尾部无效。");
+                throw new InvalidDataException("The end of the audio cache index is invalid.");
             }
             data = OpenData(DirectoryPath);
             ConfirmedSourceEnd = sourceEnd;
@@ -706,7 +706,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             if (!complete)
             {
-                throw new InvalidOperationException("只能迁移完整音频缓存。");
+                throw new InvalidOperationException("Only complete audio caches can be migrated.");
             }
             source = DirectoryPath;
             destination = Path.Combine(Path.GetFullPath(directory), Path.GetFileName(source));
@@ -734,7 +734,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                     var read = await RandomAccess.ReadAsync(snapshot.Handle, buffer.AsMemory(0, count), offset, cancellationToken).ConfigureAwait(false);
                     if (read == 0)
                     {
-                        throw new InvalidDataException("音频缓存迁移期间数据已截断。");
+                        throw new InvalidDataException("The data has been truncated during the audio cache migration process.");
                     }
                     await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     offset += read;
@@ -765,7 +765,7 @@ internal sealed class AudioAnalysisCacheStore : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!complete || DirectoryPath != source)
                 {
-                    throw new InvalidOperationException("音频缓存迁移期间源缓存状态发生变化。");
+                    throw new InvalidOperationException("The status of the source cache changed during the audio cache migration.");
                 }
                 var replacement = OpenData(destination);
                 data!.Dispose();

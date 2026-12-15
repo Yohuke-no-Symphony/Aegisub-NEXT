@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>分组启动次序；不改变字幕原文或持久化范围覆盖顺序。</summary>
+/// <summary>Group startup order; does not change the original subtitle text or persists the coverage order.</summary>
 public enum EffectScriptOrder
 {
     FORWARD,

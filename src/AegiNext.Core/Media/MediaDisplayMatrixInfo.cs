@@ -1,7 +1,7 @@
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 流级显示矩阵原始文本及报告的旋转角度；旋转角度不替代完整变换矩阵。
+/// The flow-level display shows the original text of the matrix and the reported rotation angle. The rotation angle does not replace the complete transform matrix.
 /// </summary>
 public sealed record MediaDisplayMatrixInfo
 {

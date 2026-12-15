@@ -1,6 +1,6 @@
 namespace AegiNext.Export;
 
-/// <summary>经过实现验证的软件视频编码器选择。</summary>
+/// <summary>Selected software video encoders that have been verified through implementation.</summary>
 public enum VideoCodec
 {
     Auto,

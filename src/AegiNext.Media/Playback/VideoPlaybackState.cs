@@ -1,7 +1,7 @@
 namespace AegiNext.Media.Playback;
 
 /// <summary>
-/// 视频会话的传输状态；结束状态不推测末帧持续时间。
+/// The transmission status of the video session; the duration of the last frame is not inferred during the termination process.
 /// </summary>
 public enum VideoPlaybackState
 {

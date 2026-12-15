@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>按稳定身份编辑闭合蒙版拓扑；空轮廓不进入持久模型，固定变换和其余几何保持不变。</summary>
+/// <summary>Edit the close mask topology while maintaining a stable identity; empty contours do not enter the persistent model, and the fixed transform and other geometries remain unchanged.</summary>
 public static class ClipMaskTopologyEditing
 {
-    /// <summary>删除节点；删除轮廓最后一个节点时删除轮廓，删除最后一个轮廓时返回空蒙版。</summary>
+    /// <summary>Deleting a node; When the last node of a contour is removed, the entire contour is deleted. When the last contour is removed, an empty mask is returned.</summary>
     public static VectorClipMask? RemoveNode(VectorClipMask mask, Guid nodeId)
     {
         ArgumentNullException.ThrowIfNull(mask);
@@ -26,10 +26,10 @@ public static class ClipMaskTopologyEditing
             }
         }
 
-        throw new KeyNotFoundException($"蒙版节点不存在：{nodeId}。");
+        throw new KeyNotFoundException($"Mask node does not exist: {nodeId}.");
     }
 
-    /// <summary>删除指定闭合轮廓；删除最后一个轮廓时返回空蒙版。</summary>
+    /// <summary>Delete the specified closed contour; return an empty mask when the last contour is deleted.</summary>
     public static VectorClipMask? RemoveContour(VectorClipMask mask, Guid contourId)
     {
         ArgumentNullException.ThrowIfNull(mask);
@@ -41,7 +41,7 @@ public static class ClipMaskTopologyEditing
             }
         }
 
-        throw new KeyNotFoundException($"蒙版轮廓不存在：{contourId}。");
+        throw new KeyNotFoundException($"The mask contour does not exist: {contourId}.");
     }
 
     private static VectorClipMask? RemoveContourAt(VectorClipMask mask, int index)

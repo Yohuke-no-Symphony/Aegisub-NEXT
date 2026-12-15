@@ -5,7 +5,7 @@ namespace AegiNext.SubtitleFormats;
 
 public static partial class AssSubtitleFormat
 {
-    /// <summary>仅提取 ASS v4+ 样式及脚本信息，保留全部声明的样式和源参考尺寸，不读取对白。</summary>
+    /// <summary>Only the style of ASS v4+ and script information are extracted. All declared styles and source reference dimensions are retained. The dialogue text is not included in the extraction process.</summary>
     public static AssStyleImportResult ParseStyles(string source, IAssFontSizeResolver? fontSizeResolver = null)
     {
         AssFormatValues.CheckText(source);

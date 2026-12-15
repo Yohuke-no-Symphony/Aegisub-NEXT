@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>冻结字幕、轮廓及线段起始节点身份的蒙版细分请求。</summary>
+/// <summary>Request for freezing the identities of subtitle, contour, and line segment start nodes in subdivision.</summary>
 public sealed class CanvasMaskSegmentEventArgs(Guid layerId, Guid contourId, Guid nodeId, double progress = 0.5) : EventArgs
 {
     public Guid LayerId { get; } = layerId;

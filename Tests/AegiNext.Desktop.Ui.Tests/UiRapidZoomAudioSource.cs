@@ -66,7 +66,7 @@ internal sealed class UiRapidZoomAudioSource(long endSample) : IAudioSampleSourc
         cancellationToken.ThrowIfCancellationRequested();
         if (CancelCount != 0)
         {
-            throw new OperationCanceledException("分析测试源已关闭。");
+            throw new OperationCanceledException("The test audio analysis source has been closed.");
         }
     }
 

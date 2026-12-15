@@ -1,22 +1,22 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>字幕、图片和形状共用的位置、轴心和保位运算，不依赖渲染或界面框架。</summary>
+/// <summary>The position, axis, and positioning calculations that are shared by subtitle, images, and shapes do not depend on rendering or the interface framework.</summary>
 public static class LayerPositionGeometry
 {
-    /// <summary>把父画布归一化锚点和偏移解析为变换前的父局部位置。</summary>
+    /// <summary>Normalize the anchor and offset of the parent canvas into the parent local position before the transform.</summary>
     public static ScenePoint BasePosition(LayerPosition position, ScenePoint parentSize)
     {
         return new(position.Anchor.X * parentSize.X + position.Offset.X,
             position.Anchor.Y * parentSize.Y + position.Offset.Y);
     }
 
-    /// <summary>把内容归一化轴心解析为局部像素轴心；旧图层变换中的像素轴心由调用方另外叠加。</summary>
+    /// <summary>Normalize the content and analyze the pixel axes into local axes; the pixel axes in the old layer transformation will be superimposed by the caller.</summary>
     public static ScenePoint LocalPivot(LayerPosition position, ScenePoint origin, ScenePoint size)
     {
         return new(origin.X + position.Pivot.X * size.X, origin.Y + position.Pivot.Y * size.Y);
     }
 
-    /// <summary>把归一化轴心改变量转换为已缩放、旋转的父局部像素位移，用于切换轴心时保位。</summary>
+    /// <summary>Convert the normalized axis change into a scaled, rotated parent local pixel displacement. This value is used to maintain the original position when switching axes.</summary>
     public static ScenePoint PivotDisplacement(ScenePoint previous, ScenePoint next, ScenePoint size,
         LayerTransform transform)
     {
@@ -28,7 +28,7 @@ public static class LayerPositionGeometry
         return new(cosine * x - sine * y, sine * x + cosine * y);
     }
 
-    /// <summary>取得图片或形状的逻辑尺寸；文字须使用实际排版测量而非本方法。</summary>
+    /// <summary>Obtain the logical dimensions of the image or shape. For text, it is necessary to use actual layout measurements instead of this method.</summary>
     public static ScenePoint GraphicSize(ProjectLayer layer)
     {
         return layer.Kind switch

@@ -13,10 +13,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证同窗替换媒体后的时间线视口和鼠标交互。</summary>
+/// <summary>Verify the interaction between the timeline viewport and the mouse pointer after the media has been replaced by the student.</summary>
 public sealed class TimelineMediaReplacementUiTests
 {
-    /// <summary>越界起点和过小缩放不能阻止短视频定位、滚动或总览缩放。</summary>
+    /// <summary>Exceeding the boundary limits or applying too small a scaling factor does not prevent the video from being positioned, scrolled, or scaled in the overall view.</summary>
     [AvaloniaTheory]
     [InlineData(false, true)]
     [InlineData(true, true)]
@@ -88,7 +88,7 @@ public sealed class TimelineMediaReplacementUiTests
         Assert.Equal(position + new MediaTime(1, 2), context.Session.ProjectPosition);
     }
 
-    /// <summary>短视频不能缩掉仍可编辑的后段字幕范围。</summary>
+    /// <summary>Short videos cannot reduce the range of subtitle text that can still be edited.</summary>
     [AvaloniaFact]
     public async Task ReplacingMediaPreservesAViewportWithinLongerSubtitleContent()
     {
@@ -107,7 +107,7 @@ public sealed class TimelineMediaReplacementUiTests
         Assert.Equal(new MediaTime(120), Assert.Single(context.Session.DocumentSnapshot.Subtitles).End);
     }
 
-    /// <summary>失败替换恢复旧媒体时保留用户导航状态。</summary>
+    /// <summary>When failing to replace the old media, the user's navigation state is retained.</summary>
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]
@@ -133,7 +133,7 @@ public sealed class TimelineMediaReplacementUiTests
         Assert.Same(document, context.Session.DocumentSnapshot);
     }
 
-    /// <summary>媒体时长缩短后，预览滑块能拖动定位并保持释放时的位置。</summary>
+    /// <summary>With the shortened media duration, the preview slider can be dragged to set the position and maintain the same position as when it was released.</summary>
     [AvaloniaFact]
     public async Task PreviewSliderRemainsSeekableAfterReplacingALongVideoWithAShortVideo()
     {

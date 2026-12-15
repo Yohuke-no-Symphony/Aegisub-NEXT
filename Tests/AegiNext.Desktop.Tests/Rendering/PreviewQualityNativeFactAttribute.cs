@@ -1,10 +1,10 @@
 namespace AegiNext.Desktop.Tests.Rendering;
 
-/// <summary>显式启用真实解码、转换和场景预览验证。</summary>
+/// <summary>Explicitly enabled real-time decoding, transformation, and scene preview validation functions.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class PreviewQualityNativeFactAttribute : FactAttribute
 {
-    /// <summary>使用既有原生解码测试开关；启用后缺少工具必须失败。</summary>
+    /// <summary>Use the existing native decoding test switch; if it is enabled, the tool will fail.</summary>
     public PreviewQualityNativeFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("AEGINEXT_RUN_DECODER_TESTS") != "1")

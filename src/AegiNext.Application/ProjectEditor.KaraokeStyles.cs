@@ -5,14 +5,14 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>以一次可撤销事务合并选区的激活视觉覆盖。</summary>
+    /// <summary>It uses a one-time revocable transaction to merge electoral districts, thereby creating a visual overlay.</summary>
     public void ApplySubtitleKaraokeStyleRange(Guid subtitleId, int utf16Start, int utf16Length,
         KaraokeVisualStyleEdit edit)
     {
         ApplySubtitleKaraokeStyleRange(subtitleId, utf16Start, utf16Length, KaraokeVisualState.ACTIVE, edit);
     }
 
-    /// <summary>以一次可撤销事务合并选区指定状态的视觉覆盖。</summary>
+    /// <summary>It uses a visual overlay to combine the specified state of electoral areas in a single, reversible transaction.</summary>
     public void ApplySubtitleKaraokeStyleRange(Guid subtitleId, int utf16Start, int utf16Length,
         KaraokeVisualState state, KaraokeVisualStyleEdit edit)
     {
@@ -20,13 +20,13 @@ public sealed partial class ProjectEditor
             document, subtitleId, utf16Start, utf16Length, state, edit));
     }
 
-    /// <summary>以一次可撤销事务清除选区的激活覆盖。</summary>
+    /// <summary>Use a one-time revocable transaction to clear the activation of the selected zone.</summary>
     public void ClearSubtitleKaraokeStyleRange(Guid subtitleId, int utf16Start, int utf16Length)
     {
         ClearSubtitleKaraokeStyleRange(subtitleId, utf16Start, utf16Length, KaraokeVisualState.ACTIVE);
     }
 
-    /// <summary>以一次可撤销事务清除选区指定状态的视觉覆盖。</summary>
+    /// <summary>Use a one-time reversible transaction to remove the visual indication of the selected state.</summary>
     public void ClearSubtitleKaraokeStyleRange(Guid subtitleId, int utf16Start, int utf16Length, KaraokeVisualState state)
     {
         Apply("Clear karaoke character style", document => ProjectEditingOperations.ClearSubtitleKaraokeStyleRange(

@@ -5,19 +5,19 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>一次设置或清除指定字幕的工程颜色标记，不改动关联片段或动画。</summary>
+    /// <summary>This function is used to set or clear the color mark of the specified subtitle for a project, without changing the associated clips or animations.</summary>
     public static ProjectDocument SetSubtitleColorTag(ProjectDocument document, IReadOnlyCollection<Guid> subtitleIds, Guid? tagId)
     {
         ProjectValidator.Validate(document);
         var selection = SelectColorTagSubtitles(document, subtitleIds);
         if (tagId is { } identity && !document.ColorTags.Any(tag => tag.Id == identity))
         {
-            throw new KeyNotFoundException("工程颜色标记不存在。");
+            throw new KeyNotFoundException("The project color marker does not exist.");
         }
         return SetSubtitleColorTagCore(document, selection, tagId);
     }
 
-    /// <summary>按名称和 sRGB 色值复用工程定义，或导入独立定义并一次赋给全部选中字幕。</summary>
+    /// <summary>Reuse the project definitions by name and sRGB color value, or import independent definitions and assign them to all selected subtitles at once.</summary>
     public static ProjectDocument ApplySubtitleColorTag(ProjectDocument document, IReadOnlyCollection<Guid> subtitleIds, SubtitleColorTag template)
     {
         ProjectValidator.Validate(document);
@@ -42,7 +42,7 @@ public static partial class ProjectEditingOperations
         var selection = subtitleIds.ToHashSet();
         if (document.Subtitles.Count(line => selection.Contains(line.Id)) != selection.Count)
         {
-            throw new KeyNotFoundException("所选字幕不存在。");
+            throw new KeyNotFoundException("The selected subtitle does not exist.");
         }
         return selection;
     }
@@ -101,7 +101,7 @@ public static partial class ProjectEditingOperations
         }
         if (target.Count > SubtitleColorTagValidator.MAXIMUM_TAGS)
         {
-            throw new InvalidDataException("字幕颜色标记超过数量预算。");
+            throw new InvalidDataException("The number of subtitle colors exceeds the budget allocated for them.");
         }
         return mapping;
     }

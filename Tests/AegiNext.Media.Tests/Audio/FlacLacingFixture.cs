@@ -166,7 +166,7 @@ internal sealed class FlacLacingFixture : IDisposable
             }
             cues = next;
         }
-        throw new InvalidDataException("Matroska 测试定位索引未收敛。");
+        throw new InvalidDataException("The Matroska test for determining the index position did not converge.");
     }
 
     private static byte[] LacedBlock(ReadOnlySpan<byte[]> frames)

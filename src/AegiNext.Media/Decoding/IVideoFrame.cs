@@ -1,19 +1,19 @@
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 由调用方释放的独立原始视频帧；信息与像素格式不包含显示转换。
+/// Independent raw video frames that are released by the caller. The information and pixel format do not include any display-related transformations.
 /// </summary>
 public interface IVideoFrame : IDisposable
 {
     VideoFrameInfo Info { get; }
 
     /// <summary>
-    /// 查询指定平面的原始与紧密复制布局。
+    /// Query the original and closely replicated layouts of specified planes.
     /// </summary>
     VideoPlaneInfo GetPlaneInfo(int index);
 
     /// <summary>
-    /// 复制有效像素行到调用方拥有的独立数组。
+    /// Copy the valid pixel rows to the independent array owned by the caller.
     /// </summary>
     byte[] CopyPlane(int index);
 }

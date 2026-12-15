@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>表示用户结束对话框时作出的选择。</summary>
+/// <summary>Indicates the choice made by the user when they close the dialog box.</summary>
 public enum MessageBoxAction
 {
     CANCEL,

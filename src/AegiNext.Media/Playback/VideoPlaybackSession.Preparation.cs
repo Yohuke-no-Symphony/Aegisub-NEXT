@@ -15,10 +15,10 @@ public sealed partial class VideoPlaybackSession
     private int preparationPendingCount;
     private long preparationPendingBytes;
 
-    /// <summary>取得会话用于调度和处理耗时测量的同一个单调时间提供者。</summary>
+    /// <summary>The session is used to obtain the same monotonic time provider that is utilized for scheduling and processing duration measurements.</summary>
     public TimeProvider TimeProvider => timeProvider;
 
-    /// <summary>取得调度正在使用的提前量；该值已限制在配置的最大提前范围内。</summary>
+    /// <summary>The advance time used by the scheduler has been obtained. This value is limited to the maximum allowable range specified in the configuration.</summary>
     public MediaTime PreparationLead
     {
         get
@@ -31,19 +31,19 @@ public sealed partial class VideoPlaybackSession
         }
     }
 
-    /// <summary>取得允许的最大准备提前范围，供成本估计及交付调度保持同一边界。</summary>
+    /// <summary>The maximum preparation advance range that can be obtained is used for cost estimation and delivery scheduling, ensuring that these processes remain within the same boundary.</summary>
     public MediaTime MaximumPreparationAhead
     {
         get
         {
             lock (gate)
             {
-                return (preparationOptions ?? throw new InvalidOperationException("会话没有启用提前准备。")).MaximumAhead;
+                return (preparationOptions ?? throw new InvalidOperationException("Frame preparation has not been configured for this session.")).MaximumAhead;
             }
         }
     }
 
-    /// <summary>在打开前选择提前准备模式；原始帧和解码游标仍由本会话独占。</summary>
+    /// <summary>Select the pre-prepared mode before opening the file. The original frames and decoding pointers remain exclusive to this session.</summary>
     public void ConfigurePreparation(VideoPreparationOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -52,20 +52,20 @@ public sealed partial class VideoPlaybackSession
             ObjectDisposedException.ThrowIf(closeRequested, this);
             if (snapshot.State != VideoPlaybackState.CREATED)
             {
-                throw new InvalidOperationException("只能在打开视频前配置提前准备。");
+                throw new InvalidOperationException("Frame preparation can only be configured before opening the video.");
             }
             preparationOptions = options;
         }
     }
 
-    /// <summary>结合已测得的解码、转换和交付成本调整准备范围；最小提前量允许保留交付管线仍可使用的帧。</summary>
+    /// <summary>The preparation scope should be adjusted based on the measured costs of decoding, conversion, and delivery. It is necessary to allow a minimum lead time so that the delivery pipeline can continue to function normally.</summary>
     public void SetPreparationLead(MediaTime lead, MediaTime? minimumLead = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(lead, MediaTime.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThan(minimumLead ?? lead, MediaTime.Zero);
         lock (gate)
         {
-            var options = preparationOptions ?? throw new InvalidOperationException("会话没有启用提前准备。");
+            var options = preparationOptions ?? throw new InvalidOperationException("Frame preparation has not been configured for this session.");
             downstreamPreparationLead = lead < options.MaximumAhead ? lead : options.MaximumAhead;
             var minimum = minimumLead ?? lead;
             minimumPreparationLead = minimum < downstreamPreparationLead ? minimum : downstreamPreparationLead;
@@ -74,19 +74,19 @@ public sealed partial class VideoPlaybackSession
         }
     }
 
-    /// <summary>接管一帧用于提前转换；帧可能尚未到显示时间，调用方必须根据真实区间调度呈现。</summary>
+    /// <summary>One frame is reserved for early conversion purposes. It's possible that the frame hasn't yet reached the display time. Therefore, the caller must schedule the presentation based on the actual interval.</summary>
     public ValueTask<VideoPresentation?> ReadPreparationAsync(CancellationToken cancellationToken = default)
     {
         return ReadPresentationCoreAsync(true, cancellationToken);
     }
 
-    /// <summary>等待原始媒体时钟到达目标；暂停、结束或请求变更会返回以便调用方重新验证身份。</summary>
+    /// <summary>Wait for the original media clock to reach the target position. Pauses, terminates, or requests changes will be returned so that the caller can re-verify their identity.</summary>
     public Task WaitForPositionAsync(MediaTime target, CancellationToken cancellationToken = default)
     {
         return WaitForPositionAsync(target, Snapshot.Generation, cancellationToken);
     }
 
-    /// <summary>只在指定代次中等待目标；新定位或暂停会立即终止旧帧的等待。</summary>
+    /// <summary>Wait for the target only in the specified iteration. Any new positioning or pause will immediately terminate the waiting process for the old frame.</summary>
     public async Task WaitForPositionAsync(MediaTime target, long generation, CancellationToken cancellationToken = default)
     {
         while (true)
@@ -304,7 +304,7 @@ public sealed partial class VideoPlaybackSession
         var options = preparationOptions!;
         if (bytes > options.MaximumPendingBytes / options.PendingCapacity)
         {
-            throw new NotSupportedException("视频原始帧超过提前准备的单帧内存预算。");
+            throw new NotSupportedException("The source video frames exceed the per-frame memory budget for preparation.");
         }
         return bytes;
     }

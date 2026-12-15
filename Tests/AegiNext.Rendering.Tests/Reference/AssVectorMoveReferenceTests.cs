@@ -3,10 +3,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>使用独立 libass 验证矢量裁切的非闭合移动与连续样条在 ASS 交换后的覆盖。</summary>
+/// <summary>Use the independent libass to verify the non-closed movement and the coverage of continuous splines after the exchange at ASS due to vector cutting.</summary>
 public sealed class AssVectorMoveReferenceTests
 {
-    /// <summary>组合非闭合移动、样条及直线或贝塞尔路径与裁切模式、绘图比例。</summary>
+    /// <summary>Compose non-closed movements, splines, and straight or Bezier paths with cropping modes and drawing scales.</summary>
     public static TheoryData<string, string, int> DrawingCases()
     {
         var cases = new TheoryData<string, string, int>();
@@ -31,7 +31,7 @@ public sealed class AssVectorMoveReferenceTests
         return cases;
     }
 
-    /// <summary>手写源帧和实际导入出口帧保持相同裁切覆盖、墨迹能量与边界。</summary>
+    /// <summary>The hand-written source frames maintain the same cropping patterns, ink intensity, and boundaries as the imported destination frames.</summary>
     [LibassReferenceTheory]
     [MemberData(nameof(DrawingCases))]
     public void NonClosingMovesAndConsecutiveSplinesKeepIndependentLibassCoverage(string drawing, string tag, int scale)

@@ -98,7 +98,7 @@ public sealed class ProjectStoreLargeDocumentTests
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         Assert.Equal(expected, actual);
-        Assert.True(allocated < 4 * 1024 * 1024, $"大工程指纹分配了 {allocated:N0} 字节。");
+        Assert.True(allocated < 4 * 1024 * 1024, $"The project has been allocated {allocated:N0} bytes for fingerprinting.");
     }
 
     private static ProjectDocument CreateLargeDocument()

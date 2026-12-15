@@ -3,13 +3,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>保留未完成数值输入的纯草稿，不持有界面控件。</summary>
+/// <summary>Retains the pure draft with incomplete numerical inputs, without holding any interface controls.</summary>
 public sealed class NumericValueDraft : ObservableObject
 {
     private string rawText = string.Empty;
     private decimal? value;
 
-    /// <summary>在 decimal 无法保留非零双精度值时，保留上次控件投影和权威原文。</summary>
+    /// <summary>When the decimal format cannot retain non-zero double-precision values, it will retain the values from the previous control projection and the original text.</summary>
     public bool PreserveDoublePrecision { get; init; }
 
     public string RawText
@@ -31,7 +31,7 @@ public sealed class NumericValueDraft : ObservableObject
         }
     }
 
-    /// <summary>控件的最后有效数值投影；无效原始文本保留旧投影，显式空文本清空投影。</summary>
+    /// <summary>The final valid value of the control element is displayed; any invalid original text remains as it was before projection. Explicitly empty text will have no value displayed at all.</summary>
     public decimal? Value
     {
         get => value;
@@ -44,7 +44,7 @@ public sealed class NumericValueDraft : ObservableObject
         }
     }
 
-    /// <summary>以当前界面文化读取原始文本，不将无效内容替换为零。</summary>
+    /// <summary>The original text is read based on the current interface language. Any invalid content will remain unchanged.</summary>
     public decimal? Parse()
     {
         if (!decimal.TryParse(rawText, NumberStyles.Float, CultureInfo.CurrentCulture, out var number))
@@ -59,7 +59,7 @@ public sealed class NumericValueDraft : ObservableObject
         return number;
     }
 
-    /// <summary>从已验证模型载入数值，显式替换上次草稿。</summary>
+    /// <summary>Load the values from the verified model, explicitly replacing the previous draft.</summary>
     public void Load(double number)
     {
         if (PreserveDoublePrecision)

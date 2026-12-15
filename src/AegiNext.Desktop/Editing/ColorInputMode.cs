@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>颜色输入的 sRGB 文本表示方式。</summary>
+/// <summary>The sRGB placeholder represents the representation of text for color input.</summary>
 public enum ColorInputMode
 {
     HEX,

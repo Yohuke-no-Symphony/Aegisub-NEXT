@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>本机时间线音频轨道的显示高度，单位为 DIP。</summary>
+/// <summary>The display height of the audio track in this machine's timeline, measured in DIP.</summary>
 public sealed record TimelineAudioTrackHeights
 {
     public const double MINIMUM = 32;

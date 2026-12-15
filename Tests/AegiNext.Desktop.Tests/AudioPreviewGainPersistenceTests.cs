@@ -8,7 +8,7 @@ namespace AegiNext.Desktop.Tests;
 
 public sealed class AudioPreviewGainPersistenceTests
 {
-    /// <summary>定位、设备重建和解码方式切换均保留静音与个人音量，并在取消静音后恢复保存音量。</summary>
+    /// <summary>Whether it is positioning, device reconstruction, or switching between decoding methods, the mute and individual volume settings are retained. After the mute function is disabled, the saved volume settings will be restored.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

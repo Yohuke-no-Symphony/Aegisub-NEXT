@@ -16,10 +16,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证实际属性弹窗在空工程、完整目标切换和蒙版有序草稿恢复中的身份约束。</summary>
+/// <summary>Verify the identity constraints of the actual attribute pop-up in empty projects, complete target switching, and ordered draft restoration with masks.</summary>
 public sealed class AnimationOptionsScopeUiTests
 {
-    /// <summary>无媒体工程通过真实指针打开两类属性按钮，关闭和重开均保持目标及工程快照。</summary>
+    /// <summary>The media-free project opens two types of attribute buttons using real pointers. Both closing and reopening maintain the target and project snapshot.</summary>
     [AvaloniaTheory]
     [InlineData(AnimationProperty.POSITION)]
     [InlineData(AnimationProperty.ROTATION_3D)]
@@ -108,7 +108,7 @@ public sealed class AnimationOptionsScopeUiTests
         Assert.Equal(opened, closed);
     }
 
-    /// <summary>范围、外观状态或图层切换关闭原弹窗，旧事件不能修改新目标，真实新编辑支持撤销。</summary>
+    /// <summary>Switching ranges, appearance states, or layers closes the current popup. Stale events cannot modify the new target, and new edits can be undone.</summary>
     [AvaloniaTheory]
     [InlineData("range")]
     [InlineData("state")]
@@ -204,7 +204,7 @@ public sealed class AnimationOptionsScopeUiTests
         Assert.Same(source, session.DocumentSnapshot);
     }
 
-    /// <summary>关闭蒙版有序弹窗后的无效草稿重开原节点、操作和字段，Esc只恢复该字段。</summary>
+    /// <summary>Close the ineffective draft after the ordered pop-up of the mask. Reopen the original node and fields. Press Esc to only restore that field.</summary>
     [AvaloniaFact]
     public async Task InvalidOrderedMaskDraftReopensItsNodeOperationAndFieldAndCommitsWithOneUndo()
     {

@@ -27,7 +27,7 @@ internal sealed record PreparedEffectLayer(SubtitleLine? Subtitle, ImmutableArra
             targets.UnionWith(plan.Channels.Select(channel => channel.Multiplier.Target));
             if (ranges.Count > 256 || targets.Count(target => target.TextRangeId.HasValue || target.State != SubtitleAnimationState.NORMAL) > 8192)
             {
-                throw new EffectScriptException("特效实例栈超出文字范围或动画目标预算。");
+                throw new EffectScriptException("The effect instance stack exceeds the text range or animation target budget.");
             }
             instances.Add(new(instance, plan));
         }

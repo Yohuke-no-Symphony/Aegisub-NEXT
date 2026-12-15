@@ -6,11 +6,11 @@ using AegiNext.Media.Decoding;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>Google 视频编码经 worker、字幕合成和最终封装的真实输出合同。</summary>
+/// <summary>The real output of Google video encoding involves processing by workers, synthesis of subtitle data, and final packaging.</summary>
 [Collection(nameof(NativeExportTestGroup))]
 public sealed class GoogleCodecExportIntegrationTests
 {
-    /// <summary>有效 SDR 组合必须烧录字幕，保留完整时间轴并产生指定视频和音频编码。</summary>
+    /// <summary>The valid SDR compose must include subtitles, maintaining the complete timeline and generating the specified video and audio encoding.</summary>
     [ExportTheory]
     [InlineData(VideoCodec.Vp8, ".webm", AudioExportMode.Opus)]
     [InlineData(VideoCodec.Vp9, ".webm", AudioExportMode.Opus)]
@@ -48,7 +48,7 @@ public sealed class GoogleCodecExportIntegrationTests
         fixture.AssertCleanOutput(true);
     }
 
-    /// <summary>HDR 的十位像素、颜色标签及完整静态元数据必须可从最终成片独立读取。</summary>
+    /// <summary>The ten pixels, color labels, and complete static metadata of HDR must be able to be read independently from the final product.</summary>
     [ExportTheory]
     [InlineData(VideoCodec.Vp9, ".mkv", "smpte2084")]
     [InlineData(VideoCodec.Vp9, ".webm", "smpte2084")]
@@ -80,7 +80,7 @@ public sealed class GoogleCodecExportIntegrationTests
         fixture.AssertCleanOutput(true);
     }
 
-    /// <summary>不支持的 HDR 与音轨组合在编码首帧前拒绝，临时文件与成片均不得残留。</summary>
+    /// <summary>The combination of the HDR and audio tracks is not allowed before the first frame of encoding. No temporary files or final products should be left behind.</summary>
     [ExportTheory]
     [InlineData(VideoCodec.Vp8, ".mkv", "smpte2084", AudioExportMode.None, "VP8")]
     [InlineData(VideoCodec.Vp8, ".mkv", "arib-std-b67", AudioExportMode.None, "VP8")]
@@ -100,7 +100,7 @@ public sealed class GoogleCodecExportIntegrationTests
         fixture.AssertCleanOutput(false);
     }
 
-    /// <summary>独立音频准备阶段的包载荷、首尾 PTS、跳过样本与最终可解码采样长度均保持不变。</summary>
+    /// <summary>The packet payload during the independent audio preparation phase, as well as the starting and ending points of PTS, the samples that are skipped, and the final decodable sample length remain unchanged.</summary>
     [ExportTheory]
     [InlineData(AudioExportMode.Aac, ".mp4")]
     [InlineData(AudioExportMode.Opus, ".mkv")]
@@ -126,7 +126,7 @@ public sealed class GoogleCodecExportIntegrationTests
         fixture.AssertCleanOutput(true);
     }
 
-    /// <summary>MKV 的毫秒时间基与 MP4 的采样时间基可用不同字段表达同一组 AAC 首尾填充。</summary>
+    /// <summary>The millisecond time base of MKV and the sampling time base of MP4 can be represented by different fields. These two bases can be filled in together with AAC.</summary>
     [ExportTheory]
     [InlineData(VideoCodec.H264)]
     public async Task Mp4AudioCopyAcceptsEquivalentAacPaddingRepresentation(VideoCodec codec)

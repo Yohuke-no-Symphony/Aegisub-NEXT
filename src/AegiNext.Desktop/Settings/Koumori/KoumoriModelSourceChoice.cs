@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Koumori;
 
-/// <summary>模型来源的稳定身份及当前语言显示名称。</summary>
+/// <summary>The model's stable identity and the language in which it is displayed.</summary>
 public sealed class KoumoriModelSourceChoice(KoumoriModelSource source) : ObservableObject
 {
     private string label = string.Empty;

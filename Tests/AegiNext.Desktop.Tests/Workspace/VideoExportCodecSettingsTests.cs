@@ -6,7 +6,7 @@ namespace AegiNext.Desktop.Tests.Workspace;
 [Collection("Workspace session")]
 public sealed class VideoExportCodecSettingsTests
 {
-    /// <summary>编码器切换采用共用能力的默认质量、范围与显式模式。</summary>
+    /// <summary>Encoder switching utilizes the default quality, range, and explicit mode that are shared among different encoders.</summary>
     [Theory]
     [InlineData(VideoCodec.H264, 20, 0, 51, VideoRateControlMode.CRF)]
     [InlineData(VideoCodec.Hevc, 20, 0, 51, VideoRateControlMode.CRF)]
@@ -27,7 +27,7 @@ public sealed class VideoExportCodecSettingsTests
         Assert.Equal(mode, settings.RateControlMode);
     }
 
-    /// <summary>有效自定义质量跨编码器保留，未完成输入保持可编辑。</summary>
+    /// <summary>The retained effective custom quality across encoders remains editable. Inputs that have not been processed yet can still be modified.</summary>
     [Theory]
     [InlineData("27")]
     [InlineData("7e-")]
@@ -44,7 +44,7 @@ public sealed class VideoExportCodecSettingsTests
         Assert.Equal(draft, model.QualityText);
     }
 
-    /// <summary>切换到较小质量范围时使用目标编码器默认值。</summary>
+    /// <summary>When switching to a smaller mass range, use the default values of the target encoder.</summary>
     [Fact]
     public void CodecSwitchReplacesPreviouslyValidOutOfRangeQuality()
     {
@@ -56,7 +56,7 @@ public sealed class VideoExportCodecSettingsTests
         Assert.Equal(20, model.CaptureSettings(true).Quality);
     }
 
-    /// <summary>VP8 无硬件后端，回到软件并恢复先前质量模式。</summary>
+    /// <summary>VP8 No hardware backend available; revert to software mode and restore the previous quality level.</summary>
     [Fact]
     public void Vp8DisablesHardwareAndRestoresSoftwareQualityMode()
     {
@@ -70,7 +70,7 @@ public sealed class VideoExportCodecSettingsTests
         Assert.Equal(VideoRateControlMode.CQ, model.CaptureSettings(true).RateControlMode);
     }
 
-    /// <summary>切换格式按当前平台取消不可用硬件，保留质量模式和未完成草稿。</summary>
+    /// <summary>Switch the format to cancel the unavailable hardware on the current platform. Keep the quality mode and the unfinished drafts.</summary>
     [Theory]
     [InlineData(VideoCodec.Vp9)]
     [InlineData(VideoCodec.Av1)]
@@ -105,7 +105,7 @@ public sealed class VideoExportCodecSettingsTests
         Assert.Equal(supported, model.UseHardwareEncoder);
     }
 
-    /// <summary>跨平台硬件预设取消不可用勾选，同时保留完整的码率和编码参数。</summary>
+    /// <summary>The cross-platform hardware preset option can be deselected, while retaining all relevant bitrates and encoding parameters.</summary>
     [Theory]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.VBR)]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.CBR)]
@@ -138,7 +138,7 @@ public sealed class VideoExportCodecSettingsTests
         Assert.Equal(VideoEncodingMode.HARDWARE, settings.EncodingMode);
     }
 
-    /// <summary>CQ 的质量与目标码率均为活动字段。</summary>
+    /// <summary>Both the quality and target bitrate of CQ are dynamic fields.</summary>
     [Theory]
     [InlineData("invalid", "8", "QualityInput")]
     [InlineData("32", "invalid", "VideoBitrateInput")]
@@ -158,7 +158,7 @@ public sealed class VideoExportCodecSettingsTests
         Assert.Equal(bitrate, model.VideoBitrateText);
     }
 
-    /// <summary>Opus 码率参与活动校验，完整预设投影保持编码身份与 CQ 两参数。</summary>
+    /// <summary>The Opus bitrate participates in the validation process. The complete preset projection maintains its encoding identity and two parameters related to CQ.</summary>
     [Fact]
     public void OpusAndConstrainedQualityRoundTripAndValidateAudioDraft()
     {

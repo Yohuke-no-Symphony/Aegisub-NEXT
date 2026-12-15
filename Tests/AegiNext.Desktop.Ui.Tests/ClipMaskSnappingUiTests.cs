@@ -12,10 +12,10 @@ using Avalonia.Interactivity;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证蒙版吸附的真实指针输入、坐标投影与手势生命周期。</summary>
+/// <summary>Verify the real pointer input, coordinate projection, and gesture lifecycle of the mask adsorption.</summary>
 public sealed class ClipMaskSnappingUiTests
 {
-    /// <summary>新绘制节点可对齐字幕四边及横竖中线，闭合后只发布最终轮廓。</summary>
+    /// <summary>The newly drawn nodes can be aligned with the four sides and the horizontal and vertical lines of the subtitle. After closing, only the final contour will be published.</summary>
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(1)]
@@ -55,7 +55,7 @@ public sealed class ClipMaskSnappingUiTests
         });
     }
 
-    /// <summary>矩形首尾点遵循开关状态，草稿只在释放时提交一次并可一次撤销。</summary>
+    /// <summary>The rectangular starting and ending points follow the switch state. The draft is committed only once when it is released, and can be undone at that time.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -104,7 +104,7 @@ public sealed class ClipMaskSnappingUiTests
         });
     }
 
-    /// <summary>真实画布缩放变化时，吸附阈值仍以 8 DIP 衡量。</summary>
+    /// <summary>When the real canvas scale changes, the adsorption threshold is still determined to be 8 DIP.</summary>
     [AvaloniaTheory]
     [InlineData(520, 7)]
     [InlineData(520, 9)]
@@ -133,7 +133,7 @@ public sealed class ClipMaskSnappingUiTests
         }, width);
     }
 
-    /// <summary>已有节点通过字幕和蒙版各自的变换对齐显示中线，并保持相邻节点、柄与枢轴。</summary>
+    /// <summary>The existing nodes are aligned with the midline through the transform of the subtitle and mask, while maintaining the connection between adjacent nodes, handles, and pivot points.</summary>
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(32)]
@@ -180,7 +180,7 @@ public sealed class ClipMaskSnappingUiTests
         });
     }
 
-    /// <summary>矩形角点在自身旋转缩放下仍吸附到字幕中线，其他角与独立枢轴保持不变。</summary>
+    /// <summary>The rectangular corner points remain attached to the subtitle line even when rotated and scaled down, while the other corners and independent pivot points remain unchanged.</summary>
     [AvaloniaFact]
     public void ExistingRectangleCornerSnapsInItsOwnLocalCoordinates()
     {
@@ -218,7 +218,7 @@ public sealed class ClipMaskSnappingUiTests
         });
     }
 
-    /// <summary>整体移动可吸附蒙版外框中点，同时保留矩形或矢量几何及独立变换的其他分量。</summary>
+    /// <summary>The overall movement allows the midpoint of the mask frame to be moved, while retaining the rectangular or vector geometry and other components of the independent transformation.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -320,7 +320,7 @@ public sealed class ClipMaskSnappingUiTests
         });
     }
 
-    /// <summary>小数画布缩放下新建、调整尺寸及吸附移动蒙版不会闪退，每次释放只提交一次撤销。</summary>
+    /// <summary>Committing to the canvas does not cause crashes when creating new layers, adjusting their sizes, or using adsorption and movement masks. Each release is only committed once for undo purposes.</summary>
     [AvaloniaTheory]
     [InlineData(600)]
     [InlineData(882)]
@@ -396,7 +396,7 @@ public sealed class ClipMaskSnappingUiTests
         }, width);
     }
 
-    /// <summary>Alt 及 Alt+Shift 编辑控制柄时保留原始指针位置，不将柄末端吸附到字幕。</summary>
+    /// <summary>When editing controls using Alt and Alt+Shift, the original pointer position is retained, and the end of the control is not attracted to the subtitle.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -435,7 +435,7 @@ public sealed class ClipMaskSnappingUiTests
         });
     }
 
-    /// <summary>同一源快照的时间刷新不会在拖动中改变字幕吸附参照，释放后新手势使用新时间。</summary>
+    /// <summary>The time refresh of the same source snapshot will not change the subtitle adsorption reference during dragging. After releasing, new gestures will use the new time.</summary>
     [AvaloniaFact]
     public void SnappingReferenceTimeRemainsFrozenUntilTheMaskGestureEnds()
     {
@@ -478,7 +478,7 @@ public sealed class ClipMaskSnappingUiTests
         });
     }
 
-    /// <summary>捕获丢失、取消和清除选择均取消吸附草稿并立即清除参考线反馈。</summary>
+    /// <summary>Capturing lost, canceled, and cleared selections will immediately release the draft from snapping and remove any feedback related to reference lines.</summary>
     [AvaloniaTheory]
     [InlineData("capture")]
     [InlineData("escape")]

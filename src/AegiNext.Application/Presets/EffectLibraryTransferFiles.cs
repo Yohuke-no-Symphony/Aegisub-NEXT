@@ -44,7 +44,7 @@ internal static class EffectLibraryTransferFiles
             cancellationToken.ThrowIfCancellationRequested();
             if (buffer.Length + read > maximumBytes)
             {
-                throw new InvalidDataException("效果库包条目超过容量预算。");
+                throw new InvalidDataException("An effect library package entry exceeds the size budget.");
             }
             buffer.Write(chunk, 0, read);
             read = stream.Read(chunk, 0, chunk.Length);

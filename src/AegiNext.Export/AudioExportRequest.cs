@@ -2,7 +2,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Export;
 
-/// <summary>导出冻结工程绑定的完整音轨，不依赖工程字幕或视频设置。</summary>
+/// <summary>Export the complete audio track that is bound to the project. This does not depend on the project's subtitle or video settings.</summary>
 public sealed record AudioExportRequest(ProjectDocument Project, string ProjectDirectory, string OutputPath)
 {
     public AudioFileFormat Format { get; init; } = AudioFileFormat.Copy;

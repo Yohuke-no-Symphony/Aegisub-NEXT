@@ -11,10 +11,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证共享蒙版草稿的实际输入来源和静态枢轴编辑。</summary>
+/// <summary>Verify the actual input source of the draft shared mask and the static pivot editing.</summary>
 public sealed class SharedMaskDraftOriginUiTests
 {
-    /// <summary>仅聚焦另一面板不能改变无效输入来源，全局校验仍定位实际输入面板。</summary>
+    /// <summary>Focusing only on another panel does not change the invalid input source. The global validation still targets the actual input panel.</summary>
     [AvaloniaTheory]
     [InlineData("effects")]
     [InlineData("masks")]
@@ -64,7 +64,7 @@ public sealed class SharedMaskDraftOriginUiTests
         }
     }
 
-    /// <summary>六项原生定位仅在蒙版编辑，聚焦特效仍将错误返回蒙版，Esc 只恢复当前字段。</summary>
+    /// <summary>The six native positioning functions can only be used in mask editing. Focusing on the effect will still incorrectly return to the mask state. Pressing Esc will only restore the current field.</summary>
     [AvaloniaTheory]
     [InlineData("AnchorXInput")]
     [InlineData("AnchorYInput")]

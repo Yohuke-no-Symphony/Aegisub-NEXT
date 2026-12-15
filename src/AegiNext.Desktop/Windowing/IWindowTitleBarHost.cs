@@ -2,7 +2,7 @@ using AegiNext.Desktop.Controls.Common;
 
 namespace AegiNext.Desktop.Windowing;
 
-/// <summary>向窗口注册器交接已有标题栏及独立窗口装饰的所有权。</summary>
+/// <summary>The window registrar takes over the ownership of the existing title bar and decorative elements of the independent windows.</summary>
 internal interface IWindowTitleBarHost
 {
     WindowTitleBar TitleBar { get; }

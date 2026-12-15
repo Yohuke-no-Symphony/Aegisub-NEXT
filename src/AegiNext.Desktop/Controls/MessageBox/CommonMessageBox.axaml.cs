@@ -2,16 +2,16 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>呈现带可选图标、详细信息和操作按钮的通用提示窗口。</summary>
+/// <summary>A general dialog box is displayed, featuring optional icons, detailed information, and operation buttons.</summary>
 public sealed partial class CommonMessageBox : MessageBoxWindow
 {
-    /// <summary>构造 XAML 预览窗口。</summary>
+    /// <summary>Construct the XAML preview window.</summary>
     public CommonMessageBox()
     {
         AvaloniaXamlLoader.Load(this);
     }
 
-    /// <summary>根据提示参数构造模态窗口。</summary>
+    /// <summary>Construct the modal window based on the provided parameters.</summary>
     public CommonMessageBox(CommonMessageBoxArgs args) : this()
     {
         Configure(args, new CommonMessageBoxViewModel(args));

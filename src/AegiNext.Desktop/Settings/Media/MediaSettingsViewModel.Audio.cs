@@ -30,7 +30,7 @@ public sealed partial class MediaSettingsViewModel
         set => SetProperty(ref extraDelayMillisecondsText, value);
     }
 
-    /// <summary>同步实际音频时钟；设备或格式替换时恢复新设备自己的草稿。</summary>
+    /// <summary>Synchronize the actual audio clock; when the device or format is replaced, restore the new device's draft.</summary>
     public void UpdateAudioStatus(AudioOutputClockSnapshot? clock)
     {
         var changed = audioClock?.DeviceId != clock?.DeviceId || audioClock?.Backend != clock?.Backend ||
@@ -44,7 +44,7 @@ public sealed partial class MediaSettingsViewModel
         RefreshAudioLanguage();
     }
 
-    /// <summary>确认整数毫秒校准；无效输入保留原文且不产生保存请求。</summary>
+    /// <summary>Integer milliseconds have been confirmed for calibration. Invalid inputs will remain unchanged, and no save requests will be generated.</summary>
     public bool CommitAudioCalibration()
     {
         if (!CanCalibrate || audioClock is not { } clock)
@@ -68,7 +68,7 @@ public sealed partial class MediaSettingsViewModel
         return true;
     }
 
-    /// <summary>恢复当前设备已确认的值，仅清除该字段的错误。</summary>
+    /// <summary>Restores the values confirmed by the current device, only clearing the errors in that field.</summary>
     public void RestoreAudioCalibration()
     {
         ExtraDelayMillisecondsText = confirmedDelayMilliseconds.ToString(CultureInfo.CurrentCulture);

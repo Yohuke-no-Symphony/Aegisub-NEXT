@@ -854,14 +854,14 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
     }
     public string PanelId => WorkbenchPanelIds.SUBTITLE_DETAILS;
 
-    /// <summary>判断当前焦点是否属于可结束输入的详情字段。</summary>
+    /// <summary>Determine whether the current focus point is a field where input can be completed.</summary>
     public bool CanExecuteFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
         return command == WorkbenchCommand.END_TEXT_INPUT && !rich.IsSelectionGestureActive &&
             InputField(focusedElement as Control) is not null;
     }
 
-    /// <summary>完成当前字段并将焦点保留在详情面板，阻止旧失焦回调重复提交。</summary>
+    /// <summary>Complete the current field and keep the focus on the details panel, preventing duplicate commits due to outdated focus callbacks.</summary>
     public bool TryExecuteFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
         if (command != WorkbenchCommand.END_TEXT_INPUT || InputField(focusedElement as Control) is not { } field)
@@ -899,7 +899,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         return StyleField(source);
     }
 
-    /// <summary>取消面板内未提交的指针手势。</summary>
+    /// <summary>Cancel the pointer gestures that are not committed within the panel.</summary>
     public void CancelGestures()
     {
         CancelNumericDrags();
@@ -909,7 +909,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         CancelManualTiming(false);
     }
 
-    /// <summary>将验证失败的详情输入重新聚焦。</summary>
+    /// <summary>Enter the details of the verification failures into the system.</summary>
     public void FocusInvalidField(string? fieldKey)
     {
         fieldKey ??= coordinator.InvalidFieldKey;
@@ -1055,7 +1055,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         }
     }
 
-    /// <summary>释放详情输入、共享排版缓存及本地订阅。</summary>
+    /// <summary>Enter details for releasing, sharing the layout cache, and local subscriptions.</summary>
     public void Dispose()
     {
         if (disposed)

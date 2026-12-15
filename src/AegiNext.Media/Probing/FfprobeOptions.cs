@@ -1,12 +1,12 @@
 namespace AegiNext.Media.Probing;
 
 /// <summary>
-/// 显式指定探测工具与每次子进程调用的资源边界。
+/// Explicitly specify the detection tools and the resource boundaries for each sub-process call.
 /// </summary>
 public sealed record FfprobeOptions
 {
     /// <summary>
-    /// 创建探测配置；工具路径必须完整，不执行 PATH 回退。
+    /// Create the detection configuration. The tool path must be complete; no PATH rollback will occur.
     /// </summary>
     public FfprobeOptions(string executablePath, TimeSpan? timeout = null,
         int maximumOutputCharacters = 16 * 1024 * 1024, int maximumErrorCharacters = 64 * 1024)
@@ -39,6 +39,6 @@ public sealed record FfprobeOptions
 
     public int MaximumErrorCharacters { get; }
 
-    /// <summary>保留源文件的完整容器、流、章节、节目与流组信息，供媒体信息面板展示。</summary>
+    /// <summary>Retain the complete information about the source files, including their containers, streams, chapters, and program details. This information can be displayed in the media information panel.</summary>
     public bool IncludeSourceMetadata { get; init; }
 }

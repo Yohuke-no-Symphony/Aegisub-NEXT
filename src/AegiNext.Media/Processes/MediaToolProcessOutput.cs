@@ -1,4 +1,4 @@
 namespace AegiNext.Media.Processes;
 
-/// <summary>媒体工具退出状态与经过容量限制的标准输出和诊断。</summary>
+/// <summary>The media tools are in a state of exit mode, with standard output and diagnostics being limited by capacity.</summary>
 public sealed record MediaToolProcessOutput(int ExitCode, string StandardOutput, string StandardError);

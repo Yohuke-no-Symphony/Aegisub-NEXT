@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>局部文字样式；null 继承基础值，显式 false、零和透明色均为有效覆盖。</summary>
+/// <summary>Local text style; null inherits the base value. Explicit values such as false, zero, and transparent colors are all valid options for override.</summary>
 public sealed record SubtitleInlineStyleOverride
 {
     public string? FontFamily { get; init; }
@@ -33,7 +33,7 @@ public sealed record SubtitleInlineStyleOverride
         Bold.HasValue || Italic.HasValue || Underline.HasValue || Strikethrough.HasValue || Fill.HasValue ||
         Stroke.HasValue || StrokeWidth.HasValue || ShadowOffset.HasValue || ShadowBlur.HasValue || ShadowColor.HasValue;
 
-    /// <summary>解析局部覆盖；字体切换清除继承身份，命名变体同步其格式状态。</summary>
+    /// <summary>Parsing local overrides; switching fonts clears inherited properties. Named variants are synchronized with their format states.</summary>
     public SubtitleStyle ApplyTo(SubtitleStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
@@ -61,7 +61,7 @@ public sealed record SubtitleInlineStyleOverride
         };
     }
 
-    /// <summary>仅合并新覆盖中明确设置的字段，保留其他局部样式。</summary>
+    /// <summary>Only the fields explicitly specified in the new overrides will be merged. All other settings remain unchanged.</summary>
     public SubtitleInlineStyleOverride Merge(SubtitleInlineStyleOverride overlay)
     {
         ArgumentNullException.ThrowIfNull(overlay);
@@ -95,7 +95,7 @@ public sealed record SubtitleInlineStyleOverride
         };
     }
 
-    /// <summary>将预设的文字外观转换为完整局部覆盖，不包含整行位置、对齐或边距。</summary>
+    /// <summary>Convert the preset text appearance into a complete partial overlay, without including the entire line, alignment, or margins.</summary>
     public static SubtitleInlineStyleOverride FromStyle(SubtitleStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);

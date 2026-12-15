@@ -6,11 +6,11 @@ using static Avalonia.OpenGL.Egl.EglConsts;
 
 namespace AegiNext.Desktop.Rendering;
 
-/// <summary>为默认 ANGLE 单上下文后端创建独立 D3D11 设备；生命周期不依赖窗口渲染器。</summary>
+/// <summary>Create a separate D3D11 device for the default ANGLE single-context backend; its lifecycle does not depend on the window renderer.</summary>
 [SupportedOSPlatform("windows")]
 internal static partial class WindowsPreviewGraphics
 {
-    // ANGLE 同时由 Avalonia 使用，库句柄保留到进程结束；设备、display 和 context 都按预览实例释放。
+    // ANGLE is used by Avalonia. The library handle is retained until the process ends; devices, displays, and contexts are released according to the preview instance.
     private static readonly Lazy<EglInterface> egl = new(() => new EglInterface(EglGetProcAddress));
     private static readonly GlVersion[] profiles = [new(GlProfileType.OpenGLES, 3, 0)];
 
@@ -25,7 +25,7 @@ internal static partial class WindowsPreviewGraphics
         }
         if (result < 0 || device == 0)
         {
-            throw new OpenGlException($"无法创建预览 D3D11 硬件设备：0x{result:X8}。");
+            throw new OpenGlException($"Unable to create the D3D11 hardware device for preview: 0x{result:X8}.");
         }
 
         nint angleDevice = 0;
@@ -38,7 +38,7 @@ internal static partial class WindowsPreviewGraphics
             var release = (delegate* unmanaged[Stdcall]<nint, void>)EglGetProcAddress("eglReleaseDeviceANGLE");
             if (create == null || release == null)
             {
-                throw new NotSupportedException("ANGLE 未提供独立 D3D11 设备接口。");
+                throw new NotSupportedException("ANGLE did not provide an interface for a standalone D3D11 device.");
             }
             angleDevice = create(EGL_D3D11_DEVICE_ANGLE, device, 0);
             if (angleDevice == 0)

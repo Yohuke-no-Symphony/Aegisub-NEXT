@@ -5,13 +5,13 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>呈现单行、多行或代码文本草稿窗口。</summary>
+/// <summary>Present a window showing a draft of single-line, multi-line, or code text.</summary>
 public sealed partial class InputStringMessageBox : MessageBoxWindow
 {
     private readonly TextBox input;
     private readonly ScriptLineNumberMargin lineNumbers;
 
-    /// <summary>构造 XAML 预览窗口。</summary>
+    /// <summary>Construct the XAML preview window.</summary>
     public InputStringMessageBox()
     {
         AvaloniaXamlLoader.Load(this);
@@ -19,7 +19,7 @@ public sealed partial class InputStringMessageBox : MessageBoxWindow
         lineNumbers = this.FindControl<ScriptLineNumberMargin>("MessageBoxCodeLineNumbers")!;
     }
 
-    /// <summary>根据参数预填文字并设置编辑方式。</summary>
+    /// <summary>Fill in the text using the parameters and set the editing mode accordingly.</summary>
     public InputStringMessageBox(InputStringMessageBoxArgs args) : this()
     {
         if (args.UseCodeEditor)

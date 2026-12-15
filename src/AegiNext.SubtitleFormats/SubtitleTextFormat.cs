@@ -7,10 +7,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>严格、文化无关的纯文本及 SRT 交换；不隐式解释富文本标记。</summary>
+/// <summary>Strict, culture-neutral plain text and SRT exchange; rich text tags are not implicitly interpreted.</summary>
 public static partial class SubtitleTextFormat
 {
-    /// <summary>解析 SRT，保留多行内容；无效条目整体拒绝，不悄悄跳过。</summary>
+    /// <summary>Parsing SRT, retaining multiple lines of content; invalid entries will be completely rejected, and no attempt will be made to bypass them.</summary>
     public static ImmutableArray<SubtitleLine> ParseSrt(string text, SubtitleStyle? style = null)
     {
         CheckText(text);
@@ -60,7 +60,7 @@ public static partial class SubtitleTextFormat
         return result.ToImmutable();
     }
 
-    /// <summary>输出 SRT；开始向下、结束向上量化到毫秒，保留正持续时间并明确拒绝负时间。</summary>
+    /// <summary>Output SRT. Quantize down to milliseconds at the beginning and up to milliseconds at the end. Keep the positive durations and explicitly reject negative times.</summary>
     public static string WriteSrt(IEnumerable<SubtitleLine> lines, MediaTime timeOffset = default)
     {
         ArgumentNullException.ThrowIfNull(lines);
@@ -98,7 +98,7 @@ public static partial class SubtitleTextFormat
         return result.ToString();
     }
 
-    /// <summary>每个非空文本行生成一个字幕；时长和起点必须显式或使用两秒／零的默认值。</summary>
+    /// <summary>A subtitle is generated for each non-empty text line; the duration and starting point must be specified explicitly or use the default value of two seconds/zero.</summary>
     public static ImmutableArray<SubtitleLine> ImportText(string text, MediaTime? lineDuration = null,
         MediaTime? start = null, SubtitleStyle? style = null)
     {
@@ -130,7 +130,7 @@ public static partial class SubtitleTextFormat
         return result.ToImmutable();
     }
 
-    /// <summary>仅输出字幕文本；时间和样式不属于 TXT 格式。</summary>
+    /// <summary>Outputs subtitle text only. Timing and styling are outside the TXT format.</summary>
     public static string WriteText(IEnumerable<SubtitleLine> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);

@@ -5,10 +5,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>按脚本实际声明的完整属性区间组合动画，保留未声明区间的既有曲线。</summary>
+/// <summary>Compose animations based on the complete property ranges actually declared in the script, while retaining the existing curves for those ranges that are not explicitly stated.</summary>
 public static class EffectScriptComposer
 {
-    /// <summary>编译并组合目标的全部轨道；不连续接合、有序目标或超出预算时整体失败，不修改输入。</summary>
+    /// <summary>Compile and compose all the tracks of the target; discontinuous joining, ordered targets, or failure due to exceeding the budget will result in overall failure. Do not modify the input.</summary>
     public static ImmutableArray<AnimationTrack> Compose(EffectScript script, ProjectLayer target, SubtitleStyle? subtitleStyle = null,
         AnimationTrackTarget? targetContext = null, SubtitleLine? subtitle = null)
     {
@@ -19,7 +19,7 @@ public static class EffectScriptComposer
         return EffectScriptRotationTracks.Normalize(compilation with { Tracks = tracks }, source, subtitle).Tracks;
     }
 
-    /// <summary>组合完整目标结果，保留未声明的既有动画并同步返回生成后的字幕范围。</summary>
+    /// <summary>Compose the complete target result, retain the undeclared existing animations, and synchronize the returned subtitle range.</summary>
     public static EffectScriptCompilation ComposeTarget(EffectScript script, ProjectLayer target, SubtitleStyle? subtitleStyle = null,
         AnimationTrackTarget? targetContext = null, SubtitleLine? subtitle = null)
     {
@@ -49,7 +49,7 @@ public static class EffectScriptComposer
 
                 if (existing.IsOrdered)
                 {
-                    throw new EffectScriptException("目标轨道采用有序变换；请显式清除该轨道后再应用关键帧脚本。");
+                    throw new EffectScriptException("The target track uses ordered transforms; please explicitly clear this track before applying the keyframe script.");
                 }
 
                 original[added.Target] = Merge(existing, added, intervals[added.Target], minimum, maximum);
@@ -61,7 +61,7 @@ public static class EffectScriptComposer
         }
         catch (OverflowException error)
         {
-            throw new EffectScriptException("组合动画的精确时间超出有理数表示范围。", innerException: error);
+            throw new EffectScriptException("The precise timing of the composed animation exceeds the range represented by rational numbers.", innerException: error);
         }
     }
 
@@ -89,7 +89,7 @@ public static class EffectScriptComposer
                 return added;
             }
             var interval = ranges[0];
-            throw new EffectScriptException("脚本采用线性 RGB；已有轨道采用不同色空间，部分覆盖无法保留两种插值。请覆盖完整时长或清除该目标轨道。",
+            throw new EffectScriptException("The script uses linear RGB, and the existing track uses a different color space. A partial replacement cannot preserve both interpolation modes. Replace the full duration or clear the target track.",
                 interval.Line, interval.Column);
         }
 
@@ -135,7 +135,7 @@ public static class EffectScriptComposer
         var budgetProperty = EffectScriptRotationTracks.CanonicalTarget(existing.Target).Property;
         if (combined.Length > AnimationPropertyMetadata.GetMaximumTrackEntries(budgetProperty))
         {
-            throw new EffectScriptException("组合后的属性轨道超出分量时间并集预算。");
+            throw new EffectScriptException("The composed property track exceeds the component time union budget.");
         }
 
         return SameKeyframes(existing.Keyframes, combined) ? existing : existing with { Keyframes = combined };
@@ -145,7 +145,7 @@ public static class EffectScriptComposer
     {
         if (!SceneEvaluator.EvaluateTrack(existing, time).Equals(SceneEvaluator.EvaluateTrack(added, time)))
         {
-            throw new EffectScriptException($"{interval.Target.Property} 在 {time} 与已有动画接合值不一致；请调整预设端点或清除该目标轨道。",
+            throw new EffectScriptException($"The value of {interval.Target.Property} at {time} does not match the existing animation at the join. Adjust the preset endpoints or clear the target track.",
                 interval.Line, interval.Column);
         }
     }

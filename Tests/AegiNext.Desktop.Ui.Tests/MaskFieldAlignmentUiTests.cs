@@ -12,10 +12,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证蒙版定位和几何字段共用标题及 X/Y 输入列。</summary>
+/// <summary>Verify that the title and X/Y input columns are shared by both the mask positioning and geometric field settings.</summary>
 public sealed class MaskFieldAlignmentUiTests
 {
-    /// <summary>矩形角点和矢量节点在宽窄、语言及主题变化时与定位字段对齐。</summary>
+    /// <summary>The rectangular corner points and vector nodes will be aligned with the positioning fields, regardless of the width, language, or theme of the interface.</summary>
     [AvaloniaTheory]
     [InlineData(260, "zh-CN", true)]
     [InlineData(650, "en-US", false)]

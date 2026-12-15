@@ -9,10 +9,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.AudioAnalysis;
 
-/// <summary>呈现分析参数，连接字段确认、恢复及输入法组合保护。</summary>
+/// <summary>Present the analysis parameters, confirm the connection fields, restore them, and protect the input method combination.</summary>
 public sealed partial class AudioAnalysisSettingsView : UserControl
 {
-    /// <summary>加载独立页面并连接本地数字草稿。</summary>
+    /// <summary>Load the independent page and connect it to the local digital draft.</summary>
     public AudioAnalysisSettingsView()
     {
         DataContext = null;

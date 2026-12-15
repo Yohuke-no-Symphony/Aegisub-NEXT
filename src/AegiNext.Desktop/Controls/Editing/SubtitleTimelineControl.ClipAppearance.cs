@@ -37,7 +37,7 @@ public sealed partial class SubtitleTimelineControl
     internal long RangeProjectionBuildCount { get; private set; }
     private (MediaTime Time, bool IsStart, bool IsSelected, bool IsInvalid)[] projectedBoundaries = [];
 
-    /// <summary>应用个人 clip 配色，仅刷新绘制，不改变工程、音频分析或视口。</summary>
+    /// <summary>Apply the custom color scheme for the individual clip. Only the rendering is updated; the project, audio analysis, or viewport remains unchanged.</summary>
     public void SetClipPalette(TimelineClipPalette value)
     {
         ArgumentNullException.ThrowIfNull(value);

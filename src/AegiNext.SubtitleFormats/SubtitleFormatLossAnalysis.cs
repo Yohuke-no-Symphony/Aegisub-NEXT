@@ -3,10 +3,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>导出前的显式能力损失分析。</summary>
+/// <summary>Explicit capacity loss analysis before export.</summary>
 public static class SubtitleFormatLossAnalysis
 {
-    /// <summary>SRT 只保留纯文本及时间；列出被舍弃的排版、富文本、卡拉 OK 和合成效果。</summary>
+    /// <summary>SRT Only preserves plain text and timestamps; all formatting, rich text, Karaoke, and other effects are omitted.</summary>
     public static ImmutableArray<SubtitleFormatDiagnostic> ForSrt(ProjectDocument document)
     {
         ProjectValidator.Validate(document);
@@ -45,7 +45,7 @@ public static class SubtitleFormatLossAnalysis
         return diagnostics.ToImmutable();
     }
 
-    /// <summary>LRC 只保留文字与行起点；增强型额外保留启用的卡拉 OK 片段时间（统一为扫光）。</summary>
+    /// <summary>LRC Only retains the text and line start points; the enhanced version also retains the time of the karaoke clips that are enabled (all are counted as "scans").</summary>
     public static ImmutableArray<SubtitleFormatDiagnostic> ForLrc(ProjectDocument document, bool enhanced)
     {
         ProjectValidator.Validate(document);

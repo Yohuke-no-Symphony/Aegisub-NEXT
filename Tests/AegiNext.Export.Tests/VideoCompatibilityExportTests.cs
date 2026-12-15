@@ -9,11 +9,11 @@ using AegiNext.Media.Probing;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>常见源通过实际 Auto 后端与独立 worker 完成高精度压制，透明源仍可叠加前景。</summary>
+/// <summary>Common sources are rendered video exports, and high-precision rendering is achieved through the actual Auto backend and independent workers. Transparent sources can still be superimposed on the foreground.</summary>
 [Collection(nameof(NativeExportTestGroup))]
 public sealed class VideoCompatibilityExportTests
 {
-    /// <summary>核验真实输入、全部帧时间、Auto/CPU 源采样保真、输出格式与 Alpha 黑底和前景合成。</summary>
+    /// <summary>Verified true input, all frame times, Auto/CPU source sampling fidelity, output format, and combination of Alpha black background and foreground.</summary>
     [ExportTheory]
     [InlineData("prores422-hq", "prores", "yuv422p10le", VideoCodec.H264)]
     [InlineData("prores4444-alpha", "prores", "yuva444p12le", VideoCodec.H264)]

@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>设置窗口的导航页面。</summary>
+/// <summary>Set the navigation pages for the window.</summary>
 public enum SettingsPage
 {
     APPEARANCE,

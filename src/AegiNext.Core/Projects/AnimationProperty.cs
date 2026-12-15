@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程持久化的稳定属性标识；旧分量仅供显式 v3 迁移使用。</summary>
+/// <summary>A stable attribute identifier for project persistence; the old component is only used for explicit v3 migration.</summary>
 public enum AnimationProperty
 {
     POSITION = 0,

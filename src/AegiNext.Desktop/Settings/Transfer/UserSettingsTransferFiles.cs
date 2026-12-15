@@ -26,9 +26,9 @@ internal static class UserSettingsTransferFiles
             links++;
             if (links > MAXIMUM_LINK_DEPTH)
             {
-                throw new InvalidDataException("用户设置目录的链接层数超过限制。");
+                throw new InvalidDataException("The user settings directory exceeds the symbolic link depth limit.");
             }
-            var target = entry.ResolveLinkTarget(false) ?? throw new InvalidDataException("用户设置目录的链接目标无效。");
+            var target = entry.ResolveLinkTarget(false) ?? throw new InvalidDataException("The link destination for the user's settings directory is invalid.");
             return ResolvePhysicalPath(target.FullName, ref links);
         }
         return resolved;
@@ -130,7 +130,7 @@ internal static class UserSettingsTransferFiles
     {
         if (length > maximumBytes)
         {
-            throw new InvalidDataException("用户设置文件超过容量限制。");
+            throw new InvalidDataException("The user's settings file exceeds the capacity limit.");
         }
     }
 }

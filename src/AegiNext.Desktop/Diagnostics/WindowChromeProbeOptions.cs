@@ -16,7 +16,7 @@ internal sealed record WindowChromeProbeOptions(bool Enabled, bool Automatic, st
 
             if (++i == args.Length || string.IsNullOrWhiteSpace(args[i]) || args[i].StartsWith("--", StringComparison.Ordinal))
             {
-                throw new ArgumentException("--chrome-probe-report 缺少报告路径。", nameof(args));
+                throw new ArgumentException("--chrome-probe-report lacks the report path.", nameof(args));
             }
 
             report = args[i];
@@ -25,7 +25,7 @@ internal sealed record WindowChromeProbeOptions(bool Enabled, bool Automatic, st
         if (enabled && (args.Contains("--hdr-probe", StringComparer.Ordinal) ||
                         args.Contains("--hdr-probe-auto", StringComparer.Ordinal)))
         {
-            throw new ArgumentException("标题栏诊断和 HDR 诊断必须分别启动。", nameof(args));
+            throw new ArgumentException("The Title Bar Diagnosis and HDR Diagnosis must be launched separately.", nameof(args));
         }
 
         return new(enabled, automatic, Path.GetFullPath(report));

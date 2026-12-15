@@ -2,11 +2,11 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证字幕范围位移草稿始终使用本地坐标，并保留完整动画目标和事务边界。</summary>
+/// <summary>The draft shows that the subtitle range is always determined using local coordinates, while maintaining the complete animation targets and boundaries.</summary>
 [Collection("Workspace session")]
 public sealed class RangePositionDraftWorkflowTests
 {
-    /// <summary>范围位移不叠加整层 anchor，两个分量一次提交并一次撤销。</summary>
+    /// <summary>Range displacement does not overlap with the entire layer of anchors. Both components are committed at once and revoked at the same time.</summary>
     [Fact]
     public async Task LocalOffsetDraftsCommitTogetherWithoutChangingLayerPlacementOrOtherRanges()
     {
@@ -41,7 +41,7 @@ public sealed class RangePositionDraftWorkflowTests
         Assert.Equal(-7, effects.PositionY);
     }
 
-    /// <summary>切换范围时只恢复无效 X，有效 Y 仍以本地坐标提交。</summary>
+    /// <summary>When switching the range, only the invalid X values are restored. The valid Y values are still committed using local coordinates.</summary>
     [Fact]
     public async Task ScopeChangeRestoresInvalidLocalComponentAndCommitsTheOtherComponentOnce()
     {
@@ -69,7 +69,7 @@ public sealed class RangePositionDraftWorkflowTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>选中范围关键帧后，位置字段只更新该向量并保留反向曲线。</summary>
+    /// <summary>After selecting the keyframe, only that vector is updated in the position field, and the reverse curve is retained.</summary>
     [Fact]
     public async Task SelectedLocalPositionKeyframeUsesOffsetCoordinatesAndPreservesItsCurve()
     {
@@ -103,7 +103,7 @@ public sealed class RangePositionDraftWorkflowTests
         Assert.False(session.HasProjectDrafts);
     }
 
-    /// <summary>范围动画开关使用完整身份，初始关键帧取范围基础位移。</summary>
+    /// <summary>The range animation switch uses the full identity, and the initial keyframe takes the range-based displacement.</summary>
     [Fact]
     public async Task LocalPositionAnimationToggleCreatesTheLocalBaseAndLeavesWholeLayerAnimationAlone()
     {

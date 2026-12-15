@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>共享的压制参数草稿和模式投影，不拥有会话、个人库或工程事务。</summary>
+/// <summary>The drafted rendered video export of the shared rendering parameters and mode projections do not belong to any sessions, personal libraries, or project matters.</summary>
 public class VideoExportSettingsViewModel : ObservableObject
 {
     private static readonly string[] encodingPresets =
@@ -36,14 +36,14 @@ public class VideoExportSettingsViewModel : ObservableObject
     private decimal? audioBitrate = 192;
     private bool refreshingChoices;
 
-    /// <summary>创建独立压制参数草稿并初始化当前语言选项。</summary>
+    /// <summary>Create a draft of independent rendering video export parameters and initialize the current language options.</summary>
     public VideoExportSettingsViewModel()
     {
         UpdateContainers();
         RefreshLanguage();
     }
 
-    /// <summary>刷新显示选项并保留模式、选择与所有原始草稿。</summary>
+    /// <summary>Refresh the display options and keep the mode; select all the original drafts.</summary>
     public void RefreshLanguage()
     {
         RefreshChoices([Localization.Get("Workbench.Automatic"), "H.264", "HEVC / H.265"],

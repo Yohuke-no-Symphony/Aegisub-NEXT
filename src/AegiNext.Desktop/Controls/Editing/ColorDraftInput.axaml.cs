@@ -15,7 +15,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>连贯的颜色预览、HEX / RGBA 输入、模式切换与取色对话框；只提交颜色语义。</summary>
+/// <summary>Consecutive color previews, input of HEX / RGBA, mode switching, and color selection dialog boxes; only commit the color semantics.</summary>
 public sealed partial class ColorDraftInput : UserControl
 {
     public static readonly StyledProperty<ColorDraft?> DraftProperty = AvaloniaProperty.Register<ColorDraftInput, ColorDraft?>(nameof(Draft));
@@ -27,7 +27,7 @@ public sealed partial class ColorDraftInput : UserControl
     private ColorDraft? model;
     private int focusRevision;
 
-    /// <summary>仅隔离内部编辑区的编译绑定上下文，外部 Draft 继续继承所属面板模型。</summary>
+    /// <summary>The compilation binding is only isolated within the internal editing area. The external Draft continues to inherit from the associated panel model.</summary>
     public ColorDraftInput()
     {
         AvaloniaXamlLoader.Load(this);
@@ -66,10 +66,10 @@ public sealed partial class ColorDraftInput : UserControl
         set => SetValue(DraftProperty, value);
     }
 
-    /// <summary>宿主接管输入完成命令时，可关闭本地 Esc 恢复。</summary>
+    /// <summary>When the host completes the command input, you can close the local Esc key to resume the process.</summary>
     public bool RestoreOnEscape { get; set; } = true;
 
-    /// <summary>由宿主统一管理事务时，可关闭颜色原始输入的自动失焦确认。</summary>
+    /// <summary>When managing tasks centrally through the host, you can disable the automatic focus loss confirmation mechanism for color input.</summary>
     public bool CommitOnLostFocus { get; set; } = true;
 
     internal AsyncRelayCommand PickerCommand { get; }
@@ -121,7 +121,7 @@ public sealed partial class ColorDraftInput : UserControl
         }
     }
 
-    /// <summary>按页面报告的字段定位本地输入，不触发验证或焦点回环。</summary>
+    /// <summary>Locate the local input based on the fields reported by the page. This does not trigger any validation or focus cycle.</summary>
     public bool TryFocusInvalidField(string? field = null)
     {
         field ??= model?.InvalidFieldKey;
@@ -135,7 +135,7 @@ public sealed partial class ColorDraftInput : UserControl
         return control.Focus();
     }
 
-    /// <summary>刷新共享输入文案，保留原始草稿和模式。</summary>
+    /// <summary>Refresh the shared input text, preserving the original draft and mode.</summary>
     public void RefreshLanguage()
     {
         model?.RefreshLanguage();
@@ -159,7 +159,7 @@ public sealed partial class ColorDraftInput : UserControl
 
     private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLanguage();
 
-    /// <summary>模型替换时重接纯草稿订阅；回填不产生用户颜色提交。</summary>
+    /// <summary>When replacing the model, rejoin the pure draft subscription; backfilling does not generate user color commits.</summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

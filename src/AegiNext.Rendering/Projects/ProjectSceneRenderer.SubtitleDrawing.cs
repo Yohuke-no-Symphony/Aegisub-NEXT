@@ -7,7 +7,7 @@ namespace AegiNext.Rendering.Projects;
 
 public sealed partial class ProjectSceneRenderer
 {
-    /// <summary>在指定字幕局部矩形内绘制透明编辑预览；保持工程排版，可固定普通、未激活或高亮外观，不应用图层动画与变换，调用方释放表面。</summary>
+    /// <summary>Draw a transparent edit preview within the specified subtitle rectangle. Maintain the project layout, and the normal, inactive, or highlighted appearances can be fixed. No layer animations or transforms are required. The caller releases the surface.</summary>
     public LinearRenderSurface RenderSubtitlePreview(ProjectDocument document, SubtitleLine subtitle,
         MediaTime localTime, SKRect cropBounds, SubtitlePreviewMode previewMode = SubtitlePreviewMode.TIMED)
     {

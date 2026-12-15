@@ -3,10 +3,10 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Settings.Transfer;
 
-/// <summary>呈现个人设置导出、导入预览与下次启动恢复操作。</summary>
+/// <summary>It presents the operations of exporting personal settings, previewing import/export, and restoring the state upon next startup.</summary>
 public sealed partial class UserSettingsTransferView : UserControl
 {
-    /// <summary>加载独立页面并隔离宿主初始化时的上下文。</summary>
+    /// <summary>Load the independent page and isolate its context during initialization.</summary>
     public UserSettingsTransferView()
     {
         DataContext = null;

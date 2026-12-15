@@ -75,7 +75,7 @@ internal sealed class LayoutPresetManagerViewModel : ObservableObject, IDisposab
         UpdateSelection(primaryId, next);
     }
 
-    /// <summary>关闭管理窗口时取消待确认操作并解除控制器订阅。</summary>
+    /// <summary>When the management window is closed, any pending operations will be canceled, and the controller subscriptions will be released.</summary>
     public void Dispose()
     {
         if (disposed)

@@ -3,17 +3,17 @@ using AegiNext.Desktop.Shortcuts;
 
 namespace AegiNext.Desktop.Settings.Shortcuts;
 
-/// <summary>单一快捷键列表中的分区标题或命令行；只有命令行参与选择和编辑。</summary>
+/// <summary>The partition title in the single shortcut key list, or the command line. Only the command line is used for selection and editing purposes.</summary>
 public sealed class ShortcutSettingsListItem
 {
-    /// <summary>创建不参与选择的本地化分区标题。</summary>
+    /// <summary>Create a localization partition title that does not participate in the selection process.</summary>
     public ShortcutSettingsListItem(string sectionTitleKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sectionTitleKey);
         SectionTitleKey = sectionTitleKey;
     }
 
-    /// <summary>引用现有命令草稿，不创建第二份绑定状态。</summary>
+    /// <summary>Refer to the existing command draft without creating a second binding state.</summary>
     public ShortcutSettingsListItem(ShortcutSettingRow row)
     {
         ArgumentNullException.ThrowIfNull(row);

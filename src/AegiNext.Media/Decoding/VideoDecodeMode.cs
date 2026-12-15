@@ -1,6 +1,6 @@
 namespace AegiNext.Media.Decoding;
 
-/// <summary>视频解码器后端选择策略。</summary>
+/// <summary>Video decoder backend selection strategy.</summary>
 public enum VideoDecodeMode
 {
     Auto = 0,

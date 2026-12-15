@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>富文本控件提交的字素安全文字替换；业务事务由消费方负责。</summary>
+/// <summary>The grapheme committed by the Rich Text Control is replaced with a secure text. The business transaction is handled by the consumer side.</summary>
 public sealed class SubtitleTextEditEventArgs(int start, int length, string replacement) : EventArgs
 {
     public int Start { get; } = start;

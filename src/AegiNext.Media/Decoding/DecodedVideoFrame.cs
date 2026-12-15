@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 持有独立原生帧引用；帧信息是不可变快照，像素访问与释放按实例串行执行。
+/// Holds a native reference to the snapshot. The frame information is immutable snapshots, and pixel access and release are executed serially per instance.
 /// </summary>
 public sealed class DecodedVideoFrame : IVideoFrame
 {
@@ -45,7 +45,7 @@ public sealed class DecodedVideoFrame : IVideoFrame
     public VideoFrameInfo Info { get; }
 
     /// <summary>
-    /// 取得原始 stride 及紧密复制布局；不应用裁剪或像素转换。
+    /// Obtain the original stride and replicate the layout closely; no trimming or pixel conversion is required.
     /// </summary>
     public VideoPlaneInfo GetPlaneInfo(int index)
     {
@@ -57,7 +57,7 @@ public sealed class DecodedVideoFrame : IVideoFrame
     }
 
     /// <summary>
-    /// 将指定原始平面的有效行复制到独立数组，不含 padding，不改变位深或色彩。
+    /// Copy the valid rows from the specified original plane to a separate array. No padding is included, and neither the bit depth nor the color profile changes.
     /// </summary>
     public unsafe byte[] CopyPlane(int index)
     {
@@ -111,7 +111,7 @@ public sealed class DecodedVideoFrame : IVideoFrame
         var result = new VideoPlaneInfo(checked((int)info.planeIndex), checked((int)info.rowBytes), checked((int)info.rows), info.nativeStride);
         if (info.planeIndex != index || info.tightByteCount != (ulong)result.RowBytes * (ulong)result.Height)
         {
-            throw new InvalidDataException("原生视频平面布局不一致。");
+            throw new InvalidDataException("The native video frame has an inconsistent plane layout.");
         }
 
         return result;

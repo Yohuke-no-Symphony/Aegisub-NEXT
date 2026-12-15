@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>画布拖拽完成后的局部层数据；一次拖拽提交一次事务。</summary>
+/// <summary>The local layer data after the canvas dragging is completed; one transaction is committed per drag.</summary>
 public sealed class CanvasLayerEditEventArgs : EventArgs
 {
-    /// <summary>创建层变换、路径和可选形状尺寸编辑结果。</summary>
+    /// <summary>Create layer transformations, path settings, and optional shape dimensions for editing.</summary>
     public CanvasLayerEditEventArgs(Guid layerId, LayerTransform transform, MotionPath? path, LayerShape? shape = null)
     {
         LayerId = layerId;

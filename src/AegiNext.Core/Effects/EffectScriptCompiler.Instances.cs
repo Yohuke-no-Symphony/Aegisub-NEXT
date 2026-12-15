@@ -4,7 +4,7 @@ namespace AegiNext.Core.Effects;
 
 public static partial class EffectScriptCompiler
 {
-    /// <summary>编译一个实例为临时范围与保留上游语义的仿射通道；不修改手工轨道或工程。</summary>
+    /// <summary>Compile a instance as a temporary range and retain the affine channels that maintain upstream semantics; do not modify the manual tracks or projects.</summary>
     public static CompiledEffectScript CompileInstance(EffectScript script, EffectInstance instance, ProjectLayer layer,
         SubtitleLine? subtitle, CancellationToken cancellationToken = default)
     {
@@ -17,7 +17,7 @@ public static partial class EffectScriptCompiler
         }
         catch (Exception error) when (error is OverflowException or DivideByZeroException or InvalidOperationException or InvalidDataException)
         {
-            throw new EffectScriptException("实例的精确求值超出表示范围：" + error.Message, innerException: error);
+            throw new EffectScriptException("Exact instance evaluation exceeds the representation range: " + error.Message, innerException: error);
         }
     }
 

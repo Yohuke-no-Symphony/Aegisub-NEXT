@@ -3,14 +3,14 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>为时间轴显示和统一特效求值提供从上到下的稳定行身份；求值方反向遍历。</summary>
+/// <summary>Provides a stable row identity from top to bottom for displaying the timeline and unifying the evaluation of effects; the evaluation process proceeds in reverse order.</summary>
 public static class TimelineEffectRowOrdering
 {
     private static readonly IReadOnlyDictionary<AnimationProperty, int> propertyOrder =
         AnimationPropertyMetadata.CurrentProperties.Select((property, index) => (property, index))
             .ToDictionary(value => value.property, value => value.index);
 
-    /// <summary>优先应用已有显示提示，忽略暂缺目标，并将新出现的行按既有默认顺序追加。</summary>
+    /// <summary>It is recommended to apply the existing display hints first. Targets that are currently unavailable should be ignored. Newly added rows will be appended in the same order as they were originally.</summary>
     public static ImmutableArray<TimelineEffectRowIdentity> GetOrder(ProjectLayer layer, SubtitleLine? subtitle)
     {
         ArgumentNullException.ThrowIfNull(layer);

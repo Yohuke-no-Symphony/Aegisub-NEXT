@@ -4,11 +4,11 @@ using AegiNext.Export;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证独立音轨格式草稿与视频编码草稿互不干扰。</summary>
+/// <summary>Verified that the draft of independent audio tracks does not interfere with the draft of video encoding.</summary>
 [Collection("Workspace session")]
 public sealed class AudioExportSettingsTests
 {
-    /// <summary>音轨方式跳过隐藏视频草稿，返回烧录后原始错误仍可定位。</summary>
+    /// <summary>The hidden videos in the draft are skipped during the recording process. However, the original errors that occurred after the recording can still be identified.</summary>
     [Fact]
     public async Task AudioMethodPreservesVideoDraftsAndProjectIdentity()
     {
@@ -45,7 +45,7 @@ public sealed class AudioExportSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>无损格式和复制模式不校验隐藏码率，切回有损编码时仍要求修正。</summary>
+    /// <summary>The validate function does not verify the hidden bitrate for lossless formats and copy modes. When switching back to lossy encoding, it is still necessary to perform corrections.</summary>
     [Theory]
     [InlineData(AudioFileFormat.Copy)]
     [InlineData(AudioFileFormat.Wav)]
@@ -77,7 +77,7 @@ public sealed class AudioExportSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>各有损格式按自己的码率上限捕获不可变设置，不静默夹紧非法输入。</summary>
+    /// <summary>Each format has its own upper limit for bitrate. Immutable settings are used, and illegal inputs are not allowed to be processed.</summary>
     [Theory]
     [InlineData(AudioFileFormat.Mp3, "320", 320000, "321", 320)]
     [InlineData(AudioFileFormat.Aac, "512", 512000, "513", 512)]
@@ -102,7 +102,7 @@ public sealed class AudioExportSettingsTests
         Assert.Equal(invalid, model.BitrateText);
     }
 
-    /// <summary>活动码率拒绝低于最小值和不能表达为整数的输入。</summary>
+    /// <summary>The active bitrate field rejects values below the minimum and values that cannot be represented as integers.</summary>
     [Theory]
     [InlineData("31")]
     [InlineData("192.5")]

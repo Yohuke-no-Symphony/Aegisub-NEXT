@@ -1,6 +1,6 @@
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>字幕编辑预览可按计时组绘制，或固定显示普通、未激活及完整高亮外观。</summary>
+/// <summary>The subtitle editing preview can be drawn according to the timing group, or it can display normal, inactive, and fully highlighted appearances.</summary>
 public enum SubtitlePreviewMode
 {
     TIMED,

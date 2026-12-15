@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace AegiNext.Export;
 
-/// <summary>导出参数、界面与完成回执共用的编码能力合同。</summary>
+/// <summary>Export the coding capabilities that are shared by parameters, interfaces, and completion receipts in the contract.</summary>
 public static class VideoExportCapabilities
 {
     private static readonly IReadOnlyList<string> legacyContainers = Array.AsReadOnly(new[] { ".mkv", ".mp4" });
@@ -40,14 +40,14 @@ public static class VideoExportCapabilities
         }
     });
 
-    /// <summary>稳定的全部编码格式能力。</summary>
+    /// <summary>Stable encoding capabilities for all formats.</summary>
     public static IReadOnlyList<VideoCodecCapabilities> All => codecs;
 
-    /// <summary>取得指定编码格式的合同；未知枚举值立即拒绝。</summary>
+    /// <summary>Obtain contracts in the specified encoding format; reject any unknown enumeration values immediately.</summary>
     public static VideoCodecCapabilities Get(VideoCodec codec) => codecs.SingleOrDefault(item => item.Codec == codec)
         ?? throw new ArgumentOutOfRangeException(nameof(codec));
 
-    /// <summary>取得编码器的默认输出容器，保持既有 MP4 与 MKV 默认选择。</summary>
+    /// <summary>Get the default output container of the encoder. Keep the default choices for MP4 and MKV.</summary>
     public static VideoContainerFormat GetDefaultContainer(VideoCodec codec)
     {
         var capability = Get(codec);
@@ -55,7 +55,7 @@ public static class VideoExportCapabilities
             ? VideoContainerFormat.MP4 : VideoContainerFormat.MKV;
     }
 
-    /// <summary>取得具体容器的小写文件扩展名；自动格式和未知枚举立即拒绝。</summary>
+    /// <summary>Obtain the lowercase file extension for specific containers; automatically format unknown entries and reject them immediately.</summary>
     public static string GetExtension(VideoContainerFormat container)
     {
         return container switch
@@ -67,7 +67,7 @@ public static class VideoExportCapabilities
         };
     }
 
-    /// <summary>从已支持的文件扩展名解析具体容器，忽略大小写。</summary>
+    /// <summary>Identify the specific containers based on the supported file extensions. Case-insensitivity is taken into account during the identification process.</summary>
     public static VideoContainerFormat GetContainer(string extension)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(extension);
@@ -80,13 +80,13 @@ public static class VideoExportCapabilities
         };
     }
 
-    /// <summary>取得编码器已支持的具体容器，顺序与共享扩展名合同一致。</summary>
+    /// <summary>The specific containers supported by the encoder have been identified. The order of these containers is consistent with that of the shared extension names.</summary>
     public static IReadOnlyList<VideoContainerFormat> GetContainers(VideoCodec codec)
     {
         return Array.AsReadOnly(Get(codec).Extensions.Select(GetContainer).ToArray());
     }
 
-    /// <summary>解析未指定格式的兼容参数，不修改原设置；未知格式立即拒绝。</summary>
+    /// <summary>Parses the compatible parameters without specifying a format. No changes are made to the original settings. For unknown formats, requests are immediately rejected.</summary>
     public static VideoContainerFormat ResolveContainer(VideoExportSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -98,7 +98,7 @@ public static class VideoExportCapabilities
         return settings.Container == VideoContainerFormat.AUTO ? GetDefaultContainer(settings.Codec) : settings.Container;
     }
 
-    /// <summary>将有效预设投影到当前平台，解析默认容器并取消无后端的硬件模式，保留明确码控和全部参数。</summary>
+    /// <summary>The effective preset will be applied to the current platform. The default container will be resolved, and the hardware mode without a backend will be canceled. All parameters controlled by explicit codes will be retained.</summary>
     public static VideoExportSettings ProjectPresetToCurrentPlatform(VideoExportSettings settings)
     {
         VideoExportSettingsValidator.ValidatePreset(settings);
@@ -113,7 +113,7 @@ public static class VideoExportCapabilities
         return settings;
     }
 
-    /// <summary>创建适用于该编码器的软件默认设置。</summary>
+    /// <summary>Create default settings for the software that are compatible with this encoder.</summary>
     public static VideoExportSettings CreateDefaultSettings(VideoCodec codec)
     {
         var capability = Get(codec);

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.I18n;
 
 namespace AegiNext.Desktop.Editing;
 
@@ -26,20 +27,20 @@ internal static class TimelineTimeText
         var trimmed = text.Trim();
         if (trimmed.Length > 128)
         {
-            throw new FormatException("时间文本过长。");
+            throw new FormatException(Localization.Get("Workbench.TimelineTimeTooLong"));
         }
 
         var negative = trimmed.StartsWith('-');
         var segments = (negative ? trimmed[1..] : trimmed).Split(':');
         if (segments.Length > 3)
         {
-            throw new FormatException("时间格式：00:00:00.000。");
+            throw new FormatException(Localization.Get("Workbench.TimelineTimeFormat"));
         }
 
         var secondParts = segments[^1].Split('.');
         if (secondParts.Length > 2 || secondParts.All(string.IsNullOrEmpty))
         {
-            throw new FormatException("秒数无效。");
+            throw new FormatException(Localization.Get("Workbench.TimelineTimeInvalidSeconds"));
         }
 
         var fraction = secondParts.Length == 2 ? secondParts[1] : string.Empty;
@@ -50,7 +51,7 @@ internal static class TimelineTimeText
             var minutes = ParseDigits(segments[^2]);
             if (seconds >= 60 * denominator || segments.Length == 3 && minutes >= 60)
             {
-                throw new FormatException("分钟和秒须在有效范围内。");
+                throw new FormatException(Localization.Get("Workbench.TimelineTimeInvalidMinuteOrSecond"));
             }
 
             seconds += minutes * 60 * denominator;
@@ -68,7 +69,7 @@ internal static class TimelineTimeText
         }
         catch (OverflowException error)
         {
-            throw new FormatException("时间超出可表示的精确范围。", error);
+            throw new FormatException(Localization.Get("Workbench.TimelineTimePrecisionOverflow"), error);
         }
     }
 
@@ -81,7 +82,7 @@ internal static class TimelineTimeText
 
         if (text.Length == 0 || text.Any(character => !char.IsAsciiDigit(character)))
         {
-            throw new FormatException("时间须使用十进制数字。");
+            throw new FormatException(Localization.Get("Workbench.TimelineTimeRequiresDecimalDigits"));
         }
 
         return BigInteger.Parse(text, NumberStyles.None, CultureInfo.InvariantCulture);

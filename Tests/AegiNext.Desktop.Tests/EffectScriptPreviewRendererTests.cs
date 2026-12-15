@@ -9,10 +9,10 @@ using AegiNext.Rendering.Fonts;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证独立脚本样例的真实像素、便携字体和单场景资源边界。</summary>
+/// <summary>Verify the actual pixel resolution of the independent script examples, as well as the availability of necessary fonts and resource boundaries for a single scenario.</summary>
 public sealed class EffectScriptPreviewRendererTests
 {
-    /// <summary>保持工作台逻辑样例，并以独立输出尺寸验证真实淡入像素。</summary>
+    /// <summary>Maintain the workbench logic and verify the actual fade-in pixels using independent output sizes.</summary>
     [Fact]
     public void DefaultSceneKeepsItsLogicalSampleWhileTheLargePreviewUsesItsOwnOutputSize()
     {
@@ -33,7 +33,7 @@ public sealed class EffectScriptPreviewRendererTests
         Assert.Equal(1, renderer.CompilationCount);
     }
 
-    /// <summary>便携字体进入完整分组编译和原生渲染，源样式和字体保持不变。</summary>
+    /// <summary>Portable fonts are rendered in a complete group, and the source styles and fonts remain unchanged.</summary>
     [Fact]
     public void PortableStyleCarriesItsRealFontThroughCompleteGroupedEffectCompilationWithoutChangingTheSource()
     {
@@ -72,7 +72,7 @@ public sealed class EffectScriptPreviewRendererTests
         Assert.Equal(1, renderer.CachedSceneCount);
     }
 
-    /// <summary>视觉输入替换场景，元数据和显示参数复用编译结果。</summary>
+    /// <summary>In this scenario, visual inputs are replaced, while metadata and display parameters are reused from the compiled results.</summary>
     [Fact]
     public void TextDurationAndActualStyleChangesReplaceTheSceneWhileMetadataDpiAndOutputReuseIt()
     {
@@ -106,7 +106,7 @@ public sealed class EffectScriptPreviewRendererTests
         Assert.Equal(1, renderer.CachedSceneCount);
     }
 
-    /// <summary>草稿修订和错误均只缓存当前版本，修复后可继续渲染。</summary>
+    /// <summary>The draft and any errors are only cached the current version. After fixing the issues, it can be rendered again.</summary>
     [Fact]
     public void RepeatedDraftVersionsKeepOnlyTheCurrentSuccessOrFailureAndRepairResumesRendering()
     {
@@ -127,7 +127,7 @@ public sealed class EffectScriptPreviewRendererTests
         Assert.Equal(1, renderer.CachedSceneCount);
     }
 
-    /// <summary>像素预算在排程前拒绝过大输出，取消不留下编译缓存。</summary>
+    /// <summary>The pixel budget is rejected for excessive output before scheduling. Canceling this will not leave any compilation cache behind.</summary>
     [Fact]
     public void OutputBudgetRejectsExcessiveDpiBeforeRenderingAndCancelledRequestsCreateNoScene()
     {

@@ -2,10 +2,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>时间线定位请求。</summary>
+/// <summary>Time line positioning request.</summary>
 public sealed class TimelineSeekEventArgs : EventArgs
 {
-    /// <summary>创建定位请求。</summary>
+    /// <summary>Create a positioning request.</summary>
     public TimelineSeekEventArgs(MediaTime time) => Time = time;
 
     public MediaTime Time { get; }

@@ -7,7 +7,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>切换逐字高亮，关闭时保存完整片段，启用时优先恢复保存的数据；首次启用才按字素生成。</summary>
+    /// <summary>Switch between highlighting individual graphemes. When disabled, the entire clip is saved. When enabled, the data that has been saved is restored first. It generates graphemes only when it is enabled for the first time.</summary>
     public static ProjectDocument SetSubtitleKaraokeEnabled(ProjectDocument document, Guid subtitleId, bool enabled)
     {
         ProjectValidator.Validate(document);
@@ -37,7 +37,7 @@ public static partial class ProjectEditingOperations
         return GenerateSubtitleKaraokeClips(document, subtitleId);
     }
 
-    /// <summary>按整句可见时长明确生成逐字计时，替换该句全部启用与停用的计时组，保留独立视觉范围。</summary>
+    /// <summary>By specifying the total duration of each sentence, precise timing can be calculated for each word. All the timing groups related to that sentence can be replaced with these calculations. Independent visual ranges remain intact.</summary>
     public static ProjectDocument GenerateSubtitleKaraokeClips(ProjectDocument document, Guid subtitleId)
     {
         ProjectValidator.Validate(document);

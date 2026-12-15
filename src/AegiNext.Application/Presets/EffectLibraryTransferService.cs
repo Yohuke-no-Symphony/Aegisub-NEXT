@@ -8,7 +8,7 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>冻结效果库交换输入，分析冲突并按用户选择原子合并；不拥有宿主仓库。</summary>
+/// <summary>Frozen effect library exchange input. Analyze conflicts and merge atoms based on user selection. Does not own any host repositories.</summary>
 public sealed class EffectLibraryTransferService
 {
     private readonly EffectLibraryRepository repository;
@@ -16,7 +16,7 @@ public sealed class EffectLibraryTransferService
     private readonly IFontFamilyValidator fontValidator;
     private readonly ImmutableArray<FontFamilyBundle> frozenFontFamilies;
 
-    /// <summary>使用应用唯一的共享效果库仓库。</summary>
+    /// <summary>Use a shared effect library repository that is unique to the application.</summary>
     public EffectLibraryTransferService(EffectLibraryRepository repository, IFontFamilySource fontSource, IFontFamilyValidator fontValidator,
         ImmutableArray<FontFamilyBundle> frozenFontFamilies = default)
     {
@@ -29,7 +29,7 @@ public sealed class EffectLibraryTransferService
         this.frozenFontFamilies = frozenFontFamilies;
     }
 
-    /// <summary>读取多个独立文件和包，生成绑定到当前修订的完整冲突预览，不提交任何导入内容。</summary>
+    /// <summary>Read multiple independent files and packages to generate a complete conflict preview that is bound to the current revision. No imported content will be committed.</summary>
     public async Task<EffectLibraryImportPlan> AnalyzeImportAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default,
         IAssFontSizeResolver? assFontSizeResolver = null)
     {
@@ -99,7 +99,7 @@ public sealed class EffectLibraryTransferService
                     }
                     break;
                 default:
-                    throw new InvalidDataException("导入文件必须是 ASS、样式、完整特效、特效脚本、角色声库或效果库包。");
+                    throw new InvalidDataException("The imported file must be of type ASS, with a specific style, complete effects, effect scripts, character sound libraries, or effect library packages.");
             }
             PrivateFontFiles.ValidateInputBudget(inputFonts.Values, inputBytes);
         }
@@ -110,7 +110,7 @@ public sealed class EffectLibraryTransferService
         return new(repository, captured.Revision, rows.ToImmutableArray(), frozen);
     }
 
-    /// <summary>按行号冻结用户选择，仅在预览修订仍有效时一次合并；冲突组至多接受一个版本。</summary>
+    /// <summary>Select the user to be frozen according to the row number. Merging will only occur when the revisions are still valid. A conflict group can accept at most one version at a time.</summary>
     public Task CommitImportAsync(EffectLibraryImportPlan plan, IReadOnlyDictionary<int, EffectLibraryImportDecision> decisions,
         Action? beforeCommit = null, CancellationToken cancellationToken = default)
     {
@@ -118,12 +118,12 @@ public sealed class EffectLibraryTransferService
         ArgumentNullException.ThrowIfNull(decisions);
         if (!ReferenceEquals(plan.Owner, repository))
         {
-            throw new ArgumentException("导入预览属于另一个效果库。", nameof(plan));
+            throw new ArgumentException("The preview function is associated with another effect library.", nameof(plan));
         }
         var frozen = decisions.ToDictionary(pair => pair.Key, pair => pair.Value);
         if (frozen.Any(pair => pair.Key < 0 || pair.Key >= plan.Rows.Length || !Enum.IsDefined(pair.Value)))
         {
-            throw new InvalidDataException("导入选择包含未知行或无效决策。");
+            throw new InvalidDataException("The imported files contain invalid entries or errors in their structure.");
         }
         var choices = plan.Rows.Select(row => frozen.GetValueOrDefault(row.Index, DefaultDecision(row))).ToArray();
         foreach (var row in plan.Rows)
@@ -132,25 +132,25 @@ public sealed class EffectLibraryTransferService
             if (decision == EffectLibraryImportDecision.IMPORT && !row.CanImport ||
                 decision == EffectLibraryImportDecision.REPLACE && !row.CanReplace)
             {
-                throw new InvalidDataException("该导入行不允许所选操作。");
+                throw new InvalidDataException("The selected operation is not allowed for this import operation.");
             }
         }
         if (plan.Rows.Where(row => row.ConflictGroupId.HasValue && choices[row.Index] != EffectLibraryImportDecision.SKIP)
             .GroupBy(row => row.ConflictGroupId).Any(group => group.Count() > 1))
         {
-            throw new InvalidDataException("同一冲突组只能选择一个导入版本。");
+            throw new InvalidDataException("Only one import version can be selected for the same conflict group.");
         }
         return repository.UpdateAsync(plan.ExpectedRevision, current => Merge(current, plan, choices), beforeCommit, cancellationToken);
     }
 
-    /// <summary>导出一个样式，默认携带完整字体族；可仅导出原始样式参数。</summary>
+    /// <summary>Export a style, with the complete font family included by default. You can also export only the original style parameters.</summary>
     public Task ExportStyleAsync(SubtitleStylePreset preset, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default, bool includeFonts = true)
     {
         return ExportStylesAsync(new() { Presets = [preset] }, path, beforeCommit, cancellationToken, includeFonts);
     }
 
-    /// <summary>导出冻结的样式选择，全部字体族收集完成后才写入目标。</summary>
+    /// <summary>When selecting the exported frozen styles, they will only be written to the target after all font families have been collected.</summary>
     public async Task ExportStylesAsync(SubtitleStylePresetCollection styles, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default, bool includeFonts = true)
     {
@@ -162,7 +162,7 @@ public sealed class EffectLibraryTransferService
         }, path, beforeCommit, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>导出一个完整个人特效，保留既有库身份、展示名称和源文。</summary>
+    /// <summary>Export a complete personal effect, retaining the existing library identity, display name, and source text.</summary>
     public Task ExportEffectAsync(EffectScriptPreset preset, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default)
     {
@@ -170,7 +170,7 @@ public sealed class EffectLibraryTransferService
         return EffectScriptPresetStore.WritePresetAsync(preset, path, beforeCommit, cancellationToken);
     }
 
-    /// <summary>导出含有角色及全部声样的独立 .aegivoice 文件。</summary>
+    /// <summary>Export an independent .aegivoice file containing the characters and all voice samples.</summary>
     public Task ExportVoiceAsync(SpeakerVoiceProfile voice, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default)
     {
@@ -180,7 +180,7 @@ public sealed class EffectLibraryTransferService
             path, EffectLibraryArchiveKind.VOICE, beforeCommit, cancellationToken);
     }
 
-    /// <summary>导出内置或个人特效的原始 .aegifx 源文。</summary>
+    /// <summary>Export the original .aegifx source text containing built-in or personal effects.</summary>
     public Task ExportEffectSourceAsync(EffectScriptPreset preset, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default)
     {
@@ -189,7 +189,7 @@ public sealed class EffectLibraryTransferService
         return EffectScriptPresetStore.WriteScriptAsync(preset.Source, path, beforeCommit, cancellationToken);
     }
 
-    /// <summary>返回与完整独立文件导出一致的目标路径，供宿主声明任务资源和冻结目标。</summary>
+    /// <summary>Returns the target path that is consistent with the export of a complete independent file, for the host to declare task resources and freeze the target.</summary>
     public IReadOnlyList<string> GetIndependentDestinations(IEnumerable<SubtitleStylePreset> styles,
         IEnumerable<EffectScriptPreset> effects, string directory, IEnumerable<SpeakerVoiceProfile>? voices = null)
     {
@@ -207,7 +207,7 @@ public sealed class EffectLibraryTransferService
         return destinations;
     }
 
-    /// <summary>全部个人选择项先暂存，再逐个发布独立完整文件；拒绝覆盖既有目标，失败时清理本次输出。</summary>
+    /// <summary>All individual options are saved temporarily first, and then each individual file is published separately. Overwriting existing targets is not allowed. If there is a failure, the current output will be cleared.</summary>
     public async Task ExportIndependentAsync(IEnumerable<SubtitleStylePreset> styles, IEnumerable<EffectScriptPreset> effects,
         string directory, Action? beforeCommit = null, CancellationToken cancellationToken = default, bool includeFonts = true,
         IEnumerable<SpeakerVoiceProfile>? voices = null)
@@ -231,7 +231,7 @@ public sealed class EffectLibraryTransferService
             RequireExportPath(path);
             if (File.Exists(path) || Directory.Exists(path))
             {
-                throw new IOException($"导出目标已存在，未覆盖任何文件：{path}");
+                throw new IOException($"The target for export already exists. No files will be overwritten: {path}");
             }
         }
         var prepared = await CaptureExportFamiliesAsync(selectedStyles, repository.Snapshot.FontFamilies, cancellationToken, includeFonts).ConfigureAwait(false);
@@ -284,13 +284,13 @@ public sealed class EffectLibraryTransferService
             var errors = CleanupExport(published, staging);
             if (errors.Count != 0)
             {
-                throw new AggregateException("独立文件导出失败，部分本次输出未能清理。", [failure, .. errors]);
+                throw new AggregateException("The export of the independent file failed. Some of the output items were not cleared.", [failure, .. errors]);
             }
             throw;
         }
     }
 
-    /// <summary>将冻结选择打包，默认收集完整字体族；不携带字体时保留原始字体身份。</summary>
+    /// <summary>The selected fonts will be frozen and packed together. By default, all available fonts will be included in the package. If no font is specified, the original font identity will be retained.</summary>
     public Task ExportPackageAsync(IEnumerable<SubtitleStylePreset> styles, IEnumerable<EffectScriptPreset> effects,
         string path, Action? beforeCommit = null, CancellationToken cancellationToken = default, bool includeFonts = true,
         IEnumerable<SpeakerVoiceProfile>? voices = null)
@@ -298,7 +298,7 @@ public sealed class EffectLibraryTransferService
         return ExportPackageCoreAsync(styles, effects, voices ?? [], repository.Snapshot.FontFamilies, path, beforeCommit, cancellationToken, includeFonts);
     }
 
-    /// <summary>冻结当前整个个人效果库并导出。</summary>
+    /// <summary>Freeze the entire personal effect library and export it.</summary>
     public async Task ExportAllPackageAsync(string path, Action? beforeCommit = null, CancellationToken cancellationToken = default,
         bool includeFonts = true)
     {
@@ -306,7 +306,7 @@ public sealed class EffectLibraryTransferService
         await ExportAllPackageAsync(repository.Snapshot, path, beforeCommit, cancellationToken, includeFonts).ConfigureAwait(false);
     }
 
-    /// <summary>以显示选择器前冻结的个人效果库快照导出。</summary>
+    /// <summary>Export the snapshot of the personal effects library that is frozen in front of the selector.</summary>
     public Task ExportAllPackageAsync(EffectLibrarySnapshot snapshot, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default, bool includeFonts = true)
     {
@@ -368,7 +368,7 @@ public sealed class EffectLibraryTransferService
             {
                 if (!PrivateFontFiles.SameFamily(previous, family))
                 {
-                    throw new InvalidDataException("导入输入包含同一字体族的不同版本。");
+                    throw new InvalidDataException("The imported files contain different versions of the same font family.");
                 }
                 continue;
             }
@@ -724,7 +724,7 @@ public sealed class EffectLibraryTransferService
         }));
         if (bytes > EffectLibraryPackageStore.MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("本次效果库导入内容超过 1 GiB。");
+            throw new InvalidDataException("This time, the imported content of the effect library exceeded 1 GiB.");
         }
         entries.Add(entry);
     }
@@ -733,7 +733,7 @@ public sealed class EffectLibraryTransferService
     {
         if (repository.IsManagedPath(path))
         {
-            throw new InvalidDataException("导出位置不能覆盖应用管理的效果库内容。");
+            throw new InvalidDataException("The exported position cannot overwrite the content of the effect library managed by the application.");
         }
     }
 

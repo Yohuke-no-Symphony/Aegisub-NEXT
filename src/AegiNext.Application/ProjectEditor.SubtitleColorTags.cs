@@ -4,13 +4,13 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>以一个可撤销事务设置或清除选中字幕的工程颜色标记。</summary>
+    /// <summary>You can set or clear the project color mark for the selected subtitle using a revocable transaction.</summary>
     public void SetSubtitleColorTag(IReadOnlyCollection<Guid> subtitleIds, Guid? tagId)
     {
         Apply("Set subtitle color tag", document => ProjectEditingOperations.SetSubtitleColorTag(document, subtitleIds, tagId));
     }
 
-    /// <summary>以一个可撤销事务导入个人标记定义并赋给选中字幕，不同步已有工程定义。</summary>
+    /// <summary>Use a revocable transaction to import the personal tag definition and assign it to the selected subtitle. This does not synchronize with existing project definitions.</summary>
     public void ApplySubtitleColorTag(IReadOnlyCollection<Guid> subtitleIds, SubtitleColorTag template)
     {
         Apply("Set subtitle color tag", document => ProjectEditingOperations.ApplySubtitleColorTag(document, subtitleIds, template));

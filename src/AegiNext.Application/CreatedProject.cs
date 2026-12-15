@@ -2,5 +2,5 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>已原子提交到独立工程目录的新工程。</summary>
+/// <summary>A new project that has been atomically committed to the independent project directory.</summary>
 public sealed record CreatedProject(string Path, ProjectDocument Document);

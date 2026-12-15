@@ -3,7 +3,7 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.I18n;
 
-/// <summary>为 XAML 文本属性提供跟随当前语言更新的绑定。</summary>
+/// <summary>Provide a binding for the XAML text attribute that updates with the current language.</summary>
 public sealed class LocExtension : MarkupExtension
 {
     public string Key { get; set; } = string.Empty;

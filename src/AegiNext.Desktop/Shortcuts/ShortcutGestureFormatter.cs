@@ -3,10 +3,10 @@ using Avalonia.Input;
 
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>将可持久化快捷键转换为当前平台的可读按键名称。</summary>
+/// <summary>Converts the persistent shortcut keys into names that are easy to understand on the current platform.</summary>
 public static class ShortcutGestureFormatter
 {
-    /// <summary>按组合键顺序返回各按键名称；禁用的快捷键返回空列表。</summary>
+    /// <summary>Return the names of each key in the order of the compose keys; disabled shortcut keys return an empty list.</summary>
     public static IReadOnlyList<string> GetKeyLabels(string gesture, bool? isMacOs = null)
         => GetDisplayKeys(gesture, isMacOs ?? OperatingSystem.IsMacOS(), keycaps: false);
 
@@ -64,7 +64,7 @@ public static class ShortcutGestureFormatter
         _ => part
     };
 
-    /// <summary>为菜单、错误提示和辅助功能生成可读的组合键文本。</summary>
+    /// <summary>Generate readable combination key text for menus, error messages, and accessibility features.</summary>
     public static string Format(string gesture, bool? isMacOs = null)
     {
         return string.Join('+', GetKeyLabels(gesture, isMacOs));

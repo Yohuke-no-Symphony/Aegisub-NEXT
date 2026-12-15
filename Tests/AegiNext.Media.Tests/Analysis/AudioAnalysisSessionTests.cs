@@ -3,10 +3,10 @@ using AegiNext.Media.Analysis;
 
 namespace AegiNext.Media.Tests.Analysis;
 
-/// <summary>验证完整缓存和独立极细波形读取的生命周期及媒体时间网格。</summary>
+/// <summary>Verify the lifecycle of complete caches and the reading of individual, extremely detailed waveforms, as well as the media time grid.</summary>
 public sealed class AudioAnalysisSessionTests
 {
-    /// <summary>阻塞的完整扫描不阻塞独立细节源，视口替换只取消概览等待。</summary>
+    /// <summary>Complete scans that cause blocking do not affect independent source elements. View replacement simply eliminates any waiting times related to overview operations.</summary>
     [Fact]
     public async Task BlockedCacheScanDoesNotPreventIndependentFineWaveform()
     {
@@ -51,7 +51,7 @@ public sealed class AudioAnalysisSessionTests
         Assert.Equal(0, detailSource.DisposeCount);
     }
 
-    /// <summary>关闭会取消阻塞的构建源，等待读取和解码器释放后再清理缓存。</summary>
+    /// <summary>Closing this will cancel the blocking of the build source, and wait for the decoder to release before clearing the cache.</summary>
     [Fact]
     public async Task ClosingCancelsABlockedCacheScanAndWaitsForDecoderDisposal()
     {
@@ -79,7 +79,7 @@ public sealed class AudioAnalysisSessionTests
         });
     }
 
-    /// <summary>缓存和独立细节解码均保留 PTS 缺口及 EOF 补零，不提前后续样本。</summary>
+    /// <summary>Both cache and independent detail decoding retain the PTS gaps and EOF zero-filling, without delaying subsequent samples.</summary>
     [Fact]
     public async Task PtsGapsAndEndPaddingRemainSilentRatherThanMovingLaterSamplesEarlier()
     {
@@ -103,7 +103,7 @@ public sealed class AudioAnalysisSessionTests
         Assert.Equal(1, source.SeekCount);
     }
 
-    /// <summary>长媒体极细窗口只读取局部 PCM，并精确保留单样本脉冲所在采样桶。</summary>
+    /// <summary>The long-media extremely thin window only reads the local PCM region, and carefully retains the sampling buckets containing the single-sample pulses.</summary>
     [Theory]
     [InlineData(600)]
     [InlineData(3600)]
@@ -112,7 +112,7 @@ public sealed class AudioAnalysisSessionTests
         const long IMPULSE_SAMPLE = 2885904;
         var source = new WindowAudioSource(index => index == IMPULSE_SAMPLE ? 0.8F : 0F,
             (long)duration * WaveformAnalyzer.SAMPLE_RATE);
-        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("不得启动完整扫描。"),
+        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("Full scan cannot be initiated."),
             new(MediaTime.Zero), new(duration), detailSourceFactory: _ => source);
         var request = new WaveformAnalysisRequest(new(59), 32, 3000);
         var window = await session.GetWindowAsync(request, false);
@@ -131,12 +131,12 @@ public sealed class AudioAnalysisSessionTests
         Assert.False(session.IsCacheComplete);
     }
 
-    /// <summary>极细 PCM 页可复用和淘汰，已交付波形不依赖仍驻留的缓存页。</summary>
+    /// <summary>The extremely thin PCM pages can be reused and evicted, and the delivered waveforms do not depend on the cache pages that still remain.</summary>
     [Fact]
     public async Task AdjacentDetailRequestsReuseTilesAndEvictionDoesNotInvalidateDeliveredData()
     {
         var source = new WindowAudioSource(_ => 0.5F, WaveformAnalyzer.SAMPLE_RATE * 5L);
-        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("不得启动完整扫描。"),
+        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("Full scan cannot be initiated."),
             new(MediaTime.Zero), new(5), maximumCachedBytes: 8192, detailSourceFactory: _ => source);
         var first = await session.GetWindowAsync(new(MediaTime.Zero, 1, 16), false);
         var seeks = source.SeekCount;
@@ -151,7 +151,7 @@ public sealed class AudioAnalysisSessionTests
         Assert.True(source.SeekCount > afterEviction);
     }
 
-    /// <summary>短源首帧延迟及 EOF 的补零缓存逐字节匹配旧逐窗 FFT，不改变绝对中心网格。</summary>
+    /// <summary>The short source first-frame delay and the EOF padding cache match byte by byte with the old window FFT, without changing the absolute central grid.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1115)]
@@ -182,7 +182,7 @@ public sealed class AudioAnalysisSessionTests
         Assert.Equal(END_SAMPLE - firstSample, source.FramesRead);
     }
 
-    /// <summary>不同块大小和正负媒体原点仍使用同一绝对频谱中心网格。</summary>
+    /// <summary>Different block sizes and positive/negative media origins still use the same absolute spectrum center grid.</summary>
     [Theory]
     [InlineData(192000)]
     [InlineData(-192000)]
@@ -216,7 +216,7 @@ public sealed class AudioAnalysisSessionTests
         }
     }
 
-    /// <summary>固定相位低通抑制高频折叠，不把 15kHz 能量混入有效频率行。</summary>
+    /// <summary>Fixed-phase low-pass filtering to suppress high frequencies. No energy at 15kHz is incorporated into the effective frequency band.</summary>
     [Fact]
     public async Task FixedPhaseLowPassRejectsHighFrequencyAliasing()
     {
@@ -232,7 +232,7 @@ public sealed class AudioAnalysisSessionTests
         Assert.True(filtered.Levels.Span[expectedRow * filtered.Width + filtered.Width / 2] < 80);
     }
 
-    /// <summary>极细窗口替换不取消共享细节解码器，关闭时等待其释放。</summary>
+    /// <summary>The extremely small window replaces the shared detail decoder. When the window is closed, it waits for the decoder to be released.</summary>
     [Fact]
     public async Task SupersedingFineWorkKeepsTheDetailDecoderUsableAndClosingDrainsIt()
     {
@@ -247,7 +247,7 @@ public sealed class AudioAnalysisSessionTests
                 release.Wait(token);
             }
         };
-        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("不得启动完整扫描。"),
+        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("Full scan cannot be initiated."),
             new(MediaTime.Zero), new(4), detailSourceFactory: _ =>
             {
                 Interlocked.Increment(ref opened);

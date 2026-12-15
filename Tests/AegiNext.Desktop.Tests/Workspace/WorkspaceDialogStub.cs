@@ -114,7 +114,7 @@ internal sealed class WorkspaceDialogStub : IWorkbenchDialogService
         return Task.FromResult(SavePath);
     }
 
-    /// <summary>不展示原生错误窗口；错误由会话和日志断言验证。</summary>
+    /// <summary>The native error window is not displayed; errors are verified through session and log assertions.</summary>
     public Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

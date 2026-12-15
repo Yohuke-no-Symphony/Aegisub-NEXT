@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>相对层内容时钟的完整属性关键帧；主插值控制第一分量并作为其他分量的默认曲线。</summary>
+/// <summary>The complete attributes of the keyframe for the relative layer content clock; the primary interpolation controls the first component and serves as the default curve for the other components.</summary>
 public sealed record Keyframe(MediaTime Time, AnimationValue Value, KeyframeInterpolation Interpolation = KeyframeInterpolation.LINEAR)
 {
     public double CurveStart { get; init; }
@@ -21,7 +21,7 @@ public sealed record Keyframe(MediaTime Time, AnimationValue Value, KeyframeInte
         init => ComponentCurves = value is null ? [] : [value];
     }
 
-    /// <summary>读取指定分量的有效曲线，包括迁移保留的独立插值和裁剪相位。</summary>
+    /// <summary>Read the valid curves for the specified components, including the independent interpolations and trimming phases retained during migration.</summary>
     public AnimationCurve GetCurve(int component)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(component);

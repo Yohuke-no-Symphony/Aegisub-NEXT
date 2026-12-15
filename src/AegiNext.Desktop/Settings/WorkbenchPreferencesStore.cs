@@ -4,14 +4,14 @@ using AegiNext.Desktop.Settings.Transfer;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>原子保存应用偏好，不与工程资产共用目录。</summary>
+/// <summary>The atomic storage application retains its preferences and does not share the directory with project assets.</summary>
 public sealed class WorkbenchPreferencesStore : IDisposable
 {
     internal const int MAXIMUM_FILE_BYTES = 64 * 1024;
     private readonly string path;
     private readonly SemaphoreSlim gate = new(1, 1);
 
-    /// <summary>创建存储；测试可注入专用目录。</summary>
+    /// <summary>Created storage space; it is now possible to inject resources into the dedicated directory.</summary>
     public WorkbenchPreferencesStore(string? directory = null)
     {
         var baseDirectory = directory ??
@@ -19,7 +19,7 @@ public sealed class WorkbenchPreferencesStore : IDisposable
                                 "AegiNext");
         if (string.IsNullOrWhiteSpace(baseDirectory))
         {
-            throw new InvalidOperationException("应用数据目录不可用。");
+            throw new InvalidOperationException("The application data directory is unavailable.");
         }
 
         DirectoryPath = Path.GetFullPath(baseDirectory);
@@ -35,7 +35,7 @@ public sealed class WorkbenchPreferencesStore : IDisposable
         gate.Dispose();
     }
 
-    /// <summary>读取设置；缺失使用默认值，损坏或不可读保留诊断供界面显示。</summary>
+    /// <summary>Reading settings; defaults are used if there are no values available. Damaged or unreadable files are reserved for diagnostic purposes and displayed on the interface.</summary>
     public WorkbenchPreferences Load()
     {
         LoadError = null;
@@ -48,12 +48,12 @@ public sealed class WorkbenchPreferencesStore : IDisposable
 
             if (new FileInfo(path).Length > MAXIMUM_FILE_BYTES)
             {
-                throw new InvalidDataException("偏好文件过大。");
+                throw new InvalidDataException("The preference files are too large.");
             }
 
             var bytes = File.ReadAllBytes(path);
             var value = JsonSerializer.Deserialize<WorkbenchPreferences>(bytes)
-                        ?? throw new InvalidDataException("偏好文件为空。");
+                        ?? throw new InvalidDataException("The preference file is empty.");
             value = WorkbenchPreferencesMigration.Upgrade(value, bytes);
             value.Validate();
             return value;
@@ -123,7 +123,7 @@ public sealed class WorkbenchPreferencesStore : IDisposable
             path[2..].Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries).Length >= 2;
     }
 
-    /// <summary>串行写入同目录临时文件后替换，取消不提交未完成的设置。</summary>
+    /// <summary>After serially writing temporary files to the same directory, replace them. Cancel the setting that does not commit incomplete tasks.</summary>
     public Task SaveAsync(WorkbenchPreferences value, CancellationToken cancellationToken = default) =>
         SaveCoreAsync(value, false, cancellationToken);
 

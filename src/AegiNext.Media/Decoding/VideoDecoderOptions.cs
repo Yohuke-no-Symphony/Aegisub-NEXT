@@ -1,6 +1,6 @@
 namespace AegiNext.Media.Decoding;
 
-/// <summary>不可变解码选项；自动模式仅允许在首帧交付前回退。</summary>
+/// <summary>Immutable decoding options; the automatic mode only allows rollback before the first frame is delivered.</summary>
 public sealed record VideoDecoderOptions
 {
     public VideoDecodeMode Mode { get; init; } = VideoDecodeMode.Auto;

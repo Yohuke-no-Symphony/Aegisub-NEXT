@@ -4,7 +4,7 @@ using AegiNext.Desktop.Controls;
 
 namespace AegiNext.Desktop.Workspace;
 
-/// <summary>工作台共享的场景选择与暂存手势目标，不持有视图或渲染资源。</summary>
+/// <summary>The workbench allows for the selection of scenes to be shared and the temporary storage of gesture targets. It does not hold any views or rendering resources.</summary>
 internal sealed class SceneEditingState
 {
     internal ShapeKind CreationShapeKind { get; set; } = ShapeKind.RECTANGLE;

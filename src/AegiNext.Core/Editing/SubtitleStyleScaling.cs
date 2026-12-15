@@ -3,10 +3,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>字幕参考单位与工程像素之间的纯换算；不修改来源快照、运动坐标或颜色。</summary>
+/// <summary>The subtitle refers to the direct conversion between units and project pixels; no changes are made to the original snapshot, motion coordinates, or colors.</summary>
 public static class SubtitleStyleScaling
 {
-    /// <summary>在对数空间混合宽高比例，返回所有字幕尺寸值共用的等比缩放系数。</summary>
+    /// <summary>In the logarithmic space, the mix of width-to-height ratios returns a common scaling factor for all subtitle sizes.</summary>
     public static double GetScaleFactor(SubtitleScalingSettings settings, int canvasWidth, int canvasHeight)
     {
         ProjectValidator.ValidateSubtitleScaling(settings);
@@ -27,19 +27,19 @@ public static class SubtitleStyleScaling
         };
     }
 
-    /// <summary>投影为目标画布像素，结果的参考尺寸等于画布，重复投影不会累计缩放。</summary>
+    /// <summary>Projections are performed onto the target canvas' pixels. The resulting dimensions remain equal to those of the canvas. Repeated projections do not accumulate over time, meaning that scaling effects are not cumulative.</summary>
     public static SubtitleStyle ToCanvasUnits(SubtitleStyle style, int canvasWidth, int canvasHeight)
     {
         return ConvertUnits(style, CanvasSettings(canvasWidth, canvasHeight), canvasWidth, canvasHeight);
     }
 
-    /// <summary>投影字幕及其内联、高亮外观为画布像素，保留时间、文字身份与范围运动坐标。</summary>
+    /// <summary>The subtitle and its inline, highlighted appearance are represented as canvas pixels. The time, text identity, and range movement coordinates are retained.</summary>
     public static SubtitleLine ToCanvasUnits(SubtitleLine line, int canvasWidth, int canvasHeight)
     {
         return ConvertUnits(line, CanvasSettings(canvasWidth, canvasHeight), canvasWidth, canvasHeight);
     }
 
-    /// <summary>将样式换算到另一套参考单位，保持它在指定画布中的实际外观。</summary>
+    /// <summary>Convert the style to a different reference system, while maintaining its actual appearance within the specified canvas.</summary>
     public static SubtitleStyle ConvertUnits(SubtitleStyle style, SubtitleScalingSettings target,
         int canvasWidth, int canvasHeight)
     {
@@ -49,7 +49,7 @@ public static class SubtitleStyleScaling
         return style.Scaling == target ? style : ScaleDimensions(style, sourceScale / targetScale) with { Scaling = target };
     }
 
-    /// <summary>换算整行及全部局部外观到目标参考单位；图层轨道由其拥有者独立换算。</summary>
+    /// <summary>Convert an entire row and all its individual elements to the target reference unit; the layer tracks are converted independently by their owners.</summary>
     public static SubtitleLine ConvertUnits(SubtitleLine line, SubtitleScalingSettings target,
         int canvasWidth, int canvasHeight)
     {
@@ -64,7 +64,7 @@ public static class SubtitleStyleScaling
         return scaled with { Style = scaled.Style with { Scaling = target } };
     }
 
-    /// <summary>缩放整行的全部尺寸外观，参考设置与文字范围位移保持原值。</summary>
+    /// <summary>Scale the entire row to adjust its dimensions. Please refer to the settings, and keep the text position unchanged.</summary>
     public static SubtitleLine ScaleDimensions(SubtitleLine line, double factor)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -89,7 +89,7 @@ public static class SubtitleStyleScaling
         };
     }
 
-    /// <summary>仅缩放尺寸属性，保留参考设置、锚点、轴心、行高倍率及颜色。</summary>
+    /// <summary>Only the size properties are scaled, while the reference settings, anchors, pivot points, row height scaling, and colors remain unchanged.</summary>
     public static SubtitleStyle ScaleDimensions(SubtitleStyle style, double factor)
     {
         ArgumentNullException.ThrowIfNull(style);
@@ -112,7 +112,7 @@ public static class SubtitleStyleScaling
         };
     }
 
-    /// <summary>缩放局部尺寸覆盖，保留继承的 null、显式零以及字体和颜色。</summary>
+    /// <summary>Scale the local dimensions accordingly, while retaining the inherited null values, explicit zeros, as well as font and color settings.</summary>
     public static SubtitleInlineStyleOverride ScaleDimensions(SubtitleInlineStyleOverride style, double factor)
     {
         ArgumentNullException.ThrowIfNull(style);
@@ -129,7 +129,7 @@ public static class SubtitleStyleScaling
         };
     }
 
-    /// <summary>缩放整句高亮尺寸，保留预设身份及颜色。</summary>
+    /// <summary>Scale the highlight size of the entire sentence, while retaining the preset identity and color.</summary>
     public static KaraokeHighlightStyle ScaleDimensions(KaraokeHighlightStyle style, double factor)
     {
         ArgumentNullException.ThrowIfNull(style);
@@ -144,7 +144,7 @@ public static class SubtitleStyleScaling
         };
     }
 
-    /// <summary>缩放高亮状态的尺寸覆盖，保留继承的 null 和显式零。</summary>
+    /// <summary>The size of the highlight state is scaled to cover, while retaining the inherited null and explicit zero values.</summary>
     public static KaraokeVisualStyleOverride ScaleDimensions(KaraokeVisualStyleOverride style, double factor)
     {
         ArgumentNullException.ThrowIfNull(style);
@@ -159,7 +159,7 @@ public static class SubtitleStyleScaling
         };
     }
 
-    /// <summary>将画布中的测量位置换回保存的参考单位；锚点和轴心保持归一化值。</summary>
+    /// <summary>Restore the measured positions in the canvas to the saved reference units; keep the anchor points and the axis at normalized values.</summary>
     public static SubtitlePosition ToReferencePosition(SubtitlePosition position, SubtitleScalingSettings settings,
         int canvasWidth, int canvasHeight)
     {
@@ -168,13 +168,13 @@ public static class SubtitleStyleScaling
         return scale == 1 ? position : position with { Offset = ScalePoint(position.Offset, 1 / scale) };
     }
 
-    /// <summary>判断动画属性是否属于字幕参考尺寸；图层运动、蒙版和通用模糊仍使用工程单位。</summary>
+    /// <summary>Determine whether the animation properties belong to the subtitle reference size; layer movement, masks, and general blur still use project units.</summary>
     public static bool IsStyleDimension(AnimationProperty property) => property is
         AnimationProperty.FONT_SIZE or AnimationProperty.LETTER_SPACING or AnimationProperty.STROKE_WIDTH or
         AnimationProperty.FILL_BLUR or AnimationProperty.STROKE_BLUR or AnimationProperty.SHADOW_OFFSET or
         AnimationProperty.SHADOW_BLUR;
 
-    /// <summary>缩放已求值的字幕尺寸动画值，保留颜色及图层坐标值。</summary>
+    /// <summary>Scale the animated values of the subtitles that have been calculated, while retaining the color and layer coordinates.</summary>
     public static AnimationValue ScaleDimensions(AnimationProperty property, AnimationValue value, double factor)
     {
         CheckFactor(factor);
@@ -186,7 +186,7 @@ public static class SubtitleStyleScaling
             ? ScalePoint(value.Vector, factor) : value.Scalar * factor;
     }
 
-    /// <summary>缩放字幕尺寸关键帧和有序目标值；乘法操作本身是无量纲系数。</summary>
+    /// <summary>Scale the subtitle size based on keyframes and target values; the multiplication operation itself is a dimensionless coefficient.</summary>
     public static AnimationTrack ScaleDimensions(AnimationTrack track, double factor)
     {
         ArgumentNullException.ThrowIfNull(track);
@@ -207,7 +207,7 @@ public static class SubtitleStyleScaling
         };
     }
 
-    /// <summary>换算字幕拥有者的外观动画轨道，保留所有非尺寸轨道。</summary>
+    /// <summary>The subtitle owner's visual animation tracks are preserved, along with all non-size-related tracks.</summary>
     public static ImmutableArray<AnimationTrack> ScaleDimensions(ImmutableArray<AnimationTrack> tracks, double factor)
     {
         CheckFactor(factor);
@@ -226,7 +226,7 @@ public static class SubtitleStyleScaling
     {
         if (!double.IsFinite(factor) || factor <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(factor), factor, "字幕尺寸换算系数必须为有限正数。");
+            throw new ArgumentOutOfRangeException(nameof(factor), factor, "The subtitle size conversion coefficient must be a finite positive number.");
         }
     }
 }

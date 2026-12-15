@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>带显式类型的不可变参数值；表达式计算使用精确有理数。</summary>
+/// <summary>Immutable parameter values with explicit types; expressions are calculated using precise rational numbers.</summary>
 public sealed record EffectScriptParameterValue(EffectScriptParameterKind Kind)
 {
     public decimal Number { get; init; }
@@ -13,28 +13,28 @@ public sealed record EffectScriptParameterValue(EffectScriptParameterKind Kind)
     public string? Text { get; init; }
     public AnimationValue? Animation { get; init; }
 
-    /// <summary>创建数值参数。</summary>
+    /// <summary>Create numerical parameters.</summary>
     public static EffectScriptParameterValue FromNumber(decimal value) => new(EffectScriptParameterKind.NUMBER) { Number = value };
 
-    /// <summary>创建精确时长参数。</summary>
+    /// <summary>Create parameters with precise durations.</summary>
     public static EffectScriptParameterValue FromDuration(MediaTime value) => new(EffectScriptParameterKind.DURATION) { Duration = value };
 
-    /// <summary>创建布尔参数。</summary>
+    /// <summary>Create boolean parameters.</summary>
     public static EffectScriptParameterValue FromBoolean(bool value) => new(EffectScriptParameterKind.BOOLEAN) { Boolean = value };
 
-    /// <summary>创建文本或枚举参数。</summary>
+    /// <summary>Create text or enumeration parameters.</summary>
     public static EffectScriptParameterValue FromString(string value) => new(EffectScriptParameterKind.STRING) { Text = value };
 
-    /// <summary>创建向量或线性颜色参数。</summary>
+    /// <summary>Create vector or linear color parameters.</summary>
     public static EffectScriptParameterValue FromAnimation(AnimationValue value) => new(value.Kind switch
     {
         AnimationValueKind.VECTOR => EffectScriptParameterKind.VECTOR2,
         AnimationValueKind.VECTOR3 => EffectScriptParameterKind.VECTOR3,
         AnimationValueKind.COLOR => EffectScriptParameterKind.COLOR,
-        _ => throw new ArgumentException("参数动画值应为向量或颜色。", nameof(value))
+        _ => throw new ArgumentException("The animation value for parameters should be a vector or color.", nameof(value))
     }) { Animation = value };
 
-    /// <summary>解析不含变量的参数字面量。</summary>
+    /// <summary>Parsing scalar variables that do not contain variables.</summary>
     public static EffectScriptParameterValue Parse(string literal)
     {
         try
@@ -43,11 +43,11 @@ public sealed record EffectScriptParameterValue(EffectScriptParameterKind Kind)
         }
         catch (Exception error) when (error is OverflowException or DivideByZeroException or InvalidOperationException or System.Text.Json.JsonException or InvalidDataException)
         {
-            throw new EffectScriptException("参数字面量无效：" + error.Message, innerException: error);
+            throw new EffectScriptException("The parameter value is invalid: " + error.Message, innerException: error);
         }
     }
 
-    /// <summary>输出可重新解析的参数字面量。</summary>
+    /// <summary>The output contains parameters that can be re-parse.</summary>
     public string ToSource()
     {
         return Kind switch

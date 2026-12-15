@@ -1,6 +1,6 @@
 namespace AegiNext.Media.Analysis;
 
-/// <summary>在多个音频会话之间公平分配解码及 DSP 的 CPU 配额。</summary>
+/// <summary>Fairly allocate decoding tasks among multiple audio sessions, as well as the DSP's CPU quota.</summary>
 public sealed class AudioAnalysisWorkerBudget : IDisposable
 {
     private const int MAXIMUM_FOREGROUND_STREAK = 3;
@@ -15,7 +15,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
     private object? lastBackgroundOwner;
     private bool disposed;
 
-    /// <summary>创建共享预算；零表示自动保留可用的交互余量。</summary>
+    /// <summary>Create a shared budget; zero indicates automatic retention of available interaction capacity.</summary>
     public AudioAnalysisWorkerBudget(int maximumWorkers = 0) : this(maximumWorkers, Environment.ProcessorCount)
     {
     }
@@ -40,7 +40,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
 
     private int EffectiveMaximum => playbackOwners.Count == 0 ? maximumWorkers : 1;
 
-    /// <summary>有窗口播放时保留一个分析工作位，最后一个窗口停止后恢复配置的并行度。</summary>
+    /// <summary>When there are multiple windows active, one analysis task is retained. Once the last window stops running, the configured parallelism is restored.</summary>
     public void SetPlaybackActive(object owner, bool active)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -69,7 +69,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
         }
     }
 
-    /// <summary>更新总并行上限；降低上限不会中断已获配额的工作。</summary>
+    /// <summary>The total parallel processing capacity has been updated. Reducing the upper limit will not interrupt any tasks that are already allocated quotas.</summary>
     public void UpdateMaximumWorkers(int value)
     {
         var normalized = NormalizeMaximum(value);
@@ -81,7 +81,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
         }
     }
 
-    /// <summary>申请一个 CPU 配额；前台优先，同一优先级按会话轮转。</summary>
+    /// <summary>Apply for a CPU quota. Priorities are given to foreground processes, and sessions of the same priority are allocated in a round-robin manner.</summary>
     public ValueTask<AudioAnalysisWorkerLease> AcquireAsync(object owner, bool foreground = false,
         CancellationToken cancellationToken = default)
     {
@@ -98,7 +98,7 @@ public sealed class AudioAnalysisWorkerBudget : IDisposable
         return WaitForRequestAsync(request);
     }
 
-    /// <summary>取消全部排队申请；已运行的工作仍可正常释放配额。</summary>
+    /// <summary>All pending queue requests have been canceled. The quotas for the tasks that have already been executed can still be released normally.</summary>
     public void Dispose()
     {
         lock (gate)

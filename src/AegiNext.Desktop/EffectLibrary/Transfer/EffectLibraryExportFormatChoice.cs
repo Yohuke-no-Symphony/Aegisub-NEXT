@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>保留格式身份和实时语言标签的分享选项。</summary>
+/// <summary>Keep the sharing options for identity and real-time language tags.</summary>
 public sealed class EffectLibraryExportFormatChoice : ObservableObject
 {
     internal EffectLibraryExportFormatChoice(EffectLibraryExportFormat format)

@@ -1,6 +1,6 @@
 namespace AegiNext.Export.Tests;
 
-/// <summary>验证临时目录只对共享锁冲突执行有界异步重试。</summary>
+/// <summary>It can be verified that the temporary directory only performs bounded asynchronous retries in case of shared lock conflicts.</summary>
 public sealed class ExportTemporaryDirectoryCleanupTests
 {
     private const int SHARING_VIOLATION = unchecked((int)0x80070020);
@@ -12,7 +12,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         TimeSpan.FromMilliseconds(500)
     ];
 
-    /// <summary>共享锁和字节锁冲突均等待后重试，释放后删除完整目录。</summary>
+    /// <summary>If there is a conflict between shared locks and byte locks, the process will wait and try again. After the conflict is resolved, the entire directory will be deleted.</summary>
     [Theory]
     [InlineData(SHARING_VIOLATION)]
     [InlineData(LOCK_VIOLATION)]
@@ -43,7 +43,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         Assert.False(Directory.Exists(temporary));
     }
 
-    /// <summary>异步等待完成前不得重新删除目录。</summary>
+    /// <summary>Do not delete the directory again until the asynchronous process is completed.</summary>
     [Fact]
     public async Task RetryWaitsForTheInjectedDelayBeforeDeletingAgain()
     {
@@ -78,7 +78,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         }
     }
 
-    /// <summary>持续锁冲突到达八次尝试上限后传播原始异常，等待时间最高为 500ms。</summary>
+    /// <summary>Continuous lock conflicts are propagated as an original exception after eight attempts have been made. The maximum waiting time is 500ms.</summary>
     [Theory]
     [InlineData(SHARING_VIOLATION)]
     [InlineData(LOCK_VIOLATION)]
@@ -104,7 +104,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         Assert.Equal(retryDelays, delays);
     }
 
-    /// <summary>文件缺失、磁盘已满和一般 IO 错误均直接传播，避免重试不可恢复失败。</summary>
+    /// <summary>File missing, disk full, and general IO errors are all transmitted directly. Avoid retrying recoverable failures.</summary>
     [Theory]
     [InlineData(unchecked((int)0x80070002))]
     [InlineData(unchecked((int)0x80070070))]
@@ -131,7 +131,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         Assert.Equal(0, delays);
     }
 
-    /// <summary>权限拒绝不属于共享锁冲突，必须立即传播。</summary>
+    /// <summary>Permission denial does not involve any conflicts with shared locks. It must be propagated immediately.</summary>
     [Fact]
     public async Task PermissionFailuresAreNotRetried()
     {
@@ -155,7 +155,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         Assert.Equal(0, delays);
     }
 
-    /// <summary>根目录已经不存在时直接视为清理完成。</summary>
+    /// <summary>When the root directory no longer exists, it is considered that the cleanup is complete.</summary>
     [Fact]
     public async Task MissingRootDirectoryIsAlreadyCleaned()
     {
@@ -179,7 +179,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         Assert.False(Directory.Exists(temporary));
     }
 
-    /// <summary>子路径缺失而根目录仍存在时保留异常，不误报全部清理成功。</summary>
+    /// <summary>An exception occurs when the sub-path is missing, but the root directory still exists. This situation will not be reported as a success. All errors will be corrected accordingly.</summary>
     [Fact]
     public async Task MissingChildDirectoryDoesNotHideAnExistingRoot()
     {
@@ -204,7 +204,7 @@ public sealed class ExportTemporaryDirectoryCleanupTests
         Assert.True(Directory.Exists(directory.Path));
     }
 
-    /// <summary>等待锁释放期间被其他调用删除的根目录仍可正常结束清理。</summary>
+    /// <summary>The root directory that is deleted during the waiting period for the lock to be released can still be cleaned up properly.</summary>
     [Fact]
     public async Task ADirectoryRemovedDuringRetryIsAlreadyCleaned()
     {

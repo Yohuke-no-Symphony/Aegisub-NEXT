@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 视频流级探测信息；帧率不是逐帧时间戳，流级 HDR 元数据不是全片覆盖证明。
+/// Video stream-level detection information; the frame rate is not based on individual timestamps, and the stream-level HDR metadata does not provide proof of full-film coverage.
 /// </summary>
 public sealed record MediaVideoInfo
 {

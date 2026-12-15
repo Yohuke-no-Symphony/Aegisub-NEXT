@@ -4,7 +4,7 @@ using AegiNext.Media.Decoding;
 namespace AegiNext.Media.Preview;
 
 /// <summary>
-/// 以固定 FFmpeg CPU 色彩管理派生 sRGB BGRA8；感知映射只用于显示，不能回流 HDR 导出。
+/// Export with fixed FFmpeg CPU color management, derived from sRGB BGRA8; perceptual mapping is only for display purposes and cannot be redirected to HDR.
 /// </summary>
 public sealed class SdrVideoConverter : IVideoPreviewConverter
 {
@@ -14,7 +14,7 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
     private readonly uint requestFlags;
 
     /// <summary>
-    /// 验证原生能力与库版本并创建串行转换器；不读取媒体或修改开发环境。
+    /// Verify the native capabilities and library versions, and create a serial converter; do not read media or modify the development environment.
     /// </summary>
     public unsafe SdrVideoConverter(SdrPreviewOptions? options = null)
     {
@@ -35,7 +35,7 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
     public static uint LiveConverterCount => NativePreviewMethods.LiveConverters();
 
     /// <summary>
-    /// 核验 ABI、SDR 预览能力和编译／运行版本；旧原生库明确拒绝，不静默换后端。
+    /// Verified the preview capabilities of ABI and SDR, as well as the compiled/running versions. The old native libraries clearly rejected this change, so no silent switch to a different backend was performed.
     /// </summary>
     public static unsafe SdrPreviewBackendInfo GetBackendInfo()
     {
@@ -44,7 +44,7 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
             if (NativeDecodeMethods.AbiVersion() != NativeDecodeMethods.ABI_VERSION ||
                 (NativeDecodeMethods.Features() & NativePreviewMethods.FEATURE) == 0)
             {
-                throw new NotSupportedException("原生解码库缺少 SDR 预览能力，请执行 Decoder 构建。");
+                throw new NotSupportedException("The native decoding library lacks the SDR preview capability. Please perform the Decoder build.");
             }
 
             FfmpegVideoDecoder.RequireCore();
@@ -62,14 +62,14 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
 
             if (info.compileSwscale != info.runtimeSwscale)
             {
-                throw new NotSupportedException("SDR 转换库编译与运行版本不一致。");
+                throw new NotSupportedException("The SDR conversion library version does not match the runtime version.");
             }
 
             return new(FormatVersion(info.compileSwscale), FormatVersion(info.runtimeSwscale));
         }
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
-            throw new NotSupportedException("无法加载 SDR 预览后端；请为当前平台执行 Decoder 构建。", exception);
+            throw new NotSupportedException("Unable to load the SDR preview backend. Please perform the Decoder build for this platform.", exception);
         }
     }
 
@@ -83,7 +83,7 @@ public sealed class SdrVideoConverter : IVideoPreviewConverter
             ObjectDisposedException.ThrowIf(handle.IsClosed, this);
             if (frame is not DecodedVideoFrame and not VideoFrameLease)
             {
-                throw new NotSupportedException("此转换器需要拥有原生引用的解码帧。");
+                throw new NotSupportedException("This converter requires a decoded frame with native pixel data.");
             }
 
             var (width, height) = GetOutputSize(frame.Info);

@@ -49,7 +49,7 @@ public sealed class SettingsRestoreStartupTests
         Assert.Empty(context.ColorTagLibrary.Snapshot.Tags);
     }
 
-    /// <summary>旧版设置包在启动恢复时保留本地标签库，不重新初始化默认色。</summary>
+    /// <summary>In older versions, the local tag library is retained during startup recovery, and the default colors are not reinitialized.</summary>
     [Fact]
     public async Task VersionOneStartupRestorePreservesTheExistingTagLibrary()
     {

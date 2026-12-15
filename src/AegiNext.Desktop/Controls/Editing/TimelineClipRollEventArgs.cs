@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>同轨相邻片段共用交界的一次滚动调整：前一片段结束与后一片段开始同时移到新的交界。</summary>
+/// <summary>A single rolling adjustment is used for sharing boundaries between adjacent clips on the same track: The end of the previous clip and the start of the next clip are moved to the new boundary simultaneously.</summary>
 public sealed class TimelineClipRollEventArgs(Guid leftId, Guid rightId, MediaTime boundary, ProjectDocument? expectedDocument)
     : EventArgs
 {

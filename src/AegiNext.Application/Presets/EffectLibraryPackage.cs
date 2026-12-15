@@ -5,7 +5,7 @@ using AegiNext.Application.Speakers;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>可共享的个人样式、特效与角色声库，不携带设置或存储修订。</summary>
+/// <summary>Shared personal styles, effects, and character sound libraries are not carried with any settings or stored revisions.</summary>
 public sealed record EffectLibraryPackage
 {
     public SubtitleStylePresetCollection Styles { get; init; } = new();

@@ -4,14 +4,14 @@ using System.Security.Cryptography;
 namespace AegiNext.Media.Probing;
 
 /// <summary>
-/// 以受限独立进程探测本地媒体，完整保留流级事实与工具来源。
+/// Using restricted independent processes to detect local media assets, ensuring that all stream-level details and tool sources are properly preserved.
 /// </summary>
 public sealed class FfprobeMediaProbe
 {
     private readonly FfprobeOptions options;
 
     /// <summary>
-    /// 创建探测器；不会查找、安装或替换工具。
+    /// Creating detectors; no attempts will be made to search for, install, or replace any tools.
     /// </summary>
     public FfprobeMediaProbe(FfprobeOptions options)
     {
@@ -20,7 +20,7 @@ public sealed class FfprobeMediaProbe
     }
 
     /// <summary>
-    /// 验证工具版本后读取本地文件流信息；取消、超时和输出超限均停止并等待子进程退出。
+    /// After verifying the tool version, the system reads the information stored in the local file stream. Any attempts to cancel the process, handle timeouts, or exceed the allowed output limits will result in the process being stopped, and the sub-process will be waited to exit.
     /// </summary>
     public async Task<MediaProbeReport> ProbeAsync(string filePath, CancellationToken cancellationToken = default)
     {

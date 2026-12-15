@@ -414,7 +414,7 @@ public sealed class AssStyleTransferTests
         var error = await Assert.ThrowsAsync<InvalidDataException>(() => Service(repository).AnalyzeImportAsync([path]));
 
         Assert.Contains("oversized.ass", error.Message, StringComparison.Ordinal);
-        Assert.Contains("容量预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("size budget", error.Message, StringComparison.Ordinal);
         Assert.Empty(repository.Snapshot.Styles.Presets);
         Assert.False(File.Exists(repository.ManifestPath));
     }

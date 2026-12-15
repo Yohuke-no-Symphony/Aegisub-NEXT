@@ -1,19 +1,19 @@
 namespace AegiNext.Media.Tests.Decoding;
 
 /// <summary>
-/// 仅在显式启用时运行依赖原生解码库的测试。
+/// Tests that rely on the native decoding library only run when explicitly enabled.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class DecoderFactAttribute : FactAttribute
 {
     /// <summary>
-    /// 读取原生解码测试开关；启用后的环境缺失由测试报告失败。
+    /// Reading the native decoding test switch; the environment with this feature enabled resulted in test failures.
     /// </summary>
     public DecoderFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("AEGINEXT_RUN_DECODER_TESTS") != "1")
         {
-            Skip = "原生解码测试需显式设置 AEGINEXT_RUN_DECODER_TESTS=1，并准备解码库与媒体工具。";
+            Skip = "For native decoding tests, it is necessary to explicitly set AEGINEXT_RUN_DECODER_TESTS to 1 and prepare the decoding library as well as media tools.";
         }
     }
 }

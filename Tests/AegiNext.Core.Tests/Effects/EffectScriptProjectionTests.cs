@@ -326,7 +326,7 @@ public sealed class EffectScriptProjectionTests
 
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptComposer.Compose(script, layer));
 
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
         Assert.IsType<InvalidDataException>(error.InnerException);
         Assert.Same(original, Assert.Single(layer.Tracks));
         Assert.Equal(COUNT, original.Keyframes.Length);

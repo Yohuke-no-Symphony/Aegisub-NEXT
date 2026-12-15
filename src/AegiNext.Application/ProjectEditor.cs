@@ -6,7 +6,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Application;
 
-/// <summary>不可变快照编辑服务；一次 Apply 对应一个可撤销事务，校验失败不入历史。</summary>
+/// <summary>Immutable snapshot editing service; one Apply corresponds to one reversible transaction. If the validation fails, it will not be recorded in history.</summary>
 public sealed partial class ProjectEditor
 {
     private readonly Lock gate = new();
@@ -17,7 +17,7 @@ public sealed partial class ProjectEditor
     private ProjectDocument saved;
     private bool editing;
 
-    /// <summary>创建已验证的工程编辑会话；历史按事务数有界。</summary>
+    /// <summary>Created a verified project editing session; the history is bounded by the number of transactions.</summary>
     public ProjectEditor(ProjectDocument? document = null, int historyLimit = 100)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(historyLimit, 1);
@@ -92,7 +92,7 @@ public sealed partial class ProjectEditor
         }
     }
 
-    /// <summary>提交整体快照事务；同一编辑委托不能重入会话。</summary>
+    /// <summary>Commit the entire snapshot transaction; the same editing task cannot be re-entered in the session.</summary>
     public void Apply(string label, Func<ProjectDocument, ProjectDocument> edit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
@@ -103,7 +103,7 @@ public sealed partial class ProjectEditor
             editing = true;
             try
             {
-                var next = edit(snapshot) ?? throw new InvalidOperationException("编辑不能返回空项目。");
+                var next = edit(snapshot) ?? throw new InvalidOperationException("Editors cannot return empty items.");
                 ValidateMaskTopologyEdits(snapshot, next);
                 ProjectValidator.Validate(next);
                 if (next == snapshot)
@@ -130,7 +130,7 @@ public sealed partial class ProjectEditor
         NotifyChanged(ProjectEditorChangeKind.DOCUMENT);
     }
 
-    /// <summary>撤销最近一个事务；没有历史时返回 false。</summary>
+    /// <summary>Revokes the most recent transaction. Returns false if there is no history available.</summary>
     public bool Undo()
     {
         lock (gate)
@@ -151,7 +151,7 @@ public sealed partial class ProjectEditor
         return true;
     }
 
-    /// <summary>重做最近撤销的事务；分支编辑会清空重做历史。</summary>
+    /// <summary>Redo the recently undone transactions. Note that the branch editing mode will clear any history related to redoing operations.</summary>
     public bool Redo()
     {
         lock (gate)
@@ -172,7 +172,7 @@ public sealed partial class ProjectEditor
         return true;
     }
 
-    /// <summary>载入新的已保存工程并清空历史。</summary>
+    /// <summary>Load the new saved project and clear its history.</summary>
     public void Reset(ProjectDocument document)
     {
         ProjectValidator.Validate(document);
@@ -188,7 +188,7 @@ public sealed partial class ProjectEditor
         NotifyChanged(ProjectEditorChangeKind.DOCUMENT);
     }
 
-    /// <summary>标记实际写盘的快照；后台保存旧快照不会将较新的编辑误标为已保存。</summary>
+    /// <summary>Mark the snapshot that actually writes to the disk; saving old snapshots in the background will prevent newer edits from being mistakenly marked as saved.</summary>
     public void MarkSaved(ProjectDocument? savedSnapshot = null)
     {
         lock (gate)
@@ -200,17 +200,17 @@ public sealed partial class ProjectEditor
         NotifyChanged(ProjectEditorChangeKind.SAVE_POINT);
     }
 
-    /// <summary>在现有轨道新增字幕行及同标识字幕层，作为一个事务；没有轨道时拒绝创建。</summary>
+    /// <summary>Add subtitle lines and subtitle layers to the existing tracks as a transaction. Creation is rejected when there are no tracks available.</summary>
     public Guid AddSubtitle(MediaTime start, MediaTime end, string text, Guid? trackId = null, SubtitleStyle? fallbackStyle = null)
     {
         var targetTrackId = trackId ?? Snapshot.Tracks.FirstOrDefault()?.Id
-            ?? throw new InvalidOperationException("请先新增轨道。");
+            ?? throw new InvalidOperationException("Please create a new track first.");
         var line = new SubtitleLine { Start = start, End = end, Text = text };
         AddSubtitles([line], targetTrackId, fallbackStyle);
         return line.Id;
     }
 
-    /// <summary>一次性导入字幕行并创建对应合成层。</summary>
+    /// <summary>Import the subtitle lines individually and create corresponding composite layers.</summary>
     public void AddSubtitles(IEnumerable<SubtitleLine> lines)
     {
         ArgumentNullException.ThrowIfNull(lines);
@@ -222,7 +222,7 @@ public sealed partial class ProjectEditor
                 return document;
             }
             var trackId = document.Tracks.FirstOrDefault()?.Id
-                ?? throw new InvalidOperationException("请先新增轨道。");
+                ?? throw new InvalidOperationException("Please create a new track first.");
             return document with
             {
                 Subtitles = document.Subtitles.AddRange(imported),
@@ -231,7 +231,7 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>将整批导入字幕放入指定轨道；任一碰撞或非法项都会拒绝整个导入。</summary>
+    /// <summary>Import the entire batch of subtitles into the specified tracks; any collisions or illegal items will result in the entire import being rejected.</summary>
     public void AddSubtitles(IEnumerable<SubtitleLine> lines, Guid trackId, SubtitleStyle? fallbackStyle = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
@@ -239,7 +239,7 @@ public sealed partial class ProjectEditor
         Apply("Import subtitles", document => ProjectEditingOperations.CreateSubtitleClips(document, imported, trackId, fallbackStyle));
     }
 
-    /// <summary>更新字幕内容或样式；直接修改时间按裁剪语义同步对应层。</summary>
+    /// <summary>Update the subtitle content or style; directly modify the time to synchronize with the corresponding layer based on the trim semantics.</summary>
     public void UpdateSubtitle(Guid id, Func<SubtitleLine, SubtitleLine> edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
@@ -247,10 +247,10 @@ public sealed partial class ProjectEditor
         {
             var index = FindSubtitle(document, id);
             var before = document.Subtitles[index];
-            var after = edit(before) ?? throw new InvalidOperationException("字幕不能为空。");
+            var after = edit(before) ?? throw new InvalidOperationException("The subtitle cannot be empty.");
             if (after.Id != id)
             {
-                throw new InvalidOperationException("编辑不能改变字幕标识。");
+                throw new InvalidOperationException("Editors cannot change the subtitle labels.");
             }
 
             after = SubtitleAnimationRangeEditing.RemapTextChange(before, after);
@@ -271,7 +271,7 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>移除字幕及其层，不保留悬空引用。</summary>
+    /// <summary>Remove the subtitle and its layers, without retaining any floating references.</summary>
     public void RemoveSubtitle(Guid id)
     {
         Apply("Remove subtitle", document => document with
@@ -281,7 +281,7 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>整体移动字幕，保留动画、路径与卡拉 OK 的相对内容时间。</summary>
+    /// <summary>For the overall subtitle movement, keep the relative content timing of animations, paths, and karaoke.</summary>
     public void ShiftSubtitle(Guid id, MediaTime offset)
     {
         Apply("Move subtitle", document =>
@@ -304,12 +304,12 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>CROP 保持内容相位；STRETCH 精确重定时关键帧、路径、卡拉 OK 和内容偏移。</summary>
+    /// <summary>CROP Maintains content phase; STRETCH Precise rescheduling of key frames, paths, karaoke, and content offsets.</summary>
     public void SetSubtitleTiming(Guid id, MediaTime start, MediaTime end, TimelineEditMode mode)
     {
         if (start >= end || !Enum.IsDefined(mode))
         {
-            throw new ArgumentException("字幕时间或编辑模式无效。", nameof(end));
+            throw new ArgumentException("The subtitle time or editing mode is invalid.", nameof(end));
         }
 
         Apply(mode == TimelineEditMode.CROP ? "Crop subtitle" : "Stretch subtitle", document =>
@@ -337,7 +337,7 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>整体移动片段，保留动画的局部内容时间；字幕层同步其字幕行。</summary>
+    /// <summary>For the overall clip, retain the local duration of the animation; synchronize the subtitle layer with its corresponding subtitle lines.</summary>
     public void ShiftLayer(Guid id, MediaTime offset)
     {
         var layer = FindLayer(Snapshot.Layers, id);
@@ -350,12 +350,12 @@ public sealed partial class ProjectEditor
         UpdateLayer(id, value => value with { Start = value.Start + offset, End = value.End + offset });
     }
 
-    /// <summary>按裁剪或拉伸语义修改图层区间；字幕层同步其字幕行。</summary>
+    /// <summary>Trim or stretch the layer range according to the semantics; the subtitle layer synchronizes its subtitle lines.</summary>
     public void SetLayerTiming(Guid id, MediaTime start, MediaTime end, TimelineEditMode mode)
     {
         if (start >= end || !Enum.IsDefined(mode))
         {
-            throw new ArgumentException("图层时间或编辑模式无效。", nameof(end));
+            throw new ArgumentException("The layer's time or editing mode is invalid.", nameof(end));
         }
 
         var layer = FindLayer(Snapshot.Layers, id);
@@ -368,14 +368,14 @@ public sealed partial class ProjectEditor
         UpdateLayer(id, value => LayerAnimationTiming.Retime(value, start, end, mode));
     }
 
-    /// <summary>添加具有明确轨道归属的平面片段。</summary>
+    /// <summary>Add clip with clear track attribution.</summary>
     public void AddLayer(ProjectLayer layer)
     {
         ArgumentNullException.ThrowIfNull(layer);
         Apply("Add layer", document => document with { Layers = document.Layers.Add(layer) });
     }
 
-    /// <summary>更新平面片段，保持稳定标识。</summary>
+    /// <summary>Update the clip to maintain a stable identifier.</summary>
     public void UpdateLayer(Guid id, Func<ProjectLayer, ProjectLayer> edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
@@ -393,7 +393,7 @@ public sealed partial class ProjectEditor
                 var next = edit(layer);
                 if (next is null || next.Id != id)
                 {
-                    throw new InvalidOperationException("图层不能为空或改变标识。");
+                    throw new InvalidOperationException("The layer cannot be empty or have its status changed.");
                 }
 
                 if (next.Start != layer.Start || next.End != layer.End || next.AnimationOffset != layer.AnimationOffset)
@@ -405,20 +405,20 @@ public sealed partial class ProjectEditor
             });
             if (!found)
             {
-                throw new KeyNotFoundException("图层不存在。");
+                throw new KeyNotFoundException("The layer does not exist.");
             }
 
             return layers == document.Layers ? document : document with { Layers = layers };
         });
     }
 
-    /// <summary>插入或替换同一属性、同一精确时间的关键帧。</summary>
+    /// <summary>Insert or replace keyframes with the same attribute and exact time.</summary>
     public void SetKeyframe(Guid layerId, AnimationProperty property, Keyframe keyframe)
     {
         SetKeyframe(layerId, new AnimationTrackTarget(property), keyframe);
     }
 
-    /// <summary>插入或替换同一完整目标、同一精确时间的关键帧，拒绝隐式改写有序变换。</summary>
+    /// <summary>Insert or replace keyframes that represent the same complete target and the same exact time. Implicit rewriting of ordered transforms is not allowed.</summary>
     public void SetKeyframe(Guid layerId, AnimationTrackTarget target, Keyframe keyframe)
     {
         ArgumentNullException.ThrowIfNull(keyframe);
@@ -426,13 +426,13 @@ public sealed partial class ProjectEditor
         {
             if (LayerAnimationTiming.ClampTime(layer, keyframe.Time) != keyframe.Time)
             {
-                throw new ArgumentOutOfRangeException(nameof(keyframe), "关键帧必须位于图层片段内。");
+                throw new ArgumentOutOfRangeException(nameof(keyframe), "Keyframes must be located within the clip.");
             }
 
             var existing = layer.Tracks.FirstOrDefault(track => track.Target == target);
             if (existing?.IsOrdered == true)
             {
-                throw new InvalidOperationException("有序变换必须按操作标识编辑，不能隐式替换为关键帧。");
+                throw new InvalidOperationException("Ordered transforms must be edited according to the operation identifier and cannot be implicitly replaced by keyframes.");
             }
 
             if (existing?.Keyframes.FirstOrDefault(frame => frame.Time == keyframe.Time) == keyframe)
@@ -449,7 +449,7 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>将预设应用到指定层并保留内容与标识。</summary>
+    /// <summary>Apply the preset to the specified layer while retaining the content and identifiers.</summary>
     public void ApplyPreset(Guid layerId, EffectPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -461,7 +461,7 @@ public sealed partial class ProjectEditor
             tracks = LegacyAnimationTrackMigration.Merge(tracks, AnimationProperty.STROKE, style?.Stroke ?? layer.Stroke);
             if (tracks.Any(track => !track.IsOrdered && layer.Tracks.Any(existing => existing.Target == track.Target && existing.IsOrdered)))
             {
-                throw new InvalidOperationException("预设不能隐式将已有有序变换替换为关键帧。");
+                throw new InvalidOperationException("Presets cannot implicitly replace existing ordered transforms with keyframes.");
             }
 
             return LayerAnimationTiming.Clip(layer with
@@ -482,7 +482,7 @@ public sealed partial class ProjectEditor
     {
         if (editing)
         {
-            throw new InvalidOperationException("编辑委托不能重入编辑会话。");
+            throw new InvalidOperationException("The editor cannot re-enter the editing session.");
         }
     }
 
@@ -507,7 +507,7 @@ public sealed partial class ProjectEditor
             }
         }
 
-        throw new KeyNotFoundException("字幕不存在。");
+        throw new KeyNotFoundException("There are no subtitles.");
     }
 
     private static ProjectLayer FindLayer(ImmutableArray<ProjectLayer> layers, Guid id)
@@ -520,7 +520,7 @@ public sealed partial class ProjectEditor
             }
         }
 
-        throw new KeyNotFoundException("图层不存在。");
+        throw new KeyNotFoundException("The layer does not exist.");
     }
 
     private static ImmutableArray<ProjectLayer> MapLayers(ImmutableArray<ProjectLayer> layers, Func<ProjectLayer, ProjectLayer> map)

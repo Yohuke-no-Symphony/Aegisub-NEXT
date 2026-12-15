@@ -2,7 +2,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>独立于图层关键帧时钟的图片播放参数；偏移允许负值以保留向左裁剪的相位。</summary>
+/// <summary>Image playback parameters independent of the layer's keyframes; negative offsets are allowed to preserve the phase of left-trimming.</summary>
 public sealed record ImagePlayback
 {
     public MediaTime SourceOffset { get; init; }

@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>具有稳定标识与精确半开时间区间的字幕行；卡拉 OK 时间相对字幕层的内容原点。</summary>
+/// <summary>Subtitle lines with stable identifiers and precise half-open time intervals; the karaoke time corresponds to the content origin of the subtitle layer.</summary>
 public sealed record SubtitleLine
 {
     public Guid Id { get; init; } = Guid.NewGuid();

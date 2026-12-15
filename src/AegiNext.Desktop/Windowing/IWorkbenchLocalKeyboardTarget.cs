@@ -4,6 +4,6 @@ namespace AegiNext.Desktop.Windowing;
 
 internal interface IWorkbenchLocalKeyboardTarget
 {
-    /// <summary>声明当前焦点应交由控件处理的本地按键。</summary>
+    /// <summary>Indicates that the current focus should be assigned to the local button that handles the control.</summary>
     bool OwnsLocalKey(Key key, KeyModifiers modifiers, IInputElement focusedElement);
 }

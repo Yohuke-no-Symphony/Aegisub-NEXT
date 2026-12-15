@@ -170,7 +170,7 @@ public sealed class ClipMaskPlacementGeometryTests
         AssertPoint(new(75, 100), rotated.Size);
     }
 
-    /// <summary>仿射矩阵的非零常数齐次分母及求逆舍入不改变矩形和曲线的精确边界。</summary>
+    /// <summary>The non-zero constant homogeneous denominators of the affine matrix, and the inversion of the rounding do not alter the precise boundaries of rectangles and curves.</summary>
     [Theory]
     [InlineData(false, 0.9999999999999999)]
     [InlineData(false, 1.0000000000000002)]
@@ -199,7 +199,7 @@ public sealed class ClipMaskPlacementGeometryTests
         AssertPoint(vector ? new(150, 200) : new(80, 240), bounds.Size);
     }
 
-    /// <summary>透视矩阵、零齐次分母及非有限矩阵仍拒绝进入仿射边界计算。</summary>
+    /// <summary>Perspective matrices, zero-dimensional denominators, and non-finite matrices still refuse to enter the affine boundary for calculation.</summary>
     [Theory]
     [InlineData(0.01, 0, 1)]
     [InlineData(0, 0.01, 1)]

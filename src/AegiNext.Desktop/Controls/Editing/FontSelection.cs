@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>字体字段的完整语义值，区分普通家族与系统命名变体。</summary>
+/// <summary>The complete semantic value of the font field, distinguishing between common family names and system-defined variants.</summary>
 public readonly record struct FontSelection
 {
-    /// <summary>创建家族或命名变体选择；系统选择由宿主提供的目录确认。</summary>
+    /// <summary>Create a family or choose a variant name. The system will then select the directory provided by the host for confirmation.</summary>
     public FontSelection(string familyName, SubtitleFontVariant? variant = null, bool isSystemFont = false)
     {
         ArgumentNullException.ThrowIfNull(familyName);

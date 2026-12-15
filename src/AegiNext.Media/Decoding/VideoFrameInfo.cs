@@ -5,9 +5,9 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 实际解码或硬件下载帧的事实快照；帧级色彩不由流级信息补写，估算时间戳与原始 PTS 分开保存。
-/// CPU 与 GPU 后端可能交付不同像素布局、编码尺寸及裁剪矩形；可视区域定义为尺寸减去裁剪，
-/// 后端不会补造已由硬件移除的编码边缘；硬件读回保留实际平面、色度、位深及透明通道。
+/// A factual snapshot of the actual decoding or hardware download of frames; the color information at the frame level is not supplemented by stream-level information. The estimated timestamp is saved separately from the original PTS.
+/// The backends CPU and GPU may deliver different pixel layouts, encoding sizes, and trim rectangles. The visible area is defined as the size minus the trim.
+/// The backend will not create any encoding data that has been removed by the hardware. Instead, the hardware will retain the actual plane, color depth, and transparency information.
 /// </summary>
 public sealed record VideoFrameInfo
 {
@@ -16,7 +16,7 @@ public sealed record VideoFrameInfo
     {
         if (value.width == 0 || value.height == 0 || value.planeCount is 0 or > 4 || value.componentCount is 0 or > 4)
         {
-            throw new InvalidDataException("原生视频帧的尺寸或分量数无效。");
+            throw new InvalidDataException("The native video frame dimensions, plane count, or component count are invalid.");
         }
 
         Width = checked((int)value.width);
@@ -39,7 +39,7 @@ public sealed record VideoFrameInfo
         if (DisplayTiming is { IsDerived: false } direct && direct.Timestamp !=
             (direct.Evidence == VideoDisplayTimingEvidence.OriginalPts ? PresentationTimestamp : BestEffortTimestamp))
         {
-            throw new InvalidDataException("原生视频帧的直接显示时间与原始时间事实不一致。");
+            throw new InvalidDataException("The direct display time of native video frames does not match the original time.");
         }
         DurationTicks = (value.flags & 4) != 0 && value.duration > 0 ? value.duration : null;
         IsKeyFrame = (value.flags & 8) != 0;
@@ -56,7 +56,7 @@ public sealed record VideoFrameInfo
         CropBottom = checked((int)value.cropBottom);
         if ((long)CropLeft + CropRight >= Width || (long)CropTop + CropBottom >= Height)
         {
-            throw new InvalidDataException("原生视频帧裁剪超出画面范围。");
+            throw new InvalidDataException("The native video frame crop exceeds the frame dimensions.");
         }
 
         var depths = ImmutableArray.CreateBuilder<int>(checked((int)value.componentCount));
@@ -118,7 +118,7 @@ public sealed record VideoFrameInfo
 
     public MediaTimestamp? BestEffortTimestamp { get; }
 
-    /// <summary>可用于导航的独立显示时间；包含实际时间或明确记录的推导依据。</summary>
+    /// <summary>The independent display time that can be used for navigation; this includes both the actual time and the clearly documented reasons for its calculation.</summary>
     public VideoFrameDisplayTiming? DisplayTiming { get; }
 
     public long? DurationTicks { get; }
@@ -183,7 +183,7 @@ public sealed record VideoFrameInfo
             (value.evidence & 19u) is not (1u or 2u or 16u) || value.timestamp == long.MinValue ||
             ReadTimeBase(value.timeBaseNum, value.timeBaseDen) is not { } timeBase)
         {
-            throw new InvalidDataException("原生视频帧的显示时间或推导依据无效。");
+            throw new InvalidDataException("The display time of the native video frame or the basis for its derivation is invalid.");
         }
 
         return new(new(value.timestamp, timeBase), (VideoDisplayTimingEvidence)value.evidence);
@@ -193,7 +193,7 @@ public sealed record VideoFrameInfo
     {
         if (present && value == long.MinValue)
         {
-            throw new InvalidDataException("原生帧将未定义时间戳标记为已知。");
+            throw new InvalidDataException("The native frame marks an undefined timestamp as known.");
         }
 
         return present ? value : null;
@@ -238,7 +238,7 @@ public sealed record VideoFrameInfo
 
         if (value.denominator <= 0)
         {
-            throw new InvalidDataException("原生 HDR 元数据的有理数分母无效。");
+            throw new InvalidDataException("The rational denominator of native HDR metadata is invalid.");
         }
 
         return new(value.numerator, value.denominator);

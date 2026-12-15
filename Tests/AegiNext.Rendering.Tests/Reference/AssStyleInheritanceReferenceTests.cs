@@ -6,10 +6,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>固定字体下以独立 libass 验证共享样式编辑、必要覆盖和普通文字恢复。</summary>
+/// <summary>Under the fixed font settings, independent libass is used to verify and manage shared styles. Necessary overrides and normal text restoration processes are also performed.</summary>
 public sealed class AssStyleInheritanceReferenceTests
 {
-    /// <summary>仅修改实际出口的样式表，未覆盖文字随字号、颜色和对齐变化。</summary>
+    /// <summary>Only the style sheets for the actual exported files are modified. The text itself remains unchanged, regardless of font size, color, or alignment.</summary>
     [LibassReferenceTheory]
     [InlineData("Fontsize", "64")]
     [InlineData("PrimaryColour", "&H000000FF")]
@@ -38,7 +38,7 @@ public sealed class AssStyleInheritanceReferenceTests
         }
     }
 
-    /// <summary>字号表编辑改变基础文字，同时保留局部字号及返回基础的继承。</summary>
+    /// <summary>The font size table allows for editing of base text. While doing so, certain font sizes are retained, and the original settings are also preserved.</summary>
     [LibassReferenceFact]
     public void FontSizeTableEditKeepsTheLocalOverrideAndUpdatesTheReturnedBase()
     {
@@ -48,7 +48,7 @@ public sealed class AssStyleInheritanceReferenceTests
         AssertReferenceCoverage(Source(body, fontSize: "60"), edited, [0, 733, 3999]);
     }
 
-    /// <summary>颜色表编辑改变未覆盖文字，局部蓝色范围继续保持自身颜色。</summary>
+    /// <summary>The changes made to the color table do not affect the text itself. The blue areas remain in their original color.</summary>
     [LibassReferenceFact]
     public void FillTableEditKeepsTheLocalOverrideAndUpdatesTheReturnedBase()
     {
@@ -58,7 +58,7 @@ public sealed class AssStyleInheritanceReferenceTests
         AssertReferenceCoverage(Source(body, primary: "&H000000FF"), edited, [0, 733, 3999]);
     }
 
-    /// <summary>基础样式恢复后的字距动画仍使用原事件的连续时钟。</summary>
+    /// <summary>After the basic style is restored, the word spacing animations still use the same continuous clock as before.</summary>
     [LibassReferenceFact]
     public void NecessaryResetsDoNotCancelOrRestartAnimationInLaterText()
     {
@@ -67,7 +67,7 @@ public sealed class AssStyleInheritanceReferenceTests
         AssertReferenceCoverage(source, exported, [0, 499, 500, 733, 1000, 1500, 2500, 3999]);
     }
 
-    /// <summary>三个卡拉 OK 模式离开局部范围后都恢复普通主次颜色和 alpha。</summary>
+    /// <summary>After leaving the local range in all three KARAOKE modes, the normal primary and secondary colors as well as the alpha values are restored to their normal state.</summary>
     [LibassReferenceTheory]
     [InlineData("k")]
     [InlineData("kf")]
@@ -80,7 +80,7 @@ public sealed class AssStyleInheritanceReferenceTests
         AssertReferenceCoverage(source, exported, [0, 499, 500, 733, 1000, 1499, 1500, 2500, 3999]);
     }
 
-    /// <summary>同名样式共享后，零、小数及编码成零的边距不意外继承另一句的非零值。</summary>
+    /// <summary>When multiple styles with the same name are shared, margins that are set to zero, decimal values, or encoded as zero will inevitably inherit the non-zero values of the other style.</summary>
     [LibassReferenceTheory]
     [InlineData("0")]
     [InlineData("0.5")]

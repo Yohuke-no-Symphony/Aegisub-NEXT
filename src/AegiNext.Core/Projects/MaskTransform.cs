@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>叠加在蒙版原生定位上的独立动画平移、缩放及角度旋转。</summary>
+/// <summary>Independent animations for translation, scaling, and angle rotation, which are superimposed on the native positioning of the mask.</summary>
 public sealed record MaskTransform
 {
     public ScenePoint Position { get; init; }

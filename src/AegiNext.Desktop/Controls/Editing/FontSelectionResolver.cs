@@ -1,9 +1,9 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>字体草稿的纯解析与查询规则，可由字段和宿主草稿共用。</summary>
+/// <summary>The pure parsing and query rules for the font draft can be shared by fields and hosts.</summary>
 public static class FontSelectionResolver
 {
-    /// <summary>将同家族的样式完整名称与家族别名分开，防止其他字重污染搜索。</summary>
+    /// <summary>Separate the full names of styles within the same family from their aliases, to avoid confusion in search results due to duplicate entries.</summary>
     public static IReadOnlyList<FontPickerCandidate> NormalizeCandidates(IEnumerable<FontPickerCandidate> candidates)
     {
         ArgumentNullException.ThrowIfNull(candidates);
@@ -17,7 +17,7 @@ public static class FontSelectionResolver
             : candidate).ToArray());
     }
 
-    /// <summary>解析完整显示名或家族别名；有效的未知输入保留为普通家族。</summary>
+    /// <summary>Parsing the full display name or family alias; valid entries that are unknown are kept as ordinary families.</summary>
     public static bool TryResolve(IEnumerable<FontPickerCandidate> candidates, FontSelection current, string text,
         out FontSelection selection)
     {
@@ -69,7 +69,7 @@ public static class FontSelectionResolver
         return true;
     }
 
-    /// <summary>按显示名、家族别名及 Black/Heavy 常用名称查找候选。</summary>
+    /// <summary>Search for candidates based on their display names, family aliases, and common names in Black/Heavy formats.</summary>
     public static bool MatchesQuery(FontPickerCandidate candidate, string query)
     {
         ArgumentNullException.ThrowIfNull(candidate);

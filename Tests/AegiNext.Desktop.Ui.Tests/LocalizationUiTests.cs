@@ -28,6 +28,51 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class LocalizationUiTests
 {
     [AvaloniaFact]
+    public void EffectScriptSourceAccessibilityNameFollowsTheActiveLanguage()
+    {
+        using var environment = new UiTestEnvironment();
+        const string source = "move x 0% 40 100% 0";
+        var editor = new EffectScriptEditor { Source = source };
+        var window = new Window { Content = editor };
+        try
+        {
+            window.Show();
+            var input = UiTestActions.Find<TextBox>(editor, "ScriptTextInput");
+            Assert.Equal("Effect script source", AutomationProperties.GetName(input));
+
+            Localization.SetLanguage("zh-CN");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("特效脚本源码", AutomationProperties.GetName(input));
+
+            Localization.SetLanguage("ja-JP");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("エフェクトスクリプトのソース", AutomationProperties.GetName(input));
+            Assert.Equal(source, input.Text);
+            Assert.Equal(source, editor.Source);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("en-US", "Use the time format 00:00:00.000.", "The end time must be later than the start time.")]
+    [InlineData("zh-CN", "时间格式：00:00:00.000。", "结束时间必须晚于开始时间。")]
+    [InlineData("ja-JP", "時刻は 00:00:00.000 の形式で入力してください。", "終了時刻は開始時刻より後にしてください。")]
+    public void SubtitleTimeValidationUsesTheActiveLanguage(string language, string invalidFormat, string invalidOrder)
+    {
+        using var environment = new UiTestEnvironment();
+        Localization.SetLanguage(language);
+        var line = new SubtitleLine { Start = new(0), End = new(2) };
+        var row = new SubtitleRow(line, 1) { EndText = "1:2:3:4" };
+        Assert.Equal(invalidFormat, Assert.Throws<FormatException>(() => row.CreateEditedLine(line)).Message);
+
+        row.EndText = "0";
+        Assert.Equal(invalidOrder, Assert.Throws<InvalidDataException>(() => row.CreateEditedLine(line)).Message);
+    }
+
+    [AvaloniaFact]
     public void AppearanceTimelineHeadingUsesTheActiveLanguage()
     {
         using var environment = new UiTestEnvironment();

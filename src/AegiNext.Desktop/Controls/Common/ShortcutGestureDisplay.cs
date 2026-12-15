@@ -8,7 +8,7 @@ using Avalonia.Layout;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>以独立按键 badge 呈现快捷键；只转换显示，不修改绑定或录制输入。</summary>
+/// <summary>The shortcut keys are displayed using a binding badge; only the display is changed, and the binding or recorded input remains unchanged.</summary>
 public sealed class ShortcutGestureDisplay : UserControl
 {
     public static readonly StyledProperty<string> GestureProperty =
@@ -16,7 +16,7 @@ public sealed class ShortcutGestureDisplay : UserControl
 
     private readonly WrapPanel keys = new() { Orientation = Orientation.Horizontal };
 
-    /// <summary>创建沿用共享主题与字体的按键显示。</summary>
+    /// <summary>Created a button display that uses shared themes and fonts.</summary>
     public ShortcutGestureDisplay()
     {
         Content = keys;

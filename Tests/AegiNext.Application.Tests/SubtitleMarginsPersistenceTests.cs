@@ -7,10 +7,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application.Tests;
 
-/// <summary>验证独立边距的严格存储和旧标量契约迁移。</summary>
+/// <summary>Ensuring strict storage of independent margins and migration to the old scalar contract.</summary>
 public sealed class SubtitleMarginsPersistenceTests
 {
-    /// <summary>旧工程的字幕和轨道默认样式同时迁移，各入口保持原位置和精确内容时钟。</summary>
+    /// <summary>The subtitle and track styles of the old project will be migrated simultaneously. The positions of each entry will remain unchanged, and the content will be preserved in its original state.</summary>
     [Theory]
     [InlineData(3)]
     [InlineData(4)]
@@ -37,7 +37,7 @@ public sealed class SubtitleMarginsPersistenceTests
         Assert.True(root["subtitles"]![0]!["style"]!.AsObject().ContainsKey("margin"));
     }
 
-    /// <summary>当前工程与样式库保存每个独立值而不折叠为统一边距。</summary>
+    /// <summary>The current project and style library save each individual value without folding them into a unified margin.</summary>
     [Fact]
     public void CurrentProjectAndStyleLibraryRoundTripIndependentMargins()
     {
@@ -57,7 +57,7 @@ public sealed class SubtitleMarginsPersistenceTests
         Assert.False(root["presets"]![0]!["style"]!.AsObject().ContainsKey("margin"));
     }
 
-    /// <summary>可选轨道默认样式在旧工程升级时保持缺省或 null，不创建额外样式。</summary>
+    /// <summary>The default style of the selected track remains unchanged during upgrades of old projects; no additional styles are created.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -80,7 +80,7 @@ public sealed class SubtitleMarginsPersistenceTests
         }
     }
 
-    /// <summary>所有旧样式库版本迁移标量边距，保留位置与关联处理器。</summary>
+    /// <summary>All old style library versions have their margins migrated, while the position and associated processors are retained.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -92,7 +92,7 @@ public sealed class SubtitleMarginsPersistenceTests
         Assert.Throws<InvalidDataException>(() => SubtitleStylePresetMetadataStore.Deserialize(bytes));
     }
 
-    /// <summary>当前版本不能接受旧字段、缺失边距或不完整的独立边距对象。</summary>
+    /// <summary>The current version does not accept old fields, missing margins, or incomplete edge margin objects.</summary>
     [Theory]
     [InlineData("missingMargins")]
     [InlineData("missingLeft")]
@@ -116,7 +116,7 @@ public sealed class SubtitleMarginsPersistenceTests
         Assert.Throws<InvalidDataException>(() => SubtitleStylePresetMetadataStore.Deserialize(Encoding.UTF8.GetBytes(root.ToJsonString())));
     }
 
-    /// <summary>旧版本不能冒认新字段，也不能通过迁移补全缺失或无效标量。</summary>
+    /// <summary>Old versions cannot claim new fields, nor can missing or invalid scalars be filled in through migration.</summary>
     [Theory]
     [InlineData("missing")]
     [InlineData("modern")]
@@ -153,7 +153,7 @@ public sealed class SubtitleMarginsPersistenceTests
         }
     }
 
-    /// <summary>边距内部的转义重复键在迁移或反序列化之前拒绝。</summary>
+    /// <summary>Escape keys within the margin are rejected during migration or deserialization processes.</summary>
     [Fact]
     public void EscapedDuplicateMarginKeysAreRejected()
     {

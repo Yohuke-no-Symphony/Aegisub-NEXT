@@ -137,7 +137,7 @@ public sealed partial class VideoPreviewController
                         if (prepared.Bytes < frame.Pixels.Length || prepared.Bytes > MAXIMUM_PREPARED_BYTES / 2 ||
                             run.PreparedBytes + prepared.Bytes > MAXIMUM_PREPARED_BYTES)
                         {
-                            throw new NotSupportedException("预览图像超过提前准备的内存预算。");
+                            throw new NotSupportedException("The preview image exceeds the memory budget for preloading.");
                         }
                         run.PreparedFrames.Enqueue(prepared);
                         run.PreparedFrameCount++;

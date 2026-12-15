@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Media;
 
-/// <summary>媒体偏好与解码状态；媒体会话的重建和保存由工作台协调。</summary>
+/// <summary>Media preferences and decoding status; the reconstruction and preservation of media sessions are coordinated by the workbench.</summary>
 public sealed partial class MediaSettingsViewModel : ObservableObject
 {
     private bool updating;
@@ -18,7 +18,7 @@ public sealed partial class MediaSettingsViewModel : ObservableObject
     private bool hardwareAccelerated;
     private string? fallbackReason;
 
-    /// <summary>从已经验证的偏好创建媒体页面。</summary>
+    /// <summary>Create media pages based on the preferences that have been verified.</summary>
     public MediaSettingsViewModel(WorkbenchPreferences preferences)
     {
         UpdatePreferences(preferences);
@@ -76,7 +76,7 @@ public sealed partial class MediaSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>同步已应用偏好，回填不产生用户请求。</summary>
+    /// <summary>Preferences have been applied synchronously. No user requests are generated during the process.</summary>
     public void UpdatePreferences(WorkbenchPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -90,7 +90,7 @@ public sealed partial class MediaSettingsViewModel : ObservableObject
         UpdateCalibrationPreferences(preferences);
     }
 
-    /// <summary>同步实际后端证据，不从请求的模式推断 GPU 是否启用。</summary>
+    /// <summary>Synchronize actual backend evidence. The mode of request does not determine whether GPU is enabled or not.</summary>
     public void UpdateDecodeStatus(string? activeBackend, bool isHardwareAccelerated, string? automaticFallbackReason)
     {
         backend = activeBackend;
@@ -99,7 +99,7 @@ public sealed partial class MediaSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(DecodeStatus));
     }
 
-    /// <summary>翻译选项并保留稳定模式，不触发切换。</summary>
+    /// <summary>The translation options should be kept in stable mode, avoiding any triggers for switching.</summary>
     public void RefreshLanguage()
     {
         var previousMode = selectedMode;

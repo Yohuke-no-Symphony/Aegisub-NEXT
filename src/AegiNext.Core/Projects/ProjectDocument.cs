@@ -3,7 +3,7 @@ using AegiNext.Core.Media;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>AegiNext 不可变工程快照；所有边界通过 ProjectValidator 验证。</summary>
+/// <summary>AegiNext is an immutable project snapshot; all boundaries are verified through ProjectValidator.</summary>
 public sealed record ProjectDocument
 {
     public const int CURRENT_VERSION = 22;

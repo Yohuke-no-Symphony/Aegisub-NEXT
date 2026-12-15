@@ -7,10 +7,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Tests;
 
-/// <summary>验证源事件半开可见窗口内的恒定几何与旋转原点交换。</summary>
+/// <summary>Verify the exchange of constant geometry and rotation origin within the semi-open windows where source events are displayed.</summary>
 public sealed class AssRotationOriginWindowTests
 {
-    /// <summary>窗口前已完成、窗口后才开始及零加速度边界的源变换保留有效几何。</summary>
+    /// <summary>The source transform for the geometry that is completed before the window, starts after the window, and has zero acceleration boundaries remains valid.</summary>
     [Theory]
     [InlineData(@"\frz23\t(-1000,-500,\frz90)", 2, true, 1, 1, 90, false)]
     [InlineData(@"\frz23\t(2500,3500,\frz90)", 2, true, 1, 1, 23, false)]
@@ -53,7 +53,7 @@ public sealed class AssRotationOriginWindowTests
         AssertIndependentGeometry(Import(roundTripped), duration, move, scaleX, scaleY, angle);
     }
 
-    /// <summary>首尾相同仍有窗内变化，或源约束需要采样时，不允许用端点误证为恒值。</summary>
+    /// <summary>Even when the start and end points remain the same, there may still be changes within the window. In cases where source constraints require sampling, it is not allowed to mistakenly assume that the values are constant based solely on the endpoints.</summary>
     [Theory]
     [InlineData(@"\frz23\t(0,500,\fscx200)\t(1000,1500,\fscx100)", false, false)]
     [InlineData(@"\frz23\t(0,500,\frz90)\t(1000,1500,\frz23)", true, false)]
@@ -90,7 +90,7 @@ public sealed class AssRotationOriginWindowTests
         _ = ProjectStore.Deserialize(ProjectStore.Serialize(Import(parsed)));
     }
 
-    /// <summary>舍弃逆序颜色变换只诊断该变换，不影响完整静态几何的原点证明。</summary>
+    /// <summary>Abandoning the reverse color transformation only affects the diagnosis of this transformation, without impacting the proof of the origin of the complete static geometry.</summary>
     [Fact]
     public void DiscardedColorTimingDoesNotInvalidateTheOriginGeometry()
     {
@@ -104,7 +104,7 @@ public sealed class AssRotationOriginWindowTests
         AssertIndependentGeometry(Import(Parse(written.Text)), 2, false, 1, 1, 23);
     }
 
-    /// <summary>外部文件的源几何完整性检查不改变高级 ASS 编辑的嵌套标签降级行为。</summary>
+    /// <summary>The check of the source geometry integrity in external files does not affect the degradation behavior of nested tags during advanced ASS editing.</summary>
     [Fact]
     public void ProjectProjectionDoesNotScanUnsupportedNestedTransformsForOriginGeometry()
     {

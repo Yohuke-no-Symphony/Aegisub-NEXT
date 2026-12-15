@@ -35,7 +35,7 @@ internal static class VideoPreviewProbe
             .Min();
         if (selected is null)
         {
-            // 仅音频媒体：以音频流计时，预览使用占位画面；尺寸与帧率保留工程设置。
+            // Audio-only media: Timed based on the audio stream, preview uses placeholder images; Dimensions and frame rate remain as set in the project configuration.
             if (audio is null)
             {
                 throw new InvalidDataException(Localization.Get("Preview.NoVideo"));

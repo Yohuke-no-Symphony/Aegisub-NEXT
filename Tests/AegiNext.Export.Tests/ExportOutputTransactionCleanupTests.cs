@@ -2,13 +2,13 @@ using System.Collections.Concurrent;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>验证异步事务清理的并发幂等性和原始失败保留。</summary>
+/// <summary>Verified the concurrency idempotence of asynchronous transaction cleanup, as well as the retention of original failures.</summary>
 public sealed class ExportOutputTransactionCleanupTests
 {
     private const int SHARING_VIOLATION = unchecked((int)0x80070020);
     private const int LOCK_VIOLATION = unchecked((int)0x80070021);
 
-    /// <summary>并发和重复释放共享同一个清理任务，清理结束前均保持未完成。</summary>
+    /// <summary>Concurrent and repeated releases of the same cleanup task can lead to tasks remaining uncompleted until they are fully processed.</summary>
     [Fact]
     public async Task ConcurrentDisposalsWaitForTheSameCleanupTask()
     {
@@ -50,7 +50,7 @@ public sealed class ExportOutputTransactionCleanupTests
         }
     }
 
-    /// <summary>没有原始失败时，清理 IO 或权限异常附带完整目录路径和原始原因。</summary>
+    /// <summary>When there is no initial failure, the cleanup process for IO-related issues or permission errors will include the full directory path and the original cause of the problem.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -79,7 +79,7 @@ public sealed class ExportOutputTransactionCleanupTests
         Assert.Equal(1, cleanupCalls);
     }
 
-    /// <summary>清理持续失败时同时保留第一次取消异常、调用方 token 和最终锁异常。</summary>
+    /// <summary>The cleanup process continues to fail. However, the first-time cancellation exceptions, the caller's token, and any final lock-related exceptions are still retained.</summary>
     [Theory]
     [InlineData(SHARING_VIOLATION)]
     [InlineData(LOCK_VIOLATION)]
@@ -121,7 +121,7 @@ public sealed class ExportOutputTransactionCleanupTests
         Assert.False(File.Exists(transaction.OutputPath));
     }
 
-    /// <summary>调用者抛出取消异常而清理成功时仍得到同一个取消异常。</summary>
+    /// <summary>When the caller throws a cancellation exception, and the cleanup process is successful, the same cancellation exception is still received.</summary>
     [Fact]
     public async Task SuccessfulCleanupPreservesTheOriginalCancellation()
     {
@@ -147,7 +147,7 @@ public sealed class ExportOutputTransactionCleanupTests
         Assert.False(File.Exists(Path.Combine(directory.Path, "output.mkv")));
     }
 
-    /// <summary>非文件系统异常按原类型传播，不被包装为目录删除错误。</summary>
+    /// <summary>Non-file system-related errors are propagated according to their original type, and are not categorized as directory deletion errors.</summary>
     [Fact]
     public async Task NonFileSystemCleanupFailureKeepsItsOriginalType()
     {

@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>高级标签编辑的有效内容、诊断与文字来源映射。</summary>
+/// <summary>Valid content, diagnostics, and text source mappings for advanced tag editing.</summary>
 public sealed record AssTextEditResult(SubtitleLine Line, ImmutableArray<SubtitleFormatDiagnostic> Diagnostics,
     ImmutableArray<AssSourceMapEntry> SourceMap)
 {

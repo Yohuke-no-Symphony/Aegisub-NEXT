@@ -9,7 +9,7 @@ namespace AegiNext.Application.Presets;
 
 public sealed partial class EffectLibraryRepository
 {
-    /// <summary>验证并复制旧声库。清单提交前不会标记迁移完成，原目录仍可作为备份。</summary>
+    /// <summary>Verifies and copies the legacy voice library. Committing the manifest completes the migration, and the original directory remains available as a backup.</summary>
     public Task MigrateLegacyVoicesAsync(string legacyDirectory, CancellationToken cancellationToken = default)
     {
         var directory = AbsolutePath(legacyDirectory, nameof(legacyDirectory));
@@ -25,7 +25,7 @@ public sealed partial class EffectLibraryRepository
             var legacyLockPath = Path.Combine(directory, "library.lock");
             if (new FileInfo(legacyLockPath).LinkTarget is not null)
             {
-                throw new InvalidDataException("旧声库锁不能使用符号链接。");
+                throw new InvalidDataException("The legacy voice library lock cannot be a symbolic link.");
             }
             using var lease = await EffectLibraryFileLease.AcquireAsync(legacyLockPath, cancellationToken).ConfigureAwait(false);
             var current = Snapshot;
@@ -56,7 +56,7 @@ public sealed partial class EffectLibraryRepository
         {
             if (snapshot.Voices.Any(voice => voice.Speaker.Id == speaker.Id))
             {
-                throw new InvalidOperationException("声库角色标识已存在。");
+                throw new InvalidOperationException("A character with this ID already exists in the voice library.");
             }
             var names = snapshot.Voices.Select(voice => voice.Speaker.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var name = speaker.Name;
@@ -76,7 +76,7 @@ public sealed partial class EffectLibraryRepository
         return created;
     }
 
-    /// <summary>以指定名称原子创建空角色。已有同名角色时返回空值。</summary>
+    /// <summary>Atomically creates an empty character with the specified name. Returns null if a character with that name already exists.</summary>
     public async Task<ProjectSpeaker?> TryCreateNamedVoiceAsync(ProjectSpeaker speaker, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(speaker);
@@ -88,7 +88,7 @@ public sealed partial class EffectLibraryRepository
         {
             if (snapshot.Voices.Any(voice => voice.Speaker.Id == speaker.Id))
             {
-                throw new InvalidOperationException("声库角色标识已存在。");
+                throw new InvalidOperationException("A character with this ID already exists in the voice library.");
             }
             if (snapshot.Voices.Any(voice =>
                     string.Equals(voice.Speaker.Name.Trim().Normalize(), name, StringComparison.OrdinalIgnoreCase)))
@@ -122,7 +122,7 @@ public sealed partial class EffectLibraryRepository
         return UpdateContentAsync(snapshot =>
         {
             var existing = snapshot.Voices.FirstOrDefault(voice => voice.Speaker.Id == speakerId)
-                ?? throw new InvalidOperationException("角色已从声库移除，请刷新后重试。");
+                ?? throw new InvalidOperationException("The character has been removed from the voice library. Refresh the library and try again.");
             var speaker = update(existing.Speaker);
             if (speaker == existing.Speaker)
             {
@@ -133,7 +133,7 @@ public sealed partial class EffectLibraryRepository
         }, cancellationToken: cancellationToken);
     }
 
-    /// <summary>原子登记已规范化的 WAV；指定已有角色时，其当前身份和显示信息优先。</summary>
+    /// <summary>Atomically registers a normalized WAV file. When an existing character is specified, its current identity and display information take precedence.</summary>
     public async Task<ProjectSpeaker> RegisterVoiceSampleAsync(ProjectSpeaker speaker, string wavPath,
         bool requireExisting = false, CancellationToken cancellationToken = default)
     {
@@ -148,7 +148,7 @@ public sealed partial class EffectLibraryRepository
             {
                 if (requireExisting)
                 {
-                    throw new InvalidOperationException("角色已从声库移除，请刷新后重试。");
+                    throw new InvalidOperationException("The character has been removed from the voice library. Refresh the library and try again.");
                 }
                 return snapshot with { Voices = snapshot.Voices.Add(new(speaker, [sample])) };
             }
@@ -163,7 +163,7 @@ public sealed partial class EffectLibraryRepository
         return registered;
     }
 
-    /// <summary>移除指定个人角色及其全部声样。项目中已保存的说话人信息不受影响。</summary>
+    /// <summary>Removes the specified personal character and all of their voice samples. The speaker information saved in the project remains intact.</summary>
     public Task RemoveVoiceAsync(Guid speakerId, CancellationToken cancellationToken = default) =>
         UpdateContentAsync(snapshot => snapshot with
         {
@@ -193,7 +193,7 @@ public sealed partial class EffectLibraryRepository
         }, cancellationToken: cancellationToken);
     }
 
-    /// <summary>从同一已提交快照写出分析任务专用的参考录音。</summary>
+    /// <summary>Write a reference recording for the analysis task from the same committed snapshot.</summary>
     public async Task<IReadOnlyList<SpeakerVoiceSample>> CaptureVoiceSamplesAsync(string destination, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
@@ -265,11 +265,11 @@ public sealed partial class EffectLibraryRepository
                     }
                     catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
                     {
-                        throw new InvalidDataException("效果库清单引用的声样 WAV 不存在。", error);
+                        throw new InvalidDataException("The voice sample WAV file referenced in the effect library manifest is missing.", error);
                     }
                     if (clip.Sha256 != reference.Sha256)
                     {
-                        throw new InvalidDataException("声样内容与效果库清单的 SHA-256 不一致。");
+                        throw new InvalidDataException("The voice sample does not match the SHA-256 digest in the effect library manifest.");
                     }
                     bytes += clip.WavData.Length;
                     SpeakerVoiceContent.RequireBudget(bytes);
@@ -332,7 +332,7 @@ public sealed partial class EffectLibraryRepository
                 var clip = await ReadVoiceClipAsync(wavPath, added, cancellationToken).ConfigureAwait(false);
                 if (!string.Equals(Path.GetFileNameWithoutExtension(wavPath), clip.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidDataException("旧声样文件名中的 SHA-256 与内容不一致。");
+                    throw new InvalidDataException("The SHA-256 in the old voice sample file name does not match the content.");
                 }
                 if (audio.TryGetValue(clip.Sha256, out var shared))
                 {
@@ -348,7 +348,7 @@ public sealed partial class EffectLibraryRepository
             }
             if (samples.Count == 0)
             {
-                throw new InvalidDataException("旧声库角色缺少声样。");
+                throw new InvalidDataException("A character in the legacy voice library has no voice samples.");
             }
             voices.Add(new(speaker, samples.ToImmutable().DistinctBy(sample => sample.Sha256).ToImmutableArray()));
         }
@@ -362,14 +362,14 @@ public sealed partial class EffectLibraryRepository
             var speaker = JsonSerializer.Deserialize(metadata, AegiNextPersistenceContext.Default.ProjectSpeaker);
             if (speaker is null || speaker.Id != id)
             {
-                throw new InvalidDataException("旧声库角色与目录身份不一致。");
+                throw new InvalidDataException("The legacy voice library character ID does not match the directory ID.");
             }
             speaker.Validate();
             return speaker;
         }
         catch (JsonException error)
         {
-            throw new InvalidDataException("旧声库角色资料无效。", error);
+            throw new InvalidDataException("The legacy voice library character data is invalid.", error);
         }
     }
 

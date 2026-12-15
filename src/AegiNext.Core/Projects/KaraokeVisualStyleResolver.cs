@@ -2,13 +2,13 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>统一解析普通文字、整句高亮及逐字视觉覆盖，不改变文字排版。</summary>
+/// <summary>It can highlight regular text, entire sentences, and individual words without changing the text layout.</summary>
 public static class KaraokeVisualStyleResolver
 {
-    /// <summary>首次启用及未计时文字预览所使用的默认高亮填充。</summary>
+    /// <summary>The default highlight filling used for the first use and without timing text preview.</summary>
     public static SceneColor DefaultHighlightColor { get; } = new(1, 0.6, 0);
 
-    /// <summary>解析未激活外观，轮廓逐字模式在激活前隐藏描边。</summary>
+    /// <summary>The unactivated appearance is parsed, and the outline mode hides the outline before it is activated.</summary>
     public static SubtitleStyle ResolveInactive(SubtitleStyle ordinary, KaraokeSegment? segment,
         KaraokeVisualStyleOverride? rangeStyle = null)
     {
@@ -19,7 +19,7 @@ public static class KaraokeVisualStyleResolver
             : inactive;
     }
 
-    /// <summary>先继承整句高亮或旧片段填充，再合并逐字覆盖，保留普通文字的字体与字形。</summary>
+    /// <summary>First, inherit the highlight effect of the entire sentence or fill in the old clips. Then, merge and overwrite word by word, while retaining the font and glyph of the regular text.</summary>
     public static SubtitleStyle ResolveActive(SubtitleStyle ordinary, KaraokeHighlightStyle? highlight,
         KaraokeSegment? segment, KaraokeVisualStyleOverride? rangeStyle = null)
     {
@@ -35,7 +35,7 @@ public static class KaraokeVisualStyleResolver
         return rangeStyle?.ApplyTo(active) ?? active;
     }
 
-    /// <summary>在有序文字范围中查询指定字素的状态覆盖，无覆盖时继承默认。</summary>
+    /// <summary>In the ordered text range, query the state coverage of the specified grapheme. If there is no coverage, the default value will be inherited.</summary>
     public static KaraokeVisualStyleOverride? RangeStyleAt(SubtitleLine line, int utf16Offset,
         KaraokeVisualState state)
     {
@@ -43,7 +43,7 @@ public static class KaraokeVisualStyleResolver
         return StyleAt(line.KaraokeStyleSpans, utf16Offset, state);
     }
 
-    /// <summary>在有序文字范围中查询指定字素的状态覆盖，无覆盖时继承默认。</summary>
+    /// <summary>In the ordered text range, query the state coverage of the specified grapheme. If there is no coverage, the default value will be inherited.</summary>
     public static KaraokeVisualStyleOverride? StyleAt(ImmutableArray<SubtitleKaraokeStyleSpan> spans,
         int utf16Offset, KaraokeVisualState state)
     {

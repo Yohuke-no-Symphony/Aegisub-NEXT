@@ -7,15 +7,15 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>LRC 与增强型 LRC（逐字 &lt;mm:ss.xx&gt;）交换；逐字时间映射为卡拉 OK 片段。</summary>
+/// <summary>LRC is exchanged with the enhanced LRC (word-for-word &lt;mm:ss.xx&gt;). The word-for-word time mapping is used for karaoke clips.</summary>
 public static partial class LrcSubtitleFormat
 {
     private const int MAX_ENTRIES = 100000;
 
-    /// <summary>未提供结束标记的最后一行在缺少其他证据时的默认时长。</summary>
+    /// <summary>The default duration for the last line without a termination marker is determined when no other evidence is available.</summary>
     public static MediaTime DefaultLastLineDuration { get; } = new(5);
 
-    /// <summary>解析 LRC/增强型 LRC。时间标签可乱序、可重复；空行时间标签作为结束标记；[offset:] 正值使歌词提前。</summary>
+    /// <summary>Parse LRC/enhanced LRC. Time labels can be in any order and can be repeated. Blank lines serve as end markers. A positive value of [offset:] will shift the lyrics forward in time.</summary>
     public static LrcImportResult Parse(string text, SubtitleStyle? style = null)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -105,7 +105,7 @@ public static partial class LrcSubtitleFormat
             return value;
         }
 
-        // 稳定排序：同一时间按源顺序；结束时间取下一个严格更晚的时间点。
+        // Stable sorting: The order of the source elements is maintained at all times; the end time is determined as the next point that is strictly later than the current time.
         var ordered = entries.Select(entry => entry with { Time = Effective(entry.Time) })
             .OrderBy(entry => entry.Time).ThenBy(entry => entry.SourceLine).ToList();
         MediaTime? declaredLength = null;
@@ -209,7 +209,7 @@ public static partial class LrcSubtitleFormat
         return new(result.ToImmutable(), diagnostics.ToImmutable(), metadata.ToImmutable());
     }
 
-    /// <summary>导出 LRC；enhanced 时把卡拉 OK 片段写为逐字时间标签。间隙与末行写空行结束标记，时间向下取整到百分之一秒。</summary>
+    /// <summary>Export LRC; when using enhanced mode, write the karaoke clip as a word-based time label. Use blank lines to separate gaps and the last line of the clip. Time is rounded down to one-hundredth of a second.</summary>
     public static SubtitleFormatWriteResult Write(ProjectDocument document, MediaTime timeOffset = default, bool enhanced = false)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -218,7 +218,7 @@ public static partial class LrcSubtitleFormat
         return new(text, diagnostics.ToImmutable());
     }
 
-    /// <summary>仅输出字幕行；诊断写入可选集合。</summary>
+    /// <summary>Only the subtitle lines are displayed; diagnostic information is written to the optional collection.</summary>
     public static string Write(IEnumerable<SubtitleLine> lines, MediaTime timeOffset, bool enhanced,
         ImmutableArray<SubtitleFormatDiagnostic>.Builder? diagnostics = null)
     {
@@ -270,7 +270,7 @@ public static partial class LrcSubtitleFormat
             }
             else if (enhanced && !string.IsNullOrWhiteSpace(line.Text))
             {
-                // 没有逐字计时的行也写句首与句尾标签，使增强型 LRC 的每一行都带 <> 时间。
+                // Even lines without verbatim timing should have tags at the beginning and end of the line. This ensures that every line in the enhanced LRC format includes a time tag.
                 var lineNext = index + 1 < ordered.Count ? ordered[index + 1].Start + timeOffset : (MediaTime?)null;
                 var tail = lineNext is { } nextTime && nextTime < end ? nextTime : end;
                 body.Append(FormatTag('<', startCs, '>')).Append(line.Text).Append(FormatTag('<', Centiseconds(tail), '>'));
@@ -394,6 +394,6 @@ public static partial class LrcSubtitleFormat
     private sealed record Word(int Utf16Start, int Utf16Length, MediaTime Start, MediaTime? End);
 }
 
-/// <summary>LRC 导入结果：字幕行、转换诊断和原始 ID 标签。</summary>
+/// <summary>LRC Import results: subtitle lines, conversion details, and original ID tags.</summary>
 public sealed record LrcImportResult(ImmutableArray<SubtitleLine> Lines,
     ImmutableArray<SubtitleFormatDiagnostic> Diagnostics, ImmutableDictionary<string, string> Metadata);

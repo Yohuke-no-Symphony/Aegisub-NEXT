@@ -5,7 +5,7 @@ namespace AegiNext.Export.Tests;
 
 public sealed class VideoCodecCapabilitiesTests
 {
-    /// <summary>平台能力匹配原生后端范围，而非跨平台编码器列表。</summary>
+    /// <summary>The platform's capabilities are matched with the native backend, rather than a cross-platform encoder list.</summary>
     [Theory]
     [InlineData(VideoCodec.Auto, true, true)]
     [InlineData(VideoCodec.H264, true, true)]
@@ -26,7 +26,7 @@ public sealed class VideoCodecCapabilitiesTests
         Assert.Equal(windows, capability.SupportsHardware);
     }
 
-    /// <summary>平台投影仅改变不可用的硬件模式，预设保持可交换且重复投影稳定。</summary>
+    /// <summary>Platform projection only changes the unavailable hardware mode. The preset remains interchangeable, and repeated projections are stable.</summary>
     [Theory]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.VBR)]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.CBR)]
@@ -57,7 +57,7 @@ public sealed class VideoCodecCapabilitiesTests
         Assert.Same(projected, VideoExportCapabilities.ProjectPresetToCurrentPlatform(projected));
     }
 
-    /// <summary>软件预设不因平台投影改变，未指定码控的运行时请求不能作为预设降级。</summary>
+    /// <summary>The software preset does not change due to platform projection. Requests that do not specify a code control during runtime cannot be downgraded as a preset.</summary>
     [Fact]
     public void PresetPlatformProjectionKeepsSoftwareAndRejectsAutomaticRateControl()
     {

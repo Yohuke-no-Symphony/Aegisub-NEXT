@@ -101,7 +101,7 @@ public sealed class TimelineClipPaletteTests
         Assert.Throws<InvalidDataException>(() => (original with { TimelineClips = null! }).Validate());
     }
 
-    /// <summary>现有配色偏好缺少视频范围字段时补默认值且不重写文件。</summary>
+    /// <summary>When the current color preferences lack the video range field, default values will be used instead of overwriting the file.</summary>
     [Fact]
     public async Task ExistingTimelinePaletteReceivesMediaRangeDefaultWithoutLosingCustomColors()
     {

@@ -1,6 +1,6 @@
 namespace AegiNext.Application.Presets;
 
-/// <summary>用户针对预览行作出的入库、替换或跳过选择。</summary>
+/// <summary>Users can choose to store, replace, or skip the items in the preview rows.</summary>
 public enum EffectLibraryImportDecision
 {
     IMPORT,

@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>应用内统一命令标识，按钮、菜单及快捷键使用同一命令入口。</summary>
+/// <summary>All commands within the app use the same identification system. Buttons, menus, and shortcuts all share the same command interface.</summary>
 public enum WorkbenchCommand
 {
     NEW_PROJECT,

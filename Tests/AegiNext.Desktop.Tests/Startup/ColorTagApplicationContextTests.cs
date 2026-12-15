@@ -4,11 +4,11 @@ using AegiNext.Desktop.Startup;
 
 namespace AegiNext.Desktop.Tests.Startup;
 
-/// <summary>验证个人标记库的成功发布、共享资源和应用生命周期。</summary>
+/// <summary>Verifying the successful deployment of the personal tagging library, as well as the sharing of resources and application lifecycle management.</summary>
 [Collection("Workspace session")]
 public sealed class ColorTagApplicationContextTests
 {
-    /// <summary>落盘提交失败不发布新快照，后续操作可以恢复并使用共享设置资源。</summary>
+    /// <summary>Commit failed. No new snapshot will be published. Subsequent operations can be resumed and resources can be used with shared settings.</summary>
     [Fact]
     public async Task FailedCommitDoesNotPublishAndOperationsShareTheSettingsResource()
     {
@@ -37,7 +37,7 @@ public sealed class ColorTagApplicationContextTests
         Assert.Equal(1, changes);
     }
 
-    /// <summary>损坏文件保留原字节并阻止设置导出，成功替换后清除初始化错误。</summary>
+    /// <summary>The damaged files are retained in their original state, and the export setting is prevented. After successful replacement, any initialization errors will be cleared.</summary>
     [Fact]
     public async Task CorruptTagLibraryIsPreservedAndBlocksSettingsExportUntilValidPublication()
     {
@@ -55,7 +55,7 @@ public sealed class ColorTagApplicationContextTests
         Assert.Null(context.SettingsLoadError);
     }
 
-    /// <summary>应用关闭排空已开始的标记操作，再释放个人库并拒绝新工作。</summary>
+    /// <summary>The application terminates any ongoing operations, releases the personal database, and rejects any new requests for work.</summary>
     [Fact]
     public async Task DisposalDrainsTagOperationsAndDisposesTheLibrary()
     {

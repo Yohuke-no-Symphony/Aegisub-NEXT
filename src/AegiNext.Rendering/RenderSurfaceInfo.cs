@@ -1,12 +1,12 @@
 namespace AegiNext.Rendering;
 
 /// <summary>
-/// 线性 sRGB、预乘 RGBA F16、左上原点表面；中性 RGB=1 的亮度由参考白指定。
+/// Linear sRGB, pre-multiplementing with RGBA and F16; the brightness of the upper-left origin surface is neutral, with RGB=1. The brightness is determined by the reference white level.
 /// </summary>
 public sealed record RenderSurfaceInfo
 {
     /// <summary>
-    /// 显式指定像素尺寸和参考白 nit 标度，并检查完整像素存储的整数范围。
+    /// Explicitly specify the pixel size and reference white scale, and check the integer range for complete pixel storage.
     /// </summary>
     public RenderSurfaceInfo(int width, int height, float referenceWhiteNits)
     {

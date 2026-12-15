@@ -1,4 +1,4 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>时间轴特效块的稳定身份，由所属片段与完整动画目标共同确定。</summary>
+/// <summary>The stability of the timeline effect is determined by both the clip it belongs to and the overall animation goal.</summary>
 public sealed record TimelineEffectClipId(Guid LayerId, AnimationTrackTarget Target, Guid? InstanceId = null);

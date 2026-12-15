@@ -234,7 +234,7 @@ public sealed class EffectLibraryExportIntegrationUiTests
             snapshot.Styles.Presets, snapshot.Effects.Presets, format), dialogs, token);
         using var model = new EffectLibraryTransferViewModel();
         using var coordinator = new EffectLibraryTransferCoordinator(context, model, dialogs,
-            () => throw new InvalidOperationException("导出不应处理草稿。"));
+            () => throw new InvalidOperationException("Export should not process drafts."));
 
         await coordinator.ExportDialogAsync();
 

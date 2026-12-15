@@ -7,10 +7,10 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>使用真实离屏工程渲染验证动画像素、DPI 和源版本编译复用。</summary>
+/// <summary>Use real off-screen project renderings to verify animation pixels, DPI, and source version compilation reuse.</summary>
 public sealed class EffectPresetPreviewRenderingTests
 {
-    /// <summary>淡入在不同精确时刻产生真实像素变化，背景保持不透明灰色。</summary>
+    /// <summary>The fade-in occurs at precise moments, resulting in real-world pixel changes. The background remains opaque gray in color.</summary>
     [Fact]
     public void WholeSubtitleAnimationChangesRealPixelsAgainstTheConfiguredBackground()
     {
@@ -29,7 +29,7 @@ public sealed class EffectPresetPreviewRenderingTests
         Assert.Equal(1, renderer.CompilationCount);
     }
 
-    /// <summary>一秒样例的退场区间使用真实退出轨道，返回零时刻后不遗留末帧。</summary>
+    /// <summary>The exit interval of the one-second sample uses the actual exit track. After returning to zero time, no last frame is left behind.</summary>
     [Theory]
     [InlineData("fade-out")]
     [InlineData("pop-out")]
@@ -59,7 +59,7 @@ public sealed class EffectPresetPreviewRenderingTests
         Assert.Equal(1, renderer.CompilationCount);
     }
 
-    /// <summary>逐字结果的生成范围参与真实绘制，不能只保留整句轨道。</summary>
+    /// <summary>The generation of word-for-word results involves the participation of real drawings; it is not possible to keep only the entire track.</summary>
     [Theory]
     [InlineData("letter-bounce")]
     [InlineData("letter-pulse")]
@@ -75,7 +75,7 @@ public sealed class EffectPresetPreviewRenderingTests
         Assert.Equal(1, renderer.CompilationCount);
     }
 
-    /// <summary>宿主 DPI 只放大输出像素，并复用相同源版本的隔离编译结果。</summary>
+    /// <summary>Host DPI only increases the output resolution and reuses the same source version of the isolated compilation results.</summary>
     [Fact]
     public void DpiAndFontCatalogChangesReuseTheFrozenSourceCompilation()
     {
@@ -93,7 +93,7 @@ public sealed class EffectPresetPreviewRenderingTests
         Assert.Equal(1, renderer.CompilationCount);
     }
 
-    /// <summary>大量成功和失败版本都受容量限制，最近保留的场景复用，已淘汰版本重新编译。</summary>
+    /// <summary>Many successful and failed versions are subject to capacity limitations. The scenarios that have been reused recently are still available, while the outdated versions have been recompiled.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -132,7 +132,7 @@ public sealed class EffectPresetPreviewRenderingTests
         Assert.Equal(SOURCE_VERSIONS * 2 - 31, renderer.CompilationCount);
     }
 
-    /// <summary>同源失败不会重复编译，修订后的有效源取得独立缓存项。</summary>
+    /// <summary>If the same origin fails, no recompilation is required. The revised valid source is stored in a separate cache.</summary>
     [Fact]
     public void InvalidSourcesCacheTheirSpecificFailureWithoutPoisoningNewVersions()
     {
@@ -143,14 +143,14 @@ public sealed class EffectPresetPreviewRenderingTests
         var second = Assert.Throws<EffectScriptException>(() => renderer.Render(invalid, new(1), CancellationToken.None));
 
         Assert.Equal(first.Message, second.Message);
-        Assert.Contains("完整字素范围", second.Message, StringComparison.Ordinal);
+        Assert.Contains("whole graphemes", second.Message, StringComparison.Ordinal);
         Assert.Equal(1, renderer.CompilationCount);
         var valid = renderer.Render(EffectPresetPreviewTestSources.Request(revision: 2), options.PosterTime, CancellationToken.None);
         Assert.Equal(320, valid.Width);
         Assert.Equal(2, renderer.CompilationCount);
     }
 
-    /// <summary>取消请求不建立编译缓存，后续有效请求仍可正常输出。</summary>
+    /// <summary>Canceling a request does not delete the compiled cache, and subsequent valid requests can still be processed normally.</summary>
     [Fact]
     public void CancelledRequestsDoNotCreateScenesOrFrames()
     {
@@ -164,7 +164,7 @@ public sealed class EffectPresetPreviewRenderingTests
         Assert.Equal(0, renderer.CachedSceneCount);
     }
 
-    /// <summary>背景色属于样例选项，并在真实不透明帧中使用。</summary>
+    /// <summary>The background color is a default option and will be used in actual opaque frames.</summary>
     [Fact]
     public void ExplicitBackgroundOptionsAreUsedByTheRealRenderer()
     {

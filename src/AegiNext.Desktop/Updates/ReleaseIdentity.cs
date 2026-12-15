@@ -40,7 +40,7 @@ internal sealed record ReleaseIdentity : IComparable<ReleaseIdentity>
         _ => BaseVersion.ToString()
     };
 
-    /// <summary>按基础版本、发布渠道和渠道内序号比较发布身份。</summary>
+    /// <summary>Compare release identities based on the base version, distribution channel, and serial number within the channel.</summary>
     public int CompareTo(ReleaseIdentity? other)
     {
         if (other is null)

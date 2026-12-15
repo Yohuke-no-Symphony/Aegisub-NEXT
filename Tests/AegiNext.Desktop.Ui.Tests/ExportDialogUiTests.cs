@@ -13,10 +13,10 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证压制所用的原生对话框适配器与错误窗口生命周期。</summary>
+/// <summary>Verify the lifecycle of the native dialog adapter and error window used in the rendered video export.</summary>
 public sealed class ExportDialogUiTests
 {
-    /// <summary>保存适配器将默认目录、文件名和格式传递给系统选择器。</summary>
+    /// <summary>The save adapter passes the default directory, file name, and format to the system selector.</summary>
     [AvaloniaTheory]
     [InlineData(".mp4", true)]
     [InlineData(".mkv", true)]
@@ -55,7 +55,7 @@ public sealed class ExportDialogUiTests
         }
     }
 
-    /// <summary>错误弹窗保留可复制的原因，实时切换语言并在确认后释放窗口。</summary>
+    /// <summary>The error dialog box remains available for copying. You can switch the language at any time, and the window will be released after confirmation.</summary>
     [AvaloniaFact]
     public async Task ErrorDialogShowsReasonRefreshesLanguageAndClosesOnConfirmation()
     {
@@ -96,7 +96,7 @@ public sealed class ExportDialogUiTests
         }
     }
 
-    /// <summary>工程生命周期取消自动关闭错误弹窗；预取消请求不创建窗口。</summary>
+    /// <summary>The project lifecycle has canceled the automatic window closure; pre-requested closures do not create windows.</summary>
     [AvaloniaFact]
     public async Task CancellationClosesErrorDialogAndPrecancelledRequestDoesNotOpenOne()
     {
@@ -122,7 +122,7 @@ public sealed class ExportDialogUiTests
         }
     }
 
-    /// <summary>Escape 与窗口关闭均完成错误确认，不残留弹窗。</summary>
+    /// <summary>Both the escape process and window closing have been successfully completed. No pop-ups will be displayed anymore.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

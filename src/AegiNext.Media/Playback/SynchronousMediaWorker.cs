@@ -2,7 +2,7 @@ using System.Threading.Channels;
 
 namespace AegiNext.Media.Playback;
 
-/// <summary>以单个专用后台线程串行执行同步媒体操作，至多保留一个待执行任务。</summary>
+/// <summary>Synchronous media operations are performed serially using a single dedicated background thread. Only one task can be retained at a time.</summary>
 public sealed class SynchronousMediaWorker : IAsyncDisposable
 {
     private readonly Channel<Action> jobs = Channel.CreateBounded<Action>(new BoundedChannelOptions(1)
@@ -16,7 +16,7 @@ public sealed class SynchronousMediaWorker : IAsyncDisposable
     private readonly Thread thread;
     private int closing;
 
-    /// <summary>为一个媒体资源所有者创建具名线程；资源创建、使用和销毁应经由同一实例执行。</summary>
+    /// <summary>Creates a named thread for the owner of the media resources. The creation, usage, and destruction of resources should be performed through the same instance.</summary>
     public SynchronousMediaWorker(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -28,7 +28,7 @@ public sealed class SynchronousMediaWorker : IAsyncDisposable
         thread.Start();
     }
 
-    /// <summary>等待操作的实际结果；运行中的任务不会因调用方取消等待而遗失其拥有的媒体资源。</summary>
+    /// <summary>Waiting for the actual result of the operation; Tasks that are currently running will not lose their media resources if the caller cancels the wait operation.</summary>
     public async Task<T> ExecuteAsync<T>(Func<T> action, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -67,7 +67,7 @@ public sealed class SynchronousMediaWorker : IAsyncDisposable
         return await completion.Task.ConfigureAwait(false);
     }
 
-    /// <summary>串行执行没有返回值的操作，并等待其实际完成。</summary>
+    /// <summary>Execute the operation without returning any value, and wait for it to complete properly.</summary>
     public Task ExecuteAsync(Action action, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -78,7 +78,7 @@ public sealed class SynchronousMediaWorker : IAsyncDisposable
         }, cancellationToken);
     }
 
-    /// <summary>拒绝新任务、取消尚未开始的任务，并异步等待运行中的任务归还资源后退出线程。</summary>
+    /// <summary>Reject new tasks, cancel those that have not yet started, and wait asynchronously for the ongoing tasks to reclaim their resources before exiting the thread.</summary>
     public ValueTask DisposeAsync()
     {
         ThrowIfReentrant();
@@ -93,7 +93,7 @@ public sealed class SynchronousMediaWorker : IAsyncDisposable
     {
         if (Environment.CurrentManagedThreadId == thread.ManagedThreadId)
         {
-            throw new InvalidOperationException("媒体专用线程不能重入或等待自身关闭。");
+            throw new InvalidOperationException("Threads dedicated to media operations cannot enter a nested state or wait for themselves to be closed.");
         }
     }
 

@@ -14,10 +14,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证向量输入重新挂载后的原始草稿、字段身份和标题拖拽行为。</summary>
+/// <summary>Verify the original draft, field identity, and title dragging behavior after re-mounting the vector input.</summary>
 public sealed class VectorDraftReattachmentUiTests
 {
-    /// <summary>跨窗口保留无效分量草稿，标题拖拽只修改另一分量。</summary>
+    /// <summary>The invalid components are retained across windows in the draft. Dragging the title only modifies the other component.</summary>
     [AvaloniaFact]
     public void DataTemplateReattachmentPreservesAuthoritativeRawAndTitleDragChangesOnlyItsComponent()
     {

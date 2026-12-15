@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Playback;
 
 /// <summary>
-/// 精确定位的时间与边界结果；不包含额外的帧所有权。
+/// The time and boundaries of precise positioning have been determined; no additional frames are included in the result.
 /// </summary>
 public sealed record VideoSeekResult(
     MediaTime RequestedTime,

@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>指定输入窗口的字段标题、说明和取消按钮。</summary>
+/// <summary>Specify the field titles, descriptions, and cancel button for the input window.</summary>
 public record MessageBoxInputArgs : MessageBoxArgs
 {
     public string Label { get; init; } = string.Empty;

@@ -4,10 +4,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Application.Speakers;
 
-/// <summary>带添加时间、播放时长及内容标识的不可变声样。</summary>
+/// <summary>Immutable voice samples with added timestamps, playback durations, and content identifiers.</summary>
 public sealed class SpeakerVoiceClip
 {
-    /// <summary>以已规范化的单声道 PCM WAV 创建声样。</summary>
+    /// <summary>Create voice samples using standardized mono PCM WAV.</summary>
     public SpeakerVoiceClip(ImmutableArray<byte> wavData, DateTimeOffset addedAtUtc)
         : this(wavData, addedAtUtc, SpeakerVoicePcm.Duration(wavData.AsSpan()), Convert.ToHexStringLower(SHA256.HashData(wavData.AsSpan())))
     {

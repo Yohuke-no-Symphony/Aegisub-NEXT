@@ -3,12 +3,12 @@ using AegiNext.Core.Effects;
 
 namespace AegiNext.Application.Tests.Presets;
 
-/// <summary>脚本批量导入和所选快照导出的持久化合同。</summary>
+/// <summary>Script for batch importing and exporting persistent contracts based on the selected snapshots.</summary>
 public sealed class EffectScriptBatchImportTests
 {
     private static readonly string[] expectedImportedNames = ["existing", "first", "second"];
 
-    /// <summary>一次提交包含全部输入脚本，名称来自脚本标识。</summary>
+    /// <summary>A commit includes all the input scripts, and the name comes from the script identifier.</summary>
     [Fact]
     public async Task MultipleFilesCommitAllScriptsAndCanBeReadBack()
     {
@@ -28,7 +28,7 @@ public sealed class EffectScriptBatchImportTests
         Assert.Equal(library.Snapshot.Presets.Select(item => item.Id), readBack.Presets.Select(item => item.Id));
     }
 
-    /// <summary>后续非法脚本不允许之前已读取的脚本部分入库。</summary>
+    /// <summary>Subsequent illegal scripts will not allow the parts of previously read scripts to be stored in the database.</summary>
     [Fact]
     public async Task LaterInvalidFilePreservesSnapshotAndDisk()
     {
@@ -50,7 +50,7 @@ public sealed class EffectScriptBatchImportTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>跨文件脚本标识重复或后续文件为保留内置脚本时整批拒绝。</summary>
+    /// <summary>If there is any duplication in the script identifiers between files, or if certain files are marked as containing built-in scripts, then the entire batch will be rejected.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -73,7 +73,7 @@ public sealed class EffectScriptBatchImportTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(libraryPath));
     }
 
-    /// <summary>取消与空输入保留快照和磁盘内容。</summary>
+    /// <summary>Cancel the snapshot and retain the disk content for empty inputs.</summary>
     [Fact]
     public async Task CancellationAndEmptyBatchPreserveSnapshotAndDisk()
     {
@@ -95,7 +95,7 @@ public sealed class EffectScriptBatchImportTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(libraryPath));
     }
 
-    /// <summary>所选快照支持内置源和库外个人源，并禁止写回当前库。</summary>
+    /// <summary>The selected snapshot supports both built-in sources and external personal sources, and writing back to the current database is prohibited.</summary>
     [Fact]
     public async Task SnapshotExportAllowsBuiltinAndPersonalSourcesWithoutChangingLibrary()
     {

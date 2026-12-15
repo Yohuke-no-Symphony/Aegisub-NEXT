@@ -3,24 +3,24 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Audio;
 
 /// <summary>
-/// 按原始媒体时间流式读取独立 PCM 块；取消会永久终止该源。
+/// Stream the individual PCM blocks according to the original media timing. Disabling this feature will permanently terminate the source.
 /// </summary>
 public interface IAudioSampleSource : IDisposable
 {
     AudioSampleFormat Format { get; }
 
     /// <summary>
-    /// 读取下一个有界 PCM 块，正常文件结束返回 null。
+    /// Read the next bounded PCM block. Returns null when the file ends as expected.
     /// </summary>
     AudioSampleBlock? Read(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 回退解码到目标附近，并裁掉后续输出中早于目标的样本。
+    /// Decoding is retracted to close to the target value, and samples that are earlier than the target value are discarded during subsequent processing.
     /// </summary>
     void Seek(MediaTime target, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 从任意线程请求取消正在进行的解码或定位。
+    /// Cancel any ongoing decoding or positioning processes requested by any thread.
     /// </summary>
     void Cancel();
 }

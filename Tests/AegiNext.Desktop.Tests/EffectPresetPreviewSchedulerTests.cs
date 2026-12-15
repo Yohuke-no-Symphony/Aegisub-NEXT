@@ -5,10 +5,10 @@ using AegiNext.Desktop.Rendering;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证预览工作者的公平队列、生命周期和双重迟到结果校验。</summary>
+/// <summary>Verify the fair queue, lifecycle, and double late results of the preview worker.</summary>
 public sealed class EffectPresetPreviewSchedulerTests
 {
-    /// <summary>慢渲染跨过整轮时长后仍先交付结束画面，不能直接跳到下一轮而丢失全部退场。</summary>
+    /// <summary>Slow rendering allows the end image to be delivered even after spanning the entire cycle duration. However, it is not possible to directly jump to the next cycle, which could result in the loss of all exit scenes.</summary>
     [Fact]
     public async Task RenderDelayAcrossTheCycleDeliversTheClosingFrameBeforeRestarting()
     {
@@ -48,7 +48,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         }
     }
 
-    /// <summary>可见静态卡片使用时长中点，重复可见同步和重新附着复用有界静态缓存。</summary>
+    /// <summary>It can be seen that for static cards, the average usage time is relatively short. Repeated synchronization and reattachment reuse of bounded static cache are also common.</summary>
     [Fact]
     public async Task StaticCardsUseTheMidpointAndReuseCachedPostersAfterReattachment()
     {
@@ -88,7 +88,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         Assert.Equal(2, scheduler.CacheStatistics.Hits);
     }
 
-    /// <summary>滚出可见区取消当前工作，等待队列仅渲染仍可见的最新请求。</summary>
+    /// <summary>Exit the visible area to cancel the current task. Only the latest requests that are still visible will be rendered.</summary>
     [Fact]
     public async Task VisibleReplacementCancelsOldWorkAndKeepsOneOwningThread()
     {
@@ -139,7 +139,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         }
     }
 
-    /// <summary>快速 A、B、A 切换让先前派发的动画永久失效，动画期间海报也不能覆盖帧。</summary>
+    /// <summary>The rapid switching between A, B, and A causes the previously displayed animations to become ineffective permanently. During this period, the poster cannot cover any of the frames at all.</summary>
     [Fact]
     public async Task AnimationGenerationsRejectEarlierDispatchesAfterReturningToTheSameCard()
     {
@@ -172,7 +172,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         Assert.Equal(new MediaTime(1, 2), restored.Position);
     }
 
-    /// <summary>真实播放经过退场后循环，同源可见同步不重启，重新附着拒绝上一轮退出帧。</summary>
+    /// <summary>The actual playback continues after the exit, and synchronization is maintained across different domains without restarting. Reattachment attempts fail if it has already been attempted during the previous exit process.</summary>
     [Fact]
     public async Task RealAnimationVisitsTheOutroAndLoopsWhileTheSameVisibleTargetIsRefreshed()
     {
@@ -228,7 +228,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         await scheduler.Completion.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>源修订或 DPI 替换会拒绝已派发旧帧，并生成新的静态缓存项。</summary>
+    /// <summary>Source revisions or DPI replacements will reject the already distributed old frames and generate new static cache entries.</summary>
     [Fact]
     public async Task ChangedSourceAndDpiInvalidatePostedResultsAndTheirStaticCacheIdentity()
     {
@@ -249,7 +249,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         Assert.Equal(2, scheduler.CacheStatistics.Misses);
     }
 
-    /// <summary>旧工作跨越播放周期才结束时，新目标的实际首帧仍从零开始。</summary>
+    /// <summary>When the old task ends at the end of the playback cycle, the actual first frame of the new target still starts from zero.</summary>
     [Fact]
     public async Task NewAnimationStartsAtZeroAfterWaitingForASlowCancelledPoster()
     {
@@ -285,7 +285,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         }
     }
 
-    /// <summary>慢于播放周期的渲染仍轮流处理其它可见卡片，同时跳过过期动画帧。</summary>
+    /// <summary>Rendering that is slower than the playback cycle still processes other visible cards in turn, while skipping expired animation frames.</summary>
     [Fact]
     public async Task SlowAnimationRenderingDoesNotStarveOtherVisiblePosters()
     {
@@ -326,7 +326,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         }
     }
 
-    /// <summary>停止后的海报恢复即使再被切卡取消，也必须最终重排并送达。</summary>
+    /// <summary>After the stop, the posters can be restored. Even if they are canceled by Cutcut again, they still need to be rearranged and delivered eventually.</summary>
     [Fact]
     public async Task ACancelledPosterRestoreIsRetriedWhileAnotherCardAnimates()
     {
@@ -371,7 +371,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         }
     }
 
-    /// <summary>临时隐藏或关闭会取消慢工作，即使渲染器忽略取消也不交付迟到帧。</summary>
+    /// <summary>Temporarily hiding or disabling the function will cancel the slow processing. Even if the renderer ignores this cancellation, it will still not deliver late frames.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -415,7 +415,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         }
     }
 
-    /// <summary>动画未写入全帧缓存；停止播放只恢复已有的静态海报。</summary>
+    /// <summary>The animation has not been written into the full frame cache; stopping playback only restores the existing static posters.</summary>
     [Fact]
     public async Task AnimationFramesBypassTheStaticCacheAndRestoreThePosterOnStop()
     {
@@ -442,7 +442,7 @@ public sealed class EffectPresetPreviewSchedulerTests
         Assert.Equal(1, scheduler.CacheStatistics.Hits);
     }
 
-    /// <summary>真实样例失败作为卡片结果交付，失败动画停止重复渲染并恢复空闲完成态。</summary>
+    /// <summary>The failed real sample is delivered as card results. The failed animation stops, and the rendering repeats, eventually returning to the idle completion state.</summary>
     [Fact]
     public async Task SpecificSampleFailuresAreDeliveredAndFailedAnimationBecomesIdle()
     {
@@ -454,7 +454,7 @@ public sealed class EffectPresetPreviewSchedulerTests
 
         Assert.Null(poster.Frame);
         Assert.IsType<EffectScriptException>(poster.Error);
-        Assert.Contains("完整字素范围", poster.Error.Message, StringComparison.Ordinal);
+        Assert.Contains("whole graphemes", poster.Error.Message, StringComparison.Ordinal);
         scheduler.SetActive("card");
         var animation = await Next(inbox.Reader, result => result.IsAnimated);
         await scheduler.Completion.WaitAsync(TimeSpan.FromSeconds(5));

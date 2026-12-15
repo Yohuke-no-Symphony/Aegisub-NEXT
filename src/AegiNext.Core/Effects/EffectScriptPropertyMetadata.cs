@@ -3,7 +3,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>声明式属性到通用动画属性的共享映射及编辑器语法名称。</summary>
+/// <summary>The shared mapping between declarative properties and universal animation properties, along with the syntax for editors.</summary>
 public static class EffectScriptPropertyMetadata
 {
     public static ImmutableArray<string> PropertyNames { get; } =
@@ -15,7 +15,7 @@ public static class EffectScriptPropertyMetadata
         "rotation-x", "rotation-y", "perspective-distance"
     ];
 
-    /// <summary>识别编辑器中的属性名称；节点序号的语法及存在性由解析器和编译器验证。</summary>
+    /// <summary>The syntax and existence of attribute names in the editor are verified by the parser and compiler. The sequence numbers of nodes are also validated accordingly.</summary>
     public static bool TryGetProperty(string name, out EffectScriptProperty property)
     {
         var index = PropertyNames.IndexOf(name);
@@ -46,7 +46,7 @@ public static class EffectScriptPropertyMetadata
         return false;
     }
 
-    /// <summary>返回完整脚本属性对应的持久化动画属性。</summary>
+    /// <summary>Returns the persistent animation properties corresponding to the complete script attributes.</summary>
     public static AnimationProperty GetAnimationProperty(EffectScriptProperty property) => property switch
     {
         EffectScriptProperty.POSITION => AnimationProperty.POSITION,

@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Settings.TimingPostProcessor;
 
-/// <summary>全局样式库中可关联处理参数的样式投影，使用稳定标识保留选择。</summary>
+/// <summary>In the global style library, styles that can be associated with processing parameters are listed. It is recommended to keep using these styles for stable purposes.</summary>
 public sealed class TimingStyleChoice(Guid id, string name, TimingPostProcessorOptions? options,
     bool isSelected = false) : ObservableObject
 {

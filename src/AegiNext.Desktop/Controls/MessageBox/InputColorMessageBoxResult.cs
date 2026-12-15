@@ -2,5 +2,5 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>确认时返回选定的线性色，取消或关闭时返回空值。</summary>
+/// <summary>When confirmation is required, the selected linear color is returned. When cancellation or disabling is performed, an empty value is returned.</summary>
 public sealed record InputColorMessageBoxResult(MessageBoxAction Action, SceneColor? Value) : MessageBoxResult(Action);

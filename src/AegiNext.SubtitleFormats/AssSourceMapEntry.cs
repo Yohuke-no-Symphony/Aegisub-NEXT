@@ -1,4 +1,4 @@
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>ASS 来源范围到显示文本 UTF-16 范围的对应关系；标签的显示长度为零。</summary>
+/// <summary>ASS Correspondence between the source range and the text display range of UTF-16; the display length of tags is zero.</summary>
 public sealed record AssSourceMapEntry(int SourceStart, int SourceLength, int Utf16Start, int Utf16Length);

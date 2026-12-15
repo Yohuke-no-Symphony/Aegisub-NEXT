@@ -1,7 +1,7 @@
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 单个 content light 元数据条目，亮度单位为 cd/m²；零表示未指定，来源由流或帧容器表达。
+/// For each content light metadata entry, the brightness is measured in cd/m². A value of zero indicates that no brightness value was specified. The source of the content light is indicated by the stream or frame container from which it originates.
 /// </summary>
 public sealed record MediaContentLightInfo
 {

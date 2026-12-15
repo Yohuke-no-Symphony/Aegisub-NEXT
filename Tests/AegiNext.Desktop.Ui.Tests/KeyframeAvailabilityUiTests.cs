@@ -10,10 +10,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证播放时钟持续推进时关键帧编辑入口的稳定性和边界。</summary>
+/// <summary>Verify the stability and boundaries of the keyframe editing interface when the playback clock continues to progress.</summary>
 public sealed class KeyframeAvailabilityUiTests
 {
-    /// <summary>播放与暂停均保持片段内的关键帧按钮启用，刷新不修改工程。</summary>
+    /// <summary>Both play and pause keep the keyframe buttons active within the clip, and refreshing does not modify the project.</summary>
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(3)]
@@ -54,7 +54,7 @@ public sealed class KeyframeAvailabilityUiTests
         Assert.Same(source, context.Session.DocumentSnapshot);
     }
 
-    /// <summary>播放头越过片段边界时属性按钮切换一次，端点仍可保存关键帧。</summary>
+    /// <summary>When the playhead crosses the clip boundary, the property button is switched once, and the end point can still save keyframes.</summary>
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(3)]
@@ -95,7 +95,7 @@ public sealed class KeyframeAvailabilityUiTests
         Assert.Equal([true, false], transitions);
     }
 
-    /// <summary>按钮遵守片段边界和动画偏移，并拒绝有序变换的关键帧编辑。</summary>
+    /// <summary>Buttons follow the boundaries of clips and animation offsets, and reject keyframe edits that involve ordered transforms.</summary>
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(3)]
@@ -130,7 +130,7 @@ public sealed class KeyframeAvailabilityUiTests
         Assert.True(context.ViewModel.Effects.IsOrderedTransform);
     }
 
-    /// <summary>没有主选片段时禁用原属性按钮，并移除逐属性入口。</summary>
+    /// <summary>When there is no main clip, the original attribute button is disabled, and the entry for each attribute is removed.</summary>
     [AvaloniaFact]
     public async Task KeyframeButtonIsDisabledWithoutSelectedClip()
     {

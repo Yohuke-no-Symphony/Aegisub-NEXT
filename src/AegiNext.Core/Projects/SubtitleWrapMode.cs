@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>字幕的自动换行规则；显式换行在所有模式下均保留。</summary>
+/// <summary>The automatic line-breaking rules for subtitles; explicit line breaking is retained in all modes.</summary>
 public enum SubtitleWrapMode
 {
     GRAPHEME,

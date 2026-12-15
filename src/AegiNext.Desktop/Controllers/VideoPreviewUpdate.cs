@@ -6,7 +6,7 @@ using AegiNext.Desktop.Rendering;
 namespace AegiNext.Desktop.Controllers;
 
 /// <summary>
-/// 一次经过身份校验的 UI 更新；帧为空时保留画面，ClearFrame 明确要求清空。
+/// A UI update that has been validated; retains the image when the frame is empty, as explicitly requested by ClearFrame.
 /// </summary>
 public sealed record VideoPreviewUpdate(VideoPreviewSnapshot Snapshot, SdrVideoFrame? Frame, bool ClearFrame)
 {

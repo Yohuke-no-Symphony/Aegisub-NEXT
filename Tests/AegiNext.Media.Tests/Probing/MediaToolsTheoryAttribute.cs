@@ -1,20 +1,20 @@
 namespace AegiNext.Media.Tests.Probing;
 
 /// <summary>
-/// 只在显式提供工具路径时运行真实媒体集成；普通测试会显示明确的跳过原因。
+/// The real media integration is only executed when the tool path is explicitly provided. In normal tests, there will be clear reasons for skipping this process.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class MediaToolsTheoryAttribute : TheoryAttribute
 {
     /// <summary>
-    /// 读取集成测试的显式工具配置。
+    /// Reading the explicit tool configurations for integration testing.
     /// </summary>
     public MediaToolsTheoryAttribute()
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AEGINEXT_FFPROBE_PATH")) ||
             string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AEGINEXT_FFMPEG_PATH")))
         {
-            Skip = "真实媒体测试需显式设置 AEGINEXT_FFPROBE_PATH 和 AEGINEXT_FFMPEG_PATH；普通构建不安装媒体工具。";
+            Skip = "For real-world media testing, it is necessary to explicitly specify AEGINEXT_FFPROBE_PATH and AEGINEXT_FFMPEG_PATH; no media tools are installed in standard builds.";
         }
     }
 }

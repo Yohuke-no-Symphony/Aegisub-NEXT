@@ -26,7 +26,7 @@ public static partial class EffectScriptCompiler
             var requiresSubtitle = !wholeLayer || scope.Target.Kind != EffectScriptTargetKind.CURRENT || scope.State != SubtitleAnimationState.NORMAL;
             if (requiresSubtitle && (target.Kind != LayerKind.SUBTITLE || subtitle is null || target.SubtitleId != subtitle.Id))
             {
-                throw new EffectScriptException("文字分组、字幕目标和视觉状态需要匹配的字幕片段及应用前内容。", scope.Line, scope.Column);
+                throw new EffectScriptException("Text grouping, subtitle targets, and visual states require a matching subtitle clip and its original content.", scope.Line, scope.Column);
             }
             ValidateScopeProperties(scope, !wholeLayer);
             if (wholeLayer)
@@ -76,7 +76,7 @@ public static partial class EffectScriptCompiler
         {
             if (removed.Contains(id))
             {
-                throw new EffectScriptException("新作用域引用的父范围在本次替换中已被删除。");
+                throw new EffectScriptException("The parent text range referenced by the new scope was removed by this replacement.");
             }
         }
 
@@ -103,7 +103,7 @@ public static partial class EffectScriptCompiler
         if (ranges.Count > MAXIMUM_RANGES)
         {
             var scope = script.Scopes[^1];
-            throw new EffectScriptException($"字幕动画范围总数超过 {MAXIMUM_RANGES} 个的预算。", scope.Line, scope.Column);
+            throw new EffectScriptException($"The total number of subtitle animation ranges exceeds the budget of {MAXIMUM_RANGES}.", scope.Line, scope.Column);
         }
         ValidateParents(ranges);
         var cleared = oldOwned.Union(removed).ToHashSet();
@@ -128,17 +128,17 @@ public static partial class EffectScriptCompiler
             }
             if (value.NodeId.HasValue)
             {
-                throw new EffectScriptException("脚本上下文只指定文字范围和视觉状态；蒙版节点由脚本选择器指定。");
+                throw new EffectScriptException("The script context only specifies the text range and visual state. The mask node is determined by the script selector.");
             }
             if ((value.TextRangeId.HasValue || value.State != SubtitleAnimationState.NORMAL) &&
                 (target.Kind != LayerKind.SUBTITLE || subtitle is null || target.SubtitleId != subtitle.Id))
             {
-                throw new EffectScriptException("文字范围和视觉状态脚本需要目标字幕及其应用前内容。");
+                throw new EffectScriptException("Scripts using text ranges or visual states require a target subtitle and its original content.");
             }
         }
         if (subtitle is not null && (target.Kind != LayerKind.SUBTITLE || target.SubtitleId != subtitle.Id))
         {
-            throw new EffectScriptException("提供的字幕与目标片段不匹配。");
+            throw new EffectScriptException("The subtitle provided does not match the target clip.");
         }
     }
 
@@ -152,11 +152,11 @@ public static partial class EffectScriptCompiler
             var property = EffectScriptPropertyMetadata.GetAnimationProperty(frame.Property);
             if (textRange && !AnimationPropertyMetadata.IsTextRangeProperty(property))
             {
-                throw new EffectScriptException($"{frame.Property} 不能应用到独立文字范围。", frame.Line, frame.Column);
+                throw new EffectScriptException($"{frame.Property} cannot be applied to standalone text ranges.", frame.Line, frame.Column);
             }
             if (scope.State != SubtitleAnimationState.NORMAL && !AnimationPropertyMetadata.IsSubtitleVisualProperty(property))
             {
-                throw new EffectScriptException($"{frame.Property} 不能应用到字幕视觉状态。", frame.Line, frame.Column);
+                throw new EffectScriptException($"{frame.Property} cannot be applied to the subtitle visual state.", frame.Line, frame.Column);
             }
         }
     }
@@ -194,7 +194,7 @@ public static partial class EffectScriptCompiler
             {
                 if (!byId.TryGetValue(parentId, out var parent) || !visited.Add(parentId))
                 {
-                    throw new EffectScriptException("生成文字范围的父范围不存在或形成循环。");
+                    throw new EffectScriptException("A generated text range has a missing parent or a cyclic parent chain.");
                 }
                 child = parent;
             }
@@ -206,7 +206,7 @@ public static partial class EffectScriptCompiler
         if (tracks.Select(track => EffectScriptRotationTracks.CanonicalTarget(track.Target)).Distinct()
             .Count(target => target.TextRangeId.HasValue || target.State != SubtitleAnimationState.NORMAL) > MAXIMUM_SCOPED_TRACKS)
         {
-            throw new EffectScriptException($"字幕范围和视觉状态轨道总数超过 {MAXIMUM_SCOPED_TRACKS} 条的预算。");
+            throw new EffectScriptException($"The total number of subtitle range and visual state tracks exceeds the budget of {MAXIMUM_SCOPED_TRACKS}.");
         }
     }
 }

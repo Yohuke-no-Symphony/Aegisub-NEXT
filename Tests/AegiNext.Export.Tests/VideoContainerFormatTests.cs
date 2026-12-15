@@ -2,10 +2,10 @@ using AegiNext.Export;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>验证输出容器的兼容默认值、编码器能力和路径权威。</summary>
+/// <summary>Verify that the output container has compatible default values, encoder capabilities, and proper path authority.</summary>
 public sealed class VideoContainerFormatTests
 {
-    /// <summary>未指定容器的旧参数仍按编码器采用既有输出格式。</summary>
+    /// <summary>The old parameters for the container that were not specified will still be used by the encoder, following the existing output format.</summary>
     [Theory]
     [InlineData(VideoCodec.Auto, VideoContainerFormat.MP4)]
     [InlineData(VideoCodec.H264, VideoContainerFormat.MP4)]
@@ -31,7 +31,7 @@ public sealed class VideoContainerFormatTests
             VideoExportCapabilities.GetContainers(codec).Select(VideoExportCapabilities.GetExtension));
     }
 
-    /// <summary>扩展名解析忽略大小写，并保持稳定的具体容器映射。</summary>
+    /// <summary>The extension parsing ignores case sensitivity and maintains consistent container mappings.</summary>
     [Theory]
     [InlineData(VideoContainerFormat.MP4, ".mp4")]
     [InlineData(VideoContainerFormat.MKV, ".mkv")]
@@ -43,7 +43,7 @@ public sealed class VideoContainerFormatTests
         Assert.Equal(container, VideoExportCapabilities.GetContainer(extension.ToUpperInvariant()));
     }
 
-    /// <summary>不兼容容器、未知枚举及 WebM AAC 在执行和预设保存前被拒绝。</summary>
+    /// <summary>Incompatible containers, unknown enumerations, and WebM AAC are rejected before execution and preset saving.</summary>
     [Theory]
     [InlineData(VideoCodec.H264, VideoContainerFormat.WEBM, AudioExportMode.Copy)]
     [InlineData(VideoCodec.Vp8, VideoContainerFormat.MP4, AudioExportMode.None)]
@@ -57,7 +57,7 @@ public sealed class VideoContainerFormatTests
         Assert.Throws<ArgumentException>(() => VideoExportSettingsValidator.ValidatePreset(settings));
     }
 
-    /// <summary>没有来源信息的 WebM 拷贝保留意图，Opus 和无音频可以直接保存。</summary>
+    /// <summary>WebM copies without source information can be saved directly, as long as they contain Opus format and no audio content.</summary>
     [Theory]
     [InlineData(AudioExportMode.Copy)]
     [InlineData(AudioExportMode.Opus)]
@@ -74,7 +74,7 @@ public sealed class VideoContainerFormatTests
         VideoExportSettingsValidator.ValidatePreset(settings);
     }
 
-    /// <summary>自动格式不能直接生成后缀，未知扩展名和枚举不降级为默认值。</summary>
+    /// <summary>Automatic formatting cannot generate suffixes directly. Unknown extensions and enumerated values are not downgraded to default values.</summary>
     [Fact]
     public void InvalidContainerConversionsAreRejected()
     {
@@ -86,7 +86,7 @@ public sealed class VideoContainerFormatTests
         Assert.Throws<ArgumentNullException>(() => VideoExportCapabilities.ResolveContainer(null!));
     }
 
-    /// <summary>应用配置保留实际输出路径，反向捕获时以路径后缀为准。</summary>
+    /// <summary>The application configuration retains the actual output path. During reverse capture, the path suffix is used as the reference.</summary>
     [Theory]
     [InlineData(".mp4", VideoContainerFormat.MP4)]
     [InlineData(".MKV", VideoContainerFormat.MKV)]

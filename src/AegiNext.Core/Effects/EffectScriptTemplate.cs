@@ -1,4 +1,4 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>同时保留可编辑源文本与经过验证的脚本数据。</summary>
+/// <summary>It allows for the preservation of both editable source text and validated script data.</summary>
 public sealed record EffectScriptTemplate(string Source, EffectScript Script);

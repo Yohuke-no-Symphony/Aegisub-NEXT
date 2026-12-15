@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Layouts;
 
-/// <summary>固定历史内置布局结构，避免新预设的分栏和比例变化影响旧布局识别。</summary>
+/// <summary>Fix the historical built-in layout structure to avoid the impact of new preset column arrangements and ratio changes on the recognition of old layouts.</summary>
 internal static class WorkspaceLayoutPresetHistory
 {
     internal static WorkspaceLayoutSnapshot? Find(string presetId, int version, IReadOnlyList<string> panelIds)

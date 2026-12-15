@@ -13,10 +13,10 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证设置交换界面的快照、完整预览、共享待恢复状态与关闭隔离。</summary>
+/// <summary>Verify the snapshot of the switching interface, full preview, shared state to be restored, and disable isolation.</summary>
 public sealed class TransferSettingsUiTests
 {
-    /// <summary>导出冻结文件选择前的设置和实时布局，并排除独立效果库。</summary>
+    /// <summary>Export the settings and real-time layout before selecting the frozen file, and exclude the individual effect libraries.</summary>
     [AvaloniaFact]
     public async Task ExportFreezesPreferencesLibrariesAndLiveLayoutBeforePicker()
     {
@@ -102,7 +102,7 @@ public sealed class TransferSettingsUiTests
         });
     }
 
-    /// <summary>确认关闭仅请求一次正常退出；稍后保留待恢复，共享窗口同步且当前配置不变。</summary>
+    /// <summary>Confirm to close the process only once for a proper exit process. The window will be retained for later use, and the current configuration will remain unchanged.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -170,7 +170,7 @@ public sealed class TransferSettingsUiTests
         }, requestExit: () => exitRequests++);
     }
 
-    /// <summary>逻辑配置目录及其符号链接别名都不能作为备份目标，不受文件扩展名影响。</summary>
+    /// <summary>Neither the logical configuration directory nor its symbolic link aliases can be used as backup targets. This has no effect on the file extension.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -210,7 +210,7 @@ public sealed class TransferSettingsUiTests
         });
     }
 
-    /// <summary>关闭设置取消选择器，晚返回的路径既不导出文件也不创建导入预览。</summary>
+    /// <summary>Close the settings and cancel the selector. The path that is returned later will neither export files nor create import previews.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -239,7 +239,7 @@ public sealed class TransferSettingsUiTests
         });
     }
 
-    /// <summary>关闭重启提示所在设置窗口会取消确认，晚确认不请求退出且保留已登记恢复。</summary>
+    /// <summary>Closing and restarting the system will automatically cancel the confirmation process. If you wait a little longer, no exit will be required, and all registered settings will be retained for future use.</summary>
     [AvaloniaFact]
     public async Task ClosingWindowIgnoresLateRestartConfirmation()
     {
@@ -263,7 +263,7 @@ public sealed class TransferSettingsUiTests
         }, requestExit: () => exitRequests++);
     }
 
-    /// <summary>未保留本机目录时拒绝其他平台路径，保留导入预览且不登记恢复。</summary>
+    /// <summary>When the local directory is not retained, requests from other platforms are rejected. The import process is allowed to proceed, but no registration is performed for recovery purposes.</summary>
     [AvaloniaFact]
     public async Task ForeignWorkspacePathRequiresKeepingLocalDirectory()
     {

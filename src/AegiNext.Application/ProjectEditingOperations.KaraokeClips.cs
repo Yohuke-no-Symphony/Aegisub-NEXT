@@ -8,7 +8,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>在明确的字素边界拆分选中的计时组，其他组与文字外观保持不变。</summary>
+    /// <summary>Split the selected timing group into clear grapheme boundaries, while keeping the appearance of other groups unchanged.</summary>
     public static ProjectDocument SplitKaraokeClip(ProjectDocument document, Guid subtitleId, Guid clipId,
         int utf16Offset, MediaTime? splitTime = null)
     {
@@ -21,12 +21,12 @@ public static partial class ProjectEditingOperations
         var splitIndex = Array.IndexOf(boundaries, utf16Offset);
         if (splitIndex <= 0 || splitIndex >= boundaries.Length - 1)
         {
-            throw new ArgumentOutOfRangeException(nameof(utf16Offset), "拆分必须位于片段内部的完整字素边界。");
+            throw new ArgumentOutOfRangeException(nameof(utf16Offset), "The split must be at the boundaries of complete graphemes within the clip.");
         }
         var time = splitTime ?? KaraokeTimingMath.Interpolate(clip.Start, clip.End, splitIndex, boundaries.Length - 1);
         if (time <= clip.Start || time >= clip.End)
         {
-            throw new ArgumentOutOfRangeException(nameof(splitTime), "拆分时刻必须位于片段时间内部。");
+            throw new ArgumentOutOfRangeException(nameof(splitTime), "The split moment must be within the clip time.");
         }
         var left = clip with { Utf16Length = utf16Offset - clip.Utf16Start, End = time };
         var right = clip with
@@ -40,7 +40,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>只将选中的计时组按完整 Unicode 字素精确等分，首字保留原身份。</summary>
+    /// <summary>Only the selected timing groups are divided precisely into complete grapheme units, with the first character retaining its original identity.</summary>
     public static ProjectDocument SplitKaraokeClipIntoGraphemes(ProjectDocument document, Guid subtitleId, Guid clipId)
     {
         ProjectValidator.Validate(document);
@@ -78,7 +78,7 @@ public static partial class ProjectEditingOperations
         return WithSubtitleContent(document, index, line with { Karaoke = clips.ToImmutable() });
     }
 
-    /// <summary>合并正文和时间均紧邻、模式相同的计时组，文字范围外观独立保留。</summary>
+    /// <summary>Merge timing groups whose text ranges are adjacent to each other and share the same pattern. The appearance of individual text ranges remains intact.</summary>
     public static ProjectDocument MergeKaraokeClips(ProjectDocument document, Guid subtitleId, Guid firstId, Guid secondId)
     {
         ProjectValidator.Validate(document);
@@ -90,11 +90,11 @@ public static partial class ProjectEditingOperations
         var second = line.Karaoke[secondIndex];
         if (secondIndex != firstIndex + 1 || first.Utf16Start + first.Utf16Length != second.Utf16Start || first.End != second.Start)
         {
-            throw new InvalidOperationException("只能合并正文与时间均紧邻的片段；等待区或重叠时间必须保留。");
+            throw new InvalidOperationException("Only clips that are closely adjacent both in content and time can be merged. Waiting areas or overlapping times must be retained.");
         }
         if (first.HighlightKind != second.HighlightKind)
         {
-            throw new InvalidOperationException("不同高亮模式的计时组不能合并，请先统一模式。");
+            throw new InvalidOperationException("Timed groups with different highlight modes cannot be merged. Please unify the modes first.");
         }
         if (line.KaraokeStyle is null && first.HighlightColor != second.HighlightColor)
         {
@@ -111,7 +111,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>设置计时组的精确起止时间；可按正文顺序双向联动，保留字幕可见范围。</summary>
+    /// <summary>Set the precise start and end times for the timer group; it can be linked bidirectionally according to the text order, while maintaining the visible range of the subtitle.</summary>
     public static ProjectDocument SetKaraokeClipRange(ProjectDocument document, Guid subtitleId, Guid clipId,
         MediaTime start, MediaTime end, bool linked = false)
     {
@@ -124,7 +124,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>只为选中的未计时文字建立原生计时组，起止时间由用户明确提供。</summary>
+    /// <summary>A native timing group is created only for the selected text without a timer. The start and end times are specified by the user.</summary>
     public static ProjectDocument CreateKaraokeClip(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length, MediaTime start, MediaTime end,
         KaraokeHighlightKind highlightKind = KaraokeHighlightKind.SWEEP)
@@ -136,12 +136,12 @@ public static partial class ProjectEditingOperations
         SubtitleTextEditMap.ValidateRange(line.Text, SubtitleTextEditMap.Boundaries(line.Text), utf16Start, utf16Length);
         if (utf16Length == 0 || !Enum.IsDefined(highlightKind))
         {
-            throw new ArgumentOutOfRangeException(nameof(utf16Length), "请选择完整文字并使用有效高亮模式。");
+            throw new ArgumentOutOfRangeException(nameof(utf16Length), "Please select the full text and use a valid highlight mode.");
         }
         if (line.Karaoke.Concat(line.InactiveKaraoke).Any(clip => clip.Utf16Start < utf16Start + utf16Length &&
             clip.Utf16Start + clip.Utf16Length > utf16Start))
         {
-            throw new InvalidOperationException("选区已有计时，请编辑或恢复现有计时组。");
+            throw new InvalidOperationException("The polling areas have already been timed. Please edit or restore the existing timing groups.");
         }
         var created = new KaraokeSegment(utf16Start, utf16Length, start, end,
             KaraokeVisualStyleResolver.DefaultHighlightColor) { HighlightKind = highlightKind };
@@ -155,7 +155,7 @@ public static partial class ProjectEditingOperations
     {
         if (start < MediaTime.Zero || end <= start)
         {
-            throw new ArgumentOutOfRangeException(nameof(start), "计时组必须具有非负内容起点和正时长。");
+            throw new ArgumentOutOfRangeException(nameof(start), "The timing group must have a non-negative start time and a positive duration.");
         }
     }
 
@@ -168,7 +168,7 @@ public static partial class ProjectEditingOperations
                 return index;
             }
         }
-        throw new KeyNotFoundException("卡拉 OK 片段不存在。");
+        throw new KeyNotFoundException("There are no clips related to karaoke.");
     }
 
     private static int[] ClipBoundaries(SubtitleLine line, KaraokeSegment clip)

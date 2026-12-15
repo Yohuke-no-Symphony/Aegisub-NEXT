@@ -3,19 +3,19 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Audio;
 
 /// <summary>
-/// 保留原始媒体时间轴的独立交错 float32 样本块。
+/// Retain the independent interleaved float32 sample blocks of the original media timeline.
 /// </summary>
 public sealed class AudioSampleBlock
 {
     /// <summary>
-    /// 复制并接管一个完整 PCM 块，不与解码器复用的缓存共享所有权。
+    /// Copy and take over a complete PCM block, sharing ownership with the cache that is not multiplexed with the decoder.
     /// </summary>
     public AudioSampleBlock(AudioSampleFormat format, MediaTime start, ReadOnlySpan<float> samples)
     {
         ArgumentNullException.ThrowIfNull(format);
         if (samples.Length == 0 || samples.Length % format.Channels != 0 || samples.Length > 524288)
         {
-            throw new ArgumentException("PCM 块必须包含完整声道帧且不超过容量限制。", nameof(samples));
+            throw new ArgumentException("The PCM block must contain whole channel frames and fit within the capacity limit.", nameof(samples));
         }
 
         Format = format;

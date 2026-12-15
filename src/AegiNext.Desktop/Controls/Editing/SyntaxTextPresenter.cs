@@ -7,7 +7,7 @@ using Avalonia.Utilities;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>为代码输入共享原生文本布局、主题配色、选区和输入法预编辑样式。</summary>
+/// <summary>For code input, share native text layouts, theme colors, selections, and pre-edited styles of the input method.</summary>
 public abstract class SyntaxTextPresenter : TextPresenter
 {
     private const double MACHINE_EPSILON = 2.2204460492503131e-16;
@@ -21,13 +21,13 @@ public abstract class SyntaxTextPresenter : TextPresenter
         new SolidColorBrush(Color.Parse("#C3E88D")), new SolidColorBrush(Color.Parse("#8392A8")),
         new SolidColorBrush(Color.Parse("#89DDFF")), new SolidColorBrush(Color.Parse("#FFCB6B"))];
 
-    /// <summary>主题变化时重新创建语法颜色，不改变编辑器源或选择。</summary>
+    /// <summary>When the theme changes, the syntax colors need to be recreated. This does not affect the editor's source code or selection settings.</summary>
     protected SyntaxTextPresenter()
     {
         ActualThemeVariantChanged += (_, _) => InvalidateTextLayout();
     }
 
-    /// <summary>按关键字、属性、数值、字符串和注释分别生成语法样式。</summary>
+    /// <summary>Generate syntax styles based on keywords, attributes, values, strings, and comments.</summary>
     protected override TextLayout CreateTextLayout()
     {
         if (PasswordChar != default && !RevealPassword)
@@ -76,14 +76,14 @@ public abstract class SyntaxTextPresenter : TextPresenter
             maxHeight: constraint.Height > 0 ? constraint.Height : double.PositiveInfinity);
     }
 
-    /// <summary>保留原生文本呈现器测量并记录本轮布局约束。</summary>
+    /// <summary>Retain the native text presenter to measure and record the constraints of this round of layout.</summary>
     protected override Size MeasureOverride(Size availableSize)
     {
         constraint = availableSize;
         return base.MeasureOverride(availableSize);
     }
 
-    /// <summary>布局变化时保持颜色文本与光标几何一致。</summary>
+    /// <summary>Maintaining the color and text alignment with the cursor's geometry during layout changes.</summary>
     protected override Size ArrangeOverride(Size finalSize)
     {
         var result = base.ArrangeOverride(finalSize);

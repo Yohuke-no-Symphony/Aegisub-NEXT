@@ -2,7 +2,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>另存为的完整资源准备结果；工程文件保存成功前可撤回本次发布的托管资源。</summary>
+/// <summary>The complete result of saving as a new file is ready. The managed resources released can be rolled back before the project file is saved successfully.</summary>
 public sealed class PreparedProjectRelocation : IAsyncDisposable
 {
     private readonly PreparedProjectResourceFiles files;
@@ -13,13 +13,13 @@ public sealed class PreparedProjectRelocation : IAsyncDisposable
         this.files = files;
     }
 
-    /// <summary>已按目标目录重定位的工程快照；托管资源路径保持兼容。</summary>
+    /// <summary>The project snapshot has been relocated to the target directory; the managed resource path remains compatible.</summary>
     public ProjectDocument Snapshot { get; }
 
-    /// <summary>整批发布资源；失败或尚未接受时释放租约会撤回本次新文件。</summary>
+    /// <summary>Roll back the entire batch of resources; release them when they fail or are not yet accepted. Also, roll back this new file.</summary>
     public Task CommitAsync(CancellationToken cancellationToken = default) => files.CommitAsync(cancellationToken);
 
-    /// <summary>工程文件保存成功后保留已发布资源。</summary>
+    /// <summary>After the project file is saved, the published resources will be retained.</summary>
     public void Accept() => files.Accept();
 
     /// <inheritdoc />

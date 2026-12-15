@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>字面值、基础值、基础值加偏移或基础值乘倍率。</summary>
+/// <summary>Literal value, base value, base value plus offset, or base value multiplied by a factor.</summary>
 public enum EffectScriptValueKind
 {
     ABSOLUTE,

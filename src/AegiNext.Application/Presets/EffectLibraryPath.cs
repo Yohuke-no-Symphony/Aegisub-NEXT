@@ -24,9 +24,9 @@ internal static class EffectLibraryPath
                 links++;
                 if (links > MAXIMUM_LINK_DEPTH)
                 {
-                    throw new InvalidDataException("效果库路径的符号链接层数超过限制。");
+                    throw new InvalidDataException("The number of symbolic links to the effect library path exceeds the allowed limit.");
                 }
-                var target = entry.ResolveLinkTarget(false) ?? throw new InvalidDataException("效果库路径的符号链接目标无效。");
+                var target = entry.ResolveLinkTarget(false) ?? throw new InvalidDataException("The symbolic link target of the effect library path is invalid.");
                 candidate = ResolvePhysicalPath(target.FullName, ref links);
             }
             resolved = candidate;

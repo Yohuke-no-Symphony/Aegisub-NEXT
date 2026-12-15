@@ -3,10 +3,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>按字素归属重映射启用及停用计时组，保留身份、时间和外观。</summary>
+/// <summary>Enable and disable the timing group based on grapheme attribution, preserving identity, time, and appearance.</summary>
 public static class SubtitleKaraokeRemapping
 {
-    /// <summary>重映射文字变化后的计时范围；拒绝将不同计时归属合并到同一字素。</summary>
+    /// <summary>The timing range for the changed graphemes is redefined; it is refused to merge different timings into the same grapheme.</summary>
     public static (ImmutableArray<KaraokeSegment> Karaoke, ImmutableArray<KaraokeSegment> InactiveKaraoke) Remap(
         SubtitleLine line, SubtitleTextEditMap map)
     {
@@ -88,7 +88,7 @@ public static class SubtitleKaraokeRemapping
             {
                 if (!completed.Add(template.Id))
                 {
-                    throw new InvalidOperationException("编辑会拆开同一计时组，请先显式拆分计时组。");
+                    throw new InvalidOperationException("This edit would split a timing group. Split the timing group first.");
                 }
                 result.Add(template.Utf16Start == start && template.Utf16Length == end - start
                     ? template : template with { Utf16Start = start, Utf16Length = end - start });
@@ -119,7 +119,7 @@ public static class SubtitleKaraokeRemapping
     {
         if (owner.HasValue && owner.Value != candidate)
         {
-            throw new InvalidOperationException("编辑会合并不同计时归属的字素，请先调整文字或分组。");
+            throw new InvalidOperationException("This edit would merge graphemes from different timing groups. Adjust the text or the groups first.");
         }
         owner = candidate;
     }

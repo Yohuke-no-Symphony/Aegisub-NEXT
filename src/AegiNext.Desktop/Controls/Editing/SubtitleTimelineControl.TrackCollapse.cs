@@ -6,10 +6,10 @@ public sealed partial class SubtitleTimelineControl
 {
     private readonly HashSet<Guid> collapsedTrackIds = [];
 
-    /// <summary>提交轨道的稳定身份及请求的整体折叠状态。</summary>
+    /// <summary>Commit the stable identity of the track and the overall folding state of the request.</summary>
     public event EventHandler<TimelineTrackCollapseEventArgs>? TrackCollapseRequested;
 
-    /// <summary>取得与整体轨道头绘制和鼠标命中共用的折叠按钮几何。</summary>
+    /// <summary>Obtain the folding button geometry that is shared with both the overall track header drawing and the mouse commands.</summary>
     public Rect? GetTrackExpanderRectangle(Guid id) => rows.FirstOrDefault(row => row.TrackId == id) is { } row
         ? TimelineRow.ExpanderRectangle(TrackHeaderContentY(row)) : null;
 

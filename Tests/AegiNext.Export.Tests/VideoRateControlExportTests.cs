@@ -9,11 +9,11 @@ using AegiNext.Media.Probing;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>真实 CPU 码控的原生回执、解码时间轴、码率测量和体积影响。</summary>
+/// <summary>The native backoff, decoding timeline, bitrate measurement, and impact on volume of the real CPU code-controlled system.</summary>
 [Collection(nameof(NativeExportTestGroup))]
 public sealed class VideoRateControlExportTests
 {
-    /// <summary>每种 CPU 编码与码控组合都必须确认实际配置，保持完整帧数、PTS 和有效成片。</summary>
+    /// <summary>The actual configuration must be confirmed for each CPU encoding and code control combination, ensuring that the total frame count is maintained, as well as the effectiveness of the PTS and effective composition.</summary>
     [ExportTheory]
     [InlineData(VideoCodec.H264, VideoRateControlMode.CRF)]
     [InlineData(VideoCodec.H264, VideoRateControlMode.VBR)]
@@ -63,7 +63,7 @@ public sealed class VideoRateControlExportTests
         Assert.Empty(Directory.GetDirectories(fixture.DirectoryPath, ".aeginext-export-*"));
     }
 
-    /// <summary>VBR 的目标变化必须在实际编码视频载荷中体现，而不仅改变 managed 回执。</summary>
+    /// <summary>The target for VBR must be reflected in the actual encoded video payload, rather than just changing the managed acknowledgments.</summary>
     [ExportTheory]
     [InlineData(VideoCodec.H264)]
     [InlineData(VideoCodec.Hevc)]

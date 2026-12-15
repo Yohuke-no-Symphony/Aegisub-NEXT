@@ -45,7 +45,7 @@ internal static class AudioSpectrumWindowAnalyzer
         var recipe = plan.Recipe;
         if (levels.Length != checked(columns * recipe.FrequencyBins))
         {
-            throw new ArgumentException("频谱输出缓冲长度不匹配。", nameof(levels));
+            throw new ArgumentException("The buffer length for the spectrum output does not match.", nameof(levels));
         }
         var firstSample = checked(firstCenter - recipe.FftSize / 2);
         var count = checked((columns - 1) * recipe.HopSize + recipe.FftSize);
@@ -53,7 +53,7 @@ internal static class AudioSpectrumWindowAnalyzer
         var afterRaw = checked(firstRaw + (long)(count - 1) * recipe.Decimation + plan.Filter.Length);
         if (firstRaw < 0 || afterRaw > rawSamples.Length || samples.Length != count)
         {
-            throw new ArgumentException("分段 PCM 未包含完整的频谱窗口与低通滤波边界。", nameof(rawSamples));
+            throw new ArgumentException("The segment PCM does not include a complete spectrum window and a low-pass filter boundary.", nameof(rawSamples));
         }
 
         for (var index = 0; index < count; index++)

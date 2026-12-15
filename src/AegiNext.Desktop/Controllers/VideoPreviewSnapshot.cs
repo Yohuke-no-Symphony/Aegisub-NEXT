@@ -5,8 +5,8 @@ using AegiNext.Media.Decoding;
 namespace AegiNext.Desktop.Controllers;
 
 /// <summary>
-/// 桌面预览的不可变状态；媒体位置保持原始时间轴，界面可减去起点显示相对时间。
-/// 呈现测量只记录当前请求身份下已成功交付的帧；呈现时刻使用同一个原始媒体时钟。
+/// The immutable state of the desktop preview; the media position remains in the original timeline, and the interface can display the relative time from the starting point.
+/// The measurement only records the frames that have been successfully delivered under the current request identity. The time of presentation uses the same original media clock.
 /// </summary>
 public sealed record VideoPreviewSnapshot(string? FilePath, VideoPlaybackState State, bool IsOpening,
     MediaTime Position, MediaTime? Start, MediaTime? Duration, Exception? Error, long Epoch,

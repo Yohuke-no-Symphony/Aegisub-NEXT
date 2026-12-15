@@ -1,13 +1,13 @@
 namespace AegiNext.Cli;
 
-/// <summary>统一登记命令向导，避免根命令递归调用参数解析器。</summary>
+/// <summary>The Unified Registration Wizard prevents the root command from recursively calling the parameter parser.</summary>
 public sealed class CliWizardCatalog
 {
     private readonly List<CliWizardEntry> entries = [];
 
     public IReadOnlyList<CliWizardEntry> Entries => entries;
 
-    /// <summary>添加一个根向导选项。</summary>
+    /// <summary>Add a root wizard option.</summary>
     public void Add(CliWizardEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);

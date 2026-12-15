@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>指定下拉选择的选项、显示文本及初始选项。</summary>
+/// <summary>Specify the options for dropdown selection, the displayed text, and the initial option.</summary>
 public record ComboMessageBoxArgs<TComboItem> : MessageBoxInputArgs
 {
     private TComboItem? defaultItem;

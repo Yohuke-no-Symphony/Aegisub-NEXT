@@ -9,11 +9,11 @@ using SkiaSharp;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>用共享排版测量及独立导出 worker 的实际解码帧验证系统命名字重。</summary>
+/// <summary>Verify the system naming by using shared layout measurement and independent export of the actual decoded frames from the worker.</summary>
 [Collection(nameof(NativeExportTestGroup))]
 public sealed class SystemFontVariantExportTests
 {
-    /// <summary>验证独立及可变字体的命名实例度量、缓存及实际压制帧均区别于旧二值样式。</summary>
+    /// <summary>The metrics of rendered video export for independent and variable fonts, as well as the cache and actual rendered frames, are distinct from the old binary style.</summary>
     [MacNotoVariantExportTheory]
     [InlineData("Noto Sans SC", false)]
     [InlineData("Noto Serif SC", true)]
@@ -64,15 +64,15 @@ public sealed class SystemFontVariantExportTests
             Assert.True(black.Aliases.Contains(run.ResolvedFontFamily, StringComparer.OrdinalIgnoreCase));
         });
         Assert.True(firstLayout.Bounds != secondLayout.Bounds || !firstLayout.Graphemes.SequenceEqual(secondLayout.Graphemes),
-            "命名字重切换必须刷新实际字形边界或字素测量。");
+            "Switching between named weights must change actual glyph bounds or grapheme measurements.");
 
         var semiBoldPixels = RenderPixels(renderer, first);
         var blackPixels = RenderPixels(renderer, second);
-        AssertDifferent(semiBoldPixels, blackPixels, "SemiBold 与 Black 的共享渲染像素必须不同。");
+        AssertDifferent(semiBoldPixels, blackPixels, "SemiBold and Black must differ at pixels rendered by both weights.");
         Assert.True(AlphaCoverage(blackPixels) > AlphaCoverage(semiBoldPixels),
-            "Black 必须使用更重的真实字形，而非复用 SemiBold 的轮廓。");
-        AssertDifferent(semiBoldPixels, RenderPixels(renderer, regular), "SemiBold 不得退化成二值普通字体。");
-        AssertDifferent(blackPixels, RenderPixels(renderer, bold), "Black 不得退化成二值 Bold 字体。");
+            "Black must use heavier glyphs than SemiBold.");
+        AssertDifferent(semiBoldPixels, RenderPixels(renderer, regular), "SemiBold must remain distinct from the regular weight.");
+        AssertDifferent(blackPixels, RenderPixels(renderer, bold), "Black must remain distinct from the bold weight.");
         var restoredLayout = renderer.MeasureSubtitleTextLayout(first, first.Subtitles[0]);
         Assert.Equal(firstLayout.Bounds, restoredLayout.Bounds);
         Assert.Equal(firstLayout.Graphemes.ToArray(), restoredLayout.Graphemes.ToArray());
@@ -90,11 +90,11 @@ public sealed class SystemFontVariantExportTests
             Assert.Equal(time, regularFrames[index].Time);
             Assert.Equal(time, boldFrames[index].Time);
             AssertDifferent(semiBoldFrames[index].Luma, blackFrames[index].Luma,
-                "对应时间的命名字重视频帧必须不同。");
+                "Video frames at matching times must differ between named weights.");
             AssertDifferent(semiBoldFrames[index].Luma, regularFrames[index].Luma,
-                "导出 worker 必须保留 SemiBold，而非只读取 Bold=false。");
+                "The export worker must preserve SemiBold independently of Bold=false.");
             AssertDifferent(blackFrames[index].Luma, boldFrames[index].Luma,
-                "导出 worker 必须保留 Black，而非只读取 Bold=true。");
+                "The export worker must preserve Black independently of Bold=true.");
         }
 
         Assert.Empty(Directory.GetDirectories(directory, ".aeginext-export-*"));

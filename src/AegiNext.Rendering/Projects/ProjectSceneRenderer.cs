@@ -8,7 +8,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>共享线性 F16 工程渲染逻辑；默认 CPU，也可借用调用方的 GPU 上下文。实例及缓存限同一线程使用。</summary>
+/// <summary>Shared linear F16 engineering rendering logic; default CPU, also can borrow from the caller's GPU context. Instance and cache limits are shared across threads.</summary>
 public sealed partial class ProjectSceneRenderer : IDisposable
 {
     private const float PREVIEW_REFERENCE_WHITE_NITS = 203;
@@ -39,7 +39,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
     private SKColorFilter? previewWhiteFilter;
     private GpuLinearColorShader? extendedColorShader;
 
-    /// <summary>绑定资源解析器、字体目录和可选 GPU 上下文；不接管借用资源生命周期。GPU 调用和释放须在创建线程的当前上下文中执行。</summary>
+    /// <summary>Bind the resource parser, font directory, and optional GPU context; do not take over the lifecycle of borrowed resources. GPU calls and releases must be performed within the current context of the thread creation.</summary>
     public ProjectSceneRenderer(IProjectAssetResolver assets, SystemFontCatalog? fontCatalog = null, GRContext? graphicsContext = null,
         bool skipUnavailableImagesInPreview = false)
         : this(assets, fontCatalog, RenderSurfacePool.DEFAULT_RETAINED_BYTES, graphicsContext)
@@ -59,15 +59,15 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         systemFonts = new(() => new(fontCatalog ?? new SystemFontCatalog()));
     }
 
-    /// <summary>返回渲染器拥有的临时表面池计数；不包含交给调用方或单独帧缓存持有的表面。</summary>
+    /// <summary>Returns the number of temporary surface pools owned by the renderer; surfaces that are not held by the caller or individual frame caches are not included.</summary>
     public RenderSurfacePoolStatistics RenderSurfaceStatistics => surfacePool.Statistics;
     internal int CachedSubtitleLayoutCount => layouts.Count;
     internal int CachedTextShaperCount => actualTextShapers.Count;
     internal ulong DecodedImageFrameCount => images.DecodedFrames;
-    /// <summary>最近预览中被明确隔离的图片错误；完整渲染和导出始终严格失败。</summary>
+    /// <summary>There have been errors in the images that were clearly isolated during the preview recently; complete rendering and export always fail.</summary>
     public IReadOnlyDictionary<Guid, ProjectImageRenderException> PreviewImageFailures => previewImageFailures;
 
-    /// <summary>在工程精确时间渲染透明的预乘 F16 字幕与图形层，调用方负责释放结果。</summary>
+    /// <summary>In the precise time-based rendering of transparent pre-multiplexing F16 subtitles and graphic layers, it is the caller's responsibility to release the results.</summary>
     public LinearRenderSurface Render(ProjectDocument document, MediaTime time)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -84,7 +84,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         }
     }
 
-    /// <summary>清空并复用匹配工程尺寸和参考白的表面；效果与分组始终在线性光中合成。</summary>
+    /// <summary>Clear and reuse the project dimensions that match the reference white surface; the effect is always synthesized in linear light.</summary>
     public void RenderInto(ProjectDocument document, MediaTime time, LinearRenderSurface destination)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -105,7 +105,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         }
     }
 
-    /// <summary>返回当前可见图层与实际渲染一致的字形边界及变换；找不到或图层在当前时间不可见时返回 null。</summary>
+    /// <summary>Returns the glyph boundaries and transforms of the currently visible layer, which are consistent with the actual render. Returns null if the layer cannot be found or is not visible at the current time.</summary>
     public ProjectLayerGeometry? GetLayerGeometry(ProjectDocument document, MediaTime time, Guid layerId)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -114,7 +114,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         return FindGeometry(document, SceneEvaluator.Evaluate(prepared!, time), layerId, SKMatrix.Identity);
     }
 
-    /// <summary>返回当前动画范围的轴心、参数及成员字素的真实可见投影；不存在或当前不可见时返回 null。</summary>
+    /// <summary>Returns the true visible projection of the axis, parameters, and member graphemes within the current animation range. Returns null if they do not exist or are not visible at the moment.</summary>
     public ProjectLayerGeometry? GetAnimationRangeGeometry(ProjectDocument document, MediaTime time, Guid layerId, Guid rangeId)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -129,7 +129,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         return RangeGeometry(document, layer, range);
     }
 
-    /// <summary>按实际绘制顺序从前向后命中可见轮廓，每次点击只求值场景一次。</summary>
+    /// <summary>The visible contours are displayed in the order of actual drawing. Each click only evaluates the scenario once.</summary>
     public Guid? HitTestLayer(ProjectDocument document, MediaTime time, SKPoint point)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -148,14 +148,14 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         return null;
     }
 
-    /// <summary>将自动对齐转换为保持实际字形位置的显式锚点，不要求字幕在当前播放时间可见。</summary>
+    /// <summary>Convert automatic alignment to explicit anchors that maintain the actual glyph positions. Subtitles are not required to be visible at the current playback time.</summary>
     public SubtitlePosition ResolveSubtitlePosition(ProjectDocument document, SubtitleLine subtitle)
     {
         return SubtitleStyleScaling.ToReferencePosition(MeasureSubtitlePlacement(document, subtitle).Position,
             subtitle.Style.Scaling, document.Width, document.Height);
     }
 
-    /// <summary>测量任意字幕的真实字形及自动布局锚点，不依赖当前播放时间或图层可见性。</summary>
+    /// <summary>Measure the actual glyphs of any subtitle and automatically arrange the anchors, without relying on the current playback time or layer visibility.</summary>
     public SubtitlePlacementMeasurement MeasureSubtitlePlacement(ProjectDocument document, SubtitleLine subtitle)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -167,7 +167,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         return Placement(subtitle, layout, document.Width, document.Height);
     }
 
-    /// <summary>测量已经求值的字幕，当前字距动画参与边界与轴心计算。</summary>
+    /// <summary>Measuring the subtitles that have been evaluated, determining the boundaries and axes involved in the current text animation.</summary>
     public SubtitlePlacementMeasurement MeasureSubtitlePlacement(ProjectDocument document, EvaluatedLayer layer)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -197,20 +197,20 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         return new(resolved, layout.Bounds, layout.HasInk);
     }
 
-    /// <summary>将工程叠层重标到 203 nit 名义白，与 sRGB BGRA 背景在线性光合成；只缩放叠层 RGB，不改变 alpha 或导出表面。</summary>
+    /// <summary>The project layers should be re-labeled to 203 nit nominal white, with linear photosynthesis in the background of sRGB and BGRA. Only the layers of RGB need to be scaled, without changing the alpha or export surface.</summary>
     public byte[] ComposePreview(ProjectDocument document, MediaTime time, ReadOnlySpan<byte> bgra, int width, int height, int rowBytes)
     {
         return ComposePreviewCore(document, time, bgra, width, height, rowBytes, width, height, false);
     }
 
-    /// <summary>将视频等比例放入指定的工程预览表面，保持工程叠层的坐标与宽高比，并使用 203 nit SDR 名义白。</summary>
+    /// <summary>Place the video proportionally onto the specified project preview surface, maintaining the coordinates and aspect ratio of the project layers. Use a 203 nit SDR nominal brightness.</summary>
     public byte[] ComposePreview(ProjectDocument document, MediaTime time, ReadOnlySpan<byte> bgra,
         int width, int height, int rowBytes, int outputWidth, int outputHeight, CancellationToken cancellationToken = default)
     {
         return ComposePreviewCore(document, time, bgra, width, height, rowBytes, outputWidth, outputHeight, true, cancellationToken);
     }
 
-    /// <summary>查询已验证快照在给定时间是否包含叠层，供视频预览直接复用匹配尺寸的背景。</summary>
+    /// <summary>Query whether the verified snapshot contains layers at a given time, so that the background of matching size can be directly reused for video preview.</summary>
     public bool HasPreviewLayers(ProjectDocument document, MediaTime time)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);

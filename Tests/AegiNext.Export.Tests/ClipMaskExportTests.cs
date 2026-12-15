@@ -276,7 +276,7 @@ public sealed class ClipMaskExportTests
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv",
                 "-chroma_sample_location", "left", "-y", output],
             TimeSpan.FromSeconds(60), 1024 * 1024, 1024 * 1024, CancellationToken.None);
-        Assert.True(result.ExitCode == 0, $"静态压制素材生成失败：{result.StandardError}");
+        Assert.True(result.ExitCode == 0, $"Failed to generate static rendered video export material: {result.StandardError}");
     }
 
     private static int Luma(DecodedVideoFrame frame, byte[] plane, int rowBytes, int x, int y)

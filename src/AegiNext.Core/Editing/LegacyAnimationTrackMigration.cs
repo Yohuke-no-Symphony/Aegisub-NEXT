@@ -4,10 +4,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>将一组旧标量轨道合并为完整属性，保留时间并集和每个分量的原始插值相位。</summary>
+/// <summary>Combining a set of old scalar tracks into complete attributes, preserving the time union and the original interpolation phase of each component.</summary>
 public static class LegacyAnimationTrackMigration
 {
-    /// <summary>仅迁移指定属性组；缺失分量使用调用方提供的真实基础值。</summary>
+    /// <summary>Only the specified attribute group is migrated; missing components use the actual values provided by the caller.</summary>
     public static ImmutableArray<AnimationTrack> Merge(ImmutableArray<AnimationTrack> tracks,
         AnimationProperty property, AnimationValue fallback)
     {

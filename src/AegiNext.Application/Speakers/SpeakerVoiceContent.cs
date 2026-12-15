@@ -13,7 +13,7 @@ internal static class SpeakerVoiceContent
     {
         if (sha256 is null || sha256.Length != 64 || sha256.AsSpan().ContainsAnyExcept("0123456789abcdef"))
         {
-            throw new InvalidDataException("声样摘要不是规范的 SHA-256。");
+            throw new InvalidDataException("The voice sample summary is not in the standard format of SHA-256.");
         }
         return sha256 + WAV_EXTENSION;
     }
@@ -40,7 +40,7 @@ internal static class SpeakerVoiceContent
             {
                 if (sample is null || sample.AddedAtUtc.Offset != TimeSpan.Zero || !samples.Add(FileName(sample.Sha256)))
                 {
-                    throw new InvalidDataException("角色包含无效或重复的声样引用。");
+                    throw new InvalidDataException("The role contains invalid or duplicate voice sample references.");
                 }
             }
         }
@@ -50,7 +50,7 @@ internal static class SpeakerVoiceContent
     {
         if (voices.IsDefault)
         {
-            throw new InvalidDataException("声库条目集合无效。");
+            throw new InvalidDataException("The sound library entry collection is invalid.");
         }
         var identities = new HashSet<Guid>();
         var files = new Dictionary<string, SpeakerVoiceClip>(StringComparer.Ordinal);
@@ -63,7 +63,7 @@ internal static class SpeakerVoiceContent
             {
                 if (sample is null || !samples.Add(sample.Sha256))
                 {
-                    throw new InvalidDataException("角色包含无效或重复的声样。");
+                    throw new InvalidDataException("The role contains invalid or duplicate voice samples.");
                 }
                 if (files.TryAdd(sample.Sha256, sample))
                 {
@@ -106,7 +106,7 @@ internal static class SpeakerVoiceContent
     {
         if (bytes > EffectLibraryPackageStore.MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("声库 WAV 内容超过 1 GiB。");
+            throw new InvalidDataException("The sound library WAV contains more content than 1 GiB.");
         }
     }
 
@@ -114,7 +114,7 @@ internal static class SpeakerVoiceContent
     {
         if (speaker is null || missingSamples || !identities.Add(speaker.Id))
         {
-            throw new InvalidDataException("声库角色资料无效、重复或未声明声样集合。");
+            throw new InvalidDataException("The voice sample database's character information is invalid, or the voice samples are duplicated or not declared.");
         }
         speaker.Validate();
     }

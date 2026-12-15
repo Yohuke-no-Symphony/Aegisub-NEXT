@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>保留参考尺寸原文及宽高匹配的纯草稿，不持有界面控件或工程事务。</summary>
+/// <summary>Retain the original dimensions and draft with proper aspect ratio. This draft does not contain any interface controls or project-related details.</summary>
 public sealed class SubtitleScalingDraft : ObservableObject
 {
     private const int MAX_REFERENCE_DIMENSION = 32768;
@@ -15,7 +15,7 @@ public sealed class SubtitleScalingDraft : ObservableObject
     private double matchWidthOrHeight = 0.5;
     private bool loading;
 
-    /// <summary>创建两个独立数值草稿，并载入 1920×1080、宽高均衡匹配。</summary>
+    /// <summary>Create two independent draft values and load them in 1920×1080 resolution with a balanced width-to-height ratio.</summary>
     public SubtitleScalingDraft()
     {
         ReferenceWidth.PropertyChanged += FieldChanged;
@@ -27,7 +27,7 @@ public sealed class SubtitleScalingDraft : ObservableObject
     public NumericValueDraft ReferenceHeight { get; } = new();
     public event EventHandler? Changed;
 
-    /// <summary>零按宽度、一按高度，中间值使用对数混合；无效草稿由验证入口报告。</summary>
+    /// <summary>Zero is used for width, one for height. The intermediate values are mixed using logarithms. Invalid drafts are reported through the verification process.</summary>
     public double MatchWidthOrHeight
     {
         get => matchWidthOrHeight;
@@ -44,7 +44,7 @@ public sealed class SubtitleScalingDraft : ObservableObject
                            !TryReadDimension(ReferenceHeight, heightCulture, out var height) || height != source.ReferenceHeight ||
                            !MatchWidthOrHeight.Equals(source.MatchWidthOrHeight);
 
-    /// <summary>载入已提交设置，更新恢复快照而不产生用户修改事件。</summary>
+    /// <summary>Loaded the committed settings, updated the recovery snapshot without generating any user modification events.</summary>
     public void Load(SubtitleScalingSettings settings, CultureInfo? culture = null)
     {
         ProjectValidator.ValidateSubtitleScaling(settings);
@@ -64,7 +64,7 @@ public sealed class SubtitleScalingDraft : ObservableObject
         OnPropertyChanged(nameof(IsDirty));
     }
 
-    /// <summary>返回第一个无效字段；参考宽高必须是 1–32768 的整数。</summary>
+    /// <summary>Returns the first invalid field. The reference width and height must be integers from 1 to 32,768.</summary>
     public string? Validate()
     {
         if (!TryReadDimension(ReferenceWidth, widthCulture, out _))
@@ -79,12 +79,12 @@ public sealed class SubtitleScalingDraft : ObservableObject
             ? null : "MatchWidthOrHeightInput";
     }
 
-    /// <summary>读取已验证原文，创建持久化的参考尺寸与匹配设置。</summary>
+    /// <summary>Read the verified original data, and create persistent reference dimensions and matching settings.</summary>
     public SubtitleScalingSettings CreateSettings()
     {
         if (Validate() is not null)
         {
-            throw new InvalidDataException("字幕参考尺寸草稿无效。");
+            throw new InvalidDataException("The draft subtitle reference dimensions are invalid.");
         }
         _ = TryReadDimension(ReferenceWidth, widthCulture, out var width);
         _ = TryReadDimension(ReferenceHeight, heightCulture, out var height);
@@ -94,7 +94,7 @@ public sealed class SubtitleScalingDraft : ObservableObject
         };
     }
 
-    /// <summary>只恢复指定字段最近一次载入的值，保留其他未完成输入。</summary>
+    /// <summary>Only the values of the specified fields from the most recent load are restored. All other fields remain unprocessed.</summary>
     public bool RestoreField(string fieldKey)
     {
         return fieldKey switch
@@ -106,7 +106,7 @@ public sealed class SubtitleScalingDraft : ObservableObject
         };
     }
 
-    /// <summary>替换单个字段及恢复快照，供宿主按当前已提交字幕恢复输入。</summary>
+    /// <summary>Replace individual fields and restore snapshots, allowing the host to recover the input based on the currently committed subtitle.</summary>
     public bool LoadField(string fieldKey, double number, CultureInfo? culture = null)
     {
         var settings = fieldKey switch

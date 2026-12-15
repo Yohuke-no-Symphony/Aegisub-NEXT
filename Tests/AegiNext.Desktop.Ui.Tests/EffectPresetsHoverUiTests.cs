@@ -8,10 +8,10 @@ using Avalonia.Headless.XUnit;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证预设卡片提示只展示实际错误，单次鼠标进入后预览持续完成退场及循环。</summary>
+/// <summary>The verification of the preset card only shows actual errors. After a single mouse click, the preview continues until the user exits and the cycle is completed.</summary>
 public sealed class EffectPresetsHoverUiTests
 {
-    /// <summary>健康卡片没有提示内容，真实鼠标驻留和显式提示打开均不能产生空 Tooltip。</summary>
+    /// <summary>The healthy card does not contain any prompts. Neither the actual mouse hover nor explicit prompts can result in an empty Tooltip being displayed.</summary>
     [AvaloniaFact]
     public async Task HealthyCardHasNoTooltipAndTheServiceCannotOpenAnEmptyPopup()
     {
@@ -44,7 +44,7 @@ public sealed class EffectPresetsHoverUiTests
         }
     }
 
-    /// <summary>预览错误显示具体提示，鼠标仍驻留时成功结果会关闭已打开的错误 Tooltip。</summary>
+    /// <summary>Preview errors displays specific error messages. When the mouse remains hovering over the element, the tooltip for the already opened error messages will be closed.</summary>
     [AvaloniaFact]
     public async Task FailedCardShowsItsActualErrorAndSuccessfulResultClosesTheOpenTooltip()
     {
@@ -90,7 +90,7 @@ public sealed class EffectPresetsHoverUiTests
         }
     }
 
-    /// <summary>鼠标进入后保持不动，预设在同一请求下连续完成两轮短预览，离开后停止并恢复海报。</summary>
+    /// <summary>Keep the mouse position fixed after entering the preset. Complete two consecutive short previews under the same request. Stop and restore the poster after leaving the preset.</summary>
     [AvaloniaTheory]
     [InlineData("fade-in-out")]
     [InlineData("fade-out")]

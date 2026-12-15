@@ -6,7 +6,7 @@ using Utf8Encoding = System.Text.Encoding;
 
 namespace AegiNext.Export.Tests.Presets;
 
-/// <summary>压制预设交换文档的完整性、版本及原子写入验证。</summary>
+/// <summary>Rendered video export the integrity, version, and atomic write verification of the preset are exchanged.</summary>
 public sealed class VideoExportPresetStoreTests
 {
     private static readonly string[] rootFields = ["version", "presets"];
@@ -40,7 +40,7 @@ public sealed class VideoExportPresetStoreTests
         Assert.Equal(preset, Assert.Single(VideoExportPresetStore.Deserialize(serialized).Presets));
     }
 
-    /// <summary>便携文档完整保留显式模式及非活动参数，不包含工程或机器路径。</summary>
+    /// <summary>The portable document retains both the explicit mode and inactive parameters, without including project or machine paths.</summary>
     [Theory]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.CRF)]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.VBR)]
@@ -78,7 +78,7 @@ public sealed class VideoExportPresetStoreTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>版本和集合等全部字段必需，重复、未知、整数枚举及非法参数整体拒绝。</summary>
+    /// <summary>All fields such as version and set are required. Duplicates, unknown values, integer enumerations, and invalid parameters will result in rejection of the request.</summary>
     [Theory]
     [InlineData("\"version\": 3", "\"version\": 99")]
     [InlineData("\"version\": 3,", "")]
@@ -118,7 +118,7 @@ public sealed class VideoExportPresetStoreTests
             Utf8Encoding.UTF8.GetBytes(json.Replace(original, replacement, StringComparison.Ordinal))));
     }
 
-    /// <summary>合法 JSON 内部的非法 UTF-8 以及无效根类型不能降级到默认文档。</summary>
+    /// <summary>Legal JSON internal illegal UTF-8 and invalid root types cannot be downgraded to the default document format.</summary>
     [Fact]
     public void InvalidUtf8AndInvalidRootsAreRejected()
     {
@@ -131,7 +131,7 @@ public sealed class VideoExportPresetStoreTests
             VideoExportPresetStore.Deserialize(Utf8Encoding.UTF8.GetBytes("{\"version\":1,\"presets\":[null]}")));
     }
 
-    /// <summary>身份、名称和总项目数无效的集合不得被序列化。</summary>
+    /// <summary>Collections with invalid identities, names, or total item counts cannot be serialized.</summary>
     [Fact]
     public void InvalidIdentityNamesAndCollectionsAreRejectedBeforeSerialization()
     {
@@ -158,7 +158,7 @@ public sealed class VideoExportPresetStoreTests
         }));
     }
 
-    /// <summary>超容量输入在读取和解析前拒绝，不分配无界文件内容。</summary>
+    /// <summary>Input with excessive capacity is rejected before reading and parsing. No bounded file content will be allocated.</summary>
     [Fact]
     public async Task OversizedInputIsRejectedBeforeReadingOrDeserializing()
     {
@@ -174,7 +174,7 @@ public sealed class VideoExportPresetStoreTests
             VideoExportPresetStore.Deserialize(new byte[VideoExportPresetStore.MAXIMUM_FILE_BYTES + 1]));
     }
 
-    /// <summary>取消、验证失败或目标提交失败都保留旧目标并清理暂存文件。</summary>
+    /// <summary>If the cancelation, verification failure, or target commit failure occurs, the old target will be retained and the temporary files will be cleaned up.</summary>
     [Fact]
     public async Task CancellationValidationAndCommitFailurePreserveTargetsAndCleanTemporaryFiles()
     {

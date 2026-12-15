@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Export;
 
-/// <summary>压制预设的独立参数草稿、选择、验证和批量交换语义请求。</summary>
+/// <summary>Request for the semantics of rendering video export, selection, verification, and batch swapping of the independent parameters of the preset.</summary>
 public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
 {
     private ImmutableArray<VideoExportPreset> exportPresets = [];
@@ -28,7 +28,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
     private string? errorKey;
     private string? invalidFieldKey;
 
-    /// <summary>创建预设草稿命令；存储和会话操作由组合根提供。</summary>
+    /// <summary>Create a draft for the preset command; storage and session operations are provided by the compose root.</summary>
     public ExportSettingsViewModel()
     {
         AddCommand = new(() => SelectionCompletion = AddAsync(), () => !IsBusy && !switching);
@@ -141,7 +141,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         private set => SetProperty(ref invalidFieldKey, value);
     }
 
-    /// <summary>同步已保存预设，保留稳定选择和未保存的有效或无效输入。</summary>
+    /// <summary>The preset has been synchronized. Stable selections and valid or invalid inputs that have not been saved will be retained.</summary>
     public void UpdatePresets(IEnumerable<VideoExportPreset> presets, Guid? selectedId = null)
     {
         ArgumentNullException.ThrowIfNull(presets);
@@ -186,7 +186,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         LoadDraft(SelectedPreset, false);
     }
 
-    /// <summary>等待处理未保存草稿后切换单选或批量选择。</summary>
+    /// <summary>Wait for the unsaved draft to be processed before switching between single selection or batch selection.</summary>
     public Task<bool> SelectPresetsAsync(Guid? primaryId, IEnumerable<Guid> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -200,7 +200,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         return completion;
     }
 
-    /// <summary>等待保存、恢复或取消；失败和取消保留全部原始草稿。</summary>
+    /// <summary>Wait for saving, restoration, or cancellation; failures and cancellations will retain all original drafts.</summary>
     public async Task<bool> PrepareToLeaveAsync()
     {
         DraftChanging?.Invoke(this, EventArgs.Empty);
@@ -217,7 +217,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         return decision == 0 && await SavePendingAsync();
     }
 
-    /// <summary>完整验证并等待保存当前标识的参数，失败保留编辑草稿。</summary>
+    /// <summary>Complete verification and wait for the parameters with current identifiers to be saved. If there is a failure, keep editing the draft.</summary>
     public async Task<bool> SavePendingAsync()
     {
         if (!IsDirty)
@@ -237,13 +237,13 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         return true;
     }
 
-    /// <summary>恢复当前已保存参数，或丢弃尚未保存的新草稿。</summary>
+    /// <summary>Restore the currently saved parameters, or discard the new drafts that have not been saved yet.</summary>
     public void DiscardDraft()
     {
         LoadDraft(draft is null ? null : exportPresets.FirstOrDefault(value => value.Id == draft.Id), false);
     }
 
-    /// <summary>用会话已捕获的配置创建未保存新草稿，不修改工作台参数或工程。</summary>
+    /// <summary>Create a draft without saving a new draft using the configured captured session. Do not modify the workbench parameters or the project.</summary>
     public void CaptureFromSettings(VideoExportSettings settings)
     {
         VideoExportSettingsValidator.ValidatePreset(settings);
@@ -251,14 +251,14 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         LoadDraft(new(Guid.NewGuid(), UniqueName(Localization.Get("Settings.CapturedExportPreset")), settings), true);
     }
 
-    /// <summary>显示存储或文件交换错误，保留草稿和字段定位。</summary>
+    /// <summary>Display storage or file exchange errors, and retain the draft and field positions.</summary>
     public void ShowError(string? message)
     {
         errorKey = null;
         Error = message;
     }
 
-    /// <summary>更新语言和数值选择投影，保留草稿及选中的预设身份。</summary>
+    /// <summary>Update the language and numerical options for projection, retaining the draft and selected preset identities.</summary>
     public new void RefreshLanguage()
     {
         base.RefreshLanguage();

@@ -26,7 +26,7 @@ public sealed class MaskCanvasGeometryTests
         Assert.Equal(projected.Max(point => point.Y), bounds.Bottom, 10);
     }
 
-    /// <summary>吸附参考矩阵求逆的齐次舍入不抛异常，并保留蒙版边界的双精度。</summary>
+    /// <summary>Adds a homogeneous rounding that references the matrix for inverting, without causing any exceptions. It also retains the double-precision values at the mask boundaries.</summary>
     [Theory]
     [InlineData(0.6)]
     [InlineData(0.882)]

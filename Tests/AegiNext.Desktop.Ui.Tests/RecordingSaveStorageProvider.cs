@@ -3,7 +3,7 @@ using Avalonia.Platform.Storage;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>记录保存选项与初始目录，并模拟取消选择文件。</summary>
+/// <summary>The recording save options and the initial directory are set up. It's also simulated that the files are not selected.</summary>
 public class RecordingSaveStorageProvider : DispatchProxy
 {
     internal FilePickerSaveOptions? Options { get; private set; }

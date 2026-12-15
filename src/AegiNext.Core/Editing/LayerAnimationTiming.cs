@@ -5,34 +5,34 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>裁剪保留内容时钟及曲线相位，有序变换保留操作时间；拉伸同步缩放所有动画时间。</summary>
+/// <summary>The content of the trim is preserved, including the clock and curve phase. The operation time is preserved during the transform. All animations are scaled synchronously during the stretch operation.</summary>
 public static class LayerAnimationTiming
 {
-    /// <summary>获取片段完整的有符号内容时间范围，右端可保存结束关键帧。</summary>
+    /// <summary>To obtain the complete signed time range of the clip, the end keyframe can be saved at the right end.</summary>
     public static (MediaTime Minimum, MediaTime Maximum) GetRange(ProjectLayer layer)
     {
         ArgumentNullException.ThrowIfNull(layer);
         return (layer.AnimationOffset, layer.AnimationOffset + layer.End - layer.Start);
     }
 
-    /// <summary>将一次关键帧编辑限制在当前片段内。</summary>
+    /// <summary>Limit the editing of a keyframe to within the current clip.</summary>
     public static MediaTime ClampTime(ProjectLayer layer, MediaTime time)
     {
         var (minimum, maximum) = GetRange(layer);
         if (maximum < minimum)
         {
-            throw new InvalidOperationException("片段中没有可编辑的动画时间。");
+            throw new InvalidOperationException("There is no editable animation time in the clip.");
         }
 
         return time < minimum ? minimum : time > maximum ? maximum : time;
     }
 
-    /// <summary>按片段编辑语义裁剪或精确拉伸动画时间，路径内容时长同步拉伸。</summary>
+    /// <summary>Trim the animation time based on the clip, and synchronize the duration of the path content during stretching.</summary>
     public static ProjectLayer Retime(ProjectLayer layer, MediaTime start, MediaTime end, TimelineEditMode mode)
     {
         if (start >= end || !Enum.IsDefined(mode))
         {
-            throw new ArgumentException("图层时间或编辑模式无效。", nameof(end));
+            throw new ArgumentException("The layer's time or editing mode is invalid.", nameof(end));
         }
 
         if (layer.Start == start && layer.End == end)
@@ -70,7 +70,7 @@ public static class LayerAnimationTiming
         });
     }
 
-    /// <summary>裁掉片段外的轨道关键帧，并为被截断的区间保留精确边值和曲线参数。</summary>
+    /// <summary>Delete the keyframes of the tracks outside the clips, and retain accurate edge values and curve parameters for the truncated sections.</summary>
     public static ProjectLayer Clip(ProjectLayer layer)
     {
         var (minimum, maximum) = GetRange(layer);
@@ -89,7 +89,7 @@ public static class LayerAnimationTiming
             layer with { Tracks = tracks, Effects = effects };
     }
 
-    /// <summary>规范化旧工程的所有图层，保留工程与未改动层的引用。</summary>
+    /// <summary>Standardize all layers of the old project, while retaining references to the project and unmodified layers.</summary>
     public static ProjectDocument Normalize(ProjectDocument document)
     {
         var layers = NormalizeLayers(document.Layers);

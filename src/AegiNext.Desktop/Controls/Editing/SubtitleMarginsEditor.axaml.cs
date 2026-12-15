@@ -10,7 +10,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>共享的三轴边距输入与只读布局示意，工程提交由宿主处理。</summary>
+/// <summary>A shared three-axis margin input and read-only layout diagram. The project is committed by the host.</summary>
 public sealed partial class SubtitleMarginsEditor : UserControl
 {
     public static readonly StyledProperty<SubtitleMarginsDraft?> DraftProperty =
@@ -30,7 +30,7 @@ public sealed partial class SubtitleMarginsEditor : UserControl
     private BindingExpressionBase? verticalTooltipBinding;
     private bool attached;
 
-    /// <summary>仅隔离内部草稿上下文，保留外部 Draft 绑定的宿主上下文。</summary>
+    /// <summary>Only the internal draft context is isolated, while the host context bound to the external Draft is retained.</summary>
     public SubtitleMarginsEditor()
     {
         AvaloniaXamlLoader.Load(this);
@@ -72,7 +72,7 @@ public sealed partial class SubtitleMarginsEditor : UserControl
         set => SetValue(CanvasHeightProperty, value);
     }
 
-    /// <summary>将验证焦点移至本控件命名域中的边距输入。</summary>
+    /// <summary>Move the validation focus to the margin input field within this control's domain name.</summary>
     public bool FocusInvalidField(string key)
     {
         return key is "MarginLeftInput" or "MarginRightInput" or "MarginVerticalInput" &&

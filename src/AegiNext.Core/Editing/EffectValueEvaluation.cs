@@ -10,7 +10,7 @@ internal static class EffectValueEvaluation
     {
         if (input.Kind != multiplier.Kind || input.Kind != offset.Kind)
         {
-            throw new EffectScriptException($"特效实例 {instanceId} 的 {property} 值维度不一致。", line, column);
+            throw new EffectScriptException($"Effect instance {instanceId} has inconsistent value dimensions for {property}.", line, column);
         }
         var result = input;
         for (var component = 0; component < input.ComponentCount; component++)
@@ -19,7 +19,7 @@ internal static class EffectValueEvaluation
             if (!double.IsFinite(value) || value < AnimationPropertyMetadata.GetMinimum(property, component) ||
                 value > AnimationPropertyMetadata.GetMaximum(property, component))
             {
-                throw new EffectScriptException($"特效实例 {instanceId} 的 {property} 求值超出属性范围。", line, column);
+                throw new EffectScriptException($"Effect instance {instanceId} evaluates {property} outside its allowed range.", line, column);
             }
             result = result.WithComponent(component, value);
         }

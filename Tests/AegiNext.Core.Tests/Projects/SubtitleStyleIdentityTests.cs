@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Tests.Projects;
 
-/// <summary>验证字幕样式身份的模型边界，不要求本机全局库存在对应预设。</summary>
+/// <summary>Verify the model boundaries for subtitle styles. It is not required that the local global library has the corresponding preset.</summary>
 public sealed class SubtitleStyleIdentityTests
 {
-    /// <summary>未关联和外部预设关联均可成为有效工程快照。</summary>
+    /// <summary>Both unassociated and associated with external presets can become valid project snapshots.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -15,7 +15,7 @@ public sealed class SubtitleStyleIdentityTests
         ProjectValidator.Validate(Document(line));
     }
 
-    /// <summary>空 Guid 不是合法样式关联。</summary>
+    /// <summary>An empty GUID does not constitute a valid style association.</summary>
     [Fact]
     public void EmptyPresetIdentityIsRejected()
     {

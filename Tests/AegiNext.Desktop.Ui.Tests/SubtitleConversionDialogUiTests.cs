@@ -105,7 +105,7 @@ public sealed class SubtitleConversionDialogUiTests
         }
     }
 
-    /// <summary>工程生命周期取消关闭转换确认，已取消的请求不会创建或注册窗口。</summary>
+    /// <summary>The project lifecycle has been canceled, and the conversion confirmation has been cancelled. Requests that have been canceled will not be created or registered in the window.</summary>
     [AvaloniaFact]
     public async Task CancellationClosesPendingReviewAndPrecancelledRequestDoesNotCreateWindow()
     {

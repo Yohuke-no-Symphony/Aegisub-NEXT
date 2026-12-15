@@ -20,7 +20,7 @@ public sealed partial class EffectCanvasControl
         AffectsRender<EffectCanvasControl>(IsMaskSnapEnabledProperty);
     }
 
-    /// <summary>是否将蒙版边界和节点吸附到当前字幕的四边及横、竖中线。</summary>
+    /// <summary>Whether to snap the mask boundaries and nodes to the four sides of the current subtitle, as well as the horizontal and vertical center lines.</summary>
     public bool IsMaskSnapEnabled
     {
         get => GetValue(IsMaskSnapEnabledProperty);

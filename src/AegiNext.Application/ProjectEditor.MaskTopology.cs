@@ -6,13 +6,13 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>按稳定节点身份删除闭合蒙版节点；空轮廓及最后的蒙版轨道在同一事务清理。</summary>
+    /// <summary>Delete the closed mask node as a stable node; empty outlines and the last mask track are cleared in the same transaction.</summary>
     public void RemoveClipMaskNode(Guid layerId, Guid nodeId)
     {
         EditClipMaskTopology(layerId, nodeId, ClipMaskTopologyEditing.RemoveNode, "Remove clip mask node");
     }
 
-    /// <summary>按稳定轮廓身份删除闭合蒙版轮廓；最后轮廓及蒙版轨道在同一事务清理。</summary>
+    /// <summary>Delete the closed mask contour according to the stable contour identity; finally, the contour and mask track are cleared in the same transaction.</summary>
     public void RemoveClipMaskContour(Guid layerId, Guid contourId)
     {
         EditClipMaskTopology(layerId, contourId, ClipMaskTopologyEditing.RemoveContour, "Remove clip mask contour");
@@ -27,12 +27,12 @@ public sealed partial class ProjectEditor
             RequireSubtitleMaskTarget(document, layer);
             if (layer.Mask is not VectorClipMask vector)
             {
-                throw new InvalidOperationException("只有闭合自由路径蒙版可以删除节点或轮廓。");
+                throw new InvalidOperationException("Only the closed free path mask can be used to delete nodes or contours.");
             }
 
             if (ClipMaskAnimation.IsTopologyLocked(layer))
             {
-                throw new InvalidOperationException("存在节点形变动画时不能改变蒙版拓扑；请先清除节点形变轨道。");
+                throw new InvalidOperationException("The mask topology cannot be changed when there is a track deformation. Please clear the track first before changing the node deformation.");
             }
 
             var mask = edit(vector, identity);

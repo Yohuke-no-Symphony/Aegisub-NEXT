@@ -1,5 +1,5 @@
 namespace AegiNext.Export;
 
-/// <summary>成片实际编码尺寸和编码器报告的补边；补边保留在输出像素中，不表示裁剪。</summary>
+/// <summary>The actual encoding size of the image and the extra edges reported by the encoder; these extra edges are retained in the output pixels, and do not indicate trimming.</summary>
 public sealed record VideoExportGeometry(int Width, int Height, int PaddingTop = 0, int PaddingBottom = 0,
     int PaddingLeft = 0, int PaddingRight = 0);

@@ -121,7 +121,7 @@ internal sealed class LegacyTrackOrderAllocator
         }
         if (result.Count != remaining.Length)
         {
-            throw new InvalidDataException("旧工程叠覆顺序无法转换为无环轨道顺序。");
+            throw new InvalidDataException("The legacy project's stacking order cannot be converted to an acyclic track order.");
         }
 
         if (reverse)

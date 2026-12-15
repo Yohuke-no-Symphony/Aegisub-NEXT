@@ -1,6 +1,6 @@
 namespace AegiNext.Export;
 
-/// <summary>选定音轨的压制方式。</summary>
+/// <summary>Select the rendering video export method for the audio track.</summary>
 public enum AudioExportMode
 {
     Copy,

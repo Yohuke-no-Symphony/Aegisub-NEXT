@@ -17,10 +17,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证两处共享蒙版编辑的错误定位、事务、目标身份和拖拽生命周期。</summary>
+/// <summary>Verified the incorrect locations, transactions, target identities, and drag-and-drop lifecycle aspects involved in the two shared masks.</summary>
 public sealed class SharedMaskPropertyEditingUiTests
 {
-    /// <summary>键盘无效输入在两面板同步错误，定位到输入来源，Esc仅恢复当前分量。</summary>
+    /// <summary>Invalid input from the keyboard caused synchronization errors between the two panels. Focusing on the source of the input is necessary. The Esc key only restores the current component.</summary>
     [AvaloniaTheory]
     [InlineData("effects")]
     [InlineData("masks")]
@@ -92,7 +92,7 @@ public sealed class SharedMaskPropertyEditingUiTests
         }
     }
 
-    /// <summary>两面板编辑不同分量时预览合并，提交一次，撤销一次即可恢复。</summary>
+    /// <summary>When editing different components on the two panels, preview the merge. Just commit it once, and you can restore it by canceling it once.</summary>
     [AvaloniaFact]
     public async Task EditingBothPanelProjectionsCommitsOneMaskChangeAndOneUndoRestoresTheSource()
     {
@@ -144,7 +144,7 @@ public sealed class SharedMaskPropertyEditingUiTests
         }
     }
 
-    /// <summary>无效节点草稿阻止选择切换，合法切换提交原节点而不污染新节点。</summary>
+    /// <summary>Invalid node draft prevents selection switching. Valid switching commits the original node without contaminating the new node.</summary>
     [AvaloniaFact]
     public async Task InvalidNodeDraftBlocksListSelectionAndAValidSwitchCommitsOnlyTheOriginalNode()
     {
@@ -200,7 +200,7 @@ public sealed class SharedMaskPropertyEditingUiTests
         }
     }
 
-    /// <summary>有序变换属性禁用直接修改并通过属性弹窗保留原操作身份。</summary>
+    /// <summary>The ordered transform attribute prevents direct modification and retains the original operation identity through an attribute pop-up window.</summary>
     [AvaloniaFact]
     public async Task OrderedMaskRowsDisableDirectValueAddAndResetAndPopupPreservesOperationIdentity()
     {
@@ -261,7 +261,7 @@ public sealed class SharedMaskPropertyEditingUiTests
         }
     }
 
-    /// <summary>特效缩放和共享几何的分量标题使用各自步长拖拽，提交一次并支持取消。</summary>
+    /// <summary>For the effect scaling and sharing of geometric components, dragging is performed using their respective step sizes. Committing the changes once is possible, and canceling the process is also supported.</summary>
     [AvaloniaTheory]
     [InlineData(AnimationProperty.MASK_SCALE, false)]
     [InlineData(AnimationProperty.MASK_RECTANGLE_TOP_LEFT, false)]
@@ -330,7 +330,7 @@ public sealed class SharedMaskPropertyEditingUiTests
         }
     }
 
-    /// <summary>标题拖拽尚未释放时切换节点会取消原手势，释放鼠标不会写入任一节点。</summary>
+    /// <summary>Switching nodes while the title is still being dragged will cancel the previous gesture. Release the mouse button, and no data will be written to any node.</summary>
     [AvaloniaFact]
     public async Task SwitchingNodesDuringAHeldTitleDragCancelsTheGestureBeforeChangingTheTarget()
     {
@@ -386,7 +386,7 @@ public sealed class SharedMaskPropertyEditingUiTests
         }
     }
 
-    /// <summary>折叠、语言及主题切换保留原始草稿、共享身份和工程快照。</summary>
+    /// <summary>Folding, language, and theme switching retain the original draft, shared identities, and project snapshots.</summary>
     [AvaloniaFact]
     public async Task CollapseLanguageAndThemeChangesPreserveSharedInvalidDraftWithoutWritingTheProject()
     {
@@ -439,7 +439,7 @@ public sealed class SharedMaskPropertyEditingUiTests
         }
     }
 
-    /// <summary>深浅主题的宽窄面板渲染共享蒙版行，按既有环境变量输出验收截图。</summary>
+    /// <summary>For renders of wide and narrow panels with different themes, share the mask lines according to the existing environment variables, and output acceptance screenshots accordingly.</summary>
     [AvaloniaTheory]
     [InlineData(260, false)]
     [InlineData(260, true)]

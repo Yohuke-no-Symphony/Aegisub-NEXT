@@ -2,6 +2,6 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>模板编辑接收的纯文字测量结果；资源失败以可显示的诊断文本返回。</summary>
+/// <summary>The template edits the received plain-text measurement results. If there are resource-related failures, diagnostic messages will be returned instead.</summary>
 public sealed record SubtitlePositionMeasurement(SubtitlePosition? Position,
     LayerPositionDraftGeometry? Geometry, string? Error = null);

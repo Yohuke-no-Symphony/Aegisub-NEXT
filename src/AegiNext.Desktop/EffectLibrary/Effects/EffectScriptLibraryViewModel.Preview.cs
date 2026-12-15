@@ -41,7 +41,7 @@ public sealed partial class EffectScriptLibraryViewModel
     public EffectScriptParameterDraftSet? PreviewParameters => previewParameters;
     public bool HasPreviewParameters => previewParameters?.Rows.Count > 0;
 
-    /// <summary>只更新预览候选，保持源码声明与模板存储不变。</summary>
+    /// <summary>Only the preview candidates are updated. The original source code and template files remain unchanged.</summary>
     public void CommitPreviewParameters()
     {
         if (previewParameters?.TryCapture(out _) == false)
@@ -159,7 +159,7 @@ public sealed partial class EffectScriptLibraryViewModel
         }
     }
 
-    /// <summary>同步个人样式候选，保留稳定选择；被删除的样式回退到预览默认样式。</summary>
+    /// <summary>Synchronize individual style candidates while maintaining a stable selection. Styles that are deleted will revert to the default preview style.</summary>
     public void UpdatePreviewStyles(IEnumerable<SubtitleStylePreset> presets)
     {
         ArgumentNullException.ThrowIfNull(presets);

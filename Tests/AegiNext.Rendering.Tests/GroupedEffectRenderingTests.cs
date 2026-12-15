@@ -6,10 +6,10 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Tests;
 
-/// <summary>验证分组脚本的编译结果进入真实塑形、绘制和布局缓存链路。</summary>
+/// <summary>Verify the compilation results of the script and ensure they are properly integrated into the real-time shaping, rendering, and layout caching process.</summary>
 public sealed class GroupedEffectRenderingTests
 {
-    /// <summary>逐字错峰只改变当前组的可见位置或缩放，保留整句及连字的原始布局。</summary>
+    /// <summary>Translating "position" into English as "position" means that it only changes the visible position of the current group or its scale, while maintaining the original layout of the entire sentence and words.</summary>
     [Theory]
     [InlineData("ABCD", false)]
     [InlineData("ABCD", true)]
@@ -49,7 +49,7 @@ public sealed class GroupedEffectRenderingTests
         Assert.Equal(plain.Graphemes[0].Bounds, returned.Graphemes[0].Bounds);
     }
 
-    /// <summary>跨字体的两字组和硬行组共用组中心，局部缩放不重排其他行。</summary>
+    /// <summary>The two groups of characters across different fonts and the hard-line group share a common center. Local scaling does not affect the arrangement of other rows.</summary>
     [Theory]
     [InlineData("chunk(2)")]
     [InlineData("line")]

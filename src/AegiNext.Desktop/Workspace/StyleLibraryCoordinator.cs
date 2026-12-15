@@ -134,7 +134,7 @@ internal sealed class StyleLibraryCoordinator(WorkbenchSession session, IWorkben
         AegiTaskExecutionContext context)
     {
         var target = session.StyleLibrary.Snapshot.Presets.FirstOrDefault(value => value.Id == presetId) ??
-            throw new KeyNotFoundException("待覆盖的字幕样式不存在。");
+            throw new KeyNotFoundException("The subtitle style selected for replacement does not exist.");
         var result = await SubtitleStylePresetService.CaptureAsync(target.Name, cue.Style, captured, directory,
             session.ApplicationContext.FontSource, presetId, context.CancellationToken);
         context.EnterCommit();
@@ -183,9 +183,9 @@ internal sealed class StyleLibraryCoordinator(WorkbenchSession session, IWorkben
         var captured = session.Editor.Snapshot;
         var inputRevision = session.TaskInputRevision;
         var preset = session.StyleLibrary.Snapshot.Presets.FirstOrDefault(value => value.Id == presetId) ??
-            throw new KeyNotFoundException("字幕样式预设不存在。");
+            throw new KeyNotFoundException("The preset for subtitle styles does not exist.");
         var track = captured.Tracks.FirstOrDefault(value => value.Id == trackId) ??
-            throw new KeyNotFoundException("字幕轨道不存在。");
+            throw new KeyNotFoundException("The subtitle track does not exist.");
         var count = session.ClipIndex.GetTrackSubtitles(trackId).Length;
         var decision = count == 0 ? TrackStyleUpdateDecision.DEFAULT_ONLY :
             await dialogs.ConfirmTrackStyleChangeAsync(track.Name, preset.Name, count);
@@ -239,7 +239,7 @@ internal sealed class StyleLibraryCoordinator(WorkbenchSession session, IWorkben
     {
         cancellationToken.ThrowIfCancellationRequested();
         var track = trackId is { } id ? project.Tracks.FirstOrDefault(value => value.Id == id) ??
-            throw new KeyNotFoundException("字幕轨道不存在。") : null;
+            throw new KeyNotFoundException("The subtitle track does not exist.") : null;
         if (track is { AutoApplyStyle: true, DefaultStyle: { } defaultStyle })
         {
             return Task.FromResult(new PreparedSubtitleStyle(project, defaultStyle, track.StylePresetName!, track.StylePresetId));

@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>原生平面三维旋转、透视和轴心保位共用的纯数学契约。</summary>
+/// <summary>A pure mathematical contract that combines native 3D rotation, perspective, and maintaining the origin position.</summary>
 public static class SceneProjection
 {
     public const double DEFAULT_DISTANCE = 312.5;
@@ -8,16 +8,16 @@ public static class SceneProjection
     public const double MAX_DISTANCE = 1e9;
     public const double NEAR_PLANE_RATIO = 1d / 16384;
 
-    /// <summary>判断该姿态是否需要深度补偿及透视几何。</summary>
+    /// <summary>Determine whether depth compensation and perspective geometry are necessary for this pose.</summary>
     public static bool RequiresPerspective(LayerTransform transform) =>
         Math.IEEERemainder(transform.RotationX, 360) != 0 ||
         Math.IEEERemainder(transform.RotationY, 360) != 0 || transform.ProjectionTranslation.Z != 0;
 
-    /// <summary>对局部二维位移先缩放，再按 Z、X、Y 依次旋转。</summary>
+    /// <summary>First, perform a scaling operation on the local two-dimensional displacement. Then, rotate the object along the Z, X, and Y axes in sequence.</summary>
     public static SceneVector3 RotateScaled(ScenePoint delta, LayerTransform transform) =>
         Rotate(new(delta.X * transform.Scale.X, delta.Y * transform.Scale.Y, 0), transform);
 
-    /// <summary>按 Z、X、Y 顺序旋转三维向量，原始多圈参数保持不变。</summary>
+    /// <summary>Rotate the three-dimensional vector in the order of Z, X, Y. The original parameters remain unchanged over multiple rotations.</summary>
     public static SceneVector3 Rotate(SceneVector3 value, LayerTransform transform)
     {
         var z = SinCos(transform.Rotation);
@@ -30,7 +30,7 @@ public static class SceneProjection
         return new(y.Cos * zx + y.Sin * xz, xy, -y.Sin * zx + y.Cos * xz);
     }
 
-    /// <summary>创建以原生输出位置为透视中心的投影，分母为 (distance + depth) / distance。</summary>
+    /// <summary>Create a projection with the native output position as the center of perspective, where the denominator is (distance + depth) / distance.</summary>
     public static ProjectionMatrix3x3 CreateMatrix(LayerTransform transform, ScenePoint pivot, ScenePoint center)
     {
         ArgumentNullException.ThrowIfNull(transform);

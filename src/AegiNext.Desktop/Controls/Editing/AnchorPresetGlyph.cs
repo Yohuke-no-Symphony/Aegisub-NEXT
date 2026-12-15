@@ -5,7 +5,7 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>非拉伸预设的矢量示意；实点标记 anchor，空心环标记当前 pivot 对应的预设。</summary>
+/// <summary>The vector diagram for the preset without stretching; solid dots indicate anchors, and hollow circles indicate the presets corresponding to the current pivot.</summary>
 public sealed class AnchorPresetGlyph : Control
 {
     public static readonly StyledProperty<IBrush?> ForegroundProperty =
@@ -37,7 +37,7 @@ public sealed class AnchorPresetGlyph : Control
         set => SetValue(IsPivotSelectedProperty, value);
     }
 
-    /// <summary>按照控件尺寸绘制父画布与单点锚点；没有拉伸边或矩形布局含义。</summary>
+    /// <summary>Draw the parent canvas and single-anchor points according to the control size; there are no stretched edges or rectangular layouts involved.</summary>
     public override void Render(DrawingContext context)
     {
         base.Render(context);

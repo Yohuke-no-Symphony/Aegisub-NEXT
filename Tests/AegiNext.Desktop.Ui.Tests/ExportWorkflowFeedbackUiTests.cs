@@ -5,10 +5,10 @@ using Avalonia.Headless.XUnit;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证压制失败反馈、默认输出及会话关闭边界。</summary>
+/// <summary>Verify the feedback from rendered video export, default output settings, and session closure boundaries.</summary>
 public sealed class ExportWorkflowFeedbackUiTests
 {
-    /// <summary>编码失败只提示和记录一次，结束进度并允许重试。</summary>
+    /// <summary>If the encoding fails, only a message will be displayed and recorded once. Then, the process can be resumed by allowing for retries.</summary>
     [AvaloniaFact]
     public async Task EncodingFailureShowsOneDialogAndLogAndRestoresCommands()
     {
@@ -41,7 +41,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Equal(failedStatus, session.ViewModel.Export.Status);
     }
 
-    /// <summary>输入校验失败也提示原因；修正输入后可成功压制。</summary>
+    /// <summary>Even when the input validation fails, the reason is also displayed; correcting the input allows for successful rendering of the video export.</summary>
     [AvaloniaFact]
     public async Task InvalidInputShowsErrorAndCorrectedInputCanExport()
     {
@@ -69,7 +69,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Null(session.LastError);
     }
 
-    /// <summary>选择输出失败也提示一次，并恢复开始压制的可用状态。</summary>
+    /// <summary>Selecting the output option fails, but a prompt is given once. Then, the available state for rendering video export is restored.</summary>
     [AvaloniaFact]
     public async Task PickerFailureShowsErrorAndClearsChoosingState()
     {
@@ -87,7 +87,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Equal(0, context.ExportService.RequestCount);
     }
 
-    /// <summary>任务资源准备失败仍通过统一错误出口提示且不启动编码。</summary>
+    /// <summary>Failed to prepare task resources. The system has reported an error, and no attempt has been made to implement error handling mechanisms.</summary>
     [AvaloniaFact]
     public async Task TaskSubmissionFailureShowsErrorWithoutStartingEncoding()
     {
@@ -105,7 +105,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Equal(0, context.ExportService.RequestCount);
     }
 
-    /// <summary>保存项目的压制默认创建输出目录并建议带时间戳的文件名。</summary>
+    /// <summary>The rendered video export saves the project by default, and it is recommended to use file names with timestamps.</summary>
     [AvaloniaFact]
     public async Task SavedProjectSuggestsOutputDirectoryAndTimestampedProjectName()
     {
@@ -124,7 +124,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Equal(0, context.ExportService.RequestCount);
     }
 
-    /// <summary>无法创建默认输出目录时提示失败，不打开选择器或启动编码。</summary>
+    /// <summary>Failed to create the default output directory. No selector was opened, and encoding also failed to be initiated.</summary>
     [AvaloniaFact]
     public async Task OutputDirectoryCreationFailureIsReportedBeforeOpeningPicker()
     {
@@ -144,7 +144,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Equal(0, context.ExportService.RequestCount);
     }
 
-    /// <summary>未保存工程不将成片建议到关闭时会被删除的临时工程目录。</summary>
+    /// <summary>Projects that are not saved will be deleted from the temporary project directory, which is recommended to be closed.</summary>
     [AvaloniaFact]
     public async Task UnsavedProjectDoesNotSuggestScratchOutputDirectory()
     {
@@ -159,7 +159,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Empty(context.Dialogs.ErrorMessages);
     }
 
-    /// <summary>面板选择 MKV 后保存到用户确认的目录和路径。</summary>
+    /// <summary>After selecting MKV, the panel will be saved to the directory and path confirmed by the user.</summary>
     [AvaloniaFact]
     public async Task ExplicitMkvOutputOverridesDefaultSuggestion()
     {
@@ -180,7 +180,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Empty(context.Dialogs.ErrorMessages);
     }
 
-    /// <summary>取消选择和主动取消编码均不显示失败弹窗。</summary>
+    /// <summary>Neither selecting items nor actively canceling the encoding process will cause any error messages to be displayed.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -203,7 +203,7 @@ public sealed class ExportWorkflowFeedbackUiTests
         Assert.Null(context.Session.LastError);
     }
 
-    /// <summary>关闭工程会取消尚待确认的错误窗口，避免阻塞资源释放。</summary>
+    /// <summary>Closing the project will close any error windows that are still pending confirmation, preventing resource blocking and freeing up resources.</summary>
     [AvaloniaFact]
     public async Task ClosingCancelsPendingErrorDialogAndDrainsExport()
     {

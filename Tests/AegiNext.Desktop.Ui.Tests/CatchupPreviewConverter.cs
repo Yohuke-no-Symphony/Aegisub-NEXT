@@ -13,7 +13,7 @@ internal sealed class CatchupPreviewConverter : IVideoPreviewConverter
     internal void Block(byte marker) => Volatile.Write(ref blockedMarker, marker);
     internal void Release() => release.TrySetResult();
 
-    /// <summary>暂停指定帧的转换，以验证过期画面叠层的真实工作台接线。</summary>
+    /// <summary>Pause the conversion of the specified frame to verify the actual wiring of the expired image layers on the workbench.</summary>
     public SdrVideoFrame Convert(IVideoFrame frame, CancellationToken cancellationToken = default)
     {
         var marker = frame.CopyPlane(0)[0];

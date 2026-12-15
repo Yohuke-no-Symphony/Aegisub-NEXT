@@ -7,11 +7,11 @@ using AegiNext.Media.Playback;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证未完成的定位向播放命令交接时保留目标、播放意图和音频时钟。</summary>
+/// <summary>Verified that when handing over incomplete playback commands, the target, playback intent, and audio clock are properly retained.</summary>
 [Collection("Workspace session")]
 public sealed class PendingSeekPlaybackTests
 {
-    /// <summary>解码尚未完成时播放，目标不回跳，完成后音视频从同一位置继续推进。</summary>
+    /// <summary>Play when decoding is not completed. The target does not return to its original position. After completion, the audio and video continue from the same position.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -70,7 +70,7 @@ public sealed class PendingSeekPlaybackTests
         }
     }
 
-    /// <summary>待定位时连续切换播放和暂停，以最后一次意图完成，旧命令不能恢复播放。</summary>
+    /// <summary>During the positioning process, switch between playing and pausing continuously. Try to complete the process in one go. Any previous commands cannot be used to resume playback.</summary>
     [Theory]
     [InlineData(false, 2)]
     [InlineData(false, 3)]
@@ -118,7 +118,7 @@ public sealed class PendingSeekPlaybackTests
         }
     }
 
-    /// <summary>等待定位的播放命令可被新的跳转接管，不能迟到恢复旧目标。</summary>
+    /// <summary>The playback commands that are waiting to be located can be taken over by the new controller. It is not possible for them to fail and cause the old target to remain active.</summary>
     [Fact]
     public async Task NewSeekSupersedesThePendingPlayAndRetainsItsPlayingIntent()
     {

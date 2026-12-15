@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>图片文件由工程托管，或保持对原始文件的链接；逻辑素材目录与存储位置独立。</summary>
+/// <summary>Image files are hosted by the project, or links to the original files are maintained. The logical material directories and storage locations are independent of each other.</summary>
 public enum ProjectAssetStorage
 {
     MANAGED,

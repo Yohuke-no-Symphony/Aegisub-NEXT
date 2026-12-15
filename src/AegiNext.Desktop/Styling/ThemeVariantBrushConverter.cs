@@ -6,7 +6,7 @@ using Avalonia.Styling;
 
 namespace AegiNext.Desktop.Styling;
 
-/// <summary>根据控件的实际主题，从浅色和深色画刷中选择当前画刷。</summary>
+/// <summary>Based on the actual theme of the control, select the appropriate brush from the light and dark brushes options.</summary>
 public sealed class ThemeVariantBrushConverter : IMultiValueConverter
 {
     /// <inheritdoc />

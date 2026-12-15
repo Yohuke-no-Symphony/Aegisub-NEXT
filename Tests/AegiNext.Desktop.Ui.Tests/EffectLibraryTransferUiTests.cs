@@ -380,7 +380,7 @@ public sealed class EffectLibraryTransferUiTests
         };
         using var model = new EffectLibraryTransferViewModel();
         using var coordinator = new EffectLibraryTransferCoordinator(context, model, dialogs,
-            () => throw new InvalidOperationException("导出不应处理草稿。"));
+            () => throw new InvalidOperationException("Export should not process drafts."));
         var changes = 0;
         model.PropertyChanged += (_, _) => changes++;
 
@@ -423,7 +423,7 @@ public sealed class EffectLibraryTransferUiTests
         };
         using var model = new EffectLibraryTransferViewModel();
         using var coordinator = new EffectLibraryTransferCoordinator(context, model, dialogs,
-            () => throw new InvalidOperationException("导出不应处理草稿。"));
+            () => throw new InvalidOperationException("Export should not process drafts."));
         var changes = 0;
         model.PropertyChanged += (_, _) => changes++;
 
@@ -571,7 +571,7 @@ public sealed class EffectLibraryTransferUiTests
             snapshot.Styles.Presets, snapshot.Effects.Presets, EffectLibraryExportFormat.PACKAGE), dialogs, token);
         using var model = new EffectLibraryTransferViewModel();
         using var coordinator = new EffectLibraryTransferCoordinator(context, model, dialogs,
-            () => throw new InvalidOperationException("导出不应处理草稿。"));
+            () => throw new InvalidOperationException("Export should not process drafts."));
         var operation = coordinator.ExportDialogAsync();
         await context.RunStyleOperationAsync(() => context.StyleLibrary.UpsertAsync(style with { Name = "Changed" }));
         var output = Path.Combine(environment.DirectoryPath, "selected.aegilibrary");

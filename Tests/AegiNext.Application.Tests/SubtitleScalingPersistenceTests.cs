@@ -7,10 +7,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application.Tests;
 
-/// <summary>验证字幕参考尺寸的严格存储及旧工程、样式库的兼容迁移。</summary>
+/// <summary>Verifying the strict storage of subtitle reference sizes and the compatible migration of old project and style libraries.</summary>
 public sealed class SubtitleScalingPersistenceTests
 {
-    /// <summary>旧工程的完整样式以原画布作为参考，所有加载入口保留原样式与文件。</summary>
+    /// <summary>The complete style of the old project is based on the original artwork. All the loading entries maintain their original styles and files.</summary>
     [Theory]
     [InlineData(3)]
     [InlineData(4)]
@@ -43,7 +43,7 @@ public sealed class SubtitleScalingPersistenceTests
         Assert.False(root["subtitles"]![0]!["style"]!.AsObject().ContainsKey("scaling"));
     }
 
-    /// <summary>旧工程缺省或空的轨道默认样式不会生成新的样式对象。</summary>
+    /// <summary>The default or empty style for old projects will not generate new style objects.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -64,7 +64,7 @@ public sealed class SubtitleScalingPersistenceTests
         }
     }
 
-    /// <summary>旧样式库统一补齐 1080p 参考与居中匹配权重，并保持原预设数据。</summary>
+    /// <summary>The old style library has been updated to include weights for 1080p reference and centering matching, while maintaining the original preset data.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -78,7 +78,7 @@ public sealed class SubtitleScalingPersistenceTests
         Assert.Throws<InvalidDataException>(() => SubtitleStylePresetMetadataStore.Deserialize(bytes));
     }
 
-    /// <summary>当前工程和样式库完整保留用户设定的参考尺寸与匹配权重。</summary>
+    /// <summary>The current project and style library retain all of the user-defined reference dimensions and matching weights.</summary>
     [Fact]
     public void CurrentProjectAndLibraryRoundTripCustomScaling()
     {
@@ -98,7 +98,7 @@ public sealed class SubtitleScalingPersistenceTests
         Assert.Equal(SubtitleStylePresetCollection.CURRENT_VERSION, SubtitleStylePresetMetadataStore.Deserialize(bytes).Version);
     }
 
-    /// <summary>当前完整样式拒绝缺失、空、未知、不完整或非法的参考设置。</summary>
+    /// <summary>The current complete style refuses to accept missing, empty, unknown, incomplete, or invalid reference settings.</summary>
     [Theory]
     [InlineData("missing")]
     [InlineData("null")]
@@ -129,7 +129,7 @@ public sealed class SubtitleScalingPersistenceTests
         Assert.Throws<InvalidDataException>(() => SubtitleStylePresetMetadataStore.Deserialize(Encode(library)));
     }
 
-    /// <summary>任何旧版本都不能携带未声明的参考设置，即使字段值为空。</summary>
+    /// <summary>Any previous versions cannot carry undeclared reference settings, even if the field values are empty.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -159,7 +159,7 @@ public sealed class SubtitleScalingPersistenceTests
         }
     }
 
-    /// <summary>参考设置的转义重复键在迁移或反序列化前被各加载入口拒绝。</summary>
+    /// <summary>The escaped duplicate keys set in the configuration were rejected by each loading mechanism before being migrated or deserialized.</summary>
     [Fact]
     public async Task EscapedDuplicateScalingKeysAreRejected()
     {

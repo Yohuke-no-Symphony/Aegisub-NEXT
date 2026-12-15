@@ -225,7 +225,7 @@ internal sealed class FontNamePreviewPresenter : Decorator, IDisposable
         }
         catch (Exception error)
         {
-            Trace.TraceError("字体名称预览失败：{0}", error);
+            Trace.TraceError("Font name preview failed: {0}", error);
         }
         finally
         {

@@ -1,4 +1,4 @@
 namespace AegiNext.Desktop.I18n;
 
-/// <summary>记录被排除的语言资源及其加载原因。</summary>
+/// <summary>The language resources that were excluded from the records, along with the reasons for their exclusion, are listed here.</summary>
 public sealed record LocalizationDiagnostic(string FilePath, string Message);

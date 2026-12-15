@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>有序变换的目标值插值或相对系数乘法。</summary>
+/// <summary>The target value is interpolated using interpolation or relative coefficient multiplication in the transform.</summary>
 public enum AnimationTransformMode
 {
     INTERPOLATE_TO = 0,

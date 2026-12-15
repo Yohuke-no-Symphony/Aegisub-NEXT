@@ -6,7 +6,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>将 ASS 字幕、原生图形、蒙版及动画作为完整批次原子导入。</summary>
+    /// <summary>Import ASS subtitles, native graphics, masks, and animations as complete batch atoms.</summary>
     public static ProjectDocument ImportSubtitleLines(ProjectDocument document, AssImportResult imported, string name)
     {
         ArgumentNullException.ThrowIfNull(imported);
@@ -75,7 +75,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>一次准备整批字幕的新独立轨道；保留样式与来源叠覆顺序，将重叠区间分到独立轨道。</summary>
+    /// <summary>Prepare a new independent track for the entire subtitle batch at once; retain the style and stacking order of the source, and divide the overlapping regions into separate tracks.</summary>
     public static ProjectDocument ImportSubtitleLines(ProjectDocument document, IEnumerable<SubtitleLine> lines, string name)
     {
         ArgumentNullException.ThrowIfNull(lines);

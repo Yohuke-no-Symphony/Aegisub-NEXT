@@ -3,7 +3,7 @@ using Avalonia.Data.Converters;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>为双精度草稿保留权威文本，decimal 值只用于数值控件的显示投影。</summary>
+/// <summary>The draft for double-precision values retains authoritative text. Decimal values are only used for the display projection of numerical controls.</summary>
 internal sealed class FiniteDoubleDraftConverter(NumericDraftInput input) : IValueConverter
 {
     /// <inheritdoc />

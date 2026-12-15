@@ -2,11 +2,11 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证共享动画属性编辑状态、目标身份及草稿事务。</summary>
+/// <summary>Verify the edit status of shared animation properties, target identities, and draft transactions.</summary>
 [Collection("Workspace session")]
 public sealed class AnimationPropertyEditingCoordinatorTests
 {
-    /// <summary>同一属性目标复用状态，刷新保留无效草稿且不修改工程。</summary>
+    /// <summary>For projects with the same attribute targets, the state is reused. The invalid drafts are refreshed and retained, and no modifications are made to the project.</summary>
     [Fact]
     public async Task SameTargetReusesTheRowAndInspectorRefreshPreservesInvalidDraftWithoutWritingTheProject()
     {
@@ -36,7 +36,7 @@ public sealed class AnimationPropertyEditingCoordinatorTests
         Assert.False(session.PropertyEditing.HasDrafts);
     }
 
-    /// <summary>不同节点的同名属性具有独立完整身份，不共享草稿。</summary>
+    /// <summary>Properties with the same name on different nodes have independent identities and do not share the draft.</summary>
     [Fact]
     public async Task NodeTargetsUseDistinctRowsAndFieldKeysIncludingTheirNodeIdentity()
     {
@@ -70,7 +70,7 @@ public sealed class AnimationPropertyEditingCoordinatorTests
         firstRow.Restore(firstRow.XFieldKey);
     }
 
-    /// <summary>不同面板来源的多属性草稿合并提交，一次撤销恢复源快照。</summary>
+    /// <summary>Merge and commit multiple attributes from different panel sources. Restore the source snapshot at once.</summary>
     [Fact]
     public async Task TwoPropertyDraftsCommitOnceAndOneUndoRestoresBothValuesAndTheOriginalSnapshot()
     {
@@ -102,7 +102,7 @@ public sealed class AnimationPropertyEditingCoordinatorTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>仅恢复向量X不能解除仍有Y草稿的冻结来源或绕过文档冲突。</summary>
+    /// <summary>Restoring only vector X cannot resolve the frozen source where Y's draft still exists, nor can it bypass document conflicts.</summary>
     [Fact]
     public async Task RestoringOneVectorComponentKeepsTheRemainingDraftBoundToItsSource()
     {
@@ -140,7 +140,7 @@ public sealed class AnimationPropertyEditingCoordinatorTests
         }
     }
 
-    /// <summary>节点删除后淘汰对应属性状态，清理过程不写入工程或新增撤销记录。</summary>
+    /// <summary>After a node is deleted, the corresponding attribute status is cleared. The cleanup process does not result in any records being written to the project or added as a cancellation record.</summary>
     [Fact]
     public async Task RemovingANodeEvictsItsCachedRowsWithoutAnotherProjectWrite()
     {

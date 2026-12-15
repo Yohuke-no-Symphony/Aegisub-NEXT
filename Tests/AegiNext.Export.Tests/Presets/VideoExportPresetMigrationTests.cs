@@ -5,10 +5,10 @@ using Utf8Encoding = System.Text.Encoding;
 
 namespace AegiNext.Export.Tests.Presets;
 
-/// <summary>验证旧压制预设升级到具备具体输出容器的 v3 合同。</summary>
+/// <summary>Verify the upgrade of the old rendered video export preset to the v3 contract with specific output containers.</summary>
 public sealed class VideoExportPresetMigrationTests
 {
-    /// <summary>v1 和 v2 缺少格式时补充编码器默认值，身份和非活动参数保持原样。</summary>
+    /// <summary>When v1 and v2 lack formatting, use the default values of the encoder. Identity and inactive parameters remain unchanged.</summary>
     [Theory]
     [InlineData(1, VideoCodec.Auto, VideoContainerFormat.MP4)]
     [InlineData(1, VideoCodec.H264, VideoContainerFormat.MP4)]
@@ -38,7 +38,7 @@ public sealed class VideoExportPresetMigrationTests
         Assert.Null(saved["presets"]![0]!["settings"]!["crf"]);
     }
 
-    /// <summary>迁移只补格式，不能掩盖旧文档的缺失、未知或非法字段。</summary>
+    /// <summary>The migration only fixes the format, and cannot compensate for the absence, unknown, or invalid fields present in the old documents.</summary>
     [Theory]
     [InlineData(1, "preset")]
     [InlineData(1, "codec")]
@@ -52,7 +52,7 @@ public sealed class VideoExportPresetMigrationTests
         Assert.Throws<InvalidDataException>(() => VideoExportPresetStore.Deserialize(Utf8Encoding.UTF8.GetBytes(document.ToJsonString())));
     }
 
-    /// <summary>旧文档升级仍拒绝未知字段、整数枚举和重复字段。</summary>
+    /// <summary>The upgrade of old documents still refuses to handle unknown fields, integer enumerations, and duplicate fields.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -71,7 +71,7 @@ public sealed class VideoExportPresetMigrationTests
         Assert.Throws<InvalidDataException>(() => VideoExportPresetStore.Deserialize(Utf8Encoding.UTF8.GetBytes(duplicate)));
     }
 
-    /// <summary>新增容器在 v3 中完整往返，不改变自动兼容值或明确选择。</summary>
+    /// <summary>The new container will perform full round-trip operations at v3. There is no need to change the automatic compatibility settings or make any explicit choices.</summary>
     [Theory]
     [InlineData(VideoContainerFormat.AUTO)]
     [InlineData(VideoContainerFormat.MP4)]

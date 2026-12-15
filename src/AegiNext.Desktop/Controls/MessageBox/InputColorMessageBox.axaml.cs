@@ -3,19 +3,19 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>使用色轮、RGBA、HEX 和共享色板选择颜色。</summary>
+/// <summary>Use the color wheel, RGBA, HEX and shared palette to select colors.</summary>
 public sealed partial class InputColorMessageBox : MessageBoxWindow
 {
     private readonly TextBox hex;
 
-    /// <summary>构造 XAML 预览窗口。</summary>
+    /// <summary>Construct the XAML preview window.</summary>
     public InputColorMessageBox()
     {
         AvaloniaXamlLoader.Load(this);
         hex = this.FindControl<TextBox>("ColorHex")!;
     }
 
-    /// <summary>按指定的初始值和色板创建颜色输入窗口。</summary>
+    /// <summary>Create a color input window using the specified initial values and palette.</summary>
     public InputColorMessageBox(InputColorMessageBoxArgs args) : this(args, new InputColorMessageBoxViewModel(args))
     {
     }

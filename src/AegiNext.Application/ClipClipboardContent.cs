@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Application;
 
-/// <summary>同工程剪贴板的不可变片段快照，固定源轨道顺序和复制时的轨道基准，资源保留工程身份。</summary>
+/// <summary>The immutable clip snapshot of the same project clipboard ensures a fixed order of the source track and the track reference during copying, while retaining the project's identity for resources.</summary>
 public sealed record ClipClipboardContent(
     Guid SourceProjectId,
     Guid PrimaryId,

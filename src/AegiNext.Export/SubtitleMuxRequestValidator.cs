@@ -12,12 +12,12 @@ internal static class SubtitleMuxRequestValidator
         ArgumentException.ThrowIfNullOrWhiteSpace(request.OutputPath);
         if (!Path.IsPathFullyQualified(request.ProjectDirectory) || !Path.IsPathFullyQualified(request.OutputPath))
         {
-            throw new ArgumentException("项目目录和输出文件必须使用完整路径。", nameof(request));
+            throw new ArgumentException("The project directory and output files must use full paths.", nameof(request));
         }
 
         if (request.Project.Media is null || request.Project.Subtitles.IsEmpty)
         {
-            throw new ArgumentException("内挂字幕需要媒体绑定和至少一条工程字幕。", nameof(request));
+            throw new ArgumentException("To add subtitle, media binding is required, and there must be at least one project subtitle.", nameof(request));
         }
 
         if (request.Project.Media.VideoStreamIndex is null)

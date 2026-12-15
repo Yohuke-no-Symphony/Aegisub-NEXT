@@ -3,5 +3,5 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>与合成器共用排版的工程像素测量快照；Position.Offset 与 Bounds 均为画布单位，没有墨迹时使用逻辑回退边界。</summary>
+/// <summary>The project snapshot shared with the synthesizer for layout measurement; both Position.Offset and Bounds are in canvas units, and no ink is used, so logical backoff boundaries apply.</summary>
 public sealed record SubtitlePlacementMeasurement(SubtitlePosition Position, SKRect Bounds, bool HasInk);

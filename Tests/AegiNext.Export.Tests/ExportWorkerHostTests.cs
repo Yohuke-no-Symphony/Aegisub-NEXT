@@ -5,10 +5,10 @@ using AegiNext.Export.Worker;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>独立 worker 公共入口的协议验证与工程加载错误边界。</summary>
+/// <summary>Protocol verification and project loading errors at the public entrance of independent workers.</summary>
 public sealed class ExportWorkerHostTests
 {
-    /// <summary>空输入在加载工程和原生模块前产生唯一错误回执。</summary>
+    /// <summary>An empty input generates a unique error report before loading the project and native modules.</summary>
     [Fact]
     public async Task MissingInputReturnsProtocolErrorWithoutLoadingProject()
     {
@@ -31,7 +31,7 @@ public sealed class ExportWorkerHostTests
         Assert.Contains(nameof(InvalidDataException), errors.ToString(), StringComparison.Ordinal);
     }
 
-    /// <summary>旧协议必须在调用应用反序列化前拒绝，有效协议则保留应用加载错误。</summary>
+    /// <summary>Old protocols must be rejected before deserialization occurs in the application. Valid protocols, on the other hand, allow applications to continue loading even if there are errors during deserialization.</summary>
     [Theory]
     [InlineData(0, false)]
     [InlineData(3, false)]

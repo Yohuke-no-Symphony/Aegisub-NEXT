@@ -108,7 +108,7 @@ public sealed class EffectScriptTextRangeTests
             new(AnimationProperty.FONT_SIZE, TextRangeId: range.Id), line));
 
         Assert.Equal(4, error.Line);
-        Assert.Contains("混合", error.Message);
+        Assert.Contains("mixed", error.Message);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class EffectScriptTextRangeTests
             new() { SubtitleId = line.Id }, line.Style, new(AnimationProperty.FONT_SIZE, TextRangeId: range.Id), line));
 
         Assert.Equal(6, error.Line);
-        Assert.Contains("混合", error.Message);
+        Assert.Contains("mixed", error.Message);
     }
 
     [Theory]

@@ -1,7 +1,7 @@
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 保留来源色彩名称，包括未知或将来扩展的名称；不根据位深推断 HDR。
+/// Retain the names of sources, including those that are unknown or may be expanded in the future; do not infer HDR based on the depth of the bits.
 /// </summary>
 public sealed record MediaColorInfo
 {

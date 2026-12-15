@@ -94,7 +94,7 @@ internal sealed class EffectPresetPreviewRenderer : IEffectPresetPreviewRenderer
     {
         if (Environment.CurrentManagedThreadId != ownerThread)
         {
-            throw new InvalidOperationException("特效预览渲染器必须在创建线程上使用和释放。");
+            throw new InvalidOperationException("The effect preview renderer must be used and released on the thread that creates it.");
         }
     }
 

@@ -8,11 +8,11 @@ internal static class WorkspaceProbeProfile
     {
         if (Directory.Exists(options.ProfileDirectory))
         {
-            throw new InvalidOperationException("诊断目录必须是尚未创建的独立目录。");
+            throw new InvalidOperationException("The diagnostic directory must be an independent directory that has not yet been created.");
         }
         if (options.SourceProfileDirectory is { } sourceDirectory && !Directory.Exists(sourceDirectory))
         {
-            throw new DirectoryNotFoundException("诊断来源目录不存在。");
+            throw new DirectoryNotFoundException("The source directory for the probe does not exist.");
         }
 
         Directory.CreateDirectory(options.ProfileDirectory);
@@ -46,7 +46,7 @@ internal static class WorkspaceProbeProfile
         {
             if (new DirectoryInfo(directory).LinkTarget is not null)
             {
-                throw new InvalidDataException("效果库诊断副本不能包含目录链接。");
+                throw new InvalidDataException("The effect library diagnostic copies cannot contain directory links.");
             }
             CopyLibrary(directory, Path.Combine(destination, Path.GetFileName(directory)));
         }

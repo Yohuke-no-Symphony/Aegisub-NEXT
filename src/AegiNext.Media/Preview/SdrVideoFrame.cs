@@ -1,12 +1,12 @@
 namespace AegiNext.Media.Preview;
 
 /// <summary>
-/// 独立的正方形像素 sRGB、不透明 BGRA8 显示图像；行紧密排列且从上到下。
+/// Independent square pixels sRGB, opaque BGRA8 are used to display images. The rows are arranged closely together, from top to bottom.
 /// </summary>
 public sealed class SdrVideoFrame
 {
     /// <summary>
-    /// 验证显示布局并复制输入；后续修改输入数组不会影响图像。
+    /// The layout has been verified, and the input values have been copied. Any subsequent changes to the input array will not affect the image.
     /// </summary>
     public SdrVideoFrame(int width, int height, byte[] pixels) : this(width, height, pixels, false)
     {
@@ -19,19 +19,19 @@ public sealed class SdrVideoFrame
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         if ((long)width * height > SdrPreviewOptions.MAXIMUM_PIXELS)
         {
-            throw new ArgumentOutOfRangeException(nameof(width), "预览图像超过像素上限。");
+            throw new ArgumentOutOfRangeException(nameof(width), "The preview image exceeds the maximum pixel count allowed.");
         }
 
         if (pixels.Length != checked(width * height * 4))
         {
-            throw new ArgumentException("BGRA8 数据长度与图像尺寸不一致。", nameof(pixels));
+            throw new ArgumentException("The BGRA8 data length does not match the image dimensions.", nameof(pixels));
         }
 
         for (var index = 3; index < pixels.Length; index += 4)
         {
             if (pixels[index] != byte.MaxValue)
             {
-                throw new ArgumentException("SDR 视频预览必须为不透明图像。", nameof(pixels));
+                throw new ArgumentException("The SDR video preview must be opaque.", nameof(pixels));
             }
         }
 
@@ -53,7 +53,7 @@ public sealed class SdrVideoFrame
         Pixels = source.Pixels;
     }
 
-    /// <summary>创建独立的图像身份并共享不可变像素，供各次预览交付记录各自的时间与合成状态。</summary>
+    /// <summary>Create independent image identities and share immutable pixels, so that the time and synthesis status of each preview delivery can be recorded separately.</summary>
     public SdrVideoFrame CreateView()
     {
         return new(this);

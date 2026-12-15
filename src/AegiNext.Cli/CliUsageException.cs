@@ -1,4 +1,4 @@
 namespace AegiNext.Cli;
 
-/// <summary>标识用户可通过调整命令参数解决的配置错误。</summary>
+/// <summary>It indicates that the user can resolve configuration errors by adjusting command parameters.</summary>
 public sealed class CliUsageException(string message) : Exception(message);

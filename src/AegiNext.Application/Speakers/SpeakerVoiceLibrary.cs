@@ -4,12 +4,12 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application.Speakers;
 
-/// <summary>本机跨工程角色声库。保留音频参考，使更换声纹模型后仍可重新提取特征。</summary>
+/// <summary>This machine supports cross-project role libraries. Audio references are retained, allowing for the re-extraction of features even after changing the voiceprint model.</summary>
 public sealed class SpeakerVoiceLibrary(string directory)
 {
     private readonly string root = Path.GetFullPath(directory);
 
-    /// <summary>枚举已完成登记的角色。</summary>
+    /// <summary>Enumerated the roles that have been registered.</summary>
     public IReadOnlyList<ProjectSpeaker> ReadProfiles()
     {
         if (!Directory.Exists(root))
@@ -35,7 +35,7 @@ public sealed class SpeakerVoiceLibrary(string directory)
         return profiles.OrderBy(profile => profile.Name, StringComparer.Ordinal).ThenBy(profile => profile.Id).ToArray();
     }
 
-    /// <summary>提交已规范化的独讲话样，同一角色相同的录音只保存一份。</summary>
+    /// <summary>The committed standardized individual voice samples are saved only once for the same role and the same recording.</summary>
     public async Task<ProjectSpeaker> RegisterAsync(ProjectSpeaker profile, string wavPath, CancellationToken token = default)
     {
         profile.Validate();
@@ -85,7 +85,7 @@ public sealed class SpeakerVoiceLibrary(string directory)
         }
     }
 
-    /// <summary>复制本次分析所需的参考录音，任务不受后续声库编辑影响。</summary>
+    /// <summary>The reference recordings required for this analysis are being copied. This task will not be affected by any subsequent edits to the sound library.</summary>
     public async Task<IReadOnlyList<SpeakerVoiceSample>> CaptureAsync(string destination, CancellationToken token = default)
     {
         if (!Directory.Exists(root))
@@ -107,7 +107,7 @@ public sealed class SpeakerVoiceLibrary(string directory)
         return samples;
     }
 
-    /// <summary>移除个人声库中的角色及参考录音。</summary>
+    /// <summary>Remove the characters and reference recordings from the personal sound library.</summary>
     public async Task RemoveAsync(Guid id, CancellationToken token = default)
     {
         await using var registration = await LockAsync(token).ConfigureAwait(false);

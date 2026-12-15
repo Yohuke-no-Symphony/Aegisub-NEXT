@@ -2,18 +2,18 @@ using SkiaSharp;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>限定真实命名字体导出验收的媒体工具、平台及独立／可变 Noto 字体来源。</summary>
+/// <summary>Limit the use of media tools, platforms, and independent/variable Noto fonts that are exported for acceptance.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class MacNotoVariantExportTheoryAttribute : TheoryAttribute
 {
     private const uint FVAR_TAG = 0x66766172;
 
-    /// <summary>缺少验收环境时明确跳过，不把字体回退结果计为命名变体证据。</summary>
+    /// <summary>When the acceptance environment is not available, it should be explicitly skipped. Do not consider the results of font fallback as evidence for naming variants.</summary>
     public MacNotoVariantExportTheoryAttribute()
     {
         if (!OperatingSystem.IsMacOS())
         {
-            Skip = "系统 Noto 命名变体的真实导出验收限定 macOS；Windows 字体后端未在此测试中验收。";
+            Skip = "The true export acceptance criteria for the Noto naming variant of the system is specified in macOS. The Windows font backend was not accepted in this test.";
             return;
         }
 
@@ -27,7 +27,7 @@ public sealed class MacNotoVariantExportTheoryAttribute : TheoryAttribute
         var installed = manager.GetFontFamilies().ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!installed.IsSupersetOf(["Noto Sans SC", "Noto Serif SC"]))
         {
-            Skip = "真实变体导出验收需要已安装 Noto Sans SC 和 Noto Serif SC。";
+            Skip = "The export of real variants requires that Noto Sans SC and Noto Serif SC be installed.";
             return;
         }
 
@@ -35,7 +35,7 @@ public sealed class MacNotoVariantExportTheoryAttribute : TheoryAttribute
             !HasFontSource(manager, "Noto Serif SC", variable: true) ||
             HasFontSource(manager, "Noto Serif SC", variable: false))
         {
-            Skip = "真实变体导出验收需要独立字重 Noto Sans SC，以及只安装可变字体的 Noto Serif SC。";
+            Skip = "For the export of real variants, it is necessary to use Noto Sans SC with independent character weights, and Noto Serif SC, which only supports variable fonts.";
         }
     }
 

@@ -13,10 +13,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证路径进度在特效面板的发现、真实加帧和顺序操作入口。</summary>
+/// <summary>Verifying the progress of the path is carried out at the Discovery, Realistic Frame Addition, and Sequential Operations sections of the Effect panel.</summary>
 public sealed class PathProgressUiTests
 {
-    /// <summary>未启用进度轨时数字禁用，有路径才能加帧，路径区保持入口和说明可见。</summary>
+    /// <summary>When the progress bar is not enabled, numbers are disabled. Frames can only be added when there is a path available. The path area retains the entry and description information.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -40,7 +40,7 @@ public sealed class PathProgressUiTests
         Assert.Same(source, context.Session.DocumentSnapshot);
     }
 
-    /// <summary>真实加帧启用普通进度输入，键盘预览不写工程，Enter 一次提交且 Undo 恢复。</summary>
+    /// <summary>When the project is committed, the normal progress input is enabled. The keyboard preview does not write the project. Enter is used to commit the changes, and the undo function can be used to restore the previous state.</summary>
     [AvaloniaFact]
     public async Task FirstKeyframeButtonEnablesProgressAndKeyboardEditingPreviewsAndCommitsWithOneUndo()
     {
@@ -91,7 +91,7 @@ public sealed class PathProgressUiTests
         }
     }
 
-    /// <summary>顺序进度操作锁住普通数值和关键帧按钮，设置弹窗仅修改冻结操作并一次撤销。</summary>
+    /// <summary>The sequential progress operation locks the regular values and keyframes. The pop-up window is set to only modify the frozen operations and undo them in one go.</summary>
     [AvaloniaFact]
     public async Task OrderedProgressLocksOrdinaryActionsAndItsPopupEditsOnlyTheCapturedOperationWithOneUndo()
     {

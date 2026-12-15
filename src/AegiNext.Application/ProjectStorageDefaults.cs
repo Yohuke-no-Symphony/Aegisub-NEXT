@@ -4,7 +4,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>保留反射和源生成构造器对旧工程省略字段的共同语义。</summary>
+/// <summary>Retains the common semantics of omitted fields in old projects for reflection and source-generation constructors.</summary>
 internal static class ProjectStorageDefaults
 {
     internal static ProjectDocument Restore(ProjectDocument document, JsonElement root)

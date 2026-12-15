@@ -5,12 +5,12 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Desktop.Settings.ColorTags;
 
-/// <summary>个人颜色标签的独立名称与 RGB 草稿。</summary>
+/// <summary>The independent name of the personal color tag is the same as that in the RGB draft.</summary>
 public sealed class SubtitleColorTagSettingsItem : ObservableObject, IDisposable
 {
     private string name;
 
-    /// <summary>从已提交标签建立可编辑草稿。</summary>
+    /// <summary>Create an editable draft based on the committed tags.</summary>
     public SubtitleColorTagSettingsItem(SubtitleColorTag tag)
     {
         SubtitleColorTagValidator.Validate(tag);
@@ -37,7 +37,7 @@ public sealed class SubtitleColorTagSettingsItem : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ColorHex));
     }
 
-    /// <summary>解除局部颜色草稿的状态订阅。</summary>
+    /// <summary>Cancel the subscription for the draft of local colors.</summary>
     public void Dispose()
     {
         ColorDraft.Changed -= OnColorChanged;

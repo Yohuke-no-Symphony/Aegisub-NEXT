@@ -18,7 +18,7 @@ using PathGeometry = AegiNext.Core.Projects.PathGeometry;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>工程坐标画布；可拖拽层位置、贝塞尔锚点及控制柄，组变换参与坐标换算。</summary>
+/// <summary>Project coordinate canvas; allows dragging the position of layers, bezier anchors, and control handles. Group transforms are involved in coordinate conversion.</summary>
 public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkbenchFocusCommandTarget
 {
     private ProjectDocument document = new();
@@ -651,7 +651,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         }
     }
 
-    /// <summary>复用播放会话合成帧及已校验的工程相对半开帧区间；原始帧供暂存手势或编辑端点重绘。</summary>
+    /// <summary>Reuse the synthesized frames of play sessions and the validated project relative to the semi-open frame intervals; the original frames are used for temporarily storing gestures or editing endpoints for redrawing.</summary>
     public void PresentComposite(SdrVideoFrame frame, SdrVideoFrame background, MediaTime? evaluationTime = null,
         ProjectDocument? evaluationDocument = null, bool interactive = false, MediaTime? presentationTime = null,
         MediaTime? presentationEnd = null)
@@ -743,7 +743,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         }
     }
 
-    /// <summary>接收同一播放会话提供的原始 SDR 帧；同步复制到呈现资源，无新增解码器。</summary>
+    /// <summary>Receiving the original SDR frame provided by the same playback session; synchronously copied to the presentation resource, no additional decoders required.</summary>
     public void PresentVideo(SdrVideoFrame frame)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -791,7 +791,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         }
     }
 
-    /// <summary>清除视频背景和当前呈现资源，工程底板随后重新绘制。</summary>
+    /// <summary>Clear the video background and the currently displayed resources, and the project interface will be redrawn later.</summary>
     public void ClearVideo()
     {
         ResetPlaybackPresenter();

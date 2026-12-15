@@ -1,12 +1,12 @@
 namespace AegiNext.Core.Timing;
 
 /// <summary>
-/// 将媒体原点平移到工程零点；默认值为恒等映射，不包含变速或剪辑语义。
+/// Translate the media origin to the project zero point. The default value is an identity mapping, without any speed or clip semantics.
 /// </summary>
 public readonly record struct MediaTimelineMapping
 {
     /// <summary>
-    /// 指定工程零点对应的媒体时间。
+    /// Specify the media time corresponding to the zero point of the project.
     /// </summary>
     public MediaTimelineMapping(MediaTime origin)
     {
@@ -16,7 +16,7 @@ public readonly record struct MediaTimelineMapping
     public MediaTime Origin { get; }
 
     /// <summary>
-    /// 将媒体时间精确映射到工程时间。
+    /// Map media time accurately to project time.
     /// </summary>
     public MediaTime ToProjectTime(MediaTime mediaTime)
     {
@@ -24,7 +24,7 @@ public readonly record struct MediaTimelineMapping
     }
 
     /// <summary>
-    /// 将工程时间精确映射回媒体时间。
+    /// Map the project time accurately back to the media time.
     /// </summary>
     public MediaTime ToMediaTime(MediaTime projectTime)
     {

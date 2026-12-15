@@ -7,7 +7,7 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>通过左右拖动标题编辑数值草稿，释放后发送一次语义提交通知。</summary>
+/// <summary>By dragging the title left and right to edit the draft values, then commit them and send a semantic notification once.</summary>
 public sealed class NumericDragLabel : TextBlock
 {
     public static readonly StyledProperty<NumericDraftInput?> InputProperty =
@@ -30,7 +30,7 @@ public sealed class NumericDragLabel : TextBlock
     private decimal maximum;
     private bool ending;
 
-    /// <summary>创建使用水平调整光标的可聚焦标题。</summary>
+    /// <summary>Created a focused title that uses the horizontal adjustment cursor.</summary>
     public NumericDragLabel()
     {
         Focusable = true;
@@ -40,35 +40,35 @@ public sealed class NumericDragLabel : TextBlock
         AddHandler(PointerPressedEvent, OnTitlePointerPressed, RoutingStrategies.Tunnel);
     }
 
-    /// <summary>取得或设置该标题编辑的数值输入。</summary>
+    /// <summary>Obtains or sets the numerical value for editing the title.</summary>
     public NumericDraftInput? Input
     {
         get => GetValue(InputProperty);
         set => SetValue(InputProperty, value);
     }
 
-    /// <summary>开始后通知消费者冻结业务目标并取消延迟失焦提交。</summary>
+    /// <summary>After starting, notify the consumer to freeze the business target and cancel the delayed commit.</summary>
     public event EventHandler<NumericDragEventArgs>? DragStarted
     {
         add => AddHandler(DragStartedEvent, value);
         remove => RemoveHandler(DragStartedEvent, value);
     }
 
-    /// <summary>释放后通知消费者验证目标并提交一次。</summary>
+    /// <summary>After release, notify the consumer to verify the target and commit it once.</summary>
     public event EventHandler<NumericDragEventArgs>? DragCompleted
     {
         add => AddHandler(DragCompletedEvent, value);
         remove => RemoveHandler(DragCompletedEvent, value);
     }
 
-    /// <summary>取消后通知消费者刷新已恢复的草稿预览。</summary>
+    /// <summary>If canceled, notify the consumer to refresh the restored draft preview.</summary>
     public event EventHandler<NumericDragEventArgs>? DragCanceled
     {
         add => AddHandler(DragCanceledEvent, value);
         remove => RemoveHandler(DragCanceledEvent, value);
     }
 
-    /// <summary>取消未提交手势，恢复开始时的原文和数值投影。</summary>
+    /// <summary>Cancel the uncommitted gestures and restore the original text and numerical projections at the beginning.</summary>
     public void CancelDrag() => EndDrag(false);
 
     /// <inheritdoc />

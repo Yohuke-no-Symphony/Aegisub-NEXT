@@ -4,12 +4,12 @@ using AegiNext.Core.Presets;
 
 namespace AegiNext.Application.Tests.Presets;
 
-/// <summary>所选预设逐文件导出的载荷、文件名与失败清理合同。</summary>
+/// <summary>The loads and file names exported from the selected preset, along with failed cleanup contracts.</summary>
 public sealed class PresetBatchExporterTests
 {
     private static readonly string[] expectedEffectFilenames = ["fade-in.aegifx", "personal.aegifx"];
 
-    /// <summary>每个选中样式输出一个自包含文件，并保留其内嵌字体。</summary>
+    /// <summary>For each selected style, a self-contained file will be generated, along with all the embedded fonts included in it.</summary>
     [Fact]
     public async Task SelectedStylesExportAsSeparateSelfContainedFiles()
     {
@@ -32,7 +32,7 @@ public sealed class PresetBatchExporterTests
         Assert.Empty(Directory.GetDirectories(destination));
     }
 
-    /// <summary>脚本按脚本标识命名，内置与个人源均保持原文。</summary>
+    /// <summary>Scripts are named after their identifiers. The names used for built-in scripts and those derived from personal sources remain unchanged.</summary>
     [Fact]
     public async Task SelectedEffectsIncludingBuiltinsExportOriginalSources()
     {
@@ -48,7 +48,7 @@ public sealed class PresetBatchExporterTests
         Assert.Empty(Directory.GetDirectories(directory.Path));
     }
 
-    /// <summary>不安全字符被替换，批内同名使用稳定身份消歧且不依赖选择顺序。</summary>
+    /// <summary>Unsafe characters are replaced, and the same name used within a batch ensures stability in identity disambiguation, without depending on the order of selection.</summary>
     [Fact]
     public async Task UnsafeNamesAndSanitizedCollisionsHaveStablePortableFilenames()
     {
@@ -73,7 +73,7 @@ public sealed class PresetBatchExporterTests
         Assert.False(File.Exists(Path.Combine(directory.Path, "Outside.aegistyles")));
     }
 
-    /// <summary>自然文件名与消歧后名称相同仍可产生唯一输出。</summary>
+    /// <summary>It is still possible to generate a unique output when the natural file name is the same as the renamed file name.</summary>
     [Fact]
     public async Task CollisionWithAnIdSuffixedNaturalNameIsResolvedBeforeWriting()
     {
@@ -90,7 +90,7 @@ public sealed class PresetBatchExporterTests
         Assert.Equal(3, Directory.GetFiles(directory.Path).Length);
     }
 
-    /// <summary>任一目标已存在时，整批在暂存前拒绝且保留原文件。</summary>
+    /// <summary>If any of the targets already exists, the entire batch will be rejected before being stored, and the original files will remain unchanged.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -115,7 +115,7 @@ public sealed class PresetBatchExporterTests
         Assert.Empty(Directory.GetDirectories(directory.Path));
     }
 
-    /// <summary>后续非法条目在输出目录创建前拒绝全部输出。</summary>
+    /// <summary>All subsequent illegal entries will be rejected before being written to the output directory.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -136,7 +136,7 @@ public sealed class PresetBatchExporterTests
         Assert.Empty(Directory.GetFileSystemEntries(directory.Path));
     }
 
-    /// <summary>重复身份不允许以多个不同文件名重复导出同一条目。</summary>
+    /// <summary>Repeating identities are not allowed to export the same entry with multiple different file names.</summary>
     [Fact]
     public async Task DuplicateIdentitiesAreRejectedBeforeWriting()
     {
@@ -150,7 +150,7 @@ public sealed class PresetBatchExporterTests
         Assert.Empty(Directory.GetFileSystemEntries(directory.Path));
     }
 
-    /// <summary>空输入和已取消请求不产生目标目录或临时文件。</summary>
+    /// <summary>Empty inputs and requests that have been canceled will not result in the creation of any target directories or temporary files.</summary>
     [Fact]
     public async Task EmptyAndCanceledBatchesDoNotWriteFiles()
     {
@@ -167,7 +167,7 @@ public sealed class PresetBatchExporterTests
         Assert.False(Directory.Exists(destination));
     }
 
-    /// <summary>实际暂存开始后取消应移除本次暂存目录和临时文件。</summary>
+    /// <summary>After the actual temporary storage process begins, it is necessary to remove the temporary storage directories and related files.</summary>
     [Fact]
     public async Task CancellationDuringStagingRemovesAllTemporaryFiles()
     {
@@ -182,7 +182,7 @@ public sealed class PresetBatchExporterTests
         Assert.Empty(Directory.GetFileSystemEntries(directory.Path));
     }
 
-    /// <summary>预检查之后产生的目标冲突不得覆盖外部内容，并须清理已发布的本次文件。</summary>
+    /// <summary>Any target conflicts that arise during the pre-checking process must not be overwritten by external content. Additionally, all published versions of this file should be cleared.</summary>
     [Fact]
     public async Task DestinationCreatedDuringStagingPreservesItAndRemovesPublishedFiles()
     {

@@ -4,14 +4,14 @@ using System.Numerics;
 namespace AegiNext.Core.Timing;
 
 /// <summary>
-/// 以规范化有理秒表示精确时间；默认值是零，超出 long 表示范围的结果抛出溢出异常。
+/// The precise time is represented in standardized rational seconds. The default value is zero. Any results that exceed the allowed range will cause an overflow exception to be thrown.
 /// </summary>
 public readonly record struct MediaTime : IComparable<MediaTime>
 {
     private readonly long denominatorMinusOne;
 
     /// <summary>
-    /// 使用分子和严格为正的分母创建精确时间。
+    /// Use molecular expressions and denominators that are strictly positive to create precise timestamps.
     /// </summary>
     public MediaTime(long numerator, long denominator = 1)
     {
@@ -42,7 +42,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     public long Denominator => denominatorMinusOne + 1;
 
     /// <summary>
-    /// 精确转换 TimeSpan，不引入浮点秒数。
+    /// Exact conversion of TimeSpan, no floating-point seconds involved.
     /// </summary>
     public static MediaTime FromTimeSpan(TimeSpan value)
     {
@@ -50,7 +50,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 按显式取整策略量化为 TimeSpan 刻度。
+    /// Quantized to the TimeSpan scale according to the explicit rounding strategy.
     /// </summary>
     public TimeSpan ToTimeSpan(MediaTimeRounding rounding)
     {
@@ -58,7 +58,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 按指定时基和取整策略产生新的媒体时间戳。
+    /// Generate new media timestamps according to the specified time base and rounding strategy.
     /// </summary>
     public MediaTimestamp ToTimestamp(MediaTimeBase timeBase, MediaTimeRounding rounding)
     {
@@ -82,7 +82,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 精确相加，并在约分后检查表示范围。
+    /// Perform precise addition, and check the representation range after simplifying the fractions.
     /// </summary>
     public static MediaTime operator +(MediaTime left, MediaTime right)
     {
@@ -92,7 +92,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 精确相减，避免先对 long 最小值取反。
+    /// Perform precise subtraction operations. Avoid negating the minimum value of the long type beforehand.
     /// </summary>
     public static MediaTime operator -(MediaTime left, MediaTime right)
     {
@@ -102,7 +102,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 返回相反的时间。
+    /// Return to the opposite time.
     /// </summary>
     public static MediaTime operator -(MediaTime value)
     {
@@ -110,7 +110,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 精确乘以整数。
+    /// Multiply the exact number by an integer.
     /// </summary>
     public static MediaTime operator *(MediaTime value, long multiplier)
     {
@@ -118,7 +118,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 精确除以非零整数。
+    /// Perform precise division by a non-zero integer.
     /// </summary>
     public static MediaTime operator /(MediaTime value, long divisor)
     {
@@ -131,7 +131,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 判断左侧时间是否早于右侧。
+    /// Determine whether the time on the left side is earlier than that on the right side.
     /// </summary>
     public static bool operator <(MediaTime left, MediaTime right)
     {
@@ -139,7 +139,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 判断左侧时间是否晚于右侧。
+    /// Determine whether the time on the left side is later than that on the right side.
     /// </summary>
     public static bool operator >(MediaTime left, MediaTime right)
     {
@@ -147,7 +147,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 判断左侧时间是否不晚于右侧。
+    /// Determine whether the time on the left side is not later than that on the right side.
     /// </summary>
     public static bool operator <=(MediaTime left, MediaTime right)
     {
@@ -155,7 +155,7 @@ public readonly record struct MediaTime : IComparable<MediaTime>
     }
 
     /// <summary>
-    /// 判断左侧时间是否不早于右侧。
+    /// Determine whether the time on the left side is earlier than or not than that on the right side.
     /// </summary>
     public static bool operator >=(MediaTime left, MediaTime right)
     {

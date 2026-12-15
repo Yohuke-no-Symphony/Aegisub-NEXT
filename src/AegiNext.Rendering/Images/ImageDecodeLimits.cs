@@ -1,6 +1,6 @@
 namespace AegiNext.Rendering.Images;
 
-/// <summary>图片导入、缩略图和场景渲染共用的解码预算。</summary>
+/// <summary>The decoding budget shared by image import, thumbnail generation, and scene rendering.</summary>
 public static class ImageDecodeLimits
 {
     private const long MAXIMUM_ENCODED_BYTES = 256L * 1024 * 1024;

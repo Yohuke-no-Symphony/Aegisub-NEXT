@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Updates;
 
-/// <summary>呈现个人更新偏好并发布用户修改，不执行网络检查。</summary>
+/// <summary>Display personal update preferences and publish user modifications. No network checks are performed.</summary>
 public sealed class UpdateSettingsViewModel : ObservableObject
 {
     private readonly UpdateChannelChoice[] channels =
@@ -16,7 +16,7 @@ public sealed class UpdateSettingsViewModel : ObservableObject
     private UpdateChannel selectedChannel;
     private bool updating;
 
-    /// <summary>从已加载的偏好建立自动检查开关与发布渠道选项。</summary>
+    /// <summary>Automated check switches and publishing channel options are configured based on the preferences that have been loaded.</summary>
     public UpdateSettingsViewModel(WorkbenchPreferences preferences)
     {
         UpdatePreferences(preferences);
@@ -54,7 +54,7 @@ public sealed class UpdateSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>回填共享偏好，保持渠道选项身份且不触发保存。</summary>
+    /// <summary>Backfill shared preferences while maintaining the channel-specific options, without triggering any save operations.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -73,7 +73,7 @@ public sealed class UpdateSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>更新渠道显示文本，保留选中渠道且不发布用户修改。</summary>
+    /// <summary>The text for the update channels has been updated. The selected channels remain unchanged, and any modifications made by users will not be reflected in the display.</summary>
     public void RefreshLanguage()
     {
         var previousUpdating = updating;

@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Appearance;
 
-/// <summary>即时外观设置；保存和所有窗口的应用由工作台协调。</summary>
+/// <summary>Instant appearance settings; the application of saving and all windows is coordinated by the workbench.</summary>
 public sealed class AppearanceSettingsViewModel : ObservableObject
 {
     private bool updating;
@@ -19,7 +19,7 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
     private ImmutableArray<LanguageInfo> languages = [];
     private string[] menuLocations = [];
 
-    /// <summary>构造外观草稿，不读写全局设置。</summary>
+    /// <summary>Create a draft of the appearance, without reading or modifying global settings.</summary>
     public AppearanceSettingsViewModel(WorkbenchPreferences preferences, bool? isMacOs = null)
     {
         ShowMenuLocation = isMacOs ?? OperatingSystem.IsMacOS();
@@ -136,7 +136,7 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>回填已应用的偏好，避免发出用户修改事件。</summary>
+    /// <summary>Backfill the applied preferences to prevent any changes from being made by users.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -159,7 +159,7 @@ public sealed class AppearanceSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>刷新展示语言并保留输入值。</summary>
+    /// <summary>Refresh the displayed language, while retaining the input values.</summary>
     public void RefreshLanguage()
     {
         var wasUpdating = updating;

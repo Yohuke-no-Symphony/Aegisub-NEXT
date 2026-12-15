@@ -5,7 +5,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>组合宿主提供的标题与菜单，为原生窗口按钮保留平台测量的空间。</summary>
+/// <summary>The title and menu provided by the compose host reserve space for platform measurement for the native window buttons.</summary>
 public sealed partial class WindowTitleBar : UserControl
 {
     public static readonly StyledProperty<string> TitleProperty =
@@ -25,7 +25,7 @@ public sealed partial class WindowTitleBar : UserControl
     private readonly ContentControl centerPresenter;
     private readonly ContentControl rightPresenter;
 
-    /// <summary>创建不持有工程、菜单命令或平台窗口的通用标题栏。</summary>
+    /// <summary>Create a universal title bar that does not hold any project, menu commands, or platform windows.</summary>
     public WindowTitleBar()
     {
         AvaloniaXamlLoader.Load(this);
@@ -54,24 +54,24 @@ public sealed partial class WindowTitleBar : UserControl
         set => SetValue(CaptionInsetsProperty, value);
     }
 
-    /// <summary>由宿主提供的中央交互内容。</summary>
+    /// <summary>Centralized interactive content provided by the host.</summary>
     public Control? CenterContent
     {
         get => GetValue(CenterContentProperty);
         set => SetValue(CenterContentProperty, value);
     }
 
-    /// <summary>由宿主提供的右侧交互内容，位于原生窗口按钮保留区域之前。</summary>
+    /// <summary>The interactive content on the right side, provided by the host, is located before the area reserved for buttons in the native window.</summary>
     public Control? RightContent
     {
         get => GetValue(RightContentProperty);
         set => SetValue(RightContentProperty, value);
     }
 
-    /// <summary>根据标题栏及交互内容实际尺寸计算的菜单可用宽度。</summary>
+    /// <summary>The available width of the menu, calculated based on the title bar and the actual dimensions of the interactive content.</summary>
     public double AvailableMenuWidth => availableMenuWidth;
 
-    /// <summary>使用客户区坐标区分可拖标题与菜单、原生按钮保留区域。</summary>
+    /// <summary>Use the customer area coordinates to distinguish between the title and menu that can be dragged, as well as the areas reserved for native buttons.</summary>
     public bool IsDragRegion(Point windowPoint)
     {
         if (TopLevel.GetTopLevel(this) is not Window window || !IsEffectivelyVisible ||

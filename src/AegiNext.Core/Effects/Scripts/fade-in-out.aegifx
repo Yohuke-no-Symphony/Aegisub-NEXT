@@ -1,4 +1,4 @@
-# 固定淡入、随 Clip 时长伸缩的保持段、固定淡出。
+# The fade-in and fade-out use fixed durations. The hold adapts to the clip duration.
 effect "fade-in-out" version 3
 short-clip compress
 

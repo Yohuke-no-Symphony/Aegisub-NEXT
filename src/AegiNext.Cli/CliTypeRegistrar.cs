@@ -2,13 +2,13 @@ using Spectre.Console.Cli;
 
 namespace AegiNext.Cli;
 
-/// <summary>轻量命令注册器；命令依赖由实例和明确类型映射组成。</summary>
+/// <summary>A lightweight command registrar; commands are defined through mappings between instances and specific types.</summary>
 public sealed class CliTypeRegistrar : ITypeRegistrar
 {
     private readonly Dictionary<Type, List<Type>> implementations = [];
     private readonly Dictionary<Type, List<Func<object>>> factories = [];
 
-    /// <summary>登记服务对应的实现类型。</summary>
+    /// <summary>The implementation type corresponding to the registration service.</summary>
     public void Register(Type service, Type implementation)
     {
         if (!implementations.TryGetValue(service, out var types))
@@ -19,13 +19,13 @@ public sealed class CliTypeRegistrar : ITypeRegistrar
         types.Add(implementation);
     }
 
-    /// <summary>登记由宿主持有的服务实例。</summary>
+    /// <summary>Register the service instances owned by the host.</summary>
     public void RegisterInstance(Type service, object implementation)
     {
         RegisterLazy(service, () => implementation);
     }
 
-    /// <summary>登记延迟创建的服务。</summary>
+    /// <summary>Services created after the registration process has been delayed.</summary>
     public void RegisterLazy(Type service, Func<object> factory)
     {
         if (!factories.TryGetValue(service, out var values))
@@ -36,7 +36,7 @@ public sealed class CliTypeRegistrar : ITypeRegistrar
         values.Add(factory);
     }
 
-    /// <summary>为本次命令执行创建解析器。</summary>
+    /// <summary>Created a parser for this command execution.</summary>
     public ITypeResolver Build()
     {
         return new CliTypeResolver(implementations, factories);

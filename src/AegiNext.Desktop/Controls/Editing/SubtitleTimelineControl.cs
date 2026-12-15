@@ -21,7 +21,7 @@ using Material.Icons;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>语谱图上的字幕区间及效果关键帧，拖动只在完成时提交编辑。</summary>
+/// <summary>The subtitle regions and keyframes on the spectrum diagram can only be committed during the completion of the process.</summary>
 public sealed partial class SubtitleTimelineControl : Control, IDisposable
 {
     private static readonly TimeSpan clipMoveDelay = TimeSpan.FromMilliseconds(150);
@@ -86,7 +86,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     private IPointer? capturedPointer;
     private MediaTime? lastSeekRequest;
 
-    /// <summary>创建可交互时间线。</summary>
+    /// <summary>Create an interactive timeline.</summary>
     public SubtitleTimelineControl()
     {
         playheadOverlay = new(DrawPlayhead);
@@ -122,7 +122,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     public event EventHandler<TimelineKeyframeEventArgs>? KeyframeMoved;
     public event EventHandler<TimelineKeyframeEventArgs>? KeyframeSelected;
     public event EventHandler<TimelineSelectionEventArgs>? ClipSelectionChanged;
-    /// <summary>点击片段后没有发生拖动，调用方可以执行自动跳转。</summary>
+    /// <summary>When clicking on a clip, there is no drag-and-drop action. The caller can then proceed with the automatic redirection.</summary>
     public event EventHandler? ClipClicked;
     public event EventHandler<TimelineSelectionEventArgs>? TrackSelected;
     public event EventHandler<TimelineTrackContextEventArgs>? TrackContextRequested;
@@ -224,7 +224,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     internal double RulerHeight => Math.Min(24, Bounds.Height * 0.2);
     internal double ContentHeight => AudioTracksHeight + SpeakerRowsHeight + subtitleTracksHeight;
 
-    /// <summary>接收同一编辑视口和工程范围；用户导航期间延后建立绘制缓存，不操作播放控制器。</summary>
+    /// <summary>Receive the same editing viewport and project scope; delay the creation of the drawing cache during user navigation, without operating the playback controller.</summary>
     public void SetViewport(TimelineViewport value, double totalDuration, bool isUserInitiated = false)
     {
         duration = Math.Max(0.001, totalDuration);
@@ -246,7 +246,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         }
     }
 
-    /// <summary>替换显示快照，不持有可变编辑器。</summary>
+    /// <summary>Replace the displayed snapshot without holding the variable editor.</summary>
     public void SetDocument(ProjectDocument value, Guid? cueId, ProjectLayer? layer, IReadOnlyList<Guid>? selection = null,
         Guid? trackId = null)
     {
@@ -303,7 +303,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         InvalidateVisual();
     }
 
-    /// <summary>替换独立颜色映射，不重新分析媒体或改变时间线视口。</summary>
+    /// <summary>Replacing the independent color mapping mechanism. No re-analysis of media data is required, and the timeline viewport remains unchanged.</summary>
     public void SetAudioGraphPalette(AudioGraphPalette value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -317,7 +317,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         RefreshAudioGraph();
     }
 
-    /// <summary>更新缓存数据的显示增益和能量映射，保留时间线及分析数据。</summary>
+    /// <summary>Update the display gains and energy maps for cached data, while retaining the timeline and analysis data.</summary>
     public void SetAudioAnalysisDisplay(AudioAnalysisDisplayOptions value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -573,7 +573,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
                 rollPartner = FindRollPartner(clip, mode);
                 if (rollPartner is not null)
                 {
-                    // 滚动剪辑的搭档一起移动，其边缘（含原交界）不能当作吸附目标。
+                    // The adjacent clip moves with the rolling edit. Its edges, including the original shared boundary, are excluded from snapping.
                     CacheSnapBoundaries(clip.Id, rollPartner.Id);
                 }
                 clickPending = true;
@@ -1586,7 +1586,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     internal double EffectTop => selectedLayer is { } layer && CurveRectangle(layer.Id, EffectTarget) is { } curve ? curve.Top : RulerHeight;
     internal double EffectHeight => selectedLayer is { } layer && CurveRectangle(layer.Id, EffectTarget) is { } curve ? curve.Height : 1;
 
-    /// <summary>返回实际绘制的片段范围；隐藏的轨道片段返回 null。</summary>
+    /// <summary>Returns the actual range of clips that were drawn; hidden track clips return null.</summary>
     public Rect? GetClipRectangle(Guid layerId)
     {
         foreach (var row in rows)
@@ -1600,7 +1600,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         return null;
     }
 
-    /// <summary>取得与蒙版标记绘制和悬停共用的可见几何；无蒙版或不在视口中时返回 null。</summary>
+    /// <summary>Obtains the visible geometry used for mask marking and hover effects. Returns null if there are no masks or when the viewport is empty.</summary>
     public Rect? GetClipMaskBadgeRectangle(Guid layerId)
     {
         return layersById.GetValueOrDefault(layerId) is { } clip && GetClipRectangle(layerId) is { } rectangle
@@ -1619,17 +1619,17 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         return new(left, visible.Center.Y - size / 2, Math.Min(size, visible.Width), size);
     }
 
-    /// <summary>返回已展开属性曲线上关键帧的真实控件坐标。</summary>
+    /// <summary>Returns the real control coordinates of the keyframes on the expanded property curve.</summary>
     public Point? GetKeyframePoint(Guid layerId, MediaTime time, AnimationValue value)
     {
         return GetKeyframePoint(layerId, EffectTarget, time, value);
     }
 
-    /// <summary>返回指定属性行中关键帧的真实坐标。</summary>
+    /// <summary>Returns the true coordinates of the keyframes in the specified attribute row.</summary>
     public Point? GetKeyframePoint(Guid layerId, AnimationProperty property, MediaTime time, AnimationValue value,
         int? component = null) => GetKeyframePoint(layerId, new AnimationTrackTarget(property), time, value, component);
 
-    /// <summary>返回完整目标行的关键帧坐标。</summary>
+    /// <summary>Returns the keyframe coordinates of the complete target row.</summary>
     public Point? GetKeyframePoint(Guid layerId, AnimationTrackTarget target, MediaTime time, AnimationValue value,
         int? component = null)
     {
@@ -1645,7 +1645,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             .FirstOrDefault(marker => Contains(marker.Components, component ?? 0))?.Position;
     }
 
-    /// <summary>返回当前悬停关键帧的标签范围；未悬停时返回 null。</summary>
+    /// <summary>Returns the range of tags currently hovered over by the keyframe; returns null when not hovered over.</summary>
     public Rect? GetKeyframeLabelRectangle(Guid layerId, AnimationProperty property, MediaTime time,
         int? component = null)
     {
@@ -1655,38 +1655,38 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             ? LabelRectangle(marker.Position, LabelText(marker)) : null;
     }
 
-    /// <summary>返回展开片段已有动画属性的显示顺序。</summary>
+    /// <summary>Returns the display order of the clips with existing animation properties.</summary>
     public IReadOnlyList<AnimationProperty> GetAnimationProperties(Guid layerId)
     {
         var row = rowsByLayer.GetValueOrDefault(layerId);
         return row?.Effects.ForLayer(layerId).Select(block => block.Id.Target.Property).Distinct().ToArray() ?? [];
     }
 
-    /// <summary>返回展开属性行中全部轨道的完整目标，保留各节点身份与显示顺序。</summary>
+    /// <summary>Return to the complete target of all tracks in the expanded attribute row, preserving the identities of each node and their display order.</summary>
     public IReadOnlyList<AnimationTrackTarget> GetAnimationTargets(Guid layerId)
     {
         var row = rowsByLayer.GetValueOrDefault(layerId);
         return row?.Effects.ForLayer(layerId).Select(block => block.Id.Target).ToArray() ?? [];
     }
 
-    /// <summary>返回真实轨道头部的可见坐标，供面板和辅助功能导航。</summary>
+    /// <summary>Returns the visible coordinates of the actual track head, for use in panels and accessibility navigation.</summary>
     public Rect? GetTrackHeaderRectangle(Guid trackId)
     {
         return rows.FirstOrDefault(row => row.TrackId == trackId) is { } value
             ? new Rect(0, RowY(value), HeaderWidth, value.Height) : null;
     }
 
-    /// <summary>取得与轨道头绘制共用的样式预设徽章几何；点击此区域仍选择所属轨道。</summary>
+    /// <summary>Obtain the style preset emblem geometry that is shared with the track header drawing; click this area to still select the corresponding track.</summary>
     public Rect? GetTrackStyleBadgeRectangle(Guid trackId)
     {
         return rows.FirstOrDefault(row => row.TrackId == trackId) is { } row
             ? row.StyleBadgeRectangle(TrackHeaderContentY(row), HeaderWidth) : null;
     }
 
-    /// <summary>取得轨道的紧凑显示状态。</summary>
+    /// <summary>Achieve a compact display state of the track.</summary>
     public bool IsTrackCollapsed(Guid trackId) => collapsedTrackIds.Contains(trackId);
 
-    /// <summary>切换轨道的紧凑显示，不修改字幕或动画数据。</summary>
+    /// <summary>Switch to a compact display of the tracks, without modifying the subtitle or animation data.</summary>
     public void ToggleTrackCollapse(Guid trackId)
     {
         if (!document.Tracks.Any(track => track.Id == trackId))
@@ -1964,7 +1964,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private MediaTime RollPartnerEnd => dragMode == TimelineDragMode.TRIM_START ? pendingStart : rollPartner!.End;
 
-    /// <summary>同时选中且在同一轨道上首尾相接的相邻片段，拖共用交界时一起调整。</summary>
+    /// <summary>Select adjacent clips that are on the same track and connect them end to end. Adjust them together when dragging them across the shared boundary.</summary>
     private ProjectLayer? FindRollPartner(ProjectLayer clip, TimelineDragMode mode)
     {
         if (stretching || mode is not (TimelineDragMode.TRIM_START or TimelineDragMode.TRIM_END) || selectedIds.Count < 2)

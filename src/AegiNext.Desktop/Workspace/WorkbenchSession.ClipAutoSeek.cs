@@ -6,7 +6,7 @@ internal sealed partial class WorkbenchSession
 {
     private bool suppressClipAutoSeek;
 
-    /// <summary>点击片段后没有拖动时补做自动跳转；拖动开始时不移动播放头。</summary>
+    /// <summary>When clicking on a clip, if no dragging occurs, the playback will automatically jump to the next clip. If dragging starts, the playhead will not move.</summary>
     internal MediaTime? SeekSelectedClipAfterClick() => SeekSelectedClipOnSelection();
 
     private MediaTime? SeekSelectedClipOnSelection()

@@ -15,7 +15,7 @@ using System.Runtime.Versioning;
 namespace AegiNext.Desktop;
 
 /// <summary>
-/// 装配桌面应用程序并管理主窗口生命周期。
+/// Assemble desktop applications and manage the lifecycle of the main window.
 /// </summary>
 public class App : Avalonia.Application
 {
@@ -63,7 +63,7 @@ public class App : Avalonia.Application
             {
                 if (!OperatingSystem.IsMacOS())
                 {
-                    throw new PlatformNotSupportedException("当前 HDR 诊断入口仅支持 macOS。");
+                    throw new PlatformNotSupportedException("The current HDR diagnostic interface only supports macOS.");
                 }
 
                 ConfigureHdrProbe(desktop, probeOptions);

@@ -9,7 +9,7 @@ namespace AegiNext.Desktop.Tests.Workspace;
 [Collection("Workspace session")]
 public sealed class PreviewQualityAudioStateTests
 {
-    /// <summary>真实偏好更新流程在暂停或播放中切换画质，不改变静音、保存音量和输出增益。</summary>
+    /// <summary>The real-time preference update process allows switching between different quality levels during pauses or playback sessions. This does not affect the volume level, saved audio settings, or output gain.</summary>
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]

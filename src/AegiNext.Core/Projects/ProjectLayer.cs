@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>归属唯一轨道的平面片段；时间为绝对工程时间，动画相对片段 Start。</summary>
+/// <summary>It refers to the plane clip that belongs to a unique track. The time is absolute project time, and the animation is relative to the Start of the clip.</summary>
 public sealed record ProjectLayer
 {
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -28,6 +28,6 @@ public sealed record ProjectLayer
     public MotionPath? MotionPath { get; init; }
     public ImmutableArray<AnimationTrack> Tracks { get; init; } = [];
     public ImmutableArray<EffectInstance> Effects { get; init; } = [];
-    /// <summary>从上到下的统一特效栈；求值自下而上，空集合沿用原生动画先于实例的默认顺序。</summary>
+    /// <summary>A unified effect stack from top to bottom; evaluation is performed from bottom to top. Empty sets follow the default order of animations preceding instances.</summary>
     public ImmutableArray<TimelineEffectRowIdentity> EffectRowOrder { get; init; } = [];
 }

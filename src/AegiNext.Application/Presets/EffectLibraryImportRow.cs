@@ -3,7 +3,7 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>一次不可变导入预览中的展示行和允许的决策；行号也是提交选择的键。</summary>
+/// <summary>Commit the rows displayed in the preview and the allowed decisions at once; the row numbers also represent the keys for which selections are committed.</summary>
 public sealed record EffectLibraryImportRow
 {
     public int Index { get; init; }

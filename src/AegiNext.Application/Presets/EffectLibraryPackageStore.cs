@@ -14,10 +14,10 @@ using AegiNext.Core.Presets;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>带严格清单、原始字体文件和 SHA-256 的当前版本效果库 ZIP 交换包。</summary>
+/// <summary>Reads and writes the current effect library ZIP exchange package with a strict manifest, original font files, and SHA-256 digests.</summary>
 public static class EffectLibraryPackageStore
 {
-    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目预算常量采用 ALL_UPPER。")]
+    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "The project budget constant is set to ALL_UPPER.")]
     public const int MAXIMUM_FILE_BYTES = 1024 * 1024 * 1024;
     private const int MAXIMUM_MANIFEST_BYTES = 4 * 1024 * 1024;
     private const int MAXIMUM_ENTRY_COUNT = 16384;
@@ -35,32 +35,32 @@ public static class EffectLibraryPackageStore
 
     private static readonly JsonTypeInfo<EffectLibraryPackageManifest> typeInfo = (JsonTypeInfo<EffectLibraryPackageManifest>)options.GetTypeInfo(typeof(EffectLibraryPackageManifest));
 
-    /// <summary>流式读取并完整验证效果库包，不向文件系统解压。</summary>
+    /// <summary>Streaming read and comprehensive verification of the effect library package. No decompression to the file system is required.</summary>
     public static Task<EffectLibraryPackage> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
         return LoadCoreAsync(path, EffectLibraryArchiveKind.LIBRARY, cancellationToken);
     }
 
-    /// <summary>完整准备后原子替换效果库包。</summary>
+    /// <summary>Prepares the effect library package and replaces it atomically.</summary>
     public static Task SaveAsync(EffectLibraryPackage package, string path, CancellationToken cancellationToken = default)
     {
         return SaveAsync(package, path, null, cancellationToken);
     }
 
-    /// <summary>以流式 ZIP 暂存输出，只在全部写入后进入宿主提交阶段。</summary>
+    /// <summary>Stages the output as a streaming ZIP and enters the host commit stage once all data has been written.</summary>
     public static Task SaveAsync(EffectLibraryPackage package, string path, Action? beforeCommit,
         CancellationToken cancellationToken = default)
     {
         return SaveCoreAsync(package, path, EffectLibraryArchiveKind.LIBRARY, beforeCommit, cancellationToken);
     }
 
-    /// <summary>编码效果库交换包，字体和 WAV 按 SHA-256 去重。</summary>
+    /// <summary>Encodes the effect library exchange package and deduplicates font and WAV files by SHA-256.</summary>
     public static byte[] Serialize(EffectLibraryPackage package, CancellationToken cancellationToken = default)
     {
         return SerializeCore(package, EffectLibraryArchiveKind.LIBRARY, cancellationToken);
     }
 
-    /// <summary>拒绝旧版、未知、重复、不完整、摘要不符或超出预算的包。</summary>
+    /// <summary>Rejects unsupported versions, unknown or duplicate entries, incomplete packages, digest mismatches, and packages that exceed the size budget.</summary>
     public static EffectLibraryPackage Deserialize(ReadOnlySpan<byte> bytes, CancellationToken cancellationToken = default)
     {
         return DeserializeCore(bytes, EffectLibraryArchiveKind.LIBRARY, cancellationToken);
@@ -73,7 +73,7 @@ public static class EffectLibraryPackageStore
             FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (stream.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("交换包超过 1 GiB。");
+            throw new InvalidDataException("The exchange package exceeds 1 GiB.");
         }
         return ReadArchive(stream, kind, cancellationToken);
     }
@@ -95,7 +95,7 @@ public static class EffectLibraryPackageStore
                 WriteArchive(stream, files, cancellationToken);
                 if (stream.Length > MAXIMUM_FILE_BYTES)
                 {
-                    throw new InvalidDataException("交换包超过 1 GiB。");
+                    throw new InvalidDataException("The exchange package exceeds 1 GiB.");
                 }
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
                 stream.Flush(true);
@@ -117,7 +117,7 @@ public static class EffectLibraryPackageStore
         WriteArchive(buffer, files, cancellationToken);
         if (buffer.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("交换包超过 1 GiB。");
+            throw new InvalidDataException("The exchange package exceeds 1 GiB.");
         }
         return buffer.ToArray();
     }
@@ -126,7 +126,7 @@ public static class EffectLibraryPackageStore
     {
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("交换包超过 1 GiB。");
+            throw new InvalidDataException("The exchange package exceeds 1 GiB.");
         }
         using var stream = new MemoryStream(bytes.ToArray(), false);
         return ReadArchive(stream, kind, cancellationToken);
@@ -142,12 +142,12 @@ public static class EffectLibraryPackageStore
         PrivateFontFiles.ValidateCoverage(package.Styles, package.FontFamilies, package.IncludesFonts);
         if (kind == EffectLibraryArchiveKind.STYLES && (!package.Effects.Presets.IsEmpty || !package.Voices.IsEmpty))
         {
-            throw new InvalidDataException("样式包不能包含特效或声样。");
+            throw new InvalidDataException("The style package cannot contain any effects or voice samples.");
         }
         if (kind == EffectLibraryArchiveKind.VOICE &&
             (package.Voices.Length != 1 || !package.Styles.Presets.IsEmpty || !package.Effects.Presets.IsEmpty || package.IncludesFonts))
         {
-            throw new InvalidDataException("独立声库文件必须仅包含一个角色。");
+            throw new InvalidDataException("A standalone voice library file must contain exactly one character.");
         }
         var files = new Dictionary<string, ReadOnlyMemory<byte>>(StringComparer.Ordinal);
         var styles = ImmutableArray.CreateBuilder<EffectLibraryPackageFile>();
@@ -190,7 +190,7 @@ public static class EffectLibraryPackageStore
         if (manifestBytes.Length > MAXIMUM_MANIFEST_BYTES || files.Count >= MAXIMUM_ENTRY_COUNT ||
             files.Values.Sum(bytes => (long)bytes.Length) + manifestBytes.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("交换包条目数量、清单或去重后内容超过容量预算。");
+            throw new InvalidDataException("The exchange package entry count, manifest, or deduplicated content exceeds the size budget.");
         }
         files.Add(MANIFEST_NAME, manifestBytes);
         return files;
@@ -204,13 +204,13 @@ public static class EffectLibraryPackageStore
             Span<byte> signature = stackalloc byte[4];
             if (stream.Read(signature) != 4 || !signature.SequenceEqual("PK\u0003\u0004"u8))
             {
-                throw new InvalidDataException("不支持旧版样式或效果库交换文件，请使用当前版本重新导出。");
+                throw new InvalidDataException("This version cannot read legacy style or effect library exchange files. Export the library again using the current version.");
             }
             stream.Position = 0;
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read, true);
             if (archive.Entries.Count is < 1 or > MAXIMUM_ENTRY_COUNT)
             {
-                throw new InvalidDataException("交换包条目数量无效。");
+                throw new InvalidDataException("The number of exchange package entries is invalid.");
             }
             var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
             long expanded = 0;
@@ -219,33 +219,33 @@ public static class EffectLibraryPackageStore
                 cancellationToken.ThrowIfCancellationRequested();
                 if (entry.Length > EntryMaximum(entry.FullName) || !entries.TryAdd(entry.FullName, entry))
                 {
-                    throw new InvalidDataException("交换包包含重复或超预算条目。");
+                    throw new InvalidDataException("The exchange package contains duplicate entries or entries that exceed the size budget.");
                 }
                 expanded = checked(expanded + entry.Length);
                 if (expanded > MAXIMUM_FILE_BYTES)
                 {
-                    throw new InvalidDataException("交换包解压内容超过 1 GiB。");
+                    throw new InvalidDataException("The uncompressed exchange package contents exceed 1 GiB.");
                 }
             }
             if (!entries.TryGetValue(MANIFEST_NAME, out var manifestEntry))
             {
-                throw new InvalidDataException("交换包缺少清单。");
+                throw new InvalidDataException("The exchange package is missing its manifest.");
             }
             var manifestBytes = ReadEntry(manifestEntry, MAXIMUM_MANIFEST_BYTES, cancellationToken);
             _ = strictUtf8.GetCharCount(manifestBytes);
             using var document = JsonDocument.Parse(manifestBytes, new() { MaxDepth = 8 });
             RejectDuplicateKeys(document.RootElement);
             var manifest = document.RootElement.Deserialize(typeInfo) ??
-                throw new InvalidDataException("交换包清单不能为 null。");
+                throw new InvalidDataException("The exchange package manifest cannot be null.");
             if (!MatchesArchiveKind(manifest, kind) || manifest.Format != ArchiveFormat(kind) ||
                 manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
                 manifest.Styles.Length > 256 || manifest.Effects.Length > 512 || manifest.FontFamilies.Length > 256)
             {
-                throw new InvalidDataException("不支持的交换包版本或无效的清单集合。");
+                throw new InvalidDataException("The exchange package version is unsupported, or the manifest collections are invalid.");
             }
             if (!manifest.IncludesFonts && !manifest.FontFamilies.IsEmpty)
             {
-                throw new InvalidDataException("不携带字体的交换包不能声明字体文件。");
+                throw new InvalidDataException("Exchange packages that do not contain fonts cannot declare font files.");
             }
             var referenced = new HashSet<string>(StringComparer.Ordinal) { MANIFEST_NAME };
             var styles = ImmutableArray.CreateBuilder<SubtitleStylePreset>();
@@ -255,7 +255,7 @@ public static class EffectLibraryPackageStore
                 var collection = SubtitleStylePresetMetadataStore.Deserialize(content);
                 if (collection.Presets.Length != 1 || collection.Presets[0].Id != PathIdentity(file.Path, "styles/", ".json"))
                 {
-                    throw new InvalidDataException("包内样式身份与文件路径不一致。");
+                    throw new InvalidDataException("The style identity within the package does not match the file path.");
                 }
                 styles.Add(collection.Presets[0]);
             }
@@ -266,7 +266,7 @@ public static class EffectLibraryPackageStore
                 var preset = EffectScriptPresetStore.DeserializePreset(content);
                 if (preset.Id != PathIdentity(file.Path, "effects/", ".aegieffect"))
                 {
-                    throw new InvalidDataException("包内特效身份与文件路径不一致。");
+                    throw new InvalidDataException("The effect identity in the package does not match the file path.");
                 }
                 effects.Add(preset);
             }
@@ -276,26 +276,26 @@ public static class EffectLibraryPackageStore
             {
                 if (family is null || family.Files.IsDefaultOrEmpty)
                 {
-                    throw new InvalidDataException("字体族清单无效。");
+                    throw new InvalidDataException("The font family list is invalid.");
                 }
                 var files = ImmutableArray.CreateBuilder<EmbeddedSubtitleFont>();
                 foreach (var file in family.Files)
                 {
                     if (file is null)
                     {
-                        throw new InvalidDataException("字体文件引用不能为 null。");
+                        throw new InvalidDataException("The font file reference cannot be set to null.");
                     }
                     var path = "fonts/" + PrivateFontFiles.Name(file.Sha256);
                     if (!fontData.TryGetValue(file.Sha256, out var data))
                     {
                         if (!entries.TryGetValue(path, out var entry))
                         {
-                            throw new InvalidDataException("交换包缺少字体文件。");
+                            throw new InvalidDataException("The exchange package is missing font files.");
                         }
                         var bytes = ReadEntry(entry, FontFamilyBundleValidator.MAXIMUM_FONT_BYTES, cancellationToken);
                         if (Digest(bytes) != file.Sha256)
                         {
-                            throw new InvalidDataException("字体文件与清单 SHA-256 不一致。");
+                            throw new InvalidDataException("The font file does not match the SHA-256 digest in the manifest.");
                         }
                         data = System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(bytes);
                         fontData.Add(file.Sha256, data);
@@ -308,7 +308,7 @@ public static class EffectLibraryPackageStore
             var voices = ReadVoices(manifest.Voices, entries, referenced, cancellationToken);
             if (entries.Count != referenced.Count)
             {
-                throw new InvalidDataException("交换包存在未列入清单的条目。");
+                throw new InvalidDataException("The exchange package contains entries omitted from the manifest.");
             }
             var result = new EffectLibraryPackage
             {
@@ -325,7 +325,7 @@ public static class EffectLibraryPackageStore
         }
         catch (Exception error) when (error is ArgumentException or JsonException or OverflowException or NotSupportedException)
         {
-            throw new InvalidDataException("交换包格式无效。", error);
+            throw new InvalidDataException("The format of the exchange package is invalid.", error);
         }
     }
 
@@ -372,13 +372,13 @@ public static class EffectLibraryPackageStore
                     var path = VoicePath(sample.Sha256);
                     if (!entries.TryGetValue(path, out var entry))
                     {
-                        throw new InvalidDataException("交换包缺少声样 WAV 文件。");
+                        throw new InvalidDataException("The exchange package is missing a voice sample WAV file.");
                     }
                     var bytes = ReadEntry(entry, SpeakerVoicePcm.MAXIMUM_FILE_BYTES, cancellationToken);
                     clip = new(ImmutableCollectionsMarshal.AsImmutableArray(bytes), sample.AddedAtUtc);
                     if (clip.Sha256 != sample.Sha256)
                     {
-                        throw new InvalidDataException("声样 WAV 与清单 SHA-256 不一致。");
+                        throw new InvalidDataException("The voice sample WAV file does not match the SHA-256 digest in the manifest.");
                     }
                     audio.Add(sample.Sha256, clip);
                     referenced.Add(path);
@@ -395,18 +395,18 @@ public static class EffectLibraryPackageStore
     {
         if (file is null)
         {
-            throw new InvalidDataException("交换包清单条目无效。");
+            throw new InvalidDataException("An exchange package manifest entry is invalid.");
         }
         _ = PrivateFontFiles.Name(file.Sha256);
         _ = PathIdentity(file.Path, prefix, extension);
         if (!referenced.Add(file.Path) || !entries.TryGetValue(file.Path, out var entry))
         {
-            throw new InvalidDataException("交换包清单包含重复路径或缺少文件。");
+            throw new InvalidDataException("The exchange package manifest contains duplicate paths or references missing files.");
         }
         var bytes = ReadEntry(entry, EntryMaximum(file.Path), cancellationToken);
         if (Digest(bytes) != file.Sha256)
         {
-            throw new InvalidDataException("交换包条目与清单 SHA-256 不一致。");
+            throw new InvalidDataException("The exchange package entry does not match the SHA-256 digest in the manifest.");
         }
         return bytes;
     }
@@ -445,7 +445,7 @@ public static class EffectLibraryPackageStore
             !Guid.TryParseExact(path.AsSpan(prefix.Length, 32), "N", out var id) || id == Guid.Empty ||
             path.AsSpan(prefix.Length, 32).ContainsAnyExcept("0123456789abcdef"))
         {
-            throw new InvalidDataException("交换包包含未知或非法路径。");
+            throw new InvalidDataException("The exchange package contains unknown or illegal paths.");
         }
         return id;
     }
@@ -454,7 +454,7 @@ public static class EffectLibraryPackageStore
     {
         if (entry.Length > maximum)
         {
-            throw new InvalidDataException("交换包条目超过容量预算。");
+            throw new InvalidDataException("An exchange package entry exceeds the size budget.");
         }
         using var stream = entry.Open();
         var bytes = new byte[checked((int)entry.Length)];
@@ -465,13 +465,13 @@ public static class EffectLibraryPackageStore
             var read = stream.Read(bytes.AsSpan(offset, Math.Min(65536, bytes.Length - offset)));
             if (read == 0)
             {
-                throw new InvalidDataException("交换包条目长度不一致。");
+                throw new InvalidDataException("The lengths of the exchange package entries are inconsistent.");
             }
             offset += read;
         }
         if (stream.ReadByte() != -1)
         {
-            throw new InvalidDataException("交换包条目长度不一致。");
+            throw new InvalidDataException("The lengths of the exchange package entries are inconsistent.");
         }
         return bytes;
     }
@@ -504,7 +504,7 @@ public static class EffectLibraryPackageStore
             {
                 if (!names.Add(property.Name))
                 {
-                    throw new JsonException("交换包清单字段重复。");
+                    throw new JsonException("The exchange package manifest contains duplicate fields.");
                 }
                 RejectDuplicateKeys(property.Value);
             }

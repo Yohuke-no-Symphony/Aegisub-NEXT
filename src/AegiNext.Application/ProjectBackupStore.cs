@@ -3,21 +3,21 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>保存工程原始快照，并仅按当前工程的严格时间戳文件名裁剪备份数量。</summary>
+/// <summary>Save the original snapshot of the project, and trim the number of backups only according to the strict timestamp of the current project.</summary>
 public static class ProjectBackupStore
 {
     private const string TIMESTAMP_FORMAT = "yyyyMMdd-HHmmssfff";
     private const int TIMESTAMP_LENGTH = 18;
     private const string PROJECT_EXTENSION = ".aeginext";
 
-    /// <summary>不覆盖地提交原始快照备份；时间碰撞顺延毫秒，写盘成功后才裁剪。</summary>
+    /// <summary>Commit the original snapshot backup without overwriting it. The time collision is postponed by milliseconds, and the trimming only occurs after the disk writing is successful.</summary>
     public static Task<string> WriteAsync(ProjectDocument snapshot, string projectPath,
         DateTimeOffset timestamp, int maxCount, CancellationToken cancellationToken = default)
     {
         return WriteCoreAsync(snapshot, projectPath, timestamp, maxCount, null, cancellationToken);
     }
 
-    /// <summary>提交完整备份前调用原子提交边界，提交后必须完成备份裁剪。</summary>
+    /// <summary>Call the atomic commit boundary before committing the complete backup. After committing, the backup trimming must be completed.</summary>
     public static Task<string> WriteAsync(ProjectDocument snapshot, string projectPath,
         DateTimeOffset timestamp, int maxCount, Action beforeCommit, CancellationToken cancellationToken = default)
     {
@@ -72,7 +72,7 @@ public static class ProjectBackupStore
         return backup;
     }
 
-    /// <summary>删除当前工程超过数量上限的最旧备份；忽略其他文件与资源目录。</summary>
+    /// <summary>Delete the oldest backups of the current project that have exceeded the maximum number allowed; ignore other files and resource directories.</summary>
     public static Task PruneAsync(string projectPath, int maxCount, CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxCount, 1);
@@ -99,7 +99,7 @@ public static class ProjectBackupStore
         return Task.CompletedTask;
     }
 
-    /// <summary>识别 backup 目录中采用有效时间戳命名的工程备份，不访问文件内容。</summary>
+    /// <summary>Identify project backups in the backup directory that are named with valid timestamps. Do not access the file contents.</summary>
     public static bool IsBackupPath(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -149,7 +149,7 @@ public static class ProjectBackupStore
         var fullPath = Path.GetFullPath(projectPath);
         if (string.IsNullOrEmpty(Path.GetFileNameWithoutExtension(fullPath)))
         {
-            throw new ArgumentException("项目文件必须具有名称。", nameof(projectPath));
+            throw new ArgumentException("The project file must have a name.", nameof(projectPath));
         }
         return fullPath;
     }
@@ -161,7 +161,7 @@ public static class ProjectBackupStore
     {
         if (new DirectoryInfo(directory).LinkTarget is not null)
         {
-            throw new InvalidDataException("备份目录不能是符号链接。");
+            throw new InvalidDataException("The backup directory cannot be a symbolic link.");
         }
     }
 }

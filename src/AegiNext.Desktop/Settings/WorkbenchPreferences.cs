@@ -12,7 +12,7 @@ using AegiNext.Desktop.Updates;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>可持久化并立即应用的桌面偏好。</summary>
+/// <summary>Desktop preferences that can be maintained over time and applied immediately.</summary>
 public sealed record WorkbenchPreferences
 {
     internal const double DEFAULT_TIMELINE_HEADER_WIDTH = 128;
@@ -57,7 +57,7 @@ public sealed record WorkbenchPreferences
     public TimingPostProcessorPreferences TimingPostProcessor { get; init; } = new();
     public ImmutableArray<AudioDeviceCalibration> AudioCalibrations { get; init; } = [];
 
-    /// <summary>拒绝未知设置版本、语言、主题、非法音量或非正试听时长。</summary>
+    /// <summary>Reject any settings that involve unknown versions, languages, themes, invalid volume levels, or non-standard playback durations.</summary>
     public void Validate()
     {
         if (Version != 1 || !IsValidLanguage(Language) ||
@@ -68,13 +68,13 @@ public sealed record WorkbenchPreferences
             AudioGraph is null || AudioAnalysis is null || Koumori is null || TimelineClips is null || TimelineGrid is null ||
             Projects is null || AssetBrowser is null || TimingPostProcessor is null)
         {
-            throw new InvalidDataException("桌面偏好无效或版本不受支持。");
+            throw new InvalidDataException("The desktop preferences are invalid, or the version is not supported.");
         }
 
         if (CollapsedEffectCategories.IsDefault || CollapsedEffectCategories.Distinct().Count() != CollapsedEffectCategories.Length ||
             CollapsedEffectCategories.Any(category => category is not ("clip" or "transform" or "typography" or "fill" or "stroke" or "shadow" or "composite" or "mask" or "path" or "animation")))
         {
-            throw new InvalidDataException("特效面板分类偏好无效。");
+            throw new InvalidDataException("The preference for the effect panel category is invalid.");
         }
         LightPalette.Validate();
         DarkPalette.Validate();
@@ -89,7 +89,7 @@ public sealed record WorkbenchPreferences
         if (AudioCalibrations.IsDefault || AudioCalibrations.Length > 32 || AudioCalibrations.Any(value => value is null) ||
             AudioCalibrations.Select(value => (value.DeviceId, value.Backend, value.SampleRate, value.Channels)).Distinct().Count() != AudioCalibrations.Length)
         {
-            throw new InvalidDataException("音频设备校准配置无效或存在重复设备。");
+            throw new InvalidDataException("The audio device calibration settings are invalid, or there are duplicate devices.");
         }
         foreach (var calibration in AudioCalibrations)
         {
@@ -98,7 +98,7 @@ public sealed record WorkbenchPreferences
         ShortcutConfiguration.Validate(ShortcutBindings);
         if (ShortcutBindings.Length != Enum.GetValues<WorkbenchCommand>().Length)
         {
-            throw new InvalidDataException("快捷键设置必须包含所有命令，禁用请使用空手势。");
+            throw new InvalidDataException("The shortcut settings must include all commands. To disable certain commands, use an empty gesture.");
         }
     }
 
@@ -124,7 +124,7 @@ public sealed record WorkbenchPreferences
         }
     }
 
-    /// <summary>按设置值和快捷键内容比较偏好快照。</summary>
+    /// <summary>It prefers snapshots based on the set values and shortcut keys.</summary>
     public bool Equals(WorkbenchPreferences? other)
     {
         return other is not null && Version == other.Version && Language == other.Language && Theme == other.Theme &&

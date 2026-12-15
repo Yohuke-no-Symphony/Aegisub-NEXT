@@ -7,7 +7,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>沿播放头裁剪出两段完整字幕；时间不在片段内部时返回原工程。</summary>
+    /// <summary>Trim two complete subtitle clips along the playhead. If the time does not lie within the clip, return to the original project.</summary>
     public static ProjectDocument SplitSubtitleClip(ProjectDocument document, Guid subtitleId, MediaTime playhead)
     {
         ProjectValidator.Validate(document);
@@ -31,7 +31,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>平移选中字幕、形状和图片的绝对时间；全部成员准备后一次校验，保留相对内容时钟。</summary>
+    /// <summary>Translate the absolute time of the selected subtitle, shape, and image; all members should be prepared for the next validate, while retaining the relative content clock.</summary>
     public static ProjectDocument ShiftClips(ProjectDocument document, IReadOnlyCollection<Guid> layerIds, MediaTime offset)
     {
         ProjectValidator.Validate(document);
@@ -43,7 +43,7 @@ public static partial class ProjectEditingOperations
 
         if (selected.Any(layer => layer.Start + offset < MediaTime.Zero))
         {
-            throw new InvalidDataException("片段不能移动到工程零秒之前。");
+            throw new InvalidDataException("Clips cannot be moved before the start of the project.");
         }
 
         var selection = selected.Select(layer => layer.Id).ToHashSet();
@@ -57,7 +57,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>按合成顺序捕获片段、字幕行及源轨道顺序，以指定轨道或主选择片段轨道为复制基准。</summary>
+    /// <summary>Capture clips, subtitle lines, and source tracks in the specified order of synthesis. Use the designated track or main selected clip track as the basis for duplication.</summary>
     public static ClipClipboardContent CaptureClips(ProjectDocument document, IReadOnlyCollection<Guid> layerIds, Guid primaryId,
         Guid? referenceTrackId = null)
     {
@@ -65,7 +65,7 @@ public static partial class ProjectEditingOperations
         var selected = SelectClipLayers(document, layerIds);
         if (selected.IsEmpty || selected.All(layer => layer.Id != primaryId))
         {
-            throw new ArgumentException("复制需要非空片段集合及位于其中的主选择。", nameof(primaryId));
+            throw new ArgumentException("Replication requires a non-empty set of clips and a main selection within it.", nameof(primaryId));
         }
 
         var subtitles = selected.Where(layer => layer.SubtitleId.HasValue).Select(layer => layer.SubtitleId!.Value).ToHashSet();
@@ -89,7 +89,7 @@ public static partial class ProjectEditingOperations
         };
     }
 
-    /// <summary>将最早起点对齐指定时间，保留原轨或将冻结的源基准对齐目标轨；越界或碰撞整批拒绝。</summary>
+    /// <summary>Align the earliest starting point with the specified time. Keep the original track or freeze the source track to match the target track. Any instances of crossing boundaries or collisions will be rejected.</summary>
     public static ClipPasteResult PasteClips(ProjectDocument document, ClipClipboardContent content, MediaTime start,
         Guid? targetTrackId = null)
     {
@@ -124,7 +124,7 @@ public static partial class ProjectEditingOperations
         return new(result, layers.Select(layer => layer.Id).ToImmutableArray(), layerIds[content.PrimaryId]);
     }
 
-    /// <summary>删除全部所选字幕、形状和图片，同步清理字幕行；不删除可供撤销或其他片段使用的资源。</summary>
+    /// <summary>Delete all selected subtitles, shapes, and images. Also, clear the subtitle lines accordingly. Do not delete resources that can be used for undo operations or other clips.</summary>
     public static ProjectDocument RemoveClips(ProjectDocument document, IReadOnlyCollection<Guid> layerIds)
     {
         ProjectValidator.Validate(document);
@@ -150,7 +150,7 @@ public static partial class ProjectEditingOperations
         var layers = new ProjectClipIndex(document).LayersInDrawingOrder.Where(layer => selection.Contains(layer.Id)).ToImmutableArray();
         if (layers.Length != selection.Count)
         {
-            throw new KeyNotFoundException("所选片段不存在。");
+            throw new KeyNotFoundException("The selected clip does not exist.");
         }
 
         foreach (var layer in layers)
@@ -165,7 +165,7 @@ public static partial class ProjectEditingOperations
     {
         if (layer.Kind is not (LayerKind.SUBTITLE or LayerKind.SHAPE or LayerKind.IMAGE))
         {
-            throw new InvalidOperationException("片段操作只支持字幕、形状和图片。");
+            throw new InvalidOperationException("Clip operations only support subtitles, shapes, and images.");
         }
     }
 
@@ -174,14 +174,14 @@ public static partial class ProjectEditingOperations
     {
         if (content.SourceProjectId != document.Id)
         {
-            throw new InvalidOperationException("片段剪贴板只能粘贴到来源工程。");
+            throw new InvalidOperationException("The clip clipboard can only be pasted into the source project.");
         }
 
         if (content.Layers.IsDefaultOrEmpty || content.Subtitles.IsDefault ||
             content.Layers.Any(layer => layer is null) || content.Subtitles.Any(line => line is null) ||
             !content.Layers.Any(layer => layer.Id == content.PrimaryId))
         {
-            throw new InvalidDataException("片段剪贴板内容或主选择无效。");
+            throw new InvalidDataException("The content of the clip or the main selection is invalid.");
         }
 
         var layers = targetTrackId is { } target
@@ -197,7 +197,7 @@ public static partial class ProjectEditingOperations
         if (referenced.Count != content.Subtitles.Length || content.Subtitles.Any(line => !referenced.Contains(line.Id)) ||
             content.EarliestStart != content.Layers.Min(layer => layer.Start))
         {
-            throw new InvalidDataException("片段剪贴板的字幕引用或起点无效。");
+            throw new InvalidDataException("The subtitle reference or starting point of the clip is invalid.");
         }
 
         return layers;
@@ -210,7 +210,7 @@ public static partial class ProjectEditingOperations
         if (content.SourceTrackIds.IsDefaultOrEmpty || content.SourceTrackIds.Any(id => id == Guid.Empty) ||
             content.SourceTrackIds.Distinct().Count() != content.SourceTrackIds.Length)
         {
-            throw new InvalidDataException("跨轨粘贴需要完整且唯一的源轨道顺序。");
+            throw new InvalidDataException("Cross-track pasting requires a complete and unique sequence of source tracks.");
         }
 
         var sourceIndices = content.SourceTrackIds.Select((id, index) => (id, index)).ToDictionary(pair => pair.id, pair => pair.index);
@@ -218,7 +218,7 @@ public static partial class ProjectEditingOperations
         if (!sourceIndices.TryGetValue(referenceTrackId, out var anchorIndex) ||
             content.Layers.Any(clip => !sourceIndices.ContainsKey(clip.TrackId)))
         {
-            throw new InvalidDataException("片段剪贴板的源轨道或基准不在捕获的轨道顺序中。");
+            throw new InvalidDataException("The source track of the clip clipboard or the reference track is not in the captured track sequence.");
         }
 
         return content.Layers.Select(clip =>
@@ -226,7 +226,7 @@ public static partial class ProjectEditingOperations
             var mappedIndex = targetIndex + sourceIndices[clip.TrackId] - anchorIndex;
             if (mappedIndex < 0 || mappedIndex >= document.Tracks.Length)
             {
-                throw new InvalidOperationException("粘贴片段的轨道范围超出当前轨道。");
+                throw new InvalidOperationException("The track range for pasting clips exceeds the current track.");
             }
 
             return clip with { TrackId = document.Tracks[mappedIndex].Id };

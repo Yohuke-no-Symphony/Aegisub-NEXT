@@ -8,7 +8,7 @@ public sealed partial class SubtitleTimelineControl
     private double mediaDuration;
     private SolidColorBrush mediaRangeBrush = new();
 
-    /// <summary>同步实际视频时长，仅刷新有效范围底色，不改变工程、视口或播放头。</summary>
+    /// <summary>Synchronize the actual video duration. Only update the background color within the valid range; it does not affect the project, viewport, or playhead.</summary>
     public void SetMediaDuration(double value)
     {
         if (!double.IsFinite(value) || value < 0)

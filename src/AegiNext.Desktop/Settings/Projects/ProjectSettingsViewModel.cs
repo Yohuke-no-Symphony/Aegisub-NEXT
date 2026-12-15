@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Projects;
 
-/// <summary>项目设置草稿；逐字段确认，持久化和定时任务由组合根拥有。</summary>
+/// <summary>The project settings are in draft. Confirm each field individually. Persistence and scheduled tasks are managed by the compose root.</summary>
 public sealed class ProjectSettingsViewModel : ObservableObject
 {
     private readonly Dictionary<ProjectSettingsField, string> errors = [];
@@ -15,7 +15,7 @@ public sealed class ProjectSettingsViewModel : ObservableObject
     private string maximumBackupCountText;
     private string? externalError;
 
-    /// <summary>使用已加载的项目设置初始化独立草稿。</summary>
+    /// <summary>Use the loaded project settings to initialize the independent draft.</summary>
     public ProjectSettingsViewModel(ProjectPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -91,7 +91,7 @@ public sealed class ProjectSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>确认单字段的有效输入；无效输入保留原文且不通知偏好更新。</summary>
+    /// <summary>Ensure that the input values for fields in the confirmation form are valid. Invalid inputs should remain unchanged, and no notifications regarding preference updates should be sent.</summary>
     public bool Commit(ProjectSettingsField field)
     {
         externalError = null;
@@ -135,7 +135,7 @@ public sealed class ProjectSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>恢复单字段到已确认设置，保留其他字段草稿。</summary>
+    /// <summary>Restore the single field to the confirmed settings, and keep the other fields as drafts.</summary>
     public void Restore(ProjectSettingsField field)
     {
         SetText(field, GetCommittedText(preferences, field));
@@ -144,7 +144,7 @@ public sealed class ProjectSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>回填共享设置，保留本页尚未确认的原始输入。</summary>
+    /// <summary>Backfill the shared settings. Keep the original inputs that have not been confirmed on this page.</summary>
     public void UpdatePreferences(ProjectPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -164,14 +164,14 @@ public sealed class ProjectSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(CopyImportedAssetsToSources));
     }
 
-    /// <summary>显示目录选择等界面操作的诊断。</summary>
+    /// <summary>Displays diagnostics related to operations such as directory selection.</summary>
     public void ShowError(string? message)
     {
         externalError = message;
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>刷新错误展示语言，保留输入和已确认设置。</summary>
+    /// <summary>Updated the language used for error messages. The settings for "input" and "confirmed" remain unchanged.</summary>
     public void RefreshLanguage() => OnPropertyChanged(nameof(Error));
 
     private void Apply(ProjectPreferences next)

@@ -7,10 +7,10 @@ using AegiNext.Media.Playback;
 
 namespace AegiNext.Desktop.Tests.Controllers;
 
-/// <summary>展示回调不能占用播放控制状态锁，资源在回调完成后回收。</summary>
+/// <summary>Displaying callbacks does not occupy the playback control lock. Resources are reclaimed after the callback process is completed.</summary>
 public sealed class VideoPreviewPresentationOwnershipTests
 {
-    /// <summary>慢画布展示仍允许其他线程读取和受理暂停状态。</summary>
+    /// <summary>The slow canvas rendering mechanism still allows other threads to read and process paused states.</summary>
     [Fact]
     public async Task ASlowPresentationDoesNotBlockSnapshotReadersOrPauseAcceptance()
     {
@@ -73,7 +73,7 @@ public sealed class VideoPreviewPresentationOwnershipTests
         Assert.All(source.IssuedFrames, frame => Assert.Equal(1, frame.DisposeCount));
     }
 
-    /// <summary>播放中暂停在同一源帧时，提交保留源时间的精确画面。</summary>
+    /// <summary>When playing and pausing at the same source frame, commit to retain the exact image of the source time.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(5000)]
@@ -155,7 +155,7 @@ public sealed class VideoPreviewPresentationOwnershipTests
         Assert.NotSame(playing.Frame, paused.Frame);
     }
 
-    /// <summary>新命令撤回暂停过渡，阻塞中的旧转换不能覆盖后续画面。</summary>
+    /// <summary>The new command rolls back the suspension of the transition. The old transitions that are currently blocked cannot overwrite subsequent frames.</summary>
     [Theory]
     [InlineData("resume")]
     [InlineData("seek")]

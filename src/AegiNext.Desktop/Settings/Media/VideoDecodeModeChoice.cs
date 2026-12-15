@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Media;
 
-/// <summary>解码选项的稳定身份及当前语言的显示名称。</summary>
+/// <summary>The stable identity of the decoding options, as well as the display name of the current language.</summary>
 public sealed class VideoDecodeModeChoice(VideoDecodeMode mode) : ObservableObject
 {
     private string label = string.Empty;

@@ -2,10 +2,10 @@ using Spectre.Console.Cli;
 
 namespace AegiNext.Cli;
 
-/// <summary>无参数时引导用户选择并填写一个命令。</summary>
+/// <summary>When no parameters are provided, the user is asked to select and enter a command.</summary>
 public sealed class RootCommand(CliRuntime runtime, CliWizardCatalog catalog) : AsyncCommand<RootSettings>
 {
-    /// <summary>运行所选子命令的完整向导。</summary>
+    /// <summary>Executes the entire wizard for the selected subcommands.</summary>
     public override async Task<int> ExecuteAsync(CommandContext context, RootSettings settings, CancellationToken cancellationToken)
     {
         runtime.RequireInteractive(settings.NonInteractive);

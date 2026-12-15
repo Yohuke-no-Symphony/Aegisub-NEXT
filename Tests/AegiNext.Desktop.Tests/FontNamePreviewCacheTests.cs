@@ -7,10 +7,10 @@ using AegiNext.Rendering.Fonts;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证字体名称缓存的真实磁盘复用、并发与生命周期边界。</summary>
+/// <summary>Verify the real disk reuse, concurrency, and lifecycle boundaries of the font name cache.</summary>
 public sealed class FontNamePreviewCacheTests
 {
-    /// <summary>缓存跨应用实例复用蒙版，命中时只解析字体身份。</summary>
+    /// <summary>The cache reuses masks across application instances. Only the font identity is parsed when it is hit.</summary>
     [Fact]
     public async Task ASecondInstanceLoadsTheVerifiedDiskPreviewWithoutRendering()
     {
@@ -35,7 +35,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>同请求并发只运行一次解析和生成。</summary>
+    /// <summary>The parsing and generation processes can only be performed once per request.</summary>
     [Fact]
     public async Task ConcurrentCallersShareOneGeneration()
     {
@@ -63,7 +63,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Equal(1, renderer.DisposedFaceCount);
     }
 
-    /// <summary>实际字体身份、文字、变种、尺寸和 DPI 变化均使旧缓存失效。</summary>
+    /// <summary>The actual font identity, text, variants, size, and changes related to DPI render the old cache ineffective.</summary>
     [Fact]
     public async Task AChangedFingerprintOrRequestDoesNotReuseTheOldPreview()
     {
@@ -84,7 +84,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Equal(7, renderer.RenderCount);
     }
 
-    /// <summary>非法头部、截断和蒙版内容损坏均重新生成。</summary>
+    /// <summary>All corrupted portions of the illegal headers, truncations, and masks have been regenerate.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -125,7 +125,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>取消一个菜单请求不取消其他调用方共享的生成。</summary>
+    /// <summary>Canceling one menu request does not cancel the generation that is shared with other parties.</summary>
     [Fact]
     public async Task CancellingOneCallerDoesNotCancelSharedGeneration()
     {
@@ -154,7 +154,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Equal(1, renderer.RenderCount);
     }
 
-    /// <summary>关闭服务取消正在运行及等待的生成，释放字体句柄并等待后台清理。</summary>
+    /// <summary>Disabling services allows for the cancellation of ongoing and pending tasks. This also releases font handles, enabling background cleanup to take place.</summary>
     [Fact]
     public async Task DisposingCancelsRunningAndQueuedRequestsAndReleasesTheirFaces()
     {
@@ -183,7 +183,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>不可写的磁盘路径仍提供可复用的内存蒙版。</summary>
+    /// <summary>Writable disk paths still provide reusable memory masks.</summary>
     [Fact]
     public async Task AnUnwritableCacheDirectoryStillReturnsAndReusesTheMemoryPreview()
     {
@@ -200,7 +200,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Equal("occupied", await File.ReadAllTextAsync(blockedPath));
     }
 
-    /// <summary>磁盘容量受限时淘汰最近最少使用项，命中会更新使用顺序。</summary>
+    /// <summary>When disk capacity is limited, the least recently used items will be removed. The usage order will be updated accordingly.</summary>
     [Fact]
     public async Task TheDiskBudgetEvictsTheLeastRecentlyUsedPreview()
     {
@@ -229,7 +229,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>关闭磁盘缓存且内存容量不足时不会无限保存蒙版。</summary>
+    /// <summary>When the disk cache is turned off and the memory capacity is insufficient, the mask will not be stored indefinitely.</summary>
     [Fact]
     public async Task APreviewLargerThanTheMemoryAndDiskBudgetsIsNotRetained()
     {
@@ -242,7 +242,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.afnp"));
     }
 
-    /// <summary>内存预算会淘汰最近最少使用项，内存命中更新使用顺序。</summary>
+    /// <summary>The memory budget will eliminate the least recently used items, and memory hits will update the usage order.</summary>
     [Fact]
     public async Task TheMemoryBudgetEvictsTheLeastRecentlyUsedPreview()
     {
@@ -263,7 +263,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Empty(Directory.GetFiles(directory.Path));
     }
 
-    /// <summary>即使校验码有效，非法图像尺寸及长度也不得进入内存。</summary>
+    /// <summary>Even if the validation code is valid, images with illegal dimensions and lengths must not be stored in memory.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -299,7 +299,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Equal(2, renderer.RenderCount);
     }
 
-    /// <summary>生成失败完成所有共享请求并释放字体，下次调用可以重试。</summary>
+    /// <summary>Generation failed. All shared requests have been completed, and the fonts have been released. You can try again next time.</summary>
     [Fact]
     public async Task AFailedGenerationReleasesItsFaceAndAllowsRetry()
     {
@@ -317,7 +317,7 @@ public sealed class FontNamePreviewCacheTests
         Assert.Equal(2, renderer.DisposedFaceCount);
     }
 
-    /// <summary>不同字体请求的昂贵生成只占用配置数量的后台任务。</summary>
+    /// <summary>The expensive process involved in generating different fonts only consumes a limited number of background tasks.</summary>
     [Fact]
     public async Task DifferentRequestsRespectTheGenerationConcurrencyLimit()
     {

@@ -1,11 +1,11 @@
 namespace AegiNext.Export;
 
-/// <summary>仅封装导出的容器与文本字幕编码合同。</summary>
+/// <summary>The container and text subtitle encoding for export are only remuxed.</summary>
 public static class SubtitleMuxCapabilities
 {
     public static IReadOnlyList<string> Extensions { get; } = Array.AsReadOnly(new[] { ".mkv", ".mp4" });
 
-    /// <summary>取得目标容器的字幕编码；不支持的容器立即拒绝。</summary>
+    /// <summary>Obtain the subtitle encoding for the target container; containers that do not support this feature will be rejected immediately.</summary>
     public static string GetSubtitleCodec(string extension)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(extension);
@@ -13,7 +13,7 @@ public static class SubtitleMuxCapabilities
         {
             ".mkv" => "subrip",
             ".mp4" => "mov_text",
-            _ => throw new ArgumentException("内挂文本字幕仅支持 MKV 或 MP4 容器。", nameof(extension))
+            _ => throw new ArgumentException("The embedded subtitle only supports MKV or MP4 containers.", nameof(extension))
         };
     }
 }

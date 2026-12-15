@@ -1,9 +1,9 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>时间线字幕选择。</summary>
+/// <summary>Subtitle selection for the timeline.</summary>
 public sealed class TimelineSelectionEventArgs : EventArgs
 {
-    /// <summary>创建选择请求。</summary>
+    /// <summary>Create a selection request.</summary>
     public TimelineSelectionEventArgs(Guid id, IReadOnlyList<Guid>? selectedIds = null)
     {
         Id = id;
@@ -14,6 +14,6 @@ public sealed class TimelineSelectionEventArgs : EventArgs
     public IReadOnlyList<Guid> SelectedIds { get; }
     public bool SelectionAccepted { get; set; } = true;
 
-    /// <summary>选择由即将开始的拖曳手势触发；自动跳转应推迟到确认没有拖动之后。</summary>
+    /// <summary>Choose to trigger the action based on the upcoming drag gesture. The automatic redirection should be delayed until it is confirmed that no dragging has occurred.</summary>
     public bool DeferAutoSeek { get; init; }
 }

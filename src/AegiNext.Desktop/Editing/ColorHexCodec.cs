@@ -4,10 +4,10 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>明确使用 CSS 顺序的 sRGB HEX 编解码；工程继续保存线性色。</summary>
+/// <summary>The sRGB and HEX codecs clearly use the CSS sequence; the project continues to maintain linearity.</summary>
 public static class ColorHexCodec
 {
-    /// <summary>读取 #RRGGBB 或 #RRGGBBAA；六位不透明，关闭 Alpha 时保留既有透明度。</summary>
+    /// <summary>Read from #RRGGBB or #RRGGBBAA; six-digit opaque codes. When Alpha is turned off, the existing transparency remains intact.</summary>
     public static bool TryParse(string text, double previousAlpha, bool alphaEnabled, out SceneColor value)
     {
         value = default;
@@ -27,7 +27,7 @@ public static class ColorHexCodec
         return true;
     }
 
-    /// <summary>将线性色映射成 sRGB HEX，仅用于显示，不写回或截断工程值。</summary>
+    /// <summary>The linear color mapping is performed to sRGB HEX. This mapping is only for display purposes and does not affect the actual values in the project.</summary>
     public static string Format(SceneColor value, bool includeAlpha)
     {
         var color = SceneColorConversion.ToColor(value);

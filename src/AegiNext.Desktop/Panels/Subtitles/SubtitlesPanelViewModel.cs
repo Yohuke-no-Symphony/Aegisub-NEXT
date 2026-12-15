@@ -130,7 +130,7 @@ internal sealed class SubtitlesPanelViewModel : ObservableObject
 
     internal bool IsRowVisible(Guid id) => visibleRows.Any(row => row.Id == id);
 
-    /// <summary>在统一草稿边界内切换列表标签筛选。</summary>
+    /// <summary>Switch between list tags for filtering within the unified draft boundary.</summary>
     public bool SelectColorTagFilter(SubtitleColorTagFilterChoice choice)
     {
         var accepted = session.TrySelectSubtitleColorTagFilter(choice.Value);
@@ -174,7 +174,7 @@ internal sealed class SubtitlesPanelViewModel : ObservableObject
         MergeCueCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>切换当前字幕轨道，保留全部行草稿的统一提交边界。</summary>
+    /// <summary>Switch to the current subtitle track, retaining the unified commit boundary for all drafts.</summary>
     public void SelectTrack(Guid id) => session.SelectTrack(id);
 
     public string? ValidationError
@@ -198,14 +198,14 @@ internal sealed class SubtitlesPanelViewModel : ObservableObject
     public ICommand SplitCueCommand => session.ViewModel.GetCommand(AegiNext.Desktop.Shortcuts.WorkbenchCommand.SPLIT_SUBTITLE);
 
     public AsyncRelayCommand MergeCueCommand { get; }
-    /// <summary>选择字幕，切换前统一验证待提交草稿。</summary>
+    /// <summary>Select the subtitle, and verify the draft before committing it.</summary>
     public void SelectCue(Guid id) => session.SelectCue(id);
-    /// <summary>同步字幕列表的主项与完整选择集合，切换前统一验证草稿。</summary>
+    /// <summary>Synchronize the main items of the subtitle list with the complete selected set. Verify the draft before switching.</summary>
     public bool SelectRows(Guid? primaryId, IEnumerable<Guid> ids) => session.SelectSubtitleRows(primaryId, ids);
-    /// <summary>激活行内编辑目标，保留包含此行的多选集合。</summary>
+    /// <summary>Activate the inline editing feature for this row, retaining the multiple selection set that includes this row.</summary>
     public void FocusRow(Guid id) => session.FocusSubtitleRow(id);
-    /// <summary>焦点提交使用统一的原子草稿边界。</summary>
+    /// <summary>The focus commit uses a unified atomic draft boundary.</summary>
     public void CommitRow(SubtitleRow row) => session.CommitRow(row);
-    /// <summary>提交草稿后激活下一行，或从当前行结尾到播放进度创建字幕。</summary>
+    /// <summary>Commit the draft to activate the next line, or create subtitles from the end of the current line until the playback progress.</summary>
     public Task<Guid?> AdvanceRowAsync(Guid id) => session.AdvanceSubtitleRowAsync(id);
 }

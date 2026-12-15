@@ -15,18 +15,18 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>共享时间几何的计时组轴；支持独立及双向联动编辑，释放提交一次范围请求。</summary>
+/// <summary>It supports the timing axis of shared time geometry. It allows independent and bidirectional editing, and releases the commit once.</summary>
 public sealed class KaraokeClipAxis : Decorator
 {
-    /// <summary>可绑定的吸附开关元数据。</summary>
+    /// <summary>Metadata for the binding adsorption switch.</summary>
     [SuppressMessage("ReSharper", "InconsistentNaming", Justification = "Avalonia styled property metadata uses the public NameProperty convention.")]
     public static readonly StyledProperty<bool> IsSnapEnabledProperty =
         AvaloniaProperty.Register<KaraokeClipAxis, bool>(nameof(IsSnapEnabled), true);
-    /// <summary>控制非拖拽期间是否常驻显示片段时长。</summary>
+    /// <summary>Controls whether the clip is displayed permanently during non-dragging periods.</summary>
     [SuppressMessage("ReSharper", "InconsistentNaming", Justification = "Avalonia styled property metadata uses the public NameProperty convention.")]
     public static readonly StyledProperty<bool> KeepDurationLabelsVisibleProperty =
         AvaloniaProperty.Register<KaraokeClipAxis, bool>(nameof(KeepDurationLabelsVisible));
-    /// <summary>控制计时编辑是否按正文顺序双向联动。</summary>
+    /// <summary>Controls whether the timing and editing operations should be carried out in a two-way manner, following the order of the text.</summary>
     [SuppressMessage("ReSharper", "InconsistentNaming", Justification = "Avalonia styled property metadata uses the public NameProperty convention.")]
     public static readonly StyledProperty<bool> IsTimingLinkedProperty =
         AvaloniaProperty.Register<KaraokeClipAxis, bool>(nameof(IsTimingLinked));
@@ -89,7 +89,7 @@ public sealed class KaraokeClipAxis : Decorator
         (verticalScrollBar.IsVisible ? SCROLLBAR_WIDTH + 4 : 0)),
         Math.Max(1, Bounds.Height - TRACK_TOP - 22));
 
-    /// <summary>创建可捕获本地指针、缩放及滚动的卡拉 OK 计时轴。</summary>
+    /// <summary>Created a karaoke timing axis that allows for capturing of local pointers, scaling, and scrolling operations.</summary>
     public KaraokeClipAxis()
     {
         MinHeight = 88;
@@ -101,36 +101,36 @@ public sealed class KaraokeClipAxis : Decorator
         AddHandler(PointerTouchPadGestureMagnifyEvent, OnMagnify);
     }
 
-    /// <summary>请求同步按文字顺序排列的计时组多选与主选择。</summary>
+    /// <summary>Request for a synchronization of timing groups arranged in alphabetical order, with multiple selections based on the primary selection.</summary>
     public event EventHandler<KaraokeClipSelectionEventArgs>? SelectionRequested;
-    /// <summary>当前按文字顺序排列的选中片段 ID；同步不产生文档编辑。</summary>
+    /// <summary>The IDs of the selected clips arranged in alphabetical order at present; synchronization does not involve document editing.</summary>
     public IReadOnlyList<Guid> SelectedClipIds => selectedIds;
-    /// <summary>释放拖拽后基于冻结数据提交一次范围请求。</summary>
+    /// <summary>After releasing the drag, a range request is submitted based on the frozen data.</summary>
     public event EventHandler<KaraokeClipRangeEventArgs>? RangeRequested;
-    /// <summary>单击片段请求弹出属性。</summary>
+    /// <summary>Click on the clip request to display its properties.</summary>
     public event EventHandler<KaraokeClipEditRequestedEventArgs>? ClipEditRequested;
-    /// <summary>启用十毫秒网格和邻近时间边界吸附；Alt 暂时绕过。</summary>
+    /// <summary>Enable the 10 milliseconds grid and proximity time boundary snapping functionality; use Alt to bypass these settings temporarily.</summary>
     public bool IsSnapEnabled
     {
         get => GetValue(IsSnapEnabledProperty);
         set => SetValue(IsSnapEnabledProperty, value);
     }
-    /// <summary>左边界联动前组、右边界联动后组，主体联动两侧；保留原有间隔。</summary>
+    /// <summary>The left boundary is connected to the front group, while the right boundary is connected to the rear group. The main body is connected to both sides; the original spacing remains intact.</summary>
     public bool IsTimingLinked
     {
         get => GetValue(IsTimingLinkedProperty);
         set => SetValue(IsTimingLinkedProperty, value);
     }
-    /// <summary>常驻显示实际时长；关闭后仅在拖拽期间显示。</summary>
+    /// <summary>The permanent display indicates the actual duration of the operation. When this feature is disabled, it will only be displayed during the dragging process.</summary>
     public bool KeepDurationLabelsVisible
     {
         get => GetValue(KeepDurationLabelsVisibleProperty);
         set => SetValue(KeepDurationLabelsVisibleProperty, value);
     }
-    /// <summary>是否存在超出字幕可见结束边界的计时组。</summary>
+    /// <summary>Is there a timing group that extends beyond the visible end boundary of the subtitle?</summary>
     public bool HasOverflow => line is not null && line.Karaoke.Any(clip => PreviewRange(clip).End > offset + line.End - line.Start);
 
-    /// <summary>同步数据；外部字幕、内容偏移及选择变化取消未完成的拖拽。</summary>
+    /// <summary>Synchronize data; cancel incomplete drag-and-drop operations for external subtitles, content offsets, and selected changes.</summary>
     public void SetContent(SubtitleLine? value, MediaTime animationOffset, Guid? selectedClipId,
         IReadOnlyList<Guid>? selectedClipIds = null)
     {
@@ -188,7 +188,7 @@ public sealed class KaraokeClipAxis : Decorator
         InvalidateVisual();
     }
 
-    /// <summary>将全部计时组与字幕可见窗口适配到轴宽度；不产生文档编辑。</summary>
+    /// <summary>Adapt all timing groups and subtitle-visible windows to the axis width; no document editing is required.</summary>
     public void FitToContent()
     {
         if (HasActiveGesture)
@@ -225,7 +225,7 @@ public sealed class KaraokeClipAxis : Decorator
         return finalSize;
     }
 
-    /// <summary>丢弃尚未释放的手势，不发出业务请求。</summary>
+    /// <summary>Discard any gestures that have not yet been released, and do not send any business requests.</summary>
     public void CancelGesture()
     {
         var pointer = capturedPointer;

@@ -4,7 +4,7 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Styling;
 
-/// <summary>将工程或个人标签的 RGB 值转换成主题无关的颜色圆点。</summary>
+/// <summary>Convert the RGB values of project or personal tags into theme-independent color dots.</summary>
 public sealed class SubtitleColorTagSwatchConverter : IValueConverter
 {
     /// <inheritdoc />

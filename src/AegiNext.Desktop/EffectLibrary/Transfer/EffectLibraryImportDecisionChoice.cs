@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>保留导入决策身份和实时语言标签的行选项。</summary>
+/// <summary>Keep the option to import rows with decision-making identities and real-time language tags.</summary>
 public sealed class EffectLibraryImportDecisionChoice : ObservableObject
 {
     internal EffectLibraryImportDecisionChoice(EffectLibraryImportDecision decision)

@@ -1,7 +1,7 @@
 namespace AegiNext.Desktop.Ui.Tests;
 
 #pragma warning disable CA1707
-/// <summary>区分设置窗口与效果库窗口中的删除测试目标。</summary>
+/// <summary>It is necessary to distinguish between deleting test targets in the window for setting parameters and those in the effect library window.</summary>
 public enum PresetDeletionTestPage
 {
     STYLES,

@@ -10,10 +10,10 @@ using ProjectTextAlignment = AegiNext.Core.Projects.TextAlignment;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>以水平和垂直两个独立按钮组选择字幕的九宫格对齐。</summary>
+/// <summary>Select the nine-grid alignment of subtitles using two independent button groups, one for horizontal and one for vertical directions.</summary>
 public sealed class SubtitleAlignmentPicker : UserControl
 {
-    /// <summary>字幕九宫格对齐索引；默认双向绑定。</summary>
+    /// <summary>Subtitle alignment is set to a nine-grid pattern; it defaults to bidirectional binding.</summary>
     public static readonly StyledProperty<int> AlignmentIndexProperty =
         AvaloniaProperty.Register<SubtitleAlignmentPicker, int>(nameof(AlignmentIndex),
             (int)ProjectTextAlignment.BOTTOM_CENTER, defaultBindingMode: BindingMode.TwoWay,
@@ -29,7 +29,7 @@ public sealed class SubtitleAlignmentPicker : UserControl
     private static readonly string[] verticalNames =
         ["VerticalTopButton", "VerticalCenterButton", "VerticalBottomButton"];
 
-    /// <summary>创建可换行的两个对齐按钮组。</summary>
+    /// <summary>Created two aligned button groups that can be displayed in a tabbed format.</summary>
     public SubtitleAlignmentPicker()
     {
         var horizontal = new StackPanel
@@ -64,10 +64,10 @@ public sealed class SubtitleAlignmentPicker : UserControl
         UpdateSelection();
     }
 
-    /// <summary>用户确认的九宫格对齐；重复点击选中项也会触发。</summary>
+    /// <summary>The user has confirmed that the nine-grid alignment is correct. Clicking on the selected items again will still trigger the process.</summary>
     public event EventHandler<SubtitleAlignmentChangedEventArgs>? AlignmentCommitted;
 
-    /// <summary>字幕九宫格对齐索引，范围为零至八。</summary>
+    /// <summary>The subtitle is aligned in a nine-grid pattern, with indices ranging from zero to eight.</summary>
     public int AlignmentIndex
     {
         get => GetValue(AlignmentIndexProperty);

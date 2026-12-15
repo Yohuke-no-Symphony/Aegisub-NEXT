@@ -151,7 +151,7 @@ internal sealed class EffectScriptLibraryCoordinator(WorkbenchSession session, I
         catch (Exception error) when (error is EffectScriptException or InvalidDataException or ArgumentException or InvalidOperationException)
         {
             AvailabilityError = error.Message;
-            cachedAvailability = error.Message.Contains("字幕", StringComparison.Ordinal)
+            cachedAvailability = error is EffectScriptException { IsSubtitleTargetError: true }
                 ? EffectPresetApplyAvailability.REQUIRES_SUBTITLE : EffectPresetApplyAvailability.INVALID_TARGET;
         }
         return cachedAvailability;

@@ -7,7 +7,7 @@ internal static class PresetFileReader
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
         if (stream.Length > maximumBytes)
         {
-            throw new InvalidDataException("预设或字体文件超过容量预算。");
+            throw new InvalidDataException("The preset or font file exceeds the size budget.");
         }
 
         var bytes = new byte[checked((int)stream.Length)];
@@ -17,12 +17,12 @@ internal static class PresetFileReader
         }
         catch (EndOfStreamException error)
         {
-            throw new InvalidDataException("读取预设或字体时文件长度发生变化。", error);
+            throw new InvalidDataException("The file length changes when reading the preset or font.", error);
         }
         var extra = new byte[1];
         if (await stream.ReadAsync(extra, cancellationToken).ConfigureAwait(false) != 0)
         {
-            throw new InvalidDataException("读取预设或字体时文件长度发生变化。");
+            throw new InvalidDataException("The file length changes when reading the preset or font.");
         }
         cancellationToken.ThrowIfCancellationRequested();
         return bytes;

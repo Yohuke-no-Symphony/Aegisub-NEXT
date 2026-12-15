@@ -1,4 +1,4 @@
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>记录普通对话框的操作选择。</summary>
+/// <summary>Records the operations performed in regular dialog boxes.</summary>
 public sealed record CommonMessageBoxResult(MessageBoxAction Action) : MessageBoxResult(Action);

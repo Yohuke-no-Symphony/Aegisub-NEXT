@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>使用工作台共享紧凑分类主题的可折叠属性区域，展开状态由消费者持有。</summary>
+/// <summary>The workbench allows for the use of collapsible areas for compactly organized topics. The expanded state is maintained by the consumer.</summary>
 public sealed class PropertySection : Expander
 {
     /// <inheritdoc />

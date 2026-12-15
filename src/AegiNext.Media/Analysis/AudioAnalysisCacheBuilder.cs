@@ -40,7 +40,7 @@ internal sealed class AudioAnalysisCacheBuilder
         recipe = store.Recipe;
         if (options is not null && options.Recipe != recipe)
         {
-            throw new ArgumentException("缓存与生成器必须使用相同的分析配方。", nameof(options));
+            throw new ArgumentException("The cache and generator must use the same analysis formula.", nameof(options));
         }
         execution = options?.Execution ?? new() { MaximumWorkers = maximumWorkers, SegmentSamples = segmentSamples };
         sharedBudget = budget;
@@ -82,7 +82,7 @@ internal sealed class AudioAnalysisCacheBuilder
             var source = sourceLifetime.Source;
             if (source.Format.SampleRate != WaveformAnalyzer.SAMPLE_RATE || source.Format.Channels != 1)
             {
-                throw new InvalidDataException("缓存分析要求 48 kHz 单声道 PCM。");
+                throw new InvalidDataException("Cached analysis requires 48 kHz mono PCM.");
             }
             var mediaStart = mapping.Origin.ToTimestamp(new(1, WaveformAnalyzer.SAMPLE_RATE), MediaTimeRounding.CEILING).Value;
             var mediaEnd = mapping.ToMediaTime(duration).ToTimestamp(new(1, WaveformAnalyzer.SAMPLE_RATE), MediaTimeRounding.CEILING).Value;
@@ -339,7 +339,7 @@ internal sealed class AudioAnalysisCacheBuilder
         var capacity = (value.WorkingBytes - fixedBytes) / segmentBytes;
         if (capacity <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(value), "分段内存超过分析工作预算。");
+            throw new ArgumentOutOfRangeException(nameof(value), "The segmented memory exceeds the budget for analysis work.");
         }
         var workers = (int)Math.Min(capacity, Math.Min(value.EffectiveMaximumWorkers, globalMaximum));
         return (workers, checked(fixedBytes + workers * segmentBytes));
@@ -349,7 +349,7 @@ internal sealed class AudioAnalysisCacheBuilder
     {
         if (value.SegmentSamples % (recipe.HopSize * recipe.Decimation) != 0)
         {
-            throw new ArgumentException("分析分段必须对齐媒体频谱步长。", nameof(value));
+            throw new ArgumentException("The analysis of segments must be aligned with the step size of the media spectrum.", nameof(value));
         }
     }
 

@@ -5,7 +5,7 @@ using AegiNext.Desktop.Settings;
 
 namespace AegiNext.Desktop.Tests.Settings.Transfer;
 
-/// <summary>验证下次启动恢复的原始备份、跨服务日志恢复与全量回滚。</summary>
+/// <summary>Verify the recovery of original backups upon next startup, cross-service log restoration, and full rollback operations.</summary>
 [Collection("Workspace session")]
 public sealed class UserSettingsRestoreServiceTests
 {
@@ -44,7 +44,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.Equal(imported.Preferences.Language, preferences.Load().Language);
     }
 
-    /// <summary>暂存和取消只改变待恢复包，取消操作保持全部原始配置字节。</summary>
+    /// <summary>Saving and canceling changes only affects the packets that need to be restored. The cancellation operation preserves all original configuration bytes.</summary>
     [Fact]
     public async Task StageAndCancelKeepLiveFilesAndNotifyOnlyCompletedChanges()
     {
@@ -74,7 +74,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.Empty(Directory.GetFiles(RestorePath(directory.Path), "*.tmp"));
     }
 
-    /// <summary>成功恢复提交完整配置，保留无法反序列化的原始字节和文件缺失记录。</summary>
+    /// <summary>The complete configuration has been successfully committed. The original bytes that cannot be deserialized and the records of missing files are retained.</summary>
     [Fact]
     public async Task SuccessfulRestoreKeepsRawBackupAndAbsenceMetadata()
     {
@@ -112,7 +112,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.Equal(restore.RetentionBackupPath, reopened.RetentionBackupPath);
     }
 
-    /// <summary>任一文件替换失败都完整回滚，包括删除此前不存在的新文件；待恢复包可重试。</summary>
+    /// <summary>If the replacement of any file fails, a full rollback will be performed, including the deletion of any newly created files that did not exist before. The recovery package can be retried later.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -143,7 +143,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.False(reopened.HasPending);
     }
 
-    /// <summary>另一服务恢复中断日志时先回滚原文件，再决定是否重试仍保留的包。</summary>
+    /// <summary>When another service recovers from the interrupted logs, it first rolls back the original files. Only then will it decide whether to retry the remaining packages or not.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -179,7 +179,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.False(reopened.HasRecoveryJournal);
     }
 
-    /// <summary>已提交日志跨服务清理时不会再次替换或回滚已生效的新配置。</summary>
+    /// <summary>When the committed logs are cleared across services, the newly effective configurations will not be replaced or rolled back again.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -208,7 +208,7 @@ public sealed class UserSettingsRestoreServiceTests
             reopened.RetentionBackupPath);
     }
 
-    /// <summary>损坏备份在回滚首个文件前拒绝，日志与待恢复包保留供诊断。</summary>
+    /// <summary>Repair attempts failed due to damaged backups. Logs and packages to be restored are retained for further analysis.</summary>
     [Fact]
     public async Task DamagedBackupPreventsEveryRollbackWrite()
     {
@@ -231,7 +231,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.True(reopened.HasRecoveryJournal);
     }
 
-    /// <summary>日志未知字段、备份路径记录和缺失文件的意外备份都不能驱动恢复写入。</summary>
+    /// <summary>Log entries, backup path records, and accidental backups of missing files cannot be used to trigger recovery operations.</summary>
     [Theory]
     [InlineData("unknownJournalField")]
     [InlineData("backupPath")]
@@ -267,7 +267,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.True(reopened.HasRecoveryJournal);
     }
 
-    /// <summary>由用户指定的符号根目录及父目录别名映射至相同物理恢复目标。</summary>
+    /// <summary>The symbol root directory and parent directory aliases specified by the user are mapped to the same physical recovery target.</summary>
     [Fact]
     public async Task ExplicitRootAliasResolvesTargetAncestorsAndAppliesToPhysicalFiles()
     {
@@ -294,7 +294,7 @@ public sealed class UserSettingsRestoreServiceTests
         }
     }
 
-    /// <summary>受控恢复子目录与实际配置文件的链接均拒绝，外部目标字节不受影响。</summary>
+    /// <summary>Both attempts to link the controlled recovery sub-directory with the actual configuration file failed. The external target bytes remain unaffected.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -343,7 +343,7 @@ public sealed class UserSettingsRestoreServiceTests
         }
     }
 
-    /// <summary>跨服务文件锁冲突和失效待恢复包都在日志创建前失败，不改变配置。</summary>
+    /// <summary>Conflicts related to cross-service file locks, as well as invalid packages that need recovery, all failed before the log was created. Therefore, no changes will be made to the configuration.</summary>
     [Fact]
     public async Task FileLockConflictAndInvalidPendingKeepLiveConfiguration()
     {
@@ -366,7 +366,7 @@ public sealed class UserSettingsRestoreServiceTests
         Assert.False(restore.HasRecoveryJournal);
     }
 
-    /// <summary>v3 省略标签时，本地标签文件字节或缺失状态不变。</summary>
+    /// <summary>v3 When the tag is omitted, the number of bytes in the local tag file remains unchanged, and the state with missing tags also remains the same.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

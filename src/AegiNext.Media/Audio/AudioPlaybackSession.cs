@@ -4,7 +4,7 @@ using System.Diagnostics;
 namespace AegiNext.Media.Audio;
 
 /// <summary>
-/// 使用系统输出时钟与设备校准驱动音频主时钟；设备 PCM 队列最多 250ms。
+/// The audio master clock is calibrated using the system output clock and device settings; the PCM device queue has a maximum capacity of 250ms.
 /// </summary>
 public sealed class AudioPlaybackSession : IAsyncDisposable
 {
@@ -39,7 +39,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
     private string clockDeviceId = "unknown";
 
     /// <summary>
-    /// 接管已创建的源和输出；调用方在后台线程构造，初始设备暂停并定位到原始时间轴目标。
+    /// Take over the created sources and outputs; the caller constructs them in a background thread, pauses the initial device, and locates it to the original timeline target.
     /// </summary>
     public AudioPlaybackSession(IAudioSampleSource source, IAudioOutput output, MediaTime initialPosition,
         Func<AudioOutputClockSnapshot, MediaTime>? calibration = null)
@@ -48,7 +48,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(output);
         if (source.Format.SampleRate != SAMPLE_RATE || source.Format.Channels != 2)
         {
-            throw new ArgumentException("播放源必须是 48kHz 立体声。", nameof(source));
+            throw new ArgumentException("The playback source must be 48kHz stereo.", nameof(source));
         }
 
         this.source = source;
@@ -103,7 +103,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>在暂停时替换按设备读取的校准；调用方随后以原位置 seek 重建输出时间映射。</summary>
+    /// <summary>During pauses, the calibration read by device is replaced. The caller then reconstructs the output time mapping using the original position seek method.</summary>
     public void ConfigureCalibration(Func<AudioOutputClockSnapshot, MediaTime>? provider)
     {
         lock (stateGate)
@@ -111,7 +111,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
             ThrowIfUnavailable();
             if (playing)
             {
-                throw new InvalidOperationException("更改音频设备校准前必须暂停播放。");
+                throw new InvalidOperationException("Please pause the playback before changing the audio device settings.");
             }
             calibration = provider;
         }
@@ -139,7 +139,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>暂停并重新定位播放范围，清除旧缓冲；null 恢复无范围播放但保持暂停。</summary>
+    /// <summary>Pause and reposition the playback range. Clear any old buffers. If set to null, it will revert to a mode where there is no specific playback range, but the process remains paused.</summary>
     public Task SetPlaybackRangeAsync(MediaTimeRange? range)
     {
         lock (stateGate)
@@ -168,14 +168,14 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>在后台打开默认输出设备与指定音轨，初始暂停。</summary>
+    /// <summary>Open the default output device and the specified audio track in the background. Initially, everything is paused.</summary>
     public static Task<AudioPlaybackSession> OpenAsync(string path, int streamIndex, MediaTime initialPosition,
         CancellationToken cancellationToken = default)
     {
         return OpenAsync(path, streamIndex, initialPosition, null, cancellationToken);
     }
 
-    /// <summary>打开系统输出设备，并按设备身份读取额外出声延迟校准。</summary>
+    /// <summary>Turn on the system's output devices, and use the corresponding devices to perform additional adjustments to the audio delay settings.</summary>
     public static Task<AudioPlaybackSession> OpenAsync(string path, int streamIndex, MediaTime initialPosition,
         Func<AudioOutputClockSnapshot, MediaTime>? calibration, CancellationToken cancellationToken = default)
     {
@@ -199,7 +199,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         }, cancellationToken);
     }
 
-    /// <summary>填充有限预缓冲后恢复设备消费。</summary>
+    /// <summary>After filling the limited pre-buffers, the device consumption can be resumed.</summary>
     public Task PlayAsync()
     {
         lock (stateGate)
@@ -222,7 +222,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
                 ThrowIfUnavailable();
                 if (requestedRevision != controlRevision)
                 {
-                    throw new OperationCanceledException("音频恢复请求已被暂停或新的操作替换。");
+                    throw new OperationCanceledException("The audio recovery request has been paused or replaced by a new operation.");
                 }
 
                 output.SetPaused(false);
@@ -235,7 +235,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>立即暂停设备并冻结消费时钟，保留尚未消费的样本。</summary>
+    /// <summary>Pause the device immediately and freeze the consumption clock, ensuring that samples that have not been consumed are retained.</summary>
     public Task PauseAsync()
     {
         lock (stateGate)
@@ -255,7 +255,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         return Task.CompletedTask;
     }
 
-    /// <summary>暂停并清空旧设备数据，回退解码并按样本精度裁切目标前内容。</summary>
+    /// <summary>Pause and clear data from the old device. Undecode the content, and cut off the desired portion based on the sample precision.</summary>
     public Task SeekAsync(MediaTime target)
     {
         lock (stateGate)
@@ -300,7 +300,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         Fill();
     }
 
-    /// <summary>设置音量；静音可通过零增益实现，不改变播放时钟。</summary>
+    /// <summary>Set the volume; muting can be achieved through zero gain, without changing the playback clock.</summary>
     public void SetGain(float gain)
     {
         lock (stateGate)
@@ -310,7 +310,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>取消阻塞读取、暂停输出并等待工作循环和操作排空。</summary>
+    /// <summary>Cancel blocking reads, pause output, and wait for the work cycle to complete. All operations are now canceled.</summary>
     public Task CloseAsync()
     {
         lock (stateGate)
@@ -452,7 +452,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
             if (clockSnapshot.Quality == AudioClockQuality.UNAVAILABLE || clockSnapshot.Epoch != clockEpoch ||
                 clockSnapshot.DeviceId != clockDeviceId || clockSnapshot.PlayedFrames < 0 || clockSnapshot.HostFrequency <= 0)
             {
-                throw new IOException("音频输出时钟已失效或设备发生变化，需要重新打开播放设备。");
+                throw new IOException("The audio output clock is invalid or the device has changed. It is necessary to restart the playback device.");
             }
 
             var consumed = clockSnapshot.Quality == AudioClockQuality.SYSTEM
@@ -482,7 +482,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         clockSnapshot = output.ReadClock();
         if (clockSnapshot.Quality == AudioClockQuality.UNAVAILABLE)
         {
-            throw new IOException("音频输出设备没有可用的播放时钟。");
+            throw new IOException("The audio output device does not have a playback clock available.");
         }
         clockEpoch = clockSnapshot.Epoch;
         clockDeviceId = clockSnapshot.DeviceId;
@@ -495,7 +495,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
             ObjectDisposedException.ThrowIf(closed, this);
             if (error is not null)
             {
-                throw new InvalidOperationException("音频播放失败。", error);
+                throw new InvalidOperationException("Audio playback failed.", error);
             }
         }
     }
@@ -592,7 +592,7 @@ public sealed class AudioPlaybackSession : IAsyncDisposable
         lifetime.Dispose();
         if (failures.Count > 0)
         {
-            throw new AggregateException("关闭音频时发生错误；所有资源均已尝试回收。", failures);
+            throw new AggregateException("An error occurred while shutting down the audio system. All available resources have been tried for recycling.", failures);
         }
     }
 }

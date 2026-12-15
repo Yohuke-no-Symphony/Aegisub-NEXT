@@ -7,7 +7,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>版本化 JSON 工程存储；同目录临时文件落盘成功后才原子替换目标。</summary>
+/// <summary>Versioning JSON project storage; temporary files in the same directory are saved before atomic replacement of the target.</summary>
 public static class ProjectStore
 {
     private static readonly JsonSerializerOptions options = CreateOptions();
@@ -18,7 +18,7 @@ public static class ProjectStore
         AllowDuplicateProperties = false
     };
 
-    /// <summary>从文件加载工程；重复键、未知字段、缺少必需字段与非法版本全部拒绝。</summary>
+    /// <summary>Rejecting projects that load from files; duplicate keys, unknown fields, missing required fields, and invalid versions.</summary>
     public static async Task<ProjectDocument> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -37,13 +37,13 @@ public static class ProjectStore
         }
     }
 
-    /// <summary>先验证快照并完整写入临时文件；提交前取消或失败不修改已有工程。</summary>
+    /// <summary>First, verify the snapshot and write it completely to the temporary file. If the commit is canceled or fails, the existing project will not be modified.</summary>
     public static Task SaveAsync(ProjectDocument document, string path, CancellationToken cancellationToken = default)
     {
         return WriteAsync(document, path, true, null, cancellationToken);
     }
 
-    /// <summary>写入完整临时文件后，在原子替换前进入调用方的提交阶段。</summary>
+    /// <summary>After writing the complete temporary file, it enters the commit phase of the caller before atomic replacement.</summary>
     public static Task SaveAsync(ProjectDocument document, string path, Action beforeCommit,
         CancellationToken cancellationToken = default)
     {
@@ -51,13 +51,13 @@ public static class ProjectStore
         return WriteAsync(document, path, true, beforeCommit, cancellationToken);
     }
 
-    /// <summary>原子提交新工程文件；已有文件或目录永不覆盖。</summary>
+    /// <summary>The atomic commit of the new project file; existing files or directories will never be overwritten.</summary>
     public static Task CreateAsync(ProjectDocument document, string path, CancellationToken cancellationToken = default)
     {
         return WriteAsync(document, path, false, null, cancellationToken);
     }
 
-    /// <summary>在新文件原子提交前进入调用方的提交阶段，保留不覆盖语义。</summary>
+    /// <summary>Enter the commit stage of the caller before committing the new file, ensuring that the semantics are not overwritten.</summary>
     public static Task CreateAsync(ProjectDocument document, string path, Action beforeCommit,
         CancellationToken cancellationToken = default)
     {
@@ -96,7 +96,7 @@ public static class ProjectStore
         }
     }
 
-    /// <summary>输出可保存的 UTF-8 JSON 字节，时间保持有理表示。</summary>
+    /// <summary>Output a UTF-8 to JSON bytes of readable data. The time is represented in a rational format.</summary>
     public static byte[] Serialize(ProjectDocument document)
     {
         document = RotationVectorProjectMigration.Normalize(document);
@@ -104,7 +104,7 @@ public static class ProjectStore
         return JsonSerializer.SerializeToUtf8Bytes(document, typeInfo);
     }
 
-    /// <summary>验证工程可按存储配置完整序列化，不保留完整 JSON 字节数组。</summary>
+    /// <summary>The verification process can complete the serialization based on the storage configuration, without retaining the entire JSON byte array.</summary>
     public static void ValidateSerialization(ProjectDocument document)
     {
         document = RotationVectorProjectMigration.Normalize(document);
@@ -112,7 +112,7 @@ public static class ProjectStore
         JsonSerializer.Serialize(Stream.Null, document, typeInfo);
     }
 
-    /// <summary>计算存储 JSON 的 SHA-256 小写指纹，不保留完整 JSON 字节数组。</summary>
+    /// <summary>Calculate the SHA-256 lowercase fingerprint of the storage JSON. Do not retain the entire JSON bytes.</summary>
     public static string ComputeFingerprint(ProjectDocument document)
     {
         document = RotationVectorProjectMigration.Normalize(document);
@@ -124,7 +124,7 @@ public static class ProjectStore
         return Convert.ToHexStringLower(hash.Hash!);
     }
 
-    /// <summary>解析 UTF-8 JSON，并统一报告工程格式错误。</summary>
+    /// <summary>Analyze UTF-8 JSON, and report unified project format errors.</summary>
     public static ProjectDocument Deserialize(ReadOnlySpan<byte> json)
     {
         try
@@ -138,7 +138,7 @@ public static class ProjectStore
         }
     }
 
-    /// <summary>解析外部 JSON 元素；迁移前拒绝所有层级的重复字段并保持严格工程校验。</summary>
+    /// <summary>Parse the external JSON elements; reject duplicate fields at all levels before migration and maintain strict project validation.</summary>
     public static ProjectDocument Deserialize(JsonElement json)
     {
         try

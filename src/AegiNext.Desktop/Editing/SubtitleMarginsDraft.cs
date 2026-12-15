@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>保留左右及垂直边距原文的纯草稿，不持有界面或工程事务。</summary>
+/// <summary>Maintaining the original draft's left and right margins and vertical spacing, without any interface or project-related considerations.</summary>
 public sealed class SubtitleMarginsDraft : ObservableObject
 {
     private const double MAX_MARGIN = 32768;
@@ -15,7 +15,7 @@ public sealed class SubtitleMarginsDraft : ObservableObject
     private CultureInfo verticalCulture = CultureInfo.CurrentCulture;
     private bool loading;
 
-    /// <summary>创建三个独立边距草稿并载入默认边距。</summary>
+    /// <summary>Create three independent draft margins and load the default margins.</summary>
     public SubtitleMarginsDraft()
     {
         Left.PropertyChanged += FieldChanged;
@@ -33,7 +33,7 @@ public sealed class SubtitleMarginsDraft : ObservableObject
     public SubtitleMargins? DiagramMargins => Validate() is null ? CreateMargins() : null;
     public event EventHandler? Changed;
 
-    /// <summary>载入已验证边距，更新恢复快照而不产生用户编辑事件。</summary>
+    /// <summary>Load the verified margins, update the recovery snapshot without causing any user-edited events.</summary>
     public void Load(SubtitleMargins margins, CultureInfo? culture = null)
     {
         ValidateSource(margins.Left);
@@ -55,7 +55,7 @@ public sealed class SubtitleMarginsDraft : ObservableObject
         NotifyState();
     }
 
-    /// <summary>返回首个无效字段，允许原文继续编辑而不退回上次有效投影。</summary>
+    /// <summary>Return the first invalid field. The original text can continue to be edited, without returning to the previous valid projection.</summary>
     public string? Validate()
     {
         if (!TryRead(Left, leftCulture, out _))
@@ -73,19 +73,19 @@ public sealed class SubtitleMarginsDraft : ObservableObject
         return null;
     }
 
-    /// <summary>从已验证原文创建三轴边距，保留双精度来源及用户输入的精度。</summary>
+    /// <summary>Create three-axis margins based on the verified original text. Maintain the precision of double-precision values as well as the precision provided by the user.</summary>
     public SubtitleMargins CreateMargins()
     {
         if (!TryRead(Left, leftCulture, out var left) ||
             !TryRead(Right, rightCulture, out var right) ||
             !TryRead(Vertical, verticalCulture, out var vertical))
         {
-            throw new InvalidDataException("字幕边距草稿无效。");
+            throw new InvalidDataException("The draft of the subtitle margin is invalid.");
         }
         return new(left, right, vertical);
     }
 
-    /// <summary>仅恢复指定字段最近一次载入的值，保留其他字段的未完成输入。</summary>
+    /// <summary>Only the values of the specified fields that were last loaded are restored. The incomplete inputs for other fields remain unchanged.</summary>
     public bool RestoreField(string key)
     {
         return key switch
@@ -97,7 +97,7 @@ public sealed class SubtitleMarginsDraft : ObservableObject
         };
     }
 
-    /// <summary>替换一个字段及其恢复快照，供宿主按当前已提交字幕恢复边距。</summary>
+    /// <summary>Replace a field and restore its snapshot, so that the host can restore the margin based on the currently committed subtitle.</summary>
     public bool LoadField(string key, double original, CultureInfo? culture = null)
     {
         var field = key switch

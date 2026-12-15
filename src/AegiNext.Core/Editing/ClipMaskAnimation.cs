@@ -3,17 +3,17 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>蒙版轨道的基础值、拓扑身份与不可变几何编辑，供工作台、脚本和求值器共享。</summary>
+/// <summary>The base values, topological identities, and immutable geometric editing of the mask track are shared by workbenches, scripts, and evaluators.</summary>
 public static class ClipMaskAnimation
 {
-    /// <summary>判断片段是否存在节点形变轨道，存在时轮廓和节点连接关系保持固定。</summary>
+    /// <summary>Determine whether there is a node deformation track in the clip. If so, the contour and the connection between nodes remain fixed.</summary>
     public static bool IsTopologyLocked(ProjectLayer layer)
     {
         ArgumentNullException.ThrowIfNull(layer);
         return layer.Tracks.Any(track => AnimationPropertyMetadata.IsNodeProperty(track.Property));
     }
 
-    /// <summary>比较类型、轮廓及节点顺序和身份；几何数值不参与拓扑比较。</summary>
+    /// <summary>The comparison involves types, contours, the order of nodes, and identities. Geometric values are not considered in the topology comparison process.</summary>
     public static bool HasSameTopology(ClipMask? first, ClipMask? second)
     {
         if (ReferenceEquals(first, second))
@@ -43,7 +43,7 @@ public static class ClipMaskAnimation
         return true;
     }
 
-    /// <summary>从静态几何读取完整目标的基础值；不存在的形状或节点目标明确失败。</summary>
+    /// <summary>The base values for the complete target are obtained from static geometry data. Any shapes or nodes that do not exist result in a clear failure.</summary>
     public static AnimationValue GetBaseValue(ClipMask mask, AnimationTrackTarget target)
     {
         ArgumentNullException.ThrowIfNull(mask);
@@ -58,17 +58,17 @@ public static class ClipMaskAnimation
             AnimationProperty.MASK_NODE_POSITION => FindNode(mask, target).Position,
             AnimationProperty.MASK_NODE_IN_HANDLE => FindNode(mask, target).InHandle,
             AnimationProperty.MASK_NODE_OUT_HANDLE => FindNode(mask, target).OutHandle,
-            _ => throw new InvalidDataException("蒙版形状与动画目标不匹配。")
+            _ => throw new InvalidDataException("The shape of the mask does not match the animated target.")
         };
     }
 
-    /// <summary>替换完整目标的基础值并保留所有稳定身份、原生定位及固定参考框。</summary>
+    /// <summary>Replace the base value of the entire target, while retaining all stable identities, native positioning, and fixed reference frames.</summary>
     public static ClipMask SetBaseValue(ClipMask mask, AnimationTrackTarget target, AnimationValue value)
     {
         var current = GetBaseValue(mask, target);
         if (current.Kind != value.Kind)
         {
-            throw new InvalidDataException("蒙版动画目标与值维度不匹配。");
+            throw new InvalidDataException("The target and value dimensions of the mask animation do not match.");
         }
 
         if (current == value)
@@ -92,7 +92,7 @@ public static class ClipMaskAnimation
         if (!AnimationPropertyMetadata.IsMaskProperty(target.Property) ||
             AnimationPropertyMetadata.IsNodeProperty(target.Property) != target.NodeId.HasValue || target.NodeId == Guid.Empty)
         {
-            throw new InvalidDataException("蒙版动画目标身份无效。");
+            throw new InvalidDataException("The target identity for this mask animation is invalid.");
         }
     }
 
@@ -112,7 +112,7 @@ public static class ClipMaskAnimation
             }
         }
 
-        throw new InvalidDataException($"蒙版动画目标节点不存在：{target.NodeId}。");
+        throw new InvalidDataException($"The target node for the mask animation does not exist: {target.NodeId}.");
     }
 
     private static VectorClipMask EditNode(VectorClipMask mask, AnimationTrackTarget target, ScenePoint value)
@@ -126,7 +126,7 @@ public static class ClipMaskAnimation
                     AnimationProperty.MASK_NODE_POSITION => node with { Position = value },
                     AnimationProperty.MASK_NODE_IN_HANDLE => node with { InHandle = value },
                     AnimationProperty.MASK_NODE_OUT_HANDLE => node with { OutHandle = value },
-                    _ => throw new InvalidDataException("未知蒙版节点属性。")
+                    _ => throw new InvalidDataException("Unknown mask node properties.")
                 }).ToImmutableArray()
             } : contour).ToImmutableArray()
         };

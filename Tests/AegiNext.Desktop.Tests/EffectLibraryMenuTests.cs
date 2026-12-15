@@ -31,7 +31,7 @@ public sealed class EffectLibraryMenuTests
         Assert.DoesNotContain(WorkbenchCommand.AUTO_TIMING, subtitles.Commands);
     }
 
-    /// <summary>效果库的显式语义 metadata 不改变既有菜单组的默认 key 和图标。</summary>
+    /// <summary>The explicit semantic metadata of the effect library does not affect the default keys and icons of existing menu groups.</summary>
     [Fact]
     public void OtherGroupsRetainTheirEstablishedLocalizationKeysAndOptionalIcons()
     {

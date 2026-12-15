@@ -21,7 +21,7 @@ public sealed partial class SubtitleTimelineControl
     public static readonly StyledProperty<bool> ShowAudioOnSeparateTracksProperty =
         AvaloniaProperty.Register<SubtitleTimelineControl, bool>(nameof(ShowAudioOnSeparateTracks));
 
-    /// <summary>将开启的音频图绘制为时间线顶部的独立轨道。</summary>
+    /// <summary>The opened audio waveform will be drawn as separate tracks at the top of the timeline.</summary>
     public bool ShowAudioOnSeparateTracks
     {
         get => GetValue(ShowAudioOnSeparateTracksProperty);
@@ -202,7 +202,7 @@ public sealed partial class SubtitleTimelineControl
             return;
         }
 
-        // 波形在轨道局部坐标内缓存几何，纵向滚动只平移缓存结果。
+        // The waveform caches the geometry within the track's coordinates. Vertical scrolling only translates the cached results.
         using (context.PushTransform(Matrix.CreateTranslation(0, waveY)))
         {
             DrawWaveform(context, new(body.Left, 0, body.Width, waveformTrackHeight));

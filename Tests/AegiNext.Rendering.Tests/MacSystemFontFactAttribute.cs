@@ -1,9 +1,9 @@
 namespace AegiNext.Rendering.Tests;
 
-/// <summary>使用 macOS 随系统提供的中文及 emoji 字体验证真实系统回退。</summary>
+/// <summary>Use macOS to provide Chinese text and emojis provided by the system, thereby verifying the authenticity of the system rollback.</summary>
 public sealed class MacSystemFontFactAttribute : FactAttribute
 {
-    /// <summary>其他平台保留显式跳过状态，不把缺失系统字体当作已验证。</summary>
+    /// <summary>Other platforms still retain the option to explicitly skip these situations. Missing system fonts are not considered valid entries.</summary>
     public MacSystemFontFactAttribute()
     {
         if (!OperatingSystem.IsMacOS())

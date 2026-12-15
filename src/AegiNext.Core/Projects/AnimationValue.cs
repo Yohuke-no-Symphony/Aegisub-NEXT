@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>单个动画属性的标量、二维或三维向量以及直通线性 RGBA 值。</summary>
+/// <summary>Scalar values for individual animation properties, two-dimensional or three-dimensional vectors, as well as direct linear values for RGBA.</summary>
 [JsonConverter(typeof(AnimationValueJsonConverter))]
 public readonly record struct AnimationValue
 {
@@ -37,31 +37,31 @@ public readonly record struct AnimationValue
     public SceneVector3 Vector3 => AsVector3();
     public SceneColor Color => AsColor();
 
-    /// <summary>创建标量动画值。</summary>
+    /// <summary>Create scalar animation values.</summary>
     public static AnimationValue FromScalar(double value) => new(value, default, default, default, AnimationValueKind.SCALAR);
 
-    /// <summary>创建二维向量动画值。</summary>
+    /// <summary>Create 2D vector animation values.</summary>
     public static AnimationValue FromVector(ScenePoint value) => new(default, value, default, default, AnimationValueKind.VECTOR);
 
-    /// <summary>创建完整三维向量动画值。</summary>
+    /// <summary>Create complete three-dimensional vector animation values.</summary>
     public static AnimationValue FromVector3(SceneVector3 value) => new(default, default, value, default, AnimationValueKind.VECTOR3);
 
-    /// <summary>创建完整直通线性 RGBA 动画值。</summary>
+    /// <summary>Create complete pass-through linear RGBA animation values.</summary>
     public static AnimationValue FromColor(SceneColor value) => new(default, default, default, value, AnimationValueKind.COLOR);
 
-    /// <summary>读取标量；读取错误维度明确失败。</summary>
+    /// <summary>Reading the scalar value failed. It was determined that there was an error in reading the incorrect dimension.</summary>
     public double AsScalar() => Kind == AnimationValueKind.SCALAR ? scalar : throw new InvalidOperationException("The animation value is not a scalar.");
 
-    /// <summary>读取二维向量；读取错误维度明确失败。</summary>
+    /// <summary>Failed to read the two-dimensional vector. It seems that the attempt to read the incorrect dimension failed.</summary>
     public ScenePoint AsVector() => IsVector ? vector : throw new InvalidOperationException("The animation value is not a two-dimensional vector.");
 
-    /// <summary>读取三维向量；读取错误维度明确失败。</summary>
+    /// <summary>Failed to read the three-dimensional vector. It was determined that the dimension involved in the read operation was incorrect.</summary>
     public SceneVector3 AsVector3() => IsVector3 ? vector3 : throw new InvalidOperationException("The animation value is not a three-dimensional vector.");
 
-    /// <summary>读取直通线性 RGBA；读取错误维度明确失败。</summary>
+    /// <summary>Read direct linear RGBA; read error occurred at the specified dimension.</summary>
     public SceneColor AsColor() => IsColor ? color : throw new InvalidOperationException("The animation value is not a color.");
 
-    /// <summary>读取维度范围内的一个分量。</summary>
+    /// <summary>Read a component within the specified dimension range.</summary>
     public double GetComponent(int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
@@ -75,7 +75,7 @@ public readonly record struct AnimationValue
         };
     }
 
-    /// <summary>替换一个分量并保留其余分量和完整维度。</summary>
+    /// <summary>Replace one component, while retaining the remaining components and their complete dimensions.</summary>
     public AnimationValue WithComponent(int index, double value)
     {
         _ = GetComponent(index);
@@ -99,19 +99,19 @@ public readonly record struct AnimationValue
         };
     }
 
-    /// <summary>将标量转换为带维度的动画值。</summary>
+    /// <summary>Convert a scalar value into a dimensional animation value.</summary>
     public static implicit operator AnimationValue(double value) => FromScalar(value);
 
-    /// <summary>将二维向量转换为带维度的动画值。</summary>
+    /// <summary>Convert a two-dimensional vector into an animated value with dimensions.</summary>
     public static implicit operator AnimationValue(ScenePoint value) => FromVector(value);
 
-    /// <summary>将三维向量转换为带维度的动画值。</summary>
+    /// <summary>Convert three-dimensional vectors into animated values with specified dimensions.</summary>
     public static implicit operator AnimationValue(SceneVector3 value) => FromVector3(value);
 
-    /// <summary>将线性 RGBA 转换为带维度的动画值。</summary>
+    /// <summary>Convert the linear RGBA to a dimensional animation value.</summary>
     public static implicit operator AnimationValue(SceneColor value) => FromColor(value);
 
-    /// <summary>按相同维度直接插值；颜色不预乘、不编码为 sRGB、不裁掉 HDR 范围。</summary>
+    /// <summary>Interpolate directly in the same dimension; colors are not pre-multiplied, not encoded as sRGB, and the range of HDR is not cropped.</summary>
     public static AnimationValue Lerp(AnimationValue first, AnimationValue second, double fraction)
     {
         if (first.Kind != second.Kind)

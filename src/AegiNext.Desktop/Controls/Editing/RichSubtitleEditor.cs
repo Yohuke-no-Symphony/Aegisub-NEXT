@@ -15,7 +15,7 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>使用工程排版及渲染的富文本输入控件；输入、选区及 IME 共用字素几何。</summary>
+/// <summary>Use project-based layout and render techniques for rich text input controls; grapheme geometry is shared among input, selection, and IME.</summary>
 public sealed class RichSubtitleEditor : Control, IDisposable
 {
     private readonly RichSubtitleInputMethodClient inputMethod;
@@ -43,7 +43,7 @@ public sealed class RichSubtitleEditor : Control, IDisposable
     private SubtitlePreviewMode previewMode;
     private bool disposed;
 
-    /// <summary>建立原生输入法接口及本地输入事件。</summary>
+    /// <summary>Establish native input methods and local input events.</summary>
     public RichSubtitleEditor()
     {
         Focusable = true;
@@ -60,14 +60,14 @@ public sealed class RichSubtitleEditor : Control, IDisposable
     public int SelectionStart => selectionStart;
     public int SelectionEnd => selectionEnd;
     public string Text => line?.Text ?? string.Empty;
-    /// <summary>没有输入法组合文本时，Escape 是否恢复该控件的业务草稿。</summary>
+    /// <summary>When there is no text entered in the input method, does Escape restore the business draft of this control?</summary>
     public bool RestoreOnEscape { get; set; } = true;
     internal string Preedit => preedit;
     internal bool IsSelectionGestureActive => capturedPointer is not null;
     internal string? RenderDiagnostic { get; private set; }
     internal Rect CaretRectangle => layout is null ? new(12, 12, 1, 24) : Map(layout.GetCaretBounds(preeditProjection?.Caret ?? selectionEnd));
 
-    /// <summary>同步不可变内容及工程资源，保持同一行的选区；不发出业务编辑。</summary>
+    /// <summary>Synchronize immutable content and project resources to maintain consistent selection of items; no business editing is required.</summary>
     public void SetContent(ProjectDocument source, SubtitleLine? value, string projectDirectory,
         MediaTime? localTime = null, SubtitlePreviewMode previewMode = SubtitlePreviewMode.TIMED, SystemFontCatalog? fonts = null)
     {
@@ -109,7 +109,7 @@ public sealed class RichSubtitleEditor : Control, IDisposable
         inputMethod.NotifyContent();
     }
 
-    /// <summary>设置字素安全选区，保持选区用于工具栏样式应用。</summary>
+    /// <summary>Set the grapheme security selection, ensuring that the selection is applied to the toolbar style.</summary>
     public void SetSelection(int start, int end)
     {
         selectionStart = Boundary(Math.Clamp(start, 0, Text.Length));

@@ -8,13 +8,13 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>从已安装字体的真实文件捕获完整字体族，不以 Skia 重建字体流替代原始文件。</summary>
+/// <summary>The complete set of fonts is obtained from the actual files of the installed fonts. The font stream is not reconstructed using Skia instead of the original files.</summary>
 public sealed class InstalledFontFamilySource : IFontFamilySource
 {
     private readonly SystemFontCatalog? catalog;
     private readonly Func<IEnumerable<SystemFontFace>, IEnumerable<string>> getFilePaths;
 
-    /// <summary>借用可选系统字体快照；省略时在捕获任务中枚举系统字体。</summary>
+    /// <summary>Use the available system font snapshot; if omitted, the system fonts will be enumerated during the capture task.</summary>
     public InstalledFontFamilySource(SystemFontCatalog? catalog = null) : this(catalog, SystemFontFilePaths.Get)
     {
     }

@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Tests.Projects;
 
-/// <summary>验证左右和垂直边距的独立数值、默认值及自动定位。</summary>
+/// <summary>Verify the independent values, default settings, and automatic positioning of left/right and vertical margins.</summary>
 public sealed class SubtitleMarginsTests
 {
-    /// <summary>默认构造保持旧样式的 40 像素边距。</summary>
+    /// <summary>By default, a 40-pixel margin is used to maintain the original style.</summary>
     [Fact]
     public void DefaultsKeepFortyPixelMarginsAndValuesCompareStructurally()
     {
@@ -15,7 +15,7 @@ public sealed class SubtitleMarginsTests
         Assert.NotEqual(new SubtitleMargins(12, 27, 9), new SubtitleMargins(27, 12, 9));
     }
 
-    /// <summary>九宫格的水平居中位于左右边距定义的可用区域中心。</summary>
+    /// <summary>The nine-square grid is positioned horizontally, at the center of the available area defined by the left and right margins.</summary>
     [Theory]
     [InlineData(TextAlignment.TOP_LEFT, 0, 0, 12, 9)]
     [InlineData(TextAlignment.TOP_CENTER, 0.5, 0, -7.5, 9)]
@@ -36,7 +36,7 @@ public sealed class SubtitleMarginsTests
         Assert.Equal(new ScenePoint(offsetX, offsetY), position.Offset);
     }
 
-    /// <summary>每个边距分别保持原有有限非负像素预算。</summary>
+    /// <summary>Each margin is maintained at its original limited non-negative pixel budget.</summary>
     [Theory]
     [InlineData(-0.01)]
     [InlineData(32768.01)]
@@ -55,7 +55,7 @@ public sealed class SubtitleMarginsTests
         }
     }
 
-    /// <summary>零和原有最大预算均为有效的独立边距。</summary>
+    /// <summary>The zero-sum budgets cover all the original maximum budgets that are still valid for independent margins.</summary>
     [Fact]
     public void ZeroAndMaximumMarginsRemainValidIndependently()
     {

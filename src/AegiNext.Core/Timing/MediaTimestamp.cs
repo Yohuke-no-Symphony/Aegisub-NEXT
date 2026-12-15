@@ -1,12 +1,12 @@
 namespace AegiNext.Core.Timing;
 
 /// <summary>
-/// 保留原始 PTS 和时基的媒体时间戳；相等表示相同来源数值，而不是仅表示相同时刻。
+/// Retain the original media timestamps of PTS and the time base; equality indicates the same source values, not just the same time.
 /// </summary>
 public sealed record MediaTimestamp
 {
     /// <summary>
-    /// 创建原始时间戳；原生库的未定义 PTS 标记必须先由媒体适配器识别。
+    /// Create a native timestamp; the undefined PTS markers in the native library must be recognized by the media adapter.
     /// </summary>
     public MediaTimestamp(long value, MediaTimeBase timeBase)
     {
@@ -20,7 +20,7 @@ public sealed record MediaTimestamp
     public MediaTimeBase TimeBase { get; }
 
     /// <summary>
-    /// 精确转换为有理秒，不修改原始 PTS。
+    /// Precisely convert to rational seconds, without modifying the original PTS.
     /// </summary>
     public MediaTime ToMediaTime()
     {

@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>参数化图形或单轮廓路径；尺寸及圆角为局部像素，箭头参数为尺寸比例。</summary>
+/// <summary>The graphic is parameterized, or it can be a single contour path. Dimensions and rounded corners refer to individual pixels. The arrow parameters correspond to the size ratio.</summary>
 public sealed record LayerShape(ShapeKind Kind, double Width, double Height, PathGeometry? Path = null)
 {
     public double CornerRadius { get; init; }

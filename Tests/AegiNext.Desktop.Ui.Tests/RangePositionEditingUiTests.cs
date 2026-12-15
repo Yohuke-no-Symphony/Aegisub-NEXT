@@ -11,10 +11,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证实际特效面板显示范围本地位移，并复用既有输入和动画操作。</summary>
+/// <summary>Verify that the actual effect panel displays the correct range of displacement, and reuse existing input and animation operations.</summary>
 public sealed class RangePositionEditingUiTests
 {
-    /// <summary>本地位移行正常显示，真实键盘的 Esc 仅恢复当前分量。</summary>
+    /// <summary>This position shift is displayed normally. The Esc key on the actual keyboard only restores the current component.</summary>
     [AvaloniaFact]
     public async Task LocalPositionRowEditsAndRestoresRawComponentsAndHidesForAppearanceStates()
     {
@@ -72,7 +72,7 @@ public sealed class RangePositionEditingUiTests
         }
     }
 
-    /// <summary>位置行的关键帧删除和重置操作仅作用于完整范围目标。</summary>
+    /// <summary>The deletion and reset of keyframes in the position row only apply to complete range targets.</summary>
     [AvaloniaFact]
     public async Task RangePositionButtonsDeleteAndResetOnlyTheScopedTrack()
     {

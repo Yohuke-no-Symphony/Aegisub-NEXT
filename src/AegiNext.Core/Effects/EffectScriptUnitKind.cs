@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>脚本支持的有限文字分组方式，不执行正则表达式或自然语言分词。</summary>
+/// <summary>The script supports a limited set of text grouping methods; it does not utilize regular expressions or natural language tokenization techniques.</summary>
 public enum EffectScriptUnitKind
 {
     GROUP,

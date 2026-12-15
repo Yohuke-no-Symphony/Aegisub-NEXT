@@ -171,7 +171,7 @@ public sealed class AudioExporterTests
         if (rejected)
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new AudioExporter().ExportAsync(request));
-            Assert.Contains("声道", error.Message, StringComparison.Ordinal);
+            Assert.Contains("channel", error.Message, StringComparison.Ordinal);
             Assert.False(File.Exists(request.OutputPath));
         }
         else
@@ -211,7 +211,7 @@ public sealed class AudioExporterTests
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new AudioExporter().ExportAsync(request));
 
-        Assert.Contains("未提交输出", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Output was not committed", error.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(request.OutputPath));
         Assert.Empty(Directory.GetDirectories(fixture.DirectoryPath, ".aeginext-export-*"));
     }
@@ -234,7 +234,7 @@ public sealed class AudioExporterTests
         }
         catch (InvalidOperationException error)
         {
-            Assert.Contains("首尾采样裁剪", error.Message, StringComparison.Ordinal);
+            Assert.Contains("leading and trailing sample trimming", error.Message, StringComparison.Ordinal);
             Assert.False(File.Exists(request.OutputPath));
         }
 

@@ -131,7 +131,7 @@ public sealed class EffectScriptV2CompilerTests
 
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptCompiler.CompileTarget(script, Layer(line), subtitle: line));
 
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
         Assert.True(error.Line > 0);
     }
 
@@ -223,7 +223,7 @@ public sealed class EffectScriptV2CompilerTests
 
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptCompiler.CompileTarget(script, Layer(line), subtitle: line));
 
-        Assert.Contains("重叠", error.Message, StringComparison.Ordinal);
+        Assert.Contains("overlapping", error.Message, StringComparison.Ordinal);
         Assert.True(error.Line > 0);
     }
 
@@ -256,7 +256,7 @@ public sealed class EffectScriptV2CompilerTests
 
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptCompiler.CompileTarget(Pulse("grapheme"), Layer(line), subtitle: line));
 
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
         Assert.Equal(255, line.AnimationRanges.Length);
     }
 
@@ -425,7 +425,7 @@ public sealed class EffectScriptV2CompilerTests
 
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptCompiler.CompileTarget(script, Layer(line), subtitle: line));
 
-        Assert.Contains("闭合", error.Message, StringComparison.Ordinal);
+        Assert.Contains("must close", error.Message, StringComparison.Ordinal);
         Assert.Equal(6, error.Line);
     }
 

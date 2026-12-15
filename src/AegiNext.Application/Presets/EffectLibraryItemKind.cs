@@ -1,6 +1,6 @@
 namespace AegiNext.Application.Presets;
 
-/// <summary>效果库可交换的个人条目种类。</summary>
+/// <summary>Types of personal entries that can be exchanged within the effect library.</summary>
 public enum EffectLibraryItemKind
 {
     STYLE,

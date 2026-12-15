@@ -4,7 +4,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>某一工程时刻的平面片段结果，保留片段的局部效果和蒙版。</summary>
+/// <summary>The results of the clip at a certain point in the project, preserving the local effects and masks of the clip.</summary>
 public sealed record EvaluatedLayer(ProjectLayer Source, MediaTime LocalTime, LayerTransform Transform,
     double Opacity, SceneColor Fill, SceneColor Stroke, double StrokeWidth, double Blur,
     SubtitleLine? Subtitle)

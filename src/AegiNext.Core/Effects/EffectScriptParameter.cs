@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>源码声明的参数默认值和选项；Options 限定输入，Suggestions 允许同类型自定义值。</summary>
+/// <summary>Parameters and options related to source code declarations. The `Options` field specifies the input values, while the `Suggestions` field allows for custom values of the same type.</summary>
 public sealed record EffectScriptParameter(string Name, EffectScriptParameterValue DefaultValue,
     ImmutableArray<EffectScriptParameterChoice> Options, ImmutableArray<EffectScriptParameterChoice> Suggestions,
     int Line = 0, int Column = 1)

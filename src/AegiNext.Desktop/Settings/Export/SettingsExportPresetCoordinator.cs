@@ -40,7 +40,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
 
     internal Task Completion { get; private set; } = Task.CompletedTask;
 
-    /// <summary>取消当前窗口的交互等待并解除共享事件，已提交的原子库操作由任务服务收尾。</summary>
+    /// <summary>Cancel the interaction waiting of the current window and release the shared event. The committed atomic library operations will be handled by the task service.</summary>
     public void Dispose()
     {
         if (disposed)

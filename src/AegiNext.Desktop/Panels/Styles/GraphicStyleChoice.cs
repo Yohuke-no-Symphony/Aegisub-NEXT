@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Panels.Styles;
 
-/// <summary>维持枚举选择项身份，语言刷新只改变显示文字。</summary>
+/// <summary>Maintaining the identity of the selected options means that language updates only affect the displayed text.</summary>
 internal sealed class GraphicStyleChoice(string localizationKey) : ObservableObject
 {
     private string label = Localization.Get(localizationKey);

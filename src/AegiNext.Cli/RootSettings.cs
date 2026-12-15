@@ -3,7 +3,7 @@ using Spectre.Console.Cli;
 
 namespace AegiNext.Cli;
 
-/// <summary>根命令向导的交互开关。</summary>
+/// <summary>The interactive switch for the Root Command Wizard.</summary>
 public sealed class RootSettings : CommandSettings
 {
     [CommandOption("--non-interactive")]

@@ -1,4 +1,4 @@
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>规范化快捷键及使用它的两个命令，不依赖界面或本地化文案。</summary>
+/// <summary>The standardized shortcut keys and the two commands that use them do not depend on the interface or localization text.</summary>
 public sealed record ShortcutConflict(string Gesture, WorkbenchCommand FirstCommand, WorkbenchCommand SecondCommand);

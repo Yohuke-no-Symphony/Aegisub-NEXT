@@ -8,7 +8,7 @@ namespace AegiNext.Core.Effects;
 
 public static partial class EffectScriptCompiler
 {
-    /// <summary>编译完整目标结果；版本 2 同时生成静态字幕范围，输出轨道只包含脚本声明的目标。</summary>
+    /// <summary>Compiled the complete target results; Version 2 also generates static subtitle ranges, and the output tracks only contain targets declared in the script.</summary>
     public static EffectScriptCompilation CompileTarget(EffectScript script, ProjectLayer target, SubtitleStyle? subtitleStyle = null,
         AnimationTrackTarget? targetContext = null, SubtitleLine? subtitle = null)
     {
@@ -37,7 +37,7 @@ public static partial class EffectScriptCompiler
         }
         catch (OverflowException error)
         {
-            throw new EffectScriptException("脚本的精确时间超出有理数表示范围，请简化时长、权重或段内位置。", innerException: error);
+            throw new EffectScriptException("The precise time of the script exceeds the range represented by rational numbers. Please simplify the duration, weight, or position within the segment.", innerException: error);
         }
     }
 
@@ -48,7 +48,7 @@ public static partial class EffectScriptCompiler
         var duration = end - origin;
         if (duration <= MediaTime.Zero)
         {
-            throw new EffectScriptException("片段中没有可应用特效的时间。");
+            throw new EffectScriptException("There is no time available in the clip where effect can be applied.");
         }
         var (plans, prepared, preparedSubtitle) = PrepareScopes(script, target, context, subtitle);
         var working = preserveExisting ? prepared : prepared with { Tracks = [] };
@@ -111,7 +111,7 @@ public static partial class EffectScriptCompiler
                         {
                             if (!frames[^1].Value.Equals(frame.Value))
                             {
-                                throw new EffectScriptException($"{interval.Target.Property} 的不同作用域共享端点存在不同值。", interval.Line, interval.Column);
+                                throw new EffectScriptException($"Different scopes for {interval.Target.Property} assign different values at a shared endpoint.", interval.Line, interval.Column);
                             }
                             frames[^1] = frame;
                         }
@@ -121,7 +121,7 @@ public static partial class EffectScriptCompiler
                             {
                                 if (!existing.Contains(group.Key) && !frames[^1].Value.Equals(frame.Value))
                                 {
-                                    throw new EffectScriptException($"{interval.Target.Property} 在未声明区间后发生跳变。", interval.Line, interval.Column);
+                                    throw new EffectScriptException($"{interval.Target.Property} has a discontinuity after an undeclared interval.", interval.Line, interval.Column);
                                 }
                                 frames[^1] = frames[^1] with { Interpolation = KeyframeInterpolation.HOLD, Reverse = false };
                             }
@@ -133,7 +133,7 @@ public static partial class EffectScriptCompiler
                 if (frames.Count > AnimationPropertyMetadata.GetMaximumTrackEntries(group.Key.Property))
                 {
                     var interval = group.First().Interval;
-                    throw new EffectScriptException("多个作用域的属性轨道超出分量时间并集预算。", interval.Line, interval.Column);
+                    throw new EffectScriptException("Property tracks from multiple scopes exceed the component time union budget.", interval.Line, interval.Column);
                 }
                 return new AnimationTrack(group.Key, frames.ToImmutableArray());
             }).ToImmutableArray();
@@ -159,7 +159,7 @@ public static partial class EffectScriptCompiler
             if (targets.Select(EffectScriptRotationTracks.CanonicalTarget).Distinct()
                 .Count(target => target.TextRangeId.HasValue || target.State != SubtitleAnimationState.NORMAL) > MAXIMUM_SCOPED_TRACKS)
             {
-                throw new EffectScriptException($"字幕范围和视觉状态轨道总数超过 {MAXIMUM_SCOPED_TRACKS} 条的预算。", plan.Scope.Line, plan.Scope.Column);
+                throw new EffectScriptException($"The total number of subtitle range and visual state tracks exceeds the budget of {MAXIMUM_SCOPED_TRACKS}.", plan.Scope.Line, plan.Scope.Column);
             }
             var cursor = start;
             for (var segmentIndex = 0; segmentIndex < timing.Segments.Length; segmentIndex++)
@@ -200,7 +200,7 @@ public static partial class EffectScriptCompiler
                 if (points > AnimationPropertyMetadata.GetMaximumTrackEntries(flow.Target.Property))
                 {
                     var frame = flow.Frames[0];
-                    throw new EffectScriptException($"{frame.Property} 重复展开后的关键帧超出分量时间并集预算。", frame.Line, frame.Column);
+                    throw new EffectScriptException($"After expanding repetitions, the keyframes for {frame.Property} exceed the component time union budget.", frame.Line, frame.Column);
                 }
                 var activeLength = timing.Cycles.IsZero ? MediaTime.Zero :
                     Multiply(timing.LegLength, timing.Cycles * legs);
@@ -223,7 +223,7 @@ public static partial class EffectScriptCompiler
                 if (count + allowance > AnimationPropertyMetadata.GetMaximumTrackEntries(flow.Target.Property))
                 {
                     var frame = flow.Frames[0];
-                    throw new EffectScriptException($"{frame.Property} 重复展开后的关键帧超出分量时间并集预算。", frame.Line, frame.Column);
+                    throw new EffectScriptException($"After expanding repetitions, the keyframes for {frame.Property} exceed the component time union budget.", frame.Line, frame.Column);
                 }
             }
             cursor += timing.Length;
@@ -252,7 +252,7 @@ public static partial class EffectScriptCompiler
                 ResolveBaseValue(last, flow.Target, sourceLayer, style, baseSubtitle, last.Value.Kind != EffectScriptValueKind.ABSOLUTE));
             if (!firstValue.Equals(lastValue))
             {
-                throw new EffectScriptException($"{last.Property} 的正向重复或循环必须闭合；首尾求值需相同，或使用 pingpong。", last.Line, last.Column);
+                throw new EffectScriptException($"Forward repetitions or loops for {last.Property} must close. Use equal first and last values or use pingpong.", last.Line, last.Column);
             }
         }
         var cycles = checked((int)timing.Cycles);
@@ -305,7 +305,7 @@ public static partial class EffectScriptCompiler
         {
             if (byTarget[interval.Target].Any(other => interval.Start < other.End && other.Start < interval.End))
             {
-                throw new EffectScriptException($"不同作用域对 {interval.Target.Property} 的相同完整目标声明了重叠时间区间。", interval.Line, interval.Column);
+                throw new EffectScriptException($"Different scopes declare overlapping time intervals for the same complete target of {interval.Target.Property}.", interval.Line, interval.Column);
             }
         }
     }

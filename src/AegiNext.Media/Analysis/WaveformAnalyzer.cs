@@ -3,13 +3,13 @@ using AegiNext.Media.Audio;
 
 namespace AegiNext.Media.Analysis;
 
-/// <summary>以固定 PCM 格式流式分析局部峰值，显示分辨率由采样桶大小决定。</summary>
+/// <summary>Perform streaming analysis of local peaks using the fixed PCM format. The display resolution is determined by the size of the sampling buckets.</summary>
 public static class WaveformAnalyzer
 {
     public const int SAMPLE_RATE = 48000;
     private static readonly MediaTimeBase sampleTimeBase = new(1, SAMPLE_RATE);
 
-    /// <summary>在后台打开独立解码器并定位到指定波形范围，不影响播放或语谱分析。</summary>
+    /// <summary>Open the independent decoder in the background and locate it within the specified waveform range, without affecting playback or spectrogram analysis.</summary>
     public static Task<WaveformData> AnalyzeFileAsync(string path, int streamIndex, MediaTime origin,
         WaveformAnalysisRequest request, CancellationToken cancellationToken = default)
     {
@@ -24,7 +24,7 @@ public static class WaveformAnalyzer
         }, cancellationToken);
     }
 
-    /// <summary>按块时间戳裁切半开范围并保留峰值与时间间隙，不定位或接管传入源。</summary>
+    /// <summary>Cut the half-open range according to the timestamp by block, and retain the peak values and time gaps. Do not locate or take over the incoming source.</summary>
     public static WaveformData Analyze(IAudioSampleSource source, MediaTime origin, WaveformAnalysisRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -38,7 +38,7 @@ public static class WaveformAnalyzer
         ArgumentNullException.ThrowIfNull(request);
         if (source.Format.SampleRate != SAMPLE_RATE || source.Format.Channels != 1)
         {
-            throw new ArgumentException("波形分析要求 48 kHz 单声道 PCM。", nameof(source));
+            throw new ArgumentException("Waveform analysis requires 48 kHz mono PCM.", nameof(source));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -53,12 +53,12 @@ public static class WaveformAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             if (block.Format != source.Format)
             {
-                throw new InvalidDataException("PCM 块格式与波形分析源声明不一致。");
+                throw new InvalidDataException("The block format in PCM does not match the waveform analysis source declaration.");
             }
 
             if (expected is { } expectedStart && block.Start < expectedStart)
             {
-                throw new InvalidDataException("PCM 块时间戳发生重叠或回退。");
+                throw new InvalidDataException("PCM block timestamps overlap or go backwards.");
             }
 
             if (block.Start >= end)
@@ -88,7 +88,7 @@ public static class WaveformAnalyzer
                 var sample = samples[index];
                 if (!float.IsFinite(sample))
                 {
-                    throw new InvalidDataException("PCM 包含非有限样本。");
+                    throw new InvalidDataException("PCM contains non-finite samples.");
                 }
 
                 var bucket = (int)((blockOffset + index) / request.SamplesPerBucket);

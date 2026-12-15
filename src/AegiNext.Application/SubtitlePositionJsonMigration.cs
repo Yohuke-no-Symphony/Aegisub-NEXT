@@ -10,7 +10,7 @@ internal static class SubtitlePositionJsonMigration
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var version) ||
             version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number))
         {
-            throw new JsonException("缺少完整的文件版本。");
+            throw new JsonException("The complete file version is missing.");
         }
 
         if (number != 1)
@@ -28,7 +28,7 @@ internal static class SubtitlePositionJsonMigration
                 {
                     if (style.ContainsKey("position"))
                     {
-                        throw new JsonException("第一版字幕样式不能包含第二版位置字段。");
+                        throw new JsonException("The first version of the subtitle format cannot include the second version's position field.");
                     }
 
                     style["position"] = null;
@@ -54,7 +54,7 @@ internal static class SubtitlePositionJsonMigration
                 {
                     if (item.ContainsKey("curveStart") || item.ContainsKey("curveEnd"))
                     {
-                        throw new JsonException("第一版关键帧不能包含第二版曲线字段。");
+                        throw new JsonException("The keyframes of the first version cannot contain the curve fields of the second version.");
                     }
 
                     item["curveStart"] = 0;

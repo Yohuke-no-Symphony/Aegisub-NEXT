@@ -2,14 +2,14 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>编辑锚点所需的父画布、内容逻辑边界和局部变换；不持有任何渲染资源。</summary>
+/// <summary>Edit the parent canvas, content logical boundaries, and local transforms required for the anchor; it does not hold any render resources.</summary>
 public sealed record LayerPositionDraftGeometry(ScenePoint ParentSize, ScenePoint GlyphOrigin,
     ScenePoint GlyphSize, LayerTransform Transform, bool HasInk = true)
 {
-    /// <summary>偏移参考单位到父画布像素的比例；图片与绘图使用默认值一。</summary>
+    /// <summary>The ratio at which the offset is calculated relative to the parent canvas pixels; defaults to 1 for both images and drawings.</summary>
     public double OffsetScale { get; init; } = 1;
 
-    /// <summary>将规范化 pivot 的改变量转换为旋转、缩放后的偏移参考单位。</summary>
+    /// <summary>Convert the changes caused by normalization of the pivot into offsets in a unit system that includes rotation and scaling.</summary>
     public ScenePoint PivotDisplacement(ScenePoint previous, ScenePoint next)
     {
         var displacement = LayerPositionGeometry.PivotDisplacement(previous, next, GlyphSize, Transform);

@@ -4,8 +4,8 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 根据独立显示时间选择帧；原始 PTS、best-effort 与明确推导依据保持可追溯。
-/// 重复时间取最后一帧，无有效显示时间或倒退时间明确报错。
+/// Select the frame based on the independent display time; the original PTS, best-effort, and explicitly derived criteria remain traceable.
+/// An error occurred during the determination of the repetition time: the last frame was used instead of a valid time for display, or there was no such time at all.
 /// </summary>
 public sealed class VideoFrameNavigator : IVideoFrameSource
 {
@@ -30,8 +30,8 @@ public sealed class VideoFrameNavigator : IVideoFrameSource
     private long seekEpoch;
 
     /// <summary>
-    /// 使用可重建的解码器工厂打开文件起点；每次工厂调用必须返回全新的解码器。
-    /// 默认最多缓存 120 帧和 256 MiB 原始平面。
+    /// Use a reconstructible decoder factory to open the file at the specified point in time. Each call to the factory must return a completely new decoder.
+    /// By default, up to 120 frames and the original 256 MiB plane are cached.
     /// </summary>
     public VideoFrameNavigator(Func<CancellationToken, IVideoDecoder> decoderFactory, CancellationToken cancellationToken = default)
         : this(decoderFactory, DEFAULT_CACHED_FRAMES, DEFAULT_CACHED_BYTES, cancellationToken)
@@ -39,8 +39,8 @@ public sealed class VideoFrameNavigator : IVideoFrameSource
     }
 
     /// <summary>
-    /// 缓存同时受帧数与原始平面 stride 字节预算约束；任一预算为零关闭缓存。
-    /// 预算不包括解码器内部缓冲和已交付但尚未释放的帧租约。
+    /// The cache is also constrained by the number of frames and the original plane stride in terms of byte budget. If either budget reaches zero, the cache will be disabled.
+    /// The budget does not include the internal buffer of the decoder and the frame leases that have been delivered but not yet released.
     /// </summary>
     public VideoFrameNavigator(Func<CancellationToken, IVideoDecoder> decoderFactory, int maximumCachedFrames,
         long maximumCachedBytes = DEFAULT_CACHED_BYTES, CancellationToken cancellationToken = default)
@@ -64,7 +64,7 @@ public sealed class VideoFrameNavigator : IVideoFrameSource
     }
 
     /// <summary>
-    /// 打开本地文件的指定视频流，使用相同文件与流重建必要的起点扫描。
+    /// Open the specified video stream from the local file. Use the same file and stream to reconstruct the necessary initial scanning process.
     /// </summary>
     public static VideoFrameNavigator Open(string filePath, int videoStreamIndex, CancellationToken cancellationToken = default)
     {
@@ -74,10 +74,10 @@ public sealed class VideoFrameNavigator : IVideoFrameSource
         return new(token => FfmpegVideoDecoder.Open(path, videoStreamIndex, token), cancellationToken);
     }
 
-    /// <summary>实际解码会话快照；读取不等待正在进行的帧读取。</summary>
+    /// <summary>Actual decoding of the session snapshot; reading without waiting for ongoing frame reading.</summary>
     public VideoDecodeSessionInfo? SessionInfo => (Volatile.Read(ref decoder) as FfmpegVideoDecoder)?.SessionInfo;
 
-    /// <summary>使用相同不可变策略重新创建文件解码器。</summary>
+    /// <summary>Recreate the file decoder using the same immutable strategy.</summary>
     public static VideoFrameNavigator Open(string filePath, int videoStreamIndex, VideoDecoderOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -98,7 +98,7 @@ public sealed class VideoFrameNavigator : IVideoFrameSource
             linked.Token.ThrowIfCancellationRequested();
             if (faulted)
             {
-                throw new InvalidOperationException("帧源发生错误，需重新定位后才能继续读取。");
+                throw new InvalidOperationException("An error occurred during the processing of the frame source. It is necessary to reposition the frame source before continuing the reading process.");
             }
 
             try
@@ -443,11 +443,11 @@ public sealed class VideoFrameNavigator : IVideoFrameSource
 
     private MediaTime ReadTime(IVideoFrame frame)
     {
-        var timestamp = frame.Info.DisplayTiming?.Timestamp ?? throw new InvalidDataException("时间线不可用：视频帧缺少有效时间戳及显示时间推导依据。");
+        var timestamp = frame.Info.DisplayTiming?.Timestamp ?? throw new InvalidDataException("The timeline is unavailable because the video frames lack valid timestamps and the information needed to derive presentation times.");
         var time = timestamp.ToMediaTime();
         if (lastRawTime is { } previous && time < previous)
         {
-            throw new InvalidDataException("时间线不可用：解码显示顺序中的显示时间倒退。");
+            throw new InvalidDataException("The timeline is unavailable because presentation times went backwards in the decoded sequence.");
         }
 
         lastRawTime = time;
@@ -471,7 +471,7 @@ public sealed class VideoFrameNavigator : IVideoFrameSource
 
     private IVideoDecoder CreateDecoder(CancellationToken cancellationToken)
     {
-        return decoderFactory(cancellationToken) ?? throw new InvalidOperationException("解码器工厂返回了空实例。");
+        return decoderFactory(cancellationToken) ?? throw new InvalidOperationException("The decoder factory returned an empty instance.");
     }
 
     private void ClearLookahead()

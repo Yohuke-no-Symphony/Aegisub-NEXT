@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>独立于工程文件的版本化个人特效脚本库。</summary>
+/// <summary>A versioned personal effect script library that is independent of the project files.</summary>
 public sealed record EffectScriptPresetDocument
 {
     public int Version { get; init; } = 1;

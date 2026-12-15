@@ -2,5 +2,5 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>图形片段创建结果；新增相邻轨道与片段属于同一快照事务。</summary>
+/// <summary>Result of creating graphic clips; newly added adjacent tracks and clips belong to the same snapshot transaction.</summary>
 public sealed record GraphicClipCreationResult(ProjectDocument Document, Guid ClipId, Guid TrackId, Guid? CreatedTrackId);

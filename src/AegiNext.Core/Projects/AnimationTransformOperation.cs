@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>按轨道数组顺序求值的原生变换操作；稳定标识用于编辑，时间使用内容时钟。</summary>
+/// <summary>The native transform operation that evaluates values in the order of the track array; the stable flag is used for editing, and the time is represented by the content clock.</summary>
 public sealed record AnimationTransformOperation(Guid Id, MediaTime Start, MediaTime End, AnimationValue Value, double Acceleration = 1)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

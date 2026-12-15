@@ -517,7 +517,7 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         }
         if (VisualState is not { } state)
         {
-            throw new InvalidDataException("请选择未激活或已激活视觉状态。");
+            throw new InvalidDataException("Select either the inactive or active appearance state.");
         }
         var length = styleSelectionLength > 0 ? styleSelectionLength : draft.Text.Length;
         var start = styleSelectionLength > 0 ? styleSelectionStart : 0;
@@ -829,7 +829,7 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>撤销播放所有权并释放会话选择订阅。</summary>
+    /// <summary>Cancelled the playback ownership, and released the session subscription.</summary>
     public void Dispose()
     {
         disposed = true;

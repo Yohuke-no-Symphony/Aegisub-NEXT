@@ -421,7 +421,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
         }
     }
 
-    /// <summary>记录用户主动选择对齐，以在提交时清除历史独立文字对齐。</summary>
+    /// <summary>Record the user's active choice of alignment, so that historical independent text alignments can be cleared during the commit process.</summary>
     public bool AlignmentSelectionCommitted
     {
         get => alignmentSelectionCommitted;
@@ -474,7 +474,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
         set => SetProperty(ref canApplyPreset, value);
     }
 
-    /// <summary>通过会话事务恢复当前字幕的自动对齐与位置。</summary>
+    /// <summary>Recover the automatic alignment and position of the current subtitle through session transactions.</summary>
     public Task RestoreAutomaticPositionAsync() => IsActive ? session.RunCommandAsync(() => session.EditAsync(session.ResetAutomaticPosition)) : Task.CompletedTask;
 
     public ICommand ApplyStyleCommand { get; }
@@ -502,7 +502,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
 
     public ICommand RestoreAutomaticPositionCommand { get; }
 
-    /// <summary>确认字体输入并通过统一事务提交。</summary>
+    /// <summary>Confirm the font input and submit through the unified process.</summary>
     public void CommitFont(string family)
     {
         CommitFont(new FontSelection(family));
@@ -565,7 +565,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
         get => strokeWidthText;
         set => SetProperty(ref strokeWidthText, value);
     }
-    /// <summary>提交用户切换后的粗体状态。</summary>
+    /// <summary>Commit the bold state after the user switch.</summary>
     public void CommitBold(bool value)
     {
         if (synchronizingFont || session.IsUpdating || !IsActive)
@@ -580,7 +580,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
         }
         session.TryCommitDrafts();
     }
-    /// <summary>提交用户切换后的斜体状态。</summary>
+    /// <summary>Commit the italic state after the user switch.</summary>
     public void CommitItalic(bool value)
     {
         if (synchronizingFont || session.IsUpdating || !IsActive)
@@ -635,7 +635,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
             synchronizingFont = false;
         }
     }
-    /// <summary>提交用户选择的填充颜色。</summary>
+    /// <summary>Commit the color selected by the user for filling.</summary>
     public void CommitFill(Color value)
     {
         if (!IsActive)
@@ -645,7 +645,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
         Fill = value;
         session.TryCommitDrafts();
     }
-    /// <summary>提交用户选择的描边颜色。</summary>
+    /// <summary>Commit the selected outline color.</summary>
     public void CommitStroke(Color value)
     {
         if (!IsActive)
@@ -655,7 +655,7 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
         Stroke = value;
         session.TryCommitDrafts();
     }
-    /// <summary>提交用户选择的对齐方式。</summary>
+    /// <summary>Commit the alignment method selected by the user.</summary>
     public bool CommitAlignment(int value)
     {
         if (!Enum.IsDefined((TextAlignment)value))

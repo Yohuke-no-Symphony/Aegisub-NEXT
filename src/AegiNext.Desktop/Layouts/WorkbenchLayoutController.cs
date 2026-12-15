@@ -477,7 +477,7 @@ internal sealed partial class WorkbenchLayoutController : IDisposable
         return result;
     }
 
-    /// <summary>解绑空间观察并关闭布局窗口，工程和媒体资源由工作台会话释放。</summary>
+    /// <summary>Unbind the space observation and close the layout window. The project and media resources are released by the workbench session.</summary>
     public void Dispose()
     {
         if (disposed)

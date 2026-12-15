@@ -7,11 +7,11 @@ public static partial class ProjectValidator
     private static void EffectRowOrder(ProjectLayer layer)
     {
         Require(!layer.EffectRowOrder.IsDefault && layer.EffectRowOrder.Length <= MAXIMUM_EFFECT_ROW_IDENTITIES,
-            "特效栈顺序无效或超过身份预算。");
+            "The order of the effect stack is invalid or exceeds the identity budget.");
         var identities = new HashSet<TimelineEffectRowIdentity>();
         foreach (var identity in layer.EffectRowOrder)
         {
-            Require(identity is not null && identities.Add(identity), "特效栈顺序包含空身份或重复身份。");
+            Require(identity is not null && identities.Add(identity), "The order of the effect stack contains empty identities or duplicate identities.");
             identity.Validate();
         }
     }

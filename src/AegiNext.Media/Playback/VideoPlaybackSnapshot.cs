@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Playback;
 
 /// <summary>
-/// 不可变的会话快照；位置来自单调时钟，显示时间保留实际交付的原始帧时间。
+/// An immutable session snapshot; the position comes from a monotonic clock, and the displayed time retains the original frame time of actual delivery.
 /// </summary>
 public sealed record VideoPlaybackSnapshot(
     VideoPlaybackState State,

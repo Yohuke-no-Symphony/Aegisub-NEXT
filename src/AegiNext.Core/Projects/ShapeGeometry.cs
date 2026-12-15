@@ -2,12 +2,12 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>生成渲染、命中及转换自由路径共用的单轮廓三次贝塞尔几何。</summary>
+/// <summary>Generates a single contour cubic Bezier geometry that is shared by the render, hit, and transform free paths.</summary>
 public static class ShapeGeometry
 {
     private const double QUARTER_CIRCLE_CONTROL = 0.5522847498307936;
 
-    /// <summary>修改局部尺寸；自由路径按原尺寸同比例调整对应轴的全部控制点，参数形状保留圆角与箭头参数。</summary>
+    /// <summary>Modify the local dimensions. The free path will be adjusted proportionally to the original dimensions, with all control points on the corresponding axes being adjusted accordingly. The parameters for rounding corners and arrow shapes remain unchanged.</summary>
     public static LayerShape Resize(LayerShape shape, double width, double height)
     {
         ProjectValidator.ValidateLayerShape(shape);
@@ -32,7 +32,7 @@ public static class ShapeGeometry
         return resized;
     }
 
-    /// <summary>将参数化图形转换为局部像素路径；已有自由路径保留其对象和坐标。</summary>
+    /// <summary>Convert the parametric graph into local pixel paths; existing free paths retain their objects and coordinates.</summary>
     public static PathGeometry CreatePath(LayerShape shape)
     {
         ProjectValidator.ValidateLayerShape(shape);

@@ -1,14 +1,14 @@
 namespace AegiNext.Rendering;
 
 /// <summary>
-/// 扩展线性 sRGB 的未预乘颜色；RGB 允许负值及超过 1 的亮度，默认值为透明黑。
+/// Extended linear sRGB with pre-multiplied colors; RGB allows negative values and brightness levels exceeding 1. The default value is transparent black.
 /// </summary>
 public readonly record struct LinearColor
 {
     private const float MAX_HALF = 65504;
 
     /// <summary>
-    /// 创建有限且可由 F16 表示的颜色；alpha 必须处于 [0, 1]。
+    /// Create a finite color that can be represented by F16; the alpha value must lie within the range [0, 1].
     /// </summary>
     public LinearColor(float red, float green, float blue, float alpha)
     {
@@ -28,7 +28,7 @@ public readonly record struct LinearColor
     public float Alpha { get; }
 
     /// <summary>
-    /// 将 [0, 1] 范围的 sRGB 编码色解码为线性颜色，alpha 不参与传递函数。
+    /// Encode the color value sRGB, which ranges from [0, 1], as a linear color. Alpha values are not used in the transfer function.
     /// </summary>
     public static LinearColor FromSrgb(float red, float green, float blue, float alpha)
     {

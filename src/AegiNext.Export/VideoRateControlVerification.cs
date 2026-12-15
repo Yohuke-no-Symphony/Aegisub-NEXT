@@ -1,11 +1,11 @@
 namespace AegiNext.Export;
 
-/// <summary>实际码控回执的证据强度，避免将配置与初始化冒充驱动读回。</summary>
+/// <summary>The evidence provided by the actual code-controlled acknowledgments helps to avoid misusing configuration settings and initialization procedures as means to simulate read operations.</summary>
 public enum VideoRateControlVerification
 {
-    /// <summary>参数已被匹配编码器消费，且编码器初始化成功。</summary>
+    /// <summary>The parameters have been successfully matched with the encoder, and the encoder initialization was successful.</summary>
     ConfiguredAndInitialized = 1,
 
-    /// <summary>由编码会话或驱动查询确认有效参数。</summary>
+    /// <summary>Valid parameters are confirmed through encoded sessions or driver queries.</summary>
     RuntimeQueried = 2
 }

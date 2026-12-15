@@ -34,7 +34,7 @@ internal sealed class ControlledWorkbenchExportService : IWorkbenchExportService
         audioProgress!.Report(value);
     }
 
-    /// <summary>保留不可变请求并模拟必须等待资源排空的可取消导出边界。</summary>
+    /// <summary>Retain immutable requests and simulate the cancellation of export boundaries that require waiting for resources to be emptied.</summary>
     public async Task<VideoExportResult> ExportAsync(VideoExportRequest request, IProgress<VideoExportProgress> progress,
         CancellationToken cancellationToken)
     {
@@ -51,7 +51,7 @@ internal sealed class ControlledWorkbenchExportService : IWorkbenchExportService
         return new(request.OutputPath, 30);
     }
 
-    /// <summary>模拟独立封装请求、取消排空与应用提交边界。</summary>
+    /// <summary>Simulate independent mux requests, cancel empty and apply commit boundaries.</summary>
     public async Task<SubtitleMuxResult> SubtitleMuxWithCommitAsync(SubtitleMuxRequest request,
         IProgress<SubtitleMuxProgress> progress, Action beforeCommit, CancellationToken cancellationToken)
     {
@@ -72,7 +72,7 @@ internal sealed class ControlledWorkbenchExportService : IWorkbenchExportService
             SubtitleMuxCapabilities.GetSubtitleCodec(Path.GetExtension(request.OutputPath)));
     }
 
-    /// <summary>模拟音轨导出的冻结请求、取消排空与提交边界。</summary>
+    /// <summary>Simulate the freezing request for exported audio tracks, cancel the empty state, and define the commit boundary.</summary>
     public async Task<AudioExportResult> AudioExportWithCommitAsync(AudioExportRequest request,
         IProgress<AudioExportProgress> progress, Action beforeCommit, CancellationToken cancellationToken)
     {

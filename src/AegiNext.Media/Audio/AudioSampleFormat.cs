@@ -1,12 +1,12 @@
 namespace AegiNext.Media.Audio;
 
 /// <summary>
-/// 交错 float32 PCM 的采样率及声道数。
+/// Interleaved sampling rate in float32 format PCM, along with the number of channels.
 /// </summary>
 public sealed record AudioSampleFormat
 {
     /// <summary>
-    /// 创建有界的单声道或立体声输出格式。
+    /// Create bounded mono or stereo output formats.
     /// </summary>
     public AudioSampleFormat(int sampleRate = 48000, int channels = 2)
     {

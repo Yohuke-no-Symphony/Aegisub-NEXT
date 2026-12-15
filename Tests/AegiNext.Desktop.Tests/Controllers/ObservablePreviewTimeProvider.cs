@@ -10,7 +10,7 @@ internal sealed class ObservablePreviewTimeProvider : TimeProvider
     private long advanceCount;
     private long ticks;
 
-    /// <summary>使用 TimeSpan 刻度作为模拟单调时钟的频率。</summary>
+    /// <summary>Use the TimeSpan scale to simulate the frequency of a monotonic clock.</summary>
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
     internal long ScheduleRevision
@@ -49,7 +49,7 @@ internal sealed class ObservablePreviewTimeProvider : TimeProvider
         }
     }
 
-    /// <summary>每次读取推进一微秒，模拟没有定时器的亚毫秒等待期间自然流逝的时间。</summary>
+    /// <summary>Every time the system reads data, it advances by one microsecond. This simulates the natural progression of time during the sub-millisecond periods without any timer intervention.</summary>
     public override long GetTimestamp()
     {
         lock (gate)
@@ -59,13 +59,13 @@ internal sealed class ObservablePreviewTimeProvider : TimeProvider
         }
     }
 
-    /// <summary>返回以 Unix 起点和模拟刻度组成的时间。</summary>
+    /// <summary>Returns the time composed of Unix timestamps and simulated scales.</summary>
     public override DateTimeOffset GetUtcNow()
     {
         return DateTimeOffset.UnixEpoch.AddTicks(GetTimestamp());
     }
 
-    /// <summary>安排仅在测试显式推进模拟时钟时触发的定时器。</summary>
+    /// <summary>Arrange timers that are only triggered during tests that simulate time progression.</summary>
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         var timer = new ObservablePreviewTimer(this, callback, state);

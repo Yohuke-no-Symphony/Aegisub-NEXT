@@ -4,14 +4,14 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>按显式导入策略准备图片；逻辑分类与文件路径独立，已接受版本使用不可变缓存。</summary>
+/// <summary>Prepare images according to the explicit import strategy. The logical classification and file path are independent of each other. Versions that have been accepted use immutable caches.</summary>
 public static class ProjectImageResources
 {
-    /// <summary>准备一批托管或链接图片，目标工程在 CommitAsync 前保持不变。</summary>
+    /// <summary>Prepare a batch of hosted or linked images, ensuring that the target project remains unchanged until CommitAsync.</summary>
     public static Task<PreparedProjectImages> PrepareAsync(IReadOnlyList<ProjectImageImport> imports,
         string projectDirectory, CancellationToken cancellationToken = default) => PrepareAsync(imports, projectDirectory, [], cancellationToken);
 
-    /// <summary>复用工程内已知内容的存储路径，避免不同文件名或扩展名造成重复文件。</summary>
+    /// <summary>Reuse the storage paths that contain known content within the project to avoid duplicate files caused by different file names or extensions.</summary>
     public static async Task<PreparedProjectImages> PrepareAsync(IReadOnlyList<ProjectImageImport> imports,
         string projectDirectory, IReadOnlyList<ProjectAsset> knownAssets, CancellationToken cancellationToken = default)
     {
@@ -45,7 +45,7 @@ public static class ProjectImageResources
                 if (request.ExpectedSha256 is { } expected &&
                     !string.Equals(expected, imported.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidDataException("图片内容与已接受版本不同，请先刷新素材。");
+                    throw new InvalidDataException("The image content differs from the accepted version. Please refresh the material again.");
                 }
                 var stagedPath = ProjectAssetLocation.Resolve(imported, staging);
                 await CacheSnapshotAsync(stagedPath, imported.Sha256!, cancellationToken).ConfigureAwait(false);
@@ -85,7 +85,7 @@ public static class ProjectImageResources
         }
     }
 
-    /// <summary>比较链接源与已接受版本，不更改工程或缓存。</summary>
+    /// <summary>Compare the source link with the accepted version without changing the project or cache.</summary>
     public static async Task<bool> HasChangedAsync(ProjectAsset asset, string projectDirectory,
         CancellationToken cancellationToken = default)
     {
@@ -143,7 +143,7 @@ public static class ProjectImageResources
         var actual = Convert.ToHexStringLower(await SHA256.HashDataAsync(input, cancellationToken).ConfigureAwait(false));
         if (!string.Equals(actual, hash, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("图片版本缓存的内容指纹不匹配。");
+            throw new InvalidDataException("The content fingerprint of the cached image version does not match.");
         }
     }
 }

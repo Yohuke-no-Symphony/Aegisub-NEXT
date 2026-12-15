@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>将外部格式的静态矢量及矩形裁切组合为原生蒙版，不持久化格式专属状态。</summary>
+/// <summary>Compose static vectors and rectangles in external formats into native masks, without persisting the exclusive status of the format.</summary>
 public interface ISubtitleMaskGeometryCombiner
 {
-    /// <summary>按工程画布解析两个蒙版的独立定位并保留各自的反相语义；失败时返回可供导入诊断的原因。</summary>
+    /// <summary>Parse the independent positions of the two masks based on the project canvas, and retain their respective inverse semantics. If there is a failure, return the reasons for importable diagnostics.</summary>
     bool TryCombine(VectorClipMask vector, RectangleClipMask rectangle, ScenePoint canvasSize,
         out ClipMask result, out string? reason);
 }

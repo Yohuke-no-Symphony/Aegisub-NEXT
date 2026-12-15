@@ -3,10 +3,10 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>呈现以列表索引绑定选择的通用下拉窗口。</summary>
+/// <summary>The general drop-down window is presented with a list of bindings for the selected items.</summary>
 public sealed partial class ComboMessageBox : MessageBoxWindow
 {
-    /// <summary>构造 XAML 预览窗口。</summary>
+    /// <summary>Construct the XAML preview window.</summary>
     public ComboMessageBox()
     {
         AvaloniaXamlLoader.Load(this);

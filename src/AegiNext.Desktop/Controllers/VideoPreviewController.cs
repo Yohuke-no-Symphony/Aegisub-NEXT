@@ -8,8 +8,8 @@ using AegiNext.Desktop.Rendering;
 namespace AegiNext.Desktop.Controllers;
 
 /// <summary>
-/// 连接媒体会话与 UI；串行转换提前准备画面，独立交付按主时钟验证真实帧区间。
-/// 文件身份、播放代数和预览修订共同拒绝过时画面。
+/// Connect media sessions to the UI; prepare the serial conversion for optimal performance. Independent deliveries should be verified against the main clock to ensure accurate frame intervals.
+/// The file identity, playback count, and preview revisions all contribute to the rejection of outdated images.
 /// </summary>
 public sealed partial class VideoPreviewController : IAsyncDisposable
 {
@@ -43,7 +43,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     private int disposed;
     private float volume = 1;
 
-    /// <summary>仅音频媒体占位画面的尺寸来源；工作台以工程画布尺寸提供，使字幕叠加与视频工程一致。</summary>
+    /// <summary>The size of the screen used for audio media placeholders comes from this source. The workbench is provided in the dimensions of a project canvas, ensuring that the subtitle overlay is consistent with the video project.</summary>
     internal Func<(int Width, int Height)> AudioOnlyCanvas { get; set; } = static () => (1920, 1080);
 
     private VideoPlaybackSession CreateAudioOnlySession(VideoPreviewMedia media, Func<MediaTime?>? audioClock)
@@ -58,8 +58,8 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     private bool switchingDecodeMode;
 
     /// <summary>
-    /// 使用真实探测、解码与 SDR 转换服务创建控制器；UI 调度须返回可等待的完成任务。
-    /// 画面回调必须快速完成，不可同步等待此控制器的异步操作。
+    /// Use real detection, decoding, and SDR conversion services to create controllers; UI scheduling must return tasks that can be waited for completion.
+    /// The image retrieval process must be completed quickly. Do not wait synchronously for the asynchronous operations of this controller.
     /// </summary>
     public VideoPreviewController(Func<Action, CancellationToken, Task> dispatch, Action<VideoPreviewUpdate> present,
         Func<IVideoPreviewConverter>? converterFactory = null)
@@ -70,8 +70,8 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 注入不依赖窗口系统的服务；会话工厂必须返回尚未打开的新实例。
-    /// 画面回调必须快速完成，不可同步等待此控制器的异步操作。
+    /// Services that do not rely on the window system are injected into the system. The session factory must return new instances that have not yet been opened.
+    /// The image retrieval process must be completed quickly. Do not wait synchronously for the asynchronous operations of this controller.
     /// </summary>
     public VideoPreviewController(
         Func<string, CancellationToken, Task<VideoPreviewMedia>> probe,
@@ -85,7 +85,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 注入影音会话和音频主时钟；音频创建失败通过快照公开，视频保持可用。
+    /// The audio and video sessions and the main audio clock were injected; audio creation failed, but it was made available through the snapshot. The video remains available.
     /// </summary>
     public VideoPreviewController(
         Func<string, CancellationToken, Task<VideoPreviewMedia>> probe,
@@ -99,7 +99,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(sessionFactory);
     }
 
-    /// <summary>注入能接收解码选项的会话工厂，以同一工作流打开和切换实际解码后端。</summary>
+    /// <summary>The session factory is configured to receive decoding options. This allows for the simultaneous activation and switching between different decoding backends within the same workflow.</summary>
     public VideoPreviewController(
         Func<string, CancellationToken, Task<VideoPreviewMedia>> probe,
         Func<string, int, Func<MediaTime?>?, VideoDecoderOptions, VideoPlaybackSession> sessionFactory,
@@ -121,7 +121,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
         this.present = present;
     }
 
-    /// <summary>取得当前生效的解码类型；媒体尚未打开时用于下一次打开。</summary>
+    /// <summary>Obtains the currently effective decoding mode. This information is used for the next time when the media is opened.</summary>
     public VideoDecodeMode DecodeMode
     {
         get
@@ -145,7 +145,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             ObjectDisposedException.ThrowIf(closed, this);
             if (requestedPath is not null || opening)
             {
-                throw new InvalidOperationException("打开媒体后必须通过切换工作流更改解码类型。");
+                throw new InvalidOperationException("Once media is open, use the decoder-switching workflow to change the decoding mode.");
             }
 
             decodeMode = mode;
@@ -213,7 +213,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 立即使旧文件输出失效，等待旧资源回收，再探测并打开新文件。
+    /// Immediately disable the processing of old files. Wait for the old resources to be recycled, then detect and open the new files.
     /// </summary>
     public async Task OpenAsync(string filePath, CancellationToken cancellationToken = default)
     {
@@ -341,7 +341,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
                 ThrowIfObsoleteUnderLock(requestedEpoch);
                 opening = false;
                 run.Media = media with { Start = media.Start ?? decodedStart };
-                // 预览回调的寿命独立于打开媒体的任务。
+                // The lifetime of the preview callback is independent of the task that opens the media.
                 using (ExecutionContext.SuppressFlow())
                 {
                     run.Pump = Task.Run(() => PumpAsync(run, session), CancellationToken.None);
@@ -412,8 +412,8 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 在当前媒体位置重建解码会话，确认转换后的首帧交付后恢复播放；失败时恢复原模式和播放状态。
-    /// 尚未打开媒体时仅更新下一次打开所用的模式。
+    /// Rebuild the decoding session at the current media position. After confirming that the first frame after the conversion has been delivered, resume playback. If the attempt fails, return to the original mode and playback state.
+    /// When the media has not been opened yet, only the mode used for the next opening will be updated.
     /// </summary>
     public async Task SwitchDecodeModeAsync(VideoDecodeMode mode, CancellationToken cancellationToken = default)
     {
@@ -430,7 +430,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             ObjectDisposedException.ThrowIf(closed, this);
             if (switchingDecodeMode)
             {
-                throw new InvalidOperationException("视频解码类型正在切换。");
+                throw new InvalidOperationException("The video decoding mode is being switched.");
             }
             if (mode == decodeMode)
             {
@@ -438,7 +438,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             }
             if (opening)
             {
-                throw new InvalidOperationException("请等待视频打开完成后再切换解码类型。");
+                throw new InvalidOperationException("Please wait for the video to load completely before switching the decoding mode.");
             }
 
             previousMode = decodeMode;
@@ -494,7 +494,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
                 }
                 catch (Exception restoreError)
                 {
-                    throw new AggregateException("切换视频解码类型失败，恢复原预览时也发生错误。", switchError, restoreError);
+                    throw new AggregateException("Failed to switch the video decoding mode. An error occurred when trying to restore the original preview settings.", switchError, restoreError);
                 }
             }
 
@@ -522,7 +522,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     {
         if (run.Session?.Snapshot.DisplayTime is null)
         {
-            throw new InvalidDataException("视频没有可转换的首帧。");
+            throw new InvalidDataException("The video does not have a first frame that can be converted.");
         }
 
         return run.FirstPresentation.Task.WaitAsync(cancellationToken);
@@ -538,7 +538,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 取消当前打开并回收影音资源，清空画面；控制器保持可再次打开媒体。
+    /// Cancel the currently open media resources and free up storage space. The controller remains available for reopening media sources in the future.
     /// </summary>
     public async Task CloseMediaAsync()
     {
@@ -606,7 +606,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 开始原速影音播放，存在可用音轨时以音频设备消费时钟同步视频。
+    /// The video playback will start at normal speed. When available audio tracks are present, the video will be synchronized with the audio device using the clock mechanism.
     /// </summary>
     public Task PlayAsync()
     {
@@ -637,7 +637,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 立即使旧转换结果失效，并定位到暂停帧。
+    /// This will immediately invalidate the previous conversion results and reset the system to the paused frame.
     /// </summary>
     public Task PauseAsync()
     {
@@ -655,15 +655,15 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 立即使旧转换结果失效，按原始媒体时间定位，完成后保持暂停。
-    /// 相同目标的在途请求共享一次定位；完成后的请求仍重新渲染工程样式。
+    /// The previous conversion results are immediately invalidated. The positioning is carried out based on the original media time. After completion, the process remains paused.
+    /// Requests for the same target during transit share a single location; the completed requests still re-render the project style.
     /// </summary>
     public Task SeekAsync(MediaTime target)
     {
         return SeekCoreAsync(target, false);
     }
 
-    /// <summary>设置预览音量，范围为零到一。</summary>
+    /// <summary>Set the preview volume to a range of 0 to 1.</summary>
     public void SetVolume(float value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(value);
@@ -680,7 +680,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
         }
     }
 
-    /// <summary>切换静音，保留用户音量并持续推进音频时钟。</summary>
+    /// <summary>Switch to mute mode, retain the user's volume settings, and continue playing the audio clock.</summary>
     public void SetMuted(bool value)
     {
         lock (gate)
@@ -691,7 +691,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     }
 
     /// <summary>
-    /// 终止打开、转换和播放，等待回收后清空 UI；重复调用等待同一次关闭。
+    /// Terminate the process of opening, converting, and playing media. After recycling is completed, clear the UI. Continuously call this function until the process is terminated.
     /// </summary>
     public Task CloseAsync()
     {
@@ -737,10 +737,10 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(closed, this);
-            run = current ?? throw new InvalidOperationException("视频尚未打开。");
+            run = current ?? throw new InvalidOperationException("The video has not been opened yet.");
             if (opening || run.Error is not null || run.Session is not { } session || run.Token.IsCancellationRequested)
             {
-                throw new InvalidOperationException("视频尚未就绪。");
+                throw new InvalidOperationException("The video is not ready yet.");
             }
 
             if (pausing)
@@ -1093,7 +1093,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     {
         if (!IsCurrentUnderLock(run) || commandSequence != operationRevision)
         {
-            throw new OperationCanceledException("影音控制请求已被替换或关闭。");
+            throw new OperationCanceledException("The audio/video control request was superseded or closed.");
         }
     }
 
@@ -1101,7 +1101,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     {
         if (closed || epoch != requestedEpoch)
         {
-            throw new OperationCanceledException("预览请求已被替换或关闭。");
+            throw new OperationCanceledException("The preview request has been replaced or closed.");
         }
     }
 

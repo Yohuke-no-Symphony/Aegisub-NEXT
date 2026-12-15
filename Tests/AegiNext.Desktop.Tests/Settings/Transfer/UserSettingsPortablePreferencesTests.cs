@@ -9,11 +9,11 @@ using AegiNext.Desktop.Shortcuts;
 
 namespace AegiNext.Desktop.Tests.Settings.Transfer;
 
-/// <summary>完整设置包使用的偏好与布局内存接口、跨平台路径以及无副作用读取边界。</summary>
+/// <summary>The complete configuration includes preferences for the usage of memory interfaces, cross-platform paths, and mechanisms for read operations that cause no side effects.</summary>
 [Collection("Workspace session")]
 public sealed class UserSettingsPortablePreferencesTests
 {
-    /// <summary>完整偏好往返保留个人快捷键、项目策略和设备校准，忽略派生的延迟属性。</summary>
+    /// <summary>It retains personal shortcuts, project settings, and device configurations for both outgoing and incoming trips. Derived delay-related attributes are ignored.</summary>
     [Fact]
     public void CompletePreferencesRoundTripPreservesAllSavedValuesAndCalibration()
     {
@@ -49,7 +49,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Equal(new WorkbenchPreferences(), restored);
     }
 
-    /// <summary>偏好文档拒绝缺失、未知或重复字段及非法版本、枚举和嵌套校准数据。</summary>
+    /// <summary>It prefers to reject fields that are missing, unknown, or duplicate. It also avoids using illegal versions, enumeration data, and nested calibration data.</summary>
     [Theory]
     [InlineData("missing")]
     [InlineData("unknown")]
@@ -106,7 +106,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkbenchPreferencesStore.Deserialize(Encoding.UTF8.GetBytes(text)));
     }
 
-    /// <summary>无效 JSON 根和非法 UTF-8 在内存读取中明确失败，而不是回退为默认偏好。</summary>
+    /// <summary>Invalid JSON roots and illegal UTF-8 failed to be read from memory, and thus did not revert to the default preference.</summary>
     [Theory]
     [InlineData("{}")]
     [InlineData("null")]
@@ -117,7 +117,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkbenchPreferencesStore.Deserialize(Encoding.UTF8.GetBytes(text)));
     }
 
-    /// <summary>UTF-8 校验涵盖合法文档内的文本值，不允许替换无效字节后继续导入。</summary>
+    /// <summary>UTF-8 validation covers the text values within valid documents. It is not allowed to replace invalid bytes before proceeding with the import process.</summary>
     [Fact]
     public void PreferencesRejectInvalidUtf8InsideAnOtherwiseValidTextValue()
     {
@@ -134,7 +134,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkbenchPreferencesStore.Deserialize(bytes));
     }
 
-    /// <summary>偏好字节预算允许恰好 64 KiB 的有效文档，超出一字节即整体拒绝。</summary>
+    /// <summary>The preference byte budget allows only valid documents of exactly 64 KiB in size. Any document that exceeds one byte will be rejected entirely.</summary>
     [Fact]
     public void PreferencesEnforceExactMaximumDocumentSize()
     {
@@ -146,7 +146,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkbenchPreferencesStore.Serialize(expected with { Volume = float.NaN }));
     }
 
-    /// <summary>便携模式保留 Windows drive、UNC 和 POSIX workspace 原文，普通读取仍使用目标平台验证。</summary>
+    /// <summary>In portable mode, the original Windows drive, UNC, and POSIX workspace settings are retained. However, for general reading purposes, verification will still be performed on the target platform.</summary>
     [Theory]
     [InlineData("C:\\Users\\source\\AegiNext\\Workspace")]
     [InlineData("\\\\source-server\\share\\Workspace")]
@@ -171,7 +171,7 @@ public sealed class UserSettingsPortablePreferencesTests
         }
     }
 
-    /// <summary>便携模式不能把相对路径或 drive 相对路径当作外平台绝对 workspace。</summary>
+    /// <summary>In the portable mode, relative paths or drive-related paths cannot be considered as absolute working spaces on external platforms.</summary>
     [Theory]
     [InlineData("relative/Workspace")]
     [InlineData("../Workspace")]
@@ -186,7 +186,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkbenchPreferencesStore.Deserialize(bytes, allowForeignWorkspace: true));
     }
 
-    /// <summary>允许外平台路径不会绕过其余偏好与项目保护策略的完整验证。</summary>
+    /// <summary>Allowing external platform paths does not bypass the full verification process that is required for other preference settings and project protection strategies.</summary>
     [Fact]
     public void ForeignWorkspaceAllowanceDoesNotBypassOtherPreferenceValidation()
     {
@@ -200,7 +200,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkbenchPreferencesStore.Deserialize(JsonSerializer.SerializeToUtf8Bytes(value), allowForeignWorkspace: true));
     }
 
-    /// <summary>布局往返保留当前空间与独立个人预设；复制内置拓扑的个人记录仍是用户数据。</summary>
+    /// <summary>The layout retains the current space and individual presets; copying the built-in topology of personal records still involves user data.</summary>
     [Fact]
     public void LayoutRoundTripPreservesCurrentTopologyAndPersonalCopyOfBuiltInLayout()
     {
@@ -218,7 +218,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Equal(WorkspaceLayoutStore.Fingerprint(WorkspaceLayoutPresets.Standard), WorkspaceLayoutStore.Fingerprint(personal.Layout));
     }
 
-    /// <summary>严格布局读取拒绝缺失、未知、重复字段、内置身份占用、只读个人项和非法拓扑。</summary>
+    /// <summary>The system strictly prevents the reading of fields that are missing, unknown, duplicate, occupied by built-in identities, read-only items, or violate legal topology rules.</summary>
     [Theory]
     [InlineData("missing")]
     [InlineData("unknown")]
@@ -288,7 +288,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkspaceLayoutStore.Deserialize(Encoding.UTF8.GetBytes(text)));
     }
 
-    /// <summary>布局文档严格检查 UTF-8 与 4 MiB 字节预算，恰好达到预算仍可读取。</summary>
+    /// <summary>The layout document strictly checks the UTF - 8 and 4 MiB bytes of the budget. Even if it exactly meets the budget requirements, it can still be read.</summary>
     [Fact]
     public void LayoutEnforcesUtf8AndExactMaximumDocumentSize()
     {
@@ -305,7 +305,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Throws<InvalidDataException>(() => WorkspaceLayoutStore.Deserialize(invalidUtf8));
     }
 
-    /// <summary>缺失布局严格读取仅返回空个人库，不创建目录或诊断文件。</summary>
+    /// <summary>In the case of a missing layout, only an empty personal library is returned. No directories or diagnostic files are created.</summary>
     [Fact]
     public void MissingLayoutStrictReadHasNoFilesystemSideEffects()
     {
@@ -322,7 +322,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Null(store.LoadError);
     }
 
-    /// <summary>严格文件读取面对损坏内容明确失败并保留原文，不执行普通启动读取的诊断复制。</summary>
+    /// <summary>For strictly file reading operations, if there is any damage to the content, a failure will be reported, and the original file will be retained. No diagnostic replication will be performed during normal startup processes.</summary>
     [Fact]
     public void CorruptLayoutStrictReadDoesNotFallbackOrCreateDiagnostics()
     {
@@ -339,7 +339,7 @@ public sealed class UserSettingsPortablePreferencesTests
         Assert.Null(store.LoadError);
     }
 
-    /// <summary>超预算布局文件在严格读取中拒绝，原文件不缩短也不生成恢复诊断。</summary>
+    /// <summary>The budget-constrained layout file is rejected during the strict reading process. Neither the original file is shortened nor a recovery diagnosis is generated.</summary>
     [Fact]
     public void OversizedLayoutStrictReadPreservesFileAndCreatesNoDiagnostics()
     {

@@ -8,7 +8,7 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Rendering;
 
-/// <summary>仅供串行预览工作线程使用的独立 GL/Skia 上下文；不借用界面线程的当前上下文。</summary>
+/// <summary>A separate GL/Skia context designed for use by serial preview worker threads. It does not borrow the current context of the interface thread.</summary>
 internal sealed class PreviewGraphicsContext : IDisposable
 {
     private const long RESOURCE_CACHE_BYTES = 128L * 1024 * 1024;
@@ -62,7 +62,7 @@ internal sealed class PreviewGraphicsContext : IDisposable
             using var api = gl.Version.Type == GlProfileType.OpenGL
                 ? GRGlInterface.CreateOpenGl(gl.GlInterface.GetProcAddress)
                 : GRGlInterface.CreateGles(gl.GlInterface.GetProcAddress);
-            context = GRContext.CreateGl(api) ?? throw new InvalidOperationException("无法创建预览 GPU 绘制上下文。");
+            context = GRContext.CreateGl(api) ?? throw new InvalidOperationException("Unable to create a preview GPU drawing context.");
             context.SetResourceCacheLimit(RESOURCE_CACHE_BYTES);
             using var probe = new LinearRenderSurface(new(1, 1, 203), context);
             probe.FillRectangle(Vector2.Zero, Vector2.One, new(4, 2, 0, 0.25f));
@@ -71,7 +71,7 @@ internal sealed class PreviewGraphicsContext : IDisposable
             if (Math.Abs((float)values[0] - 1) > 0.004f || Math.Abs((float)values[1] - 0.5f) > 0.004f ||
                 Math.Abs((float)values[3] - 0.25f) > 0.004f || probe.CopySrgbBgra().Length != 4)
             {
-                throw new NotSupportedException("预览 GPU 未能保留线性 F16 预乘颜色。");
+                throw new NotSupportedException("Preview: GPU failed to retain the linear F16 pre-multiplied colors.");
             }
             var result = new PreviewGraphicsContext(gl, context, ownedDisplay);
             platform = null;
@@ -174,7 +174,7 @@ internal sealed class PreviewGraphicsContext : IDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
         if (Environment.CurrentManagedThreadId != ownerThread)
         {
-            throw new InvalidOperationException("预览 GPU 上下文必须由创建它的工作线程使用和释放。");
+            throw new InvalidOperationException("The worker thread that created the preview GPU context must use and dispose of it.");
         }
     }
 }

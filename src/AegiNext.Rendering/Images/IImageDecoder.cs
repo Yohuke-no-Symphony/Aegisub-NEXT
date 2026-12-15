@@ -2,15 +2,15 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Images;
 
-/// <summary>统一图片预检及像素解码，所有方法读取当前位置起的内容并保留输入流所有权。</summary>
+/// <summary>Unify image preprocessing and pixel decoding. All methods read the content starting from the current position and retain the ownership of the input stream.</summary>
 public interface IImageDecoder
 {
-    /// <summary>检测格式与预算，返回尺寸、时长和循环信息。</summary>
+    /// <summary>Check the format and budget, and return information on size, duration, and cycles.</summary>
     ImageMetadata Probe(Stream stream);
 
-    /// <summary>解码完整合成帧，返回图像由调用方释放。</summary>
+    /// <summary>Decodes the complete composite frame. The returned image will be released by the calling party.</summary>
     SKImage DecodeFrame(Stream stream, int frameIndex);
 
-    /// <summary>生成首帧等比缩略图，返回图像由调用方释放。</summary>
+    /// <summary>Generate thumbnail images of the first frame. The returned images should be released by the caller.</summary>
     SKImage CreateThumbnail(Stream stream, int maximumDimension);
 }

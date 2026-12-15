@@ -2,10 +2,10 @@ using System.Globalization;
 
 namespace AegiNext.Cli;
 
-/// <summary>命令共用的路径验证和无覆盖输出命名。</summary>
+/// <summary>The command uses a shared path for validation purposes, and the output filenames are not overwritten.</summary>
 public static class CliPaths
 {
-    /// <summary>解析当前目录下的输入并验证允许的扩展名。</summary>
+    /// <summary>Parsing the inputs in the current directory and verifying that the allowed file extensions are correct.</summary>
     public static string ResolveInput(string path, params string[] extensions)
     {
         var fullPath = FullPath(path);
@@ -20,7 +20,7 @@ public static class CliPaths
         return fullPath;
     }
 
-    /// <summary>确定文件或目录输出，自动名称避让冲突，显式文件永不覆盖。</summary>
+    /// <summary>Ensures that the output of files or directories is handled properly. Automatic naming conventions are used to avoid conflicts, and explicit files are never overwritten.</summary>
     public static string ResolveOutput(string input, string? output, string extension, bool video = false, TimeProvider? clock = null)
     {
         var inputPath = FullPath(input);
@@ -60,7 +60,7 @@ public static class CliPaths
         return candidate;
     }
 
-    /// <summary>在询问缺少参数前，独立验证显式输出的格式和占用情况。</summary>
+    /// <summary>Before asking for the missing parameters, it's necessary to verify the format and resource usage of the explicitly outputted data.</summary>
     public static string ValidateExplicitOutput(string output, IEnumerable<string> allowedExtensions, string? expectedExtension = null)
     {
         ArgumentNullException.ThrowIfNull(allowedExtensions);
@@ -90,14 +90,14 @@ public static class CliPaths
         return fullPath;
     }
 
-    /// <summary>判断用户路径是否按目录解释。</summary>
+    /// <summary>Determine whether the user's path is interpreted as a directory.</summary>
     public static bool IsDirectoryOutput(string output)
     {
         var fullPath = FullPath(output);
         return Directory.Exists(fullPath) || Path.EndsInDirectorySeparator(output) || !Path.HasExtension(output);
     }
 
-    /// <summary>将用户路径转为绝对路径，并统一路径语法错误。</summary>
+    /// <summary>The user path has been converted to an absolute path. Additionally, there are issues with the path syntax consistency.</summary>
     public static string FullPath(string path)
     {
         if (string.IsNullOrWhiteSpace(path))

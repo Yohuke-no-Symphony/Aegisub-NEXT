@@ -110,14 +110,14 @@ internal sealed class SubtitleRow : INotifyPropertyChanged
         ArgumentNullException.ThrowIfNull(original);
         if (original.Id != Id)
         {
-            throw new ArgumentException("字幕草稿与原始行不匹配。", nameof(original));
+            throw new ArgumentException("The subtitle draft does not match the original line.", nameof(original));
         }
 
         var start = StartText == TimelineTimeText.Format(original.Start) ? original.Start : TimelineTimeText.Parse(StartText);
         var end = EndText == TimelineTimeText.Format(original.End) ? original.End : TimelineTimeText.Parse(EndText);
         if (start >= end)
         {
-            throw new InvalidDataException("结束时间必须晚于开始时间。");
+            throw new InvalidDataException(Localization.Get("Workbench.SubtitleEndMustFollowStart"));
         }
 
         if (Text == original.Text)

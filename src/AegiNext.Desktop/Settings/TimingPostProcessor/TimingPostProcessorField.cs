@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings.TimingPostProcessor;
 
-/// <summary>时间后续处理器中具有独立原始草稿的毫秒字段。</summary>
+/// <summary>The draft has a separate millisecond field in the subsequent processor.</summary>
 public enum TimingPostProcessorField
 {
     LEAD_IN,

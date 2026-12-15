@@ -5,12 +5,12 @@ using AegiNext.Core.Presets;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>将显式选中的预设逐项暂存和发布，禁止覆盖既有目标；失败时清理本次输出，不构成多文件原子事务。</summary>
+/// <summary>The explicitly selected presets will be saved and published one by one, with no attempt to overwrite existing targets. In case of failure, the output will be cleared, and it does not constitute a multi-file atomic transaction.</summary>
 public static class PresetBatchExporter
 {
     private const int MAXIMUM_STEM_BYTES = 180;
 
-    /// <summary>每个所选样式输出一份包含该样式和完整字体族的独立 .aegistyles 文件。</summary>
+    /// <summary>For each selected style, an independent .aegistyles file containing the specific style and all associated fonts will be generated.</summary>
     public static Task ExportStylesAsync(IEnumerable<CapturedSubtitleStyle> presets, string directory,
         CancellationToken cancellationToken = default)
     {
@@ -39,7 +39,7 @@ public static class PresetBatchExporter
             SubtitleStylePresetValidator.Validate(preset);
             if (!identities.Add(preset.Id))
             {
-                throw new InvalidDataException("待导出的样式预设标识重复。");
+                throw new InvalidDataException("The preset identifiers for the styles to be exported are duplicated.");
             }
 
             entries.Add((preset.Id, SafeStem(preset.Name), (path, token) =>
@@ -49,7 +49,7 @@ public static class PresetBatchExporter
         await ExportAsync(entries, directory, ".aegistyles", beforePublish, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>每个所选内置或个人脚本以脚本标识命名，输出一份保持原文的独立 .aegifx 文件。</summary>
+    /// <summary>Each selected built-in or personal script will be named after its script identifier, and a separate .aegifx file will be generated.</summary>
     public static Task ExportEffectsAsync(IEnumerable<EffectScriptPreset> presets, string directory,
         CancellationToken cancellationToken = default)
     {
@@ -78,7 +78,7 @@ public static class PresetBatchExporter
             var script = EffectScriptParser.Parse(preset.Source);
             if (preset.Id == Guid.Empty || !identities.Add(preset.Id))
             {
-                throw new InvalidDataException("待导出的特效模板标识无效或重复。");
+                throw new InvalidDataException("The identifiers of the effect templates to be exported are invalid or duplicate.");
             }
 
             entries.Add((preset.Id, SafeStem(script.Id), (path, token) =>
@@ -131,7 +131,7 @@ public static class PresetBatchExporter
         {
             if (entry.Id == Guid.Empty || !identities.Add(entry.Id))
             {
-                throw new InvalidDataException("待导出的预设标识必须非空且唯一。");
+                throw new InvalidDataException("The identifier of the preset to be exported must be non-empty and unique.");
             }
         }
 
@@ -149,7 +149,7 @@ public static class PresetBatchExporter
         {
             if (File.Exists(path) || Directory.Exists(path))
             {
-                throw new IOException($"导出目标已存在，未覆盖任何文件：{path}");
+                throw new IOException($"The target for export already exists. No files will be overwritten: {path}");
             }
         }
 
@@ -183,7 +183,7 @@ public static class PresetBatchExporter
             var cleanupErrors = Cleanup(published, stagingDirectory);
             if (cleanupErrors.Count != 0)
             {
-                throw new AggregateException("批量导出失败，部分本次输出未能清理。", [failure, .. cleanupErrors]);
+                throw new AggregateException("The batch export failed. Some items were not cleared during this process.", [failure, .. cleanupErrors]);
             }
 
             throw;

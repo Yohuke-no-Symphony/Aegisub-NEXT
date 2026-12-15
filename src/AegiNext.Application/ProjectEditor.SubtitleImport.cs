@@ -5,13 +5,13 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>将 ASS 片段及蒙版动画作为一次可撤销事务导入。</summary>
+    /// <summary>Import the ASS clip and mask animation as a single undoable operation.</summary>
     public void ImportSubtitleLines(AssImportResult imported, string name)
     {
         Apply("Import subtitle format", document => ProjectEditingOperations.ImportSubtitleLines(document, imported, name));
     }
 
-    /// <summary>将字幕、独立轨道与合成层作为一次可撤销事务导入。</summary>
+    /// <summary>Import subtitle, individual tracks, and composite layers as a single reversible transaction.</summary>
     public void ImportSubtitleLines(IEnumerable<SubtitleLine> lines, string name)
     {
         Apply("Import subtitle format", document => ProjectEditingOperations.ImportSubtitleLines(document, lines, name));

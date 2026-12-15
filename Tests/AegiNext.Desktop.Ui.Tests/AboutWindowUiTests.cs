@@ -16,10 +16,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证关于窗口的菜单入口、应用元数据、本地化和生命周期。</summary>
+/// <summary>Verified the menu entries related to windows, application metadata, localization settings, and lifecycle aspects.</summary>
 public sealed class AboutWindowUiTests
 {
-    /// <summary>大字号名称的布局必须容纳字体自然行高，避免裁切下伸字形。</summary>
+    /// <summary>The layout of names with large fonts must accommodate the natural line height of the font, avoiding cutting off the protruding parts of the glyphs.</summary>
     [AvaloniaTheory]
     [InlineData(false, "AegiNext")]
     [InlineData(true, "AegiNext")]
@@ -44,9 +44,9 @@ public sealed class AboutWindowUiTests
                 heading.FontSize, heading.Foreground);
 
             Assert.True(heading.TextLayout.Height >= naturalLayout.Height,
-                $"标题行高 {heading.TextLayout.Height} 小于字体所需高度 {naturalLayout.Height}。");
+                $"The title line height {heading.TextLayout.Height} is below the font's required height {naturalLayout.Height}.");
             Assert.True(heading.Bounds.Height >= naturalLayout.Height,
-                $"标题控件高度 {heading.Bounds.Height} 小于字体所需高度 {naturalLayout.Height}。");
+                $"The title control height {heading.Bounds.Height} is below the font's required height {naturalLayout.Height}.");
         }
         finally
         {
@@ -54,7 +54,7 @@ public sealed class AboutWindowUiTests
         }
     }
 
-    /// <summary>欢迎页复用关于窗口，并在工作台接管时关闭它。</summary>
+    /// <summary>The welcome page is reused for the window, and it will be closed when the workbench takes over.</summary>
     [AvaloniaFact]
     public async Task WelcomeSidebarReusesAboutWindowAndClosesItWhenOpeningTheWorkbench()
     {
@@ -79,7 +79,7 @@ public sealed class AboutWindowUiTests
         Assert.False(about.IsVisible);
     }
 
-    /// <summary>统一菜单打开唯一窗口，并显示发布元数据和当前年份版权。</summary>
+    /// <summary>The unified menu opens a single window and displays the published metadata along with the current year's copyright information.</summary>
     [AvaloniaFact]
     public async Task HelpMenuOpensOneAboutWindowAndReopeningRegistersANewWindow()
     {
@@ -119,7 +119,7 @@ public sealed class AboutWindowUiTests
         reopened.Close();
     }
 
-    /// <summary>语言和主题切换即时更新标题与菜单，信息区域保持完整布局。</summary>
+    /// <summary>The language and theme can be switched instantly, resulting in immediate updates to the title and menu. The information area remains in its original layout.</summary>
     [AvaloniaFact]
     public async Task AboutWindowRefreshesLanguageAndFitsItsContentInBothThemes()
     {
@@ -163,7 +163,7 @@ public sealed class AboutWindowUiTests
         }
     }
 
-    /// <summary>主窗口释放时关闭关于窗口并清除窗口注册。</summary>
+    /// <summary>When the main window is released, the related window is closed, and the window registration is cleared.</summary>
     [AvaloniaFact]
     public async Task DisposingMainWindowClosesItsAboutWindow()
     {

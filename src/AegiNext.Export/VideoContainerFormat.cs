@@ -1,6 +1,6 @@
 namespace AegiNext.Export;
 
-/// <summary>压制输出容器；AUTO 为未指定格式的兼容参数，按编码器采用默认容器。</summary>
+/// <summary>Rendered video export container; AUTO is a compatible parameter for unspecified formats, using the default container specified by the encoder.</summary>
 public enum VideoContainerFormat
 {
     AUTO,

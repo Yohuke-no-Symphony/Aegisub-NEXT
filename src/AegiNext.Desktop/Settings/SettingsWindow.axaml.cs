@@ -19,7 +19,7 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>设置宿主，只组合页面、呈现主题并转发语义请求。</summary>
+/// <summary>Set the host, which only combines pages, presents themes, and forwards semantic requests.</summary>
 public sealed partial class SettingsWindow : Window
 {
     private bool allowClose;
@@ -27,17 +27,17 @@ public sealed partial class SettingsWindow : Window
     private readonly HashSet<CancellationTokenSource> operationErrorPresentations = [];
     internal Task CloseCompletion { get; private set; } = Task.CompletedTask;
     internal Action<Window>? RegisterOperationDialog { get; set; }
-    /// <summary>供 XAML 加载器构造默认设置宿主。</summary>
+    /// <summary>Used by the XAML loader to configure default settings for the host.</summary>
     public SettingsWindow() : this(new WorkbenchPreferences())
     {
     }
 
-    /// <summary>创建使用显式偏好快照的设置窗口。</summary>
+    /// <summary>Create a settings window for using explicit preference snapshots.</summary>
     public SettingsWindow(WorkbenchPreferences preferences) : this(new SettingsWindowViewModel(preferences), preferences)
     {
     }
 
-    /// <summary>由组合根注入设置模型，窗口不读取全局偏好。</summary>
+    /// <summary>The model is set by the compose root. The window does not read global preferences.</summary>
     public SettingsWindow(SettingsWindowViewModel viewModel, WorkbenchPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -85,7 +85,7 @@ public sealed partial class SettingsWindow : Window
     public SettingsPage CurrentPage => ViewModel.CurrentPage;
     public bool IsShortcutCaptureActive => ViewModel.Shortcuts.IsCaptureActive;
 
-    /// <summary>选择页面，所有草稿保持在页面模型中。</summary>
+    /// <summary>On the selection page, all drafts remain in the page model.</summary>
     public void SelectPage(SettingsPage page)
     {
         if (!Enum.IsDefined(page))
@@ -96,7 +96,7 @@ public sealed partial class SettingsWindow : Window
         ViewModel.PageIndex = (int)page;
     }
 
-    /// <summary>更新已经持久化的外观；快捷键编辑草稿保持独立。</summary>
+    /// <summary>Update the already persisted appearance; use the shortcut key to edit the draft while keeping it independent.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -120,7 +120,7 @@ public sealed partial class SettingsWindow : Window
         RefreshLanguage();
     }
 
-    /// <summary>即时刷新各页面的语言，保留未确认输入。</summary>
+    /// <summary>Immediately refresh the language settings for each page. Unconfirmed inputs will be retained.</summary>
     public void RefreshLanguage()
     {
         ViewModel.RefreshLanguage();
@@ -300,19 +300,19 @@ public sealed partial class SettingsWindow : Window
         ViewModel.Shortcuts.CancelCapture();
     }
 
-    /// <summary>同步已持久化快捷键。</summary>
+    /// <summary>The shortcut keys have been persisted.</summary>
     public void UpdateShortcuts(IEnumerable<ShortcutBinding> bindings)
     {
         ViewModel.Shortcuts.UpdateBindings(bindings);
     }
 
-    /// <summary>同步时间后处理可关联的已保存样式。</summary>
+    /// <summary>Synchronization with post-processing allows for the association of previously saved styles.</summary>
     public void UpdateStyles(IEnumerable<SubtitleStylePreset> presets)
     {
         ViewModel.TimingPostProcessor.UpdateStyles(presets);
     }
 
-    /// <summary>显示会话存储或工程流程错误。</summary>
+    /// <summary>Display errors related to session storage or project processes.</summary>
     public void ShowError(string? message)
     {
         ViewModel.ShowError(message);

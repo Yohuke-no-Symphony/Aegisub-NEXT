@@ -4,22 +4,22 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>在指定所有者上打开工作台模态对话框并返回用户操作。</summary>
+/// <summary>Open the workbench modal dialog box on the specified owner and return to the user's operations.</summary>
 public static class ShowMessageBox
 {
-    /// <summary>打开单按钮或多按钮的提示窗口。</summary>
+    /// <summary>Open the dialog window with a single button or multiple buttons.</summary>
     public static Task<CommonMessageBoxResult> Common(CommonMessageBoxArgs args)
     {
         return Show(args, () => new CommonMessageBox(args), static action => new CommonMessageBoxResult(action));
     }
 
-    /// <summary>以默认图标与按钮标签显示提示或确认窗口。</summary>
+    /// <summary>Use the default icons and button labels to display prompts or confirmation windows.</summary>
     public static Task<CommonMessageBoxResult> Common(Window owner, string title, string message, bool showCancel = false)
     {
         return Common(new() { Owner = owner, Title = title, Message = message, ShowCancel = showCancel });
     }
 
-    /// <summary>打开下拉选择窗口，并返回所选原始对象。</summary>
+    /// <summary>Open the drop-down selection window, and return to the selected original object.</summary>
     public static async Task<ComboMessageBoxResult<TComboItem>> Combo<TComboItem>(ComboMessageBoxArgs<TComboItem> args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -39,7 +39,7 @@ public static class ShowMessageBox
         return new(result.Action, result.IsConfirmed ? items[result.SelectedIndex] : default, result.SelectedIndex);
     }
 
-    /// <summary>打开下拉选择窗口。</summary>
+    /// <summary>Open the drop-down selection window.</summary>
     public static Task<ComboMessageBoxResult<TComboItem>> Combo<TComboItem>(Window owner, string title, string message,
         IEnumerable<TComboItem> items, int defaultIndex = -1)
     {
@@ -49,7 +49,7 @@ public static class ShowMessageBox
         });
     }
 
-    /// <summary>打开颜色对话框，等待已启动的存色操作完成后返回用户选择。</summary>
+    /// <summary>Open the color dialog box. Wait for the ongoing color saving process to complete, then return to the user's selection interface.</summary>
     public static async Task<InputColorMessageBoxResult> InputColor(InputColorMessageBoxArgs args)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -66,13 +66,13 @@ public static class ShowMessageBox
         }
     }
 
-    /// <summary>打开整数或小数输入窗口。</summary>
+    /// <summary>Open the window for entering integers or decimals.</summary>
     public static Task<InputNumberMessageBoxResult> InputNumber(InputNumberMessageBoxArgs args)
     {
         return Show(args, () => new InputNumberMessageBox(args), static action => new InputNumberMessageBoxResult(action, null));
     }
 
-    /// <summary>以初始值打开数值输入窗口。</summary>
+    /// <summary>Open the numerical input window with default values.</summary>
     public static Task<InputNumberMessageBoxResult> InputNumber(Window owner, string title, string message, double value = 0,
         bool isInt = false)
     {
@@ -82,37 +82,37 @@ public static class ShowMessageBox
         });
     }
 
-    /// <summary>打开单行、多行或代码输入窗口。</summary>
+    /// <summary>Open a single-line, multi-line, or code input window.</summary>
     public static Task<InputStringMessageBoxResult> InputString(InputStringMessageBoxArgs args)
     {
         return Show(args, () => new InputStringMessageBox(args), static action => new InputStringMessageBoxResult(action, null));
     }
 
-    /// <summary>以初始文字打开单行输入窗口。</summary>
+    /// <summary>Open a single-line input window using the initial text.</summary>
     public static Task<InputStringMessageBoxResult> InputString(Window owner, string title, string message, string value = "")
     {
         return InputString(new InputStringMessageBoxArgs { Owner = owner, Title = title, Message = message, Value = value });
     }
 
-    /// <summary>显示单确认按钮的信息。</summary>
+    /// <summary>Displays information related to the single confirmation button.</summary>
     public static Task Info(Window owner, string title, string message, CancellationToken cancellationToken = default)
     {
         return ShowNotice(owner, title, message, MessageBoxIcon.INFO, cancellationToken);
     }
 
-    /// <summary>显示单确认按钮的警告。</summary>
+    /// <summary>Display a warning indicating that the single confirmation button is active.</summary>
     public static Task Warn(Window owner, string title, string message, CancellationToken cancellationToken = default)
     {
         return ShowNotice(owner, title, message, MessageBoxIcon.WARN, cancellationToken);
     }
 
-    /// <summary>显示单确认按钮的错误。</summary>
+    /// <summary>An error occurs when attempting to click the single confirmation button.</summary>
     public static Task Error(Window owner, string title, string message, CancellationToken cancellationToken = default)
     {
         return ShowNotice(owner, title, message, MessageBoxIcon.ERROR, cancellationToken);
     }
 
-    /// <summary>显示是与否两个按钮。按下是返回 true。</summary>
+    /// <summary>There are two buttons: "Yes" and "No". When the "Yes" button is pressed, the value returns to true.</summary>
     public static async Task<bool> Question(Window owner, string title, string message, CancellationToken cancellationToken = default)
     {
         var result = await Common(new()

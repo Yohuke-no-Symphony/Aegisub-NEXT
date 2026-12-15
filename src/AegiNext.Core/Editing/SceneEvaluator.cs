@@ -5,23 +5,23 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>纯函数动画求值，不依赖时钟、文件系统或渲染框架。</summary>
+/// <summary>Pure function-based animation evaluation, which does not rely on clocks, file systems, or rendering frameworks.</summary>
 public static class SceneEvaluator
 {
-    /// <summary>验证工程并按精确半开时间区间求出可见合成树。</summary>
+    /// <summary>Verify the project and calculate the visible synthetic tree based on a precise half-open time interval.</summary>
     public static ImmutableArray<EvaluatedLayer> Evaluate(ProjectDocument document, MediaTime time)
     {
         return Evaluate(new PreparedProjectScene(document), time);
     }
 
-    /// <summary>求值已验证快照，适用于预览及逐帧压制。</summary>
+    /// <summary>The rendered video export has been verified as a snapshot, suitable for previewing and frame-by-frame rendering.</summary>
     public static ImmutableArray<EvaluatedLayer> Evaluate(PreparedProjectScene scene, MediaTime time)
     {
         ArgumentNullException.ThrowIfNull(scene);
         return EvaluateLayers(scene.VisibleLayersInDrawingOrder, scene.Subtitles, scene.Effects, time);
     }
 
-    /// <summary>求关键帧插值或按源顺序叠加原生变换，所有面板、脚本、预览及压制共用此结果。</summary>
+    /// <summary>Seek keyframes for interpolation or overlay native transforms in the order of the source. This result is shared by all panels, scripts, previews, and rendered video exports.</summary>
     public static AnimationValue EvaluateTrack(AnimationTrack track, MediaTime time, bool beforeDiscontinuity = false)
     {
         ArgumentNullException.ThrowIfNull(track);
@@ -29,7 +29,7 @@ public static class SceneEvaluator
         {
             if (!track.Keyframes.IsDefaultOrEmpty || track.InitialValue is not { } initial)
             {
-                throw new InvalidDataException("有序变换轨道不能同时包含关键帧且必须具有初始值。");
+                throw new InvalidDataException("An ordered transform track requires an initial value and cannot contain keyframes.");
             }
 
             var result = initial;
@@ -54,7 +54,7 @@ public static class SceneEvaluator
                             ? AnimationColorInterpolation.Interpolate(start, target, transformFraction, track.ColorSpace, component)
                             : start + (target - start) * transformFraction,
                         AnimationTransformMode.MULTIPLY_BY => start * (1 + (target - 1) * transformFraction),
-                        _ => throw new InvalidDataException("未知动画变换模式。")
+                        _ => throw new InvalidDataException("Unknown animation transform mode.")
                     };
                     result = result.WithComponent(component, componentValue);
                 }
@@ -65,7 +65,7 @@ public static class SceneEvaluator
 
         if (track.Keyframes.IsDefaultOrEmpty)
         {
-            throw new ArgumentException("轨道没有关键帧。", nameof(track));
+            throw new ArgumentException("The track does not have any keyframes.", nameof(track));
         }
 
         var frames = track.Keyframes;
@@ -114,16 +114,16 @@ public static class SceneEvaluator
         return value;
     }
 
-    /// <summary>读取标量轨道值，拒绝向量轨道。</summary>
+    /// <summary>Read the scalar track values, reject the vector tracks.</summary>
     public static double EvaluateScalarTrack(AnimationTrack track, MediaTime time) => EvaluateTrack(track, time).Scalar;
 
-    /// <summary>读取二维向量轨道值，拒绝标量轨道。</summary>
+    /// <summary>Read the values of the two-dimensional vector track, and reject the scalar track.</summary>
     public static ScenePoint EvaluateVectorTrack(AnimationTrack track, MediaTime time) => EvaluateTrack(track, time).Vector;
 
-    /// <summary>读取三维向量轨道值，拒绝其他维度。</summary>
+    /// <summary>Read the values of the three-dimensional vector track, and reject values from other dimensions.</summary>
     public static SceneVector3 EvaluateVector3Track(AnimationTrack track, MediaTime time) => EvaluateTrack(track, time).Vector3;
 
-    /// <summary>读取完整线性 RGBA 轨道值，拒绝其他维度。</summary>
+    /// <summary>Read the complete linear values of the RGBA track, and reject other dimensions.</summary>
     public static SceneColor EvaluateColorTrack(AnimationTrack track, MediaTime time) => EvaluateTrack(track, time).Color;
 
     private static double CurveFraction(KeyframeInterpolation interpolation, double start, double end, double fraction,
@@ -148,7 +148,7 @@ public static class SceneEvaluator
             KeyframeInterpolation.EASE_IN_OUT => fraction *
                 (6 * start * (1 - start) + 3 * offset * (1 - 2 * start) - 2 * offset * offset) /
                 (6 * start * (1 - start) + 3 * range * (1 - 2 * start) - 2 * range * range),
-            _ => throw new InvalidDataException("未知关键帧插值。")
+            _ => throw new InvalidDataException("Unknown keyframe interpolation.")
         };
     }
 
@@ -200,7 +200,7 @@ public static class SceneEvaluator
         return value * (1 + value * (0.5 + value * (1d / 6 + value / 24)));
     }
 
-    /// <summary>按片段内容时间求值独立蒙版，原生定位、固定参考框及拓扑身份保持不变。</summary>
+    /// <summary>When evaluating independent masks based on the content of the clips, the native positioning, fixed reference frame, and topological identity remain unchanged.</summary>
     public static ClipMask? EvaluateMask(ProjectLayer layer, MediaTime contentTime, SubtitleLine? subtitle = null,
         EffectCompilationCache? effectCache = null)
     {
@@ -268,13 +268,13 @@ public static class SceneEvaluator
         return contours is null ? vector : vector with { Contours = contours.ToImmutable() };
     }
 
-    /// <summary>以 [0,1] 段参数求路径位置，超界参数夹在首尾。</summary>
+    /// <summary>The path position is determined using the [0,1] segment parameters, with the boundary parameters being enclosed at both ends.</summary>
     public static ScenePoint EvaluatePath(PathGeometry path, double progress)
     {
         ArgumentNullException.ThrowIfNull(path);
         if (path.Segments.IsDefaultOrEmpty || !double.IsFinite(progress))
         {
-            throw new ArgumentException("路径或参数无效。", nameof(path));
+            throw new ArgumentException("The path or parameters is invalid.", nameof(path));
         }
 
         var scaled = Math.Clamp(progress, 0, 1) * path.Segments.Length;
@@ -289,7 +289,7 @@ public static class SceneEvaluator
             3 * inverse * t * t * segment.Control2.Y + t * t * t * segment.End.Y);
     }
 
-    /// <summary>以内容时钟求值单个已验证片段，不按可见时间过滤，可用于片段端点或不可见片段的测量。</summary>
+    /// <summary>Evaluate individual verified clips based on the content clock. No filtering is performed by visible time. This method can be used for measurements at clip endpoints or for invisible clips.</summary>
     public static EvaluatedLayer EvaluateLayer(ProjectLayer layer, SubtitleLine? subtitle, MediaTime contentTime,
         EffectCompilationCache? effectCache = null)
     {
@@ -298,7 +298,7 @@ public static class SceneEvaluator
         return EvaluateLayer(layer, subtitle, contentTime, effects);
     }
 
-    /// <summary>通过已准备场景求值指定片段及不连续点的精确左极限，复用实例计划。</summary>
+    /// <summary>Determine the exact left limit of the clip and discontinuous points by evaluating the prepared scenarios, and reuse the instance plan.</summary>
     public static EvaluatedLayer EvaluateLayer(PreparedProjectScene scene, Guid layerId, MediaTime contentTime,
         bool beforeDiscontinuity = false)
     {

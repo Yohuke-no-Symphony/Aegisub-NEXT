@@ -11,7 +11,7 @@ internal static class NativeDecodeError
             return;
         }
 
-        var message = $"原生视频解码错误 {code}：{ReadText(error)}";
+        var message = $"Native video decoding error {code}: {ReadText(error)}";
         switch (code)
         {
             case NativeDecodeMethods.CANCELLED:
@@ -36,7 +36,7 @@ internal static class NativeDecodeError
         var terminator = value.IndexOf((byte)0);
         if (terminator < 0)
         {
-            throw new InvalidDataException("原生解码文本缺少终止符。");
+            throw new InvalidDataException("The native decoded text lacks a terminator.");
         }
 
         return System.Text.Encoding.UTF8.GetString(value[..terminator]);

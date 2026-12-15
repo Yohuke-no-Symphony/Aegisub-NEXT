@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>图层、蒙版和模板编辑共用的非拉伸位置草稿，数值验证先于工程或预设事务。</summary>
+/// <summary>The draft for the non-stretch position shared by layer, mask, and template editing is validated before being processed in projects or presets.</summary>
 public class LayerPositionDraft : ObservableObject
 {
     private bool isExplicit;
@@ -18,7 +18,7 @@ public class LayerPositionDraft : ObservableObject
     private readonly List<LayerPositionDraftEdit> edits = [];
     private readonly HashSet<string> editedFields = new(StringComparer.Ordinal);
 
-    /// <summary>创建独立的六项数值草稿，并统一发布位置变化。</summary>
+    /// <summary>Create six separate draft values and publish them at the same position.</summary>
     public LayerPositionDraft()
     {
         foreach (var field in new (string Key, NumericValueDraft Draft)[]
@@ -51,9 +51,9 @@ public class LayerPositionDraft : ObservableObject
     public NumericValueDraft OffsetY { get; } = new();
     public bool HasEdits => IsExplicit && editedFields.Count > 0 ||
         edits.Any(edit => edit is LayerPositionPresetEdit or LayerPositionModeEdit);
-    /// <summary>允许编辑的归一化轴心下界；普通图层使用零，蒙版可保留框外轴心。</summary>
+    /// <summary>The lower limit of the normalized axis that can be edited. For ordinary layers, this value is zero. Mask layers can retain the axis outside the frame.</summary>
     public decimal PivotMinimum { get; init; }
-    /// <summary>允许编辑的归一化轴心上界；普通图层使用一。</summary>
+    /// <summary>The upper limit of the normalized axis for editing is set to 1. This setting is used for ordinary layers.</summary>
     public decimal PivotMaximum { get; init; } = 1;
     public LayerPositionDraftGeometry? Geometry => geometry;
     public LayerPositionDraftGeometry? DiagramGeometry
@@ -72,7 +72,7 @@ public class LayerPositionDraft : ObservableObject
         }
     }
 
-    /// <summary>以当前编辑姿态计算轴心改变所需的静态三维补偿，不修改任何动画轨道。</summary>
+    /// <summary>Calculate the static three-dimensional compensation required for axis changes based on the current editing state, without modifying any animation tracks.</summary>
     public SceneVector3 ProjectionTranslationDelta => IsExplicit && geometry is not null &&
         SceneProjection.RequiresPerspective(geometry.Transform) && Validate() is null
         ? SceneProjection.RotateScaled(new((Read(PivotX, source.Pivot.X) - loadedPivot.X) * geometry.GlyphSize.X,
@@ -112,13 +112,13 @@ public class LayerPositionDraft : ObservableObject
         }
     }
 
-    /// <summary>加载图层或蒙版的位置和逻辑几何；字段始终可编辑。</summary>
+    /// <summary>The position and logical geometry where the layer or mask is loaded; fields can always be edited.</summary>
     public void Load(LayerPosition position, LayerPositionDraftGeometry geometry)
     {
         LoadCore(position, true, true, geometry);
     }
 
-    /// <summary>加载已求解的位置，保留宿主的自动布局和可编辑状态。</summary>
+    /// <summary>Load the solved positions, preserving the host's automatic layout and editable status.</summary>
     protected void LoadCore(LayerPosition position, bool explicitPosition, bool canCustomize,
         LayerPositionDraftGeometry? geometry)
     {
@@ -152,13 +152,13 @@ public class LayerPositionDraft : ObservableObject
         NotifySelection();
     }
 
-    /// <summary>在已载入自身位置和几何的目标草稿上重放用户操作，由目标独立计算保位补偿。</summary>
+    /// <summary>Replay the user's actions on the draft that has already loaded its own position and geometry, and calculate the position compensation independently by the target.</summary>
     public void ApplyEditsTo(LayerPositionDraft target)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (ReferenceEquals(this, target))
         {
-            throw new ArgumentException("位置编辑必须应用到另一个草稿。", nameof(target));
+            throw new ArgumentException("The position editing must be applied to another draft.", nameof(target));
         }
         if (Validate() is { } sourceField)
         {
@@ -185,7 +185,7 @@ public class LayerPositionDraft : ObservableObject
         }
     }
 
-    /// <summary>清除待重放的用户操作；宿主接受或取消整份草稿时调用，不改变当前输入。</summary>
+    /// <summary>Clears the user operations that are ready to be replayed. Called when the host accepts or cancels the entire draft, without changing the current input.</summary>
     public void ClearEdits()
     {
         if (edits.Count == 0 && editedFields.Count == 0)
@@ -197,7 +197,7 @@ public class LayerPositionDraft : ObservableObject
         OnPropertyChanged(nameof(HasEdits));
     }
 
-    /// <summary>捕获当前目标的原始输入及操作意图，取消手势时完整恢复并只发布一次位置变化。</summary>
+    /// <summary>Capture the original input and operational intentions of the current target. When the gesture is canceled, the complete information can be restored, and only one change in position will be reported.</summary>
     public Action CaptureEditState()
     {
         var fields = new[] { AnchorX, AnchorY, PivotX, PivotY, OffsetX, OffsetY };
@@ -247,7 +247,7 @@ public class LayerPositionDraft : ObservableObject
         };
     }
 
-    /// <summary>更新内容几何而保留数值草稿和未完成输入。</summary>
+    /// <summary>The geometry of the updated content is retained, while the draft values and unfinished inputs are preserved.</summary>
     public void UpdateGeometry(LayerPositionDraftGeometry? value)
     {
         geometry = value;
@@ -256,7 +256,7 @@ public class LayerPositionDraft : ObservableObject
         OnPropertyChanged(nameof(CanSelectPreset));
     }
 
-    /// <summary>选择非拉伸锚点；Shift 同步 pivot 并保位，Alt 明确将像素偏移清零。</summary>
+    /// <summary>Select a non-stretchable anchor; Shift synchronizes the pivot and maintains its position, while Alt clears the pixel offset.</summary>
     public bool SelectPreset(ScenePoint anchor, bool setPivot = false, bool resetOffset = false)
     {
         if (!CanSelectPreset || anchor.X is < 0 or > 1 || anchor.Y is < 0 or > 1 ||
@@ -308,7 +308,7 @@ public class LayerPositionDraft : ObservableObject
         return true;
     }
 
-    /// <summary>定位第一项无效数值；自动对齐状态不提交隐藏的显式数值。</summary>
+    /// <summary>Locate the first invalid value; automatically align the hidden explicit values without committing them.</summary>
     public string? Validate()
     {
         if (!IsExplicit)
@@ -338,7 +338,7 @@ public class LayerPositionDraft : ObservableObject
         return null;
     }
 
-    /// <summary>恢复指定位置分量到最近加载的值，保留其他字段的未完成输入。</summary>
+    /// <summary>Restore the specified position component to the most recently loaded value, while keeping the other fields in an incomplete state.</summary>
     public bool RestoreField(string fieldKey)
     {
         var field = fieldKey switch
@@ -389,7 +389,7 @@ public class LayerPositionDraft : ObservableObject
             "PivotYInput" => PivotY,
             "OffsetXInput" => OffsetX,
             "OffsetYInput" => OffsetY,
-            _ => throw new ArgumentException("未知的位置字段。", nameof(fieldKey))
+            _ => throw new ArgumentException("Unknown position field.", nameof(fieldKey))
         };
         field.RawText = rawText;
     }
@@ -408,7 +408,7 @@ public class LayerPositionDraft : ObservableObject
         }
     }
 
-    /// <summary>创建验证后的持久化位置；未编辑的双精度值保持原值。</summary>
+    /// <summary>Create a persistent position after verification; double-precision values that were not edited remain unchanged.</summary>
     public virtual LayerPosition? CreatePosition()
     {
         if (!IsExplicit)
@@ -429,7 +429,7 @@ public class LayerPositionDraft : ObservableObject
         };
     }
 
-    /// <summary>将验证后的轴心补偿应用到工程基础变换；重复准备不会累加草稿补偿。</summary>
+    /// <summary>Apply the verified axis compensation to the project's basic transform; repeated preparations will not accumulate draft compensation.</summary>
     public LayerTransform PrepareTransform(LayerTransform transform)
     {
         if (Validate() is { } key)

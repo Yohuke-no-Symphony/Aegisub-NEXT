@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.EffectLibrary;
 
-/// <summary>效果库的素材编辑与分享页面。</summary>
+/// <summary>This is the page for editing and sharing materials from the library.</summary>
 public enum EffectLibraryPage
 {
     STYLES,

@@ -6,10 +6,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>独立 libass 对照源事件窗口内的恒量原点几何与实际持久化出口。</summary>
+/// <summary>Compare the constants in the source event window of the independent libass with the actual persistence values at the output points.</summary>
 public sealed class AssRotationOriginWindowReferenceTests
 {
-    /// <summary>手写动态来源、独立常量基线和公开出口在半开事件窗口内保持相同覆盖。</summary>
+    /// <summary>Handwritten dynamic sources, independent constant baselines, and publicly accessible exports maintain the same coverage within the semi-open event window.</summary>
     [LibassReferenceTheory]
     [InlineData(@"\frz23\t(-1000,-500,\frz90)", 2, true, 1, 1, 90, false)]
     [InlineData(@"\frz23\t(2500,3500,\frz90)", 2, true, 1, 1, 23, false)]

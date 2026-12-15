@@ -20,12 +20,12 @@ using Dock.Model.Controls;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证播放中的缓存缩放、独立细波形解码及双层发布顺序。</summary>
+/// <summary>Verify the cache scaling during playback, independent fine waveform decoding, and dual-layer publishing order.</summary>
 public sealed class TimelineAnalysisLayerPublicationUiTests
 {
     private const int MEDIA_SECONDS = 60;
 
-    /// <summary>独立细波形解码仍在等待时先发布缓存频谱，后续缩放拒绝旧波形结果。</summary>
+    /// <summary>Independent fine waveform decoding still waits for the cache spectrum to be released before scaling down old waveform results.</summary>
     [AvaloniaFact]
     public async Task PlayingFineZoomPublishesSpectrumBeforeBlockedWaveformAndKeepsTheLatestRevision()
     {
@@ -100,7 +100,7 @@ public sealed class TimelineAnalysisLayerPublicationUiTests
         Assert.Equal(1, detail.DisposeCount);
     }
 
-    /// <summary>播放中的全片视口连续缩小只读取缓存，不读取分析解码器或 seek 播放源。</summary>
+    /// <summary>The full-screen viewport during playback is continuously reduced in size, only reading from the cache instead of the analysis decoder or playback source.</summary>
     [AvaloniaFact]
     public async Task RepeatedWholeMediaZoomWhilePlayingReadsTheCacheAndDoesNotSeekPlayback()
     {
@@ -158,7 +158,7 @@ public sealed class TimelineAnalysisLayerPublicationUiTests
         Assert.Equal(1, source.DisposeCount);
     }
 
-    /// <summary>工程缓存重开无需解码，完整视口先发布频谱，再发布缓存波形。</summary>
+    /// <summary>The project cache can be re-enabled without decoding. The complete viewport should first publish the spectrum, and then the cached waveform.</summary>
     [AvaloniaFact]
     public async Task CompletedCacheReopensWithoutDecoderAndPublishesSpectrumBeforeWaveform()
     {
@@ -215,7 +215,7 @@ public sealed class TimelineAnalysisLayerPublicationUiTests
         Assert.Equal(1, source.DisposeCount);
     }
 
-    /// <summary>模式边界按物理像素密度决定，可见范围与预取范围使用相同模式。</summary>
+    /// <summary>The mode boundary is determined based on the physical pixel density. The visible range and the prefetch range use the same mode.</summary>
     [Theory]
     [InlineData(1d, 1.01d, 16384, AudioAnalysisMode.EXACT)]
     [InlineData(1d, 1d, 32768, AudioAnalysisMode.PREVIEW)]

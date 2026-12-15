@@ -16,10 +16,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests.Updates;
 
-/// <summary>验证启动检查次数、欢迎页输入及共享工作台生命周期。</summary>
+/// <summary>Verify the number of startup checks, input on the welcome page, and the lifecycle of the shared workbench.</summary>
 public sealed class UpdateStartupUiTests
 {
-    /// <summary>自动检查等待初始化完成，再使用已加载的发布渠道。</summary>
+    /// <summary>Automatic checking is waiting for initialization to complete before using the loaded publishing channels.</summary>
     [AvaloniaFact]
     public async Task AutomaticCheckWaitsForInitializationAndUsesTheSelectedChannel()
     {
@@ -59,7 +59,7 @@ public sealed class UpdateStartupUiTests
         }
     }
 
-    /// <summary>启动立即显示欢迎页，初始化完成之前不开始更新请求。</summary>
+    /// <summary>Once the process is initiated, the welcome page will be displayed immediately. No update requests will be sent until initialization is complete.</summary>
     [AvaloniaFact]
     public async Task WelcomeIsVisibleBeforeInitializationAndUpdateChecksWaitForIt()
     {
@@ -112,7 +112,7 @@ public sealed class UpdateStartupUiTests
         }
     }
 
-    /// <summary>退出应用取消尚未完成的更新请求，延迟结果不会残留更新窗口。</summary>
+    /// <summary>Exiting the application cancels any pending update requests. No updates will remain active after exiting the application.</summary>
     [AvaloniaFact]
     public async Task ExitingDuringAnAutomaticQueryCancelsItWithoutShowingAnUpdateWindow()
     {
@@ -157,7 +157,7 @@ public sealed class UpdateStartupUiTests
         }
     }
 
-    /// <summary>每次应用启动至多自动查询一次，欢迎窗口不挂载任何窗口菜单。</summary>
+    /// <summary>Each time the application is launched, it will automatically query the information once. The welcome window does not display any menu options.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -185,7 +185,7 @@ public sealed class UpdateStartupUiTests
         Assert.Null(coordinator.WelcomeWindow.TitleBar.MenuContent);
     }
 
-    /// <summary>更新请求等待及返回结果时，欢迎页、模态设置和新建工程窗口仍处理鼠标键盘输入。</summary>
+    /// <summary>When updating requests and waiting for results, the welcome page, modal settings, and new project windows still process mouse and keyboard inputs.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -253,7 +253,7 @@ public sealed class UpdateStartupUiTests
         Assert.Equal(1, shutdownCount);
     }
 
-    /// <summary>关闭自动更新后，欢迎页仍能手动查询并显示唯一的更新窗口。</summary>
+    /// <summary>After disabling automatic updates, the welcome page can still be queried manually, and the unique update information can be displayed.</summary>
     [AvaloniaFact]
     public async Task WelcomeSidebarChecksForUpdatesManuallyWithAutomaticChecksOff()
     {
@@ -291,7 +291,7 @@ public sealed class UpdateStartupUiTests
         }
     }
 
-    /// <summary>欢迎页的非模态更新提示允许继续打开工程，工作台可以重新查看同一发布。</summary>
+    /// <summary>The non-modal update notification on the welcome page allows you to continue working on the project. The workbench can be used to review the same release again.</summary>
     [AvaloniaFact]
     public async Task WelcomeUpdateWindowDoesNotPreventCreatingAProjectAndWorkbenchCanReopenIt()
     {
@@ -361,7 +361,7 @@ public sealed class UpdateStartupUiTests
         while (!condition())
         {
             Dispatcher.UIThread.RunJobs();
-            Assert.True(DateTime.UtcNow < deadline, "更新提示未在所属窗口的 UI 调度完成后出现。");
+            Assert.True(DateTime.UtcNow < deadline, "The update notification did not appear after the UI scheduling in the corresponding window was completed.");
             await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         Dispatcher.UIThread.RunJobs();

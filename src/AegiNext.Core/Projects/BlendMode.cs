@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程持久化的 BlendMode 取值。</summary>
+/// <summary>The value of BlendMode for project persistence.</summary>
 public enum BlendMode
 {
     NORMAL,

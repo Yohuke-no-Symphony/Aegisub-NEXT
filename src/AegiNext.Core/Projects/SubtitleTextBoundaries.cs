@@ -2,25 +2,25 @@ using System.Globalization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>按需索引完整 Unicode 字素的 UTF-16 边界；仅保留源文字引用及一份边界数组。</summary>
+/// <summary>Index the complete Unicode characters for the UTF-16 boundaries as needed; only retain the source character references and one boundary array.</summary>
 public sealed class SubtitleTextBoundaries
 {
     private int[]? starts;
 
-    /// <summary>创建与源文字实例绑定的字素索引，不立即扫描文字。</summary>
+    /// <summary>Create a grapheme index that is bound to the source text instance, without immediately scanning the text.</summary>
     public SubtitleTextBoundaries(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         Text = text;
     }
 
-    /// <summary>此索引对应的源文字实例。</summary>
+    /// <summary>The source text instance corresponding to this index.</summary>
     public string Text { get; }
 
-    /// <summary>包含文本末尾在内的边界数量；空文字也具有一个边界。</summary>
+    /// <summary>The number of boundaries, including those at the end of the text; empty characters also count as a boundary.</summary>
     public int Length => Starts.Length + 1;
 
-    /// <summary>按位置获取 UTF-16 边界；最后一个边界始终是文本长度。</summary>
+    /// <summary>Obtain the UTF-16 boundary based on position; the last boundary is always the text length.</summary>
     public int this[int index]
     {
         get
@@ -34,14 +34,14 @@ public sealed class SubtitleTextBoundaries
         }
     }
 
-    /// <summary>判断偏移是否为完整字素边界；文本起点与终点不需要构建索引。</summary>
+    /// <summary>Determine whether the offset is a full grapheme boundary; the starting and ending points of the text do not require indexing.</summary>
     public bool Contains(int offset)
     {
         return offset == 0 || offset == Text.Length ||
             offset > 0 && offset < Text.Length && Array.BinarySearch(Starts, offset) >= 0;
     }
 
-    /// <summary>返回边界位置，未找到时返回插入位置的按位补码，与二分查找一致。</summary>
+    /// <summary>Return to the boundary position. If not found, return the bitwise complement of the insertion position. This is consistent with binary search.</summary>
     public int IndexOf(int offset)
     {
         var boundaries = Starts;

@@ -2,12 +2,12 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Settings.TimingPostProcessor;
 
-/// <summary>保存最近编辑的参数；样式关联由样式库独立持久化。</summary>
+/// <summary>Persists the parameters that were last edited. Style associations are stored independently in a style library.</summary>
 public sealed record TimingPostProcessorPreferences
 {
     public TimingPostProcessorOptions Options { get; init; } = new();
 
-    /// <summary>验证完整参数快照。</summary>
+    /// <summary>Verify the complete parameter snapshot.</summary>
     public void Validate()
     {
         try

@@ -14,10 +14,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证真实 Delete 按下、重复和释放的消费，以及属性按钮和本地弹窗的删除边界。</summary>
+/// <summary>Verified the consumption of actual Delete actions, repeated operations, and release events. Also confirmed the deletion boundaries related to buttons and local pop-ups.</summary>
 public sealed class AnimationDeleteRoutingUiTests
 {
-    /// <summary>时间轴、特效普通属性与蒙版动画按钮只删除选中帧，并消费重复按下和释放。</summary>
+    /// <summary>The timeline and effect common properties, as well as the mask animation button, only delete the selected frame and consume repeated presses and releases.</summary>
     [AvaloniaTheory]
     [InlineData("timeline", false)]
     [InlineData("effects", false)]
@@ -122,7 +122,7 @@ public sealed class AnimationDeleteRoutingUiTests
         }
     }
 
-    /// <summary>非文本设置弹窗、展开的插值列表和时间轴菜单保留本地 Delete，关闭后恢复关键帧删除。</summary>
+    /// <summary>The interpolation list and timeline menus for non-text settings remain local. Clicking the "Delete" button will restore the keyframes after deletion.</summary>
     [AvaloniaTheory]
     [InlineData("options")]
     [InlineData("combo")]

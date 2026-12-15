@@ -7,10 +7,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>用手写 ASS 与真实持久化出口验证条件旋转原点交换，不依赖生产逆换算生成基线。</summary>
+/// <summary>Use the handwritten ASS to rotate the origin and swap conditions, relying on real persistence output ports for verification. This approach does not rely on generating baselines through reverse conversion processes.</summary>
 public sealed class AssRotationOriginReferenceTests
 {
-    /// <summary>非直角旋转和正非等比缩放保留源定位与有效原点。</summary>
+    /// <summary>Non-right-angle rotations and non-equational scaling mechanisms ensure that the original position and effective origin are preserved.</summary>
     [LibassReferenceFact]
     public void StaticRotationAndNonuniformScalePreserveIndependentLibassCoverage()
     {
@@ -23,7 +23,7 @@ public sealed class AssRotationOriginReferenceTests
         AssertCoverage(source, written.Text, [0, 733, 2500, 3999]);
     }
 
-    /// <summary>有延迟和幂函数加速的整行旋转在内部时刻保持连续出口语义。</summary>
+    /// <summary>The entire row of rotations, which involve delays and power function acceleration, maintains continuous semantics throughout the entire process.</summary>
     [LibassReferenceFact]
     public void WholeLineRotationPreservesIndependentLibassAtInteriorTimes()
     {
@@ -37,7 +37,7 @@ public sealed class AssRotationOriginReferenceTests
         AssertCoverage(source, written.Text, [0, 499, 500, 733, 1500, 2499, 2500, 3100, 3999]);
     }
 
-    /// <summary>固定非直角旋转下的延迟直线移动保持原点、端点和移动时钟。</summary>
+    /// <summary>Maintains the origin, endpoints, and movement of the delayed linear motion under fixed non-right-angle rotations.</summary>
     [LibassReferenceFact]
     public void DelayedMoveWithStaticRotationPreservesIndependentLibassMotion()
     {
@@ -59,7 +59,7 @@ public sealed class AssRotationOriginReferenceTests
         AssertCoverage(source, written.Text, [0, 499, 500, 733, 1500, 2499, 2500, 3100, 3999]);
     }
 
-    /// <summary>负起始移动被可见窗口裁剪后，非零首位移不会改变有效原点。</summary>
+    /// <summary>When a negative initial movement is trimmed by a visible window, a non-zero initial displacement will not change the effective origin.</summary>
     [LibassReferenceFact]
     public void NegativeMoveStartPreservesOriginAfterVisibleWindowClipping()
     {
@@ -75,7 +75,7 @@ public sealed class AssRotationOriginReferenceTests
         AssertCoverage(source, written.Text, [0, 1, 733, 1500, 1999, 2000, 3100, 3999]);
     }
 
-    /// <summary>两个非正移动时间按完整事件时长解释，不被误判为已结束的移动。</summary>
+    /// <summary>Both non-positive movement times are calculated based on the total duration of the event. Therefore, they cannot be misinterpreted as having ended the movement.</summary>
     [LibassReferenceFact]
     public void BothNegativeMoveTimesUseTheWholeEventDurationInIndependentLibass()
     {
@@ -97,7 +97,7 @@ public sealed class AssRotationOriginReferenceTests
         AssertCoverage(source, written.Text, [0, 1, 733, 1500, 2000, 3100, 3999]);
     }
 
-    /// <summary>负卡拉 OK 起点产生内容原点重基时，旋转和定位仍与源事件同相。</summary>
+    /// <summary>When negative Karaoke starts, the origin of the content remains unchanged. In this case, the rotation and positioning still follow the same pattern as the original event.</summary>
     [LibassReferenceFact]
     public void NegativeKaraokeOffsetPreservesWholeLineRotationClock()
     {
@@ -113,7 +113,7 @@ public sealed class AssRotationOriginReferenceTests
         AssertCoverage(source, written.Text, [0, 499, 500, 733, 1500, 2499, 2500, 3100, 3999]);
     }
 
-    /// <summary>宽裁切的原生动画强制拆事件但不改变墨迹，分别验证固定原点和局部移动时钟。</summary>
+    /// <summary>The native cut animation forcibly removes events without changing the ink marks. It verifies both fixing the origin and local movement of the clock separately.</summary>
     [LibassReferenceFact]
     public void MaskEventSplittingKeepsOneOriginAndDoesNotRestartNegativeMove()
     {
@@ -145,7 +145,7 @@ public sealed class AssRotationOriginReferenceTests
         AssertCoverage(source, written.Text, [0, 249, 250, 251, 733, 999, 1000, 1001, 1999, 2000, 2001, 3100, 3999]);
     }
 
-    /// <summary>无有效范围几何的分组不覆盖整行旋转或缩放，跨范围重置后仍保持源动画。</summary>
+    /// <summary>Groups that do not fall within any valid range will not be affected by rotation or scaling operations. After resetting across the range, the original animation will still be retained.</summary>
     [LibassReferenceTheory]
     [InlineData("empty", false, false)]
     [InlineData("color", false, false)]

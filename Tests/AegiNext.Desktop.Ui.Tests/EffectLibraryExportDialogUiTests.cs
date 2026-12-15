@@ -19,7 +19,7 @@ using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证导出模态窗口的真实勾选、格式同步、输入和关闭边界。</summary>
+/// <summary>Verify the true selection in the export modal window, format synchronization, input, and closing boundaries.</summary>
 public sealed class EffectLibraryExportDialogUiTests
 {
     [AvaloniaTheory]
@@ -75,7 +75,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>树行合并名称与详情，保留主次文字颜色和字号，并移除底部选择统计。</summary>
+    /// <summary>The names and details of the trees have been merged together. The primary and secondary text colors as well as font sizes remain unchanged. The bottom section containing the selection statistics has been removed.</summary>
     [AvaloniaTheory]
     [InlineData("en-US", false)]
     [InlineData("zh-CN", false)]
@@ -144,7 +144,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>搜索与方形选择图标同排居中，底部动作等高；清词保留勾选与输入焦点。</summary>
+    /// <summary>The search icon is located along the same line as the square selection icon. At the bottom, there are options for actions. Selected words and input focus areas remain intact.</summary>
     [AvaloniaTheory]
     [InlineData("en-US", 600, false)]
     [InlineData("zh-CN", 600, false)]
@@ -238,7 +238,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>partial 分组点击只操作可见项，独立全选和全不选包含隐藏素材。</summary>
+    /// <summary>When clicking on a partial group, only the visible items are affected. Selecting all items or none of them will include the hidden materials.</summary>
     [AvaloniaFact]
     public void PointerCheckboxesDerivePartialStateAndSelectOnlyVisibleMatches()
     {
@@ -285,7 +285,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>可见 ComboBox 随混合选择回退包格式，取消样式后能重新选源码，搜索保留格式。</summary>
+    /// <summary>It can be seen that ComboBox retreats to the packet format chosen in the mix. After canceling the style, it can re-select the source code, and the search retains the format.</summary>
     [AvaloniaFact]
     public void VisibleFormatChoiceTracksSourceEligibilityAndSurvivesSearchUpdates()
     {
@@ -329,7 +329,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>下拉弹出菜单优先消费 Escape，按住该键不会继续关闭对话框。</summary>
+    /// <summary>The dropdown menu is used for priority selection. Holding down this key will not cause the dialog box to close automatically.</summary>
     [AvaloniaFact]
     public async Task EscapeClosesTheActualFormatPopupAndRetainsTheDialogUntilAFreshPress()
     {
@@ -371,7 +371,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>标准搜索 TextBox 保留文本键和 IME 候选确认；Enter 不意外开始导出。</summary>
+    /// <summary>Standard search TextBox retains the text keys and IME is used for candidate confirmation; Enter is used to start the export without any surprises.</summary>
     [AvaloniaFact]
     public void SearchPreservesTextSpaceAndImeCandidateKeysWithoutExporting()
     {
@@ -416,7 +416,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>选择文件取消和写入失败均留在对话框，重试成功才返回 true。</summary>
+    /// <summary>Both the attempts to cancel the operation and failure to write the file remain in the dialog box. Only when the attempt is successful will the value "true" be returned.</summary>
     [AvaloniaFact]
     public async Task CancelledPickerAndFailedWriteKeepTheModalOpenUntilRetrySucceeds()
     {
@@ -469,7 +469,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>操作中的关闭取消请求，返回 false，并等待不响应取消的回调完成清理。</summary>
+    /// <summary>When attempting to cancel a currently ongoing operation, return false and wait for the callback to complete the cleanup process.</summary>
     [AvaloniaFact]
     public async Task ClosingCancelsPendingExportAndWaitsForCleanupWithoutAcceptingLateSuccess()
     {
@@ -511,7 +511,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>三语动态切换保留搜索、勾选与源码格式，独立标题栏和格式标签同步更新。</summary>
+    /// <summary>The system supports dynamic switching between three languages, while maintaining the ability to search, select items, and keep the original source code format. Independent title bars and format labels are also updated simultaneously.</summary>
     [AvaloniaTheory]
     [InlineData("zh-CN")]
     [InlineData("ja-JP")]
@@ -569,7 +569,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>最小尺寸、源码格式和长错误下搜索与按钮仍在窗口内，完整错误可滚动。</summary>
+    /// <summary>The minimum size, source code format, and search options are still available within the window. For complete error details, you can scroll down to view them.</summary>
     [AvaloniaTheory]
     [InlineData("en-US", 600)]
     [InlineData("zh-CN", 600)]
@@ -637,7 +637,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>长中英混合素材名保持树行在可见范围内，完整名称仍可由提示和辅助信息读取。</summary>
+    /// <summary>The names of the mix of Chinese, English, and other languages should be arranged in a tree-like structure within the visible range. The full names can still be read through prompts and supplementary information.</summary>
     [AvaloniaFact]
     public void LongMaterialNamesFitTheTreeAtMinimumWidthAndRetainTheirFullLabels()
     {
@@ -684,7 +684,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>空快照无法导出或全选，Escape 返回 false 且关闭全部自有窗口。</summary>
+    /// <summary>Empty snapshots cannot be exported or selected. When Escape is used, the value returns false, and all custom windows are closed.</summary>
     [AvaloniaFact]
     public async Task EmptySnapshotDisablesExportAndSelectionAndEscapeClosesTheDialog()
     {

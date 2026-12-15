@@ -14,7 +14,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.EffectLibrary.Styles;
 
-/// <summary>样式页面局部字体、对齐确认和焦点适配。</summary>
+/// <summary>Confirm the font style, alignment, and focus adaptation on the layout page.</summary>
 public sealed partial class StyleLibraryView : UserControl, IDisposable
 {
     private StyleLibraryViewModel? model;
@@ -26,7 +26,7 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
     private bool disposed;
     internal Task PreviewCompletion => preview.Completion;
 
-    /// <summary>先隔离父级上下文，再加载编译绑定和本地控件的语义提交。</summary>
+    /// <summary>First, isolate the parent context, then commit the semantic information of the compiled bindings and local controls.</summary>
     public StyleLibraryView()
     {
         DataContext = null;

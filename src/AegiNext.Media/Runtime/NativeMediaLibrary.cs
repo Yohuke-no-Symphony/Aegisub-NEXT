@@ -2,10 +2,10 @@ using System.Runtime.InteropServices;
 
 namespace AegiNext.Media.Runtime;
 
-/// <summary>解析和加载应用目录内的原生媒体模块，保留平台及依赖诊断。</summary>
+/// <summary>Parse and load the native media modules within the application directory, retaining platform and dependency diagnostics.</summary>
 public static class NativeMediaLibrary
 {
-    /// <summary>取得与当前平台匹配的邻接模块完整路径。</summary>
+    /// <summary>Obtain the complete path of the adjacent modules that match the current platform.</summary>
     public static string GetPath(string moduleName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(moduleName);
@@ -18,7 +18,7 @@ public static class NativeMediaLibrary
         return Path.Combine(AppContext.BaseDirectory, filename);
     }
 
-    /// <summary>加载邻接模块；缺失、架构不匹配或依赖失败时报告实际路径。</summary>
+    /// <summary>Loading the adjacency module; reporting the actual path in case of missing components, mismatched architectures, or dependency failures.</summary>
     public static nint Load(string moduleName)
     {
         var path = GetPath(moduleName);

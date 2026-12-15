@@ -4,7 +4,7 @@ using Xunit.Abstractions;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>固定字体下独立验证 libass 与导入后的本地渲染；容忍栅格化差异，不容忍计时语义变化。</summary>
+/// <summary>Fix the font and independently verify libass along with the imported local rendering. tolerate differences in rasterization, but not changes in timing semantics.</summary>
 public sealed class AssLibassReferenceTests(ITestOutputHelper output)
 {
     [LibassReferenceFact]

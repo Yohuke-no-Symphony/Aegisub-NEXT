@@ -41,7 +41,7 @@ internal sealed class TimelineDrawingCache : IDisposable
             {
                 using (var drawing = next.CreateDrawingContext())
                 {
-                    // 显式应用缩放，避免裁剪恢复后底层再次叠加位图的隐式 DPI 矩阵。
+                    // Explicitly apply scaling to avoid the implicit DPI matrix being superimposed on the underlying bitmap again after the trim operation.
                     using var transform = drawing.PushTransform(Matrix.CreateScale(scaling, scaling));
                     draw(drawing);
                 }

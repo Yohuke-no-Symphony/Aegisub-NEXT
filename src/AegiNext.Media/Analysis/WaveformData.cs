@@ -2,17 +2,17 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Media.Analysis;
 
-/// <summary>独立的局部波形缓存，每个均匀采样桶保存最小值和最大值。</summary>
+/// <summary>Independent local waveform caches, where each uniformly sampled bucket stores the minimum and maximum values.</summary>
 public sealed class WaveformData
 {
-    /// <summary>复制并验证交替排列的最小值、最大值，缓存范围采用工程相对时间。</summary>
+    /// <summary>Copy and verify the minimum and maximum values of the alternating arrangement. The cache range uses project-based relative time.</summary>
     public WaveformData(WaveformAnalysisRequest request, float[] peaks)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(peaks);
         if (peaks.Length != request.BucketCount * 2)
         {
-            throw new ArgumentException("波形峰值长度与采样桶数不一致。", nameof(peaks));
+            throw new ArgumentException("The length of the waveform peak does not match the number of sampling buckets.", nameof(peaks));
         }
 
         var storage = peaks.ToArray();
@@ -20,7 +20,7 @@ public sealed class WaveformData
         {
             if (!float.IsFinite(storage[index]) || !float.IsFinite(storage[index + 1]) || storage[index] > storage[index + 1])
             {
-                throw new ArgumentException("波形峰值必须有限且最小值不大于最大值。", nameof(peaks));
+                throw new ArgumentException("The peak value of the waveform must be finite, and the minimum value should not be greater than the maximum value.", nameof(peaks));
             }
         }
 

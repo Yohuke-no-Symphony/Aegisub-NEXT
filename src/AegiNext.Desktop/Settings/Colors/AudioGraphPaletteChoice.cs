@@ -2,7 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Colors;
 
-/// <summary>身份稳定的配色方案项，语言刷新只更新显示文字。</summary>
+/// <summary>These are color schemes with stable identities. The language update only involves updating the displayed text.</summary>
 public sealed class AudioGraphPaletteChoice(int index) : ObservableObject
 {
     private string label = string.Empty;

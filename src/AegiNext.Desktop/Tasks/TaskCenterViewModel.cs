@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Tasks;
 
-/// <summary>将共享任务状态投影到独立窗口，合并进度通知并保持稳定行身份。</summary>
+/// <summary>Project the shared task status into separate windows, combine progress notifications, and maintain a stable identity.</summary>
 public sealed class TaskCenterViewModel : ObservableObject, IDisposable
 {
     private readonly AegiTaskService service;
@@ -18,7 +18,7 @@ public sealed class TaskCenterViewModel : ObservableObject, IDisposable
     private bool hasPendingUpdate;
     private bool disposed;
 
-    /// <summary>在 UI 线程为一个工程主窗口建立任务展示模型。</summary>
+    /// <summary>In the UI thread, a task display model is created for the main window of a project.</summary>
     public TaskCenterViewModel(AegiTaskService service)
     {
         ArgumentNullException.ThrowIfNull(service);

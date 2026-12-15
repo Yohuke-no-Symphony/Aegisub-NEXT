@@ -96,7 +96,7 @@ internal sealed class VideoPreviewRun : IDisposable
         {
             if (stopTask is not null)
             {
-                throw new OperationCanceledException("预览运行已开始关闭。", Token);
+                throw new OperationCanceledException("The preview run has begun to terminate.", Token);
             }
             Token.ThrowIfCancellationRequested();
             audio = value;
@@ -109,7 +109,7 @@ internal sealed class VideoPreviewRun : IDisposable
         {
             if (stopTask is not null)
             {
-                throw new OperationCanceledException("预览运行已开始关闭。", Token);
+                throw new OperationCanceledException("The preview run has begun to terminate.", Token);
             }
             Token.ThrowIfCancellationRequested();
             session = value;

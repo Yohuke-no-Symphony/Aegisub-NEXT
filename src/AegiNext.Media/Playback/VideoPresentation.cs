@@ -3,7 +3,7 @@ using AegiNext.Media.Decoding;
 namespace AegiNext.Media.Playback;
 
 /// <summary>
-/// 持有一次显示交付的帧；从会话读取后由消费者负责释放。
+/// Holds the frames that have been displayed once. It is the responsibility of the consumer to release them after they are read from the session.
 /// </summary>
 public sealed class VideoPresentation : IDisposable
 {
@@ -11,7 +11,7 @@ public sealed class VideoPresentation : IDisposable
     private int disposed;
 
     /// <summary>
-    /// 接管定位帧的唯一所有权，并记录其会话代数。
+    /// Take possession of the frame for positioning purposes, and record its session identifier.
     /// </summary>
     public VideoPresentation(PositionedVideoFrame positionedFrame, long generation)
         : this(positionedFrame, generation, null)

@@ -80,7 +80,7 @@ public sealed class ExportEncodingModeUiTests
         await operation.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>软件编码面板可显式选择 VBR 或 CBR，并捕获稳定请求。</summary>
+    /// <summary>The software coding panel allows you to explicitly select VBR or CBR, and capture stable requests.</summary>
     [AvaloniaTheory]
     [InlineData(0, VideoRateControlMode.VBR)]
     [InlineData(1, VideoRateControlMode.CBR)]
@@ -118,7 +118,7 @@ public sealed class ExportEncodingModeUiTests
         await operation.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>GPU 切换固定 Mbps，恢复 CPU 时恢复原来的质量模式和草稿。</summary>
+    /// <summary>GPU Switch to a fixed Mbps; restore the original quality mode and draft when CPU is resumed.</summary>
     [AvaloniaFact]
     public async Task HardwareToggleLocksQualitySelectorAndRestoresCpuSelectionWithoutDiscardingDrafts()
     {
@@ -150,7 +150,7 @@ public sealed class ExportEncodingModeUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>音频码率只在 AAC 时显示和阻塞导出，Copy 保留未完成草稿。</summary>
+    /// <summary>The audio bitrate is only displayed and blocked for export during AAC. The draft remains uncompleted for Copy.</summary>
     [AvaloniaFact]
     public async Task OnlyActiveAacBitrateBlocksExportAndHiddenInvalidAudioIsPreserved()
     {
@@ -184,7 +184,7 @@ public sealed class ExportEncodingModeUiTests
         await operation.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>语言刷新保留速度、码控选择和全部原始输入。</summary>
+    /// <summary>Language refresh retention rate, code control options, and all original inputs are retained.</summary>
     [AvaloniaFact]
     public async Task LanguageSwitchKeepsRateControlSpeedAndInvalidRawDrafts()
     {

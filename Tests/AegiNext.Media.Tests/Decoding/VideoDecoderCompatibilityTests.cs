@@ -6,11 +6,11 @@ using AegiNext.Media.Preview;
 
 namespace AegiNext.Media.Tests.Decoding;
 
-/// <summary>验证常见编码通过实际 Auto 后端保留原始帧、定位与预览行为。</summary>
+/// <summary>Verified that common encoding methods effectively preserve the original frames, enable precise positioning, and provide preview capabilities through the actual Auto backend.</summary>
 [Collection(nameof(NativeDecoderTestGroup))]
 public sealed class VideoDecoderCompatibilityTests
 {
-    /// <summary>使用实际解码输出格式定义兼容矩阵，ProRes 4444 的编码输入为十位、解码输出为十二位。</summary>
+    /// <summary>Use the actual decoding output format to define the compatible matrix. The encoding input for ProRes 4444 is ten bits, and the decoding output is twelve bits.</summary>
     public static TheoryData<string, string, string> Inputs => new()
     {
         { "h264-ten-bit", "h264", "yuv420p10le" },
@@ -35,7 +35,7 @@ public sealed class VideoDecoderCompatibilityTests
         { "ffv1-sixteen-bit", "ffv1", "yuv444p16le" }
     };
 
-    /// <summary>逐帧与独立 FFmpeg 参考比较源采样和时间事实，核验 EOF、用户定位、下一帧及确定不支持的 GPU 格式。</summary>
+    /// <summary>Per-frame and independent comparison with FFmpeg reference sources for sampling and timing information. Verify compatibility with EOF, user-defined locations, the next frame, and the currently unsupported GPU format.</summary>
     [DecoderTheory]
     [MemberData(nameof(Inputs))]
     [Trait("Category", "DecoderIntegration")]
@@ -71,7 +71,7 @@ public sealed class VideoDecoderCompatibilityTests
         }
     }
 
-    /// <summary>常见格式须产生源采样保真的可显示预览，转换不得修改包括真实渐变透明度在内的任何原始平面。</summary>
+    /// <summary>Common formats require a source sampling method that ensures high fidelity. The preview should be displayed during the conversion process. No modifications should be made to any original textures, including those with realistic gradient transparency properties.</summary>
     [DecoderTheory]
     [MemberData(nameof(Inputs))]
     [Trait("Category", "DecoderIntegration")]
@@ -123,7 +123,7 @@ public sealed class VideoDecoderCompatibilityTests
         }
     }
 
-    /// <summary>AVI 中缺失的原始 PTS 必须保持缺失，同时保留可用 best-effort 时间和全部 B 帧像素。</summary>
+    /// <summary>The missing original PTS frames in AVI should remain missing. Meanwhile, the available best-effort time and all B-frame pixels should be preserved.</summary>
     [DecoderFact]
     [Trait("Category", "DecoderIntegration")]
     public async Task Mpeg4AviPreservesMissingRawPtsAndAvailableBestEffortTimestamps()
@@ -146,7 +146,7 @@ public sealed class VideoDecoderCompatibilityTests
         }
     }
 
-    /// <summary>用户应能按可用显示时间定位 AVI B 帧，保留选中帧之后的下一帧。</summary>
+    /// <summary>Users should be able to locate the AVI B-frame based on the available display time, while retaining the next frame after the selected frame.</summary>
     [DecoderFact]
     [Trait("Category", "DecoderIntegration")]
     public async Task Mpeg4AviCanSeekAcrossGopsWhenRawPtsIsMissing()

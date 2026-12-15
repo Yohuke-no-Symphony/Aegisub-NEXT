@@ -1,4 +1,4 @@
-# position 是相对自然字幕位置的局部像素平移，不修改 Anchor、Pivot 或字号。
+# Position offsets the subtitle from its natural position in local pixels and preserves its anchor, pivot, and font size.
 effect "slide-in" version 3
 short-clip compress
 

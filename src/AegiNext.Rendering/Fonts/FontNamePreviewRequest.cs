@@ -2,7 +2,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>字体菜单名称的完整字体身份及 DIP 排版参数，渲染缩放将 DIP 转换为物理像素。</summary>
+/// <summary>The complete font identity for the font menu name, along with the DIP layout parameters. The render scaling converts DIP to physical pixels.</summary>
 public readonly record struct FontNamePreviewRequest(
     string FamilyName,
     SubtitleFontVariant? Variant,
@@ -19,7 +19,7 @@ public readonly record struct FontNamePreviewRequest(
         ArgumentException.ThrowIfNullOrWhiteSpace(Text);
         if (FamilyName.Length > MAXIMUM_NAME_LENGTH || Text.Length > MAXIMUM_NAME_LENGTH)
         {
-            throw new ArgumentException("预览名称必须位于字体目录允许的长度范围内。");
+            throw new ArgumentException("The preview name must be within the font catalog's allowed length range.");
         }
 
         ValidatePositiveFinite(FontSize, nameof(FontSize));
@@ -31,7 +31,7 @@ public readonly record struct FontNamePreviewRequest(
     {
         if (!double.IsFinite(value) || value <= 0)
         {
-            throw new ArgumentOutOfRangeException(parameter, value, "预览尺寸与渲染缩放必须为有限正数。");
+            throw new ArgumentOutOfRangeException(parameter, value, "The preview size and render scale must be finite and positive.");
         }
     }
 }

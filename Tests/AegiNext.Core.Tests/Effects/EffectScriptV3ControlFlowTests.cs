@@ -352,7 +352,7 @@ public sealed class EffectScriptV3ControlFlowTests
             end
             """;
         var error = Assert.Throws<EffectScriptException>(() => Compile(source));
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
         Assert.True(error.Line > 0);
     }
 

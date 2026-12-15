@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.Export;
 
-/// <summary>压制预设页面的局部多选、选项刷新和错误字段适配。</summary>
+/// <summary>Rendering video export, preset selection, option refreshing, and error field adaptation.</summary>
 public sealed partial class ExportSettingsView : UserControl
 {
     private readonly ListBox presetList;
@@ -17,7 +17,7 @@ public sealed partial class ExportSettingsView : UserControl
     private ExportSettingsViewModel? model;
     private bool synchronizingSelection;
 
-    /// <summary>隔离父级上下文，加载参数编辑与批量列表，并连接语义选择。</summary>
+    /// <summary>Isolate the parent context, load parameters for editing and batch processing, and establish connections between semantic elements.</summary>
     public ExportSettingsView()
     {
         DataContext = null;
@@ -38,7 +38,7 @@ public sealed partial class ExportSettingsView : UserControl
         presetList.SelectionChanged += OnSelectionChanged;
     }
 
-    /// <summary>聚焦当前错误所在字段；只查找本页的控件。</summary>
+    /// <summary>Focus on the field where the error occurs; only controls on this page will be considered.</summary>
     public void FocusInvalidField()
     {
         if (model is { Error: not null, InvalidFieldKey: { } fieldKey })

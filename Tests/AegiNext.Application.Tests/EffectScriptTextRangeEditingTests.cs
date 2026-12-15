@@ -89,7 +89,7 @@ public sealed class EffectScriptTextRangeEditingTests
         var error = Assert.Throws<EffectScriptException>(() => editor.ApplyEffectScript([first, second],
             EffectScriptParser.ParseLegacy(Source("fill", "base")), new(AnimationProperty.FILL, State: SubtitleAnimationState.ACTIVE)));
 
-        Assert.Contains("混合", error.Message);
+        Assert.Contains("mixed", error.Message);
         Assert.Same(original, editor.Snapshot);
         Assert.False(editor.CanUndo);
     }

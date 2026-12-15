@@ -337,7 +337,7 @@ public sealed class AssTransformExportTests
         if (!move.Success)
         {
             var position = Regex.Match(body, @"\\pos\(([^)]+)\)");
-            Assert.True(position.Success, "导出事件应携带可评价的位置或移动标签。");
+            Assert.True(position.Success, "The exported events should carry evaluable position or movement tags.");
             var point = Numbers(position.Groups[1].Value);
             return new(point[0], point[1]);
         }

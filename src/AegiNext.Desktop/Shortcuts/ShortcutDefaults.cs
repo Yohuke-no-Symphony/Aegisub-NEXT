@@ -3,10 +3,10 @@ using Avalonia.Input;
 
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>可移植的默认应用快捷键，不注册操作系统全局热键。</summary>
+/// <summary>The default shortcut keys are portable and do not require registration with the operating system's global shortcuts.</summary>
 public static class ShortcutDefaults
 {
-    /// <summary>返回所有命令的默认绑定；恢复默认不会修改调用者的旧数组。</summary>
+    /// <summary>Returns the default binding for all commands; restoring the default setting does not modify the caller's old array.</summary>
     public static ImmutableArray<ShortcutBinding> CreateBindings()
     {
         return

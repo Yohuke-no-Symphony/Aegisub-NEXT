@@ -38,7 +38,7 @@ internal static class AudioGraphColorRamp
     {
         if (!ColorHexCodec.TryParse(text, 1, true, out var color))
         {
-            throw new InvalidDataException("音频图颜色无效。");
+            throw new InvalidDataException("The audio graph colors are invalid.");
         }
 
         return SceneColorConversion.ToColor(color);

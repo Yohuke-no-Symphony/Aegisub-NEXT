@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>一次关键帧操作涉及的分量；位序与动画值分量顺序一致。</summary>
+/// <summary>The components involved in a keyframe operation are consistent with the order of animation values.</summary>
 [Flags]
 public enum TimelineComponentMask
 {

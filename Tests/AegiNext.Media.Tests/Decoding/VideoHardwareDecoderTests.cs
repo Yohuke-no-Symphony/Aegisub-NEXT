@@ -23,7 +23,7 @@ public sealed class VideoHardwareDecoderTests
         Assert.Equal(3, (int)VideoDecoderBackend.Vulkan);
     }
 
-    /// <summary>比较可视样本及帧属性，允许 VT 已裁掉编码 padding 的真实下载布局；1080p 覆盖编码高度 1088。</summary>
+    /// <summary>By comparing the visible samples and frame properties, it is possible to determine the actual download layout of the video stream, after removing the encoding padding. In 1080p mode, the encoded height is set to 1088.</summary>
     [DecoderTheory]
     [InlineData(false, false)]
     [InlineData(true, false)]

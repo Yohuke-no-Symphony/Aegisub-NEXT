@@ -2,10 +2,10 @@ using AegiNext.Core.Presets;
 
 namespace AegiNext.Core.Fonts;
 
-/// <summary>从当前可用字体来源捕获包含全部可用字体文件的可迁移字体族。</summary>
+/// <summary>Capture a migratable font family that contains all available font files, from the current available font sources.</summary>
 public interface IFontFamilySource
 {
-    /// <summary>捕获指定字体族；提供主字体时以其真实族标识确定目标并合并其余可用文件。</summary>
+    /// <summary>Captured the specified font family. When the main font is provided, the target is determined based on its actual identifier, and all other available files are merged together.</summary>
     Task<FontFamilyBundle> CaptureAsync(string familyName, EmbeddedSubtitleFont? primaryFont = null,
         CancellationToken cancellationToken = default);
 }

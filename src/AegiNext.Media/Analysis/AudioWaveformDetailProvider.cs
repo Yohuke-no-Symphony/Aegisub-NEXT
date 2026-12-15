@@ -197,7 +197,7 @@ internal sealed class AudioWaveformDetailProvider : IAsyncDisposable
                 }
                 if (source.Format.SampleRate != WaveformAnalyzer.SAMPLE_RATE || source.Format.Channels != 1)
                 {
-                    throw new InvalidDataException("细波形分析要求48 kHz单声道源。");
+                    throw new InvalidDataException("Detailed waveform analysis requires a 48 kHz mono source.");
                 }
             }
             Check(work);

@@ -2,7 +2,7 @@ using AegiNext.Export;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>输出容器的稳定身份与标准格式名称。</summary>
+/// <summary>The stable identity of the output container, along with its standard format name.</summary>
 public sealed class VideoContainerChoice(VideoContainerFormat container)
 {
     public VideoContainerFormat Container { get; } = container;

@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace AegiNext.Media.TestHost;
 
 /// <summary>
-/// 为媒体适配器测试提供确定性的跨平台子进程。
+/// Provides reliable cross-platform processes for testing media adapters.
 /// </summary>
 public static class ProbeTestHost
 {

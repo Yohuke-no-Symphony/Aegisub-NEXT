@@ -4,7 +4,7 @@ namespace AegiNext.Desktop.Rendering;
 
 internal sealed record EffectScriptPreviewRequest
 {
-    /// <summary>冻结样例、显示比例和借用字体目录，并在排程前验证像素预算。</summary>
+    /// <summary>Freeze the sample, display ratio, and borrowed font directory, and verify the pixel budget before scheduling.</summary>
     public EffectScriptPreviewRequest(Guid draftId, long revision, EffectScriptPreviewInput input,
         double renderScaling = 1, SystemFontCatalog? fontCatalog = null)
     {

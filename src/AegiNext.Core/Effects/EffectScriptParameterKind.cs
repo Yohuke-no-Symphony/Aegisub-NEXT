@@ -1,12 +1,12 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>模板参数的持久化值类型。</summary>
+/// <summary>The type of persistent values for template parameters.</summary>
 public enum EffectScriptParameterKind
 {
     NUMBER,
     DURATION,
     BOOLEAN,
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "DSL 参数类型与持久化标记一致。")]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720:Identifier contains type name", Justification = "The parameter type name matches its DSL and persistence token.")]
     STRING,
     VECTOR2,
     VECTOR3,

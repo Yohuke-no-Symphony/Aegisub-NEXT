@@ -93,7 +93,7 @@ public sealed class FfmpegVideoDecoderTests
         var gaps = expectedTimestamps.Zip(expectedTimestamps.Skip(1), (first, second) => second - first).ToArray();
         Assert.All(gaps, gap => Assert.True(gap > 0));
         Assert.True(gaps.Distinct().Count() >= 2);
-        Assert.True(gaps.Max() > gaps.Min() * 3 / 2, "VFR fixture 必须包含超过时间基舍入误差的真实间距变化。");
+        Assert.True(gaps.Max() > gaps.Min() * 3 / 2, "VFR The fixture must include variations in the actual spacing that exceed the time-based rounding error.");
         using var decoder = FfmpegVideoDecoder.Open(fixture.MediaPath, fixture.VideoStreamIndex, new VideoDecoderOptions { Mode = VideoDecodeMode.Software });
         for (var index = 0; index < DecoderFixture.FRAME_COUNT; index++)
         {

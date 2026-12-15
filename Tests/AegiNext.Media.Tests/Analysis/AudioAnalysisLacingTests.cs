@@ -6,7 +6,7 @@ namespace AegiNext.Media.Tests.Analysis;
 
 public sealed class AudioAnalysisLacingTests
 {
-    /// <summary>真实 FLAC lacing 源能够完成波形与频谱窗口分析并保留非零媒体原点。</summary>
+    /// <summary>The real FLAC lacing source can perform waveform and spectrum window analysis while retaining a non-zero media origin.</summary>
     [AudioFact]
     public async Task LacedFlacProducesWaveformAndSpectrumWithANonzeroMediaOrigin()
     {
@@ -22,7 +22,7 @@ public sealed class AudioAnalysisLacingTests
         Assert.Contains(previous.Spectrogram!.Levels.ToArray(), level => level > 150);
     }
 
-    /// <summary>合法的 Block 间正向缺口在波形和频谱中都保持静默。</summary>
+    /// <summary>The legal positive gaps between Blocks remain silent in both the waveform and the spectrum.</summary>
     [AudioFact]
     public async Task ARealTimestampGapRemainsSilentInBothAnalysisLayers()
     {
@@ -36,13 +36,13 @@ public sealed class AudioAnalysisLacingTests
         Assert.Contains(after.Spectrogram!.Levels.ToArray(), level => level > 150);
     }
 
-    /// <summary>独立 Block 的真实负向重叠仍由分析 PCM 契约明确拒绝。</summary>
+    /// <summary>The true negative overlap of independent blocks is still explicitly rejected by the analysis of the PCM contract.</summary>
     [AudioFact]
     public async Task ARealTimestampOverlapIsStillRejectedByTheAnalysisPcmReader()
     {
         using var fixture = await FlacLacingFixture.CreateAsync(shiftMilliseconds: -100);
         await using var session = AudioAnalysisSession.Open(fixture.MediaPath, 0, new(MediaTime.Zero), fixture.Duration);
         var error = await Assert.ThrowsAsync<InvalidDataException>(() => session.GetWindowAsync(new(MediaTime.Zero, 512, 96), true));
-        Assert.Contains("时间戳", error.Message);
+        Assert.Contains("timestamp", error.Message);
     }
 }

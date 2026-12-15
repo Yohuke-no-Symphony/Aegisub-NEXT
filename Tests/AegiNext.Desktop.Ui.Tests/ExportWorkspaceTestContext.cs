@@ -109,7 +109,7 @@ internal sealed class ExportWorkspaceTestContext : IAsyncDisposable
         Owner.UpdateLayout();
     }
 
-    /// <summary>排空测试边界并关闭全部窗口和固定面板。</summary>
+    /// <summary>Empty the test boundaries and close all windows as well as fixed panels.</summary>
     public async ValueTask DisposeAsync()
     {
         try

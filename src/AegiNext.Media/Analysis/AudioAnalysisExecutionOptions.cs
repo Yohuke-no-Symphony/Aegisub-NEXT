@@ -1,6 +1,6 @@
 namespace AegiNext.Media.Analysis;
 
-/// <summary>可在安全边界更新、不改变缓存身份的执行参数。</summary>
+/// <summary>Execution parameters can be updated within the security boundary without changing the cache identity.</summary>
 public sealed record AudioAnalysisExecutionOptions
 {
     public int MaximumWorkers { get; init; }
@@ -13,13 +13,13 @@ public sealed record AudioAnalysisExecutionOptions
     public long ReadCacheBytes => (long)MemoryBudgetMiB * 1024 * 1024 / 4;
     public long WorkingBytes => (long)MemoryBudgetMiB * 1024 * 1024 * 3 / 4;
 
-    /// <summary>验证可移植的线程请求与有界缓冲配置；较少核心机器只限制实际并行数。</summary>
+    /// <summary>Verifying the portability of thread requests and bounded buffer configurations is necessary. On machines with fewer cores, the actual number of parallel processes should be limited accordingly.</summary>
     public void Validate()
     {
         if (MaximumWorkers is < 0 or > 1024 || MemoryBudgetMiB is < 32 or > 512 ||
             SegmentSamples is not (49152 or 98304 or 196608 or 393216 or 786432))
         {
-            throw new InvalidDataException("音频分析执行参数无效。");
+            throw new InvalidDataException("Invalid parameters for audio analysis.");
         }
     }
 }

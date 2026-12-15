@@ -41,7 +41,7 @@ internal sealed class SettingsTransferCoordinator : IDisposable
 
     internal Task Completion { get; private set; } = Task.CompletedTask;
 
-    /// <summary>取消窗口请求并解除共享恢复状态订阅，阻止迟到的选择器结果。</summary>
+    /// <summary>Cancel the window request and terminate the subscription to the shared recovery status. This will prevent any delayed selection results from being displayed.</summary>
     public void Dispose()
     {
         if (disposed)

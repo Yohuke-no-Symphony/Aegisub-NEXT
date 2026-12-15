@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>动图循环到片段结束、采用文件循环次数或播放一次后保持末帧。</summary>
+/// <summary>The animated clip loops until the end of the clip. It uses a specified number of loop iterations, or retains the last frame after playing once.</summary>
 public enum ImagePlaybackMode
 {
     LOOP,

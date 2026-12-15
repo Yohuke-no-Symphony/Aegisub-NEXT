@@ -3,19 +3,19 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Analysis;
 
 /// <summary>
-/// 有界语谱图缓存；频率行从低到高，列覆盖工程时间区间，FFT 中心位于每列中心。
+/// The bounded spectrum diagram cache; the frequency rows range from low to high, with columns covering the project time interval. FFT is located at the center of each column.
 /// </summary>
 public sealed class SpectrogramData
 {
     /// <summary>
-    /// 创建独立缓存，亮度按 frequency × width + column 排列。
+    /// Create a separate cache, with brightness arranged in the form of frequency × width + column.
     /// </summary>
     public SpectrogramData(int width, int height, MediaTime duration, byte[] levels, float[] waveform)
         : this(width, height, MediaTime.Zero, GetColumnDuration(width, duration), levels, waveform, false)
     {
     }
 
-    /// <summary>建立局部频谱；每列以区间中心的 FFT 代表该列，粗列仅为概览采样，步长独立于波形分辨率。</summary>
+    /// <summary>Establish a local spectrum; each column is represented by the center of the interval at FFT. The coarse columns only provide an overview of the samples, and the step size is independent of the waveform resolution.</summary>
     public SpectrogramData(int width, int height, MediaTime start, MediaTime columnDuration, byte[] levels)
         : this(width, height, start, columnDuration, levels, [], false)
     {
@@ -36,7 +36,7 @@ public sealed class SpectrogramData
         if (width > 32768 || height > 512 || columnDuration <= MediaTime.Zero ||
             levels.Length != checked(width * height) || waveform.Length != 0 && waveform.Length != checked(width * 2))
         {
-            throw new ArgumentException("语谱缓存尺寸、时间或数据长度无效。");
+            throw new ArgumentException("The cache size, time, or data length is invalid.");
         }
 
         Width = width;

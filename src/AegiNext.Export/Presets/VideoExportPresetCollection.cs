@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Export.Presets;
 
-/// <summary>个人库与 .aegiexports 交换文件共用的版本化压制预设根合同。</summary>
+/// <summary>The root contract for the versioned rendered video export preset shared by the personal library and the preset of .aegiexports for exchanging files.</summary>
 public sealed record VideoExportPresetCollection
 {
     public const int CURRENT_VERSION = 3;

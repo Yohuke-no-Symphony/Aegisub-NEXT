@@ -21,17 +21,17 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证真实原生压缩音频经工作区打开、全片缩放和高 DPI 绘制的完整流程。</summary>
+/// <summary>Verify the complete process of opening native compressed audio in the workspace, scaling the entire piece, and rendering it at high DPI quality.</summary>
 public sealed class TimelineNativeFullRangeAnalysisUiTests
 {
     private static JsonSerializerOptions CaptureJsonOptions { get; } = new() { WriteIndented = true };
 
-    /// <summary>44.1 kHz AAC 在真实分析会话中缩到五分钟全片后，两层均覆盖有效媒体像素。</summary>
+    /// <summary>44.1 kHz AAC reduces the duration to five minutes per clip in actual analysis sessions, ensuring that both layers cover all valid media pixels.</summary>
     [AvaloniaFact]
     public async Task FiveMinuteAacZoomsOutThroughTheRealSessionAndRendersBothLayersAtTwoTimesScaling()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("AEGINEXT_RUN_AUDIO_TESTS") == "1",
-            "真实压缩音频分析需要当前原生库和 AEGINEXT_FFMPEG_PATH。");
+            "Analysis of compressed audio requires current native libraries and AEGINEXT_FFMPEG_PATH.");
         var executable = Environment.GetEnvironmentVariable("AEGINEXT_FFMPEG_PATH");
         Assert.False(string.IsNullOrWhiteSpace(executable));
         Assert.True(Path.IsPathFullyQualified(executable));
@@ -51,13 +51,13 @@ public sealed class TimelineNativeFullRangeAnalysisUiTests
         }
     }
 
-    /// <summary>按显式素材路径验证实际流元数据、原生分析与全片缩放的结果发布。</summary>
+    /// <summary>Publish the results of verifying actual stream metadata, native analysis, and full-scale scaling based on the explicit material path.</summary>
     [AvaloniaFact]
     public async Task SuppliedCompressedVideoPublishesTheWholeMediaThroughTheRealSession()
     {
         var path = Environment.GetEnvironmentVariable("AEGINEXT_FULL_RANGE_MEDIA_PATH");
         Assert.SkipUnless(Environment.GetEnvironmentVariable("AEGINEXT_RUN_AUDIO_TESTS") == "1" &&
-            !string.IsNullOrWhiteSpace(path), "原始素材验证需要 AEGINEXT_FULL_RANGE_MEDIA_PATH 与原生音频库。");
+            !string.IsNullOrWhiteSpace(path), "Source media verification requires AEGINEXT_FULL_RANGE_MEDIA_PATH and the native audio library.");
         Assert.True(Path.IsPathFullyQualified(path));
         var media = await VideoPreviewProbe.ProbeAsync(path, TestContext.Current.CancellationToken);
         await VerifyAsync(path, media, false);
@@ -171,11 +171,11 @@ public sealed class TimelineNativeFullRangeAnalysisUiTests
         }
         Save(path, timeline, image, waveform, spectrum, wheelEvents, lastPixel - firstPixel, waveformColumns, spectrumColumns);
         Assert.True(waveformColumns >= (lastPixel - firstPixel) * 0.95,
-            $"全片波形仅覆盖 {waveformColumns}/{lastPixel - firstPixel} 个像素列。");
+            $"The full-range waveform covers only {waveformColumns}/{lastPixel - firstPixel} pixel columns.");
         if (constantTone)
         {
             Assert.True(spectrumColumns >= (lastPixel - firstPixel) * 0.95,
-                $"五分钟 AAC 的频谱仅覆盖 {spectrumColumns}/{lastPixel - firstPixel} 个像素列。");
+                $"The five-minute AAC spectrogram covers only {spectrumColumns}/{lastPixel - firstPixel} pixel columns.");
         }
     }
 

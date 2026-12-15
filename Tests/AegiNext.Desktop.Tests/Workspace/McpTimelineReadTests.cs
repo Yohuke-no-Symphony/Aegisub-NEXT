@@ -7,11 +7,11 @@ using AegiNext.Mcp.Protocol;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证 MCP 字幕和片段查询的时序、分页及卡拉 OK 内容时钟。</summary>
+/// <summary>Verified the timing, pagination, and karaoke content clock of the subtitle MCP and clip query.</summary>
 [Collection("Workspace session")]
 public sealed class McpTimelineReadTests
 {
-    /// <summary>补插的字幕按开始时间排列，跨轨同刻按轨道显示顺序排列，筛选先于分页。</summary>
+    /// <summary>The subtitle for the inserted text is arranged according to the start time. Subtitles that span the same track are displayed in order along the track. Filtration occurs before pagination.</summary>
     [Theory]
     [InlineData("list_subtitles", "subtitles")]
     [InlineData("list_clips", "clips")]
@@ -48,7 +48,7 @@ public sealed class McpTimelineReadTests
         Assert.Same(source, context.Editor.Snapshot);
     }
 
-    /// <summary>仅在详情和显式请求的列表中读取完整的字素及启用和停用两种计时组。</summary>
+    /// <summary>Only the complete grapheme and both enabled and disabled timing groups are displayed in the details and explicit request lists.</summary>
     [Fact]
     public async Task KaraokeGroupsPreserveTextAndIdentityWithoutExpandingDefaultPages()
     {
@@ -91,7 +91,7 @@ public sealed class McpTimelineReadTests
         Assert.Same(source, context.Editor.Snapshot);
     }
 
-    /// <summary>裁剪保留原工程时间，拉伸后的停用计时组也使用缩放后的内容原点。</summary>
+    /// <summary>The trim retains the original project time, and the deactivated timing group after stretching also uses the scaled-up content as its origin.</summary>
     [Fact]
     public async Task CroppedAndStretchedGroupsUseTheLayerContentOrigin()
     {

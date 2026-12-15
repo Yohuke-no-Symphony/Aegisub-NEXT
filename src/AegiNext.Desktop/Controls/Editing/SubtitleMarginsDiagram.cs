@@ -8,7 +8,7 @@ using ProjectTextAlignment = AegiNext.Core.Projects.TextAlignment;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>三轴边距的只读布局示意；标记表示行框，不测量或推断字形边界。</summary>
+/// <summary>A schematic of a read-only layout with three-axis margins; the markers indicate row borders, and the boundaries of the glyph are not measured or inferred.</summary>
 public sealed class SubtitleMarginsDiagram : Control
 {
     private const double PADDING = 10;
@@ -38,7 +38,7 @@ public sealed class SubtitleMarginsDiagram : Control
             CanvasWidthProperty, CanvasHeightProperty, ForegroundProperty, CanvasBrushProperty, MarginBrushProperty, MarkerBrushProperty);
     }
 
-    /// <summary>禁用焦点和输入命中，示意图不参与编辑事务。</summary>
+    /// <summary>Focus and input hit are disabled. Schemas are not involved in the editing process.</summary>
     public SubtitleMarginsDiagram()
     {
         IsHitTestVisible = false;
@@ -91,7 +91,7 @@ public sealed class SubtitleMarginsDiagram : Control
         set => SetValue(MarkerBrushProperty, value);
     }
 
-    /// <summary>等比例绘制画布留白与自动行框位置；无效草稿只显示画布轮廓。</summary>
+    /// <summary>Draw the white space on the canvas and the automatic line box positions at the same ratio as the original drawing; invalid drafts only show the outline of the canvas.</summary>
     public override void Render(DrawingContext context)
     {
         base.Render(context);

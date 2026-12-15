@@ -12,10 +12,10 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证设置页压制预设编辑、批量交换及窗口和工程草稿的隔离。</summary>
+/// <summary>Verify the editing of rendered video export presets, batch swapping, and the isolation of drafts for windows and projects.</summary>
 public sealed class ExportSettingsUiTests
 {
-    /// <summary>预设编辑器禁用当前平台不支持的 GPU，加载、刷新和离开不会改写原始预设。</summary>
+    /// <summary>The preset editor disables the GPU that is not supported on the current platform. Loading, refreshing, and exiting do not overwrite the original preset.</summary>
     [AvaloniaTheory]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.VBR)]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.CBR)]
@@ -58,7 +58,7 @@ public sealed class ExportSettingsUiTests
         }, original);
     }
 
-    /// <summary>设置编辑器通过真实控件改名和保存参数，保持预设身份且不新增副本。</summary>
+    /// <summary>The editor allows you to rename and save parameters using real controls, maintaining the preset identity without creating additional copies.</summary>
     [AvaloniaFact]
     public async Task EditingAndRenamingPresetPersistsCompleteConfigurationWithOriginalId()
     {
@@ -93,7 +93,7 @@ public sealed class ExportSettingsUiTests
         }, original);
     }
 
-    /// <summary>多文件导入只提交一次完整集合，损坏文件使整个批次保持原样。</summary>
+    /// <summary>For multiple file imports, only one complete set is committed. Damaged files will keep the entire batch in its original state.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -152,7 +152,7 @@ public sealed class ExportSettingsUiTests
         }, existing);
     }
 
-    /// <summary>批量导出在文件选择器打开前冻结选中项的已保存配置，并只生成一个文件。</summary>
+    /// <summary>Exporting in bulk freezes the saved configurations of the selected items before the file selector is opened, and only one file is generated.</summary>
     [AvaloniaFact]
     public async Task BatchExportCapturesSavedSelectionBeforePicker()
     {
@@ -196,7 +196,7 @@ public sealed class ExportSettingsUiTests
         }, presets);
     }
 
-    /// <summary>取消批量导出不写文件，不更改库，也不丢弃未保存编辑。</summary>
+    /// <summary>Cancel the batch export without writing to the file, without changing the database, and without discarding unsaved edits.</summary>
     [AvaloniaFact]
     public async Task CancelledExportKeepsUnsavedEditorAndPersonalLibrary()
     {
@@ -222,7 +222,7 @@ public sealed class ExportSettingsUiTests
         }, saved);
     }
 
-    /// <summary>明确删除正在修改的预设后清除本地草稿，后续刷新不恢复已删除项。</summary>
+    /// <summary>After explicitly deleting the preset being modified, the local draft will be cleared. The deleted items will not be restored upon subsequent refreshes.</summary>
     [AvaloniaFact]
     public async Task DeletingEditedPresetClearsDraftAndDoesNotRestoreDeletedIdentity()
     {
@@ -248,7 +248,7 @@ public sealed class ExportSettingsUiTests
         }, deleting, remaining);
     }
 
-    /// <summary>关闭设置取消旧选择器，迟到结果不写文件或污染重新打开的窗口。</summary>
+    /// <summary>Disable the settings to cancel the old selector. Late results will not be written to files, and the window will be reopened without any contamination.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -299,7 +299,7 @@ public sealed class ExportSettingsUiTests
         }, saved);
     }
 
-    /// <summary>设置导航遵守压制草稿保存、丢弃或取消，并只在保存时写库。</summary>
+    /// <summary>Set the navigation to follow the rendered video export rules for saving, discarding, or canceling, and only write to the library when saving.</summary>
     [AvaloniaTheory]
     [InlineData(0, true, true)]
     [InlineData(1, true, false)]
@@ -328,7 +328,7 @@ public sealed class ExportSettingsUiTests
         }, saved);
     }
 
-    /// <summary>关闭协调器取消尚未决定的草稿对话框，迟到保存决定不影响新窗口。</summary>
+    /// <summary>Close the coordinator to cancel the draft dialog that has not been decided yet. The decision to save the late drafts does not affect the new window.</summary>
     [AvaloniaFact]
     public async Task DisposingSettingsCancelsPendingDirtyDecisionWithoutSaving()
     {
@@ -376,7 +376,7 @@ public sealed class ExportSettingsUiTests
         }, first, second);
     }
 
-    /// <summary>捕获工作台配置不提交字幕或特效草稿，保存预设也不改变工程和历史。</summary>
+    /// <summary>The captured workbench configuration does not commit subtitle or effect drafts. Saving the preset also does not change the project and history.</summary>
     [AvaloniaFact]
     public async Task CapturingWorkspaceSettingsDoesNotCommitProjectDraftsOrUndo()
     {

@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>以父画布归一化锚点、内容归一化轴心和像素偏移定位图层，不改变内容尺寸。</summary>
+/// <summary>Anchor layers are positioned using normalized anchors, normalized axes, and pixel offsets of the parent canvas. This does not change the content size of the layers.</summary>
 public record LayerPosition
 {
     public ScenePoint Anchor { get; init; }

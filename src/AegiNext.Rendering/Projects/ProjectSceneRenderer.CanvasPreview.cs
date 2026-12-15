@@ -8,7 +8,7 @@ namespace AegiNext.Rendering.Projects;
 
 public sealed partial class ProjectSceneRenderer
 {
-    /// <summary>把视频和缓存的工程叠层在线性空间合成，直接绘制到指定 Skia 画布。窗口 GPU 资源限于当前绘制租约。</summary>
+    /// <summary>Layer the video and cache project in linear space for synthesis, and directly draw them onto the specified Skia canvas. The resources in window GPU are limited by the current drawing lease.</summary>
     public void DrawCanvasPreview(ProjectDocument document, MediaTime time, SKImage background, int outputWidth,
         int outputHeight, SKCanvas canvas, SKRect destination, GRContext? targetGraphics, byte opacity = byte.MaxValue,
         CancellationToken cancellationToken = default)

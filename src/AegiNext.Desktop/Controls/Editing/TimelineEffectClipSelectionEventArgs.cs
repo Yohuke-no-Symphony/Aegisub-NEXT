@@ -2,7 +2,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>请求选择特效块，由接收方完成草稿校验后接受。</summary>
+/// <summary>Request to select the effect block. The recipient will complete the draft validation and then accept it.</summary>
 public sealed class TimelineEffectClipSelectionEventArgs(TimelineEffectClipId id) : EventArgs
 {
     public TimelineEffectClipId Id { get; } = id;

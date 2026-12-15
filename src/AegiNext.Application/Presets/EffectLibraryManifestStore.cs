@@ -31,7 +31,7 @@ internal static class EffectLibraryManifestStore
         var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, typeInfo);
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("效果库清单超过容量预算。");
+            throw new InvalidDataException("The effect library manifest exceeds the size budget.");
         }
         return bytes;
     }
@@ -40,7 +40,7 @@ internal static class EffectLibraryManifestStore
     {
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("效果库清单超过容量预算。");
+            throw new InvalidDataException("The effect library manifest exceeds the size budget.");
         }
         try
         {
@@ -48,25 +48,25 @@ internal static class EffectLibraryManifestStore
             using var document = JsonDocument.Parse(bytes.ToArray(), new() { MaxDepth = 8 });
             if (document.RootElement.ValueKind != JsonValueKind.Object)
             {
-                throw new JsonException("效果库清单必须为对象。");
+                throw new JsonException("The effect library manifest must be a JSON object.");
             }
             RejectDuplicateKeys(document.RootElement);
             if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is not (1 or 2 or 3))
             {
-                throw new InvalidDataException("效果库清单版本无效。");
+                throw new InvalidDataException("The effect library manifest version is invalid.");
             }
             if (number == 1)
             {
                 return null;
             }
             var manifest = document.RootElement.Deserialize(typeInfo) ??
-                throw new JsonException("效果库清单不能为 null。");
+                throw new JsonException("The effect library manifest cannot be null.");
             Validate(manifest);
             return manifest;
         }
         catch (Exception error) when (error is JsonException or ArgumentException or OverflowException)
         {
-            throw new InvalidDataException("效果库清单不是有效的 UTF-8 JSON。", error);
+            throw new InvalidDataException("The effect library manifest is not valid UTF-8 JSON.", error);
         }
     }
 
@@ -78,7 +78,7 @@ internal static class EffectLibraryManifestStore
             name.AsSpan(0, 32).ContainsAnyExcept(hexadecimal) ||
             name.AsSpan(33, 64).ContainsAnyExcept(hexadecimal))
         {
-            throw new InvalidDataException("效果库条目文件名必须包含规范的身份和 SHA-256。");
+            throw new InvalidDataException("The file name of the effect library entry must contain the standard identifier and SHA-256.");
         }
         return id;
     }
@@ -89,14 +89,14 @@ internal static class EffectLibraryManifestStore
             (manifest.Version == 2 ? !manifest.Voices.IsDefault || manifest.LegacyVoicesMigrated : manifest.Voices.IsDefault) ||
             manifest.Styles.Length > 256 || manifest.Effects.Length > 512)
         {
-            throw new InvalidDataException("效果库清单版本、修订或条目数量无效。");
+            throw new InvalidDataException("The effect library manifest version, revision, or entry count is invalid.");
         }
         var families = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var family in manifest.FontFamilies)
         {
             if (family is null || family.Files.IsDefaultOrEmpty || !families.Add(family.FamilyName))
             {
-                throw new InvalidDataException("字体族清单无效或重复。");
+                throw new InvalidDataException("The font family list is invalid or contains duplicates.");
             }
             FontFamilyBundleValidator.ValidateFamilyName(family.FamilyName);
             var files = new HashSet<string>(StringComparer.Ordinal);
@@ -104,7 +104,7 @@ internal static class EffectLibraryManifestStore
             {
                 if (file is null || !files.Add(PrivateFontFiles.Name(file.Sha256)) || string.IsNullOrWhiteSpace(file.FileName))
                 {
-                    throw new InvalidDataException("字体文件清单无效或重复。");
+                    throw new InvalidDataException("The list of font files is invalid or contains duplicates.");
                 }
             }
         }
@@ -113,7 +113,7 @@ internal static class EffectLibraryManifestStore
         {
             if (!styles.Add(EntryIdentity(name, ".json")))
             {
-                throw new InvalidDataException("效果库清单包含重复样式身份。");
+                throw new InvalidDataException("The effect library manifest contains duplicate style IDs.");
             }
         }
         var effects = new HashSet<Guid>();
@@ -121,7 +121,7 @@ internal static class EffectLibraryManifestStore
         {
             if (!effects.Add(EntryIdentity(name, ".aegieffect")))
             {
-                throw new InvalidDataException("效果库清单包含重复特效身份。");
+                throw new InvalidDataException("The effect library manifest contains duplicate effect IDs.");
             }
         }
         if (!manifest.Voices.IsDefault)
@@ -139,7 +139,7 @@ internal static class EffectLibraryManifestStore
             {
                 if (!names.Add(property.Name))
                 {
-                    throw new JsonException("效果库清单字段重复。");
+                    throw new JsonException("The effect library manifest contains duplicate fields.");
                 }
                 RejectDuplicateKeys(property.Value);
             }

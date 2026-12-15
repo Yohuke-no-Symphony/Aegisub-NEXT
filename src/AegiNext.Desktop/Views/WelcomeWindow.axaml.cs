@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Views;
 
-/// <summary>呈现最近项目与应用启动入口的独立欢迎窗口。</summary>
+/// <summary>A separate welcome window is displayed, offering access to the most recent projects and applications.</summary>
 public sealed partial class WelcomeWindow : Window
 {
     private readonly IWindowChrome chrome;
@@ -20,7 +20,7 @@ public sealed partial class WelcomeWindow : Window
     private WelcomeViewModel? viewModel;
     private bool isClosed;
 
-    /// <summary>构造不拥有应用资源的 XAML 设计宿主。</summary>
+    /// <summary>Construct a XAML design host that does not possess any application resources.</summary>
     public WelcomeWindow()
     {
         AvaloniaXamlLoader.Load(this);
@@ -42,7 +42,7 @@ public sealed partial class WelcomeWindow : Window
         DataContext = viewModel;
     }
 
-    internal WelcomeViewModel ViewModel => viewModel ?? throw new InvalidOperationException("欢迎窗口尚未绑定启动模型。");
+    internal WelcomeViewModel ViewModel => viewModel ?? throw new InvalidOperationException("The welcome window is not yet bound to the startup model.");
     internal WindowTitleBar TitleBar { get; }
 
     private void OnActivated(object? sender, EventArgs e) => viewModel?.RefreshAvailability();

@@ -55,7 +55,7 @@ internal static class ExportMediaProcess
             {
                 if (line.Length > 4096)
                 {
-                    throw new InvalidDataException("媒体工具消息超过限制。");
+                    throw new InvalidDataException("A media tool output line exceeds the length limit.");
                 }
 
                 readLine(line);
@@ -68,16 +68,16 @@ internal static class ExportMediaProcess
             {
                 if (muxing)
                 {
-                    throw new NotSupportedException((failureMessage ?? "目标容器不能原样保存全部源流或新增字幕；请选择兼容容器。") +
+                    throw new NotSupportedException((failureMessage ?? "The target container cannot preserve all source streams or the added subtitles as-is. Choose a compatible container.") +
                         Environment.NewLine + diagnostics);
                 }
 
-                throw new InvalidDataException($"无法校验音频包：{diagnostics}");
+                throw new InvalidDataException($"Unable to validate the audio packet: {diagnostics}");
             }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timeout.IsCancellationRequested)
         {
-            throw new TimeoutException("媒体工具超过 24 小时，子进程已停止。");
+            throw new TimeoutException("The media tool exceeded its 24-hour timeout. Its process tree was stopped.");
         }
         finally
         {

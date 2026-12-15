@@ -8,7 +8,7 @@ namespace AegiNext.Desktop.Tests.Workspace;
 [Collection("Workspace session")]
 public sealed class ExportPanelSettingsTests
 {
-    /// <summary>切换编码后端保留软件模式和未完成草稿。</summary>
+    /// <summary>Switch between the software mode for retaining the coding backend and the unfinished drafts.</summary>
     [Fact]
     public async Task HardwareToggleRemembersCpuQualityModeAndRetainsBothRawDrafts()
     {
@@ -36,7 +36,7 @@ public sealed class ExportPanelSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>全部编码速度经预设投影后仍完整保存。</summary>
+    /// <summary>The entire encoding process is completely preserved even after the preset projection.</summary>
     [Theory]
     [InlineData("veryslow", 0)]
     [InlineData("slower", 1)]
@@ -62,7 +62,7 @@ public sealed class ExportPanelSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>运行和预设捕获共享显式模式且只读活动草稿。</summary>
+    /// <summary>Running and preset capture share the explicit mode and read-only activity draft.</summary>
     [Theory]
     [InlineData(false, 0, 0, VideoRateControlMode.CRF)]
     [InlineData(false, 1, 0, VideoRateControlMode.VBR)]
@@ -96,7 +96,7 @@ public sealed class ExportPanelSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>活动字段校验失败保留原文并定位对应控件。</summary>
+    /// <summary>Validation failed for the active field. Keep the original text and locate the corresponding control.</summary>
     [Theory]
     [InlineData(0, 0, "20.5", "8", "192", "QualityInput")]
     [InlineData(1, 0, "20", "invalid", "192", "VideoBitrateInput")]
@@ -124,7 +124,7 @@ public sealed class ExportPanelSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>隐藏的无效草稿以最后有效值捕获，接受活动字段不清空它。</summary>
+    /// <summary>The hidden invalid drafts are captured with the last valid value. The active field should be cleared to avoid issues.</summary>
     [Fact]
     public async Task InactiveInvalidDraftsRemainEditableAcrossCaptureAndAcceptance()
     {
@@ -149,7 +149,7 @@ public sealed class ExportPanelSettingsTests
         Assert.Equal(12m, vm.VideoBitrate);
     }
 
-    /// <summary>预设先完整校验再投影，失败不产生部分修改。</summary>
+    /// <summary>The preset is validated completely before projection. If it fails, no partial modifications will be made.</summary>
     [Fact]
     public async Task InvalidPresetCannotPartiallyReplaceTheCurrentConfiguration()
     {
@@ -170,7 +170,7 @@ public sealed class ExportPanelSettingsTests
         Assert.Equal("unfinished", vm.QualityText);
     }
 
-    /// <summary>同步库与选项只更新投影，不自动套用预设或丢失草稿。</summary>
+    /// <summary>The synchronized database and options only update projections, without automatically applying preset settings or losing the draft.</summary>
     [Fact]
     public async Task RefreshPresetsAndChoicesPreserveSelectionAndUserDrafts()
     {
@@ -197,7 +197,7 @@ public sealed class ExportPanelSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>预设数值按当前输入文化投影并准确回读。</summary>
+    /// <summary>The preset values are projected according to the current input culture and can be accurately read back.</summary>
     [Fact]
     public async Task PresetProjectionUsesCurrentNumericCulture()
     {

@@ -2,26 +2,26 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>只接受当前版本的 .aegistyles ZIP，样式元数据与去重字体文件分离保存。</summary>
+/// <summary>Only the current version of .aegistyles ZIP is accepted. Style metadata should be stored separately from the duplicate font files.</summary>
 public static class SubtitleStylePresetStore
 {
-    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目预算常量采用 ALL_UPPER。")]
+    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "The project budget constant is set to ALL_UPPER.")]
     public const int MAXIMUM_FILE_BYTES = EffectLibraryPackageStore.MAXIMUM_FILE_BYTES;
 
-    /// <summary>流式读取明确声明字体携带策略的样式包，旧版 JSON 不受支持。</summary>
+    /// <summary>Streaming mode explicitly declares the style packages that carry specified fonts. The older version JSON does not support this feature.</summary>
     public static async Task<SubtitleStylePackage> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
         var package = await EffectLibraryPackageStore.LoadCoreAsync(path, EffectLibraryArchiveKind.STYLES, cancellationToken).ConfigureAwait(false);
         return new() { Styles = package.Styles, IncludesFonts = package.IncludesFonts, FontFamilies = package.FontFamilies };
     }
 
-    /// <summary>完整验证字体与样式后原子替换样式包。</summary>
+    /// <summary>After verifying the font and styles thoroughly, the atomic style package can be replaced.</summary>
     public static Task SaveAsync(SubtitleStylePackage package, string path, CancellationToken cancellationToken = default)
     {
         return SaveAsync(package, path, null, cancellationToken);
     }
 
-    /// <summary>全部 ZIP 内容写入后进入宿主提交边界。</summary>
+    /// <summary>After all the ZIP content is written, it enters the host's commit boundary.</summary>
     public static Task SaveAsync(SubtitleStylePackage package, string path, Action? beforeCommit, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(package);
@@ -29,14 +29,14 @@ public static class SubtitleStylePresetStore
             path, EffectLibraryArchiveKind.STYLES, beforeCommit, cancellationToken);
     }
 
-    /// <summary>编码当前样式包，用于内存交换或格式校验。</summary>
+    /// <summary>Encode the current style package for memory swapping or format validation purposes.</summary>
     public static byte[] Serialize(SubtitleStylePackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
         return EffectLibraryPackageStore.SerializeCore(new() { Styles = package.Styles, IncludesFonts = package.IncludesFonts, FontFamilies = package.FontFamilies }, EffectLibraryArchiveKind.STYLES, default);
     }
 
-    /// <summary>校验当前样式包并返回元数据、字体携带声明及其字体族。</summary>
+    /// <summary>Validate the current style package and return the metadata, fonts carried by the declaration, and their font families.</summary>
     public static SubtitleStylePackage Deserialize(ReadOnlySpan<byte> bytes)
     {
         var package = EffectLibraryPackageStore.DeserializeCore(bytes, EffectLibraryArchiveKind.STYLES, default);

@@ -31,7 +31,7 @@ internal sealed class PreviewAudioOutput : IAudioOutput
             }
         }
     }
-    /// <summary>允许回归测试切换输出时钟的可用性。</summary>
+    /// <summary>Allow for the switching of output clocks during regression testing.</summary>
     public AudioOutputClockSnapshot ReadClock()
     {
         lock (gate)
@@ -81,7 +81,7 @@ internal sealed class PreviewAudioOutput : IAudioOutput
         {
             if (paused && ThrowOnPause)
             {
-                throw new InvalidOperationException("输出设备暂停失败。");
+                throw new InvalidOperationException("Failed to pause the output device.");
             }
             Paused = paused;
             if (paused)

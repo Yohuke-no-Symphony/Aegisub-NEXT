@@ -60,7 +60,7 @@ internal sealed class AudioAnalysisPcmReader(IAudioSampleSource source, Action c
             {
                 if (block.Format != source.Format)
                 {
-                    throw new InvalidDataException("PCM 格式与分析源声明不一致。");
+                    throw new InvalidDataException("The PCM format does not match the source declaration.");
                 }
                 start = block.Start;
                 samples = block.Samples;
@@ -79,7 +79,7 @@ internal sealed class AudioAnalysisPcmReader(IAudioSampleSource source, Action c
             }
             if (expected is { } previous && start < previous)
             {
-                throw new InvalidDataException("PCM 格式不一致或时间戳发生重叠、回退。");
+                throw new InvalidDataException("The PCM format is inconsistent, or timestamps overlap or go backwards.");
             }
             hasBlock = true;
             blockStart = start.ToTimestamp(new(1, WaveformAnalyzer.SAMPLE_RATE), MediaTimeRounding.FLOOR).Value;

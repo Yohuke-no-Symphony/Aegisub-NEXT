@@ -5,10 +5,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Export.Worker;
 
-/// <summary>在独立 worker 中执行导出协议，隐藏原生实现与消息细节。</summary>
+/// <summary>Execute the export protocol in the independent worker, hiding the native implementation and message details.</summary>
 public static class ExportWorkerHost
 {
-    /// <summary>处理一个快照请求，由宿主提供工程反序列化，并输出进度及完成或错误回执。</summary>
+    /// <summary>Processing a snapshot request, with the host providing project deserialization, and outputting progress as well as completion or error notifications.</summary>
     public static async Task<int> RunAsync(TextReader input, TextWriter output, TextWriter errors,
         Func<JsonElement, ProjectDocument> deserializeProject, CancellationToken cancellationToken = default)
     {

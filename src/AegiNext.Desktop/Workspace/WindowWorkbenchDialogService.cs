@@ -17,19 +17,19 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
     private readonly Func<IStorageProvider>? storageProvider;
     private readonly Action<Window>? registerWindow;
 
-    /// <summary>重命名项目素材项；取消或关闭返回空值。</summary>
+    /// <summary>Rename the project material items; cancel or disable them to return empty values.</summary>
     public Task<string?> RenameAssetItemAsync(string name, CancellationToken cancellationToken = default)
     {
         return RenameAssetAsync(name, "Workbench.RenameAsset", "Workbench.AssetName", cancellationToken);
     }
 
-    /// <summary>重命名项目素材分类；取消或关闭返回空值。</summary>
+    /// <summary>Rename the project material categories; cancel or disable the setting to return to an empty value.</summary>
     public Task<string?> RenameAssetFolderAsync(string name, CancellationToken cancellationToken = default)
     {
         return RenameAssetAsync(name, "Workbench.RenameAssetFolder", "Workbench.AssetFolderName", cancellationToken);
     }
 
-    /// <summary>确认删除素材分类，保留子文件夹和源文件。</summary>
+    /// <summary>Confirm to delete the material categories. Subfolders and source files will be retained.</summary>
     public Task<bool> ConfirmAssetFolderDeletionAsync(string name, CancellationToken cancellationToken = default)
     {
         return ConfirmAsync(CreateCommonArgs("Workbench.RemoveAssetFolder",
@@ -53,7 +53,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         this.storageProvider = storageProvider;
         this.registerWindow = registerWindow;
     }
-    /// <summary>在所属窗口选择本地文件；取消时返回空路径。</summary>
+    /// <summary>Select the local file in the associated window. If you cancel the selection, an empty path will be returned.</summary>
     public async Task<string?> OpenFileAsync(string title, string typeName, string[] patterns)
     {
         var files = await (storageProvider?.Invoke() ?? ownerProvider().StorageProvider).OpenFilePickerAsync(new()
@@ -64,7 +64,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return files.Count == 0 ? null : files[0].TryGetLocalPath() ?? throw new NotSupportedException(Localization.Get("Preview.LocalFile"));
     }
 
-    /// <summary>选择多个本地文件，取消时返回空集合。</summary>
+    /// <summary>Select multiple local files. If you cancel the selection, an empty collection will be returned.</summary>
     public async Task<IReadOnlyList<string>> OpenFilesAsync(string title, string typeName, string[] patterns)
     {
         var files = await (storageProvider?.Invoke() ?? ownerProvider().StorageProvider).OpenFilePickerAsync(new()
@@ -76,7 +76,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
             throw new NotSupportedException(Localization.Get("Preview.LocalFile"))).ToArray();
     }
 
-    /// <summary>选择批量导出的本地目标目录。</summary>
+    /// <summary>Select the local target directory for batch export.</summary>
     public async Task<string?> OpenFolderAsync(string title)
     {
         var folders = await (storageProvider?.Invoke() ?? ownerProvider().StorageProvider).OpenFolderPickerAsync(new()
@@ -87,7 +87,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
             throw new NotSupportedException(Localization.Get("Preview.LocalFile"));
     }
 
-    /// <summary>输入并确认指定范围的整数；取消请求会关闭窗口。</summary>
+    /// <summary>Enter and confirm the specified range of integers. Canceling the request will close the window.</summary>
     public async Task<int?> ShowIntegerInputAsync(IntegerInputRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -112,25 +112,25 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return result.Value is { } value ? checked((int)value) : null;
     }
 
-    /// <summary>询问个人样式或脚本草稿：保存、恢复或取消切换。</summary>
+    /// <summary>Ask for a personal style or script draft: save, restore, or cancel the switch.</summary>
     public Task<int> ConfirmPresetChangesAsync(bool effects)
     {
         return ConfirmPresetChangesAsync(effects ? "Settings.UnsavedEffectText" : "Settings.UnsavedStyleText");
     }
 
-    /// <summary>询问压制预设草稿：保存、恢复或取消切换。</summary>
+    /// <summary>Ask about the rendered video export preset: Save, restore, or cancel the switch.</summary>
     public Task<int> ConfirmExportPresetChangesAsync()
     {
         return ConfirmPresetChangesAsync("Settings.UnsavedExportPresetText");
     }
 
-    /// <summary>询问个人颜色标签草稿：保存、恢复或取消切换。</summary>
+    /// <summary>Draft of the personal color label: Save, restore, or cancel the switch.</summary>
     public Task<int> ConfirmColorTagChangesAsync()
     {
         return ConfirmPresetChangesAsync("Settings.UnsavedColorTagsText");
     }
 
-    /// <summary>提示下次启动恢复个人设置；取消请求会关闭确认窗口。</summary>
+    /// <summary>Prompted to restore personal settings upon next startup. Canceling the request will close the confirmation window.</summary>
     public Task<bool> ConfirmSettingsRestartAsync(CancellationToken cancellationToken = default)
     {
         return ConfirmAsync(CreateCommonArgs("Settings.TransferRestartTitle",
@@ -141,7 +141,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         });
     }
 
-    /// <summary>确认用随包的 AegiNext Skill 替换目标文件。</summary>
+    /// <summary>Confirm using the AegiNext skill of the accompanying package to replace the target file.</summary>
     public Task<bool> ConfirmMcpSkillReplacementAsync(string targetPath, CancellationToken cancellationToken)
     {
         return ConfirmAsync(CreateCommonArgs("Settings.McpSkillReplaceTitle",
@@ -154,7 +154,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         });
     }
 
-    /// <summary>选择带指定扩展名的本地保存路径，并由系统确认覆盖。</summary>
+    /// <summary>Select a local storage path with the specified file extension, and have the system confirm the overwrite operation.</summary>
     public async Task<string?> SaveFileAsync(string title, string typeName, string[] patterns, string extension, string suggestedName,
         string? suggestedDirectory = null)
     {
@@ -171,11 +171,11 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return file is null ? null : file.TryGetLocalPath() ?? throw new NotSupportedException(Localization.Get("Preview.LocalFile"));
     }
 
-    /// <summary>显示可复制的错误原因；所属工程关闭时取消等待并关闭提示。</summary>
+    /// <summary>Displays reproducible error causes; cancels waiting and closes the prompt when the associated project is closed.</summary>
     public Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default) =>
         ShowErrorCoreAsync(titleKey, message, true, cancellationToken);
 
-    /// <summary>显示本次操作的可复制错误。</summary>
+    /// <summary>Displays the error messages related to this operation.</summary>
     public Task ShowOperationErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default) =>
         ShowErrorCoreAsync(titleKey, message, false, cancellationToken);
 
@@ -189,7 +189,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         });
     }
 
-    /// <summary>填写项目创建信息，等待用户通过创建窗口完成或取消。</summary>
+    /// <summary>Fill in the project creation details, and wait for users to complete or cancel the process through the creation window.</summary>
     public async Task<bool> ShowNewProjectAsync(string workspaceRoot,
         Func<ProjectCreationRequest, CancellationToken, Task<ProjectOpenResult>> create,
         CancellationToken cancellationToken = default)
@@ -224,7 +224,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return accepted || model.WasCreated;
     }
 
-    /// <summary>展示具体字幕转换损失；取消请求会关闭确认窗口。</summary>
+    /// <summary>Show the specific subtitle conversion losses; canceling the request will close the confirmation window.</summary>
     public Task<bool> ConfirmSubtitleConversionAsync(SubtitleConversionReview review, CancellationToken cancellationToken = default)
     {
         return ConfirmAsync(CreateCommonArgs("Workbench.SubtitleConversionTitle",
@@ -237,7 +237,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         });
     }
 
-    /// <summary>等待用户决定如何处理项目的未保存修改。</summary>
+    /// <summary>Wait for the user to decide how to handle any unsaved changes to the project.</summary>
     public async Task<int> ConfirmUnsavedAsync()
     {
         var result = await ShowUnsavedChangesAsync("Workbench.UnsavedText");
@@ -267,7 +267,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         };
     }
 
-    /// <summary>确认是否在媒体不可用时继续打开项目；取消请求会关闭确认窗口。</summary>
+    /// <summary>Confirm whether to continue opening the project when media is unavailable. Canceling the request will close the confirmation window.</summary>
     public Task<bool> ConfirmUnavailableMediaAsync(string mediaPath, string reason, CancellationToken cancellationToken)
     {
         return ConfirmAsync(CreateCommonArgs("Workbench.UnavailableMediaTitle",
@@ -281,7 +281,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         });
     }
 
-    /// <summary>决定是否将更换的轨道预设同步到现有片段；默认仅更新后续创建样式。</summary>
+    /// <summary>Decide whether to synchronize the preset of the replaced track with the existing clip; by default, only subsequent creations will be updated.</summary>
     public async Task<TrackStyleUpdateDecision> ConfirmTrackStyleChangeAsync(string trackName, string presetName, int subtitleCount)
     {
         var result = await ShowMessageBox.Common(CreateCommonArgs("Workbench.TrackStyleChangeTitle",
@@ -301,7 +301,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         };
     }
 
-    /// <summary>确认删除冻结的预设选择或未保存草稿；关闭时默认取消。</summary>
+    /// <summary>Confirm whether to delete the preset that has been frozen or not save the draft; by default, it will be canceled when closing.</summary>
     public Task<bool> ConfirmPresetDeletionAsync(PresetDeletionRequest request, CancellationToken cancellationToken = default)
     {
         return ConfirmLibraryDeletionAsync(() => request.IsDraftOnly
@@ -315,7 +315,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return ConfirmLibraryDeletionAsync(() => Localization.Get(messageKey), speakerName, cancellationToken);
     }
 
-    /// <summary>确认删除字幕轨道及全部内容；取消请求会关闭窗口，默认选择取消。</summary>
+    /// <summary>Confirm to delete the subtitle track and all associated content; canceling the request will close the window. The default option is to cancel the operation.</summary>
     public Task<bool> ConfirmTrackDeletionAsync(string trackName, int subtitleCount, CancellationToken cancellationToken)
     {
         return ConfirmAsync(CreateCommonArgs("Workbench.DeleteTrack",
@@ -382,7 +382,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         });
     }
 
-    /// <summary>打开使用本地共享色板的颜色输入窗口。</summary>
+    /// <summary>Open the color input window that allows you to use local shared color palettes.</summary>
     public async Task<SceneColor?> PromptColorAsync(string titleKey, string label, SceneColor value, ColorPaletteStore palette,
         bool isAlphaEnabled, CancellationToken cancellationToken = default)
     {
@@ -403,7 +403,7 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return result.Value;
     }
 
-    /// <summary>确认新增素材或预设的名称，取消时返回空值。</summary>
+    /// <summary>Confirm the name of the new material or preset. If canceled, return an empty value.</summary>
     public async Task<string?> PromptLibraryNameAsync(string titleKey, string labelKey, string suggestedName,
         Func<string, bool> isNameAvailable, CancellationToken cancellationToken = default)
     {

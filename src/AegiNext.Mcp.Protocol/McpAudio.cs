@@ -1,4 +1,4 @@
 namespace AegiNext.Mcp.Protocol;
 
-/// <summary>随工具结果传输的短音频片段。</summary>
+/// <summary>Short audio clips that are transmitted along with the tool results.</summary>
 public sealed record McpAudio(string MimeType, byte[] Data);

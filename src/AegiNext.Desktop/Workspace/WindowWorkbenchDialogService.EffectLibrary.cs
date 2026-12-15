@@ -6,7 +6,7 @@ namespace AegiNext.Desktop.Workspace;
 
 internal sealed partial class WindowWorkbenchDialogService
 {
-    /// <summary>使用已保存快照选择导出素材；文件选择属于导出对话框，返回前排空当前导出。</summary>
+    /// <summary>Use the saved snapshot to select the material to be exported. The file selection is part of the export dialog box. Return to the previous state to cancel the current export process.</summary>
     public async Task<bool> ShowEffectLibraryExportAsync(EffectLibrarySnapshot snapshot,
         Func<EffectLibraryExportRequest, IWorkbenchDialogService, CancellationToken, Task<bool>> exportAsync,
         CancellationToken cancellationToken = default)

@@ -4,7 +4,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>由场景准备服务拥有的有界执行计划缓存；上游手工动画值不参与编译身份。</summary>
+/// <summary>The bounded execution plan is stored in the cache owned by the scene preparation service; upstream manual animation values are not included in the compilation process.</summary>
 public sealed class EffectCompilationCache
 {
     private const int MAXIMUM_ENTRIES = 256;

@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 原始刻度与独立报告秒数；未知值不补零，报告时长不代表精确的可播放范围。
+/// The original scale and the number of seconds for independent reporting; unknown values are not padded with zeros. The reported duration does not represent the exact playable range.
 /// </summary>
 public sealed record MediaStreamTiming
 {

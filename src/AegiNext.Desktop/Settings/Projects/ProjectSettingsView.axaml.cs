@@ -11,10 +11,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.Projects;
 
-/// <summary>呈现项目设置并连接本地输入确认及目录选择。</summary>
+/// <summary>Please configure the project settings and establish connections between local inputs, as well as directory selections.</summary>
 public sealed partial class ProjectSettingsView : UserControl
 {
-    /// <summary>加载页面并绑定各字段的确认、恢复事件。</summary>
+    /// <summary>Load the page and bind the confirmation and recovery events for each field.</summary>
     public ProjectSettingsView()
     {
         DataContext = null;

@@ -13,7 +13,7 @@ internal sealed class WorkbenchDockFactory : Factory
     internal Action<IDockable>? CaptureReturnPosition { get; set; }
     internal Func<IDockable, bool>? RestoreFloating { get; set; }
 
-    /// <summary>菜单中的浮动操作在浮窗内用于返回停靠，拖动仍走 SplitToWindow。</summary>
+    /// <summary>The floating operations in the menu are used within the floating window to return to the docked state. Dragging still follows the SplitToWindow convention.</summary>
     public override void FloatDockable(IDockable dockable, DockWindowOptions? options)
     {
         if (RestoreFloating?.Invoke(dockable) != true)
@@ -35,7 +35,7 @@ internal sealed class WorkbenchDockFactory : Factory
         base.FloatAllDockables(dockable, options);
     }
 
-    /// <summary>拖动和菜单共用的浮动入口，必须在移除面板及折叠原容器之前记录位置。</summary>
+    /// <summary>The floating entry shared by the drag and menu must be recorded in its position before removing the panel and folding the original container.</summary>
     public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y,
         double width, double height, DockWindowOptions? options)
     {
@@ -52,7 +52,7 @@ internal sealed class WorkbenchDockFactory : Factory
         HideToolsOnClose = true;
     }
 
-    /// <summary>创建立即呈现的功能标签组，并允许最后一个面板隐藏。</summary>
+    /// <summary>The created function tag group is displayed immediately, and it is possible to hide the last panel if desired.</summary>
     public override IToolDock CreateToolDock()
     {
         var result = new WorkbenchToolDock();
@@ -61,7 +61,7 @@ internal sealed class WorkbenchDockFactory : Factory
         return result;
     }
 
-    /// <summary>创建立即呈现的工作区根，初始化 Dock 所需的固定区集合。</summary>
+    /// <summary>The workspace root is created immediately, and the necessary fixed areas for initializing the Dock are initialized.</summary>
     public override IRootDock CreateRootDock()
     {
         return new WorkbenchRootDock
@@ -73,13 +73,13 @@ internal sealed class WorkbenchDockFactory : Factory
         };
     }
 
-    /// <summary>创建按比例分割的空间容器，不复制其中的功能面板。</summary>
+    /// <summary>Creating a space container with proportional division. The function panels within it are not copied.</summary>
     public override IProportionalDock CreateProportionalDock()
     {
         return new WorkbenchProportionalDock();
     }
 
-    /// <summary>面板脱离空间时取消手势，并安排捕获最新布局。</summary>
+    /// <summary>When the panel exits the space, the gesture is canceled, and efforts are made to capture the latest layout.</summary>
     public override void OnDockableUndocked(IDockable? dockable, DockOperation operation)
     {
         cancelGestures();
@@ -87,7 +87,7 @@ internal sealed class WorkbenchDockFactory : Factory
         changed();
     }
 
-    /// <summary>关闭或隐藏面板前取消正在进行的编辑手势。</summary>
+    /// <summary>Cancel the ongoing editing gestures before closing or hiding the panel.</summary>
     public override bool OnDockableClosing(IDockable? dockable)
     {
         if (dockable?.Id == WorkbenchPanelIds.SUBTITLE_DETAILS && !commitDrafts())
@@ -98,42 +98,42 @@ internal sealed class WorkbenchDockFactory : Factory
         return base.OnDockableClosing(dockable);
     }
 
-    /// <summary>停靠完成后安排捕获最新空间拓扑。</summary>
+    /// <summary>After the docking is completed, it is necessary to capture the latest spatial topology.</summary>
     public override void OnDockableDocked(IDockable? dockable, DockOperation operation)
     {
         base.OnDockableDocked(dockable, operation);
         changed();
     }
 
-    /// <summary>面板隐藏后安排保存显隐状态。</summary>
+    /// <summary>After the panel is hidden, arrange the saving of its display status.</summary>
     public override void OnDockableHidden(IDockable? dockable)
     {
         base.OnDockableHidden(dockable);
         changed();
     }
 
-    /// <summary>面板恢复后安排保存所在标签组及显隐状态。</summary>
+    /// <summary>After the panel is restored, determine the tag group to which it should be saved, as well as its visibility status.</summary>
     public override void OnDockableRestored(IDockable? dockable)
     {
         base.OnDockableRestored(dockable);
         changed();
     }
 
-    /// <summary>面板移动后安排保存标签顺序及空间拓扑。</summary>
+    /// <summary>After the panel is moved, it's necessary to arrange the tags in the correct order and determine the spatial topology.</summary>
     public override void OnDockableMoved(IDockable? dockable)
     {
         base.OnDockableMoved(dockable);
         changed();
     }
 
-    /// <summary>浮窗创建后安排保存窗口及面板布局。</summary>
+    /// <summary>After creating the floating window, arrange the layout of the window and panels.</summary>
     public override void OnWindowAdded(IDockWindow? window)
     {
         base.OnWindowAdded(window);
         changed();
     }
 
-    /// <summary>浮窗移除后安排保存面板的恢复或隐藏结果。</summary>
+    /// <summary>After the floating window is removed, it is necessary to arrange for the restoration of the panel or to hide its contents.</summary>
     public override void OnWindowRemoved(IDockWindow? window)
     {
         base.OnWindowRemoved(window);

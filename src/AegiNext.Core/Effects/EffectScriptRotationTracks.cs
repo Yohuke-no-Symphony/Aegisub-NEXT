@@ -70,7 +70,7 @@ internal static class EffectScriptRotationTracks
         }
         catch (InvalidDataException error)
         {
-            throw new EffectScriptException("三维旋转分量无法合并；轨道数据无效或时间并集、操作数量超出预算。", innerException: error);
+            throw new EffectScriptException("Cannot merge the 3D rotation components. The track data is invalid, or the time union or operation count exceeds the budget.", innerException: error);
         }
     }
 

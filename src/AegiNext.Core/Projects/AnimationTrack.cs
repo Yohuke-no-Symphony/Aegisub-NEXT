@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>同一完整目标的动画；严格递增关键帧与保留源顺序的变换操作互斥。</summary>
+/// <summary>Animations of the same complete target; transform operations that strictly increase keyframes and preserve the original order are mutually exclusive.</summary>
 [method: JsonConstructor]
 public sealed record AnimationTrack(AnimationTrackTarget Target, ImmutableArray<Keyframe> Keyframes)
 {
@@ -18,7 +18,7 @@ public sealed record AnimationTrack(AnimationTrackTarget Target, ImmutableArray<
     [JsonIgnore]
     public AnimationProperty Property => Target.Property;
 
-    /// <summary>创建不携带节点标识的普通属性轨道。</summary>
+    /// <summary>Create a regular attribute track that does not carry node identifiers.</summary>
     public AnimationTrack(AnimationProperty property, ImmutableArray<Keyframe> keyframes)
         : this(new AnimationTrackTarget(property), keyframes)
     {

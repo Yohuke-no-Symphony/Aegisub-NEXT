@@ -12,10 +12,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证分组导航的实际输入、页面映射和本地化布局。</summary>
+/// <summary>Verify the actual input, page mapping, and localization layout of the grouped navigation structure.</summary>
 public sealed class SettingsNavigationUiTests
 {
-    /// <summary>上下键跳过分类标题，并保持导航选中项与页面一致。</summary>
+    /// <summary>Using the up and down keys allows you to skip through the category headings, while keeping the selected items on the screen consistent with the actual content of the page.</summary>
     [AvaloniaFact]
     public void KeyboardNavigationSkipsSectionHeadingsAndOpensTheMatchingPage()
     {
@@ -60,7 +60,7 @@ public sealed class SettingsNavigationUiTests
         }
     }
 
-    /// <summary>分类标题实时切换语言，较小窗口仍能滚动访问所有设置。</summary>
+    /// <summary>The classification title supports real-time language switching. Even when the window is small, it is still possible to access all settings.</summary>
     [AvaloniaTheory]
     [InlineData("en-US", false, 980, 720)]
     [InlineData("en-US", true, 860, 580)]

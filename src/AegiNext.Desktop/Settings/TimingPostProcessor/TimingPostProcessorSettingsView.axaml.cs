@@ -10,12 +10,12 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.TimingPostProcessor;
 
-/// <summary>组合参数输入并转发字段确认操作，不访问工程或播放器。</summary>
+/// <summary>Enter the compose parameters and forward the confirmation operation. Do not access the project or player.</summary>
 public sealed partial class TimingPostProcessorSettingsView : UserControl
 {
     private TimingPostProcessorSettingsViewModel? observedModel;
 
-    /// <summary>加载局部页面并连接数值草稿确认和恢复。</summary>
+    /// <summary>Load the local page and connect the numerical draft for confirmation and restoration.</summary>
     public TimingPostProcessorSettingsView()
     {
         DataContext = null;

@@ -5,13 +5,13 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>呈现各类模态消息窗口共用的正文、附加字段及操作栏。</summary>
+/// <summary>It displays a common text area, additional fields, and operation buttons for various modal message windows.</summary>
 public sealed partial class MessageBoxContent : UserControl
 {
     public static readonly StyledProperty<Control?> InputContentProperty =
         AvaloniaProperty.Register<MessageBoxContent, Control?>(nameof(InputContent));
 
-    /// <summary>加载对话框的共享布局。</summary>
+    /// <summary>Load the shared layout for the dialog box.</summary>
     public MessageBoxContent()
     {
         AvaloniaXamlLoader.Load(this);

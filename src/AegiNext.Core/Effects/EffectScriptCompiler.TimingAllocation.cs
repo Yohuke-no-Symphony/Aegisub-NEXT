@@ -31,7 +31,7 @@ public static partial class EffectScriptCompiler
         var compress = duration < envelope;
         if (compress && script.ShortClipPolicy == EffectScriptShortClipPolicy.REJECT)
         {
-            throw new EffectScriptException($"片段时长 {duration} 小于作用域所需包络 {envelope}，该脚本拒绝应用。", scope.Line, scope.Column);
+            throw new EffectScriptException($"The clip duration {duration} is less than the required envelope for the scope {envelope}, so this script cannot be applied.", scope.Line, scope.Column);
         }
         var numerator = compress ? duration : new(1);
         var denominator = compress ? envelope : new(1);

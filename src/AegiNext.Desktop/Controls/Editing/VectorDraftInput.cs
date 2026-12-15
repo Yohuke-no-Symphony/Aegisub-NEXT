@@ -4,7 +4,7 @@ using Avalonia.Data;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>以同一行编辑二维或三维向量，保留各分量的原始草稿；不拥有工程或提交事务。</summary>
+/// <summary>Edit two-dimensional or three-dimensional vectors in the same line, preserving the original draft of each component; no project or commit actions are involved.</summary>
 public sealed class VectorDraftInput : UserControl
 {
     public static readonly StyledProperty<decimal?> xProperty = AvaloniaProperty.Register<VectorDraftInput, decimal?>(nameof(X), defaultBindingMode: BindingMode.TwoWay);
@@ -40,7 +40,7 @@ public sealed class VectorDraftInput : UserControl
     private bool yInputNameFrozen;
     private bool zInputNameFrozen;
 
-    /// <summary>创建共用验证范围的 X/Y 输入，按需显示 Z 分量。</summary>
+    /// <summary>Create X/Y inputs for shared validation ranges, with the Z component displayed as needed.</summary>
     public VectorDraftInput()
     {
         grid = new Grid { ColumnDefinitions = new("Auto,*,Auto,*"), ColumnSpacing = 6 };
@@ -83,21 +83,21 @@ public sealed class VectorDraftInput : UserControl
     public decimal Maximum { get => GetValue(maximumProperty); set => SetValue(maximumProperty, value); }
     public decimal Increment { get => GetValue(incrementProperty); set => SetValue(incrementProperty, value); }
 
-    /// <summary>绑定可选的第三分量显示状态。</summary>
+    /// <summary>The third optional component is used to indicate the display status.</summary>
     [AssignBinding]
     public BindingBase? HasZBinding
     {
         get => GetBinding(hasZProperty);
         set => SetBinding(hasZProperty, value);
     }
-    /// <summary>绑定分量输入保留双精度原始草稿的状态。</summary>
+    /// <summary>The binding component input retains the state of the double-precision draft.</summary>
     [AssignBinding]
     public BindingBase? PreserveDoublePrecisionBinding
     {
         get => GetBinding(preserveDoublePrecisionProperty);
         set => SetBinding(preserveDoublePrecisionProperty, value);
     }
-    /// <summary>接收 X 数值的绑定；清空时只释放此入口持有的绑定。</summary>
+    /// <summary>Binding for receiving the X value; when cleared, only the bindings held by this entry are released.</summary>
     [AssignBinding]
     public BindingBase? XBinding
     {
@@ -105,7 +105,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(xProperty, value);
     }
 
-    /// <summary>接收 Y 数值的绑定；保留注册属性的默认绑定模式。</summary>
+    /// <summary>Binding for receiving the Y value; retains the default binding mode of registered properties.</summary>
     [AssignBinding]
     public BindingBase? YBinding
     {
@@ -113,7 +113,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(yProperty, value);
     }
 
-    /// <summary>接收可选 Z 数值的绑定。</summary>
+    /// <summary>Receive the bound optional Z value.</summary>
     [AssignBinding]
     public BindingBase? ZBinding
     {
@@ -121,7 +121,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(zProperty, value);
     }
 
-    /// <summary>接收 X 原始草稿的绑定，保留未解析和无效文本。</summary>
+    /// <summary>Bind the draft received from X, retaining unparsed and invalid text.</summary>
     [AssignBinding]
     public BindingBase? XTextBinding
     {
@@ -129,7 +129,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(xTextProperty, value);
     }
 
-    /// <summary>接收 Y 原始草稿的绑定，保留未解析和无效文本。</summary>
+    /// <summary>Bind the draft received from Y, retaining unparsed and invalid text.</summary>
     [AssignBinding]
     public BindingBase? YTextBinding
     {
@@ -137,7 +137,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(yTextProperty, value);
     }
 
-    /// <summary>接收 Z 原始草稿的绑定，保留未解析和无效文本。</summary>
+    /// <summary>Receive the binding of the original draft Z, retaining unparsed and invalid text.</summary>
     [AssignBinding]
     public BindingBase? ZTextBinding
     {
@@ -145,7 +145,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(zTextProperty, value);
     }
 
-    /// <summary>接收各分量共用的最小值绑定。</summary>
+    /// <summary>Receive the minimum value bound shared by each component.</summary>
     [AssignBinding]
     public BindingBase? MinimumBinding
     {
@@ -153,7 +153,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(minimumProperty, value);
     }
 
-    /// <summary>接收各分量共用的最大值绑定。</summary>
+    /// <summary>Receive the maximum value bound shared by each component.</summary>
     [AssignBinding]
     public BindingBase? MaximumBinding
     {
@@ -161,7 +161,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(maximumProperty, value);
     }
 
-    /// <summary>接收各分量共用的拖动步长绑定。</summary>
+    /// <summary>Receive the common drag step length for each component.</summary>
     [AssignBinding]
     public BindingBase? IncrementBinding
     {
@@ -169,7 +169,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(incrementProperty, value);
     }
 
-    /// <summary>接收 X 分量的稳定字段身份绑定。</summary>
+    /// <summary>Receiving the stable field identity binding of the X component.</summary>
     [AssignBinding]
     public BindingBase? XFieldKeyBinding
     {
@@ -177,7 +177,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(xFieldKeyProperty, value);
     }
 
-    /// <summary>接收 Y 分量的稳定字段身份绑定。</summary>
+    /// <summary>Receiving the stable field identity binding for the Y component.</summary>
     [AssignBinding]
     public BindingBase? YFieldKeyBinding
     {
@@ -185,7 +185,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(yFieldKeyProperty, value);
     }
 
-    /// <summary>接收 Z 分量的稳定字段身份绑定。</summary>
+    /// <summary>Stable field identity binding for receiving the Z component.</summary>
     [AssignBinding]
     public BindingBase? ZFieldKeyBinding
     {
@@ -193,7 +193,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(zFieldKeyProperty, value);
     }
 
-    /// <summary>接收 X 分量输入控件的名称绑定。</summary>
+    /// <summary>Bind the name of the control that receives the X component input.</summary>
     [AssignBinding]
     public BindingBase? XInputNameBinding
     {
@@ -201,7 +201,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(xInputNameProperty, value);
     }
 
-    /// <summary>接收 Y 分量输入控件的名称绑定。</summary>
+    /// <summary>Bind the name of the control that receives the Y component input.</summary>
     [AssignBinding]
     public BindingBase? YInputNameBinding
     {
@@ -209,7 +209,7 @@ public sealed class VectorDraftInput : UserControl
         set => SetBinding(yInputNameProperty, value);
     }
 
-    /// <summary>接收 Z 分量输入控件的名称绑定。</summary>
+    /// <summary>Bind the name of the control that receives the Z component input.</summary>
     [AssignBinding]
     public BindingBase? ZInputNameBinding
     {
@@ -281,7 +281,7 @@ public sealed class VectorDraftInput : UserControl
         }
     }
 
-    /// <summary>按稳定分量字段标识定位输入；不依赖宿主 XAML 的名称范围。</summary>
+    /// <summary>Locate the input based on the field identifier of the stable component; does not depend on the name range of the host XAML.</summary>
     public bool FocusField(string fieldKey)
     {
         var input = FindFieldInput(fieldKey);
@@ -302,7 +302,7 @@ public sealed class VectorDraftInput : UserControl
         }
     }
 
-    /// <summary>返回本控件数值输入对应的稳定字段身份。</summary>
+    /// <summary>Returns the stable field identifier corresponding to the numerical input of this control.</summary>
     public string? GetInputField(NumericDraftInput input)
     {
         return ReferenceEquals(input, xInput) ? XFieldKey : ReferenceEquals(input, yInput) ? YFieldKey :

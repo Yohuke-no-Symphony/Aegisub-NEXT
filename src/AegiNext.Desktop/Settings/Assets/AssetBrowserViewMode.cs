@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings.Assets;
 
-/// <summary>素材浏览器的个人显示方式。</summary>
+/// <summary>The personal display mode for the material browser.</summary>
 public enum AssetBrowserViewMode
 {
     LIST,

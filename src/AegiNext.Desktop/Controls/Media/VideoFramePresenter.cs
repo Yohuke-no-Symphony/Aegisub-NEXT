@@ -6,13 +6,13 @@ using AegiNext.Media.Preview;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>持有并释放视频预览位图的呈现控件，重挂到其他宿主时保留当前画面。</summary>
+/// <summary>The control used to hold and release the video preview image. It retains the current screen when reattached to another host.</summary>
 public sealed class VideoFramePresenter : Image, IDisposable
 {
     private readonly VideoFrameSurface surface = new();
     private bool disposed;
 
-    /// <summary>呈现已由播放控制器验证请求身份的帧。</summary>
+    /// <summary>The frames whose identities have been verified by the playback controller are displayed here.</summary>
     public void Present(SdrVideoFrame frame)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -21,7 +21,7 @@ public sealed class VideoFramePresenter : Image, IDisposable
         InvalidateVisual();
     }
 
-    /// <summary>清空并释放当前预览，不影响播放会话。</summary>
+    /// <summary>Clearing and releasing the current preview does not affect the ongoing playback session.</summary>
     public void Clear()
     {
         Source = null;

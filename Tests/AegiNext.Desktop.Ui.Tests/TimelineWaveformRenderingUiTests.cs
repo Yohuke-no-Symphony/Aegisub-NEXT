@@ -19,7 +19,7 @@ public sealed class TimelineWaveformRenderingUiTests
     private static readonly double[] quietSpectrumTimes = [12.07, 12.17, 12.27, 12.37, 12.47, 13.07, 13.17, 13.27, 13.37, 13.47];
     private static readonly double[] peakSpectrumTimes = [12.57, 12.67, 12.77, 12.87, 12.97];
 
-    /// <summary>独立频谱没有峰值时不会生成旧式波形回退。</summary>
+    /// <summary>When there are no peaks in the independent spectrum, traditional waveform retraction will not occur.</summary>
     [AvaloniaFact]
     public void LevelsOnlySpectrumDoesNotInventWaveformPeaks()
     {
@@ -111,7 +111,7 @@ public sealed class TimelineWaveformRenderingUiTests
             var last = (int)timeline.Bounds.Width - 3;
             var redColumns = Enumerable.Range(first, last - first).Count(x => IsRed(image.GetPixel(x, y)));
             Assert.True(redColumns >= (last - first) * 0.95,
-                $"放大后的峰值包络只覆盖 {redColumns}/{last - first} 个像素列。");
+                $"The zoomed peak envelope covers only {redColumns}/{last - first} pixel columns.");
             Save(image, "timeline-waveform-coarse-enlarged.png");
         }
         finally
@@ -296,7 +296,7 @@ public sealed class TimelineWaveformRenderingUiTests
             Assert.True(IsRed(image.GetPixel(TimeX(timeline, 1d / 3 - 0.02), y)));
             for (var x = TimeX(timeline, 1d / 3 + 0.02); x < timeline.Bounds.Width - 2; x++)
             {
-                Assert.False(IsRed(image.GetPixel(x, y)), $"音频结束后仍在像素 {x} 绘制波形。");
+                Assert.False(IsRed(image.GetPixel(x, y)), $"The waveform is still being drawn at pixel {x} after the audio has ended.");
             }
 
             timeline.SetWaveform(null, overview, MediaTime.Zero);

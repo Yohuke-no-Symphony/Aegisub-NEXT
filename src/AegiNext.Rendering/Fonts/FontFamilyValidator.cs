@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>从原始 OpenType、TTC 或 OTC 字节校验字体族，并验证可完整打开其字体 face。</summary>
+/// <summary>Validate the font family from the original OpenType, TTC, or OTC bytes, and ensure that the font face can be opened completely.</summary>
 public sealed class FontFamilyValidator : IFontFamilyValidator
 {
     /// <inheritdoc />

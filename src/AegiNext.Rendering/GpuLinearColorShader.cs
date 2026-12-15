@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering;
 
-/// <summary>避免 GPU 字形 atlas 对常量颜色折叠时截断 HDR；输出保留预乘线性 RGBA。</summary>
+/// <summary>Avoid truncating the GPU glyph atlas when folding constant colors HDR; the output retains pre-multiplied linearity RGBA.</summary>
 internal sealed class GpuLinearColorShader : IDisposable
 {
     private readonly SKRuntimeEffect effect = SKRuntimeEffect.CreateShader(

@@ -112,9 +112,9 @@ internal sealed class DecoderFixture : IDisposable
     private static string GetToolPath(string name)
     {
         var path = Environment.GetEnvironmentVariable(name);
-        Assert.False(string.IsNullOrWhiteSpace(path), $"已启用解码测试，必须显式提供 {name}。");
-        Assert.True(Path.IsPathFullyQualified(path), $"{name} 必须是完整路径。");
-        Assert.True(File.Exists(path), $"{name} 指向的工具不存在：{path}");
+        Assert.False(string.IsNullOrWhiteSpace(path), $"Set {name} explicitly when decoder tests are enabled.");
+        Assert.True(Path.IsPathFullyQualified(path), $"{name} must be a full path.");
+        Assert.True(File.Exists(path), $"The tool configured by {name} does not exist: {path}");
         return path;
     }
 
@@ -122,7 +122,7 @@ internal sealed class DecoderFixture : IDisposable
     {
         var result = await MediaToolProcess.RunAsync(executable, arguments, TimeSpan.FromSeconds(60),
             1024 * 1024, 1024 * 1024, CancellationToken.None);
-        Assert.True(result.ExitCode == 0, $"{executable} 退出码 {result.ExitCode}：{result.StandardError}");
+        Assert.True(result.ExitCode == 0, $"{executable} exited with code {result.ExitCode}: {result.StandardError}");
         return result.StandardOutput;
     }
 }

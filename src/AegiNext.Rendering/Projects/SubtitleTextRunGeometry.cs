@@ -3,7 +3,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>不持有原生字形资源的排版 run 快照；基线与墨迹边界使用字幕局部坐标。</summary>
+/// <summary>The layout run that does not hold native glyph resources; the baseline and ink boundary use subtitle local coordinates.</summary>
 public sealed record SubtitleTextRunGeometry(int Utf16Start, int Utf16Length, int LineIndex,
     SubtitleStyle Style, SKPoint Baseline, SKRect Bounds)
 {

@@ -1,7 +1,7 @@
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 单个 mastering display 元数据条目，色度与 cd/m² 亮度保留精确比值；来源由流或帧容器表达。
+/// For each mastering display metadata entry, the colorfulness and brightness in cd/m² are maintained with precise ratios. The source of these values is indicated by the stream or frame container.
 /// </summary>
 public sealed record MediaMasteringDisplayInfo
 {

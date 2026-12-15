@@ -3,10 +3,10 @@ using Spectre.Console;
 
 namespace AegiNext.Cli;
 
-/// <summary>参数和向导共用的字幕转换与原子写入流程。</summary>
+/// <summary>The subtitle conversion process shared by parameters and wizards, as well as the atomic writing process.</summary>
 public sealed class ConvertRunner(CliRuntime runtime, ISubtitleConversionService conversion)
 {
-    /// <summary>验证参数、补齐输入并在接受诊断后提交输出。</summary>
+    /// <summary>Verify the parameters, complete the input, and submit the output after accepting the diagnosis.</summary>
     public async Task<int> RunAsync(ConvertSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -103,7 +103,7 @@ public sealed class ConvertRunner(CliRuntime runtime, ISubtitleConversionService
         return normalized;
     }
 
-    /// <summary>elrc（增强型 LRC）与 lrc 共用 .lrc 扩展名。</summary>
+    /// <summary>Elrc (enhanced LRC) shares the .lrc extension with lrc.</summary>
     internal static string TargetExtension(string target)
     {
         return target == "elrc" ? "lrc" : target;

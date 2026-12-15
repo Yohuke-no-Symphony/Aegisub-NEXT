@@ -9,12 +9,12 @@ using Markdown.Avalonia;
 
 namespace AegiNext.Desktop.Updates;
 
-/// <summary>显示 GitHub 发布说明与更新检查结果的非模态窗口。</summary>
+/// <summary>Displays a non-modal window for instructions and update results for GitHub.</summary>
 public sealed class UpdateCheckWindow : Window, IWindowTitleBarHost
 {
     private IWindowChrome? chrome;
 
-    /// <summary>创建不执行检查的 XAML 设计宿主。</summary>
+    /// <summary>Create a XAML design host that does not perform any checks.</summary>
     public UpdateCheckWindow() : this(new(new(UpdateCheckStatus.UP_TO_DATE, ApplicationVersion.Current),
         UpdateChannel.INCLUDE_PRERELEASE, () => Task.CompletedTask, _ => Task.FromResult(false)))
     {

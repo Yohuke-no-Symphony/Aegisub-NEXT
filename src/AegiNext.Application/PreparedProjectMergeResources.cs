@@ -1,6 +1,6 @@
 namespace AegiNext.Application;
 
-/// <summary>管理合并资源的暂存、发布与接受；编辑撤销后保留已接受文件供重做。</summary>
+/// <summary>Manage the temporary storage, publication, and acceptance of merged resources. Edit and retain accepted files for subsequent use.</summary>
 public sealed class PreparedProjectMergeResources : IAsyncDisposable
 {
     private readonly PreparedProjectResourceFiles files;
@@ -12,13 +12,13 @@ public sealed class PreparedProjectMergeResources : IAsyncDisposable
         files = new(resources, destinationDirectory, stagingDirectory);
     }
 
-    /// <summary>资源路径已准备为目标工程位置的来源快照。</summary>
+    /// <summary>The resource path has been prepared as the source snapshot of the target project position.</summary>
     public IReadOnlyList<ProjectMergeSource> Sources { get; }
 
-    /// <summary>原子发布资源，失败时撤回本次新建文件。</summary>
+    /// <summary>If there is a failure in releasing atomic resources, the newly created file will be rolled back.</summary>
     public Task CommitAsync(CancellationToken cancellationToken = default) => files.CommitAsync(cancellationToken);
 
-    /// <summary>在工程编辑成功后接受文件。</summary>
+    /// <summary>Accept the file after successfully editing the project.</summary>
     public void Accept() => files.Accept();
 
     /// <inheritdoc />

@@ -8,13 +8,13 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>通过显式草稿和可选动画命令组合属性行，编辑目标与事务由宿主协调层管理。</summary>
+/// <summary>By using the properties of the draft and optional animation commands, the editing of targets and transactions is managed by the host coordination layer.</summary>
 public sealed partial class AnimationPropertyRowControl : UserControl
 {
     public static readonly RoutedEvent<RoutedEventArgs> AnimationOptionsRequestedEvent =
         RoutedEvent.Register<AnimationPropertyRowControl, RoutedEventArgs>(nameof(AnimationOptionsRequested), RoutingStrategies.Bubble);
 
-    /// <summary>请求宿主打开此属性行的动画设置。</summary>
+    /// <summary>Requesting the host to enable the animation settings for this property row.</summary>
     public event EventHandler<RoutedEventArgs> AnimationOptionsRequested
     {
         add => AddHandler(AnimationOptionsRequestedEvent, value);
@@ -102,14 +102,14 @@ public sealed partial class AnimationPropertyRowControl : UserControl
     public static readonly StyledProperty<string?> AnimationOptionsHintProperty =
         AvaloniaProperty.Register<AnimationPropertyRowControl, string?>(nameof(AnimationOptionsHint), null);
 
-    /// <summary>宿主提供的属性设置命令，控件只传递本地操作。</summary>
+    /// <summary>The property setting commands provided by the host allow the control to perform operations only locally.</summary>
     public ICommand? AnimationOptionsCommand
     {
         get => GetValue(AnimationOptionsCommandProperty);
         set => SetValue(AnimationOptionsCommandProperty, value);
     }
 
-    /// <summary>设置按钮的提示及无障碍名称。</summary>
+    /// <summary>Set the prompts and accessible names for the buttons.</summary>
     public string? AnimationOptionsHint
     {
         get => GetValue(AnimationOptionsHintProperty);
@@ -123,7 +123,7 @@ public sealed partial class AnimationPropertyRowControl : UserControl
     private readonly Button keyframeButton;
     private readonly Button resetButton;
 
-    /// <summary>创建保留原始输入、支持标题拖拽及窄面板布局的属性行。</summary>
+    /// <summary>Create columns that retain the original input format, support dragging titles, and have a narrow panel layout.</summary>
     public AnimationPropertyRowControl()
     {
         AvaloniaXamlLoader.Load(this);
@@ -224,21 +224,21 @@ public sealed partial class AnimationPropertyRowControl : UserControl
         set => SetValue(ScalarInputNameProperty, value);
     }
 
-    /// <summary>取得或设置向量编辑器的运行时名称，保持宿主字段定位入口。</summary>
+    /// <summary>Gets or sets the runtime name of the vector editor. This value remains fixed, regardless of the host field's positioning.</summary>
     public string VectorInputName
     {
         get => GetValue(VectorInputNameProperty);
         set => SetValue(VectorInputNameProperty, value);
     }
 
-    /// <summary>取得或设置添加关键帧按钮的运行时名称。</summary>
+    /// <summary>Gets or sets the runtime name of the keyframe addition button.</summary>
     public string KeyframeButtonName
     {
         get => GetValue(KeyframeButtonNameProperty);
         set => SetValue(KeyframeButtonNameProperty, value);
     }
 
-    /// <summary>取得或设置重置动画按钮的运行时名称。</summary>
+    /// <summary>Gets or sets the runtime name of the reset animation button.</summary>
     public string ResetButtonName
     {
         get => GetValue(ResetButtonNameProperty);
@@ -293,14 +293,14 @@ public sealed partial class AnimationPropertyRowControl : UserControl
         set => SetValue(ShowAnimationActionsProperty, value);
     }
 
-    /// <summary>取得或设置属性行的分隔线宽度；零宽度用于不需要分隔线的静态参数。</summary>
+    /// <summary>Determines or sets the width of the separator line for attribute rows. A value of zero indicates that no separator line is required for static parameters.</summary>
     public Thickness SeparatorThickness
     {
         get => GetValue(SeparatorThicknessProperty);
         set => SetValue(SeparatorThicknessProperty, value);
     }
 
-    /// <summary>取得或设置标题、编辑器与操作区共用的行内边距。</summary>
+    /// <summary>Gets or sets the inline padding for the title, editor, and operation area.</summary>
     public Thickness RowPadding
     {
         get => GetValue(RowPaddingProperty);
@@ -367,20 +367,20 @@ public sealed partial class AnimationPropertyRowControl : UserControl
         set => SetValue(ResetCommandProperty, value);
     }
 
-    /// <summary>取得或设置传给宿主动画设置、添加和重置命令的通用参数。</summary>
+    /// <summary>Gets or sets the general parameters that are passed to the destination action settings, as well as for adding and resetting commands.</summary>
     public object? CommandParameter
     {
         get => GetValue(CommandParameterProperty);
         set => SetValue(CommandParameterProperty, value);
     }
 
-    /// <summary>判断完整属性或分量字段是否属于当前行。</summary>
+    /// <summary>Determine whether the complete attribute or component field belongs to the current row.</summary>
     public bool OwnsField(string? field)
     {
         return field is not null && (field == FieldKey || field == XFieldKey || field == YFieldKey || HasZ && field == ZFieldKey);
     }
 
-    /// <summary>将焦点定位到当前行内的属性或分量输入。</summary>
+    /// <summary>Focus the pointer onto the attribute or component of the current line.</summary>
     public bool FocusField(string? field)
     {
         if (!OwnsField(field))
@@ -399,7 +399,7 @@ public sealed partial class AnimationPropertyRowControl : UserControl
         return scalar.FocusInput();
     }
 
-    /// <summary>将本地数值输入映射到宿主提供的稳定字段标识，供字段恢复使用。</summary>
+    /// <summary>Map the local numerical values to the stable field identifiers provided by the host, afin that these fields can be used for recovery purposes.</summary>
     public string? GetInputField(Control source)
     {
         var input = source.GetSelfAndVisualAncestors().OfType<NumericDraftInput>().FirstOrDefault();

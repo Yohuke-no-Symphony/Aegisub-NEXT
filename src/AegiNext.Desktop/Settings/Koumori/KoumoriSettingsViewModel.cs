@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Koumori;
 
-/// <summary>自动打轴设置草稿，非法距离不改变已经生效的偏好。</summary>
+/// <summary>The automatic timing setting is in the draft state. The changed illegal distance does not affect the already effective preferences.</summary>
 public sealed class KoumoriSettingsViewModel : ObservableObject
 {
     private readonly KoumoriModelSourceChoice[] modelSources =
@@ -19,7 +19,7 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
     private bool invalidDirectory;
     private bool refreshingSources;
 
-    /// <summary>从持久化快照构造独立页面。</summary>
+    /// <summary>Create independent pages from persistent snapshots.</summary>
     public KoumoriSettingsViewModel(WorkbenchPreferences value)
     {
         preferences = value.Koumori;
@@ -64,7 +64,7 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
         set => SetProperty(ref maximumSnapMillisecondsText, value);
     }
 
-    /// <summary>确认距离；无效内容保留供用户修正。</summary>
+    /// <summary>Confirm the distance; invalid entries will be retained for user correction.</summary>
     public bool CommitMaximumSnapMilliseconds()
     {
         if (!int.TryParse(MaximumSnapMillisecondsText, NumberStyles.Integer, CultureInfo.CurrentCulture, out var value) ||
@@ -79,7 +79,7 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>撤回距离草稿。</summary>
+    /// <summary>Roll back the draft.</summary>
     public void RestoreMaximumSnapMilliseconds()
     {
         MaximumSnapMillisecondsText = Format(preferences.MaximumSnapMilliseconds);
@@ -87,7 +87,7 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>同步已保存快照，同时保留正在编辑的草稿。</summary>
+    /// <summary>Synchronize the saved snapshot while retaining the draft being edited.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         if (MaximumSnapMillisecondsText == Format(preferences.MaximumSnapMilliseconds))
@@ -103,7 +103,7 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
         RefreshPreferences();
     }
 
-    /// <summary>刷新动态验证信息。</summary>
+    /// <summary>Refresh the dynamic verification information.</summary>
     public void RefreshLanguage()
     {
         refreshingSources = true;

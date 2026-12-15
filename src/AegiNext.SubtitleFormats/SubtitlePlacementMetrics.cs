@@ -2,5 +2,5 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>以工程像素表示的排版基准位置、局部轴心与墨迹边界；空白使用渲染器的逻辑边界。</summary>
+/// <summary>The position of the layout reference in project pixels, the local axis, and the ink boundary; blank spaces use the logical boundaries of the renderer.</summary>
 public sealed record SubtitlePlacementMetrics(ScenePoint BasePosition, ScenePoint Pivot, ScenePoint BoundsOrigin, ScenePoint BoundsSize);

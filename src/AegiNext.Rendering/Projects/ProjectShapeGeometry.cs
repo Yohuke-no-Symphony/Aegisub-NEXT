@@ -3,10 +3,10 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>将工程共享轮廓投影为 Skia 路径，供绘制、命中和画布轮廓显示使用。</summary>
+/// <summary>The project shares the contour as a Skia path, which is used for drawing, intersection detection, and displaying the canvas contour.</summary>
 public static class ProjectShapeGeometry
 {
-    /// <summary>创建局部坐标路径；调用方负责释放。</summary>
+    /// <summary>Create local coordinate paths; the caller is responsible for releasing them.</summary>
     public static SKPath CreatePath(LayerShape shape)
     {
         var geometry = ShapeGeometry.CreatePath(shape);

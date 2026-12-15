@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>效果库导出入口、导入预览与本地状态；存储、文件选择和任务由协调器拥有。</summary>
+/// <summary>Export port, import preview, and local status of the effect library; storage, file selection, and tasks are managed by the coordinator.</summary>
 public sealed class EffectLibraryTransferViewModel : ObservableObject, IDisposable
 {
     private IReadOnlyList<EffectLibraryImportRowViewModel> rows = [];
@@ -17,7 +17,7 @@ public sealed class EffectLibraryTransferViewModel : ObservableObject, IDisposab
     private string? statusKey;
     private object[] statusArguments = [];
 
-    /// <summary>创建与库页选中无关的导出入口及导入命令。</summary>
+    /// <summary>Create export ports that are unrelated to the selected library pages, as well as import commands.</summary>
     public EffectLibraryTransferViewModel()
     {
         ImportCommand = new(() => ImportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy);
@@ -112,7 +112,7 @@ public sealed class EffectLibraryTransferViewModel : ObservableObject, IDisposab
         NotifyPreview();
     }
 
-    /// <summary>刷新所有展示标签，保留格式、计划、输入名称与行决策。</summary>
+    /// <summary>Refresh all displayed tags, while retaining the format, plan, name, and row configuration.</summary>
     public void RefreshLanguage()
     {
         foreach (var row in Rows)
@@ -125,7 +125,7 @@ public sealed class EffectLibraryTransferViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>解除本地行和命令请求订阅；不影响应用共享仓库。</summary>
+    /// <summary>Discontinued local row and command request subscriptions; this does not affect the application's access to the shared repository.</summary>
     public void Dispose()
     {
         if (disposed)

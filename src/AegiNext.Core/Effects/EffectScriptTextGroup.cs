@@ -1,4 +1,4 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>脚本分组在原字幕文字中的连续 UTF-16 范围；解析结果始终位于完整字素边界。</summary>
+/// <summary>The script group is located within the continuous UTF-16 range in the original subtitle text; the parsing result always occurs at the boundaries of complete grapheme.</summary>
 public sealed record EffectScriptTextGroup(int Utf16Start, int Utf16Length);

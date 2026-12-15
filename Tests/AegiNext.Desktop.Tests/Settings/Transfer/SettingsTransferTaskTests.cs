@@ -135,7 +135,7 @@ public sealed class SettingsTransferTaskTests
         Assert.ThrowsAny<OperationCanceledException>(() => UserSettingsBundleStore.Deserialize(bytes, cancellation.Token));
     }
 
-    /// <summary>标签库写入与恢复暂存共用设置资源，暂存等待个人库操作完成。</summary>
+    /// <summary>The tag library uses shared settings for writing and restoring data. The restoration process waits for the personal library operations to complete.</summary>
     [Fact]
     public async Task RestoreStagingWaitsForAnActiveColorTagOperation()
     {

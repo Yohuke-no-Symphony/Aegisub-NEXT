@@ -407,15 +407,15 @@ internal sealed partial class EffectsPanelViewModel : ObservableObject
 
     public ICommand DeleteKeyframeCommand { get; }
 
-    /// <summary>同步图层及多选标识。</summary>
+    /// <summary>Synchronize layers and select multiple items.</summary>
     public void SelectLayer(Guid id, Guid[] selectedIds) => session.SelectLayer(id, selectedIds);
-    /// <summary>提交画布完成后的变换与路径参数。</summary>
+    /// <summary>Commit the transform and path parameters after completing the canvas submission.</summary>
     public Task CommitCanvasAsync(CanvasLayerEditEventArgs value) => session.CommitCanvasAsync(value);
-    /// <summary>提交所有面板的有效草稿。</summary>
+    /// <summary>Commit all the valid drafts for the panels.</summary>
     public void CommitDrafts() => session.TryCommitDrafts(false);
 
     public void RestoreField(string fieldKey) => session.RestoreEffectDraftField(fieldKey);
-    /// <summary>向工作台报告画布资源或工程渲染失败。</summary>
+    /// <summary>Reporting that the canvas resources or project rendering failed to the workbench.</summary>
     public void ReportRenderingError(Exception error) => session.ShowError(error);
     public string PositionXText
     {
@@ -467,7 +467,7 @@ internal sealed partial class EffectsPanelViewModel : ObservableObject
         get => keyframeValueText;
         set => SetProperty(ref keyframeValueText, value);
     }
-    /// <summary>提交用户选择的混合模式。</summary>
+    /// <summary>Commit the mixed mode selected by the user.</summary>
     public void CommitBlend(int value)
     {
         if (refreshingChoices)
@@ -477,7 +477,7 @@ internal sealed partial class EffectsPanelViewModel : ObservableObject
         Blend = value;
         session.TryCommitDrafts();
     }
-    /// <summary>提交用户选择的关键帧插值。</summary>
+    /// <summary>Commit the keyframes selected by the user for interpolation.</summary>
     public void CommitInterpolation(int value)
     {
         if (refreshingChoices)
@@ -530,7 +530,7 @@ internal sealed partial class EffectsPanelViewModel : ObservableObject
             }
         }
     }
-    /// <summary>提交用户选择的路径朝向状态。</summary>
+    /// <summary>Commit the path selected by the user to the desired state.</summary>
     public void CommitOrientPath(bool value)
     {
         OrientPath = value;

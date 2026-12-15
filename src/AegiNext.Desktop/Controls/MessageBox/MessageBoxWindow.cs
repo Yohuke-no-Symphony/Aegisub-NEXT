@@ -9,7 +9,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>管理消息窗口的模态外观、键盘操作和完成生命周期。</summary>
+/// <summary>Manages the modal interface, keyboard interactions, and lifecycle of the message window.</summary>
 public class MessageBoxWindow : Window, IWindowTitleBarHost
 {
     private readonly HashSet<Key> pressedKeys = [];

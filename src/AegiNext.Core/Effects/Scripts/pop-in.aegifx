@@ -1,4 +1,4 @@
-# 倍率作用于应用前的完整缩放向量，保留已有的非等比缩放。
+# Apply the factor to the full original scale vector to preserve nonuniform scaling.
 effect "pop-in" version 3
 short-clip compress
 

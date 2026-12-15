@@ -5,10 +5,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>以独立源偏移和播放速度映射图片内容时间，不使用通用图层动画偏移。</summary>
+/// <summary>Use independent source offsets and playback speeds to determine the timing of image content. Do not use standard layer animations for offsets.</summary>
 public static class ImagePlaybackTiming
 {
-    /// <summary>计算工程时刻对应的有符号图片源时间；静态图片始终返回零。</summary>
+    /// <summary>Calculate the symbolic image source time corresponding to the project time; static images always return zero.</summary>
     public static MediaTime GetSourceTime(ProjectLayer layer, MediaTime projectTime)
     {
         ArgumentNullException.ThrowIfNull(layer);
@@ -16,14 +16,14 @@ public static class ImagePlaybackTiming
             ? playback.SourceOffset + Scale(projectTime - layer.Start, playback.Speed) : MediaTime.Zero;
     }
 
-    /// <summary>裁剪左边界时移动源偏移；保持未裁掉部分在相同工程时间的图片相位。</summary>
+    /// <summary>When trimming the left boundary, move the source offset; keep the parts that have not been trimmed in phase with the images in the same project.</summary>
     public static ImagePlayback Crop(ImagePlayback playback, MediaTime startOffset)
     {
         ArgumentNullException.ThrowIfNull(playback);
         return startOffset == MediaTime.Zero ? playback : playback with { SourceOffset = playback.SourceOffset + Scale(startOffset, playback.Speed) };
     }
 
-    /// <summary>按速度的往返十进制表示精确缩放时间；不可表示的结果拒绝提交。</summary>
+    /// <summary>Committing the result that cannot be represented accurately requires precise scaling of time in decimal form based on speed. Such results should not be committed.</summary>
     public static MediaTime Scale(MediaTime time, double speed)
     {
         if (!double.IsFinite(speed) || speed <= 0)

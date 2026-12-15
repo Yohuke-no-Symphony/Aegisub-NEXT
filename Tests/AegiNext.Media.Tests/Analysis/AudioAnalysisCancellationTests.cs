@@ -3,10 +3,10 @@ using AegiNext.Media.Analysis;
 
 namespace AegiNext.Media.Tests.Analysis;
 
-/// <summary>验证视口替换仅取消读取等待，完整缓存构建和独立细节解码仍可继续。</summary>
+/// <summary>Validation of the viewport replacement only cancels the read wait; the complete cache construction and independent detail decoding can continue as usual.</summary>
 public sealed class AudioAnalysisCancellationTests
 {
-    /// <summary>接纳前拒绝取消请求，不替换当前有效视口，也不重启完整扫描。</summary>
+    /// <summary>Reject the cancellation request before acceptance. Do not replace the currently active viewport, nor restart the full scan process.</summary>
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -47,11 +47,11 @@ public sealed class AudioAnalysisCancellationTests
         Assert.Equal(4L * WaveformAnalyzer.SAMPLE_RATE, source.FramesRead);
     }
 
-    /// <summary>已关闭入口仍优先抛出释放异常，不因传入取消令牌改变原有契约。</summary>
+    /// <summary>Even when the entrance is closed, exceptions for releasing resources are still prioritized. The original contract remains unchanged, regardless of any cancellation tokens provided.</summary>
     [Fact]
     public async Task ClosedSessionsKeepTheirDisposedContractEvenForAlreadyCanceledRequests()
     {
-        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("不应打开 PCM 源。"),
+        await using var session = new AudioAnalysisSession(_ => throw new InvalidOperationException("Do not open the PCM source."),
             new(MediaTime.Zero), new(4));
         await session.DisposeAsync();
         using var canceled = new CancellationTokenSource();
@@ -67,7 +67,7 @@ public sealed class AudioAnalysisCancellationTests
         });
     }
 
-    /// <summary>视口取消及时结束等待，缓存构建继续完成，并服务后续有效请求。</summary>
+    /// <summary>The viewport cancels the pending operations, allowing the cache construction to continue and serving subsequent valid requests.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -99,7 +99,7 @@ public sealed class AudioAnalysisCancellationTests
         Assert.Equal(0, source.CancelCount);
     }
 
-    /// <summary>小时级媒体的极细波形替换只读取最终局部范围，不启动全片缓存。</summary>
+    /// <summary>For hour-level media, the extremely fine waveforms only read the final local range, without initiating full-copy caching.</summary>
     [Theory]
     [InlineData(7200)]
     [InlineData(10800)]
@@ -114,7 +114,7 @@ public sealed class AudioAnalysisCancellationTests
         await using var session = new AudioAnalysisSession(_ =>
         {
             Interlocked.Increment(ref builds);
-            throw new InvalidOperationException("极细波形不得打开完整扫描源。");
+            throw new InvalidOperationException("The extremely fine waveform cannot be opened from a complete scan source.");
         }, new(MediaTime.Zero), new(duration), CACHE_BYTES, detailSourceFactory: _ => source);
         var first = session.GetWindowAsync(new(new(duration / 2), 32, 64), false);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));

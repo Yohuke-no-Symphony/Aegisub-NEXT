@@ -14,7 +14,7 @@ public sealed partial class SubtitleTimelineControl
     public bool IsClassicTimingEnabled { get; set; }
     public event EventHandler<TimelineClassicTimingEventArgs>? ClassicTimingRequested;
 
-    /// <summary>仅更新新字幕的显示范围，保留轨道行、选择和导航手势。</summary>
+    /// <summary>Only the display range of the new subtitle is updated, while the track rows, selection, and navigation gestures are retained.</summary>
     public void SetTimingPreview(TimelineTimingPreview? value)
     {
         if (timingPreview == value)

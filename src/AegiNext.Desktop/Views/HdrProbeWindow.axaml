@@ -6,12 +6,12 @@
   <Grid RowDefinitions="Auto,*,Auto" Margin="20" RowSpacing="14">
     <Grid ColumnDefinitions="*,Auto">
       <StackPanel Spacing="4">
-        <TextBlock Text="HDR 预览" FontSize="22" FontWeight="SemiBold" />
-        <TextBlock Text="0 · 0.18 · 0.5 · 1 · 2 · 4 × 参考白" Opacity="0.6" />
+        <TextBlock Text="HDR Preview" FontSize="22" FontWeight="SemiBold" />
+        <TextBlock Text="0 · 0.18 · 0.5 · 1 · 2 · 4 × reference white" Opacity="0.6" />
       </StackPanel>
-      <Button Grid.Column="1" Name="CloseButton" Content="关闭" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Name="CloseButton" Content="Close" VerticalAlignment="Center" />
     </Grid>
     <Border Grid.Row="1" Name="PreviewSlot" Background="Black" />
-    <TextBlock Grid.Row="2" Name="StatusText" Text="正在初始化原生预览…" TextWrapping="Wrap" />
+    <TextBlock Grid.Row="2" Name="StatusText" Text="Initializing native preview…" TextWrapping="Wrap" />
   </Grid>
 </Window>

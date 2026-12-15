@@ -5,10 +5,10 @@ using AegiNext.Testing.SubtitleFormats;
 
 namespace AegiNext.SubtitleFormats.Tests;
 
-/// <summary>验证公开文件出口只覆盖共享样式表之外的必要差异。</summary>
+/// <summary>Verification indicates that public file exports only cover those differences that are necessary, aside from shared style sheets.</summary>
 public sealed class AssCompactStyleExportTests
 {
-    /// <summary>相同基础样式的普通文字直接引用一个样式表项，不展开正文。</summary>
+    /// <summary>For ordinary text of the same basic style, simply reference a style table entry without expanding the text itself.</summary>
     [Fact]
     public void PlainMainStyleProducesOnlyTextAndOneSharedStyle()
     {
@@ -23,7 +23,7 @@ public sealed class AssCompactStyleExportTests
         Assert.Equal(second, document.Subtitles[1]);
     }
 
-    /// <summary>只编辑导出样式表就能改变没有局部覆盖的文字。</summary>
+    /// <summary>Just by editing the export style sheet, it is possible to change the text that has not been partially overwritten.</summary>
     [Theory]
     [InlineData("Fontname", "Edited Family")]
     [InlineData("Fontsize", "60")]
@@ -59,7 +59,7 @@ public sealed class AssCompactStyleExportTests
         }
     }
 
-    /// <summary>恢复基础样式不冻结旧字号，保留真正的局部字号覆盖。</summary>
+    /// <summary>Restoring the basic style does not freeze the old font sizes; true local font size overrides are still preserved.</summary>
     [Fact]
     public void FontSizeOverrideAndReturnToBaseFollowLaterStyleTableEdits()
     {
@@ -69,7 +69,7 @@ public sealed class AssCompactStyleExportTests
         Assert.Equal(new double[] { 60, 40, 60 }, Enumerable.Range(0, 3).Select(offset => StyleAt(changed, offset).FontSize));
     }
 
-    /// <summary>返回基础字体或颜色时继续继承表值，局部覆盖维持自身值。</summary>
+    /// <summary>When returning the base font or color, it continues to inherit the table-valued data. The local overrides maintain their own values.</summary>
     [Theory]
     [InlineData("Fontname", "Edited Family", @"A{\fnOther Family}B{\r}C")]
     [InlineData("PrimaryColour", "&H000000FF", @"A{\1c&HFF0000&}B{\r}C")]
@@ -90,7 +90,7 @@ public sealed class AssCompactStyleExportTests
         }
     }
 
-    /// <summary>只在原生精度不同但导出编码相同时，不产生虚假的局部覆盖。</summary>
+    /// <summary>False local overwriting only occurs when the native precision differs but the export encoding is the same.</summary>
     [Fact]
     public void QuantizedColorAndAlphaUseTheExportedStyleAsTheirBaseline()
     {
@@ -109,7 +109,7 @@ public sealed class AssCompactStyleExportTests
         Assert.Equal(StyleAt(imported, 0).Fill, StyleAt(imported, 2).Fill);
     }
 
-    /// <summary>九位小数编码相同的字号不额外展开，仍报告实际数字精度损失。</summary>
+    /// <summary>Font sizes with the same decimal value for nine digits are not displayed in detail. Instead, the actual precision loss is reported.</summary>
     [Fact]
     public void QuantizedNumbersUseTheExportedStyleAsTheirBaseline()
     {
@@ -124,7 +124,7 @@ public sealed class AssCompactStyleExportTests
         Assert.Single(written.Diagnostics, item => item.Code == "Ass.NumberPrecision" && item.SubtitleId == line.Id);
     }
 
-    /// <summary>负字距与样式表单值阴影无法表达的轴差异保留必要标签。</summary>
+    /// <summary>The axis differences that cannot be expressed through negative word spacing and style form value shadows must be accounted for using appropriate labels.</summary>
     [Fact]
     public void NegativeSpacingAndAsymmetricShadowRemainNecessaryOverrides()
     {
@@ -142,7 +142,7 @@ public sealed class AssCompactStyleExportTests
         Assert.All(Enumerable.Range(0, 3), offset => Assert.Equal(new ScenePoint(-4, 3), StyleAt(imported, offset).ShadowOffset));
     }
 
-    /// <summary>布尔表字段不能替代精确字重和字体变体的有效斜体。</summary>
+    /// <summary>Boolean fields cannot replace the effective italicization of precise word weights and font variants.</summary>
     [Fact]
     public void PreciseWeightAndVariantItalicRemainNecessaryOverrides()
     {
@@ -163,7 +163,7 @@ public sealed class AssCompactStyleExportTests
         Assert.False(line.Style.Italic);
     }
 
-    /// <summary>局部样式返回基础样式后仍保留整句动画的事件相位。</summary>
+    /// <summary>The local style retains the entire animation phase of the sentence even after returning to the basic style.</summary>
     [Fact]
     public void ReturningToBaseStyleDoesNotCancelOrRestartTheAnimation()
     {
@@ -189,7 +189,7 @@ public sealed class AssCompactStyleExportTests
         Assert.Equal(new double[] { 24, 40, 24 }, Enumerable.Range(0, 3).Select(offset => StyleAt(clip.Line, offset).FontSize));
     }
 
-    /// <summary>离开卡拉 OK 范围时恢复普通颜色和透明度，不残留状态通道。</summary>
+    /// <summary>When leaving the karaoke area, revert to normal color and transparency settings, without leaving any residual state channels behind.</summary>
     [Theory]
     [InlineData(KaraokeHighlightKind.STEP)]
     [InlineData(KaraokeHighlightKind.SWEEP)]

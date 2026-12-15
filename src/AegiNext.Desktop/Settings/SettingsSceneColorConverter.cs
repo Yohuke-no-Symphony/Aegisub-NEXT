@@ -6,7 +6,7 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>样式页面的显示色转换，仅显式颜色输入写回线性色。</summary>
+/// <summary>For the color conversion in the style page, only those colors that are explicitly specified will be converted back into linear colors.</summary>
 public sealed class SettingsSceneColorConverter : IValueConverter
 {
     /// <inheritdoc />

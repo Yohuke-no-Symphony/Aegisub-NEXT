@@ -15,10 +15,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证工作台窗口菜单、停靠标题菜单和右键菜单实际打开后的主题。</summary>
+/// <summary>Verify the themes of the workbench window menu, docked title menu, and right-click menu when they are actually opened.</summary>
 public sealed class WorkbenchMenuThemeUiTests
 {
-    /// <summary>顶栏及其窄屏入口沿用相同弹层，包含多级菜单和键盘选中样式。</summary>
+    /// <summary>The top bar and its narrow interface still use the same sliding mechanism, featuring multiple levels of menus and a keyboard-based selection system.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -63,7 +63,7 @@ public sealed class WorkbenchMenuThemeUiTests
         }
     }
 
-    /// <summary>同一主题同时用于浮窗的面板菜单与业务控件右键菜单。</summary>
+    /// <summary>The same theme is used for both the panel menu in floating windows and the right-click menu of business controls.</summary>
     [AvaloniaTheory]
     [InlineData(WorkbenchTheme.LIGHT)]
     [InlineData(WorkbenchTheme.DARK)]
@@ -101,7 +101,7 @@ public sealed class WorkbenchMenuThemeUiTests
         }
     }
 
-    /// <summary>普通和可编辑下拉框的弹层跟随主题，滚动区域及点击选项继续使用原控件。</summary>
+    /// <summary>Both regular and editable drop-down menus follow the theme. For areas where scrolling is required, as well as when clicking on options, the original controls remain in use.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

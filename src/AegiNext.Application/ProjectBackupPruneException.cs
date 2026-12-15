@@ -1,11 +1,11 @@
 namespace AegiNext.Application;
 
-/// <summary>备份已经提交，但后续数量裁剪失败。</summary>
+/// <summary>The backup has been committed, but subsequent trimming attempts failed.</summary>
 public sealed class ProjectBackupPruneException : IOException
 {
-    /// <summary>创建携带已提交备份路径的裁剪错误。</summary>
+    /// <summary>Created a trim error with the committed backup path.</summary>
     public ProjectBackupPruneException(string backupPath, Exception innerException)
-        : base("项目备份已保存，但旧备份清理失败。", innerException)
+        : base("The project backup has been saved, but the attempt to delete the old backups failed.", innerException)
     {
         BackupPath = backupPath;
     }

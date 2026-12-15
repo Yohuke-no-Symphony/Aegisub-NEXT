@@ -10,7 +10,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Views;
 
-/// <summary>呈现项目名称、父目录及最终创建路径。</summary>
+/// <summary>The system displays the project name, parent directory, and final creation path.</summary>
 public sealed partial class NewProjectDialog : Window, IWindowTitleBarHost
 {
     private readonly WindowTitleBar titleBar;
@@ -19,7 +19,7 @@ public sealed partial class NewProjectDialog : Window, IWindowTitleBarHost
     private readonly HashSet<Key> pressedKeys = [];
     private bool closed;
 
-    /// <summary>为 XAML 加载器构造展示宿主。</summary>
+    /// <summary>Construct a host for loading the XAML loader.</summary>
     public NewProjectDialog() : this(null)
     {
     }

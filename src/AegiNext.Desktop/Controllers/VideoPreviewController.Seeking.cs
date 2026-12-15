@@ -26,8 +26,8 @@ public sealed partial class VideoPreviewController
     }
 
     /// <summary>
-    /// 按原始媒体时间定位并保持用户的播放意图；后来的播放命令使整个旧事务失效。
-    /// 定位到媒体结束时保持结束状态，不启动空音频输出。
+    /// The playback is scheduled based on the original media time, taking into account the user's playback intentions. However, subsequent playback commands render all previous transactions ineffective.
+    /// Stay in the final position until the media ends, without initiating any empty audio output.
     /// </summary>
     public Task SeekForPlaybackAsync(MediaTime target, bool resumePlayback)
     {
@@ -146,7 +146,7 @@ public sealed partial class VideoPreviewController
                 ThrowIfCommandObsoleteUnderLock(run, operationRevision);
                 if (run.Error is { } error)
                 {
-                    throw new InvalidOperationException("视频预览转换失败。", error);
+                    throw new InvalidOperationException("Video preview conversion failed.", error);
                 }
                 var snapshot = session.Snapshot;
                 if (presentationRevision != revision)

@@ -17,14 +17,14 @@ public sealed partial class SubtitleTimelineControl
     private Point? hoveredTrackButtonPosition;
     private string? hoveredTrackButtonKey;
 
-    /// <summary>请求将轨道从预览和视频压制中隐藏或恢复。</summary>
+    /// <summary>Request to hide or restore tracks from the preview and video rendering process.</summary>
     public event EventHandler<TimelineTrackVisibilityEventArgs>? TrackVisibilityRequested;
 
-    /// <summary>取得指定轨道的 Solo 按钮位置。</summary>
+    /// <summary>Obtain the position of the Solo button for the specified track.</summary>
     public Rect? GetTrackSoloToggleRectangle(Guid trackId) => rows.FirstOrDefault(row => row.TrackId == trackId) is { } row
         ? TrackHeaderButtonRectangle(TrackHeaderContentY(row), 0) : null;
 
-    /// <summary>取得指定轨道的输出可见性按钮位置。</summary>
+    /// <summary>Obtain the position of the visibility button for the specified track.</summary>
     public Rect? GetTrackVisibilityToggleRectangle(Guid trackId) => rows.FirstOrDefault(row => row.TrackId == trackId) is { } row
         ? TrackHeaderButtonRectangle(TrackHeaderContentY(row), 1) : null;
 

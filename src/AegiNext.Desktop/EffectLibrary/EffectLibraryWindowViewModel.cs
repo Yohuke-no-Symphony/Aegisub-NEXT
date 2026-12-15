@@ -9,7 +9,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectLibrary;
 
-/// <summary>效果库导航和草稿组合模型，不拥有工程与渲染资源。</summary>
+/// <summary>The effect library navigation and draft compose model do not have project or render resources.</summary>
 public sealed class EffectLibraryWindowViewModel : ObservableObject
 {
     private int pageIndex;
@@ -19,7 +19,7 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
     private string? operationError;
     private string title = Localization.Get("EffectLibrary.Title");
 
-    /// <summary>创建独立的素材页面，偏好由窗口宿主呈现。</summary>
+    /// <summary>Create a separate page for materials, with preferences determined by the window host.</summary>
     public EffectLibraryWindowViewModel(WorkbenchPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -78,7 +78,7 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>处理当前页未保存的草稿后选择页面。</summary>
+    /// <summary>Select the page after processing the drafts that have not been saved on the current page.</summary>
     public async Task<bool> SelectPageAsync(EffectLibraryPage page)
     {
         if (!Enum.IsDefined(page) || navigating)
@@ -160,7 +160,7 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>刷新语言并保留编辑与导入选择。</summary>
+    /// <summary>Refresh the language settings, while keeping the options for editing and importing intact.</summary>
     public void RefreshLanguage()
     {
         Styles.RefreshLanguage();

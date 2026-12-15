@@ -5,11 +5,11 @@ using AegiNext.Media.Preview;
 
 namespace AegiNext.Media.Tests.Decoding;
 
-/// <summary>验证扩展硬件格式的实际加速、精度、色度、透明度与定位，不把 VideoToolbox 软件会话当成硬件。</summary>
+/// <summary>Verify the actual acceleration, accuracy, color depth, transparency, and positioning of the extended hardware format. Do not treat the VideoToolbox software interface as part of the hardware.</summary>
 [Collection(nameof(NativeDecoderTestGroup))]
 public sealed class VideoExtendedHardwareDecoderTests
 {
-    /// <summary>不同容器中的高位深编码及 ProRes profile 必须按实际设备能力协商。</summary>
+    /// <summary>High-bit-depth encoding in different containers and the ProRes profile must be negotiated based on the actual device capabilities.</summary>
     public static TheoryData<string, string, string> Inputs => new()
     {
         { "hevc422-ten-bit", "hevc", "yuv422p10le" },
@@ -27,7 +27,7 @@ public sealed class VideoExtendedHardwareDecoderTests
         { "prores4444-xq-alpha", "prores", "yuva444p12le" }
     };
 
-    /// <summary>支持时严格模式必须确认真实硬件并保留源样本；设备验收开关禁止意外回退掩盖硬件回归。</summary>
+    /// <summary>In the strict mode, it is necessary to ensure that the hardware used is genuine and that the original samples are retained. The device acceptance check prevents any accidental rollback that could lead to the restoration of genuine hardware.</summary>
     [DecoderTheory]
     [MemberData(nameof(Inputs))]
     [Trait("Category", "DecoderIntegration")]

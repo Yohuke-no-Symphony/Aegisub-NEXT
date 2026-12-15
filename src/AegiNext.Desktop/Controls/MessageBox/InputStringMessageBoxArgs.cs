@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>指定文字草稿、编辑方式与确认时的约束。</summary>
+/// <summary>Specify the draft of the text and the editing method, as well as the constraints during confirmation.</summary>
 public record InputStringMessageBoxArgs : MessageBoxInputArgs
 {
     public string Value { get; init; } = string.Empty;
@@ -12,7 +12,7 @@ public record InputStringMessageBoxArgs : MessageBoxInputArgs
     public bool RejectControlCharacters { get; init; }
     public bool SelectInitialValue { get; init; } = true;
 
-    /// <summary>校验确认时将返回的文本。回调可在输入变化和尝试确认时重复调用。</summary>
+    /// <summary>The text returned during validation confirmation. The callback can be called repeatedly when changes occur and when attempts to confirm are made.</summary>
     public Func<string, bool>? OnValidation { get; init; }
 
     internal string ValidationErrorKey { get; init; } = "Workbench.TextInputInvalid";

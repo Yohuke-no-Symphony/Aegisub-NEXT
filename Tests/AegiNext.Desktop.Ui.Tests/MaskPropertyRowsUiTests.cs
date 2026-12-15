@@ -16,10 +16,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证蒙版的几何与原生定位、特效的变换与动画职责及共享几何草稿。</summary>
+/// <summary>Verify the geometry of the draft, the transform of the effect, and the responsibilities of animation for the shared geometry.</summary>
 public sealed class MaskPropertyRowsUiTests
 {
-    /// <summary>矩形角点共享草稿，蒙版仅编辑几何与原生定位，特效拥有变换与动画入口。</summary>
+    /// <summary>The rectangular corner points are shared in the draft. The mask can only be edited for geometry and native positioning. The effect has transform and animation options.</summary>
     [AvaloniaFact]
     public async Task RectangleGeometrySharesDraftsWhilePlacementAndAnimationActionsBelongToTheirOwningPanels()
     {
@@ -99,7 +99,7 @@ public sealed class MaskPropertyRowsUiTests
         }
     }
 
-    /// <summary>矢量节点属性只跟随明确节点选择，整体变换行保持身份稳定。</summary>
+    /// <summary>The properties of vector nodes only follow the selected nodes. The overall transformation remains stable.</summary>
     [AvaloniaFact]
     public async Task VectorRowsExposeOnlyWholeMaskUntilANodeIsExplicitlySelected()
     {
@@ -146,7 +146,7 @@ public sealed class MaskPropertyRowsUiTests
         Assert.Same(source, session.DocumentSnapshot);
     }
 
-    /// <summary>文字片段和启用状态选择不改变蒙版的整字幕普通状态目标。</summary>
+    /// <summary>The selection of text clips and enabling states does not change the overall state of the subtitles in the mask.</summary>
     [AvaloniaFact]
     public async Task MaskRowsRemainWholeSubtitleNormalTargetsWhenATextRangeAndActiveAppearanceAreSelected()
     {
@@ -178,7 +178,7 @@ public sealed class MaskPropertyRowsUiTests
         Assert.Same(source, session.DocumentSnapshot);
     }
 
-    /// <summary>特效实际按钮创建首帧、添加和重置关键帧，几何草稿同步到无动画入口的蒙版行。</summary>
+    /// <summary>For creating the first frame of the effect button, add and reset keyframes. The geometry draft is synchronized to the mask line without any animation entries.</summary>
     [AvaloniaTheory]
     [InlineData(AnimationProperty.MASK_RECTANGLE_TOP_LEFT)]
     [InlineData(AnimationProperty.MASK_POSITION)]
@@ -258,7 +258,7 @@ public sealed class MaskPropertyRowsUiTests
         }
     }
 
-    /// <summary>几何标题仅呈现字段名称，实际点击不改变特效目标、所选关键帧或工程。</summary>
+    /// <summary>The geometric title only displays the field name. Actual clicks do not change the effect target, selected keyframes, or the project.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

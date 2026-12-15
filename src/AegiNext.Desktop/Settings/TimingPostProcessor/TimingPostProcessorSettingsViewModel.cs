@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.TimingPostProcessor;
 
-/// <summary>管理样式关联目标和处理参数草稿，由应用协调器保存样式库。</summary>
+/// <summary>The draft of the management style association target and processing parameters is saved in the style library by the application coordinator.</summary>
 public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
 {
     private readonly Dictionary<TimingPostProcessorField, string> drafts = [];
@@ -22,7 +22,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
     private string? statusKey;
     private int changedCount;
 
-    /// <summary>以共享偏好初始化参数和独立的毫秒输入草稿。</summary>
+    /// <summary>Initialize parameters with shared preferences and independent millisecond inputs for the draft.</summary>
     public TimingPostProcessorSettingsViewModel(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -177,7 +177,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         set => SetDraft(TimingPostProcessorField.END_AFTER, value);
     }
 
-    /// <summary>仅提交指定字段；非法文本保留原文且不改变已确认参数。</summary>
+    /// <summary>Only the specified fields are committed. Invalid texts remain in their original form, and the confirmed parameters remain unchanged.</summary>
     public bool Commit(TimingPostProcessorField field)
     {
         if (!TryRead(field, out var milliseconds))
@@ -190,7 +190,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>同时验证全部原始草稿，全部有效才提交参数快照。</summary>
+    /// <summary>At the same time, verify all original drafts. Only when all are valid can the parameters be committed to a snapshot.</summary>
     public bool CommitAll()
     {
         var next = Options;
@@ -221,7 +221,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>恢复单个字段到最新已确认值，其他无效输入保持可编辑。</summary>
+    /// <summary>Restore individual fields to the latest confirmed values. Other invalid inputs remain editable.</summary>
     public void Restore(TimingPostProcessorField field)
     {
         SetDraft(field, Format(ReadValue(Options, field)));
@@ -229,7 +229,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>同步已保存偏好，保留尚未确认或无效的本地草稿。</summary>
+    /// <summary>Synchronized preferences have been saved, and any local drafts that have not been confirmed or are invalid will be retained.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -246,7 +246,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         RefreshProperties();
     }
 
-    /// <summary>从全局样式库刷新可关联对象，按稳定标识保留目标选择。</summary>
+    /// <summary>Refresh the associated objects from the global style library. Keep the target selection based on the stability flag.</summary>
     public void UpdateStyles(IEnumerable<SubtitleStylePreset> presets)
     {
         ArgumentNullException.ThrowIfNull(presets);
@@ -292,7 +292,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         RefreshCommands();
     }
 
-    /// <summary>显示已保存关联的样式数量。</summary>
+    /// <summary>Displays the number of styles that have been saved and associated with this document.</summary>
     public void ShowResult(int count)
     {
         changedCount = count;
@@ -300,7 +300,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Status));
     }
 
-    /// <summary>显示成功解除关联的样式数量。</summary>
+    /// <summary>Displays the number of styles that have been successfully disassociated from their associated styles.</summary>
     public void ShowUnlinked(int count)
     {
         changedCount = count;
@@ -308,7 +308,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Status));
     }
 
-    /// <summary>刷新语言，保留数值草稿及样式身份。</summary>
+    /// <summary>Refresh the language, while retaining the draft values and style settings.</summary>
     public void RefreshLanguage()
     {
         OnPropertyChanged(nameof(Error));

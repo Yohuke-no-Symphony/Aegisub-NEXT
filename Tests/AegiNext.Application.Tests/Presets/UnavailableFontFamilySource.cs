@@ -12,6 +12,6 @@ internal sealed class UnavailableFontFamilySource : IFontFamilySource
     {
         cancellationToken.ThrowIfCancellationRequested();
         CaptureCount++;
-        throw new InvalidDataException($"找不到字体族 {familyName} 的原始字体文件。");
+        throw new InvalidDataException($"Unable to find the original font file for the font family {familyName}.");
     }
 }

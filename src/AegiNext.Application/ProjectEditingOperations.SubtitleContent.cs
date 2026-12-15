@@ -6,7 +6,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>替换字素安全的文字范围，同时迁移局部样式和局部字时间，保留字幕与图层时间。</summary>
+    /// <summary>Replace grapheme-safe text ranges, while migrating local styles and local text times. Keep the subtitle and layer times intact.</summary>
     public static ProjectDocument ReplaceSubtitleTextRange(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length, string replacement)
     {
@@ -16,7 +16,7 @@ public static partial class ProjectEditingOperations
             SubtitleContentEditing.ReplaceText(document.Subtitles[index], utf16Start, utf16Length, replacement));
     }
 
-    /// <summary>将明确设置的样式字段合并到选区；不修改其他字段、字时间或图层。</summary>
+    /// <summary>The explicitly defined style fields will be merged into the selection area. No other fields, text times, or layers need to be modified.</summary>
     public static ProjectDocument ApplySubtitleInlineStyle(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length, SubtitleInlineStyleOverride style)
     {
@@ -27,7 +27,7 @@ public static partial class ProjectEditingOperations
             SubtitleContentEditing.ApplyInlineStyle(document.Subtitles[index], utf16Start, utf16Length, style));
     }
 
-    /// <summary>清除选区的局部覆盖，使文字重新继承整行样式，保留字时间。</summary>
+    /// <summary>Clear the local overrides of the selected area, so that the text will revert to the same style as the rest of the line. This will preserve the text's original appearance.</summary>
     public static ProjectDocument ClearSubtitleInlineStyle(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length)
     {
@@ -37,7 +37,7 @@ public static partial class ProjectEditingOperations
             SubtitleContentEditing.ApplyInlineStyle(document.Subtitles[index], utf16Start, utf16Length, null));
     }
 
-    /// <summary>替换整行样式并清除局部覆盖；保留卡拉 OK 身份、时间和高亮配置。</summary>
+    /// <summary>Replace the entire row of styles and clear any local overrides; retain the Karaoke ID, time, and highlight settings.</summary>
     public static ProjectDocument ApplySubtitleStyle(ProjectDocument document, Guid subtitleId, SubtitleStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
@@ -48,7 +48,7 @@ public static partial class ProjectEditingOperations
             SubtitleStyleReplacement.Apply(document, new HashSet<Guid> { subtitleId }, style));
     }
 
-    /// <summary>修改字幕基础样式并调整已有样式尺寸单位，保留局部覆盖与逐字计时。</summary>
+    /// <summary>Modify the basic subtitle styles and adjust the size units of existing styles. Keep local overrides and word-by-word timing enabled.</summary>
     public static ProjectDocument EditSubtitleStyle(ProjectDocument document, Guid subtitleId, SubtitleStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
@@ -58,13 +58,13 @@ public static partial class ProjectEditingOperations
             SubtitleStyleReplacement.Apply(document, new HashSet<Guid> { subtitleId }, style, clearInlineSpans: false));
     }
 
-    /// <summary>精确修改逐字片段时长并顺延后续片段；允许超出字幕可见范围，保留字幕与图层起止。</summary>
+    /// <summary>Precisely adjust the duration of each clip and extend the duration of subsequent clips; allow the subtitles to extend beyond the visible range, while keeping the subtitles and layers intact.</summary>
     public static ProjectDocument SetKaraokeClipDuration(ProjectDocument document, Guid subtitleId, Guid clipId, MediaTime duration)
     {
         ProjectValidator.Validate(document);
         if (duration <= MediaTime.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(duration), "卡拉 OK 片段必须具有正时长。");
+            throw new ArgumentOutOfRangeException(nameof(duration), "The karaoke clip must have a valid duration.");
         }
         var index = SubtitleIndex(document, subtitleId);
         var line = document.Subtitles[index];

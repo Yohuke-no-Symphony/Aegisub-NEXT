@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 本地文件的顺序视频解码器；读取在调用线程执行，取消为协作式且会终止已开始的会话。
+/// A local file-based video decoder. It reads data in the call thread. This mode is collaborative in nature, and it will terminate any ongoing sessions that have been initiated.
 /// </summary>
 public sealed class FfmpegVideoDecoder : IVideoDecoder
 {
@@ -21,17 +21,17 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
 
     public MediaTimeBase StreamTimeBase { get; }
 
-    /// <summary>最新已完成原生操作的会话快照；读取不等待解码。</summary>
+    /// <summary>The latest snapshot of the session where native operations have been completed; reading without waiting for decoding.</summary>
     public VideoDecodeSessionInfo SessionInfo => Volatile.Read(ref sessionInfo);
 
-    /// <summary>查询原生解码模块的共享核心身份，供其他媒体模块验证运行时一致性。</summary>
+    /// <summary>Query the shared core identity of the native decoding module, so that other media modules can verify runtime consistency.</summary>
     public static MediaCoreInfo GetCoreInfo()
     {
         return new(NativeDecodeMethods.CoreVersion(), NativeDecodeMethods.CoreCapabilities());
     }
 
     /// <summary>
-    /// 核验 C ABI 与编译／运行 FFmpeg 版本，返回后端身份。
+    /// Verifying C ABI with the compiled/Running FFmpeg version, returning backend identity.
     /// </summary>
     public static unsafe DecoderBackendInfo GetBackendInfo()
     {
@@ -58,14 +58,14 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// 打开本地文件的指定绝对视频流索引；打开失败或取消时释放全部已分配资源。
+    /// Open the specified absolute video stream index of the local file. All allocated resources will be released if the operation fails or is cancelled.
     /// </summary>
     public static FfmpegVideoDecoder Open(string filePath, int videoStreamIndex, CancellationToken cancellationToken = default)
     {
         return Open(filePath, videoStreamIndex, new(), cancellationToken);
     }
 
-    /// <summary>按不可变后端策略打开本地视频，首帧前自动模式可回退。</summary>
+    /// <summary>Enable the local video using the immutable backend strategy. The automatic mode before the first frame can be restored.</summary>
     public static unsafe FfmpegVideoDecoder Open(string filePath, int videoStreamIndex, VideoDecoderOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -124,7 +124,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// 向前定位来源时间对应的关键帧并清空解码缓存；目标按流刻度向下取整，不自动归零。
+    /// Move the keyframe corresponding to the source time forward and clear the decoding cache. The target value is rounded down according to the stream scale, without automatically resetting to zero.
     /// </summary>
     public unsafe void SeekToKeyFrame(MediaTime target, CancellationToken cancellationToken = default)
     {
@@ -153,7 +153,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// 顺序取得独立帧，正常 EOF 返回 null；估算时间戳不会替代原始 PTS。
+    /// Obtain independent frames in sequence. Normally, EOF returns null. The estimated timestamp will not replace the original PTS.
     /// </summary>
     public DecodedVideoFrame? ReadFrame(CancellationToken cancellationToken = default)
     {
@@ -229,7 +229,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// 从任意线程请求终止会话；该请求不会释放正在使用的句柄，且不能撤销。
+    /// Any thread can request to terminate a session. This request does not release the currently used handles, and cannot be revoked.
     /// </summary>
     [SuppressMessage("ReSharper", "InconsistentlySynchronizedField", Justification = "Cancellation deliberately bypasses the read lock; SafeHandle marshalling pins lifetime and native cancellation only sets an atomic flag.")]
     public void Cancel()
@@ -259,7 +259,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// 查询存活原生解码器数量，用于生命周期验证。
+    /// Query the number of active native decoders for lifecycle verification.
     /// </summary>
     public static uint GetLiveDecoderCount()
     {
@@ -267,7 +267,7 @@ public sealed class FfmpegVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// 查询存活独立原生帧数量，用于生命周期验证。
+    /// Query the number of surviving native frames, used for lifecycle verification.
     /// </summary>
     public static uint GetLiveFrameCount()
     {

@@ -1,14 +1,14 @@
 namespace AegiNext.Media.Preview;
 
 /// <summary>
-/// 限制正方形像素的 SDR 显示输出；缩放不会改变原始解码帧。
+/// SDR mode limits the display to square pixels; scaling does not alter the original decoded frame.
 /// </summary>
 public sealed record SdrPreviewOptions
 {
     internal const int MAXIMUM_PIXELS = 16_777_216;
 
     /// <summary>
-    /// 指定预览边界；默认适配 1280 × 720，保持裁剪后画面与 SAR 决定的比例。
+    /// Specify the preview boundaries; by default, it will be adjusted to 1280 × 720, maintaining the ratio of the image after trimming according to the proportions determined by SAR.
     /// </summary>
     public SdrPreviewOptions(int maximumWidth = 1280, int maximumHeight = 720)
     {
@@ -18,7 +18,7 @@ public sealed record SdrPreviewOptions
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumHeight, 8192);
         if ((long)maximumWidth * maximumHeight > MAXIMUM_PIXELS)
         {
-            throw new ArgumentOutOfRangeException(nameof(maximumWidth), "预览输出超过像素上限。");
+            throw new ArgumentOutOfRangeException(nameof(maximumWidth), "The preview output exceeds the maximum pixel count allowed.");
         }
 
         MaximumWidth = maximumWidth;
@@ -30,7 +30,7 @@ public sealed record SdrPreviewOptions
     public int MaximumHeight { get; }
 
     /// <summary>
-    /// 允许连续播放时按预览尺寸转换普通 BT.709 SDR 视频帧。
+    /// It is allowed to convert standard BT.709 SDR video frames into the preview format for continuous playback.
     /// </summary>
     public bool OptimizeForPlayback { get; init; }
 }

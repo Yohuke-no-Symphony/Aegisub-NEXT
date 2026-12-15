@@ -1,12 +1,12 @@
 namespace AegiNext.Core.Timing;
 
 /// <summary>
-/// 每个媒体刻度对应的正有理秒数；不使用帧率代替媒体时基。
+/// The positive rational number of seconds corresponding to each media scale; use this value instead of frame rate as the media time base.
 /// </summary>
 public sealed record MediaTimeBase
 {
     /// <summary>
-    /// 创建并规范化严格为正的媒体时基。
+    /// Create and standardize media with strictly positive values.
     /// </summary>
     public MediaTimeBase(long numerator, long denominator)
     {

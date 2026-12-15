@@ -7,7 +7,7 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.EffectLibrary.Voices;
 
-/// <summary>维护效果库中的角色和录音。</summary>
+/// <summary>Maintains the roles and recordings in the effect library.</summary>
 public sealed partial class VoiceLibraryView : UserControl
 {
     private readonly TextBox roleNameInput;

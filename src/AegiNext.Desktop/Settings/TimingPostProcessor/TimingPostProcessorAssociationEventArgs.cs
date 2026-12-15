@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Settings.TimingPostProcessor;
 
-/// <summary>请求按稳定样式标识保存处理参数；空参数表示解除关联。</summary>
+/// <summary>Request parameters should be saved using a stable format. Empty parameters indicate that no associations are required.</summary>
 public sealed class TimingPostProcessorAssociationEventArgs(TimingPostProcessorOptions? options,
     ImmutableHashSet<Guid> styleIds) : EventArgs
 {

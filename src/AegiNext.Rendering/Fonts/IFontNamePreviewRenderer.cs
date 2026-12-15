@@ -1,8 +1,8 @@
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>在后台解析精确字体预览；不会为不可用的保存身份返回其他字体。</summary>
+/// <summary>The precise font preview is processed in the background. No other fonts will be returned in case the desired font is not available.</summary>
 public interface IFontNamePreviewRenderer
 {
-    /// <summary>打开本次预览使用的真实字体，调用方负责释放；无法精确解析时返回 null。</summary>
+    /// <summary>The real fonts used for this preview are enabled. It is the responsibility of the caller to release them once they are no longer needed. If an accurate determination cannot be made, null will be returned.</summary>
     IFontNamePreviewFace? Resolve(FontNamePreviewRequest request, CancellationToken token);
 }

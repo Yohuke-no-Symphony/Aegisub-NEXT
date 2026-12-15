@@ -1,14 +1,14 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>用户确认的完整字体身份，保留旧家族事件接口。</summary>
+/// <summary>The complete font identity confirmed by the user. The old family event interface remains intact.</summary>
 public sealed class FontFamilyCommittedEventArgs : EventArgs
 {
-    /// <summary>创建普通家族提交。</summary>
+    /// <summary>Create a regular family and commit it.</summary>
     public FontFamilyCommittedEventArgs(string familyName) : this(new FontSelection(familyName))
     {
     }
 
-    /// <summary>创建家族或系统命名变体提交。</summary>
+    /// <summary>Create family or system naming variants and commit them.</summary>
     public FontFamilyCommittedEventArgs(FontSelection selection)
     {
         Selection = selection;

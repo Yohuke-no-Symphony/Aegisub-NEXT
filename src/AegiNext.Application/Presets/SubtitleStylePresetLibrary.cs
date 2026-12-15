@@ -5,7 +5,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>共享效果库的样式门面，全部修改经同一清单事务发布。</summary>
+/// <summary>All styles in the shared effect library are modified and published through the same listing process.</summary>
 public sealed class SubtitleStylePresetLibrary : IDisposable
 {
     private readonly EffectLibraryRepository repository;
@@ -15,13 +15,13 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
     private bool disposed;
     private int operations;
 
-    /// <summary>创建独立的当前版本目录库；不读取旧单文件样式库。</summary>
+    /// <summary>Create a separate directory for the current version; do not use the old template files.</summary>
     public SubtitleStylePresetLibrary(string absoluteDirectoryPath) : this(new EffectLibraryRepository(absoluteDirectoryPath))
     {
         ownsRepository = true;
     }
 
-    /// <summary>连接宿主拥有的共享效果库，释放门面不会释放共享仓库。</summary>
+    /// <summary>Connect to the shared effect libraries owned by the host. Release the backend resources, but do not release the shared repositories.</summary>
     public SubtitleStylePresetLibrary(EffectLibraryRepository repository)
     {
         ArgumentNullException.ThrowIfNull(repository);
@@ -30,23 +30,23 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
 
     public SubtitleStylePresetCollection Snapshot => repository.Snapshot.Styles;
 
-    /// <summary>读取并完整验证当前版本目录库。</summary>
+    /// <summary>Read and fully verify the current version of the directory library.</summary>
     public Task LoadAsync(CancellationToken cancellationToken = default) => ExecuteAsync(() => repository.LoadAsync(cancellationToken), cancellationToken);
 
-    /// <summary>更新样式元数据，保留当前私有字体和同期个人特效。</summary>
+    /// <summary>Update style metadata, retaining the current private fonts and personal effects from the same period.</summary>
     public Task UpsertAsync(SubtitleStylePreset preset, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preset);
         return ExecuteAsync(() => repository.UpdateStylesAsync(current => Upsert(current, preset), cancellationToken: cancellationToken), cancellationToken);
     }
 
-    /// <summary>保存捕获的样式；空字体集合仅更新参数，携带工程字体族时将它们与样式在同一修订保存。</summary>
+    /// <summary>Save the captured styles; empty font collections only update parameters. When carrying project font families, save them together with the styles in the same revision.</summary>
     public Task UpsertAsync(CapturedSubtitleStyle captured, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(captured);
         if (captured.FontFamilies.IsDefault)
         {
-            throw new InvalidDataException("捕获的字体族集合不能为默认值。");
+            throw new InvalidDataException("The collected set of font families cannot be set as the default value.");
         }
         if (captured.FontFamilies.IsEmpty)
         {
@@ -61,13 +61,13 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
         }, cancellationToken: cancellationToken), cancellationToken);
     }
 
-    /// <summary>仅覆盖已保存样式的参数，保留提交时的身份、名称和时间后续处理器，并原子保存携带的工程字体族。</summary>
+    /// <summary>It only covers the parameters of the saved styles. The identity, name, and time at the time of commit are retained. The project font family is saved atomically.</summary>
     public Task OverwriteAsync(CapturedSubtitleStyle captured, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(captured);
         if (captured.FontFamilies.IsDefault)
         {
-            throw new InvalidDataException("捕获的字体族集合不能为默认值。");
+            throw new InvalidDataException("The collected set of font families cannot be set as the default value.");
         }
         if (!captured.FontFamilies.IsEmpty)
         {
@@ -77,7 +77,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
         return ExecuteAsync(() => repository.UpdateContentAsync(current =>
         {
             var target = current.Styles.Presets.FirstOrDefault(preset => preset.Id == captured.Preset.Id)
-                ?? throw new InvalidDataException("待覆盖的样式预设不存在。");
+                ?? throw new InvalidDataException("The style preset to be overwritten does not exist.");
             var index = current.Styles.Presets.IndexOf(target);
             return current with
             {
@@ -92,7 +92,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
         }, cancellationToken: cancellationToken), cancellationToken);
     }
 
-    /// <summary>一次设置或解除全部所选样式的时间后续处理器关联。</summary>
+    /// <summary>A time subsequent processor that is used to set or remove all the selected styles at once.</summary>
     public Task SetTimingPostProcessorAsync(IEnumerable<Guid> presetIds, TimingPostProcessorOptions? options,
         CancellationToken cancellationToken = default)
     {
@@ -111,7 +111,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
             }
             catch (ArgumentOutOfRangeException error)
             {
-                throw new InvalidDataException("字幕样式关联的时间后续处理器参数无效。", error);
+                throw new InvalidDataException("The time-related parameters associated with the subtitle style are invalid.", error);
             }
             return current with
             {
@@ -120,10 +120,10 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
         }, cancellationToken: cancellationToken), cancellationToken);
     }
 
-    /// <summary>删除一个样式，保留已经安装的私有字体族。</summary>
+    /// <summary>Deleting a style does not remove the installed private font families.</summary>
     public Task RemoveAsync(Guid id, CancellationToken cancellationToken = default) => RemoveAsync([id], cancellationToken);
 
-    /// <summary>完整验证选择后一次删除，失败或取消时不发布部分内容。</summary>
+    /// <summary>After the selection is completed, the entire process will be verified. If there are any failures or cancellations, only some of the content will not be published.</summary>
     public Task RemoveAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -139,13 +139,13 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
         }, cancellationToken: cancellationToken), cancellationToken);
     }
 
-    /// <summary>导入一个当前样式包；不自动解决样式身份或名称冲突。</summary>
+    /// <summary>Importing a current style package; does not automatically resolve conflicts regarding style identities or names.</summary>
     public Task ImportAsync(string path, CancellationToken cancellationToken = default) => ImportAsync([path], cancellationToken);
 
-    /// <summary>完整读取全部当前样式包后一次提交。</summary>
+    /// <summary>Commit all the current style packages completely before making another commit.</summary>
     public Task ImportAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default) => ImportAsync(paths, null, cancellationToken);
 
-    /// <summary>在样式和字体都暂存完成后调用宿主提交边界。</summary>
+    /// <summary>After saving the styles and fonts, call the host to commit the changes.</summary>
     public Task ImportAsync(IEnumerable<string> paths, Action? beforeCommit, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(paths);
@@ -170,7 +170,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
                 {
                     if (families.TryGetValue(family.FamilyName, out var previous) && !PrivateFontFiles.SameFamily(previous, family))
                     {
-                        throw new InvalidDataException("导入输入包含同一字体族的不同版本。");
+                        throw new InvalidDataException("The imported files contain different versions of the same font family.");
                     }
                     families[family.FamilyName] = PrivateFontFiles.ShareFontData(family, fontData);
                 }
@@ -184,7 +184,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
         }, cancellationToken);
     }
 
-    /// <summary>导出指定或全部样式，默认携带当前库中已安装的字体；可仅导出原始样式参数。</summary>
+    /// <summary>Export the specified or all styles. By default, the fonts installed in the current library will be included. You can export only the original style parameters.</summary>
     public Task ExportAsync(string path, IEnumerable<Guid>? ids = null, CancellationToken cancellationToken = default, bool includeFonts = true)
     {
         var selected = ids?.ToHashSet();
@@ -204,14 +204,14 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
         }, cancellationToken);
     }
 
-    /// <summary>导出冻结的单个样式，默认携带已经安装的完整字体族；可仅导出原始样式参数。</summary>
+    /// <summary>Export the frozen individual styles. By default, the complete font family installed during installation will be included in the export file. You can export only the original style parameters.</summary>
     public Task ExportAsync(SubtitleStylePreset preset, string path, CancellationToken cancellationToken = default, bool includeFonts = true)
     {
         ArgumentNullException.ThrowIfNull(preset);
         return ExecuteAsync(() => ExportCoreAsync(new() { Presets = [preset] }, repository.Snapshot, path, cancellationToken, includeFonts), cancellationToken);
     }
 
-    /// <summary>操作尚未结束时拒绝释放，确保宿主显式等待异步工作。</summary>
+    /// <summary>Rejection occurred before the operation was completed. Ensure that the host explicitly waits for the asynchronous tasks to finish.</summary>
     public void Dispose()
     {
         lock (lifetime)
@@ -222,7 +222,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
             }
             if (operations != 0)
             {
-                throw new InvalidOperationException("请先等待样式库异步操作完成，再释放库。");
+                throw new InvalidOperationException("Please wait for the style library's asynchronous operations to complete before releasing the library.");
             }
             disposed = true;
             gate.Dispose();
@@ -238,7 +238,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
     {
         if (repository.IsManagedPath(path))
         {
-            throw new InvalidDataException("导出位置不能覆盖正在使用的效果库或私有字体。");
+            throw new InvalidDataException("The exported position cannot overwrite the currently used effect library or private fonts.");
         }
         var names = styles.Presets.Select(preset => preset.Style.FontFamily).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return SubtitleStylePresetStore.SaveAsync(new()
@@ -258,7 +258,7 @@ public sealed class SubtitleStylePresetLibrary : IDisposable
     {
         if (current.Presets.Count(preset => ids.Contains(preset.Id)) != ids.Count)
         {
-            throw new InvalidDataException("所选样式预设不存在。");
+            throw new InvalidDataException("The selected preset does not exist.");
         }
     }
 

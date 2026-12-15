@@ -4,19 +4,19 @@ using AegiNext.Core.Presets;
 
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>从当前应用字体快照捕获原始字体族；未被应用族覆盖时读取系统安装来源。</summary>
+/// <summary>Capture the original font family from the current application snapshot; if it is not covered by any application family, read from the system installation source.</summary>
 public sealed class FontFamilySource : IFontFamilySource
 {
     private readonly Func<SystemFontCatalog?> catalog;
 
-    /// <summary>借用应用持有的当前字体快照，不缓存随字体库更新而失效的目录。</summary>
+    /// <summary>Borrow the current font snapshot held by the application, without caching directories that become invalid when the font library is updated.</summary>
     public FontFamilySource(Func<SystemFontCatalog?> catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         this.catalog = catalog;
     }
 
-    /// <summary>使用固定的不可变字体目录作为本次捕获来源。</summary>
+    /// <summary>Use a fixed, immutable font directory as the source for this capture.</summary>
     public FontFamilySource(SystemFontCatalog catalog) : this(() => catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);

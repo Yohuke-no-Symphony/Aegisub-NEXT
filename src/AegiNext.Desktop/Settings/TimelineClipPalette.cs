@@ -2,7 +2,7 @@ using AegiNext.Desktop.Editing;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>个人时间线配色，HEX 使用 sRGB 和 RGBA 后缀顺序。</summary>
+/// <summary>Personal timeline color scheme: In HEX, use the sRGB and RGBA suffixes in order.</summary>
 public sealed record TimelineClipPalette
 {
     public bool AdaptToTheme { get; init; } = true;
@@ -14,14 +14,14 @@ public sealed record TimelineClipPalette
     public string InactiveRangeFill { get; init; } = "#8792A010";
     public string MediaRangeFill { get; init; } = "#FFFFFF08";
 
-    /// <summary>验证允许透明度的 HEX 片段、边界线和区间填充颜色。</summary>
+    /// <summary>Verify the HEX clip that allows transparency, as well as the boundary lines and interval filling colors.</summary>
     public void Validate()
     {
         foreach (var text in new[] { SelectedClip, InactiveClip, StartLine, EndLine, SelectedRangeFill, InactiveRangeFill, MediaRangeFill })
         {
             if (text is null || !ColorHexCodec.TryParse(text, 1, true, out _))
             {
-                throw new InvalidDataException("时间轴 clip 颜色必须是有效的 HEX 颜色。");
+                throw new InvalidDataException("The color of the timeline clip must be a valid HEX color.");
             }
         }
     }

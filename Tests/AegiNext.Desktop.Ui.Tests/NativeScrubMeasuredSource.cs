@@ -47,7 +47,7 @@ internal sealed class NativeScrubMeasuredSource(VideoFrameNavigator navigator, N
     /// <inheritdoc />
     public void Cancel() => navigator.Cancel();
 
-    /// <summary>向支持请求替代的导航器透明转发；旧版本基准没有该能力。</summary>
+    /// <summary>Forwarding requests for replacement to navigators that support this feature; this functionality is not available in older versions of the benchmark.</summary>
     public void SupersedeSeek() => supersede?.Invoke();
 
     /// <inheritdoc />

@@ -8,7 +8,7 @@ using Avalonia.LogicalTree;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>组合标题、值和可选操作区的通用属性行，仅管理工作台视觉与响应式布局。</summary>
+/// <summary>Common attributes for the title, values, and optional operation area of the compose. It is used solely to manage the visual and responsive layout of the workbench.</summary>
 [TemplatePart("PART_RowGrid", typeof(Grid))]
 [TemplatePart("PART_ActionsPresenter", typeof(ContentPresenter))]
 public sealed class PropertyRowControl : HeaderedContentControl
@@ -29,35 +29,35 @@ public sealed class PropertyRowControl : HeaderedContentControl
     private ContentPresenter? actionsPresenter;
     private bool? currentStackedLayout;
 
-    /// <summary>取得或设置可选操作内容；控件内容保持宿主的数据上下文和名称范围。</summary>
+    /// <summary>Gets or sets the optional operation content; the control's content remains within the data context and name range defined by the host.</summary>
     public object? Actions
     {
         get => GetValue(ActionsProperty);
         set => SetValue(ActionsProperty, value);
     }
 
-    /// <summary>取得或设置操作内容的数据模板。</summary>
+    /// <summary>retrieves or sets the data template for the operation content.</summary>
     public IDataTemplate? ActionsTemplate
     {
         get => GetValue(ActionsTemplateProperty);
         set => SetValue(ActionsTemplateProperty, value);
     }
 
-    /// <summary>取得或设置值是否为向量；向量值在更宽的阈值下改为上下布局。</summary>
+    /// <summary>Determines or sets whether the value is a vector. If the value is a vector, it will be arranged in a horizontal or vertical layout depending on the threshold value.</summary>
     public bool IsVector
     {
         get => GetValue(IsVectorProperty);
         set => SetValue(IsVectorProperty, value);
     }
 
-    /// <summary>取得或设置是否强制将值放在标题下方；否则按行宽自动选择布局。</summary>
+    /// <summary>Determines whether values should be forced to be placed below the title. Otherwise, the layout will be determined automatically based on the line width.</summary>
     public bool IsStacked
     {
         get => GetValue(IsStackedProperty);
         set => SetValue(IsStackedProperty, value);
     }
 
-    /// <summary>取得或设置属性行分隔线宽度。</summary>
+    /// <summary>Gets or sets the width of the separator line between attribute rows.</summary>
     public Thickness SeparatorThickness
     {
         get => GetValue(SeparatorThicknessProperty);

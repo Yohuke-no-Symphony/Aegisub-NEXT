@@ -585,7 +585,7 @@ internal sealed class EffectScriptPreviewController : IDisposable, IAsyncDisposa
         return signal;
     }
 
-    /// <summary>取消全部请求、计时器和迟到交付；不等待或跨线程释放原生对象。</summary>
+    /// <summary>Cancel all requests, timers, and late deliveries; do not wait or release native objects across threads.</summary>
     public void Dispose()
     {
         lock (gate)
@@ -604,7 +604,7 @@ internal sealed class EffectScriptPreviewController : IDisposable, IAsyncDisposa
         }
     }
 
-    /// <summary>等待创建线程上的渲染器和原生缓存完成释放。</summary>
+    /// <summary>Wait for the renderers and native caches on the threads to be released.</summary>
     public async ValueTask DisposeAsync()
     {
         Dispose();

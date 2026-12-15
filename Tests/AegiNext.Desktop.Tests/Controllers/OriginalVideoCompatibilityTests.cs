@@ -9,7 +9,7 @@ using AegiNext.Media.Probing;
 
 namespace AegiNext.Desktop.Tests.Controllers;
 
-/// <summary>使用显式指定的 H.264、HEVC 444 十位或 ProRes 4444 原片验证预览、定位与模式切换。</summary>
+/// <summary>Use explicitly specified H.264, HEVC 444 ten-bit, or ProRes 4444 raw formats for previewing, positioning, and mode switching.</summary>
 [Collection("Native preview timing")]
 public sealed class OriginalVideoCompatibilityTests
 {
@@ -17,7 +17,7 @@ public sealed class OriginalVideoCompatibilityTests
     private static readonly string[] supportedCodecs = ["h264", "hevc", "prores"];
     private static readonly string[] proResFormats = ["yuv444p12le", "yuva444p12le"];
 
-    /// <summary>Auto 与 CPU 通过真实控制器呈现相同像素，并验证设备支持时的严格 GPU 模式切换。</summary>
+    /// <summary>Auto presents the same pixels as CPU through the real-time controller, and ensures a strict GPU mode switch when verifying device compatibility.</summary>
     [OriginalVideoCompatibilityFact]
     public async Task OriginalPresentsMatchingCpuAndAutoFramesAndChecksStrictGpuMode()
     {
@@ -214,7 +214,7 @@ public sealed class OriginalVideoCompatibilityTests
                 }
             }
         }
-        throw new InvalidOperationException("预览通道未交付当前定位的有效帧。");
+        throw new InvalidOperationException("The preview channel has not delivered any valid frames for the current position.");
     }
 
     private static (uint Decoders, uint Frames, uint Converters) Resources()

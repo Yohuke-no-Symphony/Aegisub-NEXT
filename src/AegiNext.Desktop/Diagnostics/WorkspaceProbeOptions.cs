@@ -17,7 +17,7 @@ internal sealed record WorkspaceProbeOptions(bool Enabled, string ReportPath, st
             }
             if (++i == args.Length || string.IsNullOrWhiteSpace(args[i]) || args[i].StartsWith("--", StringComparison.Ordinal))
             {
-                throw new ArgumentException($"{option} 缺少路径。", nameof(args));
+                throw new ArgumentException($"{option} lacks a path.", nameof(args));
             }
             if (option == "--workspace-probe-report")
             {
@@ -30,11 +30,11 @@ internal sealed record WorkspaceProbeOptions(bool Enabled, string ReportPath, st
         }
         if (enabled && args.Any(argument => argument is "--chrome-probe" or "--chrome-probe-auto" or "--hdr-probe" or "--hdr-probe-auto"))
         {
-            throw new ArgumentException("工作台、标题栏和 HDR 诊断必须分别启动。", nameof(args));
+            throw new ArgumentException("Launch the workbench, window chrome, and HDR probes separately.", nameof(args));
         }
         if (sourceProfile is not null && !enabled)
         {
-            throw new ArgumentException("复制诊断偏好必须同时启用 --workspace-probe-auto。", nameof(args));
+            throw new ArgumentException("Copying the probe preferences also requires --workspace-probe-auto.", nameof(args));
         }
         return new(enabled, report, Path.Combine(Path.GetTempPath(), "AegiNext.Workspace.Probe", Guid.NewGuid().ToString("N")), sourceProfile);
     }

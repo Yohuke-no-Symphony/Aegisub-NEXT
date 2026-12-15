@@ -3,7 +3,7 @@ using Spectre.Console.Cli;
 
 namespace AegiNext.Cli;
 
-/// <summary>文件命令共用的输入、输出与交互开关。</summary>
+/// <summary>Input/output and interaction switches shared by all file-related commands.</summary>
 public abstract class CliCommandSettings : CommandSettings
 {
     [CommandOption("-i|--input <PATH>")]

@@ -4,7 +4,7 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>以一个可撤销事务设置句前留白，平移全部逐字时间并保留字幕起止。</summary>
+    /// <summary>Use a reversible transaction to leave white space before the sentence, shift all the text horizontally, and keep the start and end of the subtitle intact.</summary>
     public void SetKaraokeLeadingDelay(Guid subtitleId, MediaTime delay, MediaTime animationOffset)
     {
         Apply("Edit karaoke leading delay", document => ProjectEditingOperations.SetKaraokeLeadingDelay(

@@ -8,7 +8,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.SubtitleFormats;
 
-/// <summary>用一次字幕转换所使用的字体目录和工程字体获取 ASS 字号换算比例。</summary>
+/// <summary>Use the font directory used for subtitle conversion and the project font to obtain the ASS font size conversion ratio.</summary>
 public sealed class AssFontSizeResolver : IAssFontSizeResolver, IDisposable
 {
     private const uint HHEA_TAG = 0x68686561;
@@ -22,7 +22,7 @@ public sealed class AssFontSizeResolver : IAssFontSizeResolver, IDisposable
         (SKTypeface? Typeface, double? Scale)> resolvedFonts = new();
     private bool disposed;
 
-    /// <summary>绑定字体目录快照，并可选择提供当前工程内的字体资源。</summary>
+    /// <summary>Bind the font directory snapshot, and you can also choose to provide font resources within the current project.</summary>
     public AssFontSizeResolver(string? projectDirectory = null, SystemFontCatalog? catalog = null,
         IEnumerable<ProjectAsset>? projectAssets = null)
     {

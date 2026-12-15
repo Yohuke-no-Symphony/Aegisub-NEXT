@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>独立特效块完成移动或裁剪后的内容时段与冻结工程快照。</summary>
+/// <summary>Complete the movement or trim of the content in the effect block, and freeze the project snapshot.</summary>
 public sealed class TimelineEffectInstanceTimingEventArgs(TimelineEffectClipId id, MediaTime start,
     MediaTime end, ProjectDocument expectedDocument) : EventArgs
 {

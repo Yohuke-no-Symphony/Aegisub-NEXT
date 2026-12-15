@@ -7,11 +7,11 @@ using AegiNext.Export.Presets;
 
 namespace AegiNext.Desktop.Tests.Startup;
 
-/// <summary>验证共享压制预设库的队列、错误恢复、窗口同步和关闭行为。</summary>
+/// <summary>Verify the queueing, error recovery, window synchronization, and closing behavior of the rendered video export preset library.</summary>
 [Collection("Workspace session")]
 public sealed class ExportPresetApplicationContextTests
 {
-    /// <summary>资源冲突的队首保持提交顺序，启动后独立库仍可并行更新。</summary>
+    /// <summary>The team leader with a resource conflict will maintain the commit order. After starting, the independent databases can still be updated in parallel.</summary>
     [Fact]
     public async Task ConflictingExportQueueHeadPreservesOrderBeforeIndependentStyleWork()
     {
@@ -77,7 +77,7 @@ public sealed class ExportPresetApplicationContextTests
         }
     }
 
-    /// <summary>压制预设队列向调用方报告失败，但完成信号和后续操作保持可用。</summary>
+    /// <summary>The rendering video export preset queue failed to report the caller, but the completion signal and subsequent operations remain available.</summary>
     [Fact]
     public async Task FailedExportOperationPreservesSnapshotAndDoesNotPoisonCompletionOrQueue()
     {
@@ -107,7 +107,7 @@ public sealed class ExportPresetApplicationContextTests
         Assert.Equal(1, changes);
     }
 
-    /// <summary>共享库刷新多个窗口而不自动套用，主动选择才更新完整压制参数。</summary>
+    /// <summary>The shared library is refreshed in multiple windows without automatic application of settings. Only when actively selected will the complete rendering parameters be updated.</summary>
     [Fact]
     public async Task SharedSessionsRefreshWithoutApplyingUntilPresetIsSelected()
     {
@@ -166,7 +166,7 @@ public sealed class ExportPresetApplicationContextTests
         Assert.Equal(secondSettings, second.ViewModel.Export.CaptureSettings(true));
     }
 
-    /// <summary>应用关闭排空正在执行的压制库操作，拒绝新工作后才释放共享库。</summary>
+    /// <summary>The application terminates the currently executing rendered video export process, and releases the shared library after rejecting new tasks.</summary>
     [Fact]
     public async Task ApplicationDisposalDrainsExportQueueBeforeDisposingLibrary()
     {

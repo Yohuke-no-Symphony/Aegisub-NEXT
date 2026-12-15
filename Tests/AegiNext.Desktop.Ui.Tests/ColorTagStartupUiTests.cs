@@ -6,13 +6,13 @@ using Avalonia.Headless.XUnit;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证真实 UI 启动时按已加载语言初始化个人颜色标签库。</summary>
+/// <summary>Verified that when the actual UI is launched, the personal color library is initialized based on the loaded language.</summary>
 public sealed class ColorTagStartupUiTests
 {
     private static readonly string[] defaultColors =
         ["#FF3B30", "#FF9500", "#FFCC00", "#34C759", "#007AFF", "#AF52DE", "#8E8E93"];
 
-    /// <summary>首次建库按磁盘语言注入七色，主动清空后重新启动保持空库。</summary>
+    /// <summary>For the first time creating a database, set the disk language to seven colors. After clearing the database actively, restart the system to maintain an empty database state.</summary>
     [AvaloniaFact]
     public async Task MissingLibraryInitializesSevenColorsInTheLoadedLanguageAndEmptyLibraryStaysEmpty()
     {

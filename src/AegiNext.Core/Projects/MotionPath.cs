@@ -2,5 +2,5 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>按等段参数速度遍历的相对位移路径；并非弧长匀速，Duration 相对层起点。</summary>
+/// <summary>The relative displacement path is determined based on the speed specified by the segment parameter. It isn't a uniform arc length; the Duration refers to the position relative to the starting point of the layer.</summary>
 public sealed record MotionPath(PathGeometry Path, MediaTime Duration, bool OrientToPath = false);

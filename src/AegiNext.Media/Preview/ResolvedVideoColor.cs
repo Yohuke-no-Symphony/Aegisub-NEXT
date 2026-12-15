@@ -2,7 +2,7 @@ using AegiNext.Media.Decoding;
 
 namespace AegiNext.Media.Preview;
 
-/// <summary>共享原生媒体核心派生的有效色彩；原始帧事实保持不变。</summary>
+/// <summary>The effective colors derived from the shared native media core remain unchanged; the original frame details remain intact.</summary>
 public sealed record ResolvedVideoColor
 {
     private ResolvedVideoColor(NativeResolvedColor color)
@@ -28,10 +28,10 @@ public sealed record ResolvedVideoColor
 
     public int AlphaMode { get; }
 
-    /// <summary>缺失字段推断位：范围 1、矩阵 2、基色 4、传递函数 8、色度位置 16。</summary>
+    /// <summary>Missing field inference bits: Range 1, Matrix 2, Base Color 4, Transfer Function 8, Chromatic Position 16.</summary>
     public uint InferredFields { get; }
 
-    /// <summary>在拥有原生引用的帧上解析有效色彩，并保留流级 HDR 证据约束。</summary>
+    /// <summary>Parse valid colors on frames with native references, and retain the HDR evidence constraints at the stream level.</summary>
     public static ResolvedVideoColor Resolve(IVideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
@@ -39,7 +39,7 @@ public sealed record ResolvedVideoColor
         {
             DecodedVideoFrame decoded => decoded.UseHandle(ResolveHandle),
             VideoFrameLease lease => lease.UseHandle(ResolveHandle),
-            _ => throw new NotSupportedException("色彩解析需要拥有原生引用的解码帧。")
+            _ => throw new NotSupportedException("Color analysis requires the use of decoded frames with native references.")
         };
     }
 
@@ -58,7 +58,7 @@ public sealed record ResolvedVideoColor
         }
         if (color.coreVersion != NativeDecodeMethods.CORE_VERSION)
         {
-            throw new NotSupportedException("原生色彩解析核心版本不匹配。");
+            throw new NotSupportedException("The core version of the native color parsing does not match.");
         }
         return new(color);
     }

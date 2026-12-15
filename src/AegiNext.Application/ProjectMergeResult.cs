@@ -3,7 +3,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>完整合并快照及按来源顺序导入的身份；图层身份包含按先序遍历排列的所有子节点。</summary>
+/// <summary>Merge the complete snapshot with the identities imported in order of their source; the layer identities include all child nodes arranged in a sequential manner.</summary>
 public sealed record ProjectMergeResult(
     ProjectDocument Document,
     ImmutableArray<Guid> ImportedTrackIds,

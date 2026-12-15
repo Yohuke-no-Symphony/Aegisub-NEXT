@@ -2,35 +2,35 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>字幕运动路径的纯数据编辑；所有节点保持工程像素坐标。</summary>
+/// <summary>Pure data editing of the subtitle movement path; all nodes maintain project pixel coordinates.</summary>
 public static class PathOperations
 {
-    /// <summary>追加路径端点，初始控制柄形成直线，可继续独立编辑。</summary>
+    /// <summary>Additional path endpoints can be added. The initial control points form a straight line, and these points can be edited independently.</summary>
     public static PathGeometry AppendPoint(PathGeometry path, ScenePoint point)
     {
         Validate(path);
         Validate(point);
         if (path.Segments.Length >= 10000)
         {
-            throw new InvalidOperationException("路径已经达到节点数量限制。");
+            throw new InvalidOperationException("The path has reached its node limit.");
         }
 
         var start = path.Segments[^1].End;
         return path with { Segments = path.Segments.Add(new(Lerp(start, point, 1d / 3), Lerp(start, point, 2d / 3), point)) };
     }
 
-    /// <summary>用 de Casteljau 算法插入端点，精确保持原贝塞尔形状。</summary>
+    /// <summary>Using the de Casteljau algorithm to insert endpoints ensures that the original Bezier shape is accurately preserved.</summary>
     public static PathGeometry SplitSegment(PathGeometry path, int segmentIndex, double progress = 0.5)
     {
         Validate(path);
         if (segmentIndex < 0 || segmentIndex >= path.Segments.Length || !double.IsFinite(progress) || progress <= 0 || progress >= 1)
         {
-            throw new ArgumentOutOfRangeException(nameof(segmentIndex), "路径段或插入位置无效。");
+            throw new ArgumentOutOfRangeException(nameof(segmentIndex), "The path segment or insertion position is invalid.");
         }
 
         if (path.Segments.Length >= 10000)
         {
-            throw new InvalidOperationException("路径已经达到节点数量限制。");
+            throw new InvalidOperationException("The path has reached its node limit.");
         }
 
         var start = segmentIndex == 0 ? path.Start : path.Segments[segmentIndex - 1].End;
@@ -42,7 +42,7 @@ public static class PathOperations
         };
     }
 
-    /// <summary>移除起点或端点；内部端点以两侧外部控制柄连接相邻曲线。</summary>
+    /// <summary>Remove the starting or ending point; internal points are connected to adjacent curves using the control handles on either side.</summary>
     public static PathGeometry RemovePoint(PathGeometry path, int pointIndex)
     {
         Validate(path);
@@ -53,7 +53,7 @@ public static class PathOperations
 
         if (path.Segments.Length == 1)
         {
-            throw new InvalidOperationException("运动路径至少保留两个端点。");
+            throw new InvalidOperationException("The motion path must have at least two endpoints.");
         }
 
         if (pointIndex == 0)
@@ -82,7 +82,7 @@ public static class PathOperations
         ArgumentNullException.ThrowIfNull(path);
         if (path.Segments.IsDefaultOrEmpty || path.Segments.Length > 10000)
         {
-            throw new ArgumentException("路径节点集合无效。", nameof(path));
+            throw new ArgumentException("The set of path nodes is invalid.", nameof(path));
         }
 
         Validate(path.Start);
@@ -98,7 +98,7 @@ public static class PathOperations
     {
         if (!double.IsFinite(point.X) || !double.IsFinite(point.Y) || Math.Abs(point.X) > 1e9 || Math.Abs(point.Y) > 1e9)
         {
-            throw new ArgumentOutOfRangeException(nameof(point), "路径坐标无效。");
+            throw new ArgumentOutOfRangeException(nameof(point), "The path coordinates are invalid.");
         }
     }
 }

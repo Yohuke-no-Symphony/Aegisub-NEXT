@@ -11,7 +11,7 @@ using Avalonia.Threading;
 namespace AegiNext.Desktop.Views;
 
 /// <summary>
-/// 原生 HDR 技术诊断窗口，覆盖显示、尺寸变化、重新附着与显式释放。
+/// Tests native HDR presentation, resizing, reattachment, and explicit release.
 /// </summary>
 [SupportedOSPlatform("macos")]
 public sealed class HdrProbeWindow : Window
@@ -27,7 +27,7 @@ public sealed class HdrProbeWindow : Window
     private bool canClose;
 
     /// <summary>
-    /// 为 XAML 装载创建交互式诊断窗口。
+    /// Creates the interactive diagnostic window for XAML loading.
     /// </summary>
     public HdrProbeWindow() : this(HdrProbeOptions.Parse(["--hdr-probe"]))
     {
@@ -38,9 +38,9 @@ public sealed class HdrProbeWindow : Window
         this.options = options;
         report = new() { Automatic = options.Automatic };
         AvaloniaXamlLoader.Load(this);
-        previewSlot = this.FindControl<Border>("PreviewSlot") ?? throw new InvalidOperationException("缺少预览容器。");
-        statusText = this.FindControl<TextBlock>("StatusText") ?? throw new InvalidOperationException("缺少状态文本。");
-        var close = this.FindControl<Button>("CloseButton") ?? throw new InvalidOperationException("缺少关闭按钮。");
+        previewSlot = this.FindControl<Border>("PreviewSlot") ?? throw new InvalidOperationException("The preview container is missing.");
+        statusText = this.FindControl<TextBlock>("StatusText") ?? throw new InvalidOperationException("Missing status text.");
+        var close = this.FindControl<Button>("CloseButton") ?? throw new InvalidOperationException("The \"Close\" button is missing.");
         close.Click += (_, _) => Close();
         preview = new(HdrProbePattern.Create(options.FontPath));
         preview.StateChanged += OnPreviewStateChanged;
@@ -85,7 +85,7 @@ public sealed class HdrProbeWindow : Window
 
         if (preview.Status is not { } status)
         {
-            statusText.Text = "等待可呈现的原生视图…";
+            statusText.Text = "Waiting for a native view that can present frames…";
             return;
         }
 
@@ -140,7 +140,7 @@ public sealed class HdrProbeWindow : Window
             await WaitFor(() => !preview.HasNativeContext, false, cancellationToken);
             if (MacHdrPreview.GetLiveContextCount() != 0)
             {
-                throw new InvalidOperationException("解除附着后仍有原生会话存活。");
+                throw new InvalidOperationException("Native sessions are still active after detaching the preview.");
             }
 
             previewSlot.Child = preview;
@@ -149,7 +149,7 @@ public sealed class HdrProbeWindow : Window
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            report.Failure ??= "自动验证在完成前被关闭。";
+            report.Failure ??= "The window closed before automatic verification finished.";
         }
         catch (Exception exception)
         {
@@ -170,7 +170,7 @@ public sealed class HdrProbeWindow : Window
 
             if (elapsed.Elapsed > TimeSpan.FromSeconds(30))
             {
-                throw new TimeoutException("原生 HDR 验证等待超时。");
+                throw new TimeoutException("Native HDR verification timed out.");
             }
 
             await Task.Delay(50, cancellationToken);
@@ -195,12 +195,12 @@ public sealed class HdrProbeWindow : Window
 
             if (report.LiveContextsAfterClose is > 0)
             {
-                report.Failure = "窗口关闭后仍有原生会话存活。";
+                report.Failure = "Native sessions are still active after the window closed.";
             }
 
             if (options.Automatic && (!report.ResizeVerified || !report.ReparentVerified || !report.RecreationVerified))
             {
-                report.Failure ??= "生命周期验证未完成。";
+                report.Failure ??= "Lifecycle verification did not finish.";
             }
 
             var directory = Path.GetDirectoryName(options.ReportPath)!;

@@ -3,7 +3,7 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>以独立 libass 和手写静态 ASS 帧验证数值钳制及非正字号的样式重置。</summary>
+/// <summary>Using a standalone libass and handwritten static ASS frame verification for numerical clamping and non-alphabetic style resettings.</summary>
 public sealed class AssNumericClampReferenceTests
 {
     [LibassReferenceTheory]

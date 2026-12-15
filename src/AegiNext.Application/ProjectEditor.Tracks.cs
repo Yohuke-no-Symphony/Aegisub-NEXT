@@ -6,7 +6,7 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>新增具有稳定身份的轨道，作为一个可撤销事务。</summary>
+    /// <summary>Add a track with a stable identity, as a revocable transaction.</summary>
     public Guid AddTrack(string name)
     {
         var track = new ProjectTrack { Name = name };
@@ -14,56 +14,56 @@ public sealed partial class ProjectEditor
         return track.Id;
     }
 
-    /// <summary>重命名轨道，保留片段与效果身份。</summary>
+    /// <summary>Rename the track while retaining the clip and effect identities.</summary>
     public void RenameTrack(Guid trackId, string name)
     {
         Apply("Rename track", document => ProjectEditingOperations.RenameTrack(document, trackId, name));
     }
 
-    /// <summary>设置轨道在预览和视频压制中的隐藏状态，支持撤销。</summary>
+    /// <summary>It allows you to set tracks to be hidden during previewing and video rendering, with the ability to undo this setting.</summary>
     public void SetTrackHidden(Guid trackId, bool hidden)
     {
         Apply(hidden ? "Hide track" : "Show track", document => ProjectEditingOperations.SetTrackHidden(document, trackId, hidden));
     }
 
-    /// <summary>设置轨道后续创建默认样式；明确启用时才同步轨道现有字幕。</summary>
+    /// <summary>Set the track to use the default style for subsequent creation; only synchronize the existing subtitle when it is explicitly enabled.</summary>
     public void SetSubtitleTrackStyle(Guid trackId, Guid presetId, string presetName, SubtitleStyle style, bool updateExisting = false)
     {
         Apply("Apply subtitle track style", document =>
             ProjectEditingOperations.SetSubtitleTrackStyle(document, trackId, presetId, presetName, style, updateExisting));
     }
 
-    /// <summary>切换轨道新字幕的自动样式，保留轨道快照及现有字幕。</summary>
+    /// <summary>Switch the automatic style of the new subtitle for the track, while retaining the track snapshot and the existing subtitle.</summary>
     public void SetSubtitleTrackAutoApplyStyle(Guid trackId, bool enabled)
     {
         Apply("Toggle subtitle track automatic style", document =>
             ProjectEditingOperations.SetSubtitleTrackAutoApplyStyle(document, trackId, enabled));
     }
 
-    /// <summary>在一个可撤销事务中删除轨道及其全部片段；允许工程暂时没有轨道。</summary>
+    /// <summary>Delete a track and all its clips in a reversible transaction; this allows projects to temporarily have no tracks.</summary>
     public void RemoveTrack(Guid trackId)
     {
         Apply("Remove track", document => ProjectEditingOperations.RemoveTrack(document, trackId));
     }
 
-    /// <summary>调整轨道显示及叠覆顺序，片段稳定身份保持原样。</summary>
+    /// <summary>Adjust the track display and stacking order, so that the clip maintains its stable identity.</summary>
     public void MoveTrack(Guid trackId, int newIndex)
     {
         Apply("Reorder tracks", document => ProjectEditingOperations.MoveTrack(document, trackId, newIndex));
     }
 
-    /// <summary>将字幕移入目标轨道，保留时间、图层与动画；碰撞拒绝整个事务。</summary>
+    /// <summary>Move the subtitle to the target track, preserving the time, layer, and animation; reject any collisions for the entire process.</summary>
     public void MoveSubtitleToTrack(Guid subtitleId, Guid trackId)
     {
         Apply("Move subtitle to track", document => ProjectEditingOperations.MoveSubtitleToTrack(document, subtitleId, trackId));
     }
 
-    /// <summary>原子调整片段轨道和区间；整体移动保留内容相位，裁剪或拉伸使用既有动画语义。</summary>
+    /// <summary>The atomic adjustment of clips and intervals; maintaining the phase of content during overall movement, using existing animation semantics for trimming or stretching.</summary>
     public void MoveSubtitleClip(Guid subtitleId, Guid trackId, MediaTime start, MediaTime end, TimelineEditMode mode, bool move)
     {
         Apply("Edit subtitle clip", document => ProjectEditingOperations.MoveSubtitleClip(document, subtitleId, trackId, start, end, mode, move));
     }
-    /// <summary>在一个可撤销事务中调整任意类型片段的轨道和时间。</summary>
+    /// <summary>Adjust the track and time of any type of clip within a revocable transaction.</summary>
     public void MoveClip(Guid clipId, Guid trackId, MediaTime start, MediaTime end, TimelineEditMode mode, bool move)
     {
         Apply("Edit clip", document => ProjectEditingOperations.MoveClip(document, clipId, trackId, start, end, mode, move));

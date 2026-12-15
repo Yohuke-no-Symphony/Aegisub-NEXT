@@ -2,10 +2,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>画布资源或工程渲染失败时的语义通知，不携带控件或原生呈现资源。</summary>
+/// <summary>Semantic notifications when the native project render fails, without carrying any controls or native rendering resources.</summary>
 public sealed class CanvasRenderingFailedEventArgs : EventArgs
 {
-    /// <summary>记录失败所属工程、工程时间及原始异常。</summary>
+    /// <summary>Record the project to which the failure belongs, the project time, and the original exception.</summary>
     public CanvasRenderingFailedEventArgs(Guid projectId, MediaTime position, Exception error)
     {
         ProjectId = projectId;

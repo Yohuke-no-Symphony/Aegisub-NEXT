@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>从脚本声明判断预设是否依赖字幕内容；具体时长、基础值和几何仍由编译器校验。</summary>
+/// <summary>Based on the script declaration, it is determined whether the preset depends on subtitle content. The specific duration, base value, and geometry are still validated by the compiler.</summary>
 public static class EffectScriptCompatibility
 {
-    /// <summary>字幕目标、文字分组、视觉状态和字幕专用属性仅能用于字幕片段。</summary>
+    /// <summary>Subtitle targets, text groups, visual states, and subtitle-specific properties can only be used for subtitle clips.</summary>
     public static bool RequiresSubtitle(EffectScript script)
     {
         ArgumentNullException.ThrowIfNull(script);

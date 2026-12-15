@@ -93,14 +93,14 @@ internal sealed class WorkbenchViewModel : ObservableObject
         get => invalidFieldKey;
         internal set => SetProperty(ref invalidFieldKey, value);
     }
-    /// <summary>取得菜单、快捷键和面板共同使用的命令实例。</summary>
+    /// <summary>Obtained examples of commands that can be used together with menus, shortcuts, and panels.</summary>
     public ICommand GetCommand(WorkbenchCommand command) => commands[command];
-    /// <summary>等待指定工作流完成，沿用会话的验证和错误处理边界。</summary>
+    /// <summary>Wait for the specified workflow to complete, adhering to the session's validation and error handling procedures.</summary>
     public Task ExecuteCommandAsync(WorkbenchCommand command) => TryExecuteContextCommand?.Invoke(command) == true
         ? Task.CompletedTask : session.ExecuteCommandAsync(command);
-    /// <summary>验证各面板草稿，并将全部有效修改合并为一次工程事务。</summary>
+    /// <summary>Verify the drafts for each panel, and combine all valid modifications into a single project task.</summary>
     public bool TryCommitDrafts() => session.TryCommitDrafts();
-    /// <summary>取消未完成的预览、时间线和面板指针手势。</summary>
+    /// <summary>Disables the gestures for previewing incomplete tasks, timelines, and panels.</summary>
     public void CancelGestures()
     {
         session.CancelInteractiveSeeking();

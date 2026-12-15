@@ -6,7 +6,7 @@ using Avalonia.Styling;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>独立音频配色示意，复用时间线的颜色映射，不访问媒体或工程服务。</summary>
+/// <summary>Independent audio color scheme, with color mapping based on the timeline. No access to media or project services is required.</summary>
 public sealed class AudioGraphPreviewControl : Control
 {
     public static readonly StyledProperty<AudioGraphPalette> PaletteProperty =
@@ -14,7 +14,7 @@ public sealed class AudioGraphPreviewControl : Control
     private Color[] ramp = AudioGraphColorRamp.Create(new());
     private Pen waveform = new(new SolidColorBrush(AudioGraphColorRamp.Parse(new AudioGraphPalette().Waveform)), 2);
 
-    /// <summary>随当前主题更新内置配色的呈现，保留自定义输入色值。</summary>
+    /// <summary>The presentation of the built-in color schemes is updated according to the current theme. Customized color values can still be used as desired.</summary>
     public AudioGraphPreviewControl()
     {
         ActualThemeVariantChanged += (_, _) => RefreshColors();

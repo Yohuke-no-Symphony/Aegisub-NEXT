@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程持久化的 ImageFit 取值。</summary>
+/// <summary>The value of ImageFit for project persistence.</summary>
 public enum ImageFit
 {
     FIT,

@@ -2,7 +2,7 @@ using AegiNext.Desktop.Shortcuts;
 
 namespace AegiNext.Desktop.Settings.Shortcuts;
 
-/// <summary>快捷键设置的功能分区与显示顺序，不改变命令路由或配置存储。</summary>
+/// <summary>The function division and display order of shortcut keys remain unchanged; the command routing or configuration storage does not change either.</summary>
 internal static class ShortcutSettingsSections
 {
     internal static ShortcutSettingsListItem[] CreateItems(IEnumerable<ShortcutSettingRow> rows)
@@ -58,7 +58,7 @@ internal static class ShortcutSettingsSections
         ]);
         if (remaining.Count != 0)
         {
-            throw new InvalidOperationException("快捷键设置存在未分区的命令。");
+            throw new InvalidOperationException("Some shortcut commands are missing from the settings sections.");
         }
 
         return items.ToArray();
@@ -70,7 +70,7 @@ internal static class ShortcutSettingsSections
             {
                 if (!remaining.Remove(command, out var row))
                 {
-                    throw new InvalidOperationException($"快捷键分区中的命令缺失或重复：{command}。");
+                    throw new InvalidOperationException($"A command is missing from the shortcut sections or appears more than once: {command}.");
                 }
 
                 items.Add(new(row));

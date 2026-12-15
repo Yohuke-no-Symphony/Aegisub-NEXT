@@ -7,10 +7,10 @@ using AegiNext.Media.Preview;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证独立脚本预览的防抖、单帧交付、播放和专用线程生命周期。</summary>
+/// <summary>Verified the anti-drag mechanism, single-frame delivery, playback capabilities of independent scripts, as well as their lifecycle within dedicated threads.</summary>
 public sealed class EffectScriptPreviewControllerTests
 {
-    /// <summary>每次实际输入变化重新等待 200ms，过期草稿不编译。</summary>
+    /// <summary>Wait for 200ms every time there is an actual input change. The draft will not be compiled after the timeout period.</summary>
     [Fact]
     public async Task DebounceCompilesOnlyTheLatestDraftAfterItsOwnTwoHundredMilliseconds()
     {
@@ -40,7 +40,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.Equal(0, clock.ActiveTimerCount);
     }
 
-    /// <summary>连续 seek 取消正在渲染的旧目标，并只保留最后一个位置。</summary>
+    /// <summary>The continuous seek function cancels the old targets that are currently being rendered, and only retains the last position.</summary>
     [Fact]
     public async Task SeekKeepsOnlyTheLatestPositionAndNeverDeliversTheCancelledFrame()
     {
@@ -85,7 +85,7 @@ public sealed class EffectScriptPreviewControllerTests
         }
     }
 
-    /// <summary>新草稿取消编译中的旧请求，等待槽只保留最新完整样例。</summary>
+    /// <summary>The new draft cancels the compilation of old requests. The waiting slot only retains the latest complete examples.</summary>
     [Fact]
     public async Task DraftReplacementCancelsOldWorkAndOnlyTheLatestFullInputCanBePresented()
     {
@@ -135,7 +135,7 @@ public sealed class EffectScriptPreviewControllerTests
         }
     }
 
-    /// <summary>初帧和末帧均需实际呈现，末帧确认后下一轮从零开始。</summary>
+    /// <summary>Both the initial frame and the final frame must be displayed. After the final frame is confirmed, the process starts again from zero for the next round.</summary>
     [Fact]
     public async Task PlaybackWaitsForTheExactPresentedFrameBeforeAdvancingOrLooping()
     {
@@ -177,7 +177,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.True(controller.IsCurrent(restarted));
     }
 
-    /// <summary>禁用循环会在末个可见帧停止，再次播放从零开始。</summary>
+    /// <summary>Disabling looping will cause the process to stop at the last visible frame, and then restart from scratch.</summary>
     [Fact]
     public async Task NonLoopingPlaybackStopsAtTheLastVisibleFrameAndPlayRestartsAtZero()
     {
@@ -207,7 +207,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.False(restarted.Snapshot.Loop);
     }
 
-    /// <summary>状态更新撤销尚未呈现的帧并交付新静态帧，宿主无需伪造确认。</summary>
+    /// <summary>The status update cancels out the frames that have not yet been displayed, and replaces them with new static frames. The host does not need to generate any fake confirmations.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -240,7 +240,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.Equal(0, clock.ActiveTimerCount);
     }
 
-    /// <summary>切页暂停并保留已呈现位置，返回只呈现静态帧。</summary>
+    /// <summary>Pause the page turning and retain the currently displayed position, returning only static frames.</summary>
     [Fact]
     public async Task HidingRetainsThePresentedPositionAndShowingRendersItWhilePaused()
     {
@@ -279,7 +279,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.True(controller.IsCurrent(resumed));
     }
 
-    /// <summary>scrub 期间 seek 使用帧网格，取消回到起点并恢复原播放状态。</summary>
+    /// <summary>During the scrubbing process, the seek function uses a frame grid. This prevents returning to the starting point and restores the original playback state.</summary>
     [Fact]
     public async Task ScrubbingQuantizesAndClampsPositionsAndCancelRestoresThePresentedOrigin()
     {
@@ -327,7 +327,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.False(committed.Snapshot.IsScrubbing);
     }
 
-    /// <summary>仅输出 DPI 变化保持暂停位置，等价元数据保留当前规范请求和帧。</summary>
+    /// <summary>Only the position is changed to DPI, while the equivalent metadata remains as it is for the current specification request and frame.</summary>
     [Fact]
     public async Task PresentationChangesPreservePositionWhileEquivalentMetadataPreservesTheCanonicalRequest()
     {
@@ -366,7 +366,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.Equal(3, renderer.Calls.Count);
     }
 
-    /// <summary>错误只交付给本地预览，停止播放且修复输入后恢复渲染。</summary>
+    /// <summary>Errors are only reported to the local preview. Playback stops, and rendering resumes after corrections are applied.</summary>
     [Fact]
     public async Task RenderingFailureClearsTheFrameStopsPlaybackAndAChangedDraftCanRecover()
     {
@@ -408,7 +408,7 @@ public sealed class EffectScriptPreviewControllerTests
         Assert.Single(renderer.Calls.Select(call => call.Thread).Distinct());
     }
 
-    /// <summary>关闭立即撤销交付，异步等待不响应取消的工作结束，并在创建线程只释放一次。</summary>
+    /// <summary>Disable immediate cancellation. Wait asynchronously for the task to complete before releasing the thread, ensuring that resources are freed only once.</summary>
     [Fact]
     public async Task DisposeAsyncWaitsForNativeWorkAndDisposesOnItsDedicatedCreatingThread()
     {
@@ -450,7 +450,7 @@ public sealed class EffectScriptPreviewControllerTests
         }
     }
 
-    /// <summary>失效无需确认待呈现帧，撤销计时器和请求后仍可接收新草稿。</summary>
+    /// <summary>The invalidated draft does not need to be confirmed for presentation. The cancellation timer and requests still allow receiving new drafts.</summary>
     [Fact]
     public async Task InvalidatingAnUnpresentedFrameClearsItsRequestAndAllowsANewDraft()
     {

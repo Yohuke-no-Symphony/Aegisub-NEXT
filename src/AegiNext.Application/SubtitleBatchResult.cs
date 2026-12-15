@@ -3,6 +3,6 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>待提交的完整工程快照、按请求顺序创建的字幕身份和替换损失。</summary>
+/// <summary>The complete project snapshot that needs to be committed, the subtitle identity created in the order of requests, and the replacement for losses.</summary>
 public sealed record SubtitleBatchResult(ProjectDocument Document, ImmutableArray<Guid> SubtitleIds,
     ImmutableArray<SubtitleReplacementLoss> Losses);

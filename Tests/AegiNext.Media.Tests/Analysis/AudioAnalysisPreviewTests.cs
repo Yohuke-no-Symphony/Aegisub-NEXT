@@ -3,7 +3,7 @@ using AegiNext.Media.Analysis;
 
 namespace AegiNext.Media.Tests.Analysis;
 
-/// <summary>验证缩略与精确视图共享完整持久摘要，并保留频率范围、瞬态与媒体时间映射。</summary>
+/// <summary>Verified that the thumbnail and detailed views share a complete and persistent summary. Additionally, the frequency range, transient conditions, and media time mappings are also preserved.</summary>
 public sealed class AudioAnalysisPreviewTests
 {
     private const long CACHE_BYTES = 2L * 1024 * 1024;

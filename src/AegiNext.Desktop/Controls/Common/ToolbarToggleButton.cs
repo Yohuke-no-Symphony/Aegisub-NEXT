@@ -2,7 +2,7 @@ using Avalonia.Controls.Primitives;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>使用工作台共享方形主题的工具栏开关，内容、命令和状态由使用方提供。</summary>
+/// <summary>The workbench allows for the use of toolbar switches with square-shaped themes. The content, commands, and status are provided by the user.</summary>
 public sealed class ToolbarToggleButton : ToggleButton
 {
     /// <inheritdoc />

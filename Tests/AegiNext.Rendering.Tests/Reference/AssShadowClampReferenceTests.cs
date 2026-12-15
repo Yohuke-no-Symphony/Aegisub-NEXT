@@ -3,7 +3,7 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>以独立 libass 和手写静态偏移基线验证阴影钳制的导入导出语义。</summary>
+/// <summary>Export the semantics of shadow clamping verification using the independent libass and handwritten static offset baseline.</summary>
 public sealed class AssShadowClampReferenceTests
 {
     private static readonly long[] sampleMilliseconds = [0, 500, 1000, 1500, 2000];

@@ -3,10 +3,10 @@ using AegiNext.Testing.SubtitleFormats;
 
 namespace AegiNext.SubtitleFormats.Tests;
 
-/// <summary>验证共享样式表无法承载的有符号外观及独立颜色分量仍作为必要差量保留。</summary>
+/// <summary>It remains necessary to retain the signed appearance and individual color components that cannot be handled by the shared style sheet.</summary>
 public sealed class AssStyleResidualExportTests
 {
-    /// <summary>负字距与有符号阴影不能被表内的非负标量基线覆盖。</summary>
+    /// <summary>Negative word spacing and signed shadows cannot be covered by non-negative scalar bases within the table.</summary>
     [Theory]
     [InlineData(8, 2, 1, 0)]
     [InlineData(-2, -2, 1, 0)]
@@ -36,7 +36,7 @@ public sealed class AssStyleResidualExportTests
         Assert.Equal(-2, line.Style.LetterSpacing);
     }
 
-    /// <summary>RGB 与透明度独立编码，只有改变的颜色分量需要行内覆盖。</summary>
+    /// <summary>RGB is encoded independently of transparency. Only the color component that changes requires inline overwriting.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -54,7 +54,7 @@ public sealed class AssStyleResidualExportTests
         Assert.Equal(SceneColor.White, StyleAt(imported, 2).Fill);
     }
 
-    /// <summary>省略表内字体标签也不能绕过原有的字体控制字符检查。</summary>
+    /// <summary>Even if the font labels in the list are omitted, they still cannot bypass the existing checks related to font control characters.</summary>
     [Theory]
     [InlineData("Bad\\Family")]
     [InlineData("Bad{Family")]
@@ -65,7 +65,7 @@ public sealed class AssStyleResidualExportTests
         Assert.Throws<InvalidDataException>(() => AssSubtitleFormat.Write(Document(line)));
     }
 
-    /// <summary>模糊差量仍按真正输出值报告播放器范围限制。</summary>
+    /// <summary>The fuzzy differences are still reported as part of the player's range limitations, based on the actual output values.</summary>
     [Fact]
     public void CompactBlurRetainsItsRangeDiagnostic()
     {

@@ -3,13 +3,13 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>校验工程位置，并在同父目录暂存完整工程后以不覆盖方式提交。</summary>
+/// <summary>Validate the project position, and commit the complete project in the same directory without overwriting it.</summary>
 public static class ProjectCreationService
 {
     private const int MAXIMUM_NAME_LENGTH = 128;
     private const string INVALID_NAME_CHARACTERS = "<>:\"/\\|?*";
 
-    /// <summary>创建包含默认轨道和一行空白字幕的初始工程快照。</summary>
+    /// <summary>Create an initial project snapshot that includes the default track and a line of blank subtitle.</summary>
     public static ProjectDocument CreateDocument(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -17,19 +17,19 @@ public static class ProjectCreationService
         return ProjectEditingOperations.CreateSubtitleClips(document, [new()], document.Tracks[0].Id);
     }
 
-    /// <summary>验证名称、绝对父目录和目标冲突；不修改文件系统。</summary>
+    /// <summary>Verification shows that the name, absolute parent directory, and target are conflicting. No changes will be made to the file system.</summary>
     public static void Validate(ProjectCreationRequest request)
     {
         var path = GetProjectPath(request);
         var directory = Path.GetDirectoryName(path)!;
         if (Directory.Exists(directory) || File.Exists(directory))
         {
-            throw new IOException("同名项目目录已存在，请使用其他名称或位置。");
+            throw new IOException("The directory with the same name already exists. Please use a different name or location.");
         }
     }
 
-    /// <summary>校验输入形式并返回规范的项目主文件绝对路径；参数名用于标识请求中的错误字段。</summary>
-    [SuppressMessage("Usage", "CA2208:Instantiate argument exceptions correctly", Justification = "对话框按请求字段标识定位名称和位置错误，公开契约保持 Name 与 ParentDirectory。")]
+    /// <summary>Validate the input format and return the absolute path of the standard project main file. The parameter name is used to identify the error fields in the request.</summary>
+    [SuppressMessage("Usage", "CA2208:Instantiate argument exceptions correctly", Justification = "The dialog uses the argument name to focus the field with the error. The public contract uses Name and ParentDirectory.")]
     public static string GetProjectPath(ProjectCreationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -38,7 +38,7 @@ public static class ProjectCreationService
             name is "." or ".." || name.EndsWith('.') || name.Any(char.IsControl) ||
             name.Any(INVALID_NAME_CHARACTERS.Contains) || IsReservedName(name))
         {
-            throw new ArgumentException("项目名称不是有效的跨平台目录名称。", nameof(request.Name));
+            throw new ArgumentException("The project name is not a valid cross-platform directory name.", nameof(request.Name));
         }
 
         try
@@ -47,13 +47,13 @@ public static class ProjectCreationService
         }
         catch (InvalidDataException error)
         {
-            throw new ArgumentException("项目名称包含无效文本。", nameof(request.Name), error);
+            throw new ArgumentException("The project name contains invalid characters.", nameof(request.Name), error);
         }
 
         var parent = request.ParentDirectory;
         if (string.IsNullOrWhiteSpace(parent) || !Path.IsPathFullyQualified(parent) || parent.Any(char.IsControl))
         {
-            throw new ArgumentException("项目位置必须是本机绝对目录。", nameof(request.ParentDirectory));
+            throw new ArgumentException("The project's position must be the absolute directory of this machine.", nameof(request.ParentDirectory));
         }
 
         try
@@ -62,11 +62,11 @@ public static class ProjectCreationService
         }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            throw new ArgumentException("项目位置不是有效的本机目录。", nameof(request.ParentDirectory), error);
+            throw new ArgumentException("The project position is not a valid local directory.", nameof(request.ParentDirectory), error);
         }
     }
 
-    /// <summary>创建主工程与 backup 目录；取消或冲突不覆盖已有目录并清理暂存内容。</summary>
+    /// <summary>Create the main project and backup directories; cancel or resolve conflicts without overwriting existing directories, and clean up temporary files.</summary>
     public static Task<CreatedProject> CreateAsync(ProjectCreationRequest request,
         CancellationToken cancellationToken = default) => CreateCoreAsync(request, null, cancellationToken);
 

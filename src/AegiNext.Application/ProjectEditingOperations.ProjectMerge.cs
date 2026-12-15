@@ -7,14 +7,14 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>收集工程内容实际使用的字体和图片身份；包含轨道默认字体、整行与局部字体及图片片段。</summary>
+    /// <summary>Collect the fonts and image identifiers actually used in the project; this includes the default fonts for tracks, fonts for entire lines and specific clips, as well as image clips.</summary>
     public static IReadOnlyCollection<Guid> GetMergeAssetIds(ProjectDocument document)
     {
         ProjectValidator.Validate(document);
         return CollectMergeAssetIds(document);
     }
 
-    /// <summary>合并多个工程的完整内容副本，保留绝对时间与目标设置；资源路径必须已准备为目标工程路径。</summary>
+    /// <summary>Merge the complete copies of multiple projects, retaining the absolute time and target settings; the resource path must be prepared as the target project path.</summary>
     public static ProjectMergeResult MergeProjects(ProjectDocument document, IReadOnlyList<ProjectMergeSource> sources)
     {
         ProjectValidator.Validate(document);
@@ -27,14 +27,14 @@ public static partial class ProjectEditingOperations
             ProjectValidator.ValidateText(source.Name);
             if (source.Name.Any(char.IsControl))
             {
-                throw new ArgumentException("合并来源名称不能包含控制字符。", nameof(sources));
+                throw new ArgumentException("The merged source name must not contain any control characters.", nameof(sources));
             }
 
             ProjectValidator.Validate(source.Document);
             if (source.Document.Width != document.Width || source.Document.Height != document.Height ||
                 !source.Document.ReferenceWhiteNits.Equals(document.ReferenceWhiteNits))
             {
-                throw new InvalidDataException("合并工程必须具有相同的画布尺寸和参考白亮度。");
+                throw new InvalidDataException("The merged projects must have the same canvas size and reference white brightness.");
             }
         }
 
@@ -242,7 +242,7 @@ public static partial class ProjectEditingOperations
             assetItems += source.Document.AssetLibrary.Items.Length;
             if (assetFolders > 10000 || assetItems > 10000)
             {
-                throw new InvalidDataException("合并后的素材库超过数量限制。");
+                throw new InvalidDataException("The combined material library has exceeded the allowed limit.");
             }
             var dependencies = CollectMergeAssetIds(source.Document).ToHashSet();
             foreach (var asset in source.Document.Assets.Where(asset => dependencies.Contains(asset.Id)))
@@ -259,7 +259,7 @@ public static partial class ProjectEditingOperations
             presets += source.Document.Presets.Length;
             if (assets > 10000 || tracks > 10000 || subtitles > 100000 || layers > 10000 || presets > 10000)
             {
-                throw new InvalidDataException("合并后工程集合超过数量预算。");
+                throw new InvalidDataException("The number of merged project collections exceeds the budget.");
             }
         }
     }
@@ -380,7 +380,7 @@ public static partial class ProjectEditingOperations
             }
             if (prefix.Length == 0)
             {
-                prefix = "字幕";
+                prefix = "Subtitles";
             }
             var candidate = prefix + suffix;
             if (names.Add(candidate))

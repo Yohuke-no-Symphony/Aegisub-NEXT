@@ -4,10 +4,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>用独立 libass 验证变换标签前导文本的原点识别与真实公开出口。</summary>
+/// <summary>Use the independent libass to verify the origin recognition of the transformed tag's leading text, and ensure it matches the actual public output.</summary>
 public sealed class AssRotationOriginTransformPrefixReferenceTests
 {
-    /// <summary>前导文本及嵌套纯原点与手写直接原点保持相同覆盖，并保留导出画面。</summary>
+    /// <summary>The leading text and the nested pure origin remain the same as the handwritten direct origin, and the exported image is also retained.</summary>
     [LibassReferenceTheory]
     [InlineData(@"\t(comment\org(205,155))")]
     [InlineData(@"\t(0,1000,comment\org(205,155))")]

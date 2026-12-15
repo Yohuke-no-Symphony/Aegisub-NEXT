@@ -3,23 +3,23 @@ using AegiNext.Media.Decoding;
 namespace AegiNext.Media.Preview;
 
 /// <summary>
-/// 从借用的原始帧派生独立 SDR 显示图像；不取得源帧所有权，不提供编码输入。
+/// Derive a separate SDR display image from the borrowed original frame. No ownership of the source frame is claimed, and no encoding input is provided.
 /// </summary>
 public interface IVideoPreviewConverter : IDisposable
 {
     /// <summary>
-    /// 同步转换借用帧；调用者负责在后台串行执行，并在返回后释放源帧。
+    /// Synchronous conversion of borrowed frames is performed. The caller is responsible for executing this process in parallel in the background, and releasing the original frame after the operation is completed.
     /// </summary>
     SdrVideoFrame Convert(IVideoFrame frame, CancellationToken cancellationToken = default);
 
-    /// <summary>转换具有真实显示区间的借用帧；默认使用原始帧转换，合成器可保留区间用于背景复用。</summary>
+    /// <summary>Convert the borrowed frames to have a visible display range. By default, the original frames are used for conversion. The synthesizer can retain this range for reuse in background scenes.</summary>
     SdrVideoFrame Convert(PositionedVideoFrame frame, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(frame);
         return Convert(frame.Frame, cancellationToken);
     }
 
-    /// <summary>返回准备图像及其保留的附属像素内存；合成器应包含独立背景图像并去重共享数组。</summary>
+    /// <summary>Return the prepared images along with the associated pixel data stored in memory. The synthesizer should include separate background images, and the shared arrays should be deduplicated.</summary>
     long GetRetainedBytes(SdrVideoFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);

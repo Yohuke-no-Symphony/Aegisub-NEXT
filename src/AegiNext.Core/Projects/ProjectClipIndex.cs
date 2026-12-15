@@ -4,7 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>绑定不可变工程快照的片段和轨道索引；归属仅由片段保存，绘制从下方轨道到上方轨道。</summary>
+/// <summary>Binding the clips and track indices that are snapshots of immutable projects; ownership is only maintained by the clips, with rendering occurring from the lower track to the upper track.</summary>
 public sealed class ProjectClipIndex
 {
     private readonly FrozenDictionary<Guid, ProjectLayer> clipsById;
@@ -12,7 +12,7 @@ public sealed class ProjectClipIndex
     private readonly FrozenDictionary<Guid, ImmutableArray<ProjectLayer>> clipsByTrackId;
     private readonly FrozenDictionary<Guid, ImmutableArray<SubtitleLine>> subtitlesByTrackId;
 
-    /// <summary>为已验证工程快照构造可复用索引，不持有可变编辑器。</summary>
+    /// <summary>To create a reusable index for the verified project snapshot, no variable editor is required.</summary>
     public ProjectClipIndex(ProjectDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -30,37 +30,37 @@ public sealed class ProjectClipIndex
     public ProjectDocument Document { get; }
     public ImmutableArray<ProjectLayer> LayersInDrawingOrder { get; }
 
-    /// <summary>取得具有指定稳定标识的片段。</summary>
+    /// <summary>Obtain the clip with the specified stable identifier.</summary>
     public ProjectLayer GetClip(Guid clipId)
     {
         return clipsById[clipId];
     }
 
-    /// <summary>按稳定标识查询片段，缺少片段时返回 false。</summary>
+    /// <summary>Query clips based on the stability indicator. Returns false if no clips are found.</summary>
     public bool TryGetClip(Guid clipId, [NotNullWhen(true)] out ProjectLayer? clip)
     {
         return clipsById.TryGetValue(clipId, out clip);
     }
 
-    /// <summary>取得字幕对应的唯一片段，不存在时抛出引用错误。</summary>
+    /// <summary>Failed to obtain the unique clip corresponding to the subtitle. If it does not exist, a reference error will be thrown.</summary>
     public ProjectLayer GetSubtitleClip(Guid subtitleId)
     {
         return clipsBySubtitleId[subtitleId];
     }
 
-    /// <summary>取得字幕片段的所属轨道。</summary>
+    /// <summary>Obtain the track to which the subtitle clip belongs.</summary>
     public Guid GetSubtitleTrackId(Guid subtitleId)
     {
         return GetSubtitleClip(subtitleId).TrackId;
     }
 
-    /// <summary>取得轨道上按起点排列的全部类型片段。</summary>
+    /// <summary>Obtain all the types of clips arranged along the track from the starting point.</summary>
     public ImmutableArray<ProjectLayer> GetTrackClips(Guid trackId)
     {
         return clipsByTrackId.GetValueOrDefault(trackId, []);
     }
 
-    /// <summary>取得轨道上的字幕载荷；图片和形状不参与字幕样式与文字工作流。</summary>
+    /// <summary>Obtain the subtitle load on the track; images and shapes do not participate in the subtitle style and text workflow.</summary>
     public ImmutableArray<SubtitleLine> GetTrackSubtitles(Guid trackId)
     {
         return subtitlesByTrackId.GetValueOrDefault(trackId, []);

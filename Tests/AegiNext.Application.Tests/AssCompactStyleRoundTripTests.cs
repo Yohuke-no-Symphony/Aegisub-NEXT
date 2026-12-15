@@ -3,10 +3,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Tests;
 
-/// <summary>验证公开文件交换及工程保存后仍保持基础样式继承和必要字体差异。</summary>
+/// <summary>Verified that the public document exchange and project storage still maintain the basic style inheritance and necessary font differences.</summary>
 public sealed class AssCompactStyleRoundTripTests
 {
-    /// <summary>工程保存读取不使纯文本展开为完整样式覆盖。</summary>
+    /// <summary>The project saves and reads data without expanding the plain text to its full format.</summary>
     [Fact]
     public void ProjectPersistenceKeepsPureTextDependentOnItsSharedStyle()
     {
@@ -25,7 +25,7 @@ public sealed class AssCompactStyleRoundTripTests
         Assert.DoesNotContain(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.StyleName");
     }
 
-    /// <summary>保存后的字号覆盖不冻结其他基础属性，返回基础文字继续继承样式表。</summary>
+    /// <summary>The font size used for saving does not freeze any other underlying properties. The original text will continue to follow the style sheet's rules.</summary>
     [Theory]
     [InlineData("Fontname", "Edited Family")]
     [InlineData("Fontsize", "60")]
@@ -67,7 +67,7 @@ public sealed class AssCompactStyleRoundTripTests
         Assert.Null(line.Style.Position);
     }
 
-    /// <summary>精简出口仍保留表外精确字重、有效斜体及保存的字体变体身份。</summary>
+    /// <summary>The streamlined export format still retains the ability to handle precise word weights, effective italicization, as well as preserving the fonts' variant identities.</summary>
     [Fact]
     public void ExactWeightsAndVariantItalicSurvivePersistenceAndCompactFileOutput()
     {

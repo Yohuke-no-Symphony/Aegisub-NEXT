@@ -10,7 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.ColorTags;
 
-/// <summary>个人颜色标签整库草稿；只有保存成功后才接受新的持久化快照。</summary>
+/// <summary>Personal color tags for the entire database are in draft status. Only new persistent snapshots can be accepted after successful saving.</summary>
 public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisposable
 {
     private SubtitleColorTagLibraryDocument original = new();
@@ -25,7 +25,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
     private string? errorKey;
     private Task<bool>? pendingSave;
 
-    /// <summary>构造仅包含局部草稿与语义保存回调的标签编辑器。</summary>
+    /// <summary>The tag editor only includes local drafts and semantic preservation callbacks.</summary>
     public SubtitleColorTagsSettingsViewModel()
     {
         AddCommand = new(Add, () => IsAvailable);
@@ -80,7 +80,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
         }
     }
 
-    /// <summary>同步已提交个人库，保存现有未确认输入。</summary>
+    /// <summary>Synchronized committed personal libraries, saving all unconfirmed inputs.</summary>
     public void UpdateLibrary(SubtitleColorTagLibraryDocument value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -91,7 +91,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
         }
     }
 
-    /// <summary>在保存、放弃或取消之后决定是否离开设置页面。</summary>
+    /// <summary>Decide whether to leave the settings page after saving, abandoning, or canceling the changes.</summary>
     public async Task<bool> PrepareToLeaveAsync()
     {
         await Completion;
@@ -115,7 +115,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
         return choice == 0 && await SavePendingAsync();
     }
 
-    /// <summary>验证全部记录后保存一次，失败时保留草稿。</summary>
+    /// <summary>Save the draft after verifying all records. If there is a failure, keep the draft.</summary>
     public Task<bool> SavePendingAsync()
     {
         if (pendingSave is { IsCompleted: false })
@@ -230,7 +230,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
         }
     }
 
-    /// <summary>恢复最新已保存个人库，清除尚未保存的标签修改。</summary>
+    /// <summary>Restored the latest saved personal libraries, and all unsaved tag modifications have been cleared.</summary>
     public void DiscardDraft()
     {
         if (!disposed && !saving)
@@ -239,7 +239,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
         }
     }
 
-    /// <summary>更新错误提示语言，保留全部草稿。</summary>
+    /// <summary>Update the error message language, and keep all drafts intact.</summary>
     public void RefreshLanguage()
     {
         foreach (var item in Tags)
@@ -357,7 +357,7 @@ public sealed class SubtitleColorTagsSettingsViewModel : ObservableObject, IDisp
         RestoreCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>解除局部草稿订阅，阻止关闭后继续写入。</summary>
+    /// <summary>Disables local draft subscriptions, preventing continued writing after the subscription is canceled.</summary>
     public void Dispose()
     {
         disposed = true;

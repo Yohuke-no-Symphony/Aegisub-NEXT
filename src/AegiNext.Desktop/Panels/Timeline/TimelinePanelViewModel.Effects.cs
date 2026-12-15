@@ -28,7 +28,7 @@ internal sealed partial class TimelinePanelViewModel
         ReferenceEquals(Document, effectClipContextDocument) && !session.IsClosing && !session.IsProjectBusy &&
         WorkbenchSession.HasTimelineEffectClip(Document, id);
 
-    /// <summary>验证草稿后原子选择父片段和完整属性目标，不改变播放位置。</summary>
+    /// <summary>After verifying the draft, select the parent clip and complete the attributes of the target. Do not change the playback position.</summary>
     public bool SelectEffectClip(TimelineEffectClipSelectionEventArgs value)
     {
         if (!session.SelectTimelineEffectClip(value.Id))
@@ -40,7 +40,7 @@ internal sealed partial class TimelinePanelViewModel
         return true;
     }
 
-    /// <summary>选择准确关键帧或变换端点，并保存时间线的删除目标。</summary>
+    /// <summary>Select the correct keyframes or transform endpoints, and save the deleted targets in the timeline.</summary>
     public bool SelectKeyframe(TimelineKeyframeEventArgs value)
     {
         if (session.IsClosing || session.IsProjectBusy || !session.SelectKeyframe(value))
@@ -53,11 +53,11 @@ internal sealed partial class TimelinePanelViewModel
         return true;
     }
 
-    /// <summary>只更新独立视图状态，保留其他面板中的原始草稿。</summary>
+    /// <summary>Only the state of the independent view is updated, while the original drafts in other panels remain intact.</summary>
     public void SetEffectClipCollapsed(TimelineEffectClipCollapseEventArgs value) =>
         session.SetTimelineEffectClipCollapsed(value.Id, value.IsCollapsed);
 
-    /// <summary>提交关键帧的时间手势并更新其准确删除身份。</summary>
+    /// <summary>Commit the keyframes and update their accurate deletion identities.</summary>
     public async Task MoveKeyframeAsync(TimelineKeyframeEventArgs value)
     {
         var source = Document;
@@ -76,7 +76,7 @@ internal sealed partial class TimelinePanelViewModel
         }
     }
 
-    /// <summary>冻结块菜单的完整身份和工程快照，不改变当前选择。</summary>
+    /// <summary>The complete identity of the frozen menu and the project snapshot remain unchanged, without any changes to the current selection.</summary>
     public void SetEffectClipContext(TimelineEffectClipContextEventArgs value)
     {
         effectClipContext = value.Id;
@@ -86,7 +86,7 @@ internal sealed partial class TimelinePanelViewModel
         RefreshClipCommands();
     }
 
-    /// <summary>按时间线最近的显式选择删除关键帧、特效块或父片段。</summary>
+    /// <summary>Delete keyframes, effect blocks, or parent clips based on the most recent explicit selection in the timeline.</summary>
     public Task DeleteTimelineSelectionAsync()
     {
         if (!suppressParentClipDelete)
@@ -111,10 +111,10 @@ internal sealed partial class TimelinePanelViewModel
         return session.ClearTimelineEffectClipAsync(id, Document);
     }
 
-    /// <summary>以冻结身份和工程版本提交一个特效块时间手势。</summary>
+    /// <summary>Commit a special effect block gesture with the project version in frozen status.</summary>
     public Task CommitEffectInstanceTimingAsync(TimelineEffectInstanceTimingEventArgs value) => session.CommitEffectInstanceTimingAsync(value);
 
-    /// <summary>按冻结的完整目标锚点移动一条特效行，并保留其选择。</summary>
+    /// <summary>Move an effect line along the fully frozen anchor point, while retaining its selection.</summary>
     public async Task CommitEffectClipReorderAsync(TimelineEffectClipReorderEventArgs value)
     {
         if (await session.CommitTimelineEffectReorderAsync(value) && session.SelectedLayerId == value.Id.LayerId &&

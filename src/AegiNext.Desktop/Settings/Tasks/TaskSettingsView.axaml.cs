@@ -9,10 +9,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.Tasks;
 
-/// <summary>呈现任务设置，连接字段确认、恢复和输入法组合保护。</summary>
+/// <summary>Present the task settings, confirm the connection fields, restore them, and protect the input method combination.</summary>
 public sealed partial class TaskSettingsView : UserControl
 {
-    /// <summary>加载任务并行上限输入。</summary>
+    /// <summary>Enter the maximum number of tasks that can be processed concurrently.</summary>
     public TaskSettingsView()
     {
         DataContext = null;

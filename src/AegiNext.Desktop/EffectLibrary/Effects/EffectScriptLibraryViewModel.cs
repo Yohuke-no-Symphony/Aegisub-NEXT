@@ -11,7 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.EffectLibrary.Effects;
 
-/// <summary>个人脚本库的选择与独立编辑草稿；持久化由组合根提供。</summary>
+/// <summary>The selection of the personal script library and the independent editing of drafts are handled by the compose module. Persistence is provided by the compose module.</summary>
 public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 {
     private ImmutableArray<EffectScriptPreset> presets = [];
@@ -32,7 +32,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     private bool changingSelection;
     private Task<bool>? pendingSave;
 
-    /// <summary>创建页面命令；实际个人库读写由组合根承担。</summary>
+    /// <summary>The command for creating the page is handled by the compose. The actual reading and writing of the personal library is managed by the compose root.</summary>
     public EffectScriptLibraryViewModel()
     {
         InitializePreview();
@@ -161,7 +161,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         }
     }
 
-    /// <summary>按稳定标识同步列表选择；模型刷新期间忽略控件产生的临时清空。</summary>
+    /// <summary>Select the list based on the stability indicator. Ignore any temporary clean-ups that occur during model refresh operations.</summary>
     public void SelectEffects(Guid? primaryId, IEnumerable<Guid> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -186,7 +186,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         LoadDraft();
     }
 
-    /// <summary>先处理未保存草稿，再切换列表选择；取消或保存失败时保留原选择。</summary>
+    /// <summary>First, process the unsaved drafts. Then, switch to the list and make a selection. If the cancellation or saving fails, the original selection will be retained.</summary>
     public Task<bool> SelectEffectsAsync(Guid? primaryId, IEnumerable<Guid> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -206,7 +206,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         return operation;
     }
 
-    /// <summary>保存有效的可编辑脏草稿；没有持久化回调或提交失败时拒绝丢弃草稿。</summary>
+    /// <summary>Saves valid, editable dirty drafts. Drafts are not discarded when there is no persistent callback or a commit failure occurs.</summary>
     public Task<bool> SavePendingAsync()
     {
         if (pendingSave is { IsCompleted: false })
@@ -219,7 +219,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         return operation;
     }
 
-    /// <summary>询问保存、不保存或取消；只有保存成功或明确丢弃后才能离开。</summary>
+    /// <summary>Ask whether to save, not save at all, or cancel the operation. Only after the saving process is successful or the file is explicitly discarded can you proceed.</summary>
     public async Task<bool> PrepareToLeaveAsync()
     {
         if (!IsDirty)
@@ -244,7 +244,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         return await SavePendingAsync();
     }
 
-    /// <summary>恢复当前已保存脚本，或直接丢弃尚未入库的新草稿。</summary>
+    /// <summary>Restore the currently saved scripts, or discard any new drafts that have not yet been stored.</summary>
     public void DiscardDraft()
     {
         if (newDraft is not null)
@@ -259,7 +259,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         LoadDraft();
     }
 
-    /// <summary>同步成功提交的个人库；保留其他草稿、多选标识和当前诊断。</summary>
+    /// <summary>The personal database that was successfully synchronized and committed. Other drafts, multiple selections, and current diagnostics are retained.</summary>
     public void UpdateEffects(IEnumerable<EffectScriptPreset> values, Guid? selectedId = null)
     {
         ArgumentNullException.ThrowIfNull(values);
@@ -288,7 +288,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         RebuildItems(selectedId);
     }
 
-    /// <summary>仅刷新内置名称与提示，保留个人草稿、多选和诊断。</summary>
+    /// <summary>Only refresh the built-in names and prompts. Keep personal drafts, multiple selections, and diagnostics intact.</summary>
     public void RefreshLanguage()
     {
         RebuildItems(null);

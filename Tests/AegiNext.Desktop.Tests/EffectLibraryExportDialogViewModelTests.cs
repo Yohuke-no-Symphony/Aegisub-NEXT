@@ -3,7 +3,7 @@ using AegiNext.Desktop.EffectLibrary.Transfer;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证保存快照的树选择、搜索和可重试导出边界。</summary>
+/// <summary>Verify the selection of trees for saving snapshots, search capabilities, and retry limits for exports.</summary>
 [Collection("Workspace session")]
 public sealed class EffectLibraryExportDialogViewModelTests
 {
@@ -45,7 +45,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.False(reopened.ExcludeFonts);
     }
 
-    /// <summary>每次打开默认不选任何素材并使用包格式，树根展开且仅含快照个人素材。</summary>
+    /// <summary>Every time you open it, no materials are selected by default, and the package format is used. The tree structure is expanded, and only the snapshot personal materials are included.</summary>
     [Fact]
     public void NewDialogStartsWithNoSelectionAndThreeExpandedPersonalRoots()
     {
@@ -70,7 +70,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.Equal(0, reopened.SelectedCount);
     }
 
-    /// <summary>样式和特效共享 Guid 时仍是不同类别的选择身份，搜索不匹配源码正文。</summary>
+    /// <summary>When styles and effects are shared through the Guid, they still represent different categories of choices. The search results do not match the original source code text.</summary>
     [Fact]
     public async Task StyleAndEffectWithTheSameGuidRemainIndependentAndSourceBodyIsNotSearched()
     {
@@ -106,7 +106,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.Equal(EffectLibraryExportFormat.SOURCE, exported.Format);
     }
 
-    /// <summary>搜索同时匹配展示名与 DSL 身份，隐藏选择仍计入总数和导出。</summary>
+    /// <summary>Search for items that match both the display name and the DSL identity. The hidden selections are still counted in the total and exported.</summary>
     [Fact]
     public async Task CaseInsensitiveNameAndDslSearchRetainHiddenSelectionAndExportIt()
     {
@@ -140,7 +140,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.Equal(1, model.HiddenSelectedCount);
     }
 
-    /// <summary>分组只操作当前可见项，partial 点击全选可见项，全局清空包括隐藏项。</summary>
+    /// <summary>Grouping only operates on the items that are currently visible. Clicking "Partial" will select all visible items. Selecting "Global" will clear both visible and hidden items.</summary>
     [Fact]
     public void GroupCheckStateIsDerivedFromVisibleLeavesAndPartialClickSelectsAllMatches()
     {
@@ -169,7 +169,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.False(model.ExportSelectedCommand.CanExecute(null));
     }
 
-    /// <summary>源码格式只允许非空且完全由脚本组成的总选择，隐藏样式同样会阻止源码格式。</summary>
+    /// <summary>The source code format only allows for total selections that are non-empty and entirely composed of scripts. Hidden styles also prevent the use of the source code format.</summary>
     [Fact]
     public void SourceFormatDependsOnAllSelectionsIncludingHiddenStyles()
     {
@@ -188,7 +188,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.DoesNotContain(model.ExportFormats, choice => choice.Format == EffectLibraryExportFormat.SOURCE);
     }
 
-    /// <summary>全选包含搜索隐藏的素材，使用当前格式导出完整保存快照。</summary>
+    /// <summary>Select all the materials included in the search, and export them in the current format to fully preserve the snapshot.</summary>
     [Theory]
     [InlineData(EffectLibraryExportFormat.PACKAGE)]
     [InlineData(EffectLibraryExportFormat.INDEPENDENT)]
@@ -222,7 +222,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.True(model.SelectAllCommand.CanExecute(null));
     }
 
-    /// <summary>清除搜索只恢复完整树，保留隐藏脚本勾选、源码格式及展开状态。</summary>
+    /// <summary>Clearing the search only restores the complete tree structure. The hidden scripts, source code formats, and expanded states are retained.</summary>
     [Fact]
     public void ClearingSearchPreservesSelectionFormatAndExpansion()
     {
@@ -246,7 +246,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.False(model.StyleRoot.IsExpanded);
     }
 
-    /// <summary>文件选择取消不清空选择；异常本地显示后同一请求可重试成功。</summary>
+    /// <summary>The selection of files was cancelled, and the selected files were not cleared. However, after an exception occurs locally, the same request can be retried and will succeed.</summary>
     [Fact]
     public async Task PickerCancellationAndExceptionsPreserveSelectionAndAllowRetry()
     {
@@ -279,7 +279,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.True(model.WasExported);
     }
 
-    /// <summary>操作过程中输入和命令锁定，关闭取消操作并等待晚到回调清理，不交付成功。</summary>
+    /// <summary>During the operation, input and commands are locked. Cancel the operation and wait for the late callback to clean up the situation. The operation is not considered successful yet.</summary>
     [Fact]
     public async Task ClosingCancelsAndWaitsForTheInFlightExportWithoutAcceptingALateSuccess()
     {
@@ -329,7 +329,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         }
     }
 
-    /// <summary>空库和预取消请求不能启动导出，语言刷新不改变勾选、搜索或格式。</summary>
+    /// <summary>Empty libraries and pre-canceled requests cannot initiate export. Language updates do not affect selection, search, or formatting.</summary>
     [Fact]
     public void EmptyOrCancelledModelsDisableExportAndLanguageRefreshKeepsBusinessState()
     {

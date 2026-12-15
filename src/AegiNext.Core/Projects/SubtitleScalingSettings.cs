@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>字幕尺寸值的设计分辨率及宽高匹配权重；零按宽度，一按高度。</summary>
+/// <summary>The design resolution of the subtitle size, as well as the width-to-height matching weights; zero represents width, while one represents height.</summary>
 public sealed record SubtitleScalingSettings
 {
     public int ReferenceWidth { get; init; } = 1920;

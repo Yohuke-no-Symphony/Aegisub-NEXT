@@ -7,13 +7,13 @@ using AegiNext.Desktop.Shortcuts;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证多人分段工程合并的事务、资源和桌面生命周期边界。</summary>
+/// <summary>Verify the transactions, resources, and desktop lifecycle boundaries involved in merging multi-person project segments.</summary>
 [Collection("Workspace session")]
 public sealed class ProjectMergeWorkflowTests
 {
     private const string IMAGE_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=";
 
-    /// <summary>同一模板的多个分支应保留原时间和混合轨道片段，并作为一次撤销事务导入。</summary>
+    /// <summary>Multiple branches of the same template should retain their original time and mix tracks, and be imported as a single undo transaction.</summary>
     [Fact]
     public async Task TemplateBranchesKeepIndependentTracksOriginalTimesAndMixedClipsWithOneUndoRedo()
     {
@@ -66,7 +66,7 @@ public sealed class ProjectMergeWorkflowTests
             Assert.True(File.Exists(ProjectAssetLocation.Resolve(asset, originalDirectory))));
     }
 
-    /// <summary>不同帧率的源工程以原有绝对时间导入，不修改目标帧率。</summary>
+    /// <summary>Source projects with different frame rates are imported using their original absolute time, without modifying the target frame rate.</summary>
     [Fact]
     public async Task DifferentFrameRateKeepsRationalCueTimesAndTargetFrameRate()
     {
@@ -86,7 +86,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.Equal(original.FrameRate, context.Editor.Snapshot.FrameRate);
     }
 
-    /// <summary>取消文件选择不改变快照、撤销历史或工程列表。</summary>
+    /// <summary>Canceling the file selection does not change the snapshot, undo history, or project list.</summary>
     [Fact]
     public async Task EmptyPickerSelectionLeavesSnapshotAndHistoryUntouched()
     {
@@ -104,7 +104,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.Empty(context.Session.ApplicationContext.RecentProjects.Entries);
     }
 
-    /// <summary>多源文件中出现格式错误时，整个合并都不提交。</summary>
+    /// <summary>When format errors occur in multiple source files, the entire merge process is not committed.</summary>
     [Fact]
     public async Task ValidFirstSourceAndInvalidSecondSourceDoNotPartiallyMerge()
     {
@@ -122,7 +122,7 @@ public sealed class ProjectMergeWorkflowTests
         AssertRejected(context, original);
     }
 
-    /// <summary>缺失或哈希不符的实际依赖资源导致整批失败且清理临时文件。</summary>
+    /// <summary>The failure of the entire batch is caused by missing or mismatched hash values of the dependent resources. Temporary files have been cleared accordingly.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -149,7 +149,7 @@ public sealed class ProjectMergeWorkflowTests
             ? Directory.GetFiles(destination, "*", SearchOption.AllDirectories) : []);
     }
 
-    /// <summary>不兼容的画布或参考白导致整个批次失败。</summary>
+    /// <summary>Incompatible canvas or reference white colors caused the failure of the entire batch.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -172,7 +172,7 @@ public sealed class ProjectMergeWorkflowTests
             ? Directory.GetFiles(context.Session.ProjectDirectory, "*", SearchOption.AllDirectories) : []);
     }
 
-    /// <summary>源媒体和无引用的坏资源不会进入目标工程或阻断有效内容。</summary>
+    /// <summary>Source media and unreferenced bad resources will not be transferred to the target project or blocked from being used.</summary>
     [Fact]
     public async Task SourceMediaAndUnusedMissingImageAreExcludedWithoutReadingThem()
     {
@@ -197,7 +197,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.Equal(0, context.Dialogs.UnavailableMediaRequests);
     }
 
-    /// <summary>合并和保存重开保留当前媒体、工程位置和独立复制的图片。</summary>
+    /// <summary>Merge and save to retain the current media, project position, and independently copied images.</summary>
     [Fact]
     public async Task MergeSaveAndReopenKeepCurrentMediaAndCopiedResourcesAfterSourceRemoval()
     {
@@ -254,7 +254,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.Equal(ImageBytes(), await File.ReadAllBytesAsync(ProjectAssetLocation.Resolve(savedImage, target.Path)));
     }
 
-    /// <summary>无效草稿阻断合并且保持正在编辑的文本。</summary>
+    /// <summary>Invalid draft is blocked, and the text that is being edited remains unchanged.</summary>
     [Fact]
     public async Task InvalidSubtitleDraftBlocksThePickerAndPreservesDraftAndHistory()
     {
@@ -274,7 +274,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.False(context.Session.IsProjectBusy);
     }
 
-    /// <summary>文件选择期间的直接模型变更不会被过期合并覆盖。</summary>
+    /// <summary>Direct model changes that occur during file selection will not be overwritten by expired merges.</summary>
     [Fact]
     public async Task ChangedSnapshotWhilePickerIsOpenCancelsMergeWithoutOverwritingTheNewEdit()
     {
@@ -300,7 +300,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>合并选择文件期间禁止第二次合并和直接接口重入。</summary>
+    /// <summary>During the process of selecting files for merging, second merges and direct interface reentrances are prohibited.</summary>
     [Fact]
     public async Task PendingPickerDisablesCommandsAndRejectsReentrantMerge()
     {
@@ -324,7 +324,7 @@ public sealed class ProjectMergeWorkflowTests
         AssertRejected(context, original);
     }
 
-    /// <summary>关闭会解除挂起的文件选择并取消尚未提交的合并。</summary>
+    /// <summary>Closing this will release the selected suspended files and cancel any unsent merges.</summary>
     [Fact]
     public async Task DisposingSessionCancelsPendingPickerWithoutPublishingChanges()
     {
@@ -346,7 +346,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.False(context.Session.CanExecuteCommand(WorkbenchCommand.MERGE_PROJECT));
     }
 
-    /// <summary>预先取消的直接合并不读取文件也不改变目标工程。</summary>
+    /// <summary>The pre-emptive cancellation of the direct integration does not involve reading any files, nor does it alter the target project.</summary>
     [Fact]
     public async Task PreCancelledDirectMergeLeavesSnapshotAndErrorUntouched()
     {
@@ -363,7 +363,7 @@ public sealed class ProjectMergeWorkflowTests
         Assert.Equal(0, context.Dialogs.OpenFilesRequests);
     }
 
-    /// <summary>重复源路径必须整体拒绝，避免意外重复导入同一成员的内容。</summary>
+    /// <summary>The repeated source paths must be completely rejected to prevent the accidental import of content related to the same members.</summary>
     [Fact]
     public async Task DuplicateSourcePathsAreRejectedBeforeAnyMutation()
     {
@@ -379,7 +379,7 @@ public sealed class ProjectMergeWorkflowTests
         AssertRejected(context, original);
     }
 
-    /// <summary>活动工程和恢复备份都不能作为普通合并源。</summary>
+    /// <summary>Neither project nor backup restoration can be used as a regular merge source.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

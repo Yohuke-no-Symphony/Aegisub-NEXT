@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectLibrary.Voices;
 
-/// <summary>显示一个可试听的声样，无需把录音文件路径暴露给视图。</summary>
+/// <summary>Display a voice sample for testing. There is no need to expose the recording file path to the view.</summary>
 public sealed class VoiceSampleRow : ObservableObject
 {
     private bool isPlaying;

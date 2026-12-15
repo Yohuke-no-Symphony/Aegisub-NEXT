@@ -6,19 +6,19 @@ internal sealed class ObservablePreviewTimer(ObservablePreviewTimeProvider clock
     internal long PeriodTicks { get; set; }
     internal bool IsDisposed { get; set; }
 
-    /// <summary>相对当前模拟时钟重新安排触发时间和周期。</summary>
+    /// <summary>Rearrange the trigger time and cycle according to the current simulated clock.</summary>
     public bool Change(TimeSpan dueTime, TimeSpan period)
     {
         return clock.Schedule(this, dueTime, period);
     }
 
-    /// <summary>从模拟时钟中移除定时器。</summary>
+    /// <summary>Remove the timer from the analog clock.</summary>
     public void Dispose()
     {
         clock.Remove(this);
     }
 
-    /// <summary>同步移除模拟定时器并返回已完成的释放操作。</summary>
+    /// <summary>Simultaneously removes the simulated timers and returns any completed release operations.</summary>
     public ValueTask DisposeAsync()
     {
         Dispose();

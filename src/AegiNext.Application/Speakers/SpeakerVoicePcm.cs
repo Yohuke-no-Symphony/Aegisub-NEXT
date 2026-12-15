@@ -14,13 +14,13 @@ internal static class SpeakerVoicePcm
     {
         if (bytes.Length < 12 || bytes.Length > MAXIMUM_FILE_BYTES || !bytes[8..12].SequenceEqual("WAVE"u8))
         {
-            throw new InvalidDataException("声样不是有效的 PCM WAV。");
+            throw new InvalidDataException("The voice sample is not a valid PCM WAV.");
         }
         var rf64 = bytes[..4].SequenceEqual("RF64"u8);
         var riffLength = BinaryPrimitives.ReadUInt32LittleEndian(bytes[4..]);
         if (rf64 ? riffLength != uint.MaxValue : !bytes[..4].SequenceEqual("RIFF"u8) || riffLength != bytes.Length - 8)
         {
-            throw new InvalidDataException("声样 WAV 声明的文件长度无效。");
+            throw new InvalidDataException("The file length declared for the voice sample WAV is invalid.");
         }
 
         var haveFormat = false;
@@ -31,7 +31,7 @@ internal static class SpeakerVoicePcm
         {
             if (bytes.Length - offset < 8)
             {
-                throw new InvalidDataException("声样 WAV 区块头不完整。");
+                throw new InvalidDataException("The voice sample WAV does not have a complete header.");
             }
             var chunk = bytes[offset..];
             var chunkId = chunk[..4];
@@ -45,13 +45,13 @@ internal static class SpeakerVoicePcm
             var padded = length + (length & 1);
             if (length < 0 || padded < 0 || padded > payload.Length)
             {
-                throw new InvalidDataException("声样 WAV 区块长度无效。");
+                throw new InvalidDataException("The length of the voice sample WAV is invalid.");
             }
             if (rf64 && chunkId.SequenceEqual("ds64"u8))
             {
                 if (offset != 12 || length < 28 || BinaryPrimitives.ReadInt64LittleEndian(payload) != bytes.Length - 8)
                 {
-                    throw new InvalidDataException("声样 RF64 长度无效。");
+                    throw new InvalidDataException("The length of the voice sample RF64 is invalid.");
                 }
                 extendedDataLength = BinaryPrimitives.ReadInt64LittleEndian(payload[8..]);
             }
@@ -64,7 +64,7 @@ internal static class SpeakerVoicePcm
                     BinaryPrimitives.ReadUInt16LittleEndian(payload[12..]) != sizeof(short) ||
                     BinaryPrimitives.ReadUInt16LittleEndian(payload[14..]) != 16)
                 {
-                    throw new InvalidDataException("声样必须使用 16 kHz 单声道 16 位 PCM。");
+                    throw new InvalidDataException("Voice samples must use 16 kHz mono 16-bit PCM.");
                 }
                 haveFormat = true;
             }
@@ -73,7 +73,7 @@ internal static class SpeakerVoicePcm
                 if (!haveFormat || sampleCount != 0 || length is < sizeof(short) or > MAXIMUM_SECONDS * SAMPLE_RATE * sizeof(short) ||
                     (length & 1) != 0 || rf64 && length != extendedDataLength)
                 {
-                    throw new InvalidDataException("声样必须含有有效的 PCM 音频，时长最多 30 秒。");
+                    throw new InvalidDataException("The voice sample must contain valid PCM audio, with a duration of up to 30 seconds.");
                 }
                 sampleCount = (int)(length / sizeof(short));
             }
@@ -81,7 +81,7 @@ internal static class SpeakerVoicePcm
         }
         if (sampleCount == 0)
         {
-            throw new InvalidDataException("声样 WAV 缺少音频数据。");
+            throw new InvalidDataException("The voice sample WAV lacks audio data.");
         }
         return new(sampleCount, SAMPLE_RATE);
     }

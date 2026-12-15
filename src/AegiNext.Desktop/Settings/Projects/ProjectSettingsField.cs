@@ -2,8 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Desktop.Settings.Projects;
 
-/// <summary>项目设置中可独立确认或恢复的输入字段。</summary>
-[SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "字段标识沿用项目枚举的全大写命名约定。")]
+/// <summary>Input fields that can be independently confirmed or restored during project setup.</summary>
+[SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Field identifiers follow the ALL_UPPER enum member convention.")]
 public enum ProjectSettingsField
 {
     WORKSPACE_ROOT,

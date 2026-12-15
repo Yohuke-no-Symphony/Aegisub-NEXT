@@ -5,10 +5,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>只验证一次的不可变渲染快照；重复帧求值复用字幕索引而不重复验证全文。</summary>
+/// <summary>A immutable render snapshot that is verified only once; repeated frame evaluations reuse the subtitle index without re-verification of the entire text.</summary>
 public sealed class PreparedProjectScene
 {
-    /// <summary>验证工程并准备只读索引；工程快照变化后创建新实例。</summary>
+    /// <summary>Verify the project and prepare the read-only index; create a new instance after changes to the project snapshot.</summary>
     public PreparedProjectScene(ProjectDocument document, EffectCompilationCache? effectCache = null)
     {
         ProjectValidator.Validate(document);
@@ -28,7 +28,7 @@ public sealed class PreparedProjectScene
     public ProjectClipIndex Clips { get; }
     internal ImmutableArray<ProjectLayer> VisibleLayersInDrawingOrder { get; }
 
-    /// <summary>读取指定片段的只读特效计划，供外部字幕格式构造临时导出投影。</summary>
+    /// <summary>Read the read-only effect plan for a specified clip, which can be used to construct temporary export projections in external subtitle formats.</summary>
     public ImmutableArray<CompiledEffectScript> GetEffectPlans(Guid layerId)
     {
         return Effects.TryGetValue(layerId, out var layer)

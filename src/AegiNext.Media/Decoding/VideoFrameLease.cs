@@ -44,7 +44,7 @@ internal sealed class VideoFrameLease(VideoFrameCacheEntry entry) : IVideoFrame
             {
                 DecodedVideoFrame decoded => decoded.UseHandle(operation),
                 VideoFrameLease lease => lease.UseHandle(operation),
-                _ => throw new NotSupportedException("预览转换需要拥有原生像素的解码帧。")
+                _ => throw new NotSupportedException("Preview conversion requires a decoded frame with native pixels.")
             });
         }
     }

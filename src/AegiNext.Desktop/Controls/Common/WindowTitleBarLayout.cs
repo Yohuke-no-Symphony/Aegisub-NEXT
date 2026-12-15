@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>按交互内容实际宽度分配菜单与标题，保留中央和右侧入口空间。</summary>
+/// <summary>Assign menus and titles according to the actual width of the interactive content. Keep enough space for entries in the center and on the right side.</summary>
 public sealed class WindowTitleBarLayout : Panel
 {
     private const double CONTENT_SPACING = 12;

@@ -3,12 +3,12 @@ using System.Numerics;
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 无单位的规范化有理数，用于帧率、像素比例、色度与亮度元数据，不代替媒体时基。
+/// Standardized rational numbers without units, used for frame rate, pixel ratio, color and brightness metadata. They do not replace the media timebase.
 /// </summary>
 public sealed record MediaRatio
 {
     /// <summary>
-    /// 创建精确比值；分母必须为正，约分不使用浮点数。
+    /// Create an exact ratio. The denominator must be a positive number. Fraction reduction does not use floating-point numbers.
     /// </summary>
     public MediaRatio(long numerator, long denominator)
     {

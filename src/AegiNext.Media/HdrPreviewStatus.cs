@@ -1,7 +1,7 @@
 namespace AegiNext.Media;
 
 /// <summary>
-/// 原生呈现时实际读取的显示状态；名义白标度与 headroom 不代表经测量的物理亮度。
+/// The actual display state read during native rendering; nominal white point and headroom do not represent the measured physical brightness.
 /// </summary>
 public sealed record HdrPreviewStatus
 {

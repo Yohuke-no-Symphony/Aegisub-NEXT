@@ -3,14 +3,14 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 持有显示帧及真实下一帧边界；末帧不制造结束时间。
+/// The system maintains the display frame and the boundary of the next real frame; no end time is generated for the last frame.
 /// </summary>
 public sealed class PositionedVideoFrame : IDisposable
 {
     private IVideoFrame? frame;
 
     /// <summary>
-    /// 接管帧的唯一释放责任，并记录原始媒体时间和边界状态。
+    /// Take the responsibility for releasing the frame, and record the original media time and boundary conditions.
     /// </summary>
     public PositionedVideoFrame(IVideoFrame frame, MediaTime time, MediaTime? nextFrameTime,
         bool isBeforeFirst = false, bool reachedEnd = false)
@@ -23,7 +23,7 @@ public sealed class PositionedVideoFrame : IDisposable
 
         if (reachedEnd && nextFrameTime is not null)
         {
-            throw new ArgumentException("EOF 帧不能同时具有下一帧边界。", nameof(reachedEnd));
+            throw new ArgumentException("A frame marked EOF cannot also have a next-frame boundary.", nameof(reachedEnd));
         }
 
         this.frame = frame;

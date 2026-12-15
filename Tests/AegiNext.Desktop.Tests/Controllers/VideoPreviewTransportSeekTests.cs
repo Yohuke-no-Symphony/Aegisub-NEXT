@@ -5,10 +5,10 @@ using AegiNext.Media.Playback;
 
 namespace AegiNext.Desktop.Tests.Controllers;
 
-/// <summary>验证定位事务与预览刷新、后续播放命令之间的所有权。</summary>
+/// <summary>Verifying the ownership relationship between the positioning operation, preview refresh, and subsequent playback commands.</summary>
 public sealed class VideoPreviewTransportSeekTests
 {
-    /// <summary>画质刷新只使旧画面失效，不能取消正在完成的媒体定位。</summary>
+    /// <summary>Updating the image quality will only render the old images ineffective. The ongoing media positioning cannot be canceled.</summary>
     [Fact]
     public async Task QualityInvalidationDoesNotCancelThePendingMediaSeek()
     {
@@ -37,7 +37,7 @@ public sealed class VideoPreviewTransportSeekTests
         }
     }
 
-    /// <summary>播放定位同时保留暂停或播放意图以及实际输出增益。</summary>
+    /// <summary>The playback positioning process retains both the pause/play intention and the actual output gain.</summary>
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -66,7 +66,7 @@ public sealed class VideoPreviewTransportSeekTests
         Assert.Null(controller.Snapshot.AudioError);
     }
 
-    /// <summary>播放中步进会暂停音频，恢复播放时音频时钟从目标帧起点继续。</summary>
+    /// <summary>During playback, the step function will pause the audio. When playback resumes, the audio clock will continue from the starting point of the target frame.</summary>
     [Fact]
     public async Task SteppingWhilePlayingResumesAudioFromTheSelectedFrame()
     {
@@ -87,7 +87,7 @@ public sealed class VideoPreviewTransportSeekTests
         Assert.Null(controller.Snapshot.AudioError);
     }
 
-    /// <summary>拖动期间切换画质不能覆盖正在恢复播放的定位请求。</summary>
+    /// <summary>Changing the quality during dragging does not affect the positioning requests that are currently being processed.</summary>
     [Fact]
     public async Task QualityRefreshDuringABlockedPlayingSeekWaitsWithoutSubmittingAPausedSeek()
     {
@@ -117,7 +117,7 @@ public sealed class VideoPreviewTransportSeekTests
         }
     }
 
-    /// <summary>新的暂停拥有控制权，不能被旧定位迟到的恢复阶段重新播放。</summary>
+    /// <summary>The new pause mechanism has control over the process. It cannot be resumed by the old system's delayed recovery phase.</summary>
     [Fact]
     public async Task ANewerPausePreventsAnOlderBlockedSeekFromResumingAudioOrVideo()
     {
@@ -147,7 +147,7 @@ public sealed class VideoPreviewTransportSeekTests
         }
     }
 
-    /// <summary>最新定位的目标和播放意图一起替换旧定位。</summary>
+    /// <summary>The latest identified targets will be used to replace the old ones, along with the corresponding playback intentions.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -181,7 +181,7 @@ public sealed class VideoPreviewTransportSeekTests
         Assert.All(frames.IssuedFrames, frame => Assert.Equal(1, frame.DisposeCount));
     }
 
-    /// <summary>关闭时取消尚未完成的定位，旧恢复阶段不能重新打开音视频输出。</summary>
+    /// <summary>When the function is disabled, any unfinished positioning processes will be canceled. The old recovery phase cannot be reopened, and audio/video output will not be available again.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

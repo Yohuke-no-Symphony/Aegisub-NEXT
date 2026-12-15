@@ -4,14 +4,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Tasks;
 
-/// <summary>任务并行设置草稿，保留无效原文并仅提交有效上限。</summary>
+/// <summary>The task is set to draft mode. The invalid original text will be retained, and only the valid upper limit will be committed.</summary>
 public sealed class TaskSettingsViewModel : ObservableObject
 {
     private int maximumConcurrentTasks;
     private string maximumConcurrentTasksText;
     private bool invalidMaximumConcurrentTasks;
 
-    /// <summary>使用已加载偏好初始化任务设置。</summary>
+    /// <summary>Use the configured settings to initialize tasks.</summary>
     public TaskSettingsViewModel(WorkbenchPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -30,7 +30,7 @@ public sealed class TaskSettingsViewModel : ObservableObject
         set => SetProperty(ref maximumConcurrentTasksText, value);
     }
 
-    /// <summary>确认 1 至 32 的整数；非法输入保留原文且不更新运行设置。</summary>
+    /// <summary>Please ensure that the input value is an integer between 1 and 32. Invalid inputs will result in the original text being retained, with no changes made to the operating settings.</summary>
     public bool CommitMaximumConcurrentTasks()
     {
         if (!int.TryParse(MaximumConcurrentTasksText, NumberStyles.Integer, CultureInfo.CurrentCulture,
@@ -53,7 +53,7 @@ public sealed class TaskSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>恢复本字段已经确认的并行上限。</summary>
+    /// <summary>Resumes the maximum number of concurrent processes that have been confirmed for this field.</summary>
     public void RestoreMaximumConcurrentTasks()
     {
         MaximumConcurrentTasksText = Format(maximumConcurrentTasks);
@@ -61,7 +61,7 @@ public sealed class TaskSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>同步持久化偏好，保留正在输入或无效的原始草稿。</summary>
+    /// <summary>Synchronize persistence preferences to retain the original drafts that are being input or are invalid.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -75,7 +75,7 @@ public sealed class TaskSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(MaximumConcurrentTasks));
     }
 
-    /// <summary>刷新验证错误语言，保持输入原文。</summary>
+    /// <summary>Refresh the verified language settings. Keep the original value unchanged.</summary>
     public void RefreshLanguage() => OnPropertyChanged(nameof(Error));
 
     private static string Format(int value) => value.ToString(CultureInfo.CurrentCulture);

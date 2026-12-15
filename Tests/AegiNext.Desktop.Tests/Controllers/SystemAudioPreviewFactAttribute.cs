@@ -1,10 +1,10 @@
 namespace AegiNext.Desktop.Tests.Controllers;
 
-/// <summary>显式启用真实视频解码和系统音频设备的静音联动验证。</summary>
+/// <summary>Explicitly enabled for real-time video decoding and silent mode verification with system audio devices.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class SystemAudioPreviewFactAttribute : FactAttribute
 {
-    /// <summary>需要原生解码、音频集成和系统输出三个测试开关。</summary>
+    /// <summary>There are three test switches required: native decoding, audio integration, and system output.</summary>
     public SystemAudioPreviewFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("AEGINEXT_RUN_DECODER_TESTS") != "1" ||

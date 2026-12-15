@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>请求打开一个特效块的上下文菜单。</summary>
+/// <summary>Request to open a context menu for an effect block.</summary>
 public sealed class TimelineEffectClipContextEventArgs(TimelineEffectClipId id, MediaTime? keyframeTime = null,
     Guid? operationId = null, bool isOperationStart = false) : EventArgs
 {

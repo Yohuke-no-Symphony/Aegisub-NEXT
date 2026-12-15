@@ -9,7 +9,7 @@ internal sealed class EffectScriptExpansionBudget(CancellationToken cancellation
         cancellationToken.ThrowIfCancellationRequested();
         if (++count > 100000)
         {
-            throw new EffectScriptException("单目标累计执行超过 100000 条声明的预算。", statement.Line, statement.Column);
+            throw new EffectScriptException("Execution exceeds the cumulative budget of 100,000 statements for a single target.", statement.Line, statement.Column);
         }
     }
 }

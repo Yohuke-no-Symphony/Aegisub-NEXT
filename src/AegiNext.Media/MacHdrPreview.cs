@@ -5,7 +5,7 @@ using System.Text;
 namespace AegiNext.Media;
 
 /// <summary>
-/// macOS 原生 HDR 预览会话。创建、呈现、验证及正常释放应由 UI 主线程调用。
+/// macOS Native HDR Preview session. Actions such as creation, presentation, verification, and normal release should be performed by the UI main thread.
 /// </summary>
 [SupportedOSPlatform("macos")]
 public sealed class MacHdrPreview : IDisposable
@@ -22,7 +22,7 @@ public sealed class MacHdrPreview : IDisposable
     public nint View { get; }
 
     /// <summary>
-    /// 查询存活原生会话数量，用于诊断正常释放是否完成。
+    /// Query the number of active native sessions to determine whether normal release is completed.
     /// </summary>
     public static uint GetLiveContextCount()
     {
@@ -30,13 +30,13 @@ public sealed class MacHdrPreview : IDisposable
     }
 
     /// <summary>
-    /// 创建拥有 NSView 的预览会话；调用方仅借用 View，不能另行 release。
+    /// Creates a preview session with NSViews. The caller only borrows the View, and cannot release it independently.
     /// </summary>
     public static unsafe MacHdrPreview Create()
     {
         if (NativeHdrMethods.AbiVersion() != NativeHdrMethods.ABI_VERSION)
         {
-            throw new InvalidOperationException("原生媒体库 ABI 版本不匹配。");
+            throw new InvalidOperationException("The native media library ABI version does not match.");
         }
 
         Span<byte> error = stackalloc byte[ERROR_CAPACITY];
@@ -49,7 +49,7 @@ public sealed class MacHdrPreview : IDisposable
             if (handle.IsInvalid || view == 0)
             {
                 handle.Dispose();
-                throw new InvalidOperationException("原生媒体库未返回有效的视图。");
+                throw new InvalidOperationException("The native media library did not return a valid view.");
             }
 
             return new(handle, view);
@@ -57,7 +57,7 @@ public sealed class MacHdrPreview : IDisposable
     }
 
     /// <summary>
-    /// 同步复制并提交帧；视图尚未附着或不可呈现时返回 null，不保留托管缓冲指针。
+    /// Synchronously copy and commit frames; returns null when the view is not attached or cannot be presented, without retaining the managed buffer pointer.
     /// </summary>
     public unsafe HdrPreviewStatus? Present(HdrFrame frame)
     {
@@ -87,7 +87,7 @@ public sealed class MacHdrPreview : IDisposable
     }
 
     /// <summary>
-    /// 执行原生 GPU 上传／读回与离屏颜色变换数值验证。
+    /// Perform native GPU upload/readback and off-screen color transform value verification.
     /// </summary>
     public unsafe HdrVerificationResult VerifyGpuPipeline()
     {
@@ -122,6 +122,6 @@ public sealed class MacHdrPreview : IDisposable
 
         var terminator = error.IndexOf((byte)0);
         var message = System.Text.Encoding.UTF8.GetString(terminator < 0 ? error : error[..terminator]);
-        throw new InvalidOperationException($"原生 HDR 预览错误 {code}：{message}");
+        throw new InvalidOperationException($"Native HDR preview error {code}: {message}");
     }
 }

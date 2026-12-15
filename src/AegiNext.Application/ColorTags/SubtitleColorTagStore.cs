@@ -7,22 +7,22 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application.ColorTags;
 
-/// <summary>严格验证个人颜色标记 JSON，并在完整写入后原子提交。</summary>
+/// <summary>Strictly verify the individual color markers JSON, and commit the changes atomically after they are fully written.</summary>
 public static class SubtitleColorTagStore
 {
-    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目常量采用 ALL_UPPER。")]
+    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Project constants use ALL_UPPER.")]
     public const int MAXIMUM_FILE_BYTES = 8 * 1024 * 1024;
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
     private static readonly JsonSerializerOptions options = CreateOptions();
 
-    /// <summary>完整读取并验证库；文件不存在时由调用方决定初始化策略。</summary>
+    /// <summary>Read and verify the library completely. If the file does not exist, the calling party can decide on the initialization strategy to use.</summary>
     public static async Task<SubtitleColorTagLibraryDocument> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
         if (stream.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("颜色标记库超过大小预算。");
+            throw new InvalidDataException("The color tag library exceeds the budgeted size.");
         }
         using var buffer = new MemoryStream();
         var chunk = new byte[65536];
@@ -31,7 +31,7 @@ public static class SubtitleColorTagStore
         {
             if (buffer.Length + count > MAXIMUM_FILE_BYTES)
             {
-                throw new InvalidDataException("颜色标记库超过大小预算。");
+                throw new InvalidDataException("The color tag library exceeds the budgeted size.");
             }
             buffer.Write(chunk, 0, count);
         }
@@ -39,13 +39,13 @@ public static class SubtitleColorTagStore
         return Deserialize(buffer.GetBuffer().AsSpan(0, checked((int)buffer.Length)));
     }
 
-    /// <summary>写入同目录临时文件并原子替换；提交前失败或取消保留旧文件。</summary>
+    /// <summary>Write the temporary file to the same directory and perform an atomic replacement. If the operation fails before committing, the old file will be retained.</summary>
     public static Task SaveAsync(SubtitleColorTagLibraryDocument document, string path, CancellationToken cancellationToken = default)
     {
         return SaveAsync(document, path, null, cancellationToken);
     }
 
-    /// <summary>完整准备并落盘后调用提交边界，然后原子替换库文件。</summary>
+    /// <summary>After completing all preparations and saving the files to disk, call the commit boundary. Then, perform an atomic replacement of the library files.</summary>
     public static async Task SaveAsync(SubtitleColorTagLibraryDocument document, string path, Action? beforeCommit,
         CancellationToken cancellationToken = default)
     {
@@ -75,36 +75,36 @@ public static class SubtitleColorTagStore
         }
     }
 
-    /// <summary>验证并生成完整 UTF-8 JSON，拒绝超出大小预算的库。</summary>
+    /// <summary>Verify and generate the complete UTF-8 JSON. Reject libraries that exceed the size budget.</summary>
     public static byte[] Serialize(SubtitleColorTagLibraryDocument document)
     {
         Validate(document);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(document, options);
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("颜色标记库超过大小预算。");
+            throw new InvalidDataException("The color tag library exceeds the budgeted size.");
         }
         return bytes;
     }
 
-    /// <summary>拒绝无效 UTF-8、未知或重复字段、缺失字段及无效定义。</summary>
+    /// <summary>Rejection is ineffective for UTF-8, unknown or duplicate fields, missing fields, and invalid definitions.</summary>
     public static SubtitleColorTagLibraryDocument Deserialize(ReadOnlySpan<byte> json)
     {
         if (json.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("颜色标记库超过大小预算。");
+            throw new InvalidDataException("The color tag library exceeds the budgeted size.");
         }
         try
         {
             _ = strictUtf8.GetCharCount(json);
             var document = JsonSerializer.Deserialize<SubtitleColorTagLibraryDocument>(json, options)
-                ?? throw new JsonException("颜色标记库不能为空。");
+                ?? throw new JsonException("The color tag library cannot be empty.");
             Validate(document);
             return document;
         }
         catch (Exception error) when (error is JsonException or ArgumentException or OverflowException)
         {
-            throw new InvalidDataException("颜色标记库 JSON 无效。", error);
+            throw new InvalidDataException("The color tag library JSON is invalid.", error);
         }
     }
 
@@ -113,7 +113,7 @@ public static class SubtitleColorTagStore
         ArgumentNullException.ThrowIfNull(document);
         if (document.Version != 1)
         {
-            throw new InvalidDataException("颜色标记库版本不受支持。");
+            throw new InvalidDataException("The color tag library version is not supported.");
         }
         SubtitleColorTagValidator.Validate(document.Tags);
     }

@@ -4,10 +4,10 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.SubtitleFormats;
 
-/// <summary>复用字幕渲染的蒙版几何，将 ASS 静态裁切组合为原生闭合路径。</summary>
+/// <summary>Reuse the subtitle render's mask geometry, and compose the static cuts in ASS into native closed paths.</summary>
 public sealed class AssMaskGeometryCombiner : ISubtitleMaskGeometryCombiner
 {
-    /// <summary>按工程画布解析定位，再按两个裁切的反相状态执行交、差或并；空区域保留为零面积矩形。</summary>
+    /// <summary>Analyze the positioning based on the project canvas, and then perform intersection, difference, or union operations using the opposite states of the two cuts. Empty areas are retained as zero-area rectangles.</summary>
     public bool TryCombine(VectorClipMask vector, RectangleClipMask rectangle, ScenePoint canvasSize,
         out ClipMask result, out string? reason)
     {

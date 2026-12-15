@@ -27,22 +27,22 @@ internal static class EffectScriptExpressionEvaluator
                 var validName = kind == EffectScriptParameterKind.COLOR ? "rgba" : "xyz";
                 if (component >= componentCount || !validName.Contains(name[^1]))
                 {
-                    throw Error(expression, "参数不存在此分量。");
+                    throw Error(expression, "The parameter does not have this component.");
                 }
                 return EffectScriptParameterKind.NUMBER;
             }
-            throw Error(expression, $"未知变量：{name}。");
+            throw Error(expression, $"Unknown variable: {name}.");
         }
         if (args.IsEmpty)
         {
-            throw Error(expression, "表达式构造器缺少参数。");
+            throw Error(expression, "The expression constructor is missing parameters.");
         }
         var first = Infer(args[0], symbols);
         if (expression.Kind == EffectScriptExpressionKind.UNARY)
         {
             if (name == "not" ? first != EffectScriptParameterKind.BOOLEAN : !Numeric(first))
             {
-                throw Error(expression, "一元运算类型不匹配。");
+                throw Error(expression, "The types of the operands do not match.");
             }
             return first;
         }
@@ -51,7 +51,7 @@ internal static class EffectScriptExpressionEvaluator
             var count = name switch { "vec2" => 2, "vec3" => 3, "rgba" => 4, _ => 0 };
             if (count == 0 || args.Length != count || args.Any(arg => Infer(arg, symbols) != EffectScriptParameterKind.NUMBER))
             {
-                throw Error(expression, "仅支持 vec2、vec3、rgba，且各分量须为无量纲数字。");
+                throw Error(expression, "Only vec2, vec3, and rgba are supported. Additionally, all components must be dimensionless numbers.");
             }
             return name == "vec2" ? EffectScriptParameterKind.VECTOR2 : name == "vec3" ? EffectScriptParameterKind.VECTOR3 : EffectScriptParameterKind.COLOR;
         }
@@ -60,7 +60,7 @@ internal static class EffectScriptExpressionEvaluator
         {
             if (first != EffectScriptParameterKind.BOOLEAN || second != first)
             {
-                throw Error(expression, "逻辑运算需要布尔值。");
+                throw Error(expression, "Logical operations require boolean values.");
             }
             return EffectScriptParameterKind.BOOLEAN;
         }
@@ -68,7 +68,7 @@ internal static class EffectScriptExpressionEvaluator
         {
             if (first != second || name is not ("==" or "!=") && !Numeric(first))
             {
-                throw Error(expression, "比较运算需要相同类型；有序比较仅支持数字或时长。");
+                throw Error(expression, "Comparisons require values of the same type. Order-based comparisons are only supported for numbers or duration values.");
             }
             return EffectScriptParameterKind.BOOLEAN;
         }
@@ -88,7 +88,7 @@ internal static class EffectScriptExpressionEvaluator
         {
             return EffectScriptParameterKind.NUMBER;
         }
-        throw Error(expression, "算术运算类型或单位不匹配。");
+        throw Error(expression, "The arithmetic operation type or units do not match.");
     }
 
     internal static EffectScriptEvaluationValue Evaluate(EffectScriptExpression expression, IReadOnlyDictionary<string, EffectScriptEvaluationValue> symbols)
@@ -99,7 +99,7 @@ internal static class EffectScriptExpressionEvaluator
         }
         catch (Exception error) when (error is OverflowException or DivideByZeroException or InvalidOperationException or ArgumentOutOfRangeException)
         {
-            throw new EffectScriptException("表达式计算失败：" + error.Message, expression.Line, expression.Column, error);
+            throw new EffectScriptException("Expression evaluation failed: " + error.Message, expression.Line, expression.Column, error);
         }
     }
 
@@ -122,7 +122,7 @@ internal static class EffectScriptExpressionEvaluator
                 var component = operation[(dot + 1)..] switch { "x" or "r" => 0, "y" or "g" => 1, "z" or "b" => 2, "a" => 3, _ => -1 };
                 return new(EffectScriptParameterKind.NUMBER) { Number = EffectScriptRational.Parse(animation.GetComponent(component).ToString("R", System.Globalization.CultureInfo.InvariantCulture)) };
             }
-            throw Error(expression, $"未知变量：{operation}。");
+            throw Error(expression, $"Unknown variable: {operation}.");
         }
         var args = expression.Arguments;
         var first = Evaluate(args[0], symbols);
@@ -174,7 +174,7 @@ internal static class EffectScriptExpressionEvaluator
             }
             if (Enumerable.Range(0, vector.ComponentCount).Any(index => !double.IsFinite(vector.GetComponent(index))))
             {
-                throw Error(expression, "向量表达式结果必须为有限数值。");
+                throw Error(expression, "The result of the vector expression must be a finite numerical value.");
             }
             return new(Vector(first.Kind) ? first.Kind : second.Kind) { Animation = vector };
         }

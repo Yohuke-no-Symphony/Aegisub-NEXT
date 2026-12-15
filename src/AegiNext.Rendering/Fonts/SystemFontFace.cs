@@ -3,7 +3,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>系统字体目录中的不可变候选及其原生字体定位信息。</summary>
+/// <summary>The immutable candidates in the system font directory and their native font positioning information.</summary>
 public sealed record SystemFontFace
 {
     public string FamilyName { get; init; } = string.Empty;
@@ -15,7 +15,7 @@ public sealed record SystemFontFace
     public int NamedInstanceIndex { get; init; }
     public int CollectionIndex { get; init; }
     public bool IsStyleEnumerated { get; init; }
-    /// <summary>该候选由应用字体库的原始文件提供，不依赖操作系统安装。</summary>
+    /// <summary>This candidate is provided in the original file of the application's font library. It does not depend on any operating system installations.</summary>
     public bool IsApplicationFont => ApplicationSource is not null;
     internal ApplicationFontFaceSource? ApplicationSource { get; init; }
     public string DisplayName => string.IsNullOrWhiteSpace(Variant.Name) ? FamilyName : $"{FamilyName} {Variant.Name}";

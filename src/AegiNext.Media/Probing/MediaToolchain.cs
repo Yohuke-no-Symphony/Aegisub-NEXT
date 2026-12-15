@@ -3,16 +3,16 @@ using AegiNext.Media.Processes;
 
 namespace AegiNext.Media.Probing;
 
-/// <summary>统一解析随应用分发的固定媒体工具；开发运行允许显式配置及 PATH。</summary>
+/// <summary>Unified parsing of fixed media tools distributed with the application; developed to operate in a way that allows explicit configuration and PATH.</summary>
 public static class MediaToolchain
 {
-    /// <summary>取得用于媒体探测的完整 ffprobe 路径。</summary>
+    /// <summary>Obtained the complete ffprobe path for media detection.</summary>
     public static string ResolveFfprobe(string? explicitPath = null) => Resolve("ffprobe", explicitPath);
 
-    /// <summary>取得用于编码与音轨复用的完整 ffmpeg 路径。</summary>
+    /// <summary>Obtained the complete ffmpeg path required for encoding and multiplexing audio tracks.</summary>
     public static string ResolveFfmpeg(string? explicitPath = null) => Resolve("ffmpeg", explicitPath);
 
-    /// <summary>核验 FFmpeg 可执行文件符合应用内嵌的工具链版本契约。</summary>
+    /// <summary>Verified that the FFmpeg executable meets the requirements of the toolchain version contract specified in the application.</summary>
     public static async Task ValidateFfmpegAsync(string executablePath, CancellationToken cancellationToken = default)
     {
         var identity = await MediaToolProcess.RunAsync(executablePath, ["-version"], TimeSpan.FromSeconds(10),

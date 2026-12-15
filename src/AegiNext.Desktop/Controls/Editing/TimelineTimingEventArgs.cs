@@ -4,10 +4,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>一次完成的移动、裁剪或显式时间拉伸。</summary>
+/// <summary>A single operation for moving, trimming, or explicitly stretching the time.</summary>
 public sealed class TimelineTimingEventArgs : EventArgs
 {
-    /// <summary>保存原始和最终范围，供应用层按编辑模式提交一次撤销记录。</summary>
+    /// <summary>Save the original and final ranges for the application layer to commit the undo records in edit mode.</summary>
     public TimelineTimingEventArgs(Guid id, MediaTime originalStart, MediaTime start, MediaTime end, TimelineEditMode mode, bool isMove)
     {
         Id = id;

@@ -4,13 +4,13 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.AudioAnalysis;
 
-/// <summary>将稳定窗函数标识映射到设置页显示名称。</summary>
+/// <summary>Map the stable window function identifiers to the names displayed on the settings page.</summary>
 public sealed class AudioSpectrumWindowChoice(AudioSpectrumWindow window) : ObservableObject
 {
     public AudioSpectrumWindow Window { get; } = window;
     public string Label => Localization.Get("Settings.AudioWindow" + Window);
 
-    /// <summary>更新窗函数标签，保留稳定标识。</summary>
+    /// <summary>Updated the window function labels; retained the stability indicators.</summary>
     public void RefreshLanguage()
     {
         OnPropertyChanged(nameof(Label));

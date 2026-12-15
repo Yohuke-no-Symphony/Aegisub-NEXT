@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>为直接包含的 <see cref="OverflowGrid"/> 提供有限视口，并允许低于最小布局高度时整体纵向滚动。</summary>
+/// <summary>Provide a limited viewport for the directly included <see cref="OverflowGrid"/>, and allow overall vertical scrolling when the layout height is less than the minimum required height.</summary>
 public sealed class OverflowScrollViewer : ScrollViewer
 {
     private ScrollContentPresenter? presenter;
@@ -20,7 +20,7 @@ public sealed class OverflowScrollViewer : ScrollViewer
         VerticalScrollBarVisibilityProperty.OverrideDefaultValue<OverflowScrollViewer>(ScrollBarVisibility.Auto);
     }
 
-    /// <summary>创建有限视口滚动容器，并协调内层滚动后向外层传播的定位请求。</summary>
+    /// <summary>Create a limited viewport scrolling container, and coordinate the positioning requests that are sent from the inner layer to the outer layer.</summary>
     public OverflowScrollViewer()
     {
         AddHandler(RequestBringIntoViewEvent, OnBringIntoViewRequested, RoutingStrategies.Bubble, handledEventsToo: true);

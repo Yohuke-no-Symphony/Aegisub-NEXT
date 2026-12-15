@@ -158,7 +158,7 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
     public RelayCommand ToggleEffectClipCollapseCommand { get; }
     public AsyncRelayCommand MoveClipsCommand { get; }
     public AsyncRelayCommand CreateSubtitleCommand { get; }
-    /// <summary>使用共享命令对实际选中的字幕片段执行关联的时间后续处理。</summary>
+    /// <summary>Use the shared command to perform subsequent processing on the actually selected subtitle clip.</summary>
     public ICommand ApplyTimingPostProcessorCommand => session.ViewModel.GetCommand(
         AegiNext.Desktop.Shortcuts.WorkbenchCommand.APPLY_TIMING_POST_PROCESSOR);
     public bool CanCopyClips => session.CanCopyTimelineClips;
@@ -542,13 +542,13 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
         set => SetProperty(ref analysisStatus, value);
     }
 
-    /// <summary>提交时间线上的播放定位请求。</summary>
+    /// <summary>Commit the playback positioning request on the commit timeline.</summary>
     public Task SeekAsync(MediaTime time) => session.SeekProjectTimeAsync(time);
-    /// <summary>同步字幕选择。</summary>
+    /// <summary>Synchronous subtitle selection.</summary>
     public void SelectCue(Guid id) => session.SelectCue(id);
-    /// <summary>同步非字幕片段选择。</summary>
+    /// <summary>Synchronize subtitle clips.</summary>
     public void SelectLayer(Guid id) => session.SelectLayer(id, [id]);
-    /// <summary>将时间线的主层和多选集合同步到同一会话选择。</summary>
+    /// <summary>Synchronize the main layer of the timeline with the selected items to ensure they are in sync within the same session.</summary>
     public bool SelectLayers(TimelineSelectionEventArgs value)
     {
         if (!session.SelectTimelineLayers(value))
@@ -558,24 +558,24 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
         ResetEffectSelection();
         return true;
     }
-    /// <summary>切换当前轨道，保留工程合成顺序。</summary>
+    /// <summary>Switch to the current track while retaining the project synthesis order.</summary>
     public bool SelectTrack(Guid id) => session.SelectTrack(id);
-    /// <summary>一次完成的时间线手势对应一次工程事务。</summary>
+    /// <summary>The timeline gesture for completing a task corresponds to one project.</summary>
     public Task CommitTimingAsync(TimelineTimingEventArgs value) => value.TrackId is { } trackId
         ? session.CommitClipMoveAsync(value.Id, trackId, value.Start, value.End, value.Mode, value.IsMove, value.ExpectedDocument)
         : Task.CompletedTask;
 
-    /// <summary>按手势冻结的工程快照提交一次轨道重排。</summary>
+    /// <summary>Commit the snapshot of the project that was frozen by gestures once, to re-order the tracks.</summary>
     public Task CommitTrackReorderAsync(TimelineTrackReorderEventArgs value) =>
         session.MoveTrackAsync(value.TrackId, value.Index, value.ExpectedDocument);
 
-    /// <summary>按经典鼠标输入修改当前主选字幕的单个时间边界。</summary>
+    /// <summary>Use the classic mouse input to modify the individual time boundaries of the current main subtitle.</summary>
     public Task CommitClassicTimingAsync(TimelineClassicTimingEventArgs value) => session.CommitClassicTimingAsync(value);
-    /// <summary>提交冻结目标集合的一次整体平移。</summary>
+    /// <summary>Commit a complete translation of the frozen target collection.</summary>
     public Task CommitClipsMoveAsync(TimelineClipsMoveEventArgs value) => session.CommitTimelineClipsMoveAsync(value);
-    /// <summary>提交相邻片段共用交界的一次滚动调整。</summary>
+    /// <summary>Commit the adjacent clips to share a common boundary during the rolling adjustment.</summary>
     public Task CommitClipRollAsync(TimelineClipRollEventArgs value) => session.CommitTimelineClipRollAsync(value);
-    /// <summary>捕获主体菜单打开时的工程、选择及时间。</summary>
+    /// <summary>The project, selection, and timing when the main menu is opened are captured.</summary>
     public void SetClipContext(TimelineClipContextEventArgs value)
     {
         clipContext = value;
@@ -586,7 +586,7 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
         RefreshClipCommands();
     }
 
-    /// <summary>复制当前项目的时间线选择。</summary>
+    /// <summary>Copy the timeline of the current project.</summary>
     public async Task CopySelectedClipsAsync()
     {
         if (SelectedLayer is { } primary)
@@ -595,9 +595,9 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
             RefreshClipCommands();
         }
     }
-    /// <summary>将已复制片段组粘贴到鼠标命中的时间和轨道。</summary>
+    /// <summary>Paste the copied clip groups onto the time and track where the mouse pointer lands.</summary>
     public Task PasteSelectedClipsAsync(TimelineClipContextEventArgs target) => session.PasteTimelineClipsAtTargetAsync(target);
-    /// <summary>一次删除时间线选择。</summary>
+    /// <summary>Delete the timeline settings at once.</summary>
     public Task DeleteSelectedClipsAsync() => session.DeleteTimelineClipsAsync(session.TimelineClipIds());
 
     private async Task CopyContextClipsAsync()
@@ -642,7 +642,7 @@ internal sealed partial class TimelinePanelViewModel : ObservableObject
         return Document.Layers.Any(layer => selected.Contains(layer.Id) &&
             layer.Tracks.Any(track => property is null || track.Property == property));
     }
-    /// <summary>视口尺寸改变后重新计算滚动范围。</summary>
+    /// <summary>The scroll range is recalculated after the viewport size is changed.</summary>
     public void RefreshViewport() => session.Tick();
 
     private static double Seconds(MediaTime value) => (double)value.Numerator / value.Denominator;

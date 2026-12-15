@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>呈现保存个人素材的可搜索勾选树，并在成功导出后结束模态操作。</summary>
+/// <summary>Present a searchable tree of saved personal materials, and end the modal operation after successful export.</summary>
 public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarHost
 {
     private readonly EffectLibraryExportDialogViewModel? model;
@@ -23,7 +23,7 @@ public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarH
     private bool closed;
     private bool updatingFormat;
 
-    /// <summary>为 XAML 加载器构造展示宿主。</summary>
+    /// <summary>Construct a host for loading the XAML loader.</summary>
     public EffectLibraryExportDialog() : this(null)
     {
     }

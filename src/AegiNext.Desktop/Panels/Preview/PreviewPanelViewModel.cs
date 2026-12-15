@@ -240,6 +240,6 @@ internal sealed class PreviewPanelViewModel : ObservableObject
     public ICommand PlayCommand => session.ViewModel.GetCommand(WorkbenchCommand.PLAY_PAUSE);
     public ICommand NextFrameCommand => session.ViewModel.GetCommand(WorkbenchCommand.NEXT_FRAME);
     public ICommand SeekForwardCommand => session.ViewModel.GetCommand(WorkbenchCommand.SEEK_FORWARD);
-    /// <summary>提交工程相对时间的播放定位请求。</summary>
+    /// <summary>Commit the request for playback positioning relative to the project time.</summary>
     public Task SeekAsync(MediaTime target) => session.SeekProjectTimeAsync(target);
 }

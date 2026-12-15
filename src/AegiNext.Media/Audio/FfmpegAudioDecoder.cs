@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Audio;
 
 /// <summary>
-/// 固定 FFmpeg 后端的同步流式 PCM 解码器；输出块独立，取消永久终止当前实例。
+/// Fixed the synchronization streaming PCM decoder at the backend of FFmpeg; output blocks are independent, so it is no longer necessary to terminate the instance permanently.
 /// </summary>
 public sealed class FfmpegAudioDecoder : IAudioSampleSource
 {
@@ -20,7 +20,7 @@ public sealed class FfmpegAudioDecoder : IAudioSampleSource
     public AudioSampleFormat Format { get; }
 
     /// <summary>
-    /// 打开本地文件绝对流索引，默认转换到 48kHz 立体声；分析可请求 16kHz 单声道。
+    /// Open the local file's absolute stream index. By default, it is converted to 48 kHz stereo format; analysis can be performed on 16 kHz mono channels.
     /// </summary>
     public static unsafe FfmpegAudioDecoder Open(string path, int streamIndex,
         AudioSampleFormat? format = null, CancellationToken cancellationToken = default,
@@ -36,12 +36,12 @@ public sealed class FfmpegAudioDecoder : IAudioSampleSource
         path = Path.GetFullPath(path);
         if (!File.Exists(path))
         {
-            throw new FileNotFoundException("音频文件不存在。", path);
+            throw new FileNotFoundException("The audio file does not exist.", path);
         }
 
         if (NativeAudioMethods.AbiVersion() != 2)
         {
-            throw new InvalidOperationException("原生音频 ABI 版本不匹配。");
+            throw new InvalidOperationException("The native audio ABI version does not match.");
         }
 
         format ??= new();
@@ -84,7 +84,7 @@ public sealed class FfmpegAudioDecoder : IAudioSampleSource
         cancellationToken.ThrowIfCancellationRequested();
         if (samples.Length == 0 || samples.Length % Format.Channels != 0 || samples.Length / Format.Channels > 262144)
         {
-            throw new ArgumentException("PCM 缓冲必须包含完整声道帧且不超过原生容量。", nameof(samples));
+            throw new ArgumentException("The PCM buffer must contain whole channel frames and fit within the native capacity.", nameof(samples));
         }
         lock (gate)
         {

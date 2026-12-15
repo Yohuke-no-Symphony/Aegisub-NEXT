@@ -5,10 +5,10 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证静态缩略图缓存的身份边界和字节 LRU 预算。</summary>
+/// <summary>Verify the identity boundaries of the static thumbnail cache and the byte LRU budget.</summary>
 public sealed class EffectPresetPreviewCacheTests
 {
-    /// <summary>源、场景选项、像素尺寸和不可变字体目录都参与静态缓存身份。</summary>
+    /// <summary>The source, scenario options, pixel size, and immutable font directory all contribute to the static cache identity.</summary>
     [Fact]
     public void CacheIdentityIncludesSourceOptionsDpiAndFontCatalogButNotCardIdentity()
     {
@@ -29,7 +29,7 @@ public sealed class EffectPresetPreviewCacheTests
             EffectPresetPreviewTestSources.Request(catalog: new SystemFontCatalog(SKFontManager.Default, []))));
     }
 
-    /// <summary>命中更新 LRU，淘汰最久未用的缩略图且控制实际像素预算。</summary>
+    /// <summary>Update the LRU configuration, eliminate the thumbnail images that have not been used for a long time, and adjust the actual pixel budget.</summary>
     [Fact]
     public void ByteBudgetEvictsLeastRecentlyUsedFramesAndReplacementsDoNotAccumulate()
     {
@@ -59,7 +59,7 @@ public sealed class EffectPresetPreviewCacheTests
         Assert.Equal(0, cache.Statistics.Bytes);
     }
 
-    /// <summary>关闭缓存或单张超过预算时不保留图像，避免无界内存回退。</summary>
+    /// <summary>Turn off the cache or do not retain images when a single file exceeds the budget, to avoid unbounded memory degradation.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(255)]
@@ -72,7 +72,7 @@ public sealed class EffectPresetPreviewCacheTests
         Assert.Equal(0, cache.Statistics.Bytes);
     }
 
-    /// <summary>异常 DPI 在队列开始前明确失败，不分配超上限图像。</summary>
+    /// <summary>The exception DPI occurred before the queue could start, resulting in no images being allocated beyond the maximum allowed limit.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

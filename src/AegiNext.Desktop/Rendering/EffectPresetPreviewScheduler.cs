@@ -66,7 +66,7 @@ internal sealed class EffectPresetPreviewScheduler : IDisposable, IAsyncDisposab
             _ = EffectPresetPreviewCacheKey.GetOutputSize(options, request.RenderScaling);
             if (!replacement.TryAdd(request.PresetId, request))
             {
-                throw new ArgumentException("可见特效预设身份不能重复。", nameof(requests));
+                throw new ArgumentException("Visible effect presets must have unique IDs.", nameof(requests));
             }
         }
         lock (gate)
@@ -403,7 +403,7 @@ internal sealed class EffectPresetPreviewScheduler : IDisposable, IAsyncDisposab
         return signal;
     }
 
-    /// <summary>立即拒绝后续请求与迟到帧；异步关闭仍须等待 DisposeAsync。</summary>
+    /// <summary>Immediate rejection of all subsequent requests and late frames; asynchronous shutdown still requires waiting for DisposeAsync.</summary>
     public void Dispose()
     {
         lock (gate)
@@ -422,7 +422,7 @@ internal sealed class EffectPresetPreviewScheduler : IDisposable, IAsyncDisposab
         }
     }
 
-    /// <summary>停止预览并等待工作者在创建线程上释放渲染器和原生缓存。</summary>
+    /// <summary>Stop previewing and wait for the worker to release the renderer and native cache on the thread that created it.</summary>
     public async ValueTask DisposeAsync()
     {
         Dispose();

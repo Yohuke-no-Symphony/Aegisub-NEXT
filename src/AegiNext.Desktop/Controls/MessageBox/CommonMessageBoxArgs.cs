@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>指定提示与确认窗口的操作、图标及可选详情。</summary>
+/// <summary>Specify the operations, icons, and optional details for the confirmation window.</summary>
 public record CommonMessageBoxArgs : MessageBoxArgs
 {
     public PathIcon? Icon { get; init; }

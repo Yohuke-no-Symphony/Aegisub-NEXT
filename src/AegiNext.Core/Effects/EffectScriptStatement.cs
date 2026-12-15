@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>保留源位置及表达式的模板声明；控制流仅在实例编译时展开。</summary>
+/// <summary>Retains the template declaration of the source position and expression; the control flow is only executed during instance compilation.</summary>
 public sealed record EffectScriptStatement(EffectScriptStatementKind Kind, string Name, string Text,
     ImmutableArray<EffectScriptExpression> Expressions, ImmutableArray<EffectScriptStatement> Statements,
     int Line, int Column)

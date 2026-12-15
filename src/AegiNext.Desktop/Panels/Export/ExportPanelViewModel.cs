@@ -78,7 +78,7 @@ internal sealed class ExportPanelViewModel : VideoExportSettingsViewModel
         }
     }
 
-    /// <summary>刷新导出方式与编码选项文案，保留稳定选择和全部草稿。</summary>
+    /// <summary>Refresh the export method and coding options. Keep "Stable" and "All Drafts" selected.</summary>
     public new void RefreshLanguage()
     {
         base.RefreshLanguage();

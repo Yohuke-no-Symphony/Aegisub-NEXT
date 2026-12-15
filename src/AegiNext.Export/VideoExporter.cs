@@ -6,17 +6,17 @@ using AegiNext.Media.Decoding;
 
 namespace AegiNext.Export;
 
-/// <summary>启动邻接的独立导出 worker，管理取消、进度和不覆盖旧文件的原子提交。</summary>
+/// <summary>Launch independent export workers that are adjacent to each other, manage atomic commits for canceling, progress, and avoiding overwriting old files.</summary>
 public sealed class VideoExporter
 {
-    /// <summary>压制当前工程；失败或取消只删除本次临时文件，已有成片保持原样。</summary>
+    /// <summary>Rendered video export for the current project; if it fails or is canceled, only the temporary files will be deleted. The completed footage will remain unchanged.</summary>
     public Task<VideoExportResult> ExportAsync(VideoExportRequest request, IProgress<VideoExportProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         return ExportAsync(request, progress, null, cancellationToken);
     }
 
-    /// <summary>压制冻结快照，在原子发布成片前执行应用提供的提交边界。</summary>
+    /// <summary>Rendered video export the snapshot, applying the commit boundary provided by the application before the atomic release of the final product.</summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Exporter is a service instance used by the application boundary.")]
     public async Task<VideoExportResult> ExportAsync(VideoExportRequest request, IProgress<VideoExportProgress>? progress,
         Action? beforeCommit, CancellationToken cancellationToken)

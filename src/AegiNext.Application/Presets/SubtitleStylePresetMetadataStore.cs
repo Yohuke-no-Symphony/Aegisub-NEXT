@@ -9,16 +9,16 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>仅用于当前版本本地样式条目的严格 UTF-8 元数据存储。</summary>
+/// <summary>Only used for the strict UTF-8 metadata storage of local style entries in this version.</summary>
 public static class SubtitleStylePresetMetadataStore
 {
-    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目常量采用 ALL_UPPER。")]
+    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Project constants use ALL_UPPER.")]
     public const int MAXIMUM_FILE_BYTES = 16 * 1024 * 1024;
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
     private static readonly JsonSerializerOptions options = CreateOptions();
     private static readonly JsonTypeInfo<SubtitleStylePresetCollection> typeInfo = (JsonTypeInfo<SubtitleStylePresetCollection>)options.GetTypeInfo(typeof(SubtitleStylePresetCollection));
 
-    /// <summary>读取并验证交换文件；文件不存在时抛出对应 I/O 异常。</summary>
+    /// <summary>Read and verify the swap file. If the file does not exist, an appropriate I/O exception will be thrown.</summary>
     public static async Task<SubtitleStylePresetCollection> LoadAsync(string path, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -26,7 +26,7 @@ public static class SubtitleStylePresetMetadataStore
         return Deserialize(bytes);
     }
 
-    /// <summary>验证完整集合后原子替换目标文件；提交前失败或取消保留旧文件。</summary>
+    /// <summary>After verifying the complete collection, the target file is replaced atomically. If the operation fails before committing, the old file will be retained.</summary>
     public static Task SaveAsync(SubtitleStylePresetCollection collection, string path, CancellationToken cancellationToken = default)
     {
         return SaveAsync(collection, path, null, cancellationToken);
@@ -63,25 +63,25 @@ public static class SubtitleStylePresetMetadataStore
         }
     }
 
-    /// <summary>产生不含字体字节的当前版本 UTF-8 元数据。</summary>
+    /// <summary>Generates the current version of UTF-8 metadata, which contains no font bytes.</summary>
     public static byte[] Serialize(SubtitleStylePresetCollection collection)
     {
         SubtitleStylePresetValidator.Validate(collection);
         var result = JsonSerializer.SerializeToUtf8Bytes(collection, typeInfo);
         if (result.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("预设文件超过 16 MiB。");
+            throw new InvalidDataException("The preset file exceeds 16 MiB.");
         }
 
         return result;
     }
 
-    /// <summary>拒绝旧版、无效 UTF-8 和重复、未知或缺失的元数据字段。</summary>
+    /// <summary>Reject old versions, invalid UTF-8 formats, as well as duplicate, unknown, or missing metadata fields.</summary>
     public static SubtitleStylePresetCollection Deserialize(ReadOnlySpan<byte> json)
     {
         if (json.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("预设文件超过 16 MiB。");
+            throw new InvalidDataException("The preset file exceeds 16 MiB.");
         }
 
         try
@@ -92,17 +92,17 @@ public static class SubtitleStylePresetMetadataStore
             if (!parsed.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) ||
                 number != SubtitleStylePresetCollection.CURRENT_VERSION)
             {
-                throw new JsonException("不支持旧版样式库，请使用当前版本重新导出。");
+                throw new JsonException("It does not support older style libraries. Please export them using the current version.");
             }
             var content = parsed.RootElement;
             var collection = content.Deserialize(typeInfo) ??
-                throw new JsonException("样式库不能为 null。");
+                throw new JsonException("The style library cannot be set to null.");
             SubtitleStylePresetValidator.Validate(collection);
             return collection;
         }
         catch (Exception error) when (error is JsonException or ArgumentException or OverflowException)
         {
-            throw new InvalidDataException("字幕样式 JSON 格式无效。", error);
+            throw new InvalidDataException("The subtitle format JSON is invalid.", error);
         }
     }
 
@@ -145,7 +145,7 @@ public static class SubtitleStylePresetMetadataStore
             {
                 if (!names.Add(property.Name))
                 {
-                    throw new JsonException($"重复的字段：{property.Name}");
+                    throw new JsonException($"Duplicated fields: {property.Name}");
                 }
 
                 RejectDuplicateKeys(property.Value);

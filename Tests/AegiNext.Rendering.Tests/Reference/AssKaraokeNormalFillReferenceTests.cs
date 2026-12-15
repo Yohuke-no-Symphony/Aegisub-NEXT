@@ -4,7 +4,7 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>以手写 ASS 次要颜色通道验证原生普通填充和卡拉 OK 状态填充的优先级。</summary>
+/// <summary>Verified the priority of native plain filling and Karaoke state filling using the handwritten ASS secondary color channels.</summary>
 public sealed class AssKaraokeNormalFillReferenceTests
 {
     private const double COLOR_TOLERANCE = 1d / 255 + 0.001;

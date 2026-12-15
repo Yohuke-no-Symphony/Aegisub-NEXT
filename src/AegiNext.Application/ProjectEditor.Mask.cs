@@ -6,20 +6,20 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>按稳定图层标识设置字幕 Clip 蒙版，作为一个可撤销事务。</summary>
+    /// <summary>Set the subtitle using the stable layer marker for the clip mask, as it can be undone.</summary>
     public void SetClipMask(Guid layerId, ClipMask mask)
     {
         ArgumentNullException.ThrowIfNull(mask);
         EditClipMask(layerId, mask, "Set clip mask");
     }
 
-    /// <summary>清除指定字幕 Clip 的蒙版，作为一个可撤销事务。</summary>
+    /// <summary>Clear the mask of the specified subtitle clip. This operation is reversible.</summary>
     public void ClearClipMask(Guid layerId)
     {
         EditClipMask(layerId, null, "Clear clip mask");
     }
 
-    /// <summary>仅清除节点及控制柄形变轨道，保留蒙版整体变换和静态几何。</summary>
+    /// <summary>Only the track of the node and control handle deformation is cleared, while the overall transform and static geometry of the mask are retained.</summary>
     public void ClearMaskNodeAnimation(Guid layerId)
     {
         UpdateLayer(layerId, layer =>
@@ -58,7 +58,7 @@ public sealed partial class ProjectEditor
         if (layer.Kind != LayerKind.SUBTITLE || layer.SubtitleId is not { } subtitleId ||
             !document.Subtitles.Any(line => line.Id == subtitleId))
         {
-            throw new InvalidDataException("只有具有有效字幕引用的 SUBTITLE 图层可编辑 Clip 蒙版。");
+            throw new InvalidDataException("Only the SUBTITLE layer with valid subtitle references can be edited in the Clip mask.");
         }
     }
 
@@ -81,7 +81,7 @@ public sealed partial class ProjectEditor
             if (originals.TryGetValue(layer.Id, out var original) && ClipMaskAnimation.IsTopologyLocked(layer) &&
                 !ClipMaskAnimation.HasSameTopology(original.Mask, layer.Mask))
             {
-                throw new InvalidOperationException("存在节点形变动画时不能改变蒙版拓扑；请先清除节点形变轨道。");
+                throw new InvalidOperationException("The mask topology cannot be changed when there is a track deformation. Please clear the track first before changing the node deformation.");
             }
         }
     }

@@ -12,10 +12,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证真实时间轴指针和播放入口在预览转换未完成时的交接。</summary>
+/// <summary>Verify the transition between the real-time timeline pointer and the output interface when the preview conversion is not completed.</summary>
 public sealed class PendingSeekPlaybackUiTests
 {
-    /// <summary>点击或拖动后立即播放，等待精确画面和音频定位完成，并屏蔽旧指针释放。</summary>
+    /// <summary>Play the audio immediately upon clicking or dragging the object. Wait until precise positioning of both video and audio is achieved, then release the old pointer.</summary>
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]

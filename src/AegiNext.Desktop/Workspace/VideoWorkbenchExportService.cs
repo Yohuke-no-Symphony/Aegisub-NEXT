@@ -5,7 +5,7 @@ namespace AegiNext.Desktop.Workspace;
 internal sealed class VideoWorkbenchExportService(VideoExporter exporter, SubtitleMuxExporter subtitleMuxExporter,
     AudioExporter audioExporter) : IWorkbenchExportService
 {
-    /// <summary>通过独立导出 worker 压制不可变的工作台工程快照。</summary>
+    /// <summary>Rendered video export the immutable workbench project by independently exporting the worker.</summary>
     public Task<VideoExportResult> ExportAsync(VideoExportRequest request, IProgress<VideoExportProgress> progress,
         CancellationToken cancellationToken)
     {
@@ -21,7 +21,7 @@ internal sealed class VideoWorkbenchExportService(VideoExporter exporter, Subtit
         return subtitleMuxExporter.ExportAsync(request, progress, beforeCommit, cancellationToken);
     }
 
-    /// <summary>通过独立 worker 导出冻结工程绑定的完整音轨。</summary>
+    /// <summary>Export the complete audio track bound to the frozen project through an independent worker.</summary>
     public Task<AudioExportResult> AudioExportWithCommitAsync(AudioExportRequest request, IProgress<AudioExportProgress> progress,
         Action beforeCommit, CancellationToken cancellationToken)
     {

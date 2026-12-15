@@ -72,7 +72,7 @@ public sealed class ExportPresetUiTests
         }
     }
 
-    /// <summary>压制面板仅套用预设，选择完整配置不产生工程事务。</summary>
+    /// <summary>The rendered video export panel only applies the preset settings. Selecting a complete configuration does not generate any project-related issues.</summary>
     [AvaloniaFact]
     public async Task SelectingPresetAppliesCompleteConfigurationWithoutProjectChanges()
     {
@@ -112,7 +112,7 @@ public sealed class ExportPresetUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>语言和个人库更新保留选中身份与当前未完成参数，不重新套用。</summary>
+    /// <summary>Language and personal libraries are updated while keeping the selected identities and current unfinished parameters. No reapplication is required.</summary>
     [AvaloniaFact]
     public async Task LanguageAndLibraryRefreshPreserveSelectedPresetAndCurrentInvalidDraft()
     {
@@ -138,7 +138,7 @@ public sealed class ExportPresetUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>所选预设被其他窗口删除时清空选择，当前压制草稿保持不变。</summary>
+    /// <summary>When the selected preset is deleted by another window, the selection will be cleared. The currently rendered video export remains unchanged.</summary>
     [AvaloniaFact]
     public async Task RemovingSelectedPresetRefreshesSelectorWithoutApplyingAnotherPreset()
     {

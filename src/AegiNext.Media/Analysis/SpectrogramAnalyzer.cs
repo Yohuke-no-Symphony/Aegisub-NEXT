@@ -4,7 +4,7 @@ using AegiNext.Media.Audio;
 namespace AegiNext.Media.Analysis;
 
 /// <summary>
-/// 流式计算对数频率语谱图，不将整段 PCM 存入内存；独立解码不影响播放会话。
+/// Streaming computation of logarithmic frequency spectrogram, without storing the entire PCM segment in memory; independent decoding does not affect the playback session.
 /// </summary>
 public static class SpectrogramAnalyzer
 {
@@ -15,7 +15,7 @@ public static class SpectrogramAnalyzer
     public const int MAX_COLUMNS = 4096;
 
     /// <summary>
-    /// 在后台打开独立的单声道解码器并分析给定工程时间范围。
+    /// Open a separate mono decoder in the background and analyze the given project over a specified time period.
     /// </summary>
     public static Task<SpectrogramData> AnalyzeFileAsync(string path, int streamIndex, MediaTime origin,
         MediaTime duration, CancellationToken cancellationToken = default)
@@ -29,7 +29,7 @@ public static class SpectrogramAnalyzer
     }
 
     /// <summary>
-    /// 从 16 kHz mono PCM 源读取；不接管源所有权。时间间隙保持空白，取消不返回部分缓存。
+    /// Reads from the caller-owned 16 kHz mono PCM source. Leaves gaps blank and discards partial results on cancellation.
     /// </summary>
     public static SpectrogramData Analyze(IAudioSampleSource source, MediaTime origin, MediaTime duration,
         CancellationToken cancellationToken = default)
@@ -38,7 +38,7 @@ public static class SpectrogramAnalyzer
         if (source.Format.SampleRate != SAMPLE_RATE || source.Format.Channels != 1 || duration <= MediaTime.Zero ||
             duration > new MediaTime(6 * 60 * 60))
         {
-            throw new ArgumentException("语谱分析要求 16 kHz mono 和不超过六小时的明确时长。");
+            throw new ArgumentException("Spectrogram analysis requires 16 kHz mono audio and a known duration of at most six hours.");
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -59,12 +59,12 @@ public static class SpectrogramAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             if (block.Format != source.Format)
             {
-                throw new InvalidDataException("PCM 块格式与分析源声明不一致。");
+                throw new InvalidDataException("The PCM block format does not match the analysis source declaration.");
             }
 
             if (expected is { } expectedStart && block.Start < expectedStart)
             {
-                throw new InvalidDataException("PCM 块时间戳发生重叠或回退。");
+                throw new InvalidDataException("PCM block timestamps overlap or go backwards.");
             }
 
             if (block.Start >= end)
@@ -90,7 +90,7 @@ public static class SpectrogramAnalyzer
                 var sample = samples[index];
                 if (!float.IsFinite(sample))
                 {
-                    throw new InvalidDataException("PCM 包含非有限样本。");
+                    throw new InvalidDataException("PCM contains non-finite samples.");
                 }
 
                 var column = GetColumn(time, seconds, width);

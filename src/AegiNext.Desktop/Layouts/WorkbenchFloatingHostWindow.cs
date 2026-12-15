@@ -33,7 +33,7 @@ internal sealed class WorkbenchFloatingHostWindow : HostWindow
     internal bool IsApplyingLayout { get; set; }
     internal Size? NormalClientSize { get; set; }
 
-    /// <summary>将 Dock 提供的根上下文投影到空间宿主。</summary>
+    /// <summary>Project the root context provided by the Dock onto the spatial host.</summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -43,7 +43,7 @@ internal sealed class WorkbenchFloatingHostWindow : HostWindow
         }
     }
 
-    /// <summary>浮窗关闭时先隐藏其中的面板，再脱离宿主而不释放工作台会话。</summary>
+    /// <summary>When the floating window is closed, the panel inside is hidden first. Then, the window is detached from the host without releasing the workbench session.</summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (!IsApplyingLayout && !closing(this))
@@ -57,7 +57,7 @@ internal sealed class WorkbenchFloatingHostWindow : HostWindow
         base.OnClosing(e);
     }
 
-    /// <summary>原生窗口关闭后安排保存最终空间状态。</summary>
+    /// <summary>After the native window is closed, the final space state is saved.</summary>
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);

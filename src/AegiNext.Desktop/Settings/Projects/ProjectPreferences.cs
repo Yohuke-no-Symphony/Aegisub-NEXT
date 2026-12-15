@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings.Projects;
 
-/// <summary>项目的默认位置、素材导入及独立的自动保存、历史备份策略。</summary>
+/// <summary>The default position of the project, material import, independent automatic saving, and historical backup strategies.</summary>
 public sealed record ProjectPreferences
 {
     public string WorkspaceRoot { get; init; } = ResolveDefaultWorkspaceRoot(
@@ -20,7 +20,7 @@ public sealed record ProjectPreferences
         return Path.Combine(root, "AegiNext", "Workspace");
     }
 
-    /// <summary>验证路径语法及保护策略，不创建或探测目录可写性。</summary>
+    /// <summary>Verified the path syntax and protection policies. No directories were created, or checked for writable status.</summary>
     public void Validate()
     {
         if (string.IsNullOrWhiteSpace(WorkspaceRoot) || !Path.IsPathFullyQualified(WorkspaceRoot) ||
@@ -28,7 +28,7 @@ public sealed record ProjectPreferences
             AutoSaveIntervalMinutes is < 1 or > 1440 || BackupIntervalMinutes is < 1 or > 1440 ||
             MaximumBackupCount is < 1 or > 1000)
         {
-            throw new InvalidDataException("项目设置包含无效的 workspace 路径、时间间隔或备份数量。");
+            throw new InvalidDataException("The project settings contain invalid workspace paths, time intervals, or backup quantities.");
         }
 
         try
@@ -37,7 +37,7 @@ public sealed record ProjectPreferences
         }
         catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            throw new InvalidDataException("项目 workspace 路径无效。", error);
+            throw new InvalidDataException("The path to the project workspace is invalid.", error);
         }
     }
 }

@@ -9,6 +9,6 @@ internal sealed class RejectingFontFamilyValidator : IFontFamilyValidator
     public void Validate(FontFamilyBundle family)
     {
         ValidateCount++;
-        throw new InvalidDataException("此操作不应验证字体。");
+        throw new InvalidDataException("This operation should not involve verifying fonts.");
     }
 }

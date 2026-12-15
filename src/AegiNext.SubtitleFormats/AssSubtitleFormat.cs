@@ -7,10 +7,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>ASS v4+ 交换；将不支持的效果列为损失，拒绝非法结构和时间。</summary>
+/// <summary>ASS v4+ Exchange; effects that are not supported will be counted as losses. Illegal structures and timing will be rejected.</summary>
 public static partial class AssSubtitleFormat
 {
-    /// <summary>以目标画布重采样静态字幕布局，保留对白来源的稳定顺序。</summary>
+    /// <summary>Resample the static subtitle layout on the target canvas, maintaining the stable order of dialogue sources.</summary>
     public static AssImportResult Parse(string source, int targetWidth = 1920, int targetHeight = 1080,
         IAssFontWeightResolver? fontWeightResolver = null, ISubtitlePlacementMeasurer? placementMeasurer = null,
         ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null, IAssFontSizeResolver? fontSizeResolver = null)
@@ -19,7 +19,7 @@ public static partial class AssSubtitleFormat
             fontSizeResolver).Result;
     }
 
-    /// <summary>按源 PlayRes 导入，不重采样已声明的轴；缺失的宽、高分别采用 1920、1080 并报告诊断。</summary>
+    /// <summary>Import according to the source PlayRes. Do not resample the declared axes; for missing dimensions, use 1920 in width and 1080 in height. Report any issues for diagnosis.</summary>
     public static AssSourceImportResult ParseAtSourceResolution(string source, IAssFontWeightResolver? fontWeightResolver = null,
         ISubtitlePlacementMeasurer? placementMeasurer = null, ISubtitleMaskGeometryCombiner? maskGeometryCombiner = null,
         IAssFontSizeResolver? fontSizeResolver = null)
@@ -250,7 +250,7 @@ public static partial class AssSubtitleFormat
         });
     }
 
-    /// <summary>按工程合成层顺序导出字幕及可表达的静态形状，静态样式去重，时间显式量化到厘秒。</summary>
+    /// <summary>Export the subtitle and expressible static shapes in the order of the project layers. Remove duplicate static styles, and quantify time to the nearest millisecond.</summary>
     public static SubtitleFormatWriteResult Write(ProjectDocument document, MediaTime timeOffset = default,
         ISubtitlePlacementMeasurer? placementMeasurer = null, IAssFontSizeResolver? fontSizeResolver = null)
     {

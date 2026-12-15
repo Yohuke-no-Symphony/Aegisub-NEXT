@@ -1,6 +1,6 @@
 namespace AegiNext.Media.Decoding;
 
-/// <summary>显示时间使用的锚点与推导依据；不改变帧的原始时间戳。</summary>
+/// <summary>The anchor used for displaying the time and the basis for its derivation; does not change the original timestamp of the frame.</summary>
 [Flags]
 public enum VideoDisplayTimingEvidence
 {

@@ -9,7 +9,7 @@ internal sealed class DeferredAnalysisSynchronizationContext : SynchronizationCo
 
     internal Task Posted => posted.Task;
 
-    /// <summary>保留已完成防抖的真实 continuation，允许测试在派发前提交更新的视口。</summary>
+    /// <summary>Retain the completed anti-drag continuation, allowing for the submission of updated viewports before distribution.</summary>
     public override void Post(SendOrPostCallback callback, object? state)
     {
         callbacks.Enqueue((callback, state));

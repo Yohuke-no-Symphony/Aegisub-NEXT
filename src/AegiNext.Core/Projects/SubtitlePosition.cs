@@ -1,9 +1,9 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>以画布归一化锚点、字形包围盒归一化轴心和样式参考单位偏移定位字幕；不拉伸文字。</summary>
+/// <summary>Use the glyph normalization of anchors, the subtitle normalization of bounding boxes, and the style reference units to position the subtitle; do not stretch the text.</summary>
 public sealed record SubtitlePosition : LayerPosition
 {
-    /// <summary>保留字幕的默认底部居中定位；持久化字段与通用图层位置一致。</summary>
+    /// <summary>The subtitle will be positioned centered at the bottom by default; the persistent fields will be placed at the same position as the general layers.</summary>
     public SubtitlePosition()
     {
         Anchor = new(0.5, 1);
@@ -11,7 +11,7 @@ public sealed record SubtitlePosition : LayerPosition
         Offset = new(0, -40);
     }
 
-    /// <summary>将九宫格对齐与边距转为可编辑的锚点；旧版字形基线补偿由实际排版测量提供。</summary>
+    /// <summary>Convert the alignment of the nine-grid to editable anchors; the compensation for old-style glyph baselines is provided by actual typography measurements.</summary>
     public static SubtitlePosition FromAlignment(TextAlignment alignment, SubtitleMargins margins)
     {
         var horizontal = (int)alignment % 3;

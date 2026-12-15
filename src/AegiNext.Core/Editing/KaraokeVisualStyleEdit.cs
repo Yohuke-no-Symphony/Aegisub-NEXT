@@ -2,7 +2,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>瞬态逐字视觉编辑；阴影两个分量独立继承各字的有效值，不改变工程存储结构。</summary>
+/// <summary>Transitory word-by-word visual editing; the two components of shadow inherit the valid values of each word independently, without changing the project's storage structure.</summary>
 public sealed record KaraokeVisualStyleEdit
 {
     public SceneColor? Fill { get; init; }
@@ -17,7 +17,7 @@ public sealed record KaraokeVisualStyleEdit
     public bool HasChanges => Fill.HasValue || Stroke.HasValue || StrokeWidth.HasValue || ShadowX.HasValue ||
         ShadowY.HasValue || ShadowBlur.HasValue || ShadowColor.HasValue || FillBlur.HasValue || StrokeBlur.HasValue;
 
-    /// <summary>以当前字的有效阴影为基础，将明确修改的分量转换成可持久化视觉覆盖。</summary>
+    /// <summary>Based on the effective shadows of the current characters, the significantly modified components will be converted into persistent visual effects.</summary>
     public KaraokeVisualStyleOverride ToOverride(SubtitleStyle current)
     {
         ArgumentNullException.ThrowIfNull(current);
@@ -30,7 +30,7 @@ public sealed record KaraokeVisualStyleEdit
         };
     }
 
-    /// <summary>合并明确修改的字段，保留未修改的阴影分量。</summary>
+    /// <summary>Merge the fields that have been explicitly modified, while retaining the unchanged shadow components.</summary>
     public KaraokeVisualStyleEdit Merge(KaraokeVisualStyleEdit overlay)
     {
         ArgumentNullException.ThrowIfNull(overlay);
@@ -43,7 +43,7 @@ public sealed record KaraokeVisualStyleEdit
         };
     }
 
-    /// <summary>将样式预设的全部视觉字段转换为一次明确编辑，忽略文字排版字段。</summary>
+    /// <summary>Convert all visual fields of the preset style into a single, precise edit, ignoring the text layout fields.</summary>
     public static KaraokeVisualStyleEdit FromStyle(SubtitleStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);

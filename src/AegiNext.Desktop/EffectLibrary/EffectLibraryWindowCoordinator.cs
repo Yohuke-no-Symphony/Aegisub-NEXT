@@ -111,7 +111,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
 
     internal void Close() => Window?.Close();
 
-    /// <summary>结束窗口与后台分享操作的生命周期。</summary>
+    /// <summary>Ends the lifecycle of the window and its associated background operations.</summary>
     public void Dispose()
     {
         if (disposed)

@@ -3,10 +3,10 @@ using AegiNext.Desktop.Layouts;
 
 namespace AegiNext.Desktop.Tests.Layouts;
 
-/// <summary>验证特效预设面板的历史布局识别、个人布局保留与持久化。</summary>
+/// <summary>Verify the recognition of the historical layout of the effect preset panel, as well as the preservation and persistence of individual layouts.</summary>
 public sealed class EffectPresetsLayoutMigrationTests
 {
-    /// <summary>仅未改动的旧内置布局启用新版面板位置，并保留原活动标签。</summary>
+    /// <summary>Only the unchanged old built-in layout is enabled for the new panel position, while the original active tags are retained.</summary>
     [Theory]
     [InlineData("standard")]
     [InlineData("effects")]
@@ -38,7 +38,7 @@ public sealed class EffectPresetsLayoutMigrationTests
         }
     }
 
-    /// <summary>比例、标签、焦点、隐藏和浮窗的修改均保持原几何。</summary>
+    /// <summary>Modifications to proportions, labels, focus points, hiding options, and floating windows remain unchanged.</summary>
     [Theory]
     [InlineData("ratio")]
     [InlineData("activeTab")]
@@ -100,7 +100,7 @@ public sealed class EffectPresetsLayoutMigrationTests
         WorkspaceLayoutValidator.Validate(upgraded.Current);
     }
 
-    /// <summary>即便几何恰好等于内置布局，个人身份仍只添加隐藏面板。</summary>
+    /// <summary>Even if the geometry matches the built-in layout, the personal identity will still only have hidden panels added to it.</summary>
     [Theory]
     [InlineData("standard")]
     [InlineData("effects")]
@@ -127,7 +127,7 @@ public sealed class EffectPresetsLayoutMigrationTests
         WorkspaceLayoutValidator.Validate(upgraded.Current);
     }
 
-    /// <summary>个人预设的身份、只读标记和窗口信息可完整持久化往返。</summary>
+    /// <summary>The personal preset identity, read-only markers, and window information can be fully persisted across sessions.</summary>
     [Fact]
     public void PersonalVersionSevenLayoutsAndTheirSavedPresetsKeepIdentityThroughPersistence()
     {

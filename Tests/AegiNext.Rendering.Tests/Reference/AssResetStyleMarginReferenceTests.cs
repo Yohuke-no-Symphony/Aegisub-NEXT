@@ -4,10 +4,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>用手写 ASS 和真实文件出口对照 libass 的最终重置样式边距。</summary>
+/// <summary>Use the handwritten ASS format and compare it with the actual file exports to determine the final margin settings for libass.</summary>
 public sealed class AssResetStyleMarginReferenceTests
 {
-    /// <summary>最终命名重置控制整行换行和自动边距，保持事件原有对齐。</summary>
+    /// <summary>Ultimately, the naming mechanism is used to reset the line break and automatic margin settings for an entire row. This ensures that the elements remain aligned as originally intended.</summary>
     [LibassReferenceTheory]
     [InlineData(@"{\rAlternate}Fj Fj Fj Fj")]
     [InlineData(@"Fj Fj Fj Fj{\rAlternate}")]
@@ -17,7 +17,7 @@ public sealed class AssResetStyleMarginReferenceTests
         AssertRoundTripCoverage(File(text));
     }
 
-    /// <summary>Dialogue 非零覆盖逐轴优先，其余轴仍采用最终重置样式。</summary>
+    /// <summary>In dialogue mode, non-zero values are used for priority-based selection along each axis. For the remaining axes, the final reset method is still applied.</summary>
     [LibassReferenceTheory]
     [InlineData(100, 0, 55)]
     [InlineData(0, 100, 0)]
@@ -26,21 +26,21 @@ public sealed class AssResetStyleMarginReferenceTests
         AssertRoundTripCoverage(File(@"Fj Fj Fj Fj{\rAlternate}", left, right, vertical));
     }
 
-    /// <summary>显式位置和原点旋转下仍由有效边距决定换行宽度。</summary>
+    /// <summary>Even with explicit position and origin rotation, the line break width is still determined by the effective margin.</summary>
     [LibassReferenceFact]
     public void ResetStyleWrappingRemainsEffectiveWithPositionAndRotationOrigin()
     {
         AssertRoundTripCoverage(File(@"{\rAlternate\pos(320,100)\org(300,80)\frz37}Fj Fj Fj Fj"));
     }
 
-    /// <summary>首个显式对齐不被命名重置覆盖，垂直边距使用最终样式。</summary>
+    /// <summary>The first explicit alignment is not named; it is simply overridden by the default settings. The vertical margins use the final style specified.</summary>
     [LibassReferenceFact]
     public void FirstExplicitAlignmentAndFinalResetMarginsRemainIndependent()
     {
         AssertRoundTripCoverage(File(@"{\an3\rAlternate}Fj Fj Fj Fj"));
     }
 
-    /// <summary>尾部裸重置或未知样式恢复原样式边距，不保留先前命名样式的窄行宽。</summary>
+    /// <summary>Resetting the margins to their original values for styles with unknown definitions. The width of narrow lines in previously named styles is not preserved.</summary>
     [LibassReferenceTheory]
     [InlineData(@"\r")]
     [InlineData(@"\rMissing")]

@@ -10,7 +10,7 @@ internal static class NativeAudioError
         }
 
         var end = error.IndexOf((byte)0);
-        var message = $"音频后端错误 {status}：{System.Text.Encoding.UTF8.GetString(end < 0 ? error : error[..end])}";
+        var message = $"Audio backend error {status}: {System.Text.Encoding.UTF8.GetString(end < 0 ? error : error[..end])}";
         if (status == 6)
         {
             throw new OperationCanceledException(message, cancellationToken);

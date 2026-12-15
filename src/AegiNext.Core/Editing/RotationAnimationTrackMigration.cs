@@ -7,10 +7,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>将同一完整目标的标量旋转轴规范为 XYZ 轨道，精确保留独立曲线及有序变换语义。</summary>
+/// <summary>Standardize the scalar rotation axis of the same complete target to the XYZ track, ensuring the preservation of independent curves and ordered transform semantics.</summary>
 public static partial class RotationAnimationTrackMigration
 {
-    /// <summary>合并指定三维旋转目标的旧轴轨道；缺失轴采用真实静态值，其他范围、状态及属性保持原样。</summary>
+    /// <summary>Merge the old axis tracks of the specified three-dimensional rotation targets; the missing axes will use real static values, while other ranges, states, and properties remain unchanged.</summary>
     public static ImmutableArray<AnimationTrack> Merge(ImmutableArray<AnimationTrack> tracks,
         AnimationTrackTarget target, SceneVector3 fallback)
     {
@@ -74,7 +74,7 @@ public static partial class RotationAnimationTrackMigration
         return result.MoveToImmutable();
     }
 
-    /// <summary>规范一个图层的所有旋转目标，范围缺失轴读取所属范围的静态 XYZ，整层读取原生变换。</summary>
+    /// <summary>Standardize all rotation targets for a layer, read the static range belonging to the missing axis within the range of XYZ, and read the native transform for the entire layer.</summary>
     public static ImmutableArray<AnimationTrack> Normalize(ProjectLayer layer, SubtitleLine? subtitle)
     {
         return NormalizeCore(layer, subtitle, []);

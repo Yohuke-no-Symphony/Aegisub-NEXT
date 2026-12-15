@@ -3,12 +3,12 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Core.Tests.Timing;
 
 /// <summary>
-/// 验证字幕区间的半开边界和非空约束。
+/// Verify the semi-open boundary of the subtitle area and the non-empty constraint.
 /// </summary>
 public sealed class MediaTimeRangeTests
 {
     /// <summary>
-    /// 相邻字幕在共同边界仅命中后一条。
+    /// Adjacent subtitles only hit the subsequent one at the common boundary.
     /// </summary>
     [Fact]
     public void AdjacentRangesDoNotBothContainSharedBoundary()
@@ -24,7 +24,7 @@ public sealed class MediaTimeRangeTests
     }
 
     /// <summary>
-    /// 负媒体时间合法，且持续时间保持精确。
+    /// Negative media time is legal, and its duration is accurately maintained.
     /// </summary>
     [Fact]
     public void NegativeRangesRetainExactDurationAndOverlap()
@@ -39,7 +39,7 @@ public sealed class MediaTimeRangeTests
     }
 
     /// <summary>
-    /// 拒绝零长度和倒置区间。
+    /// Reject intervals with zero length and inverted structures.
     /// </summary>
     [Theory]
     [InlineData(1, 1)]
@@ -50,7 +50,7 @@ public sealed class MediaTimeRangeTests
     }
 
     /// <summary>
-    /// 可表示的端点仍可能产生无法表示的持续时间，此时读取时明确溢出。
+    /// It is possible for endpoints that can be represented to still result in durations that cannot be represented. In such cases, a clear overflow occurs during reading.
     /// </summary>
     [Fact]
     public void DurationOutsideRepresentationRangeThrows()

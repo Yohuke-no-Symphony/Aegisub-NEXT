@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>覆盖区间内的上游仿射操作：结果为 Multiplier(t) × 上游当前值 + Offset(t)。</summary>
+/// <summary>Upstream affine operations within the coverage area: The result is Multiplier(t) × current upstream value + Offset(t).</summary>
 public sealed record CompiledEffectChannel(AnimationTrack Multiplier, AnimationTrack Offset,
     MediaTime Start, MediaTime End, int Line, int Column)
 {

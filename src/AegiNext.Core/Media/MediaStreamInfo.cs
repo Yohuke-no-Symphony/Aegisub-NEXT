@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 保留来源流索引、原始类型名称和探测事实；未知流类型仍可存在于结果中。
+/// The source stream index, original type name, and detection facts are retained. Unknown stream types can still exist in the results.
 /// </summary>
 public sealed record MediaStreamInfo
 {

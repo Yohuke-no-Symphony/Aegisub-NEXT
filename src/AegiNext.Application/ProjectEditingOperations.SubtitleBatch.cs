@@ -5,7 +5,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>仅替换目标轨道上显式指定的字幕，空选择表示新增。调用方需在提交快照前检查损失。</summary>
+    /// <summary>Only the subtitle specified on the target track will be replaced. An empty selection indicates addition. The caller must check for any losses before committing the snapshot.</summary>
     public static SubtitleBatchResult PrepareSubtitleBatch(ProjectDocument document, Guid trackId,
         IReadOnlyCollection<Guid> replacedSubtitleIds, IReadOnlyList<SubtitleBatchCue> cues,
         CancellationToken cancellationToken = default)

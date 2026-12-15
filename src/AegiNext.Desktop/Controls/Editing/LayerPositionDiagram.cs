@@ -10,7 +10,7 @@ using ProjectTextAlignment = AegiNext.Core.Projects.TextAlignment;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>共用父画布投影的只读布局示意：边距、内容逻辑边界、anchor、pivot 和像素偏移。</summary>
+/// <summary>Read-only layout diagram for sharing with the parent canvas: margins, logical boundaries of content, anchors, pivots, and pixel offsets.</summary>
 public sealed class LayerPositionDiagram : Control
 {
     private const double PADDING = 12;
@@ -40,7 +40,7 @@ public sealed class LayerPositionDiagram : Control
             AlignmentProperty, IsExplicitProperty, CanvasWidthProperty, CanvasHeightProperty, ForegroundProperty);
     }
 
-    /// <summary>禁用输入命中；示意不创建任何编辑事务。</summary>
+    /// <summary>Input hit is disabled; it indicates that no editing transactions should be created.</summary>
     public LayerPositionDiagram()
     {
         IsHitTestVisible = false;
@@ -93,7 +93,7 @@ public sealed class LayerPositionDiagram : Control
         set => SetValue(ForegroundProperty, value);
     }
 
-    /// <summary>将边距与测量结果绘制到同一父局部投影；超出画布的字形和偏移仍完整可见。</summary>
+    /// <summary>Draw the margins and measurement results onto the same parent local projection; the glyphs and offsets that exceed the canvas remain fully visible.</summary>
     public override void Render(DrawingContext context)
     {
         base.Render(context);

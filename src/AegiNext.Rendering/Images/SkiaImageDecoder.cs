@@ -5,7 +5,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Images;
 
-/// <summary>以 SKCodec 统一解码 PNG、JPEG、BMP、GIF 和 WebP；拒绝不受支持的 APNG。</summary>
+/// <summary>Use SKCodec for unified decoding of PNG, JPEG, BMP, and GIF; APNG that are not supported should be rejected.</summary>
 public sealed class SkiaImageDecoder : IImageDecoder
 {
     /// <inheritdoc />

@@ -55,7 +55,7 @@ internal sealed class ProjectPreviewConverter : IVideoPreviewConverter, ICachedV
         {
             ArgumentNullException.ThrowIfNull(frame);
             var timestamp = frame.Info.DisplayTiming?.Timestamp ?? frame.Info.PresentationTimestamp ?? frame.Info.BestEffortTimestamp
-                ?? throw new InvalidDataException("视频帧缺少显示时间。");
+                ?? throw new InvalidDataException("The video frame is missing its presentation timestamp.");
             return ConvertFrame(frame, timestamp.ToMediaTime(), null, false, false, CaptureState(), cancellationToken);
         }
         finally

@@ -3,7 +3,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>颜色对话框共享的最近使用记录和固定位置的存色格。</summary>
+/// <summary>The color dialog boxes share the most recent usage records and fixed positions for saving colors.</summary>
 public sealed record ColorPalette
 {
     public const int COLUMNS = 10;

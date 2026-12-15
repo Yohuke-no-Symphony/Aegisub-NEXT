@@ -7,7 +7,7 @@ using AegiNext.Application.Speakers;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>以不可变逐项文件和原子清单维护共享效果库；只在提交成功后发布完整快照。</summary>
+/// <summary>Stores the shared effect library in immutable entry files with an atomic manifest. Publishes the complete snapshot after a successful commit.</summary>
 public sealed partial class EffectLibraryRepository : IDisposable
 {
     private readonly SemaphoreSlim gate = new(1, 1);
@@ -19,7 +19,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
     private bool disposed;
     private int operations;
 
-    /// <summary>使用宿主提供的效果库和私有字体绝对目录；旧版目录原样归档，不转换其中内容。</summary>
+    /// <summary>Use the effect libraries provided by the host, as well as the private font directories. The directories from older versions will be kept as they are, without any changes being made to their contents.</summary>
     public EffectLibraryRepository(string absoluteDirectoryPath, string? absoluteFontDirectoryPath = null)
     {
         DirectoryPath = Path.TrimEndingDirectorySeparator(AbsolutePath(absoluteDirectoryPath, nameof(absoluteDirectoryPath)));
@@ -35,7 +35,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
     public EffectLibrarySnapshot Snapshot => Volatile.Read(ref snapshot);
     public event EventHandler<EffectLibraryChangedEventArgs>? Changed;
 
-    /// <summary>已完成提交后的旧条目或字体文件清理错误；不会把成功提交降级为失败。</summary>
+    /// <summary>Reports errors while cleaning up old entries or font files after a successful commit. The commit remains successful.</summary>
     public ImmutableArray<Exception> MaintenanceErrors
     {
         get
@@ -47,7 +47,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         }
     }
 
-    /// <summary>完整校验当前库；首次加载旧版目录时原样归档，并从空库开始。</summary>
+    /// <summary>Perform a complete validation of the current database; when loading old versions of directories for the first time, archive them as they are, starting from an empty database.</summary>
     public Task LoadAsync(CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(() => ReadAsync(cancellationToken, verifyUnchanged: true), cancellationToken);
@@ -59,7 +59,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         return ExecuteAsync(() => ReadAsync(cancellationToken), cancellationToken);
     }
 
-    /// <summary>在共享提交锁内根据当前样式集合构建修改，保留同期个人特效更新。</summary>
+    /// <summary>Within the shared commit lock, modifications are made based on the current style collection. Personal effect updates are retained during the same period.</summary>
     public Task UpdateStylesAsync(Func<SubtitleStylePresetCollection, SubtitleStylePresetCollection> update,
         Action? beforeCommit = null, CancellationToken cancellationToken = default)
     {
@@ -67,7 +67,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         return UpdateCoreAsync(null, current => current with { Styles = update(current.Styles) }, beforeCommit, cancellationToken);
     }
 
-    /// <summary>在共享提交锁内根据当前个人特效集合构建修改，保留同期样式更新。</summary>
+    /// <summary>Within the shared commit lock, modify based on the current personal effect collection, while retaining the updates from the same period.</summary>
     public Task UpdateEffectsAsync(Func<EffectScriptPresetDocument, EffectScriptPresetDocument> update,
         Action? beforeCommit = null, CancellationToken cancellationToken = default)
     {
@@ -75,7 +75,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         return UpdateCoreAsync(null, current => current with { Effects = update(current.Effects) }, beforeCommit, cancellationToken);
     }
 
-    /// <summary>仅在预览修订仍为当前修订时提交跨库修改；过期时在求值修改委托前拒绝。</summary>
+    /// <summary>Commits cross-library changes only while the preview revision is current. Rejects stale previews before invoking the update delegate.</summary>
     public Task UpdateAsync(Guid expectedRevision, Func<EffectLibrarySnapshot, EffectLibrarySnapshot> update,
         Action? beforeCommit = null, CancellationToken cancellationToken = default)
     {
@@ -83,7 +83,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         return UpdateCoreAsync(expectedRevision, update, beforeCommit, cancellationToken);
     }
 
-    /// <summary>判断导出位置是否会覆盖应用管理的效果库和私有字体文件。</summary>
+    /// <summary>Checks whether the export destination would overwrite the application-managed effect library or private font files.</summary>
     public bool IsManagedPath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -91,7 +91,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         return IsWithinDirectory(fullPath) || IsWithinFontDirectory(fullPath);
     }
 
-    /// <summary>宿主需先等待全部操作结束；门面不拥有此仓库，释放后拒绝新操作。</summary>
+    /// <summary>The host must wait for all operations to complete before disposal. The facades do not own this repository. A disposed repository rejects new operations.</summary>
     public void Dispose()
     {
         lock (lifetime)
@@ -102,7 +102,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
             }
             if (operations != 0)
             {
-                throw new InvalidOperationException("请先等待效果库异步操作完成，再释放仓库。");
+                throw new InvalidOperationException("Please wait for the asynchronous operation of the effect library to complete before releasing the repository.");
             }
             disposed = true;
             gate.Dispose();
@@ -130,9 +130,9 @@ public sealed partial class EffectLibraryRepository : IDisposable
             var current = Snapshot;
             if (expectedRevision is { } expected && current.Revision != expected)
             {
-                throw new InvalidOperationException("效果库已发生变化，请重新检查导入预览。");
+                throw new InvalidOperationException("The effect library has changed. Review the import preview again.");
             }
-            var updated = update(current) ?? throw new InvalidDataException("效果库修改不能返回 null。");
+            var updated = update(current) ?? throw new InvalidDataException("The effect library update cannot return null.");
             await CommitAsync(updated, beforeCommit, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
     }
@@ -154,7 +154,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
             previous = Snapshot;
             if (new FileInfo(leasePath).LinkTarget is not null)
             {
-                throw new InvalidDataException("效果库锁不能使用符号链接。");
+                throw new InvalidDataException("Symbolic links cannot be used for the effect library lock.");
             }
             using var lease = await EffectLibraryFileLease.AcquireAsync(leasePath, cancellationToken).ConfigureAwait(false);
             try
@@ -193,7 +193,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
     {
         if (Directory.Exists(ManifestPath))
         {
-            throw new IOException("效果库清单路径被目录占用。");
+            throw new IOException("A directory exists at the effect library manifest path.");
         }
         var bytes = await ReadOptionalAsync(ManifestPath, EffectLibraryManifestStore.MAXIMUM_FILE_BYTES, cancellationToken).ConfigureAwait(false);
         if (bytes is not null)
@@ -203,7 +203,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
             {
                 if (manifest is not null)
                 {
-                    throw new InvalidDataException("当前效果库清单不能替换为旧版格式。");
+                    throw new InvalidDataException("The current effect library manifest cannot be replaced with a legacy format.");
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 RejectSymbolicLink(DirectoryPath);
@@ -214,7 +214,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
             var sameRevision = manifest is not null && manifest.Revision == nextManifest.Revision;
             if (sameRevision && !SameEntries(manifest!, nextManifest))
             {
-                throw new InvalidDataException("同一效果库修订不能引用不同条目。");
+                throw new InvalidDataException("The same effect library revision cannot reference different entries.");
             }
             if (sameRevision && !verifyUnchanged)
             {
@@ -228,7 +228,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
                 var collection = SubtitleStylePresetMetadataStore.Deserialize(content);
                 if (collection.Presets.Length != 1 || collection.Presets[0].Id != EffectLibraryManifestStore.EntryIdentity(name, ".json"))
                 {
-                    throw new InvalidDataException("本地样式条目必须包含与文件名对应的一个样式。");
+                    throw new InvalidDataException("The local style entry must contain a style corresponding to the file name.");
                 }
                 styles.Add(collection.Presets[0]);
             }
@@ -239,7 +239,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
                 var preset = EffectScriptPresetStore.DeserializePreset(content);
                 if (preset.Id != EffectLibraryManifestStore.EntryIdentity(name, ".aegieffect"))
                 {
-                    throw new InvalidDataException("本地特效条目身份与文件名不一致。");
+                    throw new InvalidDataException("The identity of the local effect entry does not match the file name.");
                 }
                 effects.Add(preset);
             }
@@ -263,11 +263,11 @@ public sealed partial class EffectLibraryRepository : IDisposable
         }
         if (manifest is not null || HasManagedData(DirectoryPath))
         {
-            throw new InvalidDataException("效果库已初始化但清单缺失，不能重新导入旧库。");
+            throw new InvalidDataException("The initialized effect library is missing its manifest. The legacy library cannot be imported again.");
         }
     }
 
-    /// <summary>只读当前有效清单及字体字节；不初始化、迁移、清理或写入任何文件。</summary>
+    /// <summary>Reads the current valid manifest and font bytes without initializing, migrating, cleaning up, or writing any files.</summary>
     public static async Task<ImmutableArray<FontFamilyBundle>> LoadFontFamiliesAsync(string absoluteDirectoryPath,
         string absoluteFontDirectoryPath, CancellationToken cancellationToken = default)
     {
@@ -281,7 +281,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
             {
                 if (HasManagedData(directory))
                 {
-                    throw new InvalidDataException("效果库已有条目但有效清单缺失；原文件已保留。");
+                    throw new InvalidDataException("The effect library contains entries but lacks a valid manifest. The original files were preserved.");
                 }
                 return [];
             }
@@ -327,7 +327,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
                     }
                     catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
                     {
-                        throw new InvalidDataException("私有字体清单引用的文件不存在。", error);
+                        throw new InvalidDataException("The file referenced by the private font manifest is missing.", error);
                     }
                     bytes = System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(raw);
                     data.Add(file.Sha256, bytes);
@@ -355,11 +355,11 @@ public sealed partial class EffectLibraryRepository : IDisposable
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
-            throw new InvalidDataException("效果库清单引用的条目不存在。", error);
+            throw new InvalidDataException("The entry referenced by the effect library manifest is missing.", error);
         }
         if (!name.AsSpan(33, 64).SequenceEqual(Digest(bytes)))
         {
-            throw new InvalidDataException("效果库条目内容与文件名中的 SHA-256 不一致。");
+            throw new InvalidDataException("The content of the effect library entry does not match the SHA-256 in the file name.");
         }
         return bytes;
     }
@@ -432,7 +432,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
                     var existing = await PresetFileReader.ReadAsync(destination, entry.Value.Length, cancellationToken).ConfigureAwait(false);
                     if (!existing.AsSpan().SequenceEqual(entry.Value.Span))
                     {
-                        throw new InvalidDataException("效果库已有不可变条目内容无效，未覆盖原文件。");
+                        throw new InvalidDataException("An existing immutable effect library entry has invalid contents. The original file was preserved.");
                     }
                     continue;
                 }
@@ -450,7 +450,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
                     var existing = await PresetFileReader.ReadAsync(destination, font.Value.Length, cancellationToken).ConfigureAwait(false);
                     if (!existing.AsSpan().SequenceEqual(font.Value.Span))
                     {
-                        throw new InvalidDataException("私有字体文件内容与 SHA-256 不一致，未覆盖原文件。");
+                        throw new InvalidDataException("The private font file contents do not match the SHA-256 digest. The original file was preserved.");
                     }
                     continue;
                 }
@@ -653,7 +653,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(path, parameter);
         if (!Path.IsPathFullyQualified(path))
         {
-            throw new ArgumentException("效果库路径必须为本机绝对路径。", parameter);
+            throw new ArgumentException("The effect library path must be an absolute local path.", parameter);
         }
         return Path.GetFullPath(path);
     }
@@ -667,7 +667,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
     {
         if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
         {
-            throw new InvalidDataException("效果库条目及清单不能使用符号链接。");
+            throw new InvalidDataException("Effect library entries and manifests cannot be symbolic links.");
         }
     }
 }

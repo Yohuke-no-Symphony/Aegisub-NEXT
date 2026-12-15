@@ -8,7 +8,7 @@ internal sealed class PreviewViewportLayout : OverflowGrid
 {
     private Grid? previewOptions;
 
-    /// <summary>为顶部选项保留控件与顶部间距，允许底部留白随画面收缩。</summary>
+    /// <summary>Leave a margin between the controls and the top of the interface. This allows for more whitespace at the bottom as the screen size decreases.</summary>
     protected override Size MeasureOverride(Size availableSize)
     {
         previewOptions ??= this.FindControl<Grid>("PreviewOptions")!;

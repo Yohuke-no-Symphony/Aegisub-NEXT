@@ -7,10 +7,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Application.Tests;
 
-/// <summary>验证字幕片段的稳定预设身份及旧工程的无损迁移。</summary>
+/// <summary>Verify the stable preset identity of the subtitle clip and the lossless migration of the old project.</summary>
 public sealed class StableSubtitleStyleIdentityTests
 {
-    /// <summary>预设准备与套用保存同一个稳定身份，选外字幕保持原引用。</summary>
+    /// <summary>The preset preparation and application of the saved stable identity are the same. The selected subtitle remains in its original state.</summary>
     [Fact]
     public async Task PreparationAndApplicationCarryThePresetIdInOneUndoableTransaction()
     {
@@ -37,7 +37,7 @@ public sealed class StableSubtitleStyleIdentityTests
         Assert.Same(result, editor.Snapshot);
     }
 
-    /// <summary>相同外观和名称不能让已有字幕的错误预设身份被当作无变化。</summary>
+    /// <summary>The same appearance and name cannot prevent the error in preset identity of existing subtitles from remaining unchanged.</summary>
     [Fact]
     public void UpdatingExistingTrackStylesRepairsIdentityWithoutChangingVisuals()
     {
@@ -57,7 +57,7 @@ public sealed class StableSubtitleStyleIdentityTests
         Assert.Same(before, editor.Snapshot);
     }
 
-    /// <summary>默认值只作用于启用自动样式的新片段；停用后保留输入的备用身份。</summary>
+    /// <summary>The default value only applies to new clips with automatic style enabled; after disabling this feature, the entered backup identity will remain intact.</summary>
     [Fact]
     public void ClipCreationInheritsEnabledTrackIdentityAndOtherwisePreservesPreparedFallback()
     {
@@ -77,7 +77,7 @@ public sealed class StableSubtitleStyleIdentityTests
         Assert.Equal("Fallback", editor.Snapshot.Subtitles[1].StyleName);
     }
 
-    /// <summary>剪贴板和拆合延续片段样式身份；合并仍使用首句基础样式。</summary>
+    /// <summary>The clipboard and the ability to merge clips continue the same style of identification; merging still uses the basic style of the first sentence.</summary>
     [Fact]
     public void ClipboardSplitAndMergePreserveTheEstablishedStyleIdentity()
     {
@@ -97,7 +97,7 @@ public sealed class StableSubtitleStyleIdentityTests
         Assert.Equal(presetId, Assert.Single(merged.Subtitles).StylePresetId);
     }
 
-    /// <summary>旧工程不会根据当前轨道默认样式猜测历史片段身份，也不会改变精确时钟。</summary>
+    /// <summary>Old projects do not guess the identity of historical clips based on the default style of the current track, nor do they change the precise clock.</summary>
     [Theory]
     [InlineData(3)]
     [InlineData(4)]
@@ -129,7 +129,7 @@ public sealed class StableSubtitleStyleIdentityTests
         Assert.Equal(version, json["version"]!.GetValue<int>());
     }
 
-    /// <summary>当前工程能保存不存在于本机全局库的身份，并允许可选身份字段缺失。</summary>
+    /// <summary>The current project can save identities that do not exist in the local global database, and allows optional identity fields to be missing.</summary>
     [Fact]
     public void VersionSevenRoundTripsStableIdentityAndAllowsAnUnboundClip()
     {
@@ -148,7 +148,7 @@ public sealed class StableSubtitleStyleIdentityTests
         Assert.Null(ProjectStore.Deserialize(Encoding.UTF8.GetBytes(json.ToJsonString())).Subtitles[0].StylePresetId);
     }
 
-    /// <summary>无效、空和未知身份字段不得悄悄退化为未绑定。</summary>
+    /// <summary>Invalid, empty, and unknown identity fields should not be silently downgraded to unbound states.</summary>
     [Theory]
     [InlineData("\"00000000-0000-0000-0000-000000000000\"")]
     [InlineData("\"invalid\"")]
@@ -163,7 +163,7 @@ public sealed class StableSubtitleStyleIdentityTests
         Assert.Throws<InvalidDataException>(() => ProjectStore.Deserialize(Encoding.UTF8.GetBytes(json.ToJsonString())));
     }
 
-    /// <summary>新增可选身份后仍拒绝未知字段。</summary>
+    /// <summary>Despite the addition of new optional identities, unknown fields are still rejected.</summary>
     [Fact]
     public void UnknownSubtitleIdentityFieldsRemainStrictlyRejected()
     {

@@ -2,15 +2,15 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Desktop.EffectLibrary;
 
-/// <summary>请求删除固定的个人特效模板身份，或确认丢弃尚未保存的草稿。</summary>
+/// <summary>Request to delete fixed personal effect templates, or confirm the deletion of drafts that have not been saved yet.</summary>
 public sealed class LibraryEffectDeleteEventArgs : EventArgs
 {
-    /// <summary>以兼容单项调用的方式固定一个已保存身份。</summary>
+    /// <summary>Fix a saved identity in a way that is compatible with single-item calls.</summary>
     public LibraryEffectDeleteEventArgs(Guid id) : this([id])
     {
     }
 
-    /// <summary>固定并去重已保存身份；草稿请求由独立身份标记。</summary>
+    /// <summary>Fix and deduplicate the saved identities; draft requests are marked with an independent identity.</summary>
     public LibraryEffectDeleteEventArgs(IEnumerable<Guid> ids, bool isDraftOnly = false, Guid? draftId = null)
     {
         ArgumentNullException.ThrowIfNull(ids);

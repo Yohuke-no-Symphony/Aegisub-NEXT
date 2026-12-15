@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>仅属于字幕片段、使用原生定位及固定局部参考框的蒙版，独立于字幕变换。</summary>
+/// <summary>The mask that belongs only to the subtitle clip, uses native positioning and fixed local reference frames, and operates independently of the subtitle transform.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(RectangleClipMask), "RECTANGLE")]
 [JsonDerivedType(typeof(VectorClipMask), "VECTOR")]

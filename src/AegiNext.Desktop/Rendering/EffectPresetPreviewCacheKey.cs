@@ -19,7 +19,7 @@ internal sealed record EffectPresetPreviewCacheKey(string SourceHash, EffectPres
         if (!double.IsFinite(width) || !double.IsFinite(height) || width > int.MaxValue || height > int.MaxValue ||
             width * height > options.MaximumOutputPixels || width < 1 || height < 1)
         {
-            throw new ArgumentOutOfRangeException(nameof(renderScaling), "特效预览输出超过像素上限。");
+            throw new ArgumentOutOfRangeException(nameof(renderScaling), "The effect preview output exceeds the maximum pixel limit.");
         }
         _ = new SdrPreviewOptions((int)width, (int)height);
         return ((int)width, (int)height);

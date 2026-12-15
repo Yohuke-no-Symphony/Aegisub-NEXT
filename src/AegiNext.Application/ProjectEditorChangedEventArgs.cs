@@ -1,6 +1,6 @@
 namespace AegiNext.Application;
 
-/// <summary>区分工程内容变化与保存点变化的编辑器事件数据。</summary>
+/// <summary>Distinguish between changes in project content and changes in save points in editor events.</summary>
 public sealed class ProjectEditorChangedEventArgs(ProjectEditorChangeKind kind) : EventArgs
 {
     public ProjectEditorChangeKind Kind { get; } = kind;

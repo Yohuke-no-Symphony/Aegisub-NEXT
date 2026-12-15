@@ -8,7 +8,7 @@ public sealed partial class SubtitleTimelineControl
     private Guid? soloDocumentId;
     private double? verticalOffsetBeforeSolo;
 
-    /// <summary>请求切换稳定轨道的 Solo，仅改变时间线投影。</summary>
+    /// <summary>Requesting the Solo to switch to a stable track, only changing the timeline projection.</summary>
     public event EventHandler<TimelineTrackSoloEventArgs>? TrackSoloRequested;
 
     public Guid? SoloTrackId

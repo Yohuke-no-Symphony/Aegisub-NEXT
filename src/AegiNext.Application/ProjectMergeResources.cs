@@ -3,10 +3,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>按合并内容的实际依赖整批准备字体和图片，发布前不修改目标工程资源。</summary>
+/// <summary>Prepare the fonts and images according to the actual dependencies of the merged content. Do not modify the target project resources before publishing.</summary>
 public static class ProjectMergeResources
 {
-    /// <summary>验证来源并将所需资源复制到暂存目录；租约接受前的失败会清理本次新建文件。</summary>
+    /// <summary>Verify the source and copy the required resources to the temporary directory. Any failures during the lease process will result in the deletion of the newly created files.</summary>
     public static async Task<PreparedProjectMergeResources> PrepareAsync(IReadOnlyList<ProjectMergeSource> sources,
         string destinationDirectory, CancellationToken cancellationToken = default)
     {
@@ -70,7 +70,7 @@ public static class ProjectMergeResources
                     if (asset.Sha256 is { } expected &&
                         !string.Equals(expected, imported.Sha256, StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new InvalidDataException("合并资源内容与来源工程记录的 SHA-256 不一致。");
+                        throw new InvalidDataException("The merged resource content does not match the SHA-256 recorded in the source project.");
                     }
 
                     assets[assetIndex] = imported with { Id = asset.Id };
@@ -93,7 +93,7 @@ public static class ProjectMergeResources
             }
             catch (Exception cleanupError)
             {
-                throw new AggregateException("合并资源准备失败，清理暂存文件时也发生错误。", error, cleanupError);
+                throw new AggregateException("Failed to merge resources. An error occurred during cleanup of temporary files.", error, cleanupError);
             }
 
             throw;
@@ -104,7 +104,7 @@ public static class ProjectMergeResources
     {
         if (new FileInfo(path).LinkTarget is not null || new DirectoryInfo(path).LinkTarget is not null)
         {
-            throw new InvalidDataException("合并资源路径不能是符号链接。");
+            throw new InvalidDataException("The merged resource paths cannot be symbolic links.");
         }
     }
 

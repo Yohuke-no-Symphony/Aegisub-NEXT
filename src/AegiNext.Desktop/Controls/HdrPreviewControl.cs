@@ -8,7 +8,7 @@ using Avalonia.Threading;
 namespace AegiNext.Desktop.Controls;
 
 /// <summary>
-/// 在 Avalonia 布局中托管原生 HDR 视图；原生资源只在框架解除 attachment 后释放。
+/// The native HDR views are managed in the Avalonia layout; native resources are only released after the framework is detached from the attachment.
 /// </summary>
 [SupportedOSPlatform("macos")]
 public sealed class HdrPreviewControl : NativeControlHost
@@ -18,7 +18,7 @@ public sealed class HdrPreviewControl : NativeControlHost
     private MacHdrPreview? preview;
 
     /// <summary>
-    /// 用不可变测试帧建立预览控件；刷新显示状态，不承担视频播放时钟。
+    /// Use immutable test frames to create preview controls; refresh the display status without bearing the responsibility for the video playback clock.
     /// </summary>
     public HdrPreviewControl(HdrFrame frame)
     {
@@ -99,7 +99,7 @@ public sealed class HdrPreviewControl : NativeControlHost
                 Verification ??= preview.VerifyGpuPipeline();
                 if (!Verification.PipelineOk)
                 {
-                    throw new InvalidOperationException("GPU 数值验证未通过。");
+                    throw new InvalidOperationException("GPU numeric validation failed.");
                 }
             }
         }

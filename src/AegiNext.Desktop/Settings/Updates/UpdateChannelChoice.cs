@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Updates;
 
-/// <summary>保留更新渠道的稳定身份与当前语言的显示名称。</summary>
+/// <summary>Maintain the stable identity of the update channel, as well as its current display name in the target language.</summary>
 public sealed class UpdateChannelChoice(UpdateChannel channel) : ObservableObject
 {
     private string label = string.Empty;

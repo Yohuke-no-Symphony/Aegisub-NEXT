@@ -5,10 +5,10 @@ using AegiNext.Desktop.Rendering;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证统一示例的隔离内容、样式参考和真实脚本前置条件。</summary>
+/// <summary>Verify the isolation requirements, styling guidelines, and actual script prerequisites of the unified examples.</summary>
 public sealed class EffectPresetPreviewSceneTests
 {
-    /// <summary>默认场景使用约定文字、一秒时长和独立的逻辑样式参考。</summary>
+    /// <summary>In the default scenario, conventional text, one-second duration, and independent logical styles are used as references.</summary>
     [Fact]
     public void DefaultSceneFreezesTheStandardExampleAndSamplesItsMidpoint()
     {
@@ -39,7 +39,7 @@ public sealed class EffectPresetPreviewSceneTests
         Assert.Equal(32L * 1024 * 1024, options.StaticCacheBytes);
     }
 
-    /// <summary>新时长与画布派生静态采样点，同时各次编译保持独立工程身份。</summary>
+    /// <summary>New duration and canvas-derived static sampling points are created, while each compilation maintains its independent project identity.</summary>
     [Fact]
     public void CustomizedScenesRemainIndependentAndDeriveTheirPosterTime()
     {
@@ -65,7 +65,7 @@ public sealed class EffectPresetPreviewSceneTests
         Assert.Equal(new MediaTime(5), first.Document.Layers[0].End);
     }
 
-    /// <summary>整句和逐字内置脚本通过同一业务应用管线生成完整工程。</summary>
+    /// <summary>The complete project is generated using the same business application pipeline for both sentence-level and word-level built-in scripts.</summary>
     [Theory]
     [InlineData("fade-in")]
     [InlineData("fade-out")]
@@ -92,11 +92,11 @@ public sealed class EffectPresetPreviewSceneTests
         }
     }
 
-    /// <summary>示例缺少几何、范围或时长时保留真实诊断，不补造依赖。</summary>
+    /// <summary>In examples where geometry, range, or duration information is missing, the actual diagnostic details remain intact. No dependencies are generated as replacements.</summary>
     [Theory]
-    [InlineData(EffectPresetPreviewTestSources.MASK, "蒙版")]
-    [InlineData(EffectPresetPreviewTestSources.RANGE, "完整字素范围")]
-    [InlineData(EffectPresetPreviewTestSources.LONG, "时长")]
+    [InlineData(EffectPresetPreviewTestSources.MASK, "mask")]
+    [InlineData(EffectPresetPreviewTestSources.RANGE, "whole graphemes")]
+    [InlineData(EffectPresetPreviewTestSources.LONG, "duration")]
     public void UnsatisfiedSampleRequirementsReportTheBusinessFailure(string source, string message)
     {
         var error = Record.Exception(() => EffectPresetPreviewScene.Create(new(), source, CancellationToken.None));
@@ -106,7 +106,7 @@ public sealed class EffectPresetPreviewSceneTests
         Assert.Contains(message, error.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>路径前置失败携带语义类型与脚本位置，不依赖当前界面语言。</summary>
+    /// <summary>Failed to prepend the path with the semantic type and script position. This does not depend on the current interface language.</summary>
     [Fact]
     public void MissingMotionPathReportsATypedLocalizableRequirement()
     {
@@ -118,7 +118,7 @@ public sealed class EffectPresetPreviewSceneTests
         Assert.True(error.Column > 0);
     }
 
-    /// <summary>已取消的请求不解析或生成新场景。</summary>
+    /// <summary>Canceled requests are not parsed or generate new scenarios.</summary>
     [Fact]
     public void CancelledSampleCreationDoesNotCompile()
     {

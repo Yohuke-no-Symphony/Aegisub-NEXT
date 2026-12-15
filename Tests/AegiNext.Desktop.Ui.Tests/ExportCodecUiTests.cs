@@ -13,7 +13,7 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class ExportCodecUiTests
 {
-    /// <summary>切换到无平台后端的编码器取消并禁用 GPU，禁用控件拒绝真实鼠标勾选。</summary>
+    /// <summary>After switching to the platformless encoder, GPU is disabled. The control mechanism also disables the ability to perform actual mouse clicks.</summary>
     [AvaloniaTheory]
     [InlineData(VideoCodec.Vp9)]
     [InlineData(VideoCodec.Av1)]
@@ -55,7 +55,7 @@ public sealed class ExportCodecUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>VP8 显示 CQ 两参数并禁用硬件；Opus 码率与稳定选择跨语言保留。</summary>
+    /// <summary>VP8 Displays two parameters for CQ and disables hardware acceleration; Opus bitrate and stability are retained across languages.</summary>
     [AvaloniaFact]
     public async Task Vp8ShowsQualityAndBitrateWithOpusAndStableCodecIdentity()
     {
@@ -94,7 +94,7 @@ public sealed class ExportCodecUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>质量范围改变后保留未完成草稿，数值默认值不会被旧控件范围截断。</summary>
+    /// <summary>After the quality range is changed, the unfinished draft will be retained. The default values will not be truncated by the old control range.</summary>
     [AvaloniaFact]
     public async Task ChangingCodecUpdatesBoundsAndPreservesUnfinishedQuality()
     {
@@ -120,7 +120,7 @@ public sealed class ExportCodecUiTests
         Assert.Equal("20", quality.RawText);
     }
 
-    /// <summary>保存对话框只显示当前所选格式，切换编码器保留兼容的 MP4。</summary>
+    /// <summary>The save dialog only displays the currently selected format. Switching encoders preserves compatibility with MP4.</summary>
     [AvaloniaTheory]
     [InlineData(VideoCodec.Auto, ".mp4")]
     [InlineData(VideoCodec.H264, ".mp4")]

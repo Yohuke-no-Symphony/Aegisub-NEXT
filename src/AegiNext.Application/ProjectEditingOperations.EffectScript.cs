@@ -6,14 +6,14 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>在冻结快照上编译并组合目标片段的范围及轨道；取消或任一目标失败不发布部分结果。</summary>
+    /// <summary>Compile and compose the target clips along with their tracks on the frozen snapshots. Cancel or avoid releasing any results if either of the targets fails.</summary>
     public static ProjectDocument ApplyEffectScript(ProjectDocument document, IReadOnlyCollection<Guid> layerIds,
         EffectScript script, CancellationToken cancellationToken = default)
     {
         return ApplyEffectScript(document, layerIds, script, null, cancellationToken);
     }
 
-    /// <summary>按完整文字范围和视觉状态上下文原子应用脚本；范围限制单字幕，取消或诊断失败不发布部分结果。</summary>
+    /// <summary>Apply the script based on the complete text range and visual context; limit the scope to individual subtitles. Cancel or diagnose failed attempts, and do not publish any incomplete results.</summary>
     public static ProjectDocument ApplyEffectScript(ProjectDocument document, IReadOnlyCollection<Guid> layerIds,
         EffectScript script, AnimationTrackTarget? targetContext, CancellationToken cancellationToken = default)
     {
@@ -33,13 +33,13 @@ public static partial class ProjectEditingOperations
             }
             if (context.NodeId.HasValue)
             {
-                throw new EffectScriptException("脚本上下文只指定文字范围和视觉状态；蒙版节点由脚本选择器指定。");
+                throw new EffectScriptException("The script context only specifies the text range and visual state. The mask node is determined by the script selector.");
             }
         }
         var remaining = layerIds.ToHashSet();
         if (targetContext?.TextRangeId.HasValue == true && remaining.Count != 1)
         {
-            throw new EffectScriptException("文字范围脚本必须应用于一个字幕片段。");
+            throw new EffectScriptException("The text range script must be applied to a subtitle clip.");
         }
         if (remaining.Count == 0)
         {
@@ -67,7 +67,7 @@ public static partial class ProjectEditingOperations
         });
         if (remaining.Count > 0)
         {
-            throw new KeyNotFoundException("图层不存在。");
+            throw new KeyNotFoundException("The layer does not exist.");
         }
         cancellationToken.ThrowIfCancellationRequested();
         var result = layers == document.Layers && !subtitlesChanged ? document : document with

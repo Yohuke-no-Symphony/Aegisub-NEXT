@@ -35,7 +35,7 @@
              AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" Padding="10"
              FontFamily="Cascadia Code, Menlo, Consolas" FontSize="13" LineHeight="20"
              VerticalContentAlignment="Top" HorizontalContentAlignment="Left" MinHeight="180"
-             MaxLength="262144" AutomationProperties.Name="Effect script source" />
+             MaxLength="262144" AutomationProperties.Name="{Loc Key=Workbench.EffectScriptSource}" />
     <Popup Name="ScriptCompletionPopup" Placement="AnchorAndGravity" PlacementAnchor="BottomLeft"
            PlacementGravity="BottomRight" ShouldUseOverlayLayer="True" TakesFocusFromNativeControl="False">
       <Border Name="ScriptCompletionFrame" Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}"

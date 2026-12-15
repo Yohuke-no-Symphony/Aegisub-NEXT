@@ -23,12 +23,12 @@ public sealed partial class ProjectSceneRenderer
     private double frameCopyMilliseconds;
     private readonly bool profileFrameCache = Environment.GetEnvironmentVariable("AEGINEXT_EXPORT_PROFILE") == "1";
 
-    /// <summary>返回累计求值、重绘及像素复制计数；阶段时间仅在导出性能诊断启用时采集。</summary>
+    /// <summary>Returns the counts of accumulated evaluations, redraws, and pixel copies; phase time is only collected when export performance diagnostics are enabled.</summary>
     public ProjectFrameCacheStatistics FrameCacheStatistics => new(frameEvaluations, frameRedraws, frameCopies,
         frameCopiedBytes, frameEvaluateMilliseconds, frameDrawMilliseconds, frameCopyMilliseconds);
 
     /// <summary>
-    /// 复用渲染器拥有的全尺寸 F16 帧，并始终完整复制预乘线性 float 像素；返回本次是否重新绘制。
+    /// Reuse the full-size F16 frames owned by the renderer, and always fully copy the pre-multiplied linear float pixels. Determine whether to redraw this process again.
     /// </summary>
     public bool CopyCachedFramePixels(ProjectDocument document, MediaTime time, Span<float> destination,
         CancellationToken cancellationToken = default)
@@ -38,8 +38,8 @@ public sealed partial class ProjectSceneRenderer
     }
 
     /// <summary>
-    /// 仅在前景变化或目标未持有当前版本时完整写入像素；空前景不写入目标。
-    /// 调用方必须保留目标内容并只在成功后记录返回版本，目标更换或失效时传入零。
+    /// Only writes pixels when the foreground changes or the target does not hold the current version. No writing is performed for empty foregrounds.
+    /// The caller must retain the target content and only record the returned version after successful execution. When the target is replaced or becomes invalid, zero should be passed as the value to be used.
     /// </summary>
     public CachedFramePixelUpdate UpdateCachedFramePixels(ProjectDocument document, MediaTime time,
         Span<float> destination, ulong destinationRevision, CancellationToken cancellationToken = default)

@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>配色页面已提交的界面、音频图、时间线片段和网格颜色。</summary>
+/// <summary>The color settings for the committed interface, audio clips, timeline clips, and grid colors.</summary>
 public sealed class SettingsColorsChangedEventArgs(string accentColor, InterfacePalette lightPalette,
     InterfacePalette darkPalette, AudioGraphPalette audioGraph, TimelineClipPalette timelineClips, TimelineGridPalette timelineGrid) : EventArgs
 {

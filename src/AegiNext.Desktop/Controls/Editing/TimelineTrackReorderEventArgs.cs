@@ -2,7 +2,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>完成轨道头拖拽后的一次重排请求，保留原始不可变工程身份。</summary>
+/// <summary>After completing the rearrangement request for the track head dragging, the original immutable project identity is retained.</summary>
 public sealed class TimelineTrackReorderEventArgs(Guid trackId, int index, ProjectDocument expectedDocument) : EventArgs
 {
     public Guid TrackId { get; } = trackId;

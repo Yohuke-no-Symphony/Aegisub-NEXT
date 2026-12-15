@@ -14,10 +14,10 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证视频有效范围的实际背景像素与媒体时长同步。</summary>
+/// <summary>Verify that the actual background pixels within the valid video range correspond to the specified media duration.</summary>
 public sealed class TimelineMediaRangeRenderingUiTests
 {
-    /// <summary>视频底色只改变实际视频范围，后段工程内容保持原背景。</summary>
+    /// <summary>The video background only changes the actual video area, while the subsequent project content remains on its original background.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -47,7 +47,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         Assert.Equal(before.GetPixel(TimeX(timeline, 2.37), 10), after.GetPixel(TimeX(timeline, 2.37), 10));
     }
 
-    /// <summary>自定义 RGBA 只与视频范围内的背景混合，透明颜色可关闭底色。</summary>
+    /// <summary>Custom RGBA only mixes with the background within the video range. Transparent colors can be used to eliminate the background color.</summary>
     [AvaloniaTheory]
     [InlineData("#336699FF", 255)]
     [InlineData("#33669980", 128)]
@@ -80,7 +80,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         }
     }
 
-    /// <summary>同一快照和视口中缩短或清除媒体会立即移除旧缓存中的底色。</summary>
+    /// <summary>Deleting or clearing media in the same snapshot and viewport will immediately remove the background color from the old cache.</summary>
     [AvaloniaFact]
     public void ShorteningAndClearingMediaInvalidateTheBackgroundWithoutChangingTheViewport()
     {
@@ -115,7 +115,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         }
     }
 
-    /// <summary>平移视口只显示与视频范围相交的部分，滚出视频后不残留底色。</summary>
+    /// <summary>The paned viewport only displays the portion of the video that overlaps with the viewport. After scrolling out of the video, no background color remains visible.</summary>
     [AvaloniaFact]
     public void HorizontalNavigationClipsMediaColorToItsRelativeTimeRange()
     {
@@ -147,7 +147,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         }
     }
 
-    /// <summary>默认视频底色跟随主题更新，并能在切回原主题时复用相同视觉结果。</summary>
+    /// <summary>By default, the background color of the video updates accordingly with the theme. This allows for reuse of the same visual design when switching back to the original theme.</summary>
     [AvaloniaFact]
     public void DefaultMediaRangeAndSurfaceRefreshWhenTheThemeChanges()
     {
@@ -183,7 +183,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         }
     }
 
-    /// <summary>底色可见于不透明频谱之上，同时保留频谱明暗、波形、clip 和网格前景。</summary>
+    /// <summary>The background color can be seen on the opaque spectrum, while retaining the spectrum's brightness, waveform, clip, and grid foreground.</summary>
     [AvaloniaFact]
     public void MediaRangeRemainsVisibleOverOpaqueSpectrumAndBelowWaveformClipsAndGrid()
     {
@@ -245,7 +245,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         }
     }
 
-    /// <summary>仅有长字幕不会产生视频范围，短视频加载后也不会扩大到字幕末尾。</summary>
+    /// <summary>Subtitles alone do not determine the video's range. Even after loading short videos, the subtitles will not extend to the end of the video.</summary>
     [AvaloniaFact]
     public async Task LongerSubtitleContentDoesNotInventOrExtendTheVideoBackground()
     {
@@ -275,7 +275,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         Assert.Equal(new MediaTime(120), Assert.Single(context.Session.DocumentSnapshot.Subtitles).End);
     }
 
-    /// <summary>非零媒体起点的视频仍从工程零点着色，而不是绝对媒体时间。</summary>
+    /// <summary>Videos with a non-zero media origin are still colored at the zero point of the project, rather than at the absolute media time.</summary>
     [AvaloniaFact]
     public async Task MediaWithANonzeroStartUsesTheProjectRelativeBackgroundRange()
     {

@@ -16,10 +16,10 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>通过真实窗口手势、工作区、原生解码和工程合成测量往返拖动；显式启用才运行。</summary>
+/// <summary>By using native window gestures, workspaces, native decoding, and project-based synthesis for measuring drag-and-drop operations; it is only enabled when explicitly activated.</summary>
 public sealed class NativeTimelineScrubBenchmarks(ITestOutputHelper output)
 {
-    /// <summary>记录软件及自动后端在空字幕和动画字幕场景的冷启动与五轮暖态拖动。</summary>
+    /// <summary>Recording the cold start and five rounds of warm-up dragging in scenarios with empty subtitles and animated subtitles.</summary>
     [AvaloniaTheory]
     [InlineData(VideoDecodeMode.Software, false)]
     [InlineData(VideoDecodeMode.Auto, false)]
@@ -28,7 +28,7 @@ public sealed class NativeTimelineScrubBenchmarks(ITestOutputHelper output)
     public async Task RealTimelinePointerScrubbingReportsBoundedNativePipeline(VideoDecodeMode mode, bool animated)
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("AEGINEXT_RUN_SCRUB_BENCHMARKS") == "1",
-            "需要 AEGINEXT_RUN_SCRUB_BENCHMARKS=1、匹配的原生媒体库及 ffmpeg/ffprobe。输出位于 artifacts/validation/scrub。");
+            "Set AEGINEXT_RUN_SCRUB_BENCHMARKS=1 and provide matching native media libraries, ffmpeg, and ffprobe. Output is written to artifacts/validation/scrub.");
         var directory = ArtifactDirectory();
         var repetitions = int.TryParse(Environment.GetEnvironmentVariable("AEGINEXT_SCRUB_REPETITIONS"), out var supplied) ? supplied : 5;
         Assert.InRange(repetitions, 1, 5);

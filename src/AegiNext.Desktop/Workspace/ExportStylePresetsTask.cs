@@ -15,7 +15,7 @@ internal sealed class ExportStylePresetsTask(WorkbenchSession session, string pa
     {
         if (AegiTaskResource.StoragePath(path) == session.ApplicationContext.GetCanonicalLibraryResource(PersonalLibraryKind.STYLE))
         {
-            throw new InvalidDataException("导出位置不能是正在使用的样式库文件。");
+            throw new InvalidDataException("The export position cannot be a style library file that is currently in use.");
         }
         session.ApplicationContext.LibraryPaths.RequireExternalExportPath(path);
         await session.ApplicationContext.EffectLibraryTransfer.ExportStylesAsync(captured, path,

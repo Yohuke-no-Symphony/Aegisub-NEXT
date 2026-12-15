@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>时间轴属性行所属的稳定实体类型。</summary>
+/// <summary>The type of stable entity to which the timeline attribute row belongs.</summary>
 public enum TimelineRowScope
 {
     TRACK

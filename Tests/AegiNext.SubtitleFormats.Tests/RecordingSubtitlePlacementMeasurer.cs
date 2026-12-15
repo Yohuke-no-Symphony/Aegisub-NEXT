@@ -8,7 +8,7 @@ internal sealed class RecordingSubtitlePlacementMeasurer(SubtitlePlacementMetric
     internal ProjectDocument? Document { get; private set; }
     internal SubtitleLine? Line { get; private set; }
 
-    /// <summary>记录传入的真实测量对象，并返回固定度量。</summary>
+    /// <summary>Records the actual measured values received, and returns fixed measurements.</summary>
     public SubtitlePlacementMetrics Measure(ProjectDocument document, SubtitleLine line)
     {
         Document = document;

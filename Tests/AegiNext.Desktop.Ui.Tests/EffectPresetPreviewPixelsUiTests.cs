@@ -13,10 +13,10 @@ using SkiaSharp;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>通过实际预设工作者和卡片位图验证退场像素，避免仅验证模拟渲染器的播放位置。</summary>
+/// <summary>Verify the exit pixels through actual preset workers and card bitmaps, to avoid verifying only the playback position of the simulated renderer.</summary>
 public sealed class EffectPresetPreviewPixelsUiTests
 {
-    /// <summary>单次悬停连续完成两轮预览，每轮退场像素均发生变化，离开后恢复中点海报。</summary>
+    /// <summary>After completing two rounds of previewing during a single hover period, the pixels return to their original state after each round. After leaving, the midpoint poster is restored to its original position.</summary>
     [AvaloniaTheory]
     [InlineData("fade-out")]
     [InlineData("pop-out")]

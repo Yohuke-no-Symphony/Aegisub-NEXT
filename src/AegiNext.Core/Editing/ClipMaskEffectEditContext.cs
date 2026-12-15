@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>冻结遮罩手势的原生当前值与实例仿射映射，避免将可见终值再次写入实例上游。</summary>
+/// <summary>Freeze the native current value of the mask gesture and the instance affine mapping, to avoid writing the visible final value back into the instance upstream again.</summary>
 public sealed class ClipMaskEffectEditContext
 {
     private readonly ClipMask? sourceMask;
@@ -74,7 +74,7 @@ public sealed class ClipMaskEffectEditContext
     public ClipMask? VisibleMask { get; }
     public bool IsTopologyLocked { get; }
 
-    /// <summary>使用场景同源的有界编译缓存，按片段内容时间冻结手势映射。</summary>
+    /// <summary>In use scenarios, the co-domain bounded compilation cache freezes gesture mappings based on the time of the clip content.</summary>
     public static ClipMaskEffectEditContext Create(ProjectLayer layer, SubtitleLine? subtitle, MediaTime contentTime,
         EffectCompilationCache? cache = null)
     {
@@ -82,7 +82,7 @@ public sealed class ClipMaskEffectEditContext
         return new(layer, subtitle, contentTime, cache ?? new());
     }
 
-    /// <summary>判断手势所需分量能否反解；零分量掩码表示整个目标。</summary>
+    /// <summary>It is necessary to determine whether the components required for judging gestures can be decompressed. A zero-component mask indicates that the entire target can be compressed.</summary>
     public bool CanEdit(AnimationTrackTarget target, int componentMask = 0)
     {
         if (!mappings.TryGetValue(target, out var mapping))
@@ -129,13 +129,13 @@ public sealed class ClipMaskEffectEditContext
         return true;
     }
 
-    /// <summary>将可见草稿反解为原生当前姿态；未改动及被完全覆盖的分量保留原生当前值。</summary>
+    /// <summary>Reverse the native draft to the current pose; retain the original values of components that have not been changed or completely overwritten.</summary>
     public bool TryGetNativePose(ClipMask visibleDraft, out ClipMask nativePose)
     {
         return TryMap(visibleDraft, false, out nativePose);
     }
 
-    /// <summary>为纯拓扑编辑保留已有目标的静态值与原生轨道，只接收新增几何。</summary>
+    /// <summary>For native topology editing, retain the static values of existing targets and native tracks. Only new geometries should be accepted.</summary>
     public bool TryGetTopologyDraft(ClipMask visibleDraft, out ClipMask nativeMask)
     {
         nativeMask = visibleDraft;

@@ -3,10 +3,10 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程边界校验；无效快照在进入编辑历史、渲染或持久化前整体拒绝。</summary>
+/// <summary>Project validation: Invalid snapshots are completely rejected before entering the editing history, render, or persistence stage.</summary>
 public static partial class ProjectValidator
 {
-    /// <summary>验证版本、资源引用、轨道片段、关键帧与文本区间，不修改输入。</summary>
+    /// <summary>Verify the version, resource references, track clips, keyframes, and text segments. Do not modify the input.</summary>
     public static void Validate(ProjectDocument document, bool enforceAnimationRange = true)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -150,7 +150,7 @@ public static partial class ProjectValidator
             EffectRowOrder(layer);
         }
         Require(document.Layers.Sum(layer => (long)layer.EffectRowOrder.Length) <= MAXIMUM_EFFECT_ROW_IDENTITIES,
-            "工程动画行显示身份总数超过预算。");
+            "The number of animation row identities displayed in the project exceeds the budget.");
 
         foreach (var track in document.Layers.GroupBy(layer => layer.TrackId))
         {
@@ -184,7 +184,7 @@ public static partial class ProjectValidator
         ValidateText(styleName);
     }
 
-    /// <summary>验证启用及禁用高亮的完整字素范围、共享标识、视觉覆盖和精确时钟，不裁剪旧时间。</summary>
+    /// <summary>Verify the complete grapheme range with highlight enabled or disabled, shared identifiers, visual coverage, and precise timing. Do not trim the old time.</summary>
     public static void ValidateSubtitleKaraoke(SubtitleLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -196,7 +196,7 @@ public static partial class ProjectValidator
         ValidateSubtitleKaraokeCore(line, boundaries);
     }
 
-    /// <summary>使用绑定到同一文字实例的字素索引验证高亮，使调用方可以复用已构建的边界。</summary>
+    /// <summary>Using a grapheme index that is bound to the same text instance to validate highlights, allowing the caller to reuse the established boundaries.</summary>
     public static void ValidateSubtitleKaraoke(SubtitleLine line, SubtitleTextBoundaries boundaries)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -291,7 +291,7 @@ public static partial class ProjectValidator
         }
     }
 
-    /// <summary>验证跨平台的工程内相对资源路径。</summary>
+    /// <summary>Verify the relative resource paths within the cross-platform project.</summary>
     public static void ValidateRelativePath(string path)
     {
         Require(!string.IsNullOrWhiteSpace(path) && path.Length <= 4096 && !path.Contains('\\') && !path.Contains(':') &&
@@ -300,7 +300,7 @@ public static partial class ProjectValidator
         ValidateText(path);
     }
 
-    /// <summary>拒绝不完整 UTF-16 和空字符，避免 JSON 或文本编码时悄悄替换内容。</summary>
+    /// <summary>Reject incomplete UTF-16 and empty characters. Avoid JSON or silently replacing content during text encoding.</summary>
     public static void ValidateText(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -398,7 +398,7 @@ public static partial class ProjectValidator
 
     }
 
-    /// <summary>验证字幕样式本身的排版、颜色及数值，不解析工程字体引用。</summary>
+    /// <summary>Verify the layout, colors, and values of the subtitle styles themselves. Do not parse the project font references.</summary>
     public static void ValidateSubtitleStyle([NotNull] SubtitleStyle? style)
     {
         Require(style is not null && style.FontFamily is { Length: > 0 and <= 512 } && Enum.IsDefined(style.Alignment), "The subtitle style is invalid.");
@@ -439,7 +439,7 @@ public static partial class ProjectValidator
         Color(style.ShadowColor);
     }
 
-    /// <summary>验证字幕参考分辨率与宽高匹配权重；参考尺寸不分配渲染表面。</summary>
+    /// <summary>Verify that the subtitle resolution matches the specified width and height weights; no rendering surfaces are allocated for the specified dimensions.</summary>
     public static void ValidateSubtitleScaling([NotNull] SubtitleScalingSettings? settings)
     {
         Require(settings is not null, "Subtitle reference dimensions cannot be null.");

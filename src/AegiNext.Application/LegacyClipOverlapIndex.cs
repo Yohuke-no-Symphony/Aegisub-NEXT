@@ -14,7 +14,7 @@ internal sealed class LegacyClipOverlapIndex
     {
         if (clips.Any(clip => clip.Start >= clip.End))
         {
-            throw new InvalidDataException("旧片段的结束时间必须晚于开始时间。");
+            throw new InvalidDataException("The legacy clip must end after it starts.");
         }
 
         boundaries = clips.SelectMany(clip => new[] { clip.Start, clip.End }).Distinct().Order().ToArray();

@@ -2,10 +2,10 @@ using AegiNext.Export;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>验证可复用压制参数的模式组合、边界与预设保存约束。</summary>
+/// <summary>Verify the mode combinations, boundaries of reusable rendering parameters, and constraints on preset storage.</summary>
 public sealed class VideoExportSettingsTests
 {
-    /// <summary>默认参数保持日常软件 CRF 压制与既有音频设置。</summary>
+    /// <summary>The default parameters remain the same as those used in the regular software CRF. The rendered video export settings are also set according to the existing audio settings.</summary>
     [Fact]
     public void DefaultsPreserveSoftwareQualityAndExistingEncodingParameters()
     {
@@ -23,7 +23,7 @@ public sealed class VideoExportSettingsTests
         VideoExportSettingsValidator.ValidatePreset(settings);
     }
 
-    /// <summary>修改副本不会改变已保存的不可变参数。</summary>
+    /// <summary>Modifying a replica will not affect the immutable parameters that have already been saved.</summary>
     [Fact]
     public void SettingsCanBeCopiedWithoutMutatingTheOriginal()
     {
@@ -38,7 +38,7 @@ public sealed class VideoExportSettingsTests
         Assert.NotEqual(original, copy);
     }
 
-    /// <summary>所有明确受支持的设备与码控组合均可用于运行和预设。</summary>
+    /// <summary>All clearly supported devices and code-controlled compositions can be used for operation and preset settings.</summary>
     [Theory]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.CRF)]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.VBR)]
@@ -55,7 +55,7 @@ public sealed class VideoExportSettingsTests
         Assert.Equal(rateControlMode, VideoExportSettingsValidator.ResolveRateControlMode(settings));
     }
 
-    /// <summary>自动请求按现有设备语义解析，但预设必须保存明确的模式。</summary>
+    /// <summary>Automatic requests are parsed according to the semantics of existing devices, but the preset must maintain a clear pattern.</summary>
     [Theory]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.CRF)]
     [InlineData(VideoEncodingMode.HARDWARE, VideoRateControlMode.VBR)]
@@ -72,7 +72,7 @@ public sealed class VideoExportSettingsTests
         Assert.Equal(VideoRateControlMode.AUTOMATIC, settings.RateControlMode);
     }
 
-    /// <summary>硬件 CRF 不会被静默替换为目标码率模式。</summary>
+    /// <summary>Hardware CRF will not be silently replaced with the target bitrate mode.</summary>
     [Fact]
     public void HardwareQualityIsRejectedForRequestsAndPresets()
     {
@@ -82,7 +82,7 @@ public sealed class VideoExportSettingsTests
         Assert.Throws<ArgumentException>(() => VideoExportSettingsValidator.ValidatePreset(settings));
     }
 
-    /// <summary>CRF 的两个有效边界均可运行并保存。</summary>
+    /// <summary>Both valid boundaries of CRF can be executed and saved.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(51)]
@@ -94,7 +94,7 @@ public sealed class VideoExportSettingsTests
         VideoExportSettingsValidator.ValidatePreset(settings);
     }
 
-    /// <summary>CRF 活动值越界时在运行前被拒绝。</summary>
+    /// <summary>CRF The operation is rejected before it even starts when the active value exceeds the threshold.</summary>
     [Theory]
     [InlineData(-1)]
     [InlineData(52)]
@@ -108,7 +108,7 @@ public sealed class VideoExportSettingsTests
         Assert.Throws<ArgumentException>(() => VideoExportSettingsValidator.ValidatePreset(settings));
     }
 
-    /// <summary>CPU 和 GPU 的 VBR、CBR 均使用相同的码率单位与边界。</summary>
+    /// <summary>For VBR and CBR in CPU and GPU, the same coding rate units and boundaries are used.</summary>
     [Theory]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.VBR, 100000)]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.VBR, 200000000)]
@@ -132,7 +132,7 @@ public sealed class VideoExportSettingsTests
         VideoExportSettingsValidator.ValidatePreset(settings);
     }
 
-    /// <summary>活动目标码率不能超出现有压制范围。</summary>
+    /// <summary>The activity target bitrate cannot exceed the existing rendering video export limit.</summary>
     [Theory]
     [InlineData(VideoRateControlMode.VBR, 99999)]
     [InlineData(VideoRateControlMode.VBR, 200000001)]
@@ -146,7 +146,7 @@ public sealed class VideoExportSettingsTests
         Assert.Throws<ArgumentException>(() => VideoExportSettingsValidator.ValidatePreset(settings));
     }
 
-    /// <summary>AAC 码率接受两个已有范围边界。</summary>
+    /// <summary>AAC The bitrate can take two given ranges as boundaries.</summary>
     [Theory]
     [InlineData(32000)]
     [InlineData(512000)]
@@ -158,7 +158,7 @@ public sealed class VideoExportSettingsTests
         VideoExportSettingsValidator.ValidatePreset(settings);
     }
 
-    /// <summary>AAC 活动码率越界时在运行前被拒绝。</summary>
+    /// <summary>AAC The active bitrate exceeded the limit, resulting in a rejection before execution.</summary>
     [Theory]
     [InlineData(31999)]
     [InlineData(512001)]
@@ -170,7 +170,7 @@ public sealed class VideoExportSettingsTests
         Assert.Throws<ArgumentException>(() => VideoExportSettingsValidator.ValidatePreset(settings));
     }
 
-    /// <summary>非活动数值原样保留，运行只校验当前选中的参数。</summary>
+    /// <summary>The inactive values are retained as they are. The operation only validates the currently selected parameters.</summary>
     [Fact]
     public void InactiveNumericFieldsRemainStoredWithoutBlockingRuntimeValidation()
     {
@@ -192,7 +192,7 @@ public sealed class VideoExportSettingsTests
         Assert.Equal(-1, bitrate.AudioBitrate);
     }
 
-    /// <summary>预设连未活动的质量、视频码率和音频码率也必须可用。</summary>
+    /// <summary>The preset also requires that the quality, video bitrate, and audio bitrate of the connected devices are available.</summary>
     [Theory]
     [InlineData(nameof(VideoExportSettings.Quality), -1)]
     [InlineData(nameof(VideoExportSettings.Quality), 52)]
@@ -215,7 +215,7 @@ public sealed class VideoExportSettingsTests
         Assert.Contains(field, error.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>自动模式仍按解析后的活动字段校验兼容请求。</summary>
+    /// <summary>In automatic mode, compatibility checks are still performed based on the parsed activity fields.</summary>
     [Fact]
     public void AutomaticModeValidatesTheResolvedActiveField()
     {
@@ -239,7 +239,7 @@ public sealed class VideoExportSettingsTests
         VideoExportSettingsValidator.Validate(hardware with { Quality = -1, VideoBitrate = 8000000 });
     }
 
-    /// <summary>已有九种编码速度均可用于可复用参数。</summary>
+    /// <summary>Currently, nine different encoding speeds can be used for reusable parameters.</summary>
     [Theory]
     [InlineData("ultrafast")]
     [InlineData("superfast")]
@@ -258,7 +258,7 @@ public sealed class VideoExportSettingsTests
         VideoExportSettingsValidator.ValidatePreset(settings);
     }
 
-    /// <summary>未知或空编码速度不进入运行与预设文件。</summary>
+    /// <summary>Unknown or empty encoding speeds do not affect the operation and preset files.</summary>
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -273,7 +273,7 @@ public sealed class VideoExportSettingsTests
         Assert.Throws<ArgumentException>(() => VideoExportSettingsValidator.ValidatePreset(settings));
     }
 
-    /// <summary>所有配置枚举都拒绝未定义值。</summary>
+    /// <summary>All configuration enumerations reject undefined values.</summary>
     [Fact]
     public void UnknownEnumValuesAreRejected()
     {
@@ -295,7 +295,7 @@ public sealed class VideoExportSettingsTests
         Assert.Throws<ArgumentException>(() => VideoExportSettingsValidator.ResolveRateControlMode(invalidSettings[2]));
     }
 
-    /// <summary>所有公共校验入口明确拒绝空参数。</summary>
+    /// <summary>All public validation entries explicitly reject empty parameters.</summary>
     [Fact]
     public void NullSettingsAreRejectedAtEveryPublicEntryPoint()
     {
@@ -305,7 +305,7 @@ public sealed class VideoExportSettingsTests
         Assert.Throws<ArgumentNullException>(() => VideoExportSettingsValidator.Normalize(null!));
     }
 
-    /// <summary>执行设置使用共同的 1 kbps 精度，规范化幂等且不改变用户保存的原始值。</summary>
+    /// <summary>It uses a common precision of 1 kbps for setting up. This approach ensures that operations are standardized and does not alter the original values stored by users.</summary>
     [Theory]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.VBR)]
     [InlineData(VideoEncodingMode.SOFTWARE, VideoRateControlMode.CBR)]
@@ -325,7 +325,7 @@ public sealed class VideoExportSettingsTests
         Assert.Equal(normalized, VideoExportSettingsValidator.Normalize(normalized));
     }
 
-    /// <summary>规范化只处理有效码率，CRF 及隐藏字段的原始值保留；自动模式变为明确模式。</summary>
+    /// <summary>Normalization only handles valid bitrates. The original values of CRF and hidden fields remain unchanged. The automatic mode switches to the explicit mode.</summary>
     [Fact]
     public void NormalizeResolvesAutomaticModeAndKeepsInactiveValues()
     {

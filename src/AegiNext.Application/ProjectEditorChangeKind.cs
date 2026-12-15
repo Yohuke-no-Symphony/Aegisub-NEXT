@@ -2,11 +2,11 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Application;
 
-/// <summary>项目编辑器通知的状态变化来源。</summary>
+/// <summary>Source of changes in the project editor notifications.</summary>
 public enum ProjectEditorChangeKind
 {
     DOCUMENT,
-    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目状态枚举按已锁定的 ALL_UPPER 公共契约命名。")]
+    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "The project change enum follows the established ALL_UPPER public contract.")]
     SAVE_POINT,
     RELOCATION
 }

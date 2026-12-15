@@ -6,14 +6,14 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>按稳定身份引入说话人；已有工程保留本地名称和颜色快照。</summary>
+    /// <summary>Introduce speakers based on stable identities; existing projects retain local names and color snapshots.</summary>
     public static ImmutableArray<ProjectSpeaker> ImportSpeakers(ImmutableArray<ProjectSpeaker> existing, IEnumerable<ProjectSpeaker> incoming)
     {
         var ids = existing.Select(speaker => speaker.Id).ToHashSet();
         return existing.AddRange(incoming.Where(speaker => ids.Add(speaker.Id)));
     }
 
-    /// <summary>复核已生成的字幕，保留工程中编辑过的时间、轨道和未受影响的字素样式。</summary>
+    /// <summary>Review the generated subtitle, retaining the time, tracks, and unaffected grapheme styles that were edited in the project.</summary>
     public static ProjectDocument ReviewSpeakerSubtitle(ProjectDocument document, Guid subtitleId, ProjectSpeaker speaker, string? text = null)
     {
         var index = SubtitleIndex(document, subtitleId);
@@ -32,7 +32,7 @@ public static partial class ProjectEditingOperations
             line with { SpeakerId = speaker.Id });
     }
 
-    /// <summary>把新台词写入所属角色的字幕轨。同角色同轨的时间冲突会分配到该角色的另一条轨。</summary>
+    /// <summary>Write the new lines into the subtitle track corresponding to the character. Any time conflicts between the same character on different tracks will be allocated to another track for that character.</summary>
     public static ProjectDocument AddSpeakerSubtitles(ProjectDocument document, IEnumerable<ProjectSpeaker> profiles, IReadOnlyList<SubtitleLine> subtitles)
     {
         var speakers = ImportSpeakers(document.Speakers, profiles);

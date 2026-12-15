@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>命名作用范围及其分组、启动时序和独立时间段。</summary>
+/// <summary>The scope of the naming function, its grouping, startup sequence, and independent time periods.</summary>
 public sealed record EffectScriptScope(string Name, EffectScriptTargetSelector Target,
     ImmutableArray<EffectScriptSegment> Segments, int Line = 0, int Column = 1)
 {

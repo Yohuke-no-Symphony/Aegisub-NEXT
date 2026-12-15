@@ -2,12 +2,12 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>通过系统字体目录和字幕渲染共用的解析器取得真实静态 face 或可变字体命名实例。</summary>
+/// <summary>Obtain real static faces or variable font names through the parser shared by the system font directory and subtitle rendering.</summary>
 public sealed class SystemFontNamePreviewRenderer : IFontNamePreviewRenderer
 {
     private readonly Func<SystemFontCatalog?> catalog;
 
-    /// <summary>借用应用持有的当前目录快照，不在构造时枚举字体或打开字体资源。</summary>
+    /// <summary>Borrow the current directory snapshot held by the application. Do not enumerate fonts or open font resources during construction.</summary>
     public SystemFontNamePreviewRenderer(Func<SystemFontCatalog?> catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);

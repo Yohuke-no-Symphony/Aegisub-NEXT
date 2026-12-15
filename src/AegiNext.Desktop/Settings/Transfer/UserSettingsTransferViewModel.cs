@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Transfer;
 
-/// <summary>呈现个人设置交换预览和待恢复状态，不拥有存储或工程。</summary>
+/// <summary>It presents personal settings, preview of the exchange, and the status to be restored. It does not have any storage or projects.</summary>
 public sealed class UserSettingsTransferViewModel : ObservableObject
 {
     private bool isBusy;
@@ -19,7 +19,7 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
     private int sourceVersion = UserSettingsBundleStore.CURRENT_VERSION;
     private string? statusKey;
 
-    /// <summary>创建由设置交换协调器处理的语义命令。</summary>
+    /// <summary>Create semantic commands that are processed by the switch coordinator.</summary>
     public UserSettingsTransferViewModel()
     {
         ExportCommand = new(() => ExportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy);
@@ -46,7 +46,7 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
     public string FileName => fileName;
     public string PreviewSummary => Localization.Format("Settings.TransferPreviewSummary", exportPresetCount, layoutCount);
     public bool HasIgnoredLegacyMaterials => HasPreview && sourceVersion < 3;
-    /// <summary>显示待导入标签数量，旧版包显示保留本地库的说明。</summary>
+    /// <summary>Displays the number of tags that need to be imported. For older versions of packages, instructions for retaining local databases are also displayed.</summary>
     public string ColorTagSummary => colorTagCount is { } count
         ? Localization.Format("Settings.TransferColorTagSummary", count)
         : Localization.Get("Settings.TransferColorTagsPreserved");
@@ -114,7 +114,7 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
         OnPropertyChanged(nameof(HasStatus));
     }
 
-    /// <summary>刷新状态语言，保留文件预览、导入选择和待恢复状态。</summary>
+    /// <summary>Refresh the language setting. Keep the file preview, import option, and pending recovery status intact.</summary>
     public void RefreshLanguage()
     {
         OnPropertyChanged(nameof(PreviewSummary));

@@ -8,7 +8,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>为每个目标片段添加源码独立、覆盖完整内容时段的实例；任一目标失败拒绝整批。</summary>
+    /// <summary>Add a clip with independent source code for each target clip, covering the entire content period. If any target fails, the entire batch will be rejected.</summary>
     public static ProjectDocument AddEffectInstances(ProjectDocument document, IReadOnlyCollection<Guid> layerIds,
         string name, string source, ImmutableDictionary<string, EffectScriptParameterValue>? parameters = null,
         AnimationTrackTarget? targetContext = null, CancellationToken cancellationToken = default)
@@ -20,7 +20,7 @@ public static partial class ProjectEditingOperations
         var selection = layerIds.ToHashSet();
         if (targetContext?.TextRangeId.HasValue == true && selection.Count != 1)
         {
-            throw new EffectScriptException("文字范围特效实例必须属于一个字幕片段。");
+            throw new EffectScriptException("The effect instance for the subtitle clip must belong to a specific subtitle clip.");
         }
         if (selection.Count == 0)
         {
@@ -49,12 +49,12 @@ public static partial class ProjectEditingOperations
         });
         if (selection.Count != 0)
         {
-            throw new KeyNotFoundException("图层不存在。");
+            throw new KeyNotFoundException("The layer does not exist.");
         }
         return VerifyEffectInstanceEdit(document with { Layers = layers }, document, cancellationToken);
     }
 
-    /// <summary>修改一个实例的固定参数，保留身份、源码及内容时段。</summary>
+    /// <summary>Modify the fixed parameters of an instance, while retaining the identity, source code, and content duration.</summary>
     public static ProjectDocument UpdateEffectInstance(ProjectDocument document, Guid layerId, Guid instanceId,
         ImmutableDictionary<string, EffectScriptParameterValue> parameters, CancellationToken cancellationToken = default)
     {
@@ -65,17 +65,17 @@ public static partial class ProjectEditingOperations
         }, cancellationToken);
     }
 
-    /// <summary>在一次不可变事务中更新明确指定的实例；身份不能改变，未知目标整批拒绝。</summary>
+    /// <summary>In a immutable transaction, the specified instance is updated. The identity cannot be changed, and any attempts to modify the target will result in an immediate rejection.</summary>
     public static ProjectDocument UpdateEffectInstances(ProjectDocument document, IReadOnlyCollection<EffectInstanceId> instances,
         Func<EffectInstance, EffectInstance> update, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(update);
         return EditEffectInstances(document, instances, instance =>
         {
-            var next = update(instance) ?? throw new InvalidOperationException("特效更新不能返回 null。");
+            var next = update(instance) ?? throw new InvalidOperationException("The effect update cannot return null.");
             if (next.Id != instance.Id)
             {
-                throw new InvalidOperationException("更新特效实例不能改变稳定标识。");
+                throw new InvalidOperationException("Updating the effect instance does not change the stability flag.");
             }
             ArgumentNullException.ThrowIfNull(next.Parameters);
             return instance.Parameters.Count == next.Parameters.Count &&
@@ -84,7 +84,7 @@ public static partial class ProjectEditingOperations
         }, cancellationToken);
     }
 
-    /// <summary>设置实例在片段内容时钟中的正长度时段；超出父片段的请求整体拒绝。</summary>
+    /// <summary>Set the positive duration of the instance within the clip content; requests exceeding the parent clip will be rejected entirely.</summary>
     public static ProjectDocument SetEffectInstanceTiming(ProjectDocument document, Guid layerId, Guid instanceId,
         MediaTime start, MediaTime end, CancellationToken cancellationToken = default)
     {
@@ -94,27 +94,27 @@ public static partial class ProjectEditingOperations
         }, cancellationToken);
     }
 
-    /// <summary>设置实例启用状态，禁用保留源码、参数和栈位置。</summary>
+    /// <summary>Set the instance enablement status to disable the retention of source code, parameters, and stack positions.</summary>
     public static ProjectDocument SetEffectInstanceEnabled(ProjectDocument document, Guid layerId, Guid instanceId,
         bool isEnabled, CancellationToken cancellationToken = default)
     {
         return SetEffectInstanceEnabled(document, [new(layerId, instanceId)], isEnabled, cancellationToken);
     }
 
-    /// <summary>原子启用或禁用一批实例，不改变任何派生轨道或手建范围。</summary>
+    /// <summary>Atomicly enabling or disabling a batch of instances does not alter any derived tracks or custom ranges.</summary>
     public static ProjectDocument SetEffectInstanceEnabled(ProjectDocument document, IReadOnlyCollection<EffectInstanceId> instances,
         bool isEnabled, CancellationToken cancellationToken = default)
     {
         return UpdateEffectInstances(document, instances, instance => instance with { IsEnabled = isEnabled }, cancellationToken);
     }
 
-    /// <summary>将实例移动到所属片段内指定的零基栈位置，其他实例相对顺序保持不变。</summary>
+    /// <summary>Move the instance to the zero-based stack position specified in its corresponding clip. The relative order of other instances remains unchanged.</summary>
     public static ProjectDocument MoveEffectInstance(ProjectDocument document, Guid layerId, Guid instanceId,
         int newIndex, CancellationToken cancellationToken = default)
     {
         ProjectValidator.Validate(document);
         cancellationToken.ThrowIfCancellationRequested();
-        var layer = document.Layers.FirstOrDefault(value => value.Id == layerId) ?? throw new KeyNotFoundException("图层不存在。");
+        var layer = document.Layers.FirstOrDefault(value => value.Id == layerId) ?? throw new KeyNotFoundException("The layer does not exist.");
         var oldIndex = FindEffectInstance(layer, instanceId);
         ArgumentOutOfRangeException.ThrowIfNegative(newIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(newIndex, layer.Effects.Length);
@@ -128,14 +128,14 @@ public static partial class ProjectEditingOperations
         return VerifyEffectInstanceEdit(document with { Layers = document.Layers.Replace(layer, next) }, document, cancellationToken);
     }
 
-    /// <summary>只删除指定特效实例，保留父片段的基础属性与原生动画。</summary>
+    /// <summary>Only the specified effect instances are deleted, while the basic properties of the parent clip and original animation are retained.</summary>
     public static ProjectDocument RemoveEffectInstance(ProjectDocument document, Guid layerId, Guid instanceId,
         CancellationToken cancellationToken = default)
     {
         return RemoveEffectInstances(document, [new(layerId, instanceId)], cancellationToken);
     }
 
-    /// <summary>原子删除多个实例；未知片段或实例身份使整批保持原状。</summary>
+    /// <summary>Multiple instances are deleted as atoms; unknown clips or instance identities cause the entire batch to remain unchanged.</summary>
     public static ProjectDocument RemoveEffectInstances(ProjectDocument document, IReadOnlyCollection<EffectInstanceId> instances,
         CancellationToken cancellationToken = default)
     {
@@ -168,7 +168,7 @@ public static partial class ProjectEditingOperations
                 if (rangeCount > 256 || targets.Count(target => target.TextRangeId.HasValue ||
                         target.State != SubtitleAnimationState.NORMAL) > 8192)
                 {
-                    throw new EffectScriptException("特效实例栈超出文字范围或动画目标预算。");
+                    throw new EffectScriptException("The stack of effect instances exceeds the character limit or the animation target budget.");
                 }
             }
         }
@@ -183,7 +183,7 @@ public static partial class ProjectEditingOperations
         var remaining = instances.ToHashSet();
         if (remaining.Any(id => id is null || id.LayerId == Guid.Empty || id.InstanceId == Guid.Empty))
         {
-            throw new ArgumentException("特效实例目标标识无效。", nameof(instances));
+            throw new ArgumentException("The target identifier for the effect instance is invalid.", nameof(instances));
         }
         if (remaining.Count == 0)
         {
@@ -200,7 +200,7 @@ public static partial class ProjectEditingOperations
         });
         if (remaining.Count != 0)
         {
-            throw new KeyNotFoundException("特效实例不存在。");
+            throw new KeyNotFoundException("The effect instance does not exist.");
         }
         return layers == document.Layers ? document :
             VerifyEffectInstanceEdit(document with { Layers = layers }, document, cancellationToken);
@@ -215,7 +215,7 @@ public static partial class ProjectEditingOperations
                 return index;
             }
         }
-        throw new KeyNotFoundException("特效实例不存在。");
+        throw new KeyNotFoundException("The effect instance does not exist.");
     }
 
     private static ProjectDocument VerifyEffectInstanceEdit(ProjectDocument document, ProjectDocument previous,

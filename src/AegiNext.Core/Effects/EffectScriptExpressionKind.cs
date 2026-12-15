@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>无副作用表达式节点类型。</summary>
+/// <summary>No-side-effect expression node type.</summary>
 public enum EffectScriptExpressionKind
 {
     LITERAL,

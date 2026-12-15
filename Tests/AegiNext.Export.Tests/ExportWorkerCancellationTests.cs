@@ -5,10 +5,10 @@ using AegiNext.Export.Worker;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>以独立进程和独占文件验证导出 worker 的退出及取消握手。</summary>
+/// <summary>Verify the exit and cancellation of the worker through independent processes and exclusive files.</summary>
 public sealed class ExportWorkerCancellationTests
 {
-    /// <summary>正常完成后关闭输入，并等待 worker 清理文件及退出。</summary>
+    /// <summary>After the process is completed normally, close the input interface and wait for the worker to clean up the files and exit.</summary>
     [Fact]
     public async Task NormalCompletionWaitsForInputEofAndWorkerCleanup()
     {
@@ -39,7 +39,7 @@ public sealed class ExportWorkerCancellationTests
         }
     }
 
-    /// <summary>取消保持原始 token，等待独占句柄释放后允许在同一目录立即重新编码。</summary>
+    /// <summary>Cancel keeping the original token. Wait for the exclusive handle to be released before allowing re-encoding in the same directory.</summary>
     [Theory]
     [InlineData("cooperative")]
     [InlineData("terminal-cancel")]
@@ -86,7 +86,7 @@ public sealed class ExportWorkerCancellationTests
         }
     }
 
-    /// <summary>无响应 worker 先收到取消命令，然后由超时兜底终止并释放文件。</summary>
+    /// <summary>The non-responsive worker first receives a cancellation command, followed by a timeout termination process to release the file.</summary>
     [Fact]
     public async Task UnresponsiveCancellationSendsCommandBeforeTerminatingTheWorker()
     {
@@ -125,7 +125,7 @@ public sealed class ExportWorkerCancellationTests
         return ExportWorkerClient.RunAsync(job, GetHostPath(), workingDirectory, reportProgress, cancellationToken, cancellationGracePeriod);
     }
 
-    /// <summary>请求传输被满管道阻塞时，取消先终止进程再关闭输入，避免缓冲区 flush 悬挂。</summary>
+    /// <summary>When a request for transmission is blocked due to a full pipeline, it is recommended to terminate the process first before closing the input stream. This prevents the buffer from being left unflushed.</summary>
     [Fact]
     public async Task CancelledBlockedRequestTransmissionTerminatesTheWorker()
     {

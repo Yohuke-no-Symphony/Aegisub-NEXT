@@ -5,7 +5,7 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>按稳定操作标识增加或更新有序变换；数组位置决定求值顺序，拒绝覆盖关键帧轨道。</summary>
+    /// <summary>Add or update the ordered transforms by pressing the stabilize button; the array positions determine the evaluation order, and overwriting keyframes of tracks is not allowed.</summary>
     public void SetAnimationTransform(Guid layerId, AnimationTrackTarget target, AnimationValue initialValue,
         AnimationTransformOperation operation, int? index = null)
     {
@@ -15,7 +15,7 @@ public sealed partial class ProjectEditor
             var existing = layer.Tracks.FirstOrDefault(track => track.Target == target);
             if (existing is not null && !existing.IsOrdered)
             {
-                throw new InvalidOperationException("关键帧轨道必须先显式清除，不能隐式替换为有序变换。");
+                throw new InvalidOperationException("Keyframes of a track must be explicitly cleared and cannot be implicitly replaced with ordered transforms.");
             }
 
             var operations = (existing?.Transforms ?? []).ToBuilder();
@@ -49,7 +49,7 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>按稳定标识删除有序变换；删除最后操作同时移除该轨道。</summary>
+    /// <summary>Delete the ordered transform according to the stability flag; deleting the last operation also removes that track.</summary>
     public void RemoveAnimationTransform(Guid layerId, AnimationTrackTarget target, Guid operationId)
     {
         UpdateLayer(layerId, layer =>
@@ -58,7 +58,7 @@ public sealed partial class ProjectEditor
             var index = FindOperationIndex(track.Transforms.ToBuilder(), operationId);
             if (index < 0)
             {
-                throw new KeyNotFoundException("有序变换操作不存在。");
+                throw new KeyNotFoundException("There are no ordered transform operations.");
             }
 
             var remaining = track.Transforms.RemoveAt(index);
@@ -67,7 +67,7 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>按稳定标识修改有序变换的数组顺序，不改变时间、指数或目标值。</summary>
+    /// <summary>Modify the order of the ordered array according to the stability flag, without changing the time, index, or target value.</summary>
     public void MoveAnimationTransform(Guid layerId, AnimationTrackTarget target, Guid operationId, int index)
     {
         UpdateLayer(layerId, layer =>
@@ -79,7 +79,7 @@ public sealed partial class ProjectEditor
             var oldIndex = FindOperationIndex(operations, operationId);
             if (oldIndex < 0)
             {
-                throw new KeyNotFoundException("有序变换操作不存在。");
+                throw new KeyNotFoundException("There are no ordered transform operations.");
             }
 
             if (oldIndex == index)
@@ -97,8 +97,8 @@ public sealed partial class ProjectEditor
 
     private static AnimationTrack GetOrderedTrack(ProjectLayer layer, AnimationTrackTarget target)
     {
-        var track = layer.Tracks.FirstOrDefault(value => value.Target == target) ?? throw new KeyNotFoundException("动画目标不存在。");
-        return track.IsOrdered ? track : throw new InvalidOperationException("目标轨道使用普通关键帧。");
+        var track = layer.Tracks.FirstOrDefault(value => value.Target == target) ?? throw new KeyNotFoundException("The animation target does not exist.");
+        return track.IsOrdered ? track : throw new InvalidOperationException("The target track uses regular keyframes.");
     }
 
     private static int FindOperationIndex(ImmutableArray<AnimationTransformOperation>.Builder operations, Guid id)

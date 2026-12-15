@@ -3,12 +3,12 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Core.Tests.Timing;
 
 /// <summary>
-/// 验证精确时间运算、默认值和有限表示范围。
+/// Verified the precise timing calculations, default values, and the limited range of representations.
 /// </summary>
 public sealed class MediaTimeTests
 {
     /// <summary>
-    /// 等值分数与默认零必须具有相同的相等和哈希行为。
+    /// The equivalent fractions must have the same equality and hashing behavior as the default zero value.
     /// </summary>
     [Fact]
     public void EquivalentFractionsHaveCanonicalEquality()
@@ -23,7 +23,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 构造时拒绝非正分母。
+    /// Rejecting non-positive denominators during construction.
     /// </summary>
     [Theory]
     [InlineData(0)]
@@ -35,7 +35,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 分数帧率通过整数运算积累后仍保持精确。
+    /// The fractional frame rate remains accurate even after being accumulated through integer operations.
     /// </summary>
     [Theory]
     [InlineData(24000)]
@@ -55,7 +55,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 中间整数超出 long 时，仍应先约分再判断最终结果。
+    /// When the intermediate integer exceeds the maximum value of the long data type, it is still necessary to simplify the number before determining the final result.
     /// </summary>
     [Fact]
     public void LargeIntermediateValuesAreReducedBeforeOverflowChecks()
@@ -70,7 +70,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 比较不得丢失浮点数无法表达的相邻时间差。
+    /// It's important to avoid losing any time differences that cannot be expressed as floating-point numbers.
     /// </summary>
     [Fact]
     public void OrderingPreservesDifferencesBeyondDoublePrecision()
@@ -87,7 +87,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 有限表示域之外的结果必须明确抛出溢出异常。
+    /// Results that fall outside the boundaries of the finite representation domain must be explicitly handled by throwing an overflow exception.
     /// </summary>
     [Fact]
     public void UnrepresentableResultsThrowOverflow()
@@ -100,7 +100,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// TimeSpan 的两个极值也必须精确往返。
+    /// The two extreme values of TimeSpan also need to be calculated precisely.
     /// </summary>
     [Theory]
     [InlineData(long.MinValue)]
@@ -116,7 +116,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 正负中点及非中点时间均遵循调用者指定的量化规则。
+    /// Both positive and negative midpoints, as well as non-midpoint times, follow the quantization rules specified by the caller.
     /// </summary>
     [Theory]
     [InlineData(1, 2, MediaTimeRounding.TO_EVEN, 0)]
@@ -146,7 +146,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 即使时间正好落在整数刻度，也必须拒绝未知取整策略。
+    /// Even if the time falls exactly on a whole number scale, it is necessary to reject any strategies that involve unknown rounding methods.
     /// </summary>
     [Theory]
     [InlineData(0)]
@@ -157,7 +157,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 仅在执行取整之后检查最终时间戳是否超出 long 范围。
+    /// Only after performing the rounding operation, it is checked whether the final timestamp exceeds the long range.
     /// </summary>
     [Fact]
     public void QuantizationChecksOverflowAfterRounding()
@@ -172,7 +172,7 @@ public sealed class MediaTimeTests
     }
 
     /// <summary>
-    /// 负除数和零仍应保持规范化，并明确处理最小值取反溢出。
+    /// Negative divisors and zero still need to be normalized. Additionally, proper handling of overflows caused by negative minimum values is necessary.
     /// </summary>
     [Fact]
     public void NegativeDivisorsPreserveCanonicalValues()

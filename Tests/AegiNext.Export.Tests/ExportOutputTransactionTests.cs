@@ -1,9 +1,9 @@
 namespace AegiNext.Export.Tests;
 
-/// <summary>验证成片提交边界及异步清理不会覆盖已有输出。</summary>
+/// <summary>Verifying the commit boundary and asynchronous cleanup will not overwrite existing outputs.</summary>
 public sealed class ExportOutputTransactionTests
 {
-    /// <summary>提交回调先于发布执行，异步释放删除本次临时目录。</summary>
+    /// <summary>The commit is executed before the publish, and the temporary directory is deleted asynchronously.</summary>
     [Fact]
     public async Task CommitPublishesOnlyAfterTheCallbackAndDisposalRemovesTemporaryFiles()
     {
@@ -28,7 +28,7 @@ public sealed class ExportOutputTransactionTests
         Assert.Equal("complete output", File.ReadAllText(output));
     }
 
-    /// <summary>输出已经存在时不得建立临时目录。</summary>
+    /// <summary>Temporary directories cannot be created when the output file already exists.</summary>
     [Fact]
     public void ExistingOutputIsRejectedBeforeCreatingTemporaryFiles()
     {
@@ -42,7 +42,7 @@ public sealed class ExportOutputTransactionTests
         Assert.Empty(Directory.GetDirectories(directory.Path));
     }
 
-    /// <summary>缺少有效成片时不得进入提交回调。</summary>
+    /// <summary>Do not enter the commit callback when valid patches are missing.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -63,7 +63,7 @@ public sealed class ExportOutputTransactionTests
         Assert.False(File.Exists(output));
     }
 
-    /// <summary>提交边界前取消时保持调用方 token，并阻止发布。</summary>
+    /// <summary>When canceling before committing, the caller's token is retained, and publishing is prevented.</summary>
     [Fact]
     public async Task CancellationBeforeTheCommitBoundaryCannotPublish()
     {
@@ -83,7 +83,7 @@ public sealed class ExportOutputTransactionTests
         Assert.False(File.Exists(output));
     }
 
-    /// <summary>提交回调失败仍传播原始异常，异步释放清理被拒绝的输出。</summary>
+    /// <summary>Failed to commit the callback, and the original exception is still propagated. The asynchronous release to clean up the rejected output is also failed.</summary>
     [Fact]
     public async Task CallbackFailurePropagatesAndDisposalCleansTheRejectedOutput()
     {
@@ -104,7 +104,7 @@ public sealed class ExportOutputTransactionTests
         Assert.False(Directory.Exists(temporary));
     }
 
-    /// <summary>提交边界内并发产生的目标文件保持原样。</summary>
+    /// <summary>The target files generated during concurrency within the commit boundary remain unchanged.</summary>
     [Fact]
     public async Task AConcurrentOutputCreatedAtTheCommitBoundaryIsNeverOverwritten()
     {
@@ -124,7 +124,7 @@ public sealed class ExportOutputTransactionTests
         Assert.False(Directory.Exists(temporary));
     }
 
-    /// <summary>进入提交边界后取消不会中断已获准的原子发布。</summary>
+    /// <summary>Canceling after reaching the commit boundary will not interrupt the approved atomic releases.</summary>
     [Fact]
     public async Task CancellationAfterEnteringTheCommitBoundaryDoesNotInterruptPublishing()
     {

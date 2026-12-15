@@ -5,6 +5,6 @@ namespace AegiNext.Testing.SubtitleFormats;
 
 internal sealed class FixedSubtitlePlacementMeasurer(SubtitlePlacementMetrics metrics) : ISubtitlePlacementMeasurer
 {
-    /// <summary>返回独立于字体环境的排版度量，验证转换层的几何计算。</summary>
+    /// <summary>Return the layout metrics that are independent of the font environment, and verify the geometric calculations at the conversion layer.</summary>
     public SubtitlePlacementMetrics Measure(ProjectDocument document, SubtitleLine line) => metrics;
 }

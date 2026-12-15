@@ -30,7 +30,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
         if (styles.IsDefault || effects.IsDefault || !Enum.IsDefined(mode))
         {
-            throw new ArgumentException("导出选择或格式无效。");
+            throw new ArgumentException("The export selection or format is invalid.");
         }
         this.owner = owner;
         this.styles = styles;
@@ -48,7 +48,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
             EffectLibraryExportMode.PACKAGE => [this.destination],
             EffectLibraryExportMode.SINGLE_FILE when styles.Length + effects.Length + this.voices.Length == 1 => [this.destination],
             EffectLibraryExportMode.SCRIPT_SOURCE when styles.IsEmpty && this.voices.IsEmpty && effects.Length == 1 => [this.destination],
-            _ => throw new ArgumentException("此导出格式不适用于当前选择。", nameof(mode))
+            _ => throw new ArgumentException("This export format is not applicable to the current selection.", nameof(mode))
         };
     }
 
@@ -65,7 +65,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
         if (mode is not (EffectLibraryExportMode.SCRIPT_SOURCE or EffectLibraryExportMode.SCRIPT_SOURCE_FILES) &&
             owner.EffectLibraryLoadError is { } error)
         {
-            throw new InvalidOperationException("效果库尚未完整加载，无法导出完整素材。", error);
+            throw new InvalidOperationException("Load the entire effect library before exporting all assets.", error);
         }
         context.ReportProgress(new(Name));
         var token = context.CancellationToken;
@@ -84,7 +84,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
                 EffectLibraryExportMode.SINGLE_FILE when !styles.IsEmpty => transfer.ExportStyleAsync(styles.Single(), destination, beforeCommit, token, includeFonts: includeFonts),
                 EffectLibraryExportMode.SINGLE_FILE when !voices.IsEmpty => transfer.ExportVoiceAsync(voices.Single(), destination, beforeCommit, token),
                 EffectLibraryExportMode.SINGLE_FILE => transfer.ExportEffectAsync(effects.Single(), destination, beforeCommit, token),
-                _ => throw new InvalidOperationException("导出格式无效。")
+                _ => throw new InvalidOperationException("The export format is invalid.")
             };
         }, token);
     }

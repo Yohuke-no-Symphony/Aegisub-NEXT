@@ -18,10 +18,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证压制与预设编辑器的格式选择、草稿保护及共享属性行布局。</summary>
+/// <summary>Verify the format selection of the rendered video export, the draft protection, and the layout of the shared attributes row.</summary>
 public sealed class ExportContainerUiTests
 {
-    /// <summary>编码器决定格式选项，并保留当前兼容的 MP4 或回退到 MKV。</summary>
+    /// <summary>The encoder determines the format options, and retains the currently compatible MP4, or reverts to MKV.</summary>
     [AvaloniaTheory]
     [InlineData(VideoCodec.Auto, VideoContainerFormat.MP4, false, true)]
     [InlineData(VideoCodec.H264, VideoContainerFormat.MP4, false, true)]
@@ -54,7 +54,7 @@ public sealed class ExportContainerUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>真实下拉选择 MKV 后切换编码器保留格式，不兼容 WebM 则回退到 MP4。</summary>
+    /// <summary>When switching to the encoder retention format after selecting MKV in the actual dropdown menu, if this method is not compatible with WebM, then revert to MP4.</summary>
     [AvaloniaFact]
     public async Task PointerSelectedFormatSurvivesCompatibleCodecsAndFallsBackWhenIncompatible()
     {
@@ -85,7 +85,7 @@ public sealed class ExportContainerUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>选择 WebM 会将 AAC 转为 Opus，并在当前界面显示转换提示。</summary>
+    /// <summary>Choosing WebM will convert AAC to Opus format, and a conversion notification will be displayed on the current interface.</summary>
     [AvaloniaFact]
     public async Task WebMSelectionUpdatesAudioControlAndDisplaysConversionHint()
     {
@@ -113,7 +113,7 @@ public sealed class ExportContainerUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>面板和独立预设编辑器刷新语言时保留格式身份及所有无效草稿。</summary>
+    /// <summary>The panel and the independent preset editor retain the format identity and all invalid drafts when the language is refreshed.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -172,7 +172,7 @@ public sealed class ExportContainerUiTests
         }
     }
 
-    /// <summary>仅在预设页切换格式即可保存原预设，丢弃后恢复保存的格式。</summary>
+    /// <summary>You can save the original preset by simply switching the format on the preset page. After discarding the preset, you can restore the saved format.</summary>
     [AvaloniaFact]
     public async Task PresetEditorSavesAndDiscardsContainerOnlyEdits()
     {
@@ -217,7 +217,7 @@ public sealed class ExportContainerUiTests
         }
     }
 
-    /// <summary>两处格式行与相邻下拉左右对齐，深浅主题和宽窄窗口均能完整显示格式选项。</summary>
+    /// <summary>The format lines in both locations are aligned horizontally with the adjacent drop-down menus. Whether the themes are light or dark, and whether the windows are wide or narrow, the format options can still be fully displayed.</summary>
     [AvaloniaTheory]
     [InlineData(280, false, false)]
     [InlineData(280, true, false)]

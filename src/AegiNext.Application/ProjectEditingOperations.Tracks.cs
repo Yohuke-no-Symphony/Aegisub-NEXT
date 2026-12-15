@@ -8,7 +8,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>更新指定轨道的默认样式，可选择同步现有字幕；效果层、时间和逐字高亮保持原样。</summary>
+    /// <summary>Update the default style of the specified track. You can choose to synchronize the existing subtitle; the effect layer, timing, and word-by-word highlight remain unchanged.</summary>
     public static ProjectDocument SetSubtitleTrackStyle(ProjectDocument document, Guid trackId,
         Guid presetId, string presetName, SubtitleStyle style, bool updateExisting = false)
     {
@@ -37,7 +37,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>切换轨道新字幕的自动样式应用；不修改现有字幕或保存的默认样式。</summary>
+    /// <summary>Switch to the automatic style application for new subtitle tracks; no changes are made to existing subtitles or saved default styles.</summary>
     public static ProjectDocument SetSubtitleTrackAutoApplyStyle(ProjectDocument document, Guid trackId, bool enabled)
     {
         ProjectValidator.Validate(document);
@@ -49,7 +49,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>在一个已准备资源的快照中创建字幕片段，继承启用的轨道默认值或提供的备用样式。</summary>
+    /// <summary>Create subtitle clips in a snapshot that has been prepared with resources. The clips inherit the default values of the enabled tracks or the provided alternative styles.</summary>
     public static ProjectDocument CreateSubtitleClips(ProjectDocument document, IEnumerable<SubtitleLine> lines,
         Guid trackId, SubtitleStyle? fallbackStyle = null)
     {
@@ -80,7 +80,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>新增轨道并验证完整快照，不重新创建任何片段。</summary>
+    /// <summary>Add a new track and verify the complete snapshot. No clips need to be recreated.</summary>
     public static ProjectDocument AddTrack(ProjectDocument document, ProjectTrack track)
     {
         ProjectValidator.Validate(document);
@@ -88,7 +88,7 @@ public static partial class ProjectEditingOperations
         return Verified(document with { Tracks = document.Tracks.Add(track) });
     }
 
-    /// <summary>重命名存在的轨道，无变化时保留原快照。</summary>
+    /// <summary>Rename existing tracks, keep the original snapshot if there are no changes.</summary>
     public static ProjectDocument RenameTrack(ProjectDocument document, Guid trackId, string name)
     {
         ProjectValidator.Validate(document);
@@ -100,7 +100,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>设置轨道的合成可见性，保留轨道上的所有片段。</summary>
+    /// <summary>Set the visibility of the tracks, preserving all the clips on the tracks.</summary>
     public static ProjectDocument SetTrackHidden(ProjectDocument document, Guid trackId, bool hidden)
     {
         ProjectValidator.Validate(document);
@@ -112,7 +112,7 @@ public static partial class ProjectEditingOperations
         };
     }
 
-    /// <summary>删除轨道及其全部类型片段；允许删除最后一条轨道，保留其他轨道和共享资源。</summary>
+    /// <summary>Delete the track and all its clips. It is allowed to delete the last track, while keeping the other tracks and shared resources intact.</summary>
     public static ProjectDocument RemoveTrack(ProjectDocument document, Guid trackId)
     {
         ProjectValidator.Validate(document);
@@ -123,7 +123,7 @@ public static partial class ProjectEditingOperations
         return Verified(result with { Tracks = result.Tracks.RemoveAt(index) });
     }
 
-    /// <summary>调整轨道显示和叠覆顺序；最上方轨道最后绘制，所有片段身份保持原样。</summary>
+    /// <summary>Adjust the track display and stacking order; draw the top track last, and keep all clips in their original state.</summary>
     public static ProjectDocument MoveTrack(ProjectDocument document, Guid trackId, int newIndex)
     {
         ProjectValidator.Validate(document);
@@ -136,7 +136,7 @@ public static partial class ProjectEditingOperations
         };
     }
 
-    /// <summary>转移字幕所属轨道，保留时间与片段效果；任一类型的同轨重叠会整体拒绝。</summary>
+    /// <summary>Transfer the subtitle to the corresponding track, preserving its duration and clip effects. Overlapping subtitles of any type will be completely rejected.</summary>
     public static ProjectDocument MoveSubtitleToTrack(ProjectDocument document, Guid subtitleId, Guid trackId)
     {
         ProjectValidator.Validate(document);
@@ -144,7 +144,7 @@ public static partial class ProjectEditingOperations
         return MoveClip(document, clip.Id, trackId, clip.Start, clip.End, TimelineEditMode.CROP, true);
     }
 
-    /// <summary>原子调整字幕片段的轨道和区间，保留内容相位并按裁剪或拉伸处理动画。</summary>
+    /// <summary>Adjust the tracks and intervals of the subtitle clip, preserving the content phase and applying trimming or stretching to the animation.</summary>
     public static ProjectDocument MoveSubtitleClip(ProjectDocument document, Guid subtitleId, Guid trackId,
         MediaTime start, MediaTime end, TimelineEditMode mode, bool move)
     {
@@ -153,7 +153,7 @@ public static partial class ProjectEditingOperations
         return MoveClip(document, clip.Id, trackId, start, end, mode, move);
     }
 
-    /// <summary>一次性修改任意类型片段的轨道与时间；移动保持时长，裁剪和拉伸保留各自内容时钟。</summary>
+    /// <summary>It allows for one-time modification of tracks and times for any type of clips. The duration of movement is preserved, while trimming and stretching retain their respective content clocks.</summary>
     public static ProjectDocument MoveClip(ProjectDocument document, Guid clipId, Guid trackId,
         MediaTime start, MediaTime end, TimelineEditMode mode, bool move)
     {
@@ -170,13 +170,13 @@ public static partial class ProjectEditingOperations
         }
         if (clipIndex < 0)
         {
-            throw new KeyNotFoundException("片段不存在。");
+            throw new KeyNotFoundException("The clip does not exist.");
         }
 
         var clip = document.Layers[clipIndex];
         if (start >= end || !Enum.IsDefined(mode) || move && end - start != clip.End - clip.Start)
         {
-            throw new ArgumentException("片段区间或模式无效，整体移动必须保持时长。", nameof(end));
+            throw new ArgumentException("The clip interval or pattern is invalid. The overall movement must maintain its duration.", nameof(end));
         }
         if (clip.TrackId == trackId && clip.Start == start && clip.End == end)
         {
@@ -206,26 +206,26 @@ public static partial class ProjectEditingOperations
         return Verified(document with { Subtitles = subtitles, Layers = document.Layers.SetItem(clipIndex, changed) });
     }
 
-    /// <summary>同轨相邻片段共用交界的滚动调整：前一片段结束与后一片段开始一起移到新交界，两侧都保留内容时钟并至少 1 ms。</summary>
+    /// <summary>The rolling adjustment for sharing boundaries between adjacent clips on the same track: The end of the previous clip and the start of the next clip are moved to the new boundary. Both sides retain their content clocks, and this state should last for at least 1 ms.</summary>
     public static ProjectDocument RollClipBoundary(ProjectDocument document, Guid leftId, Guid rightId, MediaTime boundary)
     {
         ProjectValidator.Validate(document);
-        var left = document.Layers.FirstOrDefault(layer => layer.Id == leftId) ?? throw new KeyNotFoundException("片段不存在。");
-        var right = document.Layers.FirstOrDefault(layer => layer.Id == rightId) ?? throw new KeyNotFoundException("片段不存在。");
+        var left = document.Layers.FirstOrDefault(layer => layer.Id == leftId) ?? throw new KeyNotFoundException("The clip does not exist.");
+        var right = document.Layers.FirstOrDefault(layer => layer.Id == rightId) ?? throw new KeyNotFoundException("The clip does not exist.");
         if (left.TrackId != right.TrackId || left.End != right.Start)
         {
-            throw new ArgumentException("两个片段必须在同一轨道上首尾相接。", nameof(rightId));
+            throw new ArgumentException("Two clips must be connected end to end on the same track.", nameof(rightId));
         }
         if (boundary <= left.Start || boundary >= right.End)
         {
-            throw new ArgumentOutOfRangeException(nameof(boundary), "交界必须落在两个片段之间并使两侧保持正时长。");
+            throw new ArgumentOutOfRangeException(nameof(boundary), "The shared boundary must leave both clips with a positive duration.");
         }
         if (boundary == left.End)
         {
             return document;
         }
 
-        // 先收缩再扩张，避免中间状态出现同轨重叠。
+        // Contract first, then expand. This helps prevent any overlap between different tracks during the intermediate stages of the process.
         return boundary > left.End
             ? MoveClip(MoveClip(document, right.Id, right.TrackId, boundary, right.End, TimelineEditMode.CROP, false),
                 left.Id, left.TrackId, left.Start, boundary, TimelineEditMode.CROP, false)
@@ -243,7 +243,7 @@ public static partial class ProjectEditingOperations
             }
         }
 
-        throw new KeyNotFoundException("轨道不存在。");
+        throw new KeyNotFoundException("The track does not exist.");
     }
 
     private static ImmutableArray<ProjectLayer> MapTrackLayers(ImmutableArray<ProjectLayer> layers, Func<ProjectLayer, ProjectLayer> edit)

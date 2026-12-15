@@ -5,12 +5,12 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Rendering.SubtitleFormats;
 
-/// <summary>使用已捕获的字体目录，为 ASS 字重请求选择特征完全匹配的真实字体变体。</summary>
+/// <summary>Use the captured font catalog to select the most suitable font variant for the ASS font weight request.</summary>
 public sealed class AssFontWeightResolver : IAssFontWeightResolver
 {
     private readonly ImmutableDictionary<string, ImmutableArray<SystemFontFace>> families;
 
-    /// <summary>捕获字体及家族别名，后续解析不受输入集合变化影响。</summary>
+    /// <summary>The font and family aliases are captured, ensuring that subsequent parsing remains unaffected by changes in the input set.</summary>
     public AssFontWeightResolver(IEnumerable<SystemFontFace> faces)
     {
         families = faces.SelectMany(face => face.Aliases.Append(face.FamilyName)

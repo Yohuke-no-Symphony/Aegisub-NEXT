@@ -6,10 +6,10 @@ using AegiNext.Media.Playback;
 
 namespace AegiNext.Desktop.Tests.Controllers;
 
-/// <summary>连续交付的成本反馈保持有界精度，并持续呈现有效视频区间。</summary>
+/// <summary>The cost associated with continuous delivery remains bounded in terms of precision, and it continues to produce effective video content over time.</summary>
 public sealed class PreviewDispatchTimingPrecisionTests
 {
-    /// <summary>四毫秒交付和超过一毫秒的定时器迟到经过数千帧和七十秒媒体时间后仍可持续播放。</summary>
+    /// <summary>With a delivery time of four milliseconds and timers that can handle delays of more than one millisecond, the media can continue to play after thousands of frames and seventy seconds of processing time.</summary>
     [Fact]
     public async Task PlaybackPastSeventySecondsKeepsPresentingValidFramesWithNonIntegralDelays()
     {

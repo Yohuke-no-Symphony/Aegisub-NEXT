@@ -15,7 +15,7 @@ public sealed class NativeAudioContinuousPreviewTests
 {
     private static readonly JsonSerializerOptions jsonOptions = new() { WriteIndented = true };
 
-    /// <summary>用户定位和画质失效后，真实音频主时钟与原生视频持续呈现。</summary>
+    /// <summary>After the user's location and image quality are lost, the original audio clock and native video continue to be displayed.</summary>
     [SystemAudioPreviewFact]
     public async Task SystemAudioClockKeepsPresentingAfterPlayingSeeksAndPreviewInvalidation()
     {
@@ -90,7 +90,7 @@ public sealed class NativeAudioContinuousPreviewTests
         }
     }
 
-    /// <summary>真实系统音频主时钟在连续视频、暂停和定位之后仍可用，并在关闭时释放原生视频资源。</summary>
+    /// <summary>The native audio master clock remains available after continuous video recording, pausing, and positioning, and releases the native video resources when the system is turned off.</summary>
     [SystemAudioPreviewFact]
     public async Task SystemAudioClockKeepsVideoAdvancingAcrossRepeatedPauseSeekAndResume()
     {

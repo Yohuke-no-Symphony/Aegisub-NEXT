@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>以宿主有限视口和各行实际最小需求的较大值布局，避免列表被无限测量或压至零高度。</summary>
+/// <summary>The layout is based on the limited viewport of the host and the larger value required by each row. This ensures that the list does not become infinitely long or reach zero in height.</summary>
 public class OverflowGrid : Grid
 {
     private double viewportHeight = double.PositiveInfinity;

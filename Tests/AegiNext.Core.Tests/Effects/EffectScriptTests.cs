@@ -118,7 +118,7 @@ public sealed class EffectScriptTests
         var script = EffectScriptRegressionParser.Parse(WEIGHTED);
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptCompiler.Compile(script, new() { End = new(1, 2) }));
         Assert.Equal(9, error.Line);
-        Assert.Contains("共享端点", error.Message, StringComparison.Ordinal);
+        Assert.Contains("shared endpoint", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

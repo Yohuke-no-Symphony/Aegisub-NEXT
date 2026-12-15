@@ -2,7 +2,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>经典鼠标打轴对当前主选字幕的一次边界修改。</summary>
+/// <summary>This is a classic method of timing the current main subtitle with a single boundary modification.</summary>
 public sealed class TimelineClassicTimingEventArgs(Guid cueId, MediaTime time, bool isStart) : EventArgs
 {
     public Guid CueId { get; } = cueId;

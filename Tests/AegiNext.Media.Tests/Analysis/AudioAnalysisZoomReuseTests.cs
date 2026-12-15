@@ -3,12 +3,12 @@ using AegiNext.Media.Analysis;
 
 namespace AegiNext.Media.Tests.Analysis;
 
-/// <summary>验证持久化准确摘要在全片、局部和分辨率切换时只读取缓存。</summary>
+/// <summary>Verifying that the persistence is accurate: Only read from the cache when switching between full, partial, and resolution modes.</summary>
 public sealed class AudioAnalysisZoomReuseTests
 {
     private const long CACHE_BYTES = 2L * 1024 * 1024;
 
-    /// <summary>完整粗视图与局部细视图交替时，恢复完整视图不产生新的 PCM 读取或定位。</summary>
+    /// <summary>When the complete rough view and the detailed local view alternate, restoring the complete view does not result in any new PCM reads or positioning operations.</summary>
     [Fact]
     public async Task FullWindowAndLocalOrdinaryZoomShareTheCompletedCacheWithoutAdditionalIo()
     {
@@ -33,7 +33,7 @@ public sealed class AudioAnalysisZoomReuseTests
         Assert.InRange(session.CachedBytes, 0, CACHE_BYTES);
     }
 
-    /// <summary>基础波形摘要精确保留单样本峰值，粗细分辨率转换均无需重新解码已分析范围。</summary>
+    /// <summary>The basic waveform summary retains the peak value of each sample. There is no need for re-decoding when converting between fine and coarse resolutions within the analyzed range.</summary>
     [Fact]
     public async Task WaveformSummariesPreserveBoundaryImpulsesAcrossCoarserAndFinerResolutionsWithoutIo()
     {
@@ -78,7 +78,7 @@ public sealed class AudioAnalysisZoomReuseTests
         }
     }
 
-    /// <summary>粗谱列复用较细媒体中心网格的相同 FFT 结果，无需再次定位或读取。</summary>
+    /// <summary>The coarser spectrum column reuse yields similar FFT results compared to the finer media center grid. There is no need for further positioning or reading.</summary>
     [Fact]
     public async Task CoarserSpectrumCopiesTheFineCenterSubsetWithoutAdditionalIo()
     {
@@ -124,7 +124,7 @@ public sealed class AudioAnalysisZoomReuseTests
         Assert.InRange(session.CachedBytes, 0, CACHE_BYTES);
     }
 
-    /// <summary>复用摘要时，PTS 缺口保持静默，已确认 EOF 后的请求和粗全片恢复均不重新读取源。</summary>
+    /// <summary>When reusing the summary, PTS gaps remain silent. It has been confirmed that requests after EOF and the restoration of coarse full segments do not require re-reading the source data.</summary>
     [Fact]
     public async Task SummaryReuseKeepsTimestampGapsAndConfirmedEofSilentWithoutAdditionalIo()
     {

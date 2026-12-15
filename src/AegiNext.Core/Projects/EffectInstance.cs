@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>片段附属的可调参特效实例；时段使用片段内容时钟，脚本保存独立源码快照。</summary>
+/// <summary>An example of an effect with adjustable parameters attached to a clip; the content of the clip is used during specific periods, and the script is saved as a standalone source code snapshot.</summary>
 public sealed record EffectInstance
 {
     public Guid Id { get; init; } = Guid.NewGuid();

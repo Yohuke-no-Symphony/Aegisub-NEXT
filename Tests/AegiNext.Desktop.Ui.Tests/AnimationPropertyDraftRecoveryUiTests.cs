@@ -11,10 +11,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证属性草稿冲突后的键盘恢复可以开启新的编辑事务。</summary>
+/// <summary>After verifying the conflicts in the draft attributes, the keyboard can be restored, allowing for the initiation of a new editing transaction.</summary>
 public sealed class AnimationPropertyDraftRecoveryUiTests
 {
-    /// <summary>详情独立提交后，Esc结束失效草稿，重新输入可提交并单独撤销。</summary>
+    /// <summary>After submitting the details independently, press Esc to end the invalid draft. Re-entering the information allows for committing and revoking it separately.</summary>
     [AvaloniaFact]
     public async Task EscapeAfterDetailsCommitAllowsANewPropertyEditWithItsOwnUndo()
     {

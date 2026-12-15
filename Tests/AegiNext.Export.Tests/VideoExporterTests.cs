@@ -459,7 +459,7 @@ public sealed class VideoExporterTests
         Assert.Empty(Directory.GetDirectories(directory, ".aeginext-export-*"));
     }
 
-    /// <summary>编码开始后取消并立即复用导出服务与输出路径，不遗留临时文件或阻止后续导出。</summary>
+    /// <summary>After the encoding starts, cancel and immediately reuse the export service and output path. This ensures that no temporary files are left behind and no further exports are blocked.</summary>
     [ExportTheory]
     [InlineData(VideoDecodeMode.Software)]
     [InlineData(VideoDecodeMode.Auto)]

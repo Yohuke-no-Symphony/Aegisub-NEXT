@@ -2,10 +2,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Media.Playback;
 
-/// <summary>限定提前解码的时间范围、未释放原始帧数量与像素内存。</summary>
+/// <summary>Specify the time range for early decoding, as well as the number of original frames that remain unallocated and the amount of pixel memory available.</summary>
 public sealed record VideoPreparationOptions
 {
-    /// <summary>创建默认至多两帧、提前 250 毫秒、原始帧总计 128 MiB 的准备预算。</summary>
+    /// <summary>Create a default preparation budget for up to two frames, with a delay of 250 milliseconds, and a total of 128 MiB original frames.</summary>
     public VideoPreparationOptions(int pendingCapacity = 2, long maximumPendingBytes = 128L * 1024 * 1024,
         MediaTime? maximumAhead = null)
     {

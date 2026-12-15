@@ -1,9 +1,9 @@
 namespace AegiNext.Rendering.Tests.Reference;
 
-/// <summary>只有显式配置独立 libass 库时执行的外部渲染验证。</summary>
+/// <summary>External rendering validation is only performed when the independent libass library is explicitly configured.</summary>
 public sealed class LibassReferenceFactAttribute : FactAttribute
 {
-    /// <summary>未配置库时明确跳过；已配置但无法加载时让测试失败。</summary>
+    /// <summary>If the library is not configured, it will be explicitly skipped. If it has been configured but still cannot be loaded, the test will fail.</summary>
     public LibassReferenceFactAttribute()
     {
         if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AEGINEXT_LIBASS_REFERENCE_PATH")))

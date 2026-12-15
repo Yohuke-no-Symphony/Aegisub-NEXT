@@ -2,10 +2,10 @@ using AegiNext.Export.Worker;
 
 namespace AegiNext.Export.Tests;
 
-/// <summary>验证独立 worker 的控制输入及取消回调生命周期。</summary>
+/// <summary>Verifying the control inputs of independent workers and terminating their callback lifecycle processes.</summary>
 public sealed class ExportWorkerControlTests
 {
-    /// <summary>取消命令触发正在运行的导出取消。</summary>
+    /// <summary>Cancel the command to stop the ongoing export process.</summary>
     [Fact]
     public async Task CancelCommandCancelsTheWorkerToken()
     {
@@ -19,7 +19,7 @@ public sealed class ExportWorkerControlTests
         Assert.Throws<OperationCanceledException>(cancellation.ThrowIfCancellationRequested);
     }
 
-    /// <summary>输入结束兼容单请求宿主，并且不会自动取消导出。</summary>
+    /// <summary>Entering the end of compatibility with single-request hosts does not automatically cancel the export process.</summary>
     [Fact]
     public async Task InputEofDoesNotCancelTheWorker()
     {
@@ -32,7 +32,7 @@ public sealed class ExportWorkerControlTests
         cancellation.ThrowIfCancellationRequested();
     }
 
-    /// <summary>未知控制命令保留协议错误，并取消运行中的导出。</summary>
+    /// <summary>An unknown control command error occurred, resulting in the cancellation of the ongoing export process.</summary>
     [Fact]
     public async Task UnknownCommandPreservesProtocolFailure()
     {
@@ -47,7 +47,7 @@ public sealed class ExportWorkerControlTests
         Assert.Contains("unknown control command", error.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>控制输入读取失败保留原异常，而非降级为成功结束。</summary>
+    /// <summary>Failed to control the input reading. The original error will remain unresolved, and the process will not be terminated with a successful outcome.</summary>
     [Fact]
     public async Task InputFailureCancelsAndPreservesTheOriginalError()
     {
@@ -62,7 +62,7 @@ public sealed class ExportWorkerControlTests
         Assert.Same(failure, Assert.Throws<IOException>(cancellation.ThrowIfCancellationRequested));
     }
 
-    /// <summary>宿主传入的取消信号仍可中断导出。</summary>
+    /// <summary>The cancellation signal sent by the host can still interrupt the export process.</summary>
     [Fact]
     public async Task ExternalCancellationReachesTheWorkerToken()
     {
@@ -78,7 +78,7 @@ public sealed class ExportWorkerControlTests
         Assert.Throws<OperationCanceledException>(cancellation.ThrowIfCancellationRequested);
     }
 
-    /// <summary>释放控制器前等待取消回调完成，避免原生回调访问已释放的 token source。</summary>
+    /// <summary>Wait for the cancellation callback to complete before releasing the controller, to prevent native callbacks from accessing the released token source.</summary>
     [Fact]
     public async Task DisposalWaitsForTheCancellationCallbackToFinish()
     {

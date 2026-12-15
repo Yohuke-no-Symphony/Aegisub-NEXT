@@ -8,7 +8,7 @@ using Avalonia.Threading;
 
 namespace AegiNext.Preview.Benchmarks;
 
-/// <summary>真实桌面图形后端的离屏基准；不创建可见窗口，不替换为 Headless 或软件 GL。</summary>
+/// <summary>It represents the screenless baseline for the real desktop graphics backend. No visible windows are created, and it does not convert to a Headless or software-based GL mode.</summary>
 internal static class PreviewBenchmarkGraphics
 {
     internal static void Run(Action<PreviewGraphicsContext, IOpenGlTextureSharingRenderInterfaceContextFeature> benchmark)

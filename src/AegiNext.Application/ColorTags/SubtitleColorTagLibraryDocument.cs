@@ -3,7 +3,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application.ColorTags;
 
-/// <summary>个人常用颜色标记的版本化库文档；工程保留独立定义快照。</summary>
+/// <summary>Versioned library documents with personal color markers; projects retain independent definition of snapshots.</summary>
 public sealed record SubtitleColorTagLibraryDocument
 {
     public int Version { get; init; } = 1;

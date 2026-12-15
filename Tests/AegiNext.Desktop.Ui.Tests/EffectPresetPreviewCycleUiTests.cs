@@ -5,10 +5,10 @@ using Avalonia.Headless.XUnit;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证界面积压跨过循环边界时，退出帧不会被下一轮首帧覆盖。</summary>
+/// <summary>When verifying the pressure across the boundary area, the frame that has been processed will not be overwritten by the next frame in the cycle.</summary>
 public sealed class EffectPresetPreviewCycleUiTests
 {
-    /// <summary>每卡仍只有一个待处理结果，完整退出画面先显示，再从零开始下一轮。</summary>
+    /// <summary>There is still one item pending processing for each card. First, the entire interface should be closed, and then a new cycle can begin from scratch.</summary>
     [AvaloniaFact]
     public async Task BusyUiPresentsTheClosingFrameBeforeAnyFrameFromTheNextCycle()
     {

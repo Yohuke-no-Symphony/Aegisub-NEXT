@@ -2,12 +2,12 @@ using Avalonia.Input;
 
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>应用内精确快捷键路由，保留文本输入控件的编辑按键。</summary>
+/// <summary>Precise shortcut keys within the application are utilized, while the editing buttons for text input controls remain intact.</summary>
 public sealed class ShortcutRouter
 {
     private readonly Dictionary<ShortcutGesture, WorkbenchCommand> commands = [];
 
-    /// <summary>验证并复制绑定；此后修改设置不会改变现有路由实例。</summary>
+    /// <summary>Verify and copy the binding. Any subsequent changes to the settings will not affect the existing routing instances.</summary>
     public ShortcutRouter(IEnumerable<ShortcutBinding> bindings, bool? isMacOs = null)
     {
         ArgumentNullException.ThrowIfNull(bindings);
@@ -22,7 +22,7 @@ public sealed class ShortcutRouter
         }
     }
 
-    /// <summary>匹配完整键与修饰键；返回 false 时调用者不应标记事件已处理。</summary>
+    /// <summary>Match both the main key and the modifier keys. If false is returned, the caller should not mark the event as processed.</summary>
     public bool TryResolve(Key key, KeyModifiers modifiers, bool isTextInput, out WorkbenchCommand command)
     {
         command = default;

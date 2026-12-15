@@ -2,7 +2,7 @@ using AegiNext.Desktop.Editing;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>个人音频图配色，HEX 使用 sRGB 和 RGBA 后缀顺序。</summary>
+/// <summary>Personal audio chart coloring: In HEX, the order of using sRGB and RGBA suffixes is adopted.</summary>
 public sealed record AudioGraphPalette
 {
     public bool UseClassicSpectrum { get; init; } = true;
@@ -12,20 +12,20 @@ public sealed record AudioGraphPalette
     public string High { get; init; } = "#FFF816";
     public string Waveform { get; init; } = "#79D5DB25";
 
-    /// <summary>验证不透明语谱色和带透明度的波形色，拒绝损坏偏好。</summary>
+    /// <summary>Verify the opaque language spectrum colors and the waveform colors with transparency, and reject any damage preferences.</summary>
     public void Validate()
     {
         foreach (var text in new[] { Low, Mid, High })
         {
             if (text is null || !ColorHexCodec.TryParse(text, 1, true, out var color) || color.Alpha != 1)
             {
-                throw new InvalidDataException("语谱图颜色必须是有效的不透明 HEX 颜色。");
+                throw new InvalidDataException("Spectrogram colors must be valid opaque HEX colors.");
             }
         }
 
         if (Waveform is null || !ColorHexCodec.TryParse(Waveform, 1, true, out _))
         {
-            throw new InvalidDataException("波形颜色必须是有效的 HEX 颜色。");
+            throw new InvalidDataException("The waveform color must be a valid HEX color.");
         }
     }
 }

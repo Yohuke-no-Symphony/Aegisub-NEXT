@@ -314,7 +314,7 @@ public sealed class EffectScriptComposerTests
 
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptComposer.Compose(script, layer));
 
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
         Assert.Same(original, Assert.Single(layer.Tracks));
     }
 

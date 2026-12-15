@@ -21,7 +21,7 @@ internal readonly record struct EffectScriptRational
         Denominator = denominator / divisor;
         if (Numerator.GetBitLength() > 256 || Denominator.GetBitLength() > 256)
         {
-            throw new OverflowException("表达式有理数超过表示预算。");
+            throw new OverflowException("The rational value of the expression exceeds the representation budget.");
         }
     }
 
@@ -74,7 +74,7 @@ internal readonly record struct EffectScriptRational
         var digits = mantissa.Replace(".", "", StringComparison.Ordinal);
         if (digits.Length > 256 || scale is < -100 or > 100)
         {
-            throw new OverflowException("数字字面量超过精确表示预算。");
+            throw new OverflowException("The numeric literal exceeds the exact representation budget.");
         }
         var coefficient = BigInteger.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
         return scale >= 0 ? new(coefficient, BigInteger.Pow(10, scale)) : new(coefficient * BigInteger.Pow(10, -scale), 1);
@@ -89,7 +89,7 @@ internal readonly record struct EffectScriptRational
     internal static EffectScriptRational From(MediaTime value) => new(value.Numerator, value.Denominator);
     internal MediaTime Time => new(checked((long)Numerator), checked((long)Denominator));
     internal decimal Decimal => (decimal)Numerator / (decimal)Denominator;
-    internal long Integer => Denominator.IsOne ? checked((long)Numerator) : throw new InvalidOperationException("表达式需要整数。");
+    internal long Integer => Denominator.IsOne ? checked((long)Numerator) : throw new InvalidOperationException("The expression must contain integers.");
     internal int Compare(EffectScriptRational other) => (Numerator * other.Denominator).CompareTo(other.Numerator * Denominator);
     internal static EffectScriptRational Add(EffectScriptRational a, EffectScriptRational b) => new(a.Numerator * b.Denominator + b.Numerator * a.Denominator, a.Denominator * b.Denominator);
     internal static EffectScriptRational Subtract(EffectScriptRational a, EffectScriptRational b) => new(a.Numerator * b.Denominator - b.Numerator * a.Denominator, a.Denominator * b.Denominator);

@@ -2,10 +2,10 @@ using Avalonia.Interactivity;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>描述数值标题手势的原文和输入身份，提交事务由消费者承担。</summary>
+/// <summary>Describe the original text and input identity of the numerical title gesture. The commitment is taken by the consumer.</summary>
 public sealed class NumericDragEventArgs : RoutedEventArgs
 {
-    /// <summary>创建数值标题手势通知。</summary>
+    /// <summary>Created gesture notification for numerical titles.</summary>
     public NumericDragEventArgs(RoutedEvent routedEvent, NumericDraftInput input, string originalText, string finalText)
         : base(routedEvent)
     {
@@ -14,15 +14,15 @@ public sealed class NumericDragEventArgs : RoutedEventArgs
         FinalText = finalText;
     }
 
-    /// <summary>取得手势开始时冻结的输入控件。</summary>
+    /// <summary>Gains the input controls that are frozen at the beginning of the gesture.</summary>
     public NumericDraftInput Input { get; }
 
-    /// <summary>取得手势开始时的原始草稿。</summary>
+    /// <summary>The original draft obtained at the start of the gesture.</summary>
     public string OriginalText { get; }
 
-    /// <summary>取得通知时的原始草稿。</summary>
+    /// <summary>The original draft at the time of notification.</summary>
     public string FinalText { get; }
 
-    /// <summary>取得原始草稿是否已经变化。</summary>
+    /// <summary>Check if the original draft has changed.</summary>
     public bool Changed => OriginalText != FinalText;
 }

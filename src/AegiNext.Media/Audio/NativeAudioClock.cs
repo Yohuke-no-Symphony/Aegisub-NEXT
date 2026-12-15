@@ -27,7 +27,7 @@ internal unsafe struct NativeAudioClock
             if (length < 0 || Quality > 2 || PlayedFrames < 0 || HostFrequency == 0 || QueuedFrames is < 0 or > 12000 ||
                 SampleRate <= 0 || Channels <= 0)
             {
-                throw new InvalidDataException("原生音频播放时钟数据无效。");
+                throw new InvalidDataException("The data of the native audio playback clock is invalid.");
             }
             return new(PlayedFrames, checked((long)HostTimestamp), checked((long)HostFrequency),
                 System.Text.Encoding.UTF8.GetString(bytes[..length]), Backend switch { 1 => "CoreAudio", 2 => "WASAPI", 3 => "SDL", _ => "unknown" },

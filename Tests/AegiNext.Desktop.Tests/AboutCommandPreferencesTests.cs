@@ -5,10 +5,10 @@ using AegiNext.Desktop.Shortcuts;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证新增关于命令时保留已保存的个人偏好和快捷键。</summary>
+/// <summary>Verified that when new commands are added, existing saved preferences and shortcut keys are still retained.</summary>
 public sealed class AboutCommandPreferencesTests
 {
-    /// <summary>完整的旧命令集升级后追加后续默认绑定，保留用户自定义与禁用项。</summary>
+    /// <summary>After the complete old command set is upgraded, subsequent default bindings will be added, while user-defined and disabled items will remain intact.</summary>
     [Fact]
     public async Task PreviousFullCommandSetLoadsWithAboutAndPreservesCustomizedBindings()
     {

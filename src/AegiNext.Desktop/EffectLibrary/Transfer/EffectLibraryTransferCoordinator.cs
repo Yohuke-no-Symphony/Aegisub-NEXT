@@ -166,7 +166,7 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
         });
     }
 
-    /// <summary>取消文件选择等待与尚未提交的任务，解除请求订阅，阻止关闭后更新页面。</summary>
+    /// <summary>Cancel the selection of files and wait for tasks that have not been committed. Discontinue the request subscription, and prevent the page from updating after closing.</summary>
     public void Dispose()
     {
         if (disposed)
@@ -195,7 +195,7 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
                 ? EffectLibraryExportMode.SINGLE_FILE : EffectLibraryExportMode.INDEPENDENT_FILES,
             EffectLibraryExportFormat.SOURCE when request.Styles.IsEmpty && request.Voices.IsEmpty && !request.Effects.IsEmpty => count == 1
                 ? EffectLibraryExportMode.SCRIPT_SOURCE : EffectLibraryExportMode.SCRIPT_SOURCE_FILES,
-            _ => throw new ArgumentException("导出格式不适用于当前素材选择。", nameof(request))
+            _ => throw new ArgumentException("The export format is incompatible with the selected assets.", nameof(request))
         };
         var destination = await ChooseExportDestinationAsync(request.Styles, request.Effects, request.Voices, mode, scopedDialogs, token);
         token.ThrowIfCancellationRequested();

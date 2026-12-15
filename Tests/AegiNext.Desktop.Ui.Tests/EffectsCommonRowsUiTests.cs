@@ -15,10 +15,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证特效通用属性行的稳定输入入口、共享标题和完整属性可发现性。</summary>
+/// <summary>Verify the stability of the input for the general properties of the effect, as well as the availability of shared titles and complete property information.</summary>
 public sealed class EffectsCommonRowsUiTests
 {
-    /// <summary>主变换、合成与混合模式复用同一行外壳，宽窄及主题不改变输入名和字段步长。</summary>
+    /// <summary>The main transform, synthesis, and mix modes reuse the same row of shells. The width, theme, input names, and field step sizes remain unchanged.</summary>
     [AvaloniaTheory]
     [InlineData(260, "zh-CN", true)]
     [InlineData(650, "en-US", false)]
@@ -91,7 +91,7 @@ public sealed class EffectsCommonRowsUiTests
         }
     }
 
-    /// <summary>正式属性清单在矩形和所选矢量节点场景的编辑行并集中完整出现，旧分量不会重新暴露。</summary>
+    /// <summary>The official attributes are listed in the edit row of the rectangle and selected vector nodes. The old attributes are not exposed again.</summary>
     [AvaloniaFact]
     public async Task RectangleAndSelectedVectorNodeRowsExposeExactlyAllCurrentAnimationProperties()
     {
@@ -152,7 +152,7 @@ public sealed class EffectsCommonRowsUiTests
         }
     }
 
-    /// <summary>语言和主题刷新保留原文，失焦只恢复错误字段并提交其他有效输入。</summary>
+    /// <summary>The language and topic remain unchanged. Only the erroneous fields are corrected, and all other valid inputs are committed.</summary>
     [AvaloniaTheory]
     [InlineData("PositionXInput")]
     [InlineData("ScaleXInput")]
@@ -214,7 +214,7 @@ public sealed class EffectsCommonRowsUiTests
         }
     }
 
-    /// <summary>合成模糊使用正式 512 上限，超限输入在提交时恢复上次有效值。</summary>
+    /// <summary>The synthetic fuzzy function uses a formal upper limit of 512. If the limit is exceeded, the value from the previous valid state will be restored during the commit process.</summary>
     [AvaloniaFact]
     public async Task BlurAcceptsTheMetadataMaximumAndRestoresItAfterAnOutOfRangeEdit()
     {
@@ -255,7 +255,7 @@ public sealed class EffectsCommonRowsUiTests
         }
     }
 
-    /// <summary>真实下拉选择混合模式仅产生一次编辑，开放下拉及语言刷新不重写动画或新增撤销。</summary>
+    /// <summary>The real drop-down selection for the mix mode only generates one edit. The open drop-down and language refresh do not overwrite the animation or add any undo options.</summary>
     [AvaloniaFact]
     public async Task BlendPointerSelectionCommitsOnceAndDropdownAndLanguageRefreshDoNotWriteUntouchedAnimation()
     {

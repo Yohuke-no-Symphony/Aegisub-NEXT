@@ -2,16 +2,16 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>将局部轴心平移至原点后缩放、旋转并定位；父组变换在外层应用。</summary>
+/// <summary>Translate the local axis to the origin, then scale, rotate, and position it; the parent group transformation is applied to the outer layer.</summary>
 public sealed record LayerTransform
 {
-    /// <summary>创建默认变换。</summary>
+    /// <summary>Create the default transform.</summary>
     [JsonConstructor]
     public LayerTransform()
     {
     }
 
-    /// <summary>从既有分量调用创建向量变换；持久化仅保存向量。</summary>
+    /// <summary>Call the vector transform from the existing component; persistence only saves the vectors.</summary>
     public LayerTransform(double X = 0, double Y = 0, double ScaleX = 1, double ScaleY = 1,
         double Rotation = 0, double AnchorX = 0, double AnchorY = 0)
     {

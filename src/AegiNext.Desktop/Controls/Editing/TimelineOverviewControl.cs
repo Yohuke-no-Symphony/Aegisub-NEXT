@@ -9,7 +9,7 @@ using Avalonia.Styling;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>完整工程概览；拖动视窗平移，拖动两边缩放，始终不发出播放定位。</summary>
+/// <summary>Complete project overview; drag the window to pan, scale both sides, and never emit any playback positioning signals.</summary>
 public sealed class TimelineOverviewControl : Control, IDisposable
 {
     private readonly TimelineDrawingCache clipDrawing = new();
@@ -32,7 +32,7 @@ public sealed class TimelineOverviewControl : Control, IDisposable
     private IPointer? capturedPointer;
     private (double Start, double End, int Row, bool Subtitle, Guid? CueId)[] clips = [];
 
-    /// <summary>建立可聚焦的导航概览。</summary>
+    /// <summary>Establish a focused navigation overview.</summary>
     public TimelineOverviewControl()
     {
         Focusable = true;
@@ -73,7 +73,7 @@ public sealed class TimelineOverviewControl : Control, IDisposable
         }
     }
 
-    /// <summary>呈现同一工程和视口，保持全部导航状态来自调用方。</summary>
+    /// <summary>Presenting the same project and viewport, maintaining all navigation states from the caller.</summary>
     public void SetScene(ProjectDocument value, TimelineViewport visible, double totalDuration, MediaTime playhead,
         TimelineTimingPreview? preview = null)
     {

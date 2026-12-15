@@ -6,7 +6,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>平移全部逐字时间以设置句前留白，保留每字时长、间隙、身份、样式及字幕图层边界。</summary>
+    /// <summary>Translate the entire text into subtitle format. Keep the space before each word, as well as the duration of each character, gaps, styles, and the boundaries of the subtitle layers.</summary>
     public static ProjectDocument SetKaraokeLeadingDelay(ProjectDocument document, Guid subtitleId,
         MediaTime delay, MediaTime animationOffset)
     {
@@ -29,7 +29,7 @@ public static partial class ProjectEditingOperations
         }).ToImmutableArray();
         if (clips.Any(clip => clip.Start < MediaTime.Zero))
         {
-            throw new ArgumentOutOfRangeException(nameof(delay), "字时间不能早于内容时间原点。");
+            throw new ArgumentOutOfRangeException(nameof(delay), "The word time cannot be earlier than the content's time origin.");
         }
         return Verified(document with { Subtitles = document.Subtitles.SetItem(index, line with { Karaoke = clips }) });
     }

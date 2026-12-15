@@ -11,10 +11,10 @@ using Avalonia.Headless.XUnit;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证独立内挂字幕方式、草稿保留和工作台任务生命周期。</summary>
+/// <summary>Verify the method of displaying subtitles independently, the retention of the draft, and the lifecycle of workbench tasks.</summary>
 public sealed class SubtitleMuxUiTests
 {
-    /// <summary>方式选择隐藏烧录参数，语言和布局刷新保留选择身份及原始草稿。</summary>
+    /// <summary>For the method selection, hide the burning parameters. Keep selecting the language and layout refresh options, as well as the identity and original draft.</summary>
     [AvaloniaFact]
     public async Task MethodSelectionHidesEncodingControlsAndPreservesDraftsAcrossLanguageAndLayout()
     {
@@ -64,7 +64,7 @@ public sealed class SubtitleMuxUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>隐藏非法烧录草稿不阻止封装，返回烧录后原输入仍需修正。</summary>
+    /// <summary>Hiding the illegally burned draft does not prevent the mux from working properly. After burning, the original input still needs to be corrected.</summary>
     [AvaloniaFact]
     public async Task HiddenInvalidEncodingDraftsPermitMuxButStillBlockBurnIn()
     {
@@ -103,7 +103,7 @@ public sealed class SubtitleMuxUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>仅提供两个封装容器且默认 MKV，文件选择期间的方式变化不替换冻结请求。</summary>
+    /// <summary>Only two mux containers are provided, and by default, MKV is used. The method used during file selection does not affect the frozen requests.</summary>
     [AvaloniaTheory]
     [InlineData(".mkv")]
     [InlineData(".mp4")]
@@ -156,7 +156,7 @@ public sealed class SubtitleMuxUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>封装进度支持未知比例，取消后拒绝晚进度并等待服务排空。</summary>
+    /// <summary>The encapsulation progress supports unknown ratios. If this option is canceled, late progress will be rejected, and the service will be left idle.</summary>
     [AvaloniaFact]
     public async Task MuxProgressAndCancellationDrainWithoutCommittingOrReportingFailure()
     {
@@ -205,7 +205,7 @@ public sealed class SubtitleMuxUiTests
         Assert.Null(session.LastError);
     }
 
-    /// <summary>关闭时取消并排空封装任务之后才释放预览和服务。</summary>
+    /// <summary>When the process is closed, the mux tasks are canceled and emptied before the preview and services are released.</summary>
     [AvaloniaFact]
     public async Task ClosingCancelsMuxAndWaitsBeforeDisposingResources()
     {
@@ -235,7 +235,7 @@ public sealed class SubtitleMuxUiTests
         Assert.Empty(context.Dialogs.ErrorMessages);
     }
 
-    /// <summary>关闭取消尚未回答的转换确认，并在启动选择器或封装服务之前完成释放。</summary>
+    /// <summary>Close the confirmation of the unconverted data, and complete the release before starting the selector or mux service.</summary>
     [AvaloniaFact]
     public async Task ClosingCancelsPendingConversionReviewWithoutStartingMux()
     {
@@ -274,7 +274,7 @@ public sealed class SubtitleMuxUiTests
         }
     }
 
-    /// <summary>纯文本外观损失明确接受后才进入封装，取消不修改工程或目标。</summary>
+    /// <summary>The loss of the plain text appearance can only be accepted after proper consideration. Do not modify the project or the target in any way.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -316,7 +316,7 @@ public sealed class SubtitleMuxUiTests
         Assert.Empty(context.Dialogs.ErrorMessages);
     }
 
-    /// <summary>封装失败只提示一次并恢复命令，晚到进度不会覆盖失败状态。</summary>
+    /// <summary>If the encapsulation fails, only a single prompt will be given, and the command can be resumed. The delayed progress will not overwrite the failed state.</summary>
     [AvaloniaFact]
     public async Task MuxFailureRestoresCommandsAndRejectsLateProgress()
     {

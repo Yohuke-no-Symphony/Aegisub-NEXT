@@ -97,7 +97,7 @@ public sealed partial class SubtitleTimelineControl
         InvalidateVisual();
     }
 
-    /// <summary>取得特效块的完整几何；所属轨道折叠或目标不存在时返回 null。</summary>
+    /// <summary>Obtain the complete geometry of the effect block; return null if the associated track is folded or the target does not exist.</summary>
     public Rect? GetEffectClipRectangle(TimelineEffectClipId id)
     {
         var block = effectClipsByTarget.GetValueOrDefault(id);
@@ -127,7 +127,7 @@ public sealed partial class SubtitleTimelineControl
         return new(parent.X, RowY(row) + block.Top, parent.Width, block.Height);
     }
 
-    /// <summary>取得可见标题中的折叠按钮；过窄或不可见时可通过上下文菜单折叠。</summary>
+    /// <summary>The collapse button is available in the visible title bar. If it is too narrow or not visible, you can use the context menu to collapse it.</summary>
     public Rect? GetEffectClipExpanderRectangle(TimelineEffectClipId id)
     {
         if (id.InstanceId.HasValue || GetEffectClipRectangle(id) is not { } block)
@@ -139,7 +139,7 @@ public sealed partial class SubtitleTimelineControl
             ? new Rect(visible.Left + 2, block.Top + 1, 20, 18) : null;
     }
 
-    /// <summary>取得独立特效块折叠状态；未展开的块默认收起。</summary>
+    /// <summary>Obtain the independent effect block folded state; blocks that are not unfolded will be folded by default.</summary>
     public bool IsEffectClipCollapsed(TimelineEffectClipId id) => id.InstanceId.HasValue || !expandedEffectClips.Contains(id);
 
     internal bool TryRequestEffectClipCollapse(Point point)

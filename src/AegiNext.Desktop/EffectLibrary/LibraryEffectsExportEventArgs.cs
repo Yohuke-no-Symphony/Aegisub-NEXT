@@ -3,7 +3,7 @@ using AegiNext.Application.Presets;
 
 namespace AegiNext.Desktop.EffectLibrary;
 
-/// <summary>左侧所选脚本的已保存快照，包含内置模板。</summary>
+/// <summary>The saved snapshots of the script selected on the left side, including built-in templates.</summary>
 public sealed class LibraryEffectsExportEventArgs(ImmutableArray<EffectScriptPreset> presets) : EventArgs
 {
     public ImmutableArray<EffectScriptPreset> Presets { get; } = presets;

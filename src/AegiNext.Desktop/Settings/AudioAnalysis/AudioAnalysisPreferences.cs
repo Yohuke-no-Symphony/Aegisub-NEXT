@@ -2,7 +2,7 @@ using AegiNext.Media.Analysis;
 
 namespace AegiNext.Desktop.Settings.AudioAnalysis;
 
-/// <summary>保存个人音频分析、执行预算及显示偏好。</summary>
+/// <summary>Save personal audio analysis, execute budgets, and display preferences.</summary>
 public sealed record AudioAnalysisPreferences
 {
     public bool AdvancedMode { get; init; }
@@ -11,12 +11,12 @@ public sealed record AudioAnalysisPreferences
     public AudioAnalysisRecipe Recipe { get; init; } = new();
     public AudioAnalysisDisplayOptions Display { get; init; } = new();
 
-    /// <summary>验证持久偏好，不按当前机器核心数拒绝迁移来的线程设置。</summary>
+    /// <summary>Verified persistent preferences. Thread settings for migrated threads will not be rejected based on the current number of cores in the machine.</summary>
     public void Validate()
     {
         if (Execution is null || Recipe is null || Display is null)
         {
-            throw new InvalidDataException("音频分析偏好缺少参数。");
+            throw new InvalidDataException("The audio analysis preferences lack necessary parameters.");
         }
         Execution.Validate();
         Recipe.Validate();

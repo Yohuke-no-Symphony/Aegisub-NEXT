@@ -2,10 +2,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>不可变的字幕进入/退出打轴会话；调用方仅在工程编辑成功后提交返回的新状态。</summary>
+/// <summary>Immutable subtitle entries can be entered/exited during the timing process. The calling party only commits the returned new status after the project is successfully edited.</summary>
 public sealed record TimingSession
 {
-    /// <summary>开始新会话；每次有效进入均创建新字幕。</summary>
+    /// <summary>Start a new conversation; a new subtitle is created every time you enter.</summary>
     public TimingSession()
     {
     }
@@ -19,7 +19,7 @@ public sealed record TimingSession
     public Guid? ActiveCueId { get; }
     public MediaTime? ActiveStart { get; }
 
-    /// <summary>进入新一句；重复进入不改变开始时间或字幕标识。</summary>
+    /// <summary>Enter a new sentence; repeating this does not change the start time or subtitle identification.</summary>
     public TimingEnterResult Enter(MediaTime position)
     {
         if (ActiveCueId is { } activeId)
@@ -31,7 +31,7 @@ public sealed record TimingSession
         return new(new(cueId, position), cueId, position, true, false);
     }
 
-    /// <summary>结束当前句且保留精确有理时间；未进入时不修改工程，非正时长明确拒绝。</summary>
+    /// <summary>End the current sentence and retain an accurate duration; do not modify the project when not in use. A non-positive duration will be explicitly rejected.</summary>
     public TimingExitResult? Exit(MediaTime position)
     {
         if (ActiveCueId is not { } cueId)
@@ -42,13 +42,13 @@ public sealed record TimingSession
         var start = ActiveStart!.Value;
         if (position <= start)
         {
-            throw new ArgumentOutOfRangeException(nameof(position), "退出时间必须晚于进入时间。");
+            throw new ArgumentOutOfRangeException(nameof(position), "The exit time must be later than the entry time.");
         }
 
         return new(new(), cueId, start, position);
     }
 
-    /// <summary>切换媒体、工程或跳转播放头后重置会话，取消未完成的打轴状态。</summary>
+    /// <summary>Reset the session after switching to media, project, or jumping to the playback head, and cancel the unfinished timing state.</summary>
     public TimingSession Reset()
     {
         return ActiveCueId is null ? this : new();

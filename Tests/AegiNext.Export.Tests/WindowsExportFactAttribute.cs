@@ -1,15 +1,15 @@
 namespace AegiNext.Export.Tests;
 
-/// <summary>仅在 Windows 上验证文件共享锁的真实删除行为。</summary>
+/// <summary>Only on Windows operating systems should the verification of the actual deletion of file sharing locks be performed.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class WindowsExportFactAttribute : FactAttribute
 {
-    /// <summary>根据当前平台启用 Windows 文件锁测试。</summary>
+    /// <summary>The Windows file lock feature is enabled on this platform. Please proceed with the test.</summary>
     public WindowsExportFactAttribute()
     {
         if (!OperatingSystem.IsWindows())
         {
-            Skip = "Windows 文件共享锁测试需要在 Windows 上运行。";
+            Skip = "The Windows File Sharing Lock test needs to be run on a Windows operating system.";
         }
     }
 }

@@ -1,3 +1,3 @@
 [*.cs]
-# 枚举命令遵循工程的 ALL_UPPER 规范。
+# Command enum members use ALL_UPPER.
 dotnet_diagnostic.CA1707.severity = none

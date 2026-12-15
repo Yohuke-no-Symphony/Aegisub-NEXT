@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>蒙版原生定位、固定参考框及精确仿射边界计算，不依赖渲染或界面框架。</summary>
+/// <summary>Native masking for precise positioning, fixed reference frames, and accurate affine boundary calculations, without relying on rendering or interface frameworks.</summary>
 public static class ClipMaskPlacementGeometry
 {
     private const double MAX_PIXEL_POSITION = 1e9;
@@ -8,14 +8,14 @@ public static class ClipMaskPlacementGeometry
     public const double MAX_REFERENCE_SIZE = 4e9;
     public const double MAX_NORMALIZED_PIVOT = 4e9;
 
-    /// <summary>解析完整蒙版的原生定位与动画变换，工程画布尺寸由调用方显式提供。</summary>
+    /// <summary>Parsing the native positioning and transform of the complete mask. The size of the project canvas is explicitly provided by the caller.</summary>
     public static ProjectionMatrix3x3 CreateMatrix(ClipMask mask, ScenePoint canvasSize)
     {
         ArgumentNullException.ThrowIfNull(mask);
         return CreateMatrix(mask.Placement, mask.ReferenceFrame, mask.Transform, canvasSize);
     }
 
-    /// <summary>为尚未放置的局部几何建立中心定位和固定参考框；极限坐标选择可表示的定位，保留输入几何及独立动画。</summary>
+    /// <summary>Establish a central positioning and fixation reference frame for the local geometry that has not yet been placed; select extreme coordinates that can represent the positioning, while maintaining the input geometry and independent animation.</summary>
     public static ClipMask CreatePlacement(ClipMask mask, ScenePoint canvasSize)
     {
         ArgumentNullException.ThrowIfNull(mask);
@@ -36,7 +36,7 @@ public static class ClipMaskPlacementGeometry
         };
     }
 
-    /// <summary>把工程画布锚点、局部归一化轴心和独立动画变换解析为双精度矩阵。</summary>
+    /// <summary>Parsing the project canvas anchor points, local normalization axes, and independent animation transforms into double-precision matrices.</summary>
     public static ProjectionMatrix3x3 CreateMatrix(LayerPosition placement, MaskReferenceFrame frame,
         MaskTransform transform, ScenePoint canvasSize)
     {
@@ -57,14 +57,14 @@ public static class ClipMaskPlacementGeometry
             m21, m22, position.Y + transform.Position.Y - m21 * pivot.X - m22 * pivot.Y, 0, 0, 1);
     }
 
-    /// <summary>按静态原几何的精确边界捕获参考框；每轴至少保留一个逻辑像素以支持退化几何。</summary>
+    /// <summary>The reference frame is captured based on the exact boundaries of the static original geometry. At least one logical pixel is retained for each axis, in order to accommodate degenerate geometries.</summary>
     public static MaskReferenceFrame CaptureReferenceFrame(ClipMask mask)
     {
         var bounds = GetBounds(mask, ProjectionMatrix3x3.Identity);
         return new() { Origin = bounds.Origin, Size = new(Math.Max(bounds.Size.X, 1), Math.Max(bounds.Size.Y, 1)) };
     }
 
-    /// <summary>取得仿射投影后的精确几何边界，支持非零常数齐次分母，保持零面积并计入贝塞尔曲线极值。</summary>
+    /// <summary>It achieves precise geometric boundaries after affine projection. It supports non-zero constant denominators, maintains zero area, and takes into account the extreme values of Bezier curves.</summary>
     public static (ScenePoint Origin, ScenePoint Size) GetBounds(ClipMask mask, ProjectionMatrix3x3 matrix)
     {
         ArgumentNullException.ThrowIfNull(mask);

@@ -16,7 +16,7 @@ internal sealed partial class TimelinePanelViewModel
         private set => SetProperty(ref soloTrackId, value);
     }
 
-    /// <summary>切换单轨时间线投影，保留工程和当前片段选择。</summary>
+    /// <summary>Switch the single-track timeline projection, keeping the project and the current clip selected.</summary>
     public void ToggleTrackSolo(Guid trackId)
     {
         if (session.IsClosing || session.IsProjectBusy || !Document.Tracks.Any(track => track.Id == trackId))

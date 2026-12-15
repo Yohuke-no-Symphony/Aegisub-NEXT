@@ -29,7 +29,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>在显式启用时采集真实原生解码与 Headless 时间线交互的性能证据。</summary>
+/// <summary>When explicitly enabled, it collects performance data on native decoding and interactions with Headless timelines.</summary>
 public sealed class TimelinePlaybackPerformanceTests
 {
     private const int SUBTITLE_COUNT = 3000;
@@ -37,11 +37,11 @@ public sealed class TimelinePlaybackPerformanceTests
     private const int TIMING_SAMPLE_COUNT = 12;
     private static readonly JsonSerializerOptions jsonOptions = new() { WriteIndented = true };
 
-    /// <summary>控制可选性能采样；普通测试不创建媒体或运行时间基准。</summary>
+    /// <summary>The ability to control optional sampling is available; no media is created or time benchmarks are calculated during standard tests.</summary>
     public static bool IsPerformanceMeasurementEnabled =>
         Environment.GetEnvironmentVariable("AEGINEXT_RUN_TIMELINE_PERFORMANCE_TESTS") == "1";
 
-    /// <summary>测量连续播放、滚轮事件路由和 F8 入口，保留原生资源回收与有效呈现区间断言。</summary>
+    /// <summary>Measure continuous playback, wheel event routing, and F8 entry points. Maintain assertions for native resource recycling and effective presentation intervals.</summary>
     [AvaloniaFact(SkipUnless = nameof(IsPerformanceMeasurementEnabled),
         Skip = "Requires AEGINEXT_RUN_TIMELINE_PERFORMANCE_TESTS=1 and an absolute AEGINEXT_TIMELINE_PERFORMANCE_OUTPUT JSON path.")]
     public async Task NativePlaybackWithTimelineScrollingAndTimingEntryProducesRepeatableMeasurements()

@@ -29,7 +29,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         if (!Path.IsPathFullyQualified(directory))
         {
-            throw new ArgumentException("用户设置目录必须是绝对路径。", nameof(directory));
+            throw new ArgumentException("The user settings directory must be an absolute path.", nameof(directory));
         }
         this.directory = UserSettingsTransferFiles.ResolvePhysicalPath(directory);
         restoreDirectory = Path.Combine(this.directory, ".settings-restore");
@@ -45,7 +45,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
             var text = Encoding.ASCII.GetString(UserSettingsTransferFiles.Read(retentionPath, 32));
             if (!Guid.TryParseExact(text, "N", out var id) || id == Guid.Empty)
             {
-                throw new InvalidDataException("用户设置备份标识无效。");
+                throw new InvalidDataException("The user settings backup ID is invalid.");
             }
             RetentionBackupPath = BackupDirectory(id);
         }
@@ -199,7 +199,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
                 }
                 catch (Exception rollbackFailure)
                 {
-                    throw new AggregateException("用户设置恢复失败，且无法完整回滚；已保留恢复日志和原始备份。", failure, rollbackFailure);
+                    throw new AggregateException("Failed to restore user settings, and no complete rollback was possible. The recovery logs and original backups were retained.", failure, rollbackFailure);
                 }
                 throw;
             }
@@ -216,7 +216,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
         }
     }
 
-    /// <summary>宿主先排空暂存操作；释放后拒绝继续修改恢复状态。</summary>
+    /// <summary>Host, please empty the temporary storage first. After freeing up the space, continue to modify the recovery status.</summary>
     public void Dispose()
     {
         lock (lifetime)
@@ -227,7 +227,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
             }
             if (operations != 0)
             {
-                throw new InvalidOperationException("请先等待用户设置暂存操作完成。");
+                throw new InvalidOperationException("Wait for the user settings staging operation to finish.");
             }
             disposed = true;
             PendingChanged = null;
@@ -246,12 +246,12 @@ internal sealed class UserSettingsRestoreService : IDisposable
         if (journal.Version is < 1 or > UserSettingsBundleStore.CURRENT_VERSION || journal.BackupId == Guid.Empty || !ValidHash(journal.PendingSha256) ||
             journal.Phase is not ("applying" or "committed"))
         {
-            throw new InvalidDataException("用户设置恢复日志无效。");
+            throw new InvalidDataException("The user settings recovery journal is invalid.");
         }
         var backup = ReadBackup(journal.BackupId);
         if (backup.Version != journal.Version)
         {
-            throw new InvalidDataException("用户设置恢复日志与原始备份版本不一致。");
+            throw new InvalidDataException("The version in the recovery journal does not match the original backup version.");
         }
         if (journal.Phase == "committed")
         {
@@ -302,7 +302,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
         var expectedFiles = UserSettingsBundleStore.GetFiles(backup.Version);
         if (backup.Id != id || backup.Files.IsDefault || backup.Files.Length != expectedFiles.Length)
         {
-            throw new InvalidDataException("用户设置原始备份元数据无效。");
+            throw new InvalidDataException("The original user settings backup metadata is invalid.");
         }
         var names = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in backup.Files)
@@ -311,7 +311,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
             if (file is null || entry is null || !names.Add(entry.Name) || entry.Length < 0 || entry.Length > file.MaximumBytes ||
                 entry.Existed && !ValidHash(entry.Sha256) || !entry.Existed && (entry.Length != 0 || entry.Sha256 is not null))
             {
-                throw new InvalidDataException("用户设置原始备份包含未知、重复或无效文件记录。");
+                throw new InvalidDataException("The original user settings backup contains unknown, duplicate, or invalid file records.");
             }
         }
         RetentionBackupPath = path;
@@ -350,13 +350,13 @@ internal sealed class UserSettingsRestoreService : IDisposable
                 var bytes = UserSettingsTransferFiles.Read(backupFile, entry.Length);
                 if (bytes.Length != entry.Length || !string.Equals(Hash(bytes), entry.Sha256, StringComparison.Ordinal))
                 {
-                    throw new InvalidDataException("用户设置原始备份内容与校验值不一致。");
+                    throw new InvalidDataException("The original user settings backup does not match its checksum.");
                 }
                 content.Add(entry.Name, bytes);
             }
             else if (RegularFileExists(backupFile))
             {
-                throw new InvalidDataException("不存在的原始文件出现了意外备份内容。");
+                throw new InvalidDataException("Unexpected backup data exists for an original file that was absent.");
             }
         }
         return content;
@@ -372,7 +372,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
             var bytes = UserSettingsTransferFiles.Read(pendingPath, UserSettingsBundleStore.MAXIMUM_FILE_BYTES);
             if (!string.Equals(Hash(bytes), journal.PendingSha256, StringComparison.Ordinal))
             {
-                throw new InvalidDataException("已提交恢复的待导入设置包发生变化，已保留日志供诊断。");
+                throw new InvalidDataException("The pending settings import package changed after the restore was committed. The recovery journal was retained for diagnosis.");
             }
             File.Delete(pendingPath);
         }
@@ -389,7 +389,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
     {
         if (RegularFileExists(journalPath))
         {
-            throw new InvalidOperationException("请先重新启动并完成中断的用户设置恢复。");
+            throw new InvalidOperationException("Restart the application to complete the interrupted user settings restore.");
         }
     }
 
@@ -426,7 +426,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
         }
         if ((attributes.Value & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
         {
-            throw new InvalidDataException("用户设置恢复路径不能是链接或目录文件。");
+            throw new InvalidDataException("The user settings restore path must refer to a regular file. It cannot be a symbolic link or a directory.");
         }
         return true;
     }
@@ -435,7 +435,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
     {
         if (Attributes(path) is { } attributes && (attributes & FileAttributes.ReparsePoint) != 0)
         {
-            throw new InvalidDataException("用户设置恢复目录不能是文件系统链接。");
+            throw new InvalidDataException("The user settings restore directory cannot be a symbolic link.");
         }
     }
 

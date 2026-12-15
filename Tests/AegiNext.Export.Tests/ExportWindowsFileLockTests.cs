@@ -1,9 +1,9 @@
 namespace AegiNext.Export.Tests;
 
-/// <summary>验证 Windows 真实共享锁释放后，取消导出的临时文件能够完成清理。</summary>
+/// <summary>After verifying that the real shared lock on Windows has been released, the temporary files exported can be cleaned up.</summary>
 public sealed class ExportWindowsFileLockTests
 {
-    /// <summary>已经取消的导出仍等待独占文件句柄释放，并异步重试目录删除。</summary>
+    /// <summary>Exports that have been canceled are still waiting for the exclusive file handle to be released, and the directory deletion is retried asynchronously.</summary>
     [WindowsExportFact]
     public async Task CancellationCleanupWaitsForTheExclusiveVideoHandleToBeReleased()
     {

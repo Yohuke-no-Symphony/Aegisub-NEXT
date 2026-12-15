@@ -9,10 +9,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.Preview;
 
-/// <summary>呈现预览设置，并将确认与恢复操作交给页面草稿模型。</summary>
+/// <summary>Present the preview settings, and hand over the confirmation and restoration operations to the page draft model.</summary>
 public sealed partial class PreviewSettingsView : UserControl
 {
-    /// <summary>加载试听长度输入并连接本地键盘和焦点操作。</summary>
+    /// <summary>Enter the desired length for the preview, and connect to the local keyboard for focus management purposes.</summary>
     public PreviewSettingsView()
     {
         DataContext = null;

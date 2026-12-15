@@ -3,12 +3,12 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Core.Tests.Timing;
 
 /// <summary>
-/// 验证原始媒体时间戳、时基和工程时间映射。
+/// Verify the mapping of the original media timestamp, time base, and project time.
 /// </summary>
 public sealed class MediaTimestampTests
 {
     /// <summary>
-    /// 时基必须严格为正。
+    /// The time base must be strictly positive.
     /// </summary>
     [Theory]
     [InlineData(0, 1)]
@@ -21,7 +21,7 @@ public sealed class MediaTimestampTests
     }
 
     /// <summary>
-    /// 相同时刻的不同源表示不应被合并为同一个原始时间戳。
+    /// Different sources at the same time should not be combined into the same original timestamp.
     /// </summary>
     [Fact]
     public void TimestampRepresentationIsDistinctFromTimeEquality()
@@ -36,7 +36,7 @@ public sealed class MediaTimestampTests
     }
 
     /// <summary>
-    /// long 最小值在领域层是有效整数，原生未定义标记由媒体适配器识别。
+    /// The minimum value for long is a valid integer at the domain level. The native undefined marker is recognized by the media adapter.
     /// </summary>
     [Fact]
     public void MinimumTimestampCanBeReducedWithoutIntermediateOverflow()
@@ -47,7 +47,7 @@ public sealed class MediaTimestampTests
     }
 
     /// <summary>
-    /// VFR 帧必须使用真实 PTS，映射后保留不等帧间距。
+    /// The VFR frame must use the actual PTS value. After mapping, unequal frame spacing should be retained.
     /// </summary>
     [Fact]
     public void VariableFrameRateMappingPreservesOriginalSpacing()
@@ -72,7 +72,7 @@ public sealed class MediaTimestampTests
     }
 
     /// <summary>
-    /// 正负原点和零原点都应精确往返。
+    /// Both the positive and negative origins, as well as the zero origin, must be determined with great precision.
     /// </summary>
     [Theory]
     [InlineData(-7)]
@@ -88,7 +88,7 @@ public sealed class MediaTimestampTests
     }
 
     /// <summary>
-    /// 映射原点归零时允许数学中间值大于 long。
+    /// When the origin is mapped to zero, it is allowed for mathematical intermediate values to be greater than "long".
     /// </summary>
     [Fact]
     public void MinimumOriginMapsToZero()
@@ -99,7 +99,7 @@ public sealed class MediaTimestampTests
     }
 
     /// <summary>
-    /// 从时间重新量化必须显式选择目标时基与取整策略。
+    /// When requantifying time, it is necessary to explicitly specify the target time interval and the rounding strategy to be used.
     /// </summary>
     [Fact]
     public void TimestampQuantizationUsesTargetTimeBase()
@@ -113,7 +113,7 @@ public sealed class MediaTimestampTests
     }
 
     /// <summary>
-    /// 未提供时基不能被解释成零时间或隐式秒单位。
+    /// When this parameter is not provided, the time cannot be interpreted as zero time or as an implicit unit of seconds.
     /// </summary>
     [Fact]
     public void MissingTimeBaseIsRejected()

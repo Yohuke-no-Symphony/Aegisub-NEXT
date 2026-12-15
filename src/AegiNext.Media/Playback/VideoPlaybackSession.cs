@@ -4,7 +4,7 @@ using AegiNext.Media.Decoding;
 namespace AegiNext.Media.Playback;
 
 /// <summary>
-/// 串行管理视频源、单调播放时钟和有界显示队列；定位完成后暂停，关闭负责终止并回收源。
+/// Serially manage video sources, play the playback clock monotonously, and manage bounded display queues. After positioning is completed, pause the process, and terminate and recycle the source responsible for this process.
 /// </summary>
 public sealed partial class VideoPlaybackSession : IAsyncDisposable
 {
@@ -35,7 +35,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
     private MediaTimeRange? playbackRange;
 
     /// <summary>
-    /// 创建尚未打开的会话；工厂与所有帧读取均由单一后台工作循环执行。
+    /// Creating a session that is not yet open; all frame reading operations are performed by a single background thread.
     /// </summary>
     public VideoPlaybackSession(
         Func<CancellationToken, IVideoFrameSource> sourceFactory,
@@ -72,7 +72,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>取得当前帧源实际使用的解码后端；注入的非原生帧源没有后端信息。</summary>
+    /// <summary>Obtained the actual decoding backend used by the current frame source; the non-native frame sources injected do not have backend information.</summary>
     public VideoDecodeSessionInfo? DecodeSessionInfo
     {
         get
@@ -84,7 +84,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
         }
     }
 
-    /// <summary>限制后续交付帧与播放时钟；允许覆盖起点的前一帧，不交付终点及之后的帧。</summary>
+    /// <summary>Limit the delivery of subsequent frames to the playback clock; it is allowed to overwrite the previous frame at the starting point, but no frames after the end point should be delivered.</summary>
     public void SetPlaybackRange(MediaTimeRange? range)
     {
         lock (gate)
@@ -98,7 +98,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// 打开源并交付首帧后暂停；取消令牌仅撤回尚未执行的命令，执行开始后由关闭操作终止。
+    /// Open the source and deliver the first frame, then pause. Canceling the token only rolls back the commands that have not been executed. Once execution begins, it will be terminated by closing the operation.
     /// </summary>
     public Task OpenAsync(CancellationToken cancellationToken = default)
     {
@@ -106,7 +106,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// 打开本地视频文件并返回已交付首帧的暂停会话；失败时等待全部会话资源回收。
+    /// Open the local video file and resume the session where the first frame was delivered. If there is a failure, wait for all session resources to be reclaimed.
     /// </summary>
     public static async Task<VideoPlaybackSession> OpenAsync(
         string filePath,
@@ -133,7 +133,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// 从当前媒体位置按原速播放；已结束的源保持结束，重新播放需先定位。
+    /// Play at the original speed from the current media position; for sources that have already ended, replay requires positioning first.
     /// </summary>
     public Task PlayAsync(CancellationToken cancellationToken = default)
     {
@@ -141,7 +141,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// 冻结提交命令时的媒体位置并定位暂停帧；已开始的源操作不会被命令取消令牌中断。
+    /// Freeze the media position when committing, and locate the paused frame; the started source operations will not be interrupted by the commit token.
     /// </summary>
     public Task PauseAsync(CancellationToken cancellationToken = default)
     {
@@ -149,21 +149,21 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// 定位半开区间内的帧并暂停；较新的暂停或定位会使尚未交付的旧结果失效。
+    /// Locate the frame within the semi-open interval and pause it. Pauses or locations made at a later time may render the old results ineffective.
     /// </summary>
     public async Task<VideoSeekResult> SeekAsync(MediaTime target, CancellationToken cancellationToken = default)
     {
         return (await Submit(PlaybackOperation.SEEK, target, cancellationToken).ConfigureAwait(false))!;
     }
 
-    /// <summary>从原始媒体位置所在的显示帧步进一帧，并在目标帧起点暂停。到达首尾时停在相应边界帧。</summary>
+    /// <summary>Step one frame from the display frame where the original media is located, and pause at the starting point of the target frame. Stop at the corresponding boundary frames when reaching the beginning and end of the sequence.</summary>
     public Task StepFrameAsync(MediaTime position, bool forward, CancellationToken cancellationToken = default)
     {
         return Submit(forward ? PlaybackOperation.NEXT_FRAME : PlaybackOperation.PREVIOUS_FRAME, position, cancellationToken);
     }
 
     /// <summary>
-    /// 等待并接管显示帧；正常结束或关闭返回 null，源失败传播异常，读取取消不影响会话。
+    /// Wait and take over the display frame. If the process ends normally or is terminated, return null. If there is a source failure, an exception will be thrown. Canceling the read operation does not affect the session.
     /// </summary>
     public ValueTask<VideoPresentation?> ReadPresentationAsync(CancellationToken cancellationToken = default)
     {
@@ -176,7 +176,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
         {
             if (preparation != (preparationOptions is not null))
             {
-                throw new InvalidOperationException("准备模式必须使用准备读取，普通模式必须使用显示读取。");
+                throw new InvalidOperationException("In the preparation mode, read operations must be performed using the preparation method. In the normal mode, display-based read operations are required.");
             }
         }
         while (true)
@@ -187,7 +187,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
             {
                 if (snapshot.Error is { } error)
                 {
-                    throw new InvalidOperationException("视频播放会话已失败。", error);
+                    throw new InvalidOperationException("The video playback session failed.", error);
                 }
 
                 while (presentations.TryDequeue(out var presentation))
@@ -218,7 +218,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// 终止源操作，等待工作循环退出并释放尚未交付的帧；可并发、重复调用。
+    /// Terminate the source operation. Wait for the workflow to complete, and release any frames that have not been delivered yet. This function can be called concurrently or repeatedly.
     /// </summary>
     public Task CloseAsync()
     {
@@ -297,21 +297,21 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
             ObjectDisposedException.ThrowIf(closeRequested, this);
             if (snapshot.Error is { } error)
             {
-                return Task.FromException<VideoSeekResult?>(new InvalidOperationException("视频播放会话已失败。", error));
+                return Task.FromException<VideoSeekResult?>(new InvalidOperationException("The video playback session failed.", error));
             }
 
             if (operation == PlaybackOperation.OPEN)
             {
                 if (snapshot.State != VideoPlaybackState.CREATED)
                 {
-                    throw new InvalidOperationException("视频播放会话已经开始打开。");
+                    throw new InvalidOperationException("The video playback session has begun.");
                 }
 
                 snapshot = snapshot with { State = VideoPlaybackState.OPENING };
             }
             else if (snapshot.State is VideoPlaybackState.CREATED or VideoPlaybackState.OPENING)
             {
-                throw new InvalidOperationException("视频播放会话尚未打开。");
+                throw new InvalidOperationException("The video playback session has not been opened yet.");
             }
 
             if (operation is not (PlaybackOperation.OPEN or PlaybackOperation.PLAY))
@@ -504,7 +504,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
 
         if (request.Operation == PlaybackOperation.OPEN)
         {
-            var openedSource = sourceFactory(lifetime.Token) ?? throw new InvalidDataException("视频源工厂返回了空实例。");
+            var openedSource = sourceFactory(lifetime.Token) ?? throw new InvalidDataException("The video source factory returned an empty instance.");
             lock (gate)
             {
                 source = openedSource;
@@ -580,7 +580,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
         {
             if (forward)
             {
-                target = current.NextFrameTime ?? throw new InvalidDataException("当前帧缺少下一帧边界。");
+                target = current.NextFrameTime ?? throw new InvalidDataException("The current frame lacks the boundary of the next frame.");
             }
             else
             {
@@ -595,7 +595,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
             candidate.Dispose();
             candidate = frames.SeekFrame(next, isSuperseded, lifetime.Token);
         }
-        return candidate ?? throw new InvalidDataException("无法取得相邻的显示帧。");
+        return candidate ?? throw new InvalidDataException("Unable to obtain the adjacent display frames.");
     }
 
     private void CommitPosition(PlaybackRequest request, PositionedVideoFrame? frame, MediaTime requestedPosition)
@@ -784,7 +784,7 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
         var elapsed = unchecked(timeProvider.GetTimestamp() - clockOriginTimestamp);
         if (elapsed < 0)
         {
-            throw new InvalidOperationException("播放时钟必须单调递增。");
+            throw new InvalidOperationException("The playback clock must increase monotonically.");
         }
 
         var result = clockOriginPosition + new MediaTime(elapsed, timestampFrequency);
@@ -862,12 +862,12 @@ public sealed partial class VideoPlaybackSession : IAsyncDisposable
 
         if (frame.NextFrameTime is { } next && next <= frame.Time)
         {
-            throw new InvalidDataException("定位帧的下一帧时间必须严格递增。");
+            throw new InvalidDataException("The time of the next frame in the sequence must increase strictly.");
         }
 
         if (frame.ReachedEnd != (frame.NextFrameTime is null))
         {
-            throw new InvalidDataException("定位帧的结束标记与下一帧时间不一致。");
+            throw new InvalidDataException("The end marker of the current frame does not match the time of the next frame.");
         }
     }
 }

@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>串行提交个人脚本库；仅在原子写入成功后发布不可变快照。</summary>
+/// <summary>Commit the individual script library in serial mode; only publish immutable snapshots after atomic writes are successful.</summary>
 public sealed class EffectScriptPresetLibrary : IDisposable
 {
     private readonly string filePath;
@@ -14,19 +14,19 @@ public sealed class EffectScriptPresetLibrary : IDisposable
     private bool disposed;
     private int operations;
 
-    /// <summary>由组合根提供个人数据目录内的绝对文件路径。</summary>
+    /// <summary>The absolute file path within the personal data directory is provided by the compose.</summary>
     public EffectScriptPresetLibrary(string absoluteFilePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(absoluteFilePath);
         if (!Path.IsPathFullyQualified(absoluteFilePath))
         {
-            throw new ArgumentException("特效脚本库路径必须为绝对路径。", nameof(absoluteFilePath));
+            throw new ArgumentException("The path to the effect script library must be an absolute path.", nameof(absoluteFilePath));
         }
 
         filePath = Path.GetFullPath(absoluteFilePath);
     }
 
-    /// <summary>连接宿主拥有的共享多文件效果库；门面仅管理自身操作生命周期。</summary>
+    /// <summary>Connects to the shared multi-file libraries owned by the host; the backend manages only its own operation lifecycle.</summary>
     public EffectScriptPresetLibrary(EffectLibraryRepository repository)
     {
         ArgumentNullException.ThrowIfNull(repository);
@@ -36,7 +36,7 @@ public sealed class EffectScriptPresetLibrary : IDisposable
 
     public EffectScriptPresetDocument Snapshot => repository?.Snapshot.Effects ?? Volatile.Read(ref snapshot);
 
-    /// <summary>加载并验证完整库；不存在时使用空库，损坏时保留最后成功快照。</summary>
+    /// <summary>Load and verify the entire library; use an empty library if it does not exist, and retain the last successful snapshot in case of corruption.</summary>
     public Task LoadAsync(CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(async () =>
@@ -53,7 +53,7 @@ public sealed class EffectScriptPresetLibrary : IDisposable
         }, cancellationToken);
     }
 
-    /// <summary>新增或修改个人模板，所有冲突在落盘之前拒绝。</summary>
+    /// <summary>When adding or modifying personal templates, any conflicts will be rejected before they are saved to the disk.</summary>
     public Task UpsertAsync(EffectScriptPreset preset, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -76,13 +76,13 @@ public sealed class EffectScriptPresetLibrary : IDisposable
         }, cancellationToken);
     }
 
-    /// <summary>删除个人模板，失败时保留快照和磁盘内容。</summary>
+    /// <summary>Delete the personal template. If it fails, keep the snapshot and disk content.</summary>
     public Task RemoveAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return RemoveAsync([id], cancellationToken);
     }
 
-    /// <summary>固定并去重全部身份；完整验证后一次提交，失败或取消不部分删除。</summary>
+    /// <summary>Fix and deduplicate all identities; commit the changes after complete verification. If there is a failure or cancellation, do not delete only some of the data.</summary>
     public Task RemoveAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -100,7 +100,7 @@ public sealed class EffectScriptPresetLibrary : IDisposable
                 {
                     if (current.Presets.Count(preset => selection.Contains(preset.Id)) != selection.Count)
                     {
-                        throw new InvalidDataException("特效模板不存在。");
+                        throw new InvalidDataException("The effect template does not exist.");
                     }
                     return current with { Presets = current.Presets.Where(preset => !selection.Contains(preset.Id)).ToImmutableArray() };
                 }, cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -110,7 +110,7 @@ public sealed class EffectScriptPresetLibrary : IDisposable
             await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
             if (snapshot.Presets.Count(preset => selection.Contains(preset.Id)) != selection.Count)
             {
-                throw new InvalidDataException("特效模板不存在。");
+                throw new InvalidDataException("The effect template does not exist.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -119,13 +119,13 @@ public sealed class EffectScriptPresetLibrary : IDisposable
         }, cancellationToken);
     }
 
-    /// <summary>原子导入单个 .aegifx；名称采用脚本标识，冲突明确失败。</summary>
+    /// <summary>The atom is imported as a single .aegifx; the name uses a script identifier, resulting in a clear conflict resolution.</summary>
     public Task ImportAsync(string path, CancellationToken cancellationToken = default)
     {
         return ImportAsync([path], cancellationToken);
     }
 
-    /// <summary>读取全部脚本并验证合并集合后一次提交；失败、冲突或取消均不部分入库。</summary>
+    /// <summary>Read all scripts and verify the merged collection before committing it once. Failures, conflicts, or cancellations will not result in partial storage of the data.</summary>
     public Task ImportAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default)
     {
         return ImportAsync(paths, null, cancellationToken);
@@ -180,24 +180,24 @@ public sealed class EffectScriptPresetLibrary : IDisposable
         }, cancellationToken);
     }
 
-    /// <summary>按个人模板身份导出源文件，不允许覆盖当前个人库。</summary>
+    /// <summary>Export the source file using the personal template. Overwriting the current personal library is not allowed.</summary>
     public Task ExportAsync(Guid id, string path, CancellationToken cancellationToken = default)
     {
         if (repository?.IsManagedPath(path) == true || string.Equals(Path.GetFullPath(path), filePath,
                 OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
         {
-            throw new InvalidDataException("导出位置不能是当前特效脚本库。");
+            throw new InvalidDataException("The export position cannot be the current effect script library.");
         }
 
         return ExecuteAsync(async () =>
         {
             await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
-            var preset = Snapshot.Presets.FirstOrDefault(item => item.Id == id) ?? throw new InvalidDataException("特效模板不存在。");
+            var preset = Snapshot.Presets.FirstOrDefault(item => item.Id == id) ?? throw new InvalidDataException("The effect template does not exist.");
             await EffectScriptPresetStore.WriteScriptAsync(preset.Source, path, cancellationToken).ConfigureAwait(false);
         }, cancellationToken);
     }
 
-    /// <summary>导出所选内置或个人模板快照的原文；不改变库，也不允许覆盖当前库文件。</summary>
+    /// <summary>Export the original snapshot of the selected built-in or personal template. The library will not be changed, and it is not allowed to overwrite the current library files.</summary>
     public Task ExportAsync(EffectScriptPreset preset, string path, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -206,13 +206,13 @@ public sealed class EffectScriptPresetLibrary : IDisposable
         if (repository?.IsManagedPath(destination) == true || string.Equals(destination, filePath,
                 OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
         {
-            throw new InvalidDataException("导出位置不能是当前特效脚本库。");
+            throw new InvalidDataException("The export position cannot be the current effect script library.");
         }
 
         return ExecuteAsync(() => EffectScriptPresetStore.WriteScriptAsync(preset.Source, destination, cancellationToken), cancellationToken);
     }
 
-    /// <summary>宿主需先等待已有操作结束；释放后拒绝继续使用。</summary>
+    /// <summary>The host must wait for the current operations to complete before proceeding. If the host attempts to use the system after releasing it, the request will be rejected.</summary>
     public void Dispose()
     {
         lock (lifetime)
@@ -224,7 +224,7 @@ public sealed class EffectScriptPresetLibrary : IDisposable
 
             if (operations != 0)
             {
-                throw new InvalidOperationException("请先等待特效脚本库异步操作完成。");
+                throw new InvalidOperationException("Please wait for the effect script library to complete its asynchronous operations.");
             }
 
             disposed = true;

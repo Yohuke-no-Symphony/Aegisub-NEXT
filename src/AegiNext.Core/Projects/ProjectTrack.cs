@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>容纳字幕、图片和形状片段的独立轨道；工程数组中越靠前的轨道显示在越上层。</summary>
+/// <summary>Independent tracks that can accommodate subtitle, image, and shape clips; the tracks located at the front in the project array are displayed on the top layer.</summary>
 public sealed record ProjectTrack
 {
     public static Guid DEFAULT_TRACK_ID { get; } = new("7ae81f88-e3d5-4f36-baaa-2a46c25c0841");

@@ -11,10 +11,10 @@ using Avalonia.Headless.XUnit;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证独立音轨面板的草稿隔离、冻结请求和可取消任务生命周期。</summary>
+/// <summary>Verify the lifecycle of the draft isolation, freezing requests, and cancellable tasks on the independent track panel.</summary>
 public sealed class AudioExportUiTests
 {
-    /// <summary>切换方式和语言、重建布局均保留音频选项身份与视频原始草稿。</summary>
+    /// <summary>The audio options and the original draft of the video remain intact when switching between modes and languages, as well as when reconstructing the layout.</summary>
     [AvaloniaFact]
     public async Task AudioControlsPreserveIndependentDraftsAcrossLanguageAndLayoutChanges()
     {
@@ -72,7 +72,7 @@ public sealed class AudioExportUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>视频和纯音频工程均无需字幕，且文件选择器之前冻结完整音轨请求。</summary>
+    /// <summary>Both video and pure audio projects do not require subtitle. Additionally, the file selector freezes the request for the complete audio track before this step.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -139,7 +139,7 @@ public sealed class AudioExportUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>隐藏的视频草稿不阻止音轨导出，返回烧录后同一错误仍需修正。</summary>
+    /// <summary>The hidden draft videos do not prevent the export of audio tracks. The same error still needs to be corrected after burning the files.</summary>
     [AvaloniaFact]
     public async Task HiddenInvalidVideoDraftsPermitAudioExportAndStillBlockBurnIn()
     {
@@ -174,7 +174,7 @@ public sealed class AudioExportUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>活动音频码率通过真实输入草稿定位错误，选择输出前完成校验。</summary>
+    /// <summary>The audio rate for the activity has a validation error due to an issue with the draft. Please complete the validation before selecting the output.</summary>
     [AvaloniaFact]
     public async Task InvalidAudioBitrateBlocksThePickerAndPreservesRawText()
     {
@@ -200,7 +200,7 @@ public sealed class AudioExportUiTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>音频进度支持未知比例，取消后拒绝晚到更新并等待服务排空。</summary>
+    /// <summary>The audio progress supports unknown proportions. If this option is disabled, late updates will be rejected, and the system will wait for the service to clear up its resources.</summary>
     [AvaloniaFact]
     public async Task AudioCancellationRejectsLateProgressAndWaitsForDrain()
     {
@@ -246,7 +246,7 @@ public sealed class AudioExportUiTests
         Assert.Null(session.LastError);
     }
 
-    /// <summary>关闭工作台先取消并排空音轨任务，再释放预览及导出服务。</summary>
+    /// <summary>To close the workbench, first cancel and empty the audio track tasks, then release the preview and export services.</summary>
     [AvaloniaFact]
     public async Task ClosingWaitsForAudioExportBeforeReleasingResources()
     {
@@ -274,7 +274,7 @@ public sealed class AudioExportUiTests
         Assert.Empty(context.Dialogs.ErrorMessages);
     }
 
-    /// <summary>失败仅提示一次且恢复导出命令，晚到进度不能覆盖失败状态。</summary>
+    /// <summary>Failure is indicated only once, and the export command can be resumed. Late progress does not overwrite the failed state.</summary>
     [AvaloniaFact]
     public async Task AudioFailureRestoresCommandsAndKeepsItsFinalStatus()
     {

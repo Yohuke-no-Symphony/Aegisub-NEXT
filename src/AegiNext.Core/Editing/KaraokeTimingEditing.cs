@@ -4,16 +4,16 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>以精确内容时间编辑计时组，按正文位置双向联动且保留已有间隙和重叠。</summary>
+/// <summary>Edit the timing group based on precise content timing, ensuring a two-way connection with the text position while maintaining existing gaps and overlaps.</summary>
 public static class KaraokeTimingEditing
 {
-    /// <summary>设置目标起止时间；联动时前组随起点、后组随终点平移，非法结果原子拒绝，无变化保留原数组。</summary>
+    /// <summary>Set the target start and end times. During the synchronization process, the front group moves along with the starting point, while the rear group moves along with the ending point. Illegal results are rejected, and no changes are made to the original arrays.</summary>
     public static ImmutableArray<KaraokeSegment> SetRange(ImmutableArray<KaraokeSegment> clips, Guid clipId,
         MediaTime start, MediaTime end, bool linked = false)
     {
         if (clips.IsDefault)
         {
-            throw new ArgumentException("计时组数组必须已初始化。", nameof(clips));
+            throw new ArgumentException("The timing group array must be initialized.", nameof(clips));
         }
         ValidateRange(start, end);
         var targetIndex = -1;
@@ -27,7 +27,7 @@ public static class KaraokeTimingEditing
         }
         if (targetIndex < 0)
         {
-            throw new KeyNotFoundException("卡拉 OK 计时组不存在。");
+            throw new KeyNotFoundException("The karaoke timing group does not exist.");
         }
         var target = clips[targetIndex];
         if (target.Start == start && target.End == end)
@@ -66,11 +66,11 @@ public static class KaraokeTimingEditing
     {
         if (start < MediaTime.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(start), "计时组不能早于内容时间原点。");
+            throw new ArgumentOutOfRangeException(nameof(start), "The timing group cannot be set earlier than the content's time origin.");
         }
         if (end <= start)
         {
-            throw new ArgumentOutOfRangeException(nameof(end), "计时组必须具有正时长。");
+            throw new ArgumentOutOfRangeException(nameof(end), "The timing group must have a positive duration.");
         }
     }
 }

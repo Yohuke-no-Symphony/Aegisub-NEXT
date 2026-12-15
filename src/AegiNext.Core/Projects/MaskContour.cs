@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>具有稳定标识及有序节点的闭合蒙版轮廓，末节点连接至首节点。</summary>
+/// <summary>The closed mask has a stable identifier and an ordered structure of nodes, with the last node connected to the first node.</summary>
 public sealed record MaskContour
 {
     public Guid Id { get; init; } = Guid.NewGuid();

@@ -1,12 +1,12 @@
 namespace AegiNext.Export;
 
-/// <summary>独立音轨的原样复制或目标编码格式。</summary>
+/// <summary>Copy the independent track as it is, or convert it to the desired encoding format.</summary>
 public enum AudioFileFormat
 {
     Copy,
-    /// <summary>24 位整数 PCM WAV，保持源采样率和声道。</summary>
+    /// <summary>24-bit integers PCM WAV. Maintain the original sampling rate and channels.</summary>
     Wav,
-    /// <summary>整数 FLAC，保持源采样率和声道。</summary>
+    /// <summary>Integer FLAC, maintaining the original sampling rate and channels.</summary>
     Flac,
     Mp3,
     Aac,

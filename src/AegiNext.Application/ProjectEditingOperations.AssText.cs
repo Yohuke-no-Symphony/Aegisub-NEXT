@@ -7,7 +7,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>原子提交高级 ASS 编辑的文字、显式改写的文字动画及蒙版，保留未改写动画和内容时钟。</summary>
+    /// <summary>Atomic commit advanced ASS: Editable text, explicitly rewritten text animations, and masks. The animations and content clocks remain unchanged.</summary>
     public static ProjectDocument ApplyAssTextEdit(ProjectDocument document, Guid subtitleId, AssTextEditResult edited)
     {
         ArgumentNullException.ThrowIfNull(edited);
@@ -15,12 +15,12 @@ public static partial class ProjectEditingOperations
         var index = SubtitleIndex(document, subtitleId);
         if (edited.Line.Id != subtitleId || edited.Line.Start != document.Subtitles[index].Start || edited.Line.End != document.Subtitles[index].End)
         {
-            throw new InvalidDataException("高级代码结果不能改变字幕身份或可见时间。");
+            throw new InvalidDataException("The advanced code results cannot change the subtitle identity or visibility.");
         }
         var previous = SubtitleLayer(document.Layers, subtitleId);
         if (ClipMaskAnimation.IsTopologyLocked(previous) && !ClipMaskAnimation.HasSameTopology(previous.Mask, edited.Mask))
         {
-            throw new InvalidOperationException("存在节点形变动画时不能从高级代码改变蒙版拓扑；请先清除节点形变轨道。");
+            throw new InvalidOperationException("When there is a node deformation animation, it is not possible to change the mask topology through advanced code. Please first clear the track with node deformations.");
         }
         var next = previous with
         {

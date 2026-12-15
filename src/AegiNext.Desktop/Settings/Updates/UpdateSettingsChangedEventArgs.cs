@@ -2,7 +2,7 @@ using AegiNext.Desktop.Updates;
 
 namespace AegiNext.Desktop.Settings.Updates;
 
-/// <summary>携带已确认的自动检查设置与发布渠道。</summary>
+/// <summary>Bring along the confirmed automatic inspection settings and publishing channels.</summary>
 public sealed class UpdateSettingsChangedEventArgs(bool autoCheckUpdates, UpdateChannel updateChannel) : EventArgs
 {
     public bool AutoCheckUpdates { get; } = autoCheckUpdates;

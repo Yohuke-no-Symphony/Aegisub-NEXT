@@ -31,7 +31,7 @@ internal static class AssStylePresetImporter
                 }
                 catch (InvalidDataException error)
                 {
-                    throw new InvalidDataException($"ASS 样式“{imported.Name}”无效：{error.Message}", error);
+                    throw new InvalidDataException($"ASS style \"{imported.Name}\" is invalid: {error.Message}", error);
                 }
                 entries.Add(new()
                 {
@@ -47,7 +47,7 @@ internal static class AssStylePresetImporter
         }
         catch (Exception error) when (error is InvalidDataException or DecoderFallbackException)
         {
-            throw new InvalidDataException($"无法从 ASS 文件“{sourceName}”导入样式：{error.Message}", error);
+            throw new InvalidDataException($"Unable to import styles from ASS file \"{sourceName}\": {error.Message}", error);
         }
     }
 }

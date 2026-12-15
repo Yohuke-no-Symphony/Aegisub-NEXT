@@ -1,9 +1,9 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>动画目标的身份及字幕、文本范围和蒙版归属校验，供精确编辑和工程边界共用。</summary>
+/// <summary>The validation of the identity of the animation target, as well as the subtitle, text range, and mask attribution, is provided for precise editing and sharing across project boundaries.</summary>
 public static class SubtitleAnimationTargetValidation
 {
-    /// <summary>验证不依赖实体存在性的完整目标身份。</summary>
+    /// <summary>Verifying the complete target identity, without relying on the existence of entities.</summary>
     public static void ValidateIdentity(AnimationTrackTarget target)
     {
         if (!Enum.IsDefined(target.Property) || AnimationPropertyMetadata.IsLegacyComponent(target.Property) ||
@@ -17,7 +17,7 @@ public static class SubtitleAnimationTargetValidation
         }
     }
 
-    /// <summary>验证真实编辑目标引用所属字幕范围或蒙版；仅显式未绑定模式允许尚未解析的范围引用。</summary>
+    /// <summary>Verify that the subtitles within the scope or mask referenced by the target edit are genuine. Only explicit unbound modes allow for ranges that have not yet been resolved.</summary>
     public static void Validate(AnimationTrackTarget target, SubtitleLine? subtitle = null, ClipMask? mask = null,
         bool allowUnboundTextRange = false)
     {

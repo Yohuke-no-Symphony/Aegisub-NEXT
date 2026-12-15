@@ -3,10 +3,10 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Settings.Colors;
 
-/// <summary>独立配色页，只负责输入与编译绑定。</summary>
+/// <summary>Independent color-binding pages, responsible only for inputting and compiling bindings.</summary>
 public sealed partial class ColorsSettingsView : UserControl
 {
-    /// <summary>加载编译绑定前隔离父级设置窗口上下文。</summary>
+    /// <summary>Isolate the parent settings window context before loading the compiled binding.</summary>
     public ColorsSettingsView()
     {
         DataContext = null;

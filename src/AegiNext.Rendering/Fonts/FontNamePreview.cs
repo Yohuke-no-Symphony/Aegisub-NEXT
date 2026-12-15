@@ -1,9 +1,9 @@
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>独立于主题的纯托管字体预览；Alpha 是紧密排列的单通道八位字形覆盖率。</summary>
+/// <summary>A pure, theme-independent font preview system; Alpha represents a tightly packed, single-channel font coverage of eight characters.</summary>
 public sealed class FontNamePreview
 {
-    /// <summary>建立物理像素尺寸与 DIP 呈现尺寸明确的字形快照，并复制调用方的覆盖率数据。</summary>
+    /// <summary>Create a snapshot of the glyph with a physical pixel size that matches the DIP presentation size, and copy the caller's coverage data.</summary>
     public FontNamePreview(int pixelWidth, int pixelHeight, double logicalWidth, double logicalHeight,
         ReadOnlyMemory<byte> alpha)
     {
@@ -21,7 +21,7 @@ public sealed class FontNamePreview
 
         if (alpha.Length != checked(pixelWidth * pixelHeight))
         {
-            throw new ArgumentException("字形覆盖率长度必须匹配预览像素尺寸。", nameof(alpha));
+            throw new ArgumentException("The glyph coverage buffer length must match the preview's pixel dimensions.", nameof(alpha));
         }
 
         PixelWidth = pixelWidth;

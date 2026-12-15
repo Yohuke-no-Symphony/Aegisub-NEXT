@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>脚本作用于当前面板目标、整条字幕或固定字素区间。</summary>
+/// <summary>The script applies to the current panel target, the entire subtitle, or a fixed grapheme interval.</summary>
 public enum EffectScriptTargetKind
 {
     CURRENT,

@@ -38,7 +38,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Views;
 
-/// <summary>组合固定功能面板、窗口宿主与工作台会话的桌面主窗口。</summary>
+/// <summary>The main window that composes the fixed function panel, the window host, and the workbench session.</summary>
 public sealed partial class MainWindow : Window, IAsyncDisposable
 {
     private readonly DispatcherTimer clockTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -60,7 +60,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private SettingsWindow? settingsWindow => settingsCoordinator.Window;
     internal EffectLibraryWindow? EffectLibraryWindow => effectLibraryCoordinator.Window;
 
-    /// <summary>通过显式组合根创建唯一工作台会话和固定长生命周期面板。</summary>
+    /// <summary>Create unique workbench sessions and fixed-length lifecycle panels through explicit root composition.</summary>
     public MainWindow() : this((Func<Action<VideoPreviewUpdate>, VideoPreviewController>?)null)
     {
     }
@@ -80,7 +80,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (preparedSession is not null &&
             (preparedSession.ProjectPath is not { } projectPath || !File.Exists(projectPath)))
         {
-            throw new InvalidOperationException("必须先保存或打开项目文件，才能进入主界面。");
+            throw new InvalidOperationException("You must first save or open the project file before accessing the main interface.");
         }
 
         WorkbenchStartupPreferences? startup = null;

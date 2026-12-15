@@ -4,10 +4,10 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>逗号分隔的四个 sRGB 字节与工程线性色之间的转换。</summary>
+/// <summary>Four sRGB bytes separated by commas are used to define the conversion between linear colors and projects.</summary>
 public static class ColorRgbaCodec
 {
-    /// <summary>读取四个 0–255 整数；关闭 Alpha 时保留工程透明度。</summary>
+    /// <summary>Read four integers ranging from 0 to 255; retain the project's transparency when Alpha is turned off.</summary>
     public static bool TryParse(string text, double previousAlpha, bool alphaEnabled, out SceneColor value)
     {
         value = default;
@@ -31,7 +31,7 @@ public static class ColorRgbaCodec
         return true;
     }
 
-    /// <summary>将线性色投影为 sRGB 字节；格式化本身不修改 HDR 工程值。</summary>
+    /// <summary>Convert the linear color to sRGB bytes; the formatting itself does not modify the HDR project values.</summary>
     public static string Format(SceneColor value)
     {
         var color = SceneColorConversion.ToColor(value);

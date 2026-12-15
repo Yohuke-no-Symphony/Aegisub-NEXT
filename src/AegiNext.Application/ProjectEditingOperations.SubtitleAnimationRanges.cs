@@ -5,7 +5,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>创建或更新稳定文本动画范围，可显式调整覆盖顺序，保留既有动画轨道。</summary>
+    /// <summary>Create or update stable text animation tracks, allowing explicit adjustment of overlay order while preserving existing animation tracks.</summary>
     public static ProjectDocument SetSubtitleAnimationRange(ProjectDocument document, Guid subtitleId,
         SubtitleAnimationRange range, int? index = null)
     {
@@ -39,7 +39,7 @@ public static partial class ProjectEditingOperations
             WithSubtitleContent(document, lineIndex, line with { AnimationRanges = ranges });
     }
 
-    /// <summary>原子删除文本动画范围及所有引用它的状态和属性轨道。</summary>
+    /// <summary>Delete the text animation range of the atom and all states and properties that reference it from the track.</summary>
     public static ProjectDocument RemoveSubtitleAnimationRange(ProjectDocument document, Guid subtitleId, Guid rangeId)
     {
         ProjectValidator.Validate(document);
@@ -52,7 +52,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>修改文本动画范围覆盖顺序，保留范围身份、静态变换和轨道。</summary>
+    /// <summary>Modify the order of track coverage for text animations, retaining range identity, static transforms, and tracks.</summary>
     public static ProjectDocument MoveSubtitleAnimationRange(ProjectDocument document, Guid subtitleId, Guid rangeId, int index)
     {
         ProjectValidator.Validate(document);
@@ -77,6 +77,6 @@ public static partial class ProjectEditingOperations
             }
         }
 
-        return required ? throw new KeyNotFoundException("文本动画范围不存在。") : -1;
+        return required ? throw new KeyNotFoundException("The text animation range does not exist.") : -1;
     }
 }

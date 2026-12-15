@@ -2,7 +2,7 @@ namespace AegiNext.Core.Projects;
 
 public static partial class ProjectValidator
 {
-    /// <summary>验证可独立创建或转换的参数化形状及单轮廓路径。</summary>
+    /// <summary>It allows for the creation or transformation of parameterized shapes and single-contour paths that can be verified independently.</summary>
     public static void ValidateLayerShape(LayerShape shape)
     {
         ArgumentNullException.ThrowIfNull(shape);
@@ -26,7 +26,7 @@ public static partial class ProjectValidator
         }
     }
 
-    /// <summary>验证源图像归一化裁剪区域，不允许空矩形或超出源图像。</summary>
+    /// <summary>Verify the normalized trimming area of the source image. No empty rectangles or areas exceeding the source image are allowed.</summary>
     public static void ValidateImageCrop(NormalizedImageCrop crop)
     {
         NotNull(crop, "The image crop region cannot be null.");

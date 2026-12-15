@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>与渲染器无关的字幕排版及线性颜色样式；尺寸值使用 Scaling 指定的参考单位。</summary>
+/// <summary>Subtitle layout and linear color schemes that have nothing to do with the renderer. The size values use the reference units specified by Scaling.</summary>
 public sealed record SubtitleStyle
 {
     public SubtitleScalingSettings Scaling { get; init; } = new();
@@ -23,7 +23,7 @@ public sealed record SubtitleStyle
     public bool Underline { get; init; }
     public bool Strikethrough { get; init; }
     public TextAlignment Alignment { get; init; } = TextAlignment.BOTTOM_CENTER;
-    /// <summary>保留旧工程的独立文字对齐；新编辑通过 Alignment 统一设置对齐。</summary>
+    /// <summary>The independent text alignment of the old project is retained; the new edits are uniformly set using Alignment.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SubtitleTextAlignment? TextAlign { get; init; }
     public SubtitleMargins Margins { get; init; } = new();

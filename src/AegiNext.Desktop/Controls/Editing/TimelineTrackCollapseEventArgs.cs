@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>请求所属会话更新整体轨道折叠状态，不直接修改工程内容或撤销历史。</summary>
+/// <summary>Requesting the session to update the folding status of the entire track, without directly modifying the project content or revoking historical data.</summary>
 public sealed class TimelineTrackCollapseEventArgs(Guid id, bool isCollapsed) : EventArgs
 {
     public Guid Id { get; } = id;

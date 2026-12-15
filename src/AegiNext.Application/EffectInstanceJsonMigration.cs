@@ -25,7 +25,7 @@ internal static class EffectInstanceJsonMigration
             }
             if (layer.TryGetPropertyValue("effects", out var effects) && effects is not JsonArray { Count: 0 })
             {
-                throw new JsonException("旧版本工程不能声明特效实例。");
+                throw new JsonException("Old versions of projects cannot declare effect instances.");
             }
             layer["effects"] = new JsonArray();
             if (layer["children"] is JsonArray children)

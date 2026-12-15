@@ -9,7 +9,7 @@ internal sealed class ReferenceFontPlacementMeasurer : ISubtitlePlacementMeasure
     private readonly AssSubtitlePlacementMeasurer measurer = new(AppContext.BaseDirectory);
     internal ProjectAsset Font { get; } = new(Guid.NewGuid(), ProjectAssetKind.FONT, "Fixtures/NotoSans.ttf");
 
-    /// <summary>使用与独立 libass 相同的测试字体测量完整字幕。</summary>
+    /// <summary>Use the same test fonts as the standalone libass to measure complete subtitles.</summary>
     public SubtitlePlacementMetrics Measure(ProjectDocument document, SubtitleLine line)
     {
         var measured = line with { Style = line.Style with { FontAssetId = Font.Id } };
@@ -17,7 +17,7 @@ internal sealed class ReferenceFontPlacementMeasurer : ISubtitlePlacementMeasure
         return measurer.Measure(document with { Assets = assets, Subtitles = [measured] }, measured);
     }
 
-    /// <summary>释放测试字体和排版资源。</summary>
+    /// <summary>Released test fonts and layout resources.</summary>
     public void Dispose()
     {
         measurer.Dispose();

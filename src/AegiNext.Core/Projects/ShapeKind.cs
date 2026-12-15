@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程持久化的 ShapeKind 取值。</summary>
+/// <summary>The value of ShapeKind for project persistence.</summary>
 public enum ShapeKind
 {
     RECTANGLE,

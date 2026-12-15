@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>在色轮、sRGB 字节和 HEX 之间同步对话框草稿，保留未编辑分量的线性精度。</summary>
+/// <summary>Drafting the synchronization dialog between the color wheel, sRGB bytes, and HEX. Maintaining the linear accuracy of the unedited components.</summary>
 internal sealed class ColorPickerDraft : ObservableObject
 {
     private string red = string.Empty;

@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>复用原生文本布局的固定行号栏，按当前视口绘制并同步垂直滚动。</summary>
+/// <summary>Reuse the fixed row number column of the native text layout, draw it in the current viewport, and synchronize it with vertical scrolling.</summary>
 public sealed class ScriptLineNumberMargin : Control
 {
     private const double HORIZONTAL_PADDING = 6;
@@ -36,7 +36,7 @@ public sealed class ScriptLineNumberMargin : Control
         RefreshLayout();
     }
 
-    /// <summary>只格式化当前可见行的号码，使用对应原生行的基线。</summary>
+    /// <summary>Only the numbers on the currently visible rows are formatted, using the baseline of the corresponding native rows.</summary>
     public override void Render(DrawingContext context)
     {
         base.Render(context);
@@ -82,14 +82,14 @@ public sealed class ScriptLineNumberMargin : Control
         }
     }
 
-    /// <summary>按当前原生布局的总行数预留完整数字宽度。</summary>
+    /// <summary>Reserve the full width of the numbers according to the total number of rows in the current native layout.</summary>
     protected override Size MeasureOverride(Size availableSize)
     {
         UpdateLayoutData();
         return new(desiredWidth, 0);
     }
 
-    /// <summary>恢复对当前模板部件的布局和滚动订阅。</summary>
+    /// <summary>Restored layout and scrolling functionality for the current template component.</summary>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -97,7 +97,7 @@ public sealed class ScriptLineNumberMargin : Control
         RefreshLayout();
     }
 
-    /// <summary>模板重建或宿主移除时释放订阅和原生布局引用。</summary>
+    /// <summary>Releases subscriptions and native layout references when the template is recreated or the host is removed.</summary>
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         Unsubscribe();

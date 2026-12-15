@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings.AudioAnalysis;
 
-/// <summary>音频分析页可独立确认或恢复的数字草稿。</summary>
+/// <summary>The audio analysis page allows for the independent verification or restoration of digital drafts.</summary>
 public enum AudioAnalysisSettingsField
 {
     MAXIMUM_WORKERS,

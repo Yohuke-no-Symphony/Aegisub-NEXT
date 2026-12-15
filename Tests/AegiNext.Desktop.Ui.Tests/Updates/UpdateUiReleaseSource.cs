@@ -10,7 +10,7 @@ internal sealed class UpdateUiReleaseSource(Func<UpdateChannel, CancellationToke
     internal int CallCount => Volatile.Read(ref callCount);
     internal TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>返回受测试控制的发布结果并记录请求次数。</summary>
+    /// <summary>Returns the results of the testing conducted by the tester, along with the number of requests made.</summary>
     public Task<UpdateRelease?> GetLatestAsync(UpdateChannel channel, CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref callCount);

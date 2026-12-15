@@ -124,7 +124,7 @@ internal sealed partial class WorkbenchSession
         calibration.Validate();
         if (AudioClock is not { Quality: not AudioClockQuality.UNAVAILABLE } clock || !calibration.Matches(clock))
         {
-            throw new InvalidOperationException("校准目标已不是当前音频输出设备。");
+            throw new InvalidOperationException("The target device for calibration is no longer the current audio output device.");
         }
         UpdatePreferences(value => value with
         {

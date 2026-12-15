@@ -6,7 +6,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace AegiNext.Export.Presets;
 
-/// <summary>严格、版本化的 .aegiexports UTF-8 交换文件和个人库原子存储。</summary>
+/// <summary>Strict, versioned .aegiexports UTF-8 exchange files and individual library atomic storage.</summary>
 public static class VideoExportPresetStore
 {
     public const int MAXIMUM_FILE_BYTES = 4 * 1024 * 1024;
@@ -14,7 +14,7 @@ public static class VideoExportPresetStore
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
     private static readonly JsonSerializerOptions options = CreateOptions();
 
-    /// <summary>有界读取并完整验证压制预设；文件不存在时保留对应 I/O 异常。</summary>
+    /// <summary>Rendered video export the preset is fully verified; retain corresponding I/O exceptions if the file does not exist.</summary>
     public static async Task<VideoExportPresetCollection> LoadAsync(string path,
         CancellationToken cancellationToken = default)
     {
@@ -23,7 +23,7 @@ public static class VideoExportPresetStore
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
         if (stream.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("压制预设文件超过 4 MiB。");
+            throw new InvalidDataException("The rendered video export preset file exceeds 4 MiB.");
         }
 
         using var buffer = new MemoryStream(checked((int)stream.Length));
@@ -33,7 +33,7 @@ public static class VideoExportPresetStore
         {
             if (buffer.Length + read > MAXIMUM_FILE_BYTES)
             {
-                throw new InvalidDataException("压制预设文件超过 4 MiB。");
+                throw new InvalidDataException("The rendered video export preset file exceeds 4 MiB.");
             }
 
             buffer.Write(chunk, 0, read);
@@ -44,7 +44,7 @@ public static class VideoExportPresetStore
         return Deserialize(buffer.ToArray());
     }
 
-    /// <summary>验证完整集合后原子替换目标文件；提交前失败或取消保留旧文件并清理暂存。</summary>
+    /// <summary>After verifying the complete set, perform atomic replacement on the target file. If the operation fails before committing, retain the old file and clear the temporary storage.</summary>
     public static async Task SaveAsync(VideoExportPresetCollection collection, string path,
         CancellationToken cancellationToken = default)
     {
@@ -74,25 +74,25 @@ public static class VideoExportPresetStore
         }
     }
 
-    /// <summary>验证身份、名称和完整参数后生成容量受限的 UTF-8 交换文档。</summary>
+    /// <summary>After verifying the identity, name, and all parameters, a capacity-limited UTF-8 switch document is generated.</summary>
     public static byte[] Serialize(VideoExportPresetCollection collection)
     {
         VideoExportPresetValidator.Validate(collection);
         var bytes = JsonSerializer.SerializeToUtf8Bytes(collection, options);
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("压制预设文件超过 4 MiB。");
+            throw new InvalidDataException("The rendered video export preset file exceeds 4 MiB.");
         }
 
         return bytes;
     }
 
-    /// <summary>拒绝非法 UTF-8、重复、未知、缺失字段、整数枚举和未支持的版本或参数。</summary>
+    /// <summary>Reject illegal UTF-8, duplicate, unknown, missing fields, integer enumerations, and unsupported versions or parameters.</summary>
     public static VideoExportPresetCollection Deserialize(ReadOnlySpan<byte> json)
     {
         if (json.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("压制预设文件超过 4 MiB。");
+            throw new InvalidDataException("The rendered video export preset file exceeds 4 MiB.");
         }
 
         try
@@ -102,13 +102,13 @@ public static class VideoExportPresetStore
             RejectDuplicateKeys(document.RootElement);
             var normalized = Migrate(document.RootElement);
             var collection = normalized.Deserialize<VideoExportPresetCollection>(options) ??
-                             throw new JsonException("压制预设库不能为 null。");
+                             throw new JsonException("The rendered video export preset cannot be null.");
             VideoExportPresetValidator.Validate(collection);
             return collection;
         }
         catch (Exception error) when (error is JsonException or ArgumentException or OverflowException)
         {
-            throw new InvalidDataException("压制预设必须使用有效的 UTF-8 JSON。", error);
+            throw new InvalidDataException("The rendered video export preset must use valid UTF-8 JSON.", error);
         }
     }
 
@@ -122,7 +122,7 @@ public static class VideoExportPresetStore
 
         if (!root.TryGetProperty("presets", out var presets) || presets.ValueKind != JsonValueKind.Array)
         {
-            throw new JsonException("旧版压制预设集合无效。");
+            throw new JsonException("The collection of old-fashioned rendered video export presets is no longer valid.");
         }
 
         foreach (var preset in presets.EnumerateArray())
@@ -131,7 +131,7 @@ public static class VideoExportPresetStore
                 settings.ValueKind != JsonValueKind.Object || !settings.TryGetProperty("codec", out var codec) ||
                 codec.ValueKind != JsonValueKind.String)
             {
-                throw new JsonException("旧版压制预设参数无效。");
+                throw new JsonException("The parameters of the old version of rendered video export preset are invalid.");
             }
 
             if (number == 1 && (!settings.TryGetProperty("crf", out var crf) ||
@@ -140,7 +140,7 @@ public static class VideoExportPresetStore
                 !LegacyChoice(settings, "audioMode", "Copy", "Aac", "None") ||
                 !LegacyChoice(settings, "rateControlMode", "CRF", "VBR", "CBR")))
             {
-                throw new JsonException("旧版压制预设参数不符合 v1 合同。");
+                throw new JsonException("The parameters of the old-fashioned rendered video export preset do not meet the requirements of the v1 contract.");
             }
         }
 
@@ -206,7 +206,7 @@ public static class VideoExportPresetStore
             {
                 if (!names.Add(property.Name))
                 {
-                    throw new JsonException($"重复的字段：{property.Name}");
+                    throw new JsonException($"Duplicated fields: {property.Name}");
                 }
 
                 RejectDuplicateKeys(property.Value);

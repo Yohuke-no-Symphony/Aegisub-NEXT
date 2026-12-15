@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.AudioAnalysis;
 
-/// <summary>保留分析方案草稿，普通参数即时提交，高级方案显式应用。</summary>
+/// <summary>Keep the draft of the analysis plan, commit the ordinary parameters immediately, and apply the advanced plan explicitly.</summary>
 public sealed class AudioAnalysisSettingsViewModel : ObservableObject
 {
     private readonly Dictionary<AudioAnalysisSettingsField, string> drafts = [];
@@ -17,7 +17,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
     private AudioAnalysisRecipe draftRecipe;
     private bool recipeInvalid;
 
-    /// <summary>从共享偏好创建独立的字段草稿。</summary>
+    /// <summary>Create independent fields from the shared preferences draft.</summary>
     public AudioAnalysisSettingsViewModel(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -223,7 +223,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         set => SetDraft(AudioAnalysisSettingsField.MAXIMUM_DECIBELS, value);
     }
 
-    /// <summary>确认单个数字，分析参数仍只写入草稿。</summary>
+    /// <summary>Confirming a single number, the analysis parameters are still only written to the draft.</summary>
     public bool Commit(AudioAnalysisSettingsField field)
     {
         if (field == AudioAnalysisSettingsField.MAXIMUM_WORKERS && UseAutomaticWorkers)
@@ -280,7 +280,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>恢复该字段最后确认的值，不重置其他草稿。</summary>
+    /// <summary>Restore the value confirmed last for this field, without resetting other drafts.</summary>
     public void Restore(AudioAnalysisSettingsField field)
     {
         SetDraft(field, Format(ReadValue(field)));
@@ -288,7 +288,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>验证全部高级草稿并请求应用；相同方案也允许显式重新生成。</summary>
+    /// <summary>Verify all advanced drafts and request application; the same process also allows for explicit regeneration.</summary>
     public bool ApplyRecipe()
     {
         var valid = true;
@@ -307,7 +307,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>普通参数恢复默认立即生效，高级默认保留为待应用草稿。</summary>
+    /// <summary>For common parameters, the default settings take effect immediately. For advanced parameters, the default settings are retained and remain in the draft state until they are applied.</summary>
     public void Reset()
     {
         var defaults = new AudioAnalysisPreferences();
@@ -343,7 +343,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>回填共享偏好，保留未确认原文及尚未应用的高级草稿。</summary>
+    /// <summary>Backfill shared preferences to retain the unconfirmed original text and advanced drafts that have not yet been applied.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         value.Validate();
@@ -369,7 +369,7 @@ public sealed class AudioAnalysisSettingsViewModel : ObservableObject
         RefreshRecipe();
     }
 
-    /// <summary>刷新动态说明及窗函数名称，不提交草稿。</summary>
+    /// <summary>Refresh the dynamic description and window function names. Do not commit the draft.</summary>
     public void RefreshLanguage()
     {
         foreach (var choice in WindowChoices)

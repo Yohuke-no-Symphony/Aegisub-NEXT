@@ -3,10 +3,10 @@ using AegiNext.Core.Presets;
 
 namespace AegiNext.Application.Tests.Presets;
 
-/// <summary>样式交换文件整批导入的提交边界。</summary>
+/// <summary>The commit boundary for the batch import of style exchange files.</summary>
 public sealed class SubtitleStyleBatchImportTests
 {
-    /// <summary>多个文件的全部样式在一次提交后可从磁盘读回。</summary>
+    /// <summary>All styles of multiple files can be read back from the disk after being committed at once.</summary>
     [Fact]
     public async Task MultipleFilesCommitAllPresetsAndCanBeReadBack()
     {
@@ -30,7 +30,7 @@ public sealed class SubtitleStyleBatchImportTests
         Assert.Equal(library.Snapshot.Presets.Select(item => item.Id), readBack.Presets.Select(item => item.Id));
     }
 
-    /// <summary>后续损坏文件不得使之前已读取的文件部分入库。</summary>
+    /// <summary>Any subsequent damage to the files must ensure that the portions of the files that have already been read are not lost.</summary>
     [Fact]
     public async Task LaterInvalidFilePreservesSnapshotAndDisk()
     {
@@ -52,7 +52,7 @@ public sealed class SubtitleStyleBatchImportTests
         Assert.Empty(Directory.GetFiles(directory.Path, "*.tmp"));
     }
 
-    /// <summary>跨文件名称或身份重复时整批拒绝。</summary>
+    /// <summary>If there are duplicates in file names or identities, the entire batch will be rejected.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -77,7 +77,7 @@ public sealed class SubtitleStyleBatchImportTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(TestStyleLibraryStorage.ManifestPath(libraryPath)));
     }
 
-    /// <summary>取消与空输入都不改变已有提交。</summary>
+    /// <summary>Canceling the commit does not change the existing commits at all.</summary>
     [Fact]
     public async Task CancellationAndEmptyBatchPreserveSnapshotAndDisk()
     {
@@ -99,7 +99,7 @@ public sealed class SubtitleStyleBatchImportTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(TestStyleLibraryStorage.ManifestPath(libraryPath)));
     }
 
-    /// <summary>文件选择期间库发生修改时，导出仍使用先前捕获的样式快照。</summary>
+    /// <summary>When the database is modified during file selection, the export still uses the previously captured snapshot.</summary>
     [Fact]
     public async Task SnapshotExportPreservesCapturedContentAfterLibraryChanges()
     {
@@ -123,7 +123,7 @@ public sealed class SubtitleStyleBatchImportTests
         Assert.Equal(bytes, await File.ReadAllBytesAsync(TestStyleLibraryStorage.ManifestPath(libraryPath)));
     }
 
-    /// <summary>单条快照导出禁止写回当前库，非法内容不替换既有目标。</summary>
+    /// <summary>Exporting a single snapshot prohibits writing back to the current database. Illegal content will not be replaced by existing targets.</summary>
     [Fact]
     public async Task SnapshotExportCannotOverwriteLibraryAndInvalidContentPreservesDestination()
     {

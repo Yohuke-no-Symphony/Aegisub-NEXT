@@ -2,11 +2,11 @@ using AegiNext.Desktop.Panels.Export;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证独立封装方式不会提交或丢失烧录参数草稿。</summary>
+/// <summary>Verified that the independent packaging method does not result in the submission or loss of burn-in parameters. Draft.</summary>
 [Collection("Workspace session")]
 public sealed class SubtitleMuxSettingsTests
 {
-    /// <summary>方式往返保留全部烧录参数与原始草稿，不产生工程修改。</summary>
+    /// <summary>The method of round-trip retains all burn-in parameters and the original draft, without any changes to the project.</summary>
     [Fact]
     public async Task MethodRoundTripPreservesEncodingChoicesRawDraftsAndProjectIdentity()
     {
@@ -43,7 +43,7 @@ public sealed class SubtitleMuxSettingsTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>封装跳过隐藏参数校验，回到烧录后同一非法活动字段继续阻止提交。</summary>
+    /// <summary>The mux skips the validation of hidden parameters, and continues to prevent the commit of the same illegal activity fields after burning.</summary>
     [Theory]
     [InlineData(0, 0, "invalid quality", "8", "192", "QualityInput")]
     [InlineData(1, 0, "20", "invalid video bitrate", "192", "VideoBitrateInput")]

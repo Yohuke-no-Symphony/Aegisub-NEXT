@@ -121,7 +121,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         Window?.Close();
     }
 
-    /// <summary>关闭设置并解除窗口、共享资源与工程会话事件。</summary>
+    /// <summary>Close the settings and disable window, shared resources, and project session events.</summary>
     public void Dispose()
     {
         if (disposed)
@@ -484,7 +484,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         {
             if (active is null)
             {
-                throw new InvalidOperationException("音频校准需要已打开媒体的工作台。");
+                throw new InvalidOperationException("Open media in the workbench before calibrating the audio device.");
             }
             await active.SetAudioCalibrationAsync(e.Calibration);
             RefreshMediaSettings();

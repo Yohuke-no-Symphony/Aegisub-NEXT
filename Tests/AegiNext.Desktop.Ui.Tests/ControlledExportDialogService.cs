@@ -24,7 +24,7 @@ internal sealed class ControlledExportDialogService : IWorkbenchDialogService
     internal SubtitleConversionReview? ConversionReview { get; private set; }
     internal void ResolveOutput(string? path) => output.TrySetResult(path);
 
-    /// <summary>本上下文不选择输入资源。</summary>
+    /// <summary>No resources have been selected for input in this context.</summary>
     public Task<IReadOnlyList<string>> OpenFilesAsync(string title, string typeName, string[] patterns) => Task.FromResult<IReadOnlyList<string>>([]);
     public Task<string?> OpenFolderAsync(string title) => Task.FromResult<string?>(null);
     public Task<int?> ShowIntegerInputAsync(IntegerInputRequest request, CancellationToken cancellationToken = default)
@@ -37,7 +37,7 @@ internal sealed class ControlledExportDialogService : IWorkbenchDialogService
 
     public Task<string?> OpenFileAsync(string title, string typeName, string[] patterns) => Task.FromResult<string?>(null);
 
-    /// <summary>等待测试显式确认或取消输出路径。</summary>
+    /// <summary>Wait for explicit confirmation from the tester regarding the output path.</summary>
     public Task<string?> SaveFileAsync(string title, string typeName, string[] patterns, string extension,
         string suggestedName, string? suggestedDirectory = null)
     {
@@ -54,7 +54,7 @@ internal sealed class ControlledExportDialogService : IWorkbenchDialogService
         return output.Task;
     }
 
-    /// <summary>记录错误提示，并按测试要求等待确认或关闭取消。</summary>
+    /// <summary>Record the error messages, and wait for confirmation or decision to be made according to the testing requirements.</summary>
     public Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -63,7 +63,7 @@ internal sealed class ControlledExportDialogService : IWorkbenchDialogService
         return PendingErrorAcknowledgement?.Task.WaitAsync(cancellationToken) ?? Task.CompletedTask;
     }
 
-    /// <summary>关闭上下文时明确丢弃未保存的测试工程。</summary>
+    /// <summary>When the context is closed, any unsaved test projects will be permanently deleted.</summary>
     public Task<int> ConfirmUnsavedAsync()
     {
         ConfirmationRequests++;
@@ -76,7 +76,7 @@ internal sealed class ControlledExportDialogService : IWorkbenchDialogService
         return Task.FromResult(false);
     }
 
-    /// <summary>记录纯文本转换损失，并等待测试选择或工程生命周期取消。</summary>
+    /// <summary>Record the text conversion losses and wait for the test selection or project lifecycle to be canceled.</summary>
     public async Task<bool> ConfirmSubtitleConversionAsync(SubtitleConversionReview review, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

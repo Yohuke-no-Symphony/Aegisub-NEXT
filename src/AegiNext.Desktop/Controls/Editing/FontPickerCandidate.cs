@@ -1,9 +1,9 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>宿主提供的字体候选及家族别名；控件不读取平台字体或全局服务。</summary>
+/// <summary>Font candidates and family aliases provided by the host. The control does not read platform fonts or global services.</summary>
 public sealed record FontPickerCandidate
 {
-    /// <summary>复制候选的别名，避免宿主刷新集合改变当前搜索快照。</summary>
+    /// <summary>Copy the candidate alias to avoid the host refreshing the collection and changing the current search snapshot.</summary>
     public FontPickerCandidate(FontSelection selection, IEnumerable<string>? aliases = null)
     {
         Selection = selection;

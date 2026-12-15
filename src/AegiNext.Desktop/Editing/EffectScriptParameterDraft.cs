@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>保留模板参数的原始输入和强类型候选，不持有工程或控件。</summary>
+/// <summary>Retain the original input of template parameters and strong-typed candidates, without holding any projects or controls.</summary>
 public sealed class EffectScriptParameterDraft : ObservableObject
 {
     private EffectScriptParameterValue original;
@@ -13,7 +13,7 @@ public sealed class EffectScriptParameterDraft : ObservableObject
     private string? error;
     private bool loading;
 
-    /// <summary>以声明及已绑定参数创建一个独立字段草稿。</summary>
+    /// <summary>Create a separate field as a draft by using declarations and bound parameters.</summary>
     public EffectScriptParameterDraft(EffectScriptParameter definition, EffectScriptParameterValue value)
     {
         Definition = definition;
@@ -93,7 +93,7 @@ public sealed class EffectScriptParameterDraft : ObservableObject
         private set => SetProperty(ref error, value);
     }
 
-    /// <summary>读取原文并检查参数类型及严格选项约束。</summary>
+    /// <summary>Read the original text and check the parameter types as well as the constraints imposed by strict options settings.</summary>
     public bool TryGetValue(out EffectScriptParameterValue value)
     {
         value = original;
@@ -123,10 +123,10 @@ public sealed class EffectScriptParameterDraft : ObservableObject
         }
     }
 
-    /// <summary>恢复此字段的上次已接受值。</summary>
+    /// <summary>Restore the last accepted value for this field.</summary>
     public void Restore() => Load(original);
 
-    /// <summary>只恢复向量的一个坐标，保留其他坐标尚未提交的输入。</summary>
+    /// <summary>It only recovers one coordinate of the vector, while keeping the other coordinates uncommitted.</summary>
     public void RestoreComponent(int component)
     {
         var draft = component switch { 0 => X, 1 => Y, _ => Z };
@@ -161,14 +161,14 @@ public sealed class EffectScriptParameterDraft : ObservableObject
         }
     }
 
-    /// <summary>载入一个明确选择，不改变其他字段。</summary>
+    /// <summary>Load a specific choice, without changing any other fields.</summary>
     public void Choose(EffectScriptParameterChoice choice)
     {
         LoadProjection(choice.Value);
         RawText = Format(choice.Value);
     }
 
-    /// <summary>接受已验证的事务值。</summary>
+    /// <summary>Accept the verified transaction values.</summary>
     public void Accept(EffectScriptParameterValue value)
     {
         original = value;

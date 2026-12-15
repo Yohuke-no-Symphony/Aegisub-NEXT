@@ -64,7 +64,7 @@ public sealed partial class SubtitleTimelineControl
         }
     }
 
-    /// <summary>接收最新频谱数据，保留已呈现图像直至对应的新位图就绪。</summary>
+    /// <summary>Receive the latest spectrum data, and retain the displayed images until the corresponding new bitmaps are ready.</summary>
     public void SetSpectrogram(SpectrogramData? value, SpectrogramData? overview = null)
     {
         if (spectrumDisposed || ReferenceEquals(spectrum, value) && ReferenceEquals(overviewSpectrumLayer.Source, overview))

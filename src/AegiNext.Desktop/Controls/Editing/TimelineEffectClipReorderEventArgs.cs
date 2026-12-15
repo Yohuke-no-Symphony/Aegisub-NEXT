@@ -2,7 +2,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>冻结同片段内特效行的完整身份、后继插入锚点及工程快照。</summary>
+/// <summary>Freezes the complete identity of the effect lines within the same clip, subsequent insertion of anchor points, and project snapshots.</summary>
 public sealed class TimelineEffectClipReorderEventArgs(TimelineEffectClipId id, TimelineEffectClipId? beforeId,
     ProjectDocument expectedDocument) : EventArgs
 {

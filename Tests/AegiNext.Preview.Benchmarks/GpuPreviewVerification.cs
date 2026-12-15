@@ -12,7 +12,7 @@ using SkiaSharp;
 
 namespace AegiNext.Preview.Benchmarks;
 
-/// <summary>真实硬件上的颜色/alpha/模糊/遮罩回读校验；与纯 CPU 基线逐像素比较。</summary>
+/// <summary>Validation of color/alpha/fuzz/mask readback on real hardware; compared with the pure CPU baseline per-pixel comparison.</summary>
 internal static class GpuPreviewVerification
 {
     internal static void Run(PreviewGraphicsContext graphics,
@@ -218,7 +218,7 @@ internal static class GpuPreviewVerification
                 {
                     throw new InvalidDataException("GPU converter did not preserve the delivered frame identity.", renderError);
                 }
-                // 缩放后的纹理插值和硬件 sRGB 量化允许少量末位差异，平均误差必须低于一个灰阶的 1/5。
+                // The scaled texture interpolation and hardware sRGB quantization allow a small amount of last-digit differences. The average error must be less than 1/5 of a gray level.
                 CheckByteDifference("converter-interactive-" + interactive, expected.Pixels.ToArray(), actual.Pixels.ToArray(), 5, 0.2);
             }
             GpuPlaybackVerification.Run(mediaPath, masked, feature).GetAwaiter().GetResult();

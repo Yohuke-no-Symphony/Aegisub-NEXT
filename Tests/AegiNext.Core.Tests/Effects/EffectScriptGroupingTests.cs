@@ -88,7 +88,7 @@ public sealed class EffectScriptGroupingTests
 
         Assert.Equal(scope.Line, error.Line);
         Assert.Equal(scope.Column, error.Column);
-        Assert.Contains("字素", error.Message);
+        Assert.Contains("grapheme", error.Message);
     }
 
     [Fact]
@@ -160,7 +160,9 @@ public sealed class EffectScriptGroupingTests
     {
         var scope = Scope() with { Target = new(EffectScriptTargetKind.RANGE, start, count) };
 
-        AssertLocatedError(scope, new() { Text = "ABC" });
+        var error = AssertLocatedError(scope, new() { Text = "ABC" });
+
+        Assert.True(error.IsSubtitleTargetError);
     }
 
     [Fact]
@@ -184,7 +186,7 @@ public sealed class EffectScriptGroupingTests
             new() { Text = "😀X", AnimationRanges = [range] }, new(AnimationProperty.SCALE, TextRangeId: range.Id)));
 
         Assert.Equal(scope.Line, error.Line);
-        Assert.Contains("字素", error.Message);
+        Assert.Contains("grapheme", error.Message);
     }
 
     [Theory]

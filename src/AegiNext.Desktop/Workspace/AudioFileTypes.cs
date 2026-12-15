@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Desktop.Workspace;
 
-/// <summary>“打开音频”对话框与拖放接受的纯音频扩展名；实际可用性仍由探测决定。</summary>
+/// <summary>The "Open Audio" dialog box supports pure audio files with certain file extensions. However, actual availability is still determined by the system's detection mechanisms.</summary>
 internal static class AudioFileTypes
 {
     private static ImmutableArray<string> Extensions { get; } =

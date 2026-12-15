@@ -64,7 +64,7 @@ internal sealed class EffectScriptV2Parser
                 var header = headerPattern.Match(text);
                 if (!header.Success)
                 {
-                    throw new EffectScriptException("首条指令应为 effect \"稳定标识\" version 2。", line, column);
+                    throw new EffectScriptException("The first directive must be effect \"id\" version 2, using a stable effect ID.", line, column);
                 }
                 id = header.Groups["id"].Value;
             }
@@ -74,7 +74,7 @@ internal sealed class EffectScriptV2Parser
                 {
                     "short-clip compress" => EffectScriptShortClipPolicy.COMPRESS,
                     "short-clip reject" => EffectScriptShortClipPolicy.REJECT,
-                    _ => throw new EffectScriptException("应显式指定 short-clip compress 或 short-clip reject。", line, column)
+                    _ => throw new EffectScriptException("It is necessary to explicitly specify either \"short-clip compress\" or \"short-clip reject\".", line, column)
                 };
             }
             else if (scopeName is null)
@@ -91,7 +91,7 @@ internal sealed class EffectScriptV2Parser
                 {
                     if (++keyCount > EffectScriptValidator.MAXIMUM_KEYFRAMES)
                     {
-                        throw new EffectScriptException("关键帧数量超过脚本聚合预算。", line, column);
+                        throw new EffectScriptException("The keyframe count exceeds the total script budget.", line, column);
                     }
                     keys.Add(EffectScriptParser.ParseKeyframe(text, line, column));
                 }
@@ -121,15 +121,15 @@ internal sealed class EffectScriptV2Parser
         }
         if (id is null || policy is null)
         {
-            throw new EffectScriptException("缺少脚本标识或短片段规则。");
+            throw new EffectScriptException("Missing script identifier or short clip rules.");
         }
         if (segmentName is not null)
         {
-            throw new EffectScriptException("时间段缺少 end。", segmentLine, segmentColumn);
+            throw new EffectScriptException("The time period lacks a \"end\" marker.", segmentLine, segmentColumn);
         }
         if (scopeName is not null)
         {
-            throw new EffectScriptException("作用范围缺少 end。", scopeLine, scopeColumn);
+            throw new EffectScriptException("The scope of action lacks a \"end\" parameter.", scopeLine, scopeColumn);
         }
         var result = new EffectScript(id, policy.Value, []) { Version = 2, Scopes = scopes.ToImmutable() };
         EffectScriptValidator.Validate(result);
@@ -141,16 +141,16 @@ internal sealed class EffectScriptV2Parser
         var scope = scopePattern.Match(text);
         if (!scope.Success)
         {
-            throw new EffectScriptException("应开始 scope 名称 current、subtitle 或 range(一基起点, 数量)。", line, column);
+            throw new EffectScriptException("Start with \"scope name current\", \"scope name subtitle\", or \"scope name range(start, count)\". The range start is one-based.", line, column);
         }
         if (scopes.Count >= EffectScriptValidator.MAXIMUM_SCOPES)
         {
-            throw new EffectScriptException("作用范围数量超过预算。", line, column);
+            throw new EffectScriptException("The scope count exceeds the budget.", line, column);
         }
         scopeName = scope.Groups["name"].Value;
         if (!scopeNames.Add(scopeName))
         {
-            throw new EffectScriptException("作用范围名称不能重复。", line, column + scope.Groups["name"].Index);
+            throw new EffectScriptException("The name of the scope of action must be unique.", line, column + scope.Groups["name"].Index);
         }
         target = ParseTarget(scope.Groups["target"].Value, line, column + scope.Groups["target"].Index);
         unit = new(EffectScriptUnitKind.GROUP);
@@ -169,11 +169,11 @@ internal sealed class EffectScriptV2Parser
         var segment = segmentPattern.Match(text);
         if (!segment.Success)
         {
-            throw new EffectScriptException("应开始 segment 名称 fixed 时长 或 segment 名称 flex 权重。", line, column);
+            throw new EffectScriptException("Start with \"segment name fixed duration\" or \"segment name flex weight\".", line, column);
         }
         if (++segmentCount > EffectScriptValidator.MAXIMUM_SEGMENTS)
         {
-            throw new EffectScriptException("时间段数量超过脚本聚合预算。", line, column);
+            throw new EffectScriptException("The segment count exceeds the total script budget.", line, column);
         }
         fieldsClosed = true;
         segmentName = segment.Groups["name"].Value;
@@ -188,7 +188,7 @@ internal sealed class EffectScriptV2Parser
         ParseModifiers(modifiers.Value, line, column + modifiers.Index);
         if (!fixedDuration.HasValue && pingPong && !cycleDuration.HasValue)
         {
-            throw new EffectScriptException("自由段的 pingpong 必须同时指定 cycle 时长。", line, column);
+            throw new EffectScriptException("Using pingpong in a flex segment requires a cycle duration.", line, column);
         }
         segmentLine = line;
         segmentColumn = column;
@@ -209,7 +209,7 @@ internal sealed class EffectScriptV2Parser
             var token = ReadWord(text, ref offset);
             if (!seen.Add(token))
             {
-                throw new EffectScriptException("时间段修饰不能重复。", line, column + start);
+                throw new EffectScriptException("A segment modifier may be specified only once.", line, column + start);
             }
             switch (token)
             {
@@ -219,7 +219,7 @@ internal sealed class EffectScriptV2Parser
                 case "repeat":
                     if (!fixedDuration.HasValue)
                     {
-                        throw new EffectScriptException("repeat 仅用于固定段。", line, column + start);
+                        throw new EffectScriptException("The \"repeat\" parameter is used only for fixed segments.", line, column + start);
                     }
                     EffectScriptV2Lexer.SkipWhitespace(text, ref offset);
                     var repeatStart = offset;
@@ -228,14 +228,14 @@ internal sealed class EffectScriptV2Parser
                 case "cycle":
                     if (fixedDuration.HasValue)
                     {
-                        throw new EffectScriptException("cycle 仅用于自由段。", line, column + start);
+                        throw new EffectScriptException("The \"cycle\" keyword is used only in the free section.", line, column + start);
                     }
                     EffectScriptV2Lexer.SkipWhitespace(text, ref offset);
                     var durationStart = offset;
                     cycleDuration = EffectScriptParser.ParseDuration(ReadWord(text, ref offset), line, column + durationStart);
                     break;
                 default:
-                    throw new EffectScriptException($"未知时间段修饰：{token}。", line, column + start);
+                    throw new EffectScriptException($"Unknown time period notation: {token}.", line, column + start);
             }
         }
     }
@@ -256,17 +256,17 @@ internal sealed class EffectScriptV2Parser
     {
         if (fieldsClosed)
         {
-            throw new EffectScriptException("作用范围字段只能声明在首个时间段之前。", line, column);
+            throw new EffectScriptException("Scope fields must appear before the first segment.", line, column);
         }
         var match = fieldPattern.Match(text);
         if (!match.Success)
         {
-            throw new EffectScriptException("应声明作用范围字段或开始时间段。", line, column);
+            throw new EffectScriptException("Expected a scope field or a segment declaration.", line, column);
         }
         var name = match.Groups["field"].Value;
         if (!fields.Add(name))
         {
-            throw new EffectScriptException("作用范围字段不能重复。", line, column);
+            throw new EffectScriptException("Scope fields must be unique.", line, column);
         }
         var value = match.Groups["value"].Value;
         var valueColumn = column + match.Groups["value"].Index;
@@ -286,7 +286,7 @@ internal sealed class EffectScriptV2Parser
                 {
                     "forward" => EffectScriptOrder.FORWARD,
                     "reverse" => EffectScriptOrder.REVERSE,
-                    _ => throw new EffectScriptException("order 应为 forward 或 reverse。", line, valueColumn)
+                    _ => throw new EffectScriptException("The value of \"order\" should be either \"forward\" or \"reverse\".", line, valueColumn)
                 };
                 break;
             case "state":
@@ -295,11 +295,11 @@ internal sealed class EffectScriptV2Parser
                     "normal" => SubtitleAnimationState.NORMAL,
                     "active" => SubtitleAnimationState.ACTIVE,
                     "inactive" => SubtitleAnimationState.INACTIVE,
-                    _ => throw new EffectScriptException("state 应为 normal、active 或 inactive。", line, valueColumn)
+                    _ => throw new EffectScriptException("The value of \"state\" should be \"normal\", \"active\", or \"inactive\".", line, valueColumn)
                 };
                 break;
             default:
-                throw new EffectScriptException($"未知作用范围字段：{name}。", line, column);
+                throw new EffectScriptException($"Unknown scope fields: {name}.", line, column);
         }
     }
 
@@ -318,7 +318,7 @@ internal sealed class EffectScriptV2Parser
         var count = ParsePositiveInteger(match.Groups["count"].Value, line, column + match.Groups["count"].Index);
         if ((long)start + count - 1 > int.MaxValue)
         {
-            throw new EffectScriptException("固定字素范围超出整数表示范围。", line, column);
+            throw new EffectScriptException("The fixed grapheme range exceeds the integer representation range.", line, column);
         }
         return new(EffectScriptTargetKind.RANGE, start, count);
     }
@@ -350,7 +350,7 @@ internal sealed class EffectScriptV2Parser
         {
             return ParseSplit(text[6..^1], line, column + 6);
         }
-        throw new EffectScriptException("unit 应为 group、grapheme、chunk(数量)、word、line、paragraph 或 split(字符串...)。", line, column);
+        throw new EffectScriptException("The value of \"unit\" can be either \"group\", \"grapheme\", \"chunk\"(quantity), \"word\", \"line\", \"paragraph\", or \"split\"(string…).", line, column);
     }
 
     private static EffectScriptUnit ParseSplit(string text, int line, int column)
@@ -365,7 +365,7 @@ internal sealed class EffectScriptV2Parser
             var delimiter = EffectScriptV2Lexer.ReadString(text, ref offset, line, column);
             if (!seen.Add(delimiter))
             {
-                throw new EffectScriptException("split 分隔符不能重复。", line, column + start);
+                throw new EffectScriptException("The split delimiter must not be repeated.", line, column + start);
             }
             delimiters.Add(delimiter);
             EffectScriptV2Lexer.SkipWhitespace(text, ref offset);
@@ -375,7 +375,7 @@ internal sealed class EffectScriptV2Parser
             }
             if (text[offset] != ',')
             {
-                throw new EffectScriptException("split 分隔符之间必须使用逗号。", line, column + offset);
+                throw new EffectScriptException("Separate split delimiters with commas.", line, column + offset);
             }
             offset++;
         }
@@ -386,7 +386,7 @@ internal sealed class EffectScriptV2Parser
     {
         if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var result) || result <= 0)
         {
-            throw new EffectScriptException("应使用可表示的正整数。", line, column);
+            throw new EffectScriptException("Use a positive integer within the supported range.", line, column);
         }
         return result;
     }

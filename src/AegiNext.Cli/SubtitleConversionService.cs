@@ -9,12 +9,12 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Cli;
 
-/// <summary>复用格式库、工程导入操作和共享 ASS 排版完成转换。</summary>
+/// <summary>The conversion of the reuse format library, project import operations, and sharing ASS layout has been completed.</summary>
 public sealed class SubtitleConversionService : ISubtitleConversionService
 {
     private readonly CliFontLibrary fontLibrary;
 
-    /// <summary>使用与桌面端相同的应用字体目录和有效效果库清单。</summary>
+    /// <summary>Uses the same application font directories and effective effect libraries as those used in the desktop version.</summary>
     public SubtitleConversionService() : this(new())
     {
     }
@@ -25,7 +25,7 @@ public sealed class SubtitleConversionService : ISubtitleConversionService
         this.fontLibrary = fontLibrary;
     }
 
-    /// <summary>读取严格 UTF-8 字幕或版本化工程，汇总导入和导出诊断。</summary>
+    /// <summary>Read the strict UTF-8 subtitle or versioned project, and summarize the import and export diagnostics.</summary>
     public async Task<SubtitleFormatWriteResult> ConvertAsync(string inputPath, string target, CancellationToken cancellationToken)
     {
         var extension = Path.GetExtension(inputPath);

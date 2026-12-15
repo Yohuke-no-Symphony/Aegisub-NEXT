@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>指定模态窗口的所有者、正文和可选初始尺寸。</summary>
+/// <summary>Specify the owner of the modal window, its text content, and optional initial dimensions.</summary>
 public record MessageBoxArgs
 {
     public required Window Owner { get; init; }

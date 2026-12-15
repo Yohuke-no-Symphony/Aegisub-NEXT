@@ -7,7 +7,7 @@ internal sealed class CancellingProjectAssetResolver(IProjectAssetResolver sourc
 {
     internal int OpenCount { get; private set; }
 
-    /// <summary>模拟资源读取完成时由更新的预览请求取消本次合成。</summary>
+    /// <summary>The synthesis is canceled due to an updated preview request, indicating that the resource reading process has been completed successfully.</summary>
     public Stream Open(ProjectAsset asset)
     {
         var stream = source.Open(asset);

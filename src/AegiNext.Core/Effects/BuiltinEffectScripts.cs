@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>从随程序嵌入的同一份样板读取内置脚本，避免文档与运行行为分叉。</summary>
+/// <summary>Read the built-in scripts from the same template that is included in the program. This ensures that the documentation is consistent with the actual behavior of the program.</summary>
 public static class BuiltinEffectScripts
 {
     private const string RESOURCE_PREFIX = "AegiNext.Effects.";
@@ -11,12 +11,12 @@ public static class BuiltinEffectScripts
 
     public static ImmutableArray<EffectScriptTemplate> Templates => templates.Value;
 
-    /// <summary>按稳定标识返回内置源文本和解析结果；未知标识明确失败。</summary>
+    /// <summary>Return the built-in source text and parsing results based on the stability flag. Unknown flags indicate a failure.</summary>
     public static EffectScriptTemplate Get(string id)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         return Templates.FirstOrDefault(template => string.Equals(template.Script.Id, id, StringComparison.Ordinal)) ??
-            throw new KeyNotFoundException($"内置特效脚本不存在：{id}。");
+            throw new KeyNotFoundException($"The built-in effect script does not exist: {id}.");
     }
 
     private static ImmutableArray<EffectScriptTemplate> Load()
@@ -26,13 +26,13 @@ public static class BuiltinEffectScripts
         foreach (var resource in assembly.GetManifestResourceNames().Where(name => name.StartsWith(RESOURCE_PREFIX, StringComparison.Ordinal) &&
                      name.EndsWith(RESOURCE_SUFFIX, StringComparison.Ordinal)).Order(StringComparer.Ordinal))
         {
-            using var stream = assembly.GetManifestResourceStream(resource) ?? throw new InvalidDataException($"内置脚本资源缺失：{resource}。");
+            using var stream = assembly.GetManifestResourceStream(resource) ?? throw new InvalidDataException($"Missing built-in script resources: {resource}.");
             using var reader = new StreamReader(stream);
             var source = reader.ReadToEnd();
             var script = EffectScriptParser.Parse(source);
             if (resource != RESOURCE_PREFIX + script.Id + RESOURCE_SUFFIX || result.Any(template => template.Script.Id == script.Id))
             {
-                throw new InvalidDataException($"内置脚本标识重复或与文件名不一致：{resource}。");
+                throw new InvalidDataException($"The built-in script identifier is duplicate or does not match the file name: {resource}.");
             }
 
             result.Add(new(source, script));
@@ -40,7 +40,7 @@ public static class BuiltinEffectScripts
 
         if (result.Count == 0)
         {
-            throw new InvalidDataException("没有随程序发布的内置特效脚本。");
+            throw new InvalidDataException("There are no built-in effect scripts that are included with the program.");
         }
 
         return result.ToImmutable();

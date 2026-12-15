@@ -3,10 +3,10 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Settings.Appearance;
 
-/// <summary>外观页面的编译绑定视图。</summary>
+/// <summary>The compiled view for the binding on the appearance page.</summary>
 public sealed partial class AppearanceSettingsView : UserControl
 {
-    /// <summary>先隔离父级上下文，再加载外观页面的编译绑定。</summary>
+    /// <summary>First, isolate the parent context, and then load the compiled bindings for the appearance page.</summary>
     public AppearanceSettingsView()
     {
         DataContext = null;

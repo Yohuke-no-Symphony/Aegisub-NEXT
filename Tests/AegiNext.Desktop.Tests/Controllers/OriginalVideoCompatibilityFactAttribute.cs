@@ -1,10 +1,10 @@
 namespace AegiNext.Desktop.Tests.Controllers;
 
-/// <summary>显式启用用户原片的真实预览链路验证。</summary>
+/// <summary>The system has explicitly enabled the verification of the real preview link related to the user's original image.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class OriginalVideoCompatibilityFactAttribute : FactAttribute
 {
-    /// <summary>原生测试和原片路径须同时显式指定；启用后无效路径必须失败。</summary>
+    /// <summary>The native test and the original path must be explicitly specified at the same time; paths that are disabled will fail.</summary>
     public OriginalVideoCompatibilityFactAttribute()
     {
         if (Environment.GetEnvironmentVariable("AEGINEXT_RUN_DECODER_TESTS") != "1" ||

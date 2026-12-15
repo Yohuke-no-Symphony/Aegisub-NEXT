@@ -10,14 +10,14 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.EffectLibrary.Effects;
 
-/// <summary>特效页面的列表多选与编辑草稿切换适配。</summary>
+/// <summary>Adapting the switching between multiple selections and editing of drafts on the effect page.</summary>
 public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, IAsyncDisposable, IWorkbenchLocalKeyboardTarget
 {
     private EffectScriptLibraryViewModel? model;
     private ImmutableArray<EffectScriptLibraryItem> displayedItems;
     private bool synchronizingSelection;
 
-    /// <summary>隔离父级上下文，并以稳定标识同步本地列表选择。</summary>
+    /// <summary>Isolate the parent context, and synchronize the selected items in the local list using a stable identifier.</summary>
     public EffectScriptLibraryView() : this(null)
     {
     }

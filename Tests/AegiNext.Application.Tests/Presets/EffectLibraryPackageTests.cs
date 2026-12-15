@@ -130,7 +130,7 @@ public sealed class EffectLibraryPackageTests
 
         var error = Assert.Throws<InvalidDataException>(() => TestEffectLibraryPackageStore.Deserialize(bytes));
 
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -3,10 +3,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>效果轴上的关键帧选择或移动，时间相对层起点。</summary>
+/// <summary>The selection or movement of keyframes on the effect axis is relative to the starting point of the layer.</summary>
 public sealed class TimelineKeyframeEventArgs : EventArgs
 {
-    /// <summary>创建关键帧操作。</summary>
+    /// <summary>Create keyframes.</summary>
     public TimelineKeyframeEventArgs(Guid layerId, AnimationTrackTarget target, MediaTime oldTime, MediaTime newTime,
         AnimationValue? newValue = null, TimelineComponentMask components = TimelineComponentMask.FIRST)
     {
@@ -18,7 +18,7 @@ public sealed class TimelineKeyframeEventArgs : EventArgs
         Components = components;
     }
 
-    /// <summary>创建普通属性的关键帧操作。</summary>
+    /// <summary>Create keyframes for ordinary properties.</summary>
     public TimelineKeyframeEventArgs(Guid layerId, AnimationProperty property, MediaTime oldTime, MediaTime newTime,
         AnimationValue? newValue = null, TimelineComponentMask components = TimelineComponentMask.FIRST)
         : this(layerId, new AnimationTrackTarget(property), oldTime, newTime, newValue, components)
@@ -35,6 +35,6 @@ public sealed class TimelineKeyframeEventArgs : EventArgs
     public AnimationValue? NewValue { get; }
     public TimelineComponentMask Components { get; }
 
-    /// <summary>选择接收方完成草稿验证后允许控件开始手势。</summary>
+    /// <summary>After selecting the recipient and completing the draft verification, the control can start the gesture.</summary>
     public bool SelectionAccepted { get; set; }
 }

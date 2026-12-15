@@ -5,7 +5,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>整体清除所选片段的动画轨道，保留静态内容、运动路径和逐字高亮。</summary>
+    /// <summary>Highlights the animation tracks of the selected clips, while retaining the static content, motion paths, and word-by-word highlights.</summary>
     public static ProjectDocument ClearAnimationTracks(ProjectDocument document, IReadOnlyCollection<Guid> layerIds)
     {
         ProjectValidator.Validate(document);
@@ -13,7 +13,7 @@ public static partial class ProjectEditingOperations
         return ClearAnimationTracksCore(document, selection, null);
     }
 
-    /// <summary>整体清除指定图层同一属性的全部动画目标，包含各节点及两种轨道表示；未知身份整批拒绝。</summary>
+    /// <summary>Completely remove all animation targets with the same properties for the specified layer. This includes all nodes and both types of tracks. Unknown identities will be rejected entirely.</summary>
     public static ProjectDocument ClearAnimationTracks(ProjectDocument document, IReadOnlyCollection<Guid> layerIds,
         AnimationProperty property)
     {
@@ -26,12 +26,12 @@ public static partial class ProjectEditingOperations
         var selection = layerIds.ToHashSet();
         if (document.Layers.Count(layer => selection.Contains(layer.Id)) != selection.Count)
         {
-            throw new KeyNotFoundException("待清除动画的图层不存在。");
+            throw new KeyNotFoundException("The layer for which the animation needs to be removed does not exist.");
         }
         return ClearAnimationTracksCore(document, selection, property);
     }
 
-    /// <summary>原子清除完整目标的动画，保留同属性的其他文本范围、状态和蒙版节点。</summary>
+    /// <summary>The animation shows the atomic removal of a complete target, while retaining other text ranges, states, and mask nodes with the same properties.</summary>
     public static ProjectDocument ClearAnimationTracks(ProjectDocument document, IReadOnlyCollection<Guid> layerIds,
         AnimationTrackTarget target)
     {

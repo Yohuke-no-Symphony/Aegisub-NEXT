@@ -1,10 +1,10 @@
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>持有本次解析的真实字体，指纹和绘制共享同一资源；实例限单线程使用。</summary>
+/// <summary>The actual fonts, fingerprints, and drawings used in this analysis are all shared across instances. Only one instance can use these resources at a time.</summary>
 public interface IFontNamePreviewFace : IDisposable
 {
     string Fingerprint { get; }
 
-    /// <summary>按指定名称和排版参数绘制透明字形；缺字时返回 null，不伪装为系统回退字体。</summary>
+    /// <summary>Draw transparent glyphs according to the specified name and layout parameters; returns null if no glyphs are available, and does not disguise them as system default fonts.</summary>
     FontNamePreview? Render(FontNamePreviewRequest request, CancellationToken token);
 }

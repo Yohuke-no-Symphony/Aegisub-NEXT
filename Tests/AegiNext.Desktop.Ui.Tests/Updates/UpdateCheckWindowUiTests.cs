@@ -13,7 +13,7 @@ using Markdown.Avalonia;
 
 namespace AegiNext.Desktop.Ui.Tests.Updates;
 
-/// <summary>验证更新窗口的实际 Markdown 呈现、外部链接和状态反馈。</summary>
+/// <summary>Verify the actual display of Markdown in the update window, as well as any external links and status notifications.</summary>
 public sealed class UpdateCheckWindowUiTests
 {
     private const string RELEASE_NOTES = """
@@ -33,7 +33,7 @@ public sealed class UpdateCheckWindowUiTests
         | Update check | Available |
         """;
 
-    /// <summary>发布说明转换为可读控件，并在深浅主题与窄窗口中支持滚动。</summary>
+    /// <summary>The release instructions have been converted into readable controls, and support scrolling in both dark-themed and narrow-window environments.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -103,7 +103,7 @@ public sealed class UpdateCheckWindowUiTests
         }
     }
 
-    /// <summary>非浏览器链接被拒绝，不会交给操作系统启动器执行。</summary>
+    /// <summary>Non-browser links are rejected and will not be processed by the operating system.</summary>
     [AvaloniaTheory]
     [InlineData("file:///tmp/update-fixture.txt")]
     [InlineData("javascript:alert('fixture')")]
@@ -134,7 +134,7 @@ public sealed class UpdateCheckWindowUiTests
         }
     }
 
-    /// <summary>操作系统启动器抛出异常时提示保留在当前窗口，不泄漏命令异常。</summary>
+    /// <summary>When the operating system launcher throws an exception, it suggests retaining the current window to prevent leakage of command exceptions.</summary>
     [AvaloniaFact]
     public async Task LauncherExceptionsBecomeVisibleWindowFeedback()
     {
@@ -159,7 +159,7 @@ public sealed class UpdateCheckWindowUiTests
         }
     }
 
-    /// <summary>发布按钮和 Markdown 链接使用注入的启动器，失败原因保留在窗口中。</summary>
+    /// <summary>The release button and Markdown links utilize the injected launcher. The reason for the failure is indicated in the window.</summary>
     [AvaloniaFact]
     public async Task ReleaseAndMarkdownLinksUseTheLauncherAndReportFailures()
     {
@@ -202,7 +202,7 @@ public sealed class UpdateCheckWindowUiTests
         }
     }
 
-    /// <summary>无更新时显示本地化反馈，语言切换保留此次检查结果。</summary>
+    /// <summary>When there are no updates, localized feedback will be displayed. The check results remain unchanged even when the language is switched.</summary>
     [AvaloniaTheory]
     [InlineData((int)UpdateCheckStatus.UP_TO_DATE)]
     [InlineData((int)UpdateCheckStatus.NO_RELEASE)]

@@ -2,7 +2,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>以 UTF-16 区间选择完整文本元素；Start/End 相对字幕层内容原点，完成后保持高亮。</summary>
+/// <summary>Select the complete text element using the range of UTF-16; The highlight remains active relative to the content of the subtitle layer after selection.</summary>
 public sealed record KaraokeSegment(int Utf16Start, int Utf16Length, MediaTime Start, MediaTime End, SceneColor HighlightColor)
 {
     public Guid Id { get; init; } = Guid.NewGuid();

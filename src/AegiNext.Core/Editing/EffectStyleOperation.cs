@@ -3,14 +3,14 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>按统一栈顺序采样的文字样式操作；每个字素保留自己的上游富文本样式。</summary>
+/// <summary>Grapheme-based text style operations performed in a unified stack order; each grapheme retains its own upstream rich text style.</summary>
 public sealed record EffectStyleOperation(AnimationTrackTarget Target, int Utf16Start, int Utf16Length,
     AnimationValue Multiplier, AnimationValue Offset, Guid? InstanceId, int Line, int Column)
 {
     public double NativeToCanvasScale { get; init; } = 1;
     public bool IsNativeAssignment => InstanceId is null;
 
-    /// <summary>在上游当前属性上应用已采样的仿射值，并验证最终属性范围。</summary>
+    /// <summary>Apply the sampled affine values to the current properties at the upstream end, and verify that the final property range is within the desired limits.</summary>
     public AnimationValue Apply(AnimationValue input)
     {
         if (IsNativeAssignment)

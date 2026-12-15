@@ -5,10 +5,10 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Views;
 
-/// <summary>呈现应用图标、发布版本和版权许可信息。</summary>
+/// <summary>Display the application icon, release information, and copyright licensing details.</summary>
 public sealed partial class AboutWindow : Window
 {
-    /// <summary>创建使用当前程序集元数据的关于窗口。</summary>
+    /// <summary>Create a window that uses the metadata of the current assembly.</summary>
     public AboutWindow()
     {
         DataContext = new AboutViewModel();

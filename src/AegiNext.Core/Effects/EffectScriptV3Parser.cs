@@ -25,7 +25,7 @@ internal sealed class EffectScriptV3Parser
         ArgumentNullException.ThrowIfNull(source);
         if (source.Length > EffectScriptParser.MAXIMUM_SOURCE_CHARACTERS)
         {
-            throw new EffectScriptException("脚本超过 256 Ki 字符预算。");
+            throw new EffectScriptException("The script exceeds the budget of 256 Ki characters.");
         }
         var parser = new EffectScriptV3Parser();
         var rawLines = source.TrimStart('\uFEFF').Split('\n');
@@ -39,7 +39,7 @@ internal sealed class EffectScriptV3Parser
         }
         if (parser.lines.Count < 2 || !header.IsMatch(parser.lines[0].Text))
         {
-            throw new EffectScriptException("首条指令应为 effect \"稳定标识\" version 3。", parser.lines.Count > 0 ? parser.lines[0].Line : 1);
+            throw new EffectScriptException("The first directive must be effect \"id\" version 3, using a stable effect ID.", parser.lines.Count > 0 ? parser.lines[0].Line : 1);
         }
         var id = header.Match(parser.lines[0].Text).Groups["id"].Value;
         EffectScriptShortClipPolicy? policy = null;
@@ -58,25 +58,25 @@ internal sealed class EffectScriptV3Parser
             }
             if (policy.HasValue)
             {
-                throw Error(current, "short-clip 只能声明一次。");
+                throw Error(current, "The \"short-clip\" can only be declared once.");
             }
             policy = current.Text switch
             {
                 "short-clip compress" => EffectScriptShortClipPolicy.COMPRESS,
                 "short-clip reject" => EffectScriptShortClipPolicy.REJECT,
-                _ => throw Error(current, "应显式指定 short-clip compress 或 short-clip reject。")
+                _ => throw Error(current, "It is necessary to explicitly specify either \"short-clip compress\" or \"short-clip reject\".")
             };
             parser.offset++;
         }
         if (!policy.HasValue)
         {
-            throw new EffectScriptException("应显式指定 short-clip compress 或 short-clip reject。");
+            throw new EffectScriptException("It is necessary to explicitly specify either \"short-clip compress\" or \"short-clip reject\".");
         }
         var statements = parser.ReadStatements(0, 0);
         if (parser.offset != parser.lines.Count)
         {
             var extra = parser.lines[parser.offset];
-            throw new EffectScriptException("多余的块结束指令。", extra.Line, extra.Column);
+            throw new EffectScriptException("Extra block termination instructions.", extra.Line, extra.Column);
         }
         var script = new EffectScript(id, policy.Value, []) { Version = 3, Parameters = parser.parameters.ToImmutableArray(), Statements = statements };
         _ = EffectScriptParameterBinder.Bind(script);
@@ -91,7 +91,7 @@ internal sealed class EffectScriptV3Parser
         var value = EffectScriptExpressionEvaluator.Evaluate(expression, new Dictionary<string, EffectScriptEvaluationValue>());
         if (value.Kind == EffectScriptParameterKind.NUMBER && EffectScriptRational.From(value.Number.Decimal) != value.Number)
         {
-            throw new EffectScriptException("参数常量数字必须可精确表示为十进制数。");
+            throw new EffectScriptException("The parameter constant number must be a decimal number that can be expressed precisely.");
         }
         var parameter = value.Parameter;
         EffectScriptParameterBinder.Validate(parameter);
@@ -104,12 +104,12 @@ internal sealed class EffectScriptV3Parser
         var match = variable.Match(source.Text[4..].Trim());
         if (!match.Success)
         {
-            throw Error(source, "参数应为 var 名称 = 常量。");
+            throw Error(source, "The parameter should be in the form of var name = constant.");
         }
         var name = match.Groups["name"].Value;
         if (parameters.Any(parameter => parameter.Name == name) || name is "clip" or "effect" or "group" or "base" or "true" or "false" or "and" or "or" or "not")
         {
-            throw Error(source, "参数名称重复或使用保留名称。");
+            throw Error(source, "The parameter names are duplicated or use reserved names.");
         }
         var parts = SplitModifiers(match.Groups["rest"].Value, ["label", "options", "suggest"]);
         var value = Constant(parts[0].Value, source);
@@ -121,14 +121,14 @@ internal sealed class EffectScriptV3Parser
         {
             if (!seen.Add(part.Name))
             {
-                throw Error(source, "参数元数据不能重复。");
+                throw Error(source, "The parameter metadata cannot be duplicated.");
             }
             if (part.Name == "label")
             {
                 var text = Constant(part.Value, source);
                 if (text.Kind != EffectScriptParameterKind.STRING)
                 {
-                    throw Error(source, "label 需要字符串。");
+                    throw Error(source, "The \"label\" field requires a string value.");
                 }
                 label = text.Text;
                 continue;
@@ -137,7 +137,7 @@ internal sealed class EffectScriptV3Parser
             if (choices.Any(choice => choice.Value.Kind != value.Kind) || choices.Select(choice => choice.Label).Distinct(StringComparer.Ordinal).Count() != choices.Length ||
                 choices.Select(choice => choice.Value).Distinct().Count() != choices.Length)
             {
-                throw Error(source, "参数选项类型必须一致，标签和值不能重复。");
+                throw Error(source, "All parameter options must have the same type. Labels and values must be unique.");
             }
             if (part.Name == "options")
             {
@@ -150,7 +150,7 @@ internal sealed class EffectScriptV3Parser
         }
         if (!options.IsEmpty && !suggestions.IsEmpty || !options.IsEmpty && !options.Any(choice => choice.Value == value))
         {
-            throw Error(source, "options 与 suggest 不能并存，默认值必须属于 options。");
+            throw Error(source, "Use either options or suggest. When options are present, the default value must be one of them.");
         }
         parameters.Add(new(name, value, options, suggestions, source.Line, source.Column) { Label = label });
     }
@@ -171,7 +171,7 @@ internal sealed class EffectScriptV3Parser
     {
         if (!text.StartsWith('[') || !text.EndsWith(']'))
         {
-            throw Error(source, "选项应为 [\"标签\":值, ...]。");
+            throw Error(source, "Use [\"label\": value, ...] for options.");
         }
         var choices = ImmutableArray.CreateBuilder<EffectScriptParameterChoice>();
         foreach (var item in SplitTopLevel(text[1..^1], ','))
@@ -179,13 +179,13 @@ internal sealed class EffectScriptV3Parser
             var pair = SplitTopLevel(item, ':');
             if (pair.Count != 2 || Constant(pair[0], source) is not { Kind: EffectScriptParameterKind.STRING, Text: { } label })
             {
-                throw Error(source, "每个选项需要字符串标签及常量值。");
+                throw Error(source, "Each option requires a string label and a constant value.");
             }
             choices.Add(new(label, Constant(pair[1], source)));
         }
         if (choices.Count == 0)
         {
-            throw Error(source, "选项列表不能为空。");
+            throw Error(source, "The list of options cannot be empty.");
         }
         return choices.ToImmutable();
     }
@@ -194,7 +194,7 @@ internal sealed class EffectScriptV3Parser
     {
         if (depth > 16)
         {
-            throw new EffectScriptException("声明块嵌套超过 16 层预算。");
+            throw new EffectScriptException("Block nesting exceeds the depth budget of 16.");
         }
         var result = ImmutableArray.CreateBuilder<EffectScriptStatement>();
         var fields = new HashSet<string>(StringComparer.Ordinal);
@@ -233,12 +233,12 @@ internal sealed class EffectScriptV3Parser
                 var match = loop.Match(text);
                 if (!match.Success)
                 {
-                    throw Error(source, "循环应为 for 名称 in range(start, stop[, step])。");
+                    throw Error(source, "The loop should be of the form for name in range(start, stop[, step]).");
                 }
                 var range = Expression(match.Groups["range"].Value, source, match.Groups["range"].Index);
                 if (range.Kind != EffectScriptExpressionKind.CALL || range.Text != "range" || range.Arguments.Length is < 2 or > 3)
                 {
-                    throw Error(source, "range 需要起点、半开终点及可选步长。");
+                    throw Error(source, "The range function requires a start and an exclusive stop, with an optional step.");
                 }
                 var body = ReadStatements(context, depth + 1);
                 End(source);
@@ -249,7 +249,7 @@ internal sealed class EffectScriptV3Parser
                 var match = namedBlock.Match(text);
                 if (!match.Success || !scopeNames.Add(match.Groups["name"].Value) || ++scopes > 128)
                 {
-                    throw Error(source, "作用范围声明无效、名称重复或超过 128 个源声明。");
+                    throw Error(source, "The scope declaration is invalid, the names are duplicated, or there are more than 128 source declarations.");
                 }
                 var target = ExpressionTarget(match.Groups["rest"].Value, source, match.Groups["rest"].Index, "current", "subtitle", "range");
                 var body = ReadStatements(1, depth + 1);
@@ -264,7 +264,7 @@ internal sealed class EffectScriptV3Parser
                 var space = rest.IndexOf(' ');
                 if (!match.Success || space < 0 || rest[..space] is not ("fixed" or "flex") || ++segments > 128)
                 {
-                    throw Error(source, "时间段声明无效或超过 128 个源声明。");
+                    throw Error(source, "The segment declaration is invalid, or the script declares more than 128 segments.");
                 }
                 var parts = SplitModifiers(rest[(space + 1)..], ["repeat", "cycle", "pingpong"]);
                 var amount = Expression(parts[0].Value, source, text.IndexOf(parts[0].Value, StringComparison.Ordinal));
@@ -276,7 +276,7 @@ internal sealed class EffectScriptV3Parser
                 {
                     if (!seen.Add(part.Name))
                     {
-                        throw Error(source, "时间段修饰符不能重复。");
+                        throw Error(source, "A segment modifier may be specified only once.");
                     }
                     if (part.Name == "repeat")
                     {
@@ -292,7 +292,7 @@ internal sealed class EffectScriptV3Parser
                     }
                     else
                     {
-                        throw Error(source, "pingpong 不带参数。");
+                        throw Error(source, "\"pingpong\" doesn't take any parameters.");
                     }
                 }
                 var body = ReadStatements(2, depth + 1);
@@ -303,7 +303,7 @@ internal sealed class EffectScriptV3Parser
             {
                 if (++keys > 4096)
                 {
-                    throw Error(source, "源关键帧超过 4096 个预算。");
+                    throw Error(source, "The script exceeds the budget of 4,096 source keyframes.");
                 }
                 result.Add(ReadKeyframe(source));
             }
@@ -314,7 +314,7 @@ internal sealed class EffectScriptV3Parser
                 var value = space > 0 ? text[(space + 1)..] : "";
                 if (!fields.Add(field) || field is not ("unit" or "delay" or "stagger" or "order" or "state"))
                 {
-                    throw Error(source, "未知、重复或位置无效的作用范围字段。");
+                    throw Error(source, "The scope field is unknown, duplicated, or in the wrong position.");
                 }
                 var expression = field switch
                 {
@@ -327,7 +327,7 @@ internal sealed class EffectScriptV3Parser
             }
             else
             {
-                throw Error(source, "当前声明块不允许此指令。");
+                throw Error(source, "This directive is not allowed in the current statement block.");
             }
         }
         return result.ToImmutable();
@@ -338,7 +338,7 @@ internal sealed class EffectScriptV3Parser
         var match = keyframe.Match(source.Text);
         if (!match.Success)
         {
-            throw Error(source, "关键帧应为 at 位置 属性 值 [插值]。");
+            throw Error(source, "Use \"at position property value [interpolation]\" for keyframes.");
         }
         var property = match.Groups["property"].Value;
         _ = EffectScriptParser.ParseProperty(property, source.Line, source.Column + match.Groups["property"].Index);
@@ -367,7 +367,7 @@ internal sealed class EffectScriptV3Parser
     {
         if (offset >= lines.Count || lines[offset].Text != "end")
         {
-            throw Error(source, "声明块缺少 end。");
+            throw Error(source, "The declaration block is incomplete; it lacks a \"end\" keyword.");
         }
         offset++;
     }
@@ -379,7 +379,7 @@ internal sealed class EffectScriptV3Parser
         var expression = allowed.Contains(text, StringComparer.Ordinal) ? String(text, source) : Expression(text, source, offset);
         if (expression.Kind == EffectScriptExpressionKind.CALL && !allowed.Contains(expression.Text, StringComparer.Ordinal))
         {
-            throw Error(source, "未知的目标或分组构造器。");
+            throw Error(source, "Unknown targets or group constructors.");
         }
         return expression;
     }

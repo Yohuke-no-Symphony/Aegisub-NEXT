@@ -3,7 +3,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>实际绘制内容与编辑画布共享的局部边界、轴心及父子变换；字形边界不包括描边和阴影。</summary>
+/// <summary>The actual rendering content shares the local boundaries, axes, and parent-child transforms with the edited canvas. Glyph boundaries do not include outlines or shadows.</summary>
 public sealed record ProjectLayerGeometry(SKRect LocalBounds, SKPoint LocalPivot, SKPoint BasePosition,
     SKMatrix LocalToWorld, SKMatrix ParentToWorld, bool HasInk = true)
 {
@@ -30,23 +30,23 @@ public sealed record ProjectLayerGeometry(SKRect LocalBounds, SKPoint LocalPivot
         LocalToWorld.MapPoint(LocalBounds.Left, LocalBounds.Bottom)
     ];
 
-    /// <summary>使用各阶段前向可见条件映射局部点。</summary>
+    /// <summary>Use the conditions for forward visibility at each stage to determine the local points.</summary>
     public bool TryMapLocalPoint(SKPoint point, out SKPoint world) =>
         (ProjectionMapping ?? ProjectiveMapping.Affine(LocalToWorld)).TryMap(point, out world);
 
-    /// <summary>逆映射世界点，并拒绝已被近裁剪的源坐标。</summary>
+    /// <summary>Invert the world points and reject the source coordinates that have been trimmed.</summary>
     public bool TryUnmapWorldPoint(SKPoint point, out SKPoint local) =>
         (ProjectionMapping ?? ProjectiveMapping.Affine(LocalToWorld)).TryUnmap(point, out local);
 
-    /// <summary>将世界点逆映射至当前目标的父坐标，供冻结几何的拖动使用。</summary>
+    /// <summary>Map the world points inversely to the parent coordinates of the current target, for use in dragging during geometry freezing.</summary>
     public bool TryUnmapParentPoint(SKPoint point, out SKPoint parent) =>
         (ParentProjectionMapping ?? ProjectiveMapping.Affine(ParentToWorld)).TryUnmap(point, out parent);
 
-    /// <summary>将目标父坐标映射至世界坐标，并验证外层各阶段的前向可见条件。</summary>
+    /// <summary>Map the target parent coordinates to world coordinates, and verify the forward visibility conditions for each stage within the outer layer.</summary>
     public bool TryMapParentPoint(SKPoint point, out SKPoint world) =>
         (ParentProjectionMapping ?? ProjectiveMapping.Affine(ParentToWorld)).TryMap(point, out world);
 
-    /// <summary>按外层与文字局部变换逆映射测试可见字素，奇异变换不产生虚假命中。</summary>
+    /// <summary>Testing the inverse mapping of outer layers and local transformations on graphemes shows that strange transformations do not result in false hits.</summary>
     public bool ContainsWorldPoint(SKPoint point)
     {
         if (!HasInk)

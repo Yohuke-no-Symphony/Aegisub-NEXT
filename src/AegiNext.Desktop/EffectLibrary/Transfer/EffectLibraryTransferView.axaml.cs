@@ -3,10 +3,10 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>呈现效果库分享格式与逐行导入选择，保留宿主业务上下文。</summary>
+/// <summary>The presentation format for the library sharing options, along with the option to import data line by line, ensure that the context of the host services is preserved.</summary>
 public sealed partial class EffectLibraryTransferView : UserControl
 {
-    /// <summary>隔离初始化继承上下文，再加载编译绑定页面。</summary>
+    /// <summary>Initialize the isolation context, then load and compile the binding page.</summary>
     public EffectLibraryTransferView()
     {
         DataContext = null;

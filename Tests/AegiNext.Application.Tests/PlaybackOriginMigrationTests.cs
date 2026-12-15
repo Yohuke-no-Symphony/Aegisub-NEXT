@@ -39,7 +39,7 @@ public sealed class PlaybackOriginMigrationTests
         Assert.Throws<InvalidDataException>(() => ProjectStore.Deserialize(Encoding.UTF8.GetBytes(json.ToJsonString())));
     }
 
-    /// <summary>播放零点在版本 6 引入，后续版本升级不得再次执行旧字段迁移。</summary>
+    /// <summary>The playback origin feature was introduced in version 6. In subsequent versions, the old field migration cannot be performed again.</summary>
     [Fact]
     public void VersionSixPreservesConfirmedRationalPlaybackOriginDuringIdentityUpgrade()
     {
@@ -58,7 +58,7 @@ public sealed class PlaybackOriginMigrationTests
         Assert.Equal(original.Subtitles[0].End, restored.Subtitles[0].End);
     }
 
-    /// <summary>版本 6 已要求显式播放零点字段，缺失不得被升级默认为未知。</summary>
+    /// <summary>Version 6 requires the explicit playback of the origin field. If this field is missing, the upgrade will not be possible; the default value is unknown.</summary>
     [Fact]
     public void VersionSixStillRejectsMissingRequiredPlaybackOrigin()
     {

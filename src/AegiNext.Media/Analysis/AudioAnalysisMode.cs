@@ -1,11 +1,11 @@
 namespace AegiNext.Media.Analysis;
 
-/// <summary>区分完整样本分析与可跨缩放比例复用的近似缩略分析。</summary>
+/// <summary>It differentiates between analysis of complete samples and approximate thumbnail analyses that can be reused across different scaling ratios.</summary>
 public enum AudioAnalysisMode
 {
-    /// <summary>完整读取当前范围的波形样本，频谱按当前时间列分析。</summary>
+    /// <summary>Read the waveform samples within the current range in full, with the spectrum analyzed based on the current time.</summary>
     EXACT,
 
-    /// <summary>稀疏采样短窗口，允许重采样已有缩略图；结果不用于精确峰值判断。</summary>
+    /// <summary>Sparse sampling with short windows allows for resampling of existing thumbnails. The results are not used for determining precise peak values.</summary>
     PREVIEW
 }

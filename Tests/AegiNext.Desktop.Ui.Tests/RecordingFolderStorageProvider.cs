@@ -3,7 +3,7 @@ using Avalonia.Platform.Storage;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>记录本地目录选择请求并模拟取消。</summary>
+/// <summary>Record the request for selecting the local directory and simulate a cancellation.</summary>
 public class RecordingFolderStorageProvider : DispatchProxy
 {
     internal FolderPickerOpenOptions? Options { get; private set; }

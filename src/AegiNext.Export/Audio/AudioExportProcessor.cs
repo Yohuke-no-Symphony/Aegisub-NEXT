@@ -28,12 +28,12 @@ internal static class AudioExportProcessor
         if (selected is not { CodecType: "audio", Audio: { SampleRate: > 0, Channels: > 0 } audio } ||
             string.IsNullOrWhiteSpace(selected.CodecName))
         {
-            throw new InvalidDataException("源媒体没有可导出的选定音轨。");
+            throw new InvalidDataException("The source media does not have any selected tracks that can be exported.");
         }
 
         if (request.Format == AudioFileFormat.Mp3 && audio.Channels > 2)
         {
-            throw new NotSupportedException("MP3 仅支持单声道或立体声；请选择能保留当前声道的音频格式。");
+            throw new NotSupportedException("MP3 supports only mono or stereo. Choose an audio format that preserves the source channels.");
         }
 
         var arguments = new List<string>
@@ -66,7 +66,7 @@ internal static class AudioExportProcessor
                 ? Math.Clamp((double)position.Numerator / position.Denominator / ((double)end.Numerator / end.Denominator), 0, 1)
                 : (double?)null;
             progress?.Report(new(position, fraction, "encoding"));
-        }, cancellationToken, "无法将选定音轨保存为目标音频格式；未提交输出。").ConfigureAwait(false);
+        }, cancellationToken, "Could not save the selected audio track in the target format. Output was not committed.").ConfigureAwait(false);
 
         progress?.Report(new(MediaTime.Zero, null, "verifying"));
         var output = await probe.ProbeAsync(request.OutputPath, cancellationToken).ConfigureAwait(false);
@@ -76,14 +76,14 @@ internal static class AudioExportProcessor
             exported.CodecName != expectedCodec || outputAudio.Channels != audio.Channels ||
             request.Format is AudioFileFormat.Copy or AudioFileFormat.Wav or AudioFileFormat.Flac && outputAudio.SampleRate != audio.SampleRate)
         {
-            throw new InvalidDataException("输出文件未保留选定音轨的编码、采样率或声道，或包含额外媒体流；未提交输出。");
+            throw new InvalidDataException("The output file either failed to preserve the selected audio track codec, sample rate, or channels or contained extra streams. Output was not committed.");
         }
 
         var outputHash = await ReadDecodedHashAsync(ffmpeg, request.OutputPath, exported.Index, cancellationToken).ConfigureAwait(false);
         if (request.Format == AudioFileFormat.Copy && outputHash !=
             await ReadDecodedHashAsync(ffmpeg, sourcePath, selected.Index, cancellationToken).ConfigureAwait(false))
         {
-            throw new InvalidDataException("目标容器未原样保留音频内容或首尾采样裁剪；请选择 WAV、FLAC 或其他编码格式，未提交输出。");
+            throw new InvalidDataException("The target container did not preserve the audio content or its leading and trailing sample trimming. Choose WAV, FLAC, or another encoding format. Output was not committed.");
         }
 
         return new(selected.Index, exported.CodecName!, outputAudio.SampleRate!.Value, outputAudio.Channels!.Value, true);
@@ -99,7 +99,7 @@ internal static class AudioExportProcessor
         if (output.ExitCode != 0 || !hash.StartsWith("SHA256=", StringComparison.Ordinal) ||
             hash == "SHA256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         {
-            throw new InvalidDataException($"无法验证完整音频内容；未提交输出。{Environment.NewLine}{output.StandardError}");
+            throw new InvalidDataException($"Could not verify the full audio content. Output was not committed.{Environment.NewLine}{output.StandardError}");
         }
 
         return hash;

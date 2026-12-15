@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程素材库的逻辑分类及新图片导入策略，不表示磁盘目录结构。</summary>
+/// <summary>The logical classification of project materials and the strategy for importing new images do not represent the disk directory structure.</summary>
 public sealed record ProjectAssetLibrary
 {
     public bool AutoCopyToSources { get; init; } = true;

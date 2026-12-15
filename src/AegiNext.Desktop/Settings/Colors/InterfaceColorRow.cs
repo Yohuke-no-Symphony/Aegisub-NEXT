@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Colors;
 
-/// <summary>同一项界面颜色在浅色和深色主题中的独立输入草稿。</summary>
+/// <summary>The color of the same interface is independently set in both light and dark themes. Draft.</summary>
 public sealed class InterfaceColorRow(string labelKey, Func<InterfacePalette, string> read) : ObservableObject
 {
     public string Label => Localization.Get(labelKey);

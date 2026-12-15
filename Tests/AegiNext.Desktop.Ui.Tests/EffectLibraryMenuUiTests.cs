@@ -12,10 +12,10 @@ using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证效果库菜单根的语义文案、图标和实时菜单生命周期。</summary>
+/// <summary>Verified the semantic descriptions, icons, and real-time menu lifecycle aspects at the root level of the effect library menu.</summary>
 public sealed class EffectLibraryMenuUiTests
 {
-    /// <summary>完整和折叠菜单的实际根显示三语预期文案，保留图标、子项和工程状态。</summary>
+    /// <summary>The complete and folded menus display the expected multilingual text, along with icons, sub-items, and project status.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -72,7 +72,7 @@ public sealed class EffectLibraryMenuUiTests
         }
     }
 
-    /// <summary>原生根语言替换保留同一图标缓存和子命令；macOS 应用菜单复用该图标。</summary>
+    /// <summary>The native root language retains the same cache and sub-commands; macOS applies menu reuse for this icon.</summary>
     [AvaloniaFact]
     public async Task NativeLibraryBranchKeepsItsIconAndCommandsAcrossAllThreeLanguages()
     {
@@ -109,7 +109,7 @@ public sealed class EffectLibraryMenuUiTests
         }
     }
 
-    /// <summary>多个注册窗口借用同一效果库图标缓存，关闭附属窗口不会使主窗口图标失效。</summary>
+    /// <summary>Multiple registered windows share the same icon cache for the effect library. Closing auxiliary windows does not cause the main window icon to become invalid.</summary>
     [AvaloniaFact]
     public async Task RegisteredWindowsShareTheLibraryIconWithoutChangingItsLifetimeOnAuxiliaryClose()
     {

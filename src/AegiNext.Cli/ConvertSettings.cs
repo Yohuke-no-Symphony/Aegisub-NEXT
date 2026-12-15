@@ -3,7 +3,7 @@ using Spectre.Console.Cli;
 
 namespace AegiNext.Cli;
 
-/// <summary>ASS、SRT 与工程字幕转换参数。</summary>
+/// <summary>ASS, SRT and project subtitle conversion parameters.</summary>
 public sealed class ConvertSettings : CliCommandSettings
 {
     [CommandOption("--target <FORMAT>")]

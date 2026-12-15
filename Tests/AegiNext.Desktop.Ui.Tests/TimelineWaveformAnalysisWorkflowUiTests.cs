@@ -18,7 +18,7 @@ public sealed class TimelineWaveformAnalysisWorkflowUiTests
     public async Task RealWaveAnalyzesThroughThePanelAndWheelZoomRequestsFinerDataWithoutSeekingPlayback()
     {
         Assert.SkipUnless(Environment.GetEnvironmentVariable("AEGINEXT_RUN_AUDIO_TESTS") == "1",
-            "真实音频分析需设置 AEGINEXT_RUN_AUDIO_TESTS=1 并准备同配置原生音频库。");
+            "Audio analysis integration requires AEGINEXT_RUN_AUDIO_TESTS=1 and native audio libraries built with the same configuration.");
         var path = Path.Combine(Path.GetTempPath(), $"aeginext-waveform-workflow-{Guid.NewGuid():N}.wav");
         try
         {
@@ -67,7 +67,7 @@ public sealed class TimelineWaveformAnalysisWorkflowUiTests
             Assert.Same(previousDocument, context.Session.DocumentSnapshot);
             Assert.True(model.Waveform.Peaks.ToArray().Max() > 0.45F);
             Assert.True(timeline.ViewStart + timeline.Viewport.VisibleDuration <= 20,
-                $"缩放后的视口 [{timeline.ViewStart}, {timeline.ViewStart + timeline.Viewport.VisibleDuration}) 必须位于真实音频范围 [0, 20) 内。");
+                $"The zoomed viewport [{timeline.ViewStart}, {timeline.ViewStart + timeline.Viewport.VisibleDuration}) must be inside the actual audio range [0, 20).");
             model.IsSpectrumVisible = false;
             await context.Session.Analysis.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             timeline.SetAudioGraphPalette(new() { Waveform = "#FF0000FF" });
@@ -78,7 +78,7 @@ public sealed class TimelineWaveformAnalysisWorkflowUiTests
             Save(image);
             var colored = Enumerable.Range(first, last - first).Count(x => image.GetPixel(x, y).Red > 180 && image.GetPixel(x, y).Green < 80);
             Assert.True(colored >= (last - first) * 0.95,
-                $"有效音频视口内只有 {colored}/{last - first} 个像素列绘制了波形。");
+                $"The waveform covers only {colored}/{last - first} pixel columns in the valid audio viewport.");
 
             await context.Session.Analysis.ClearAsync();
             Assert.Null(model.Waveform);

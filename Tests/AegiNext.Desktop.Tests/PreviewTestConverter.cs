@@ -29,7 +29,7 @@ internal sealed class PreviewTestConverter : IVideoPreviewConverter
     }
 
     /// <summary>
-    /// 模拟进入后无法中断的原生转换，让控制器负责拒绝取消后迟到的结果。
+    /// The native conversion cannot be interrupted after simulation begins. It is the responsibility of the controller to reject any late results caused by this process.
     /// </summary>
     public SdrVideoFrame Convert(IVideoFrame frame, CancellationToken cancellationToken = default)
     {

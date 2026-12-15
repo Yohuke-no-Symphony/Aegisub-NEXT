@@ -3,10 +3,10 @@ using AegiNext.Desktop.Controllers;
 
 namespace AegiNext.Desktop.Tests.Controllers;
 
-/// <summary>播放调度成本以有限精度记录，避免连续反馈扩大时间分母。</summary>
+/// <summary>The playback scheduling costs are recorded with limited precision, thereby avoiding the need to continuously increase the time duration for feedback processes.</summary>
 public sealed class ObservedVideoPreparationCostTests
 {
-    /// <summary>成本向上舍入到时钟刻度，保留观测时间和正值。</summary>
+    /// <summary>The cost is rounded up to the nearest clock tick, while the observation time and positive values are retained.</summary>
     [Theory]
     [InlineData(1, 3, 3333334)]
     [InlineData(922337203685477581, long.MaxValue, 1000001)]
@@ -22,7 +22,7 @@ public sealed class ObservedVideoPreparationCostTests
         Assert.Equal(0, TimeSpan.TicksPerSecond % observation.Cost.Denominator);
     }
 
-    /// <summary>毫秒量级的大分母成本可安全参与调度相加。</summary>
+    /// <summary>Large denominator costs on the millisecond scale can be safely incorporated into the scheduling process.</summary>
     [Fact]
     public void SmallCostsWithLargeDenominatorsCanBeCombinedForScheduling()
     {
@@ -34,7 +34,7 @@ public sealed class ObservedVideoPreparationCostTests
         Assert.Equal(MediaTime.FromTimeSpan(TimeSpan.FromTicks(2000001)), lead);
     }
 
-    /// <summary>常见整数及 NTSC 帧率的长期唤醒反馈保持可表示。</summary>
+    /// <summary>Common integers and the long-term wake-up feedback capability at NTSC frame rate can be represented.</summary>
     [Theory]
     [InlineData(60, 1)]
     [InlineData(30000, 1001)]

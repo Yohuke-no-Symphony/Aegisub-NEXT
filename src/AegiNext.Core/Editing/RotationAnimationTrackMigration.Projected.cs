@@ -5,7 +5,7 @@ namespace AegiNext.Core.Editing;
 
 public static partial class RotationAnimationTrackMigration
 {
-    /// <summary>重组内部拆轴结果；同目标的原始 XYZ 轨道提供来源证据，缺失证据仍执行旧标量预算校验。</summary>
+    /// <summary>Reorganize the internal axis splitting results; provide source evidence for the original XYZ track of the same target. If there is a lack of evidence, continue to execute the old scalar budget validation.</summary>
     public static ImmutableArray<AnimationTrack> MergeProjected(ImmutableArray<AnimationTrack> tracks,
         AnimationTrackTarget target, SceneVector3 fallback, AnimationTrack? projectionSource = null)
     {
@@ -17,7 +17,7 @@ public static partial class RotationAnimationTrackMigration
         return MergeCore(tracks, target, fallback, projectionSource);
     }
 
-    /// <summary>重组一个图层的内部旋转分量；来源使用拆轴前的原轨道，并按范围、状态及节点完整身份隔离。</summary>
+    /// <summary>Reorganize the internal rotation components of a layer; use the original track before axis splitting as the source, and isolate them based on range, status, and complete node identities.</summary>
     public static ImmutableArray<AnimationTrack> NormalizeProjected(ProjectLayer layer, SubtitleLine? subtitle,
         ImmutableArray<AnimationTrack> projectionSources = default)
     {

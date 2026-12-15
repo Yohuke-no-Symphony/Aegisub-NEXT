@@ -4,12 +4,12 @@ using System.Text;
 
 namespace AegiNext.Media.Processes;
 
-/// <summary>运行具有超时、输出上限和进程树取消保障的媒体工具。</summary>
+/// <summary>Running media tools with timeout settings, maximum output limits, and process tree cancellation features.</summary>
 public static class MediaToolProcess
 {
     private static readonly TimeSpan cleanupTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>执行参数列表并等待退出；失败、超限或取消时回收子进程及其输出读取。</summary>
+    /// <summary>Execute the parameter list and wait for exit. If there is a failure, exceeding limits, or cancellation occurs, the sub-processes and their outputs will be reclaimed.</summary>
     public static Task<MediaToolProcessOutput> RunAsync(string executablePath, IReadOnlyList<string> arguments,
         TimeSpan timeout, int outputLimit, int errorLimit, CancellationToken cancellationToken) =>
         RunAsync(executablePath, arguments, timeout, outputLimit, errorLimit, cancellationToken, workingDirectory: null);

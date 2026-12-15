@@ -7,14 +7,14 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Probing;
 
 /// <summary>
-/// 通过固定版本的受限 ffprobe 进程建立完整实际 PTS 和关键帧索引。
+/// By using the fixed version of the restricted ffprobe process, complete actual PTS and keyframe indices are established.
 /// </summary>
 public sealed class FfprobeVideoTimingProbe
 {
     private readonly FfprobeOptions options;
 
     /// <summary>
-    /// 指定工具完整路径、扫描超时和输出预算；不会安装工具或执行 PATH 回退。
+    /// Specify the full path of the tool, scanning timeout, and output budget. The tool will not be installed, and PATH rollback will not be performed.
     /// </summary>
     public FfprobeVideoTimingProbe(FfprobeOptions options)
     {
@@ -23,7 +23,7 @@ public sealed class FfprobeVideoTimingProbe
     }
 
     /// <summary>
-    /// 扫描目标视频流全部显示帧；取消、超时和输出超限会终止并回收子进程。
+    /// All frames of the target video stream are displayed during scanning. Canceling the process, encountering a timeout, or exceeding the allowed output size will cause the sub-process to terminate and be reclaimed by the system.
     /// </summary>
     public async Task<VideoTimingIndex> ProbeAsync(string filePath, int streamIndex, MediaTime origin,
         CancellationToken cancellationToken = default)

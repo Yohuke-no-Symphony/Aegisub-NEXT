@@ -65,7 +65,7 @@ internal sealed class PreviewBackgroundCache
     {
         if (nextFrameTime is { } next && next <= time || reachedEnd && nextFrameTime is not null)
         {
-            throw new ArgumentException("缓存视频帧的显示区间无效。", nameof(nextFrameTime));
+            throw new ArgumentException("The display interval for cached video frames is invalid.", nameof(nextFrameTime));
         }
 
         lock (gate)

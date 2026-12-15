@@ -21,7 +21,7 @@ public sealed class EffectScriptExpressionBudgetTests
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptParameterValue.Parse(Sum("1", 65)));
 
         Assert.Contains("64", error.Message, StringComparison.Ordinal);
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
         Assert.True(error.Column > 0);
     }
 
@@ -42,8 +42,8 @@ public sealed class EffectScriptExpressionBudgetTests
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptParser.Parse(source));
 
         Assert.Contains("64", error.Message, StringComparison.Ordinal);
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("未知变量", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Unknown variable", error.Message, StringComparison.Ordinal);
         Assert.Equal(5, error.Line);
         Assert.True(error.Column > 1);
     }
@@ -54,7 +54,7 @@ public sealed class EffectScriptExpressionBudgetTests
         var error = Assert.Throws<EffectScriptException>(() => EffectScriptParameterValue.Parse($"vec2({Sum("1", 64)}, 0)"));
 
         Assert.Contains("64", error.Message, StringComparison.Ordinal);
-        Assert.Contains("预算", error.Message, StringComparison.Ordinal);
+        Assert.Contains("budget", error.Message, StringComparison.Ordinal);
     }
 
     private static string Sum(string term, int count) => string.Join(" + ", Enumerable.Repeat(term, count));

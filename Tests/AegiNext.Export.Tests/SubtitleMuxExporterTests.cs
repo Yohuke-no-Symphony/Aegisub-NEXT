@@ -138,8 +138,8 @@ public sealed class SubtitleMuxExporterTests
         if (rejected)
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new SubtitleMuxExporter().ExportAsync(request));
-            Assert.Contains("首尾采样裁剪", error.Message, StringComparison.Ordinal);
-            Assert.Contains("未提交", error.Message, StringComparison.Ordinal);
+            Assert.Contains("leading and trailing sample trimming", error.Message, StringComparison.Ordinal);
+            Assert.Contains("Output was not committed", error.Message, StringComparison.Ordinal);
             Assert.False(File.Exists(request.OutputPath));
         }
         else
@@ -208,8 +208,8 @@ public sealed class SubtitleMuxExporterTests
         if (extension == ".mp4")
         {
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new SubtitleMuxExporter().ExportAsync(request));
-            Assert.Contains("字幕", error.Message, StringComparison.Ordinal);
-            Assert.Contains("未提交", error.Message, StringComparison.Ordinal);
+            Assert.Contains("Subtitle", error.Message, StringComparison.Ordinal);
+            Assert.Contains("Output was not committed", error.Message, StringComparison.Ordinal);
             Assert.False(File.Exists(request.OutputPath));
         }
         else
@@ -229,7 +229,7 @@ public sealed class SubtitleMuxExporterTests
         using var fixture = await SubtitleMuxFixture.CreateAsync(".mkv");
         var request = fixture.Request(extension);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new SubtitleMuxExporter().ExportAsync(request));
-        Assert.Contains("不能原样保存", error.Message, StringComparison.Ordinal);
+        Assert.Contains("cannot preserve", error.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(request.OutputPath));
         Assert.Empty(Directory.GetDirectories(fixture.DirectoryPath, ".aeginext-export-*"));
     }

@@ -2,8 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>由宿主本地化展示的导入冲突原因。</summary>
-[SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目枚举成员采用 ALL_UPPER。")]
+/// <summary>The reasons for import conflicts, displayed in the local language of the host.</summary>
+[SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "The project enumeration members use ALL_UPPER.")]
 public enum EffectLibraryImportConflictReason
 {
     NONE,

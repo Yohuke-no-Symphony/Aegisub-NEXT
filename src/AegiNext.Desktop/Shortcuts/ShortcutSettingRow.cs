@@ -3,12 +3,12 @@ using System.Runtime.CompilerServices;
 
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>设置列表的一行，输入草稿与已提交绑定分离。</summary>
+/// <summary>In the row of the list, enter the draft and bind it separately from the committed items.</summary>
 public sealed class ShortcutSettingRow : INotifyPropertyChanged
 {
     private string gesture;
 
-    /// <summary>以稳定命令、已本地化名称和原手势创建可编辑行。</summary>
+    /// <summary>Create editable rows using stable commands, localized names, and original gestures.</summary>
     public ShortcutSettingRow(WorkbenchCommand command, string displayName, string gesture)
     {
         if (!Enum.IsDefined(command))
@@ -41,7 +41,7 @@ public sealed class ShortcutSettingRow : INotifyPropertyChanged
         }
     }
 
-    /// <summary>校验并生成独立绑定；配置级唯一性由 ShortcutConfiguration.Validate 验证。</summary>
+    /// <summary>Validate and generate independent bindings; uniqueness at the configuration level is verified by ShortcutConfiguration.Validate.</summary>
     public ShortcutBinding ToBinding(bool? isMacOs = null)
     {
         return new(Command, ShortcutConfiguration.NormalizeGesture(Gesture, isMacOs));

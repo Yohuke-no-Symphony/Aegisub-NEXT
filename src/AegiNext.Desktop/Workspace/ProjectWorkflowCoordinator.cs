@@ -457,7 +457,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
 
                     if (session.Controller.MediaInfo is null)
                     {
-                        throw new InvalidDataException("媒体信息不可用。");
+                        throw new InvalidDataException(Localization.Get("Workbench.MediaInformationUnavailable"));
                     }
                 }
                 catch (Exception error) when (error is not OperationCanceledException &&
@@ -608,7 +608,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 throw error;
             }
 
-            var media = session.Controller.MediaInfo ?? throw new InvalidDataException("媒体信息不可用。");
+            var media = session.Controller.MediaInfo ?? throw new InvalidDataException(Localization.Get("Workbench.MediaInformationUnavailable"));
             if (updateProject)
             {
                 var asset = await ProjectResources.ImportAsync(path, ProjectAssetKind.MEDIA, session.ProjectDirectory, context.CancellationToken);
@@ -666,7 +666,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             if (document.Media is not null)
             {
                 ProjectMediaBindingValidator.Validate(document,
-                    session.Controller.MediaInfo ?? throw new InvalidDataException("媒体信息不可用。"));
+                    session.Controller.MediaInfo ?? throw new InvalidDataException(Localization.Get("Workbench.MediaInformationUnavailable")));
             }
             await session.Controller.SeekAsync(previousPreview.Position);
         }
@@ -1154,7 +1154,7 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
                 }
 
                 ProjectMediaBindingValidator.Validate(document,
-                    session.Controller.MediaInfo ?? throw new InvalidDataException("媒体信息不可用。"));
+                    session.Controller.MediaInfo ?? throw new InvalidDataException(Localization.Get("Workbench.MediaInformationUnavailable")));
                 await session.Analysis.StartAsync(path);
             }
 

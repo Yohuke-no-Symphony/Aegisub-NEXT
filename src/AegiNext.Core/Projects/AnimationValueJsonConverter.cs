@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>为工程文件和媒体 worker 共用的标量、二维和三维向量以及线性 RGBA 编码。</summary>
+/// <summary>For use in project documents and media workers, scalar, two-dimensional, and three-dimensional vectors, as well as linear RGBA encoding.</summary>
 public sealed class AnimationValueJsonConverter : JsonConverter<AnimationValue>
 {
     /// <inheritdoc />

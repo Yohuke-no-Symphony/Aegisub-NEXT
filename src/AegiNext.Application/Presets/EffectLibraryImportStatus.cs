@@ -1,6 +1,6 @@
 namespace AegiNext.Application.Presets;
 
-/// <summary>导入内容相对已冻结库与其他输入的分类。</summary>
+/// <summary>The imported content is classified similarly to those from frozen libraries and other inputs.</summary>
 public enum EffectLibraryImportStatus
 {
     NEW,

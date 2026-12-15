@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程持久化的 KeyframeInterpolation 取值。</summary>
+/// <summary>The value of KeyframeInterpolation for project persistence.</summary>
 public enum KeyframeInterpolation
 {
     HOLD,

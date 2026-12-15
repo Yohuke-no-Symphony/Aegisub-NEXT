@@ -1,7 +1,7 @@
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 音频流的采样率、声道数与原始声道布局名称；缺失布局不由声道数推断。
+/// The sampling rate of the audio stream, the number of channels, and the names of the original channel arrangements. Those arrangements that are missing cannot be determined based on the number of channels alone.
 /// </summary>
 public sealed record MediaAudioInfo
 {

@@ -20,7 +20,7 @@ public sealed partial class SubtitleTimelineControl
     private double? trackInsertionY;
     private bool trackReorderStarted;
 
-    /// <summary>释放轨道头后请求一次叠覆顺序编辑；移动期间只绘制插入位置。</summary>
+    /// <summary>After releasing the track head, request an editing of the stacking order; only draw the insertion position during the movement.</summary>
     public event EventHandler<TimelineTrackReorderEventArgs>? TrackReorderCompleted;
 
     internal double? TrackInsertionY => trackInsertionY;

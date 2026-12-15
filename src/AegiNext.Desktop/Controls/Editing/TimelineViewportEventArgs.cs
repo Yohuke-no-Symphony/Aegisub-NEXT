@@ -2,11 +2,11 @@ using AegiNext.Desktop.Editing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>只改变编辑视窗，不改变工程或播放时间。</summary>
+/// <summary>Only the editing window is changed, while the project or playback time remains unchanged.</summary>
 public sealed class TimelineViewportEventArgs(TimelineViewport viewport, bool isUserInitiated = true) : EventArgs
 {
     public TimelineViewport Viewport { get; } = viewport;
 
-    /// <summary>区分用户导航和布局、选择等程序同步，供调用方管理播放跟随状态。</summary>
+    /// <summary>It differentiates between user navigation and layout/selection-related processes, allowing the caller to manage the playback status.</summary>
     public bool IsUserInitiated { get; } = isUserInitiated;
 }

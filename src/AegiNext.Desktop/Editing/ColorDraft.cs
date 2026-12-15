@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Editing;
 
-/// <summary>HEX、sRGB 字节文本及精确线性色共用的纯草稿；未编辑 HDR 分量保持原值。</summary>
+/// <summary>HEX, sRGB bytes of text and precise linear color sharing for pure drafts; HDR components remain unchanged.</summary>
 public sealed class ColorDraft : ObservableObject
 {
     private SceneColor source = SceneColor.White;
@@ -23,7 +23,7 @@ public sealed class ColorDraft : ObservableObject
     private string? invalidFieldKey;
     private int revision;
 
-    /// <summary>创建四个原始数值草稿，不持有控件、工程或存储对象。</summary>
+    /// <summary>Created four draft values without holding any controls, projects, or storage objects.</summary>
     public ColorDraft(SceneColor? initialValue = null)
     {
         Red.PropertyChanged += (_, args) => NumericChanged("Red", Red, args.PropertyName);
@@ -154,7 +154,7 @@ public sealed class ColorDraft : ObservableObject
         }
     }
 
-    /// <summary>验证后仅切换文本表示；不发布颜色编辑或事务提交事件。</summary>
+    /// <summary>After verification, only the text representation is switched; no color editing or transaction commit events are published.</summary>
     public bool TryToggleInputMode()
     {
         if (!TryCommit(out var candidate))
@@ -188,7 +188,7 @@ public sealed class ColorDraft : ObservableObject
         return true;
     }
 
-    /// <summary>回填已提交模型；默认替换草稿，保留模式在草稿未提交时拒绝覆盖。</summary>
+    /// <summary>The committed model is being backed out. By default, the draft is replaced. The retention mode refuses to overwrite when the draft is not committed.</summary>
     public void Load(SceneColor color, bool discardDraft = true)
     {
         if (!discardDraft && IsDirty)
@@ -223,7 +223,7 @@ public sealed class ColorDraft : ObservableObject
         NotifyValue();
     }
 
-    /// <summary>在所属面板的事务提交前验证全部原始字段；不发布提交事件或清除草稿。</summary>
+    /// <summary>Verify all original fields before committing to the panel. Do not publish the commit event or clear the draft.</summary>
     public bool TryCommit(out SceneColor color)
     {
         color = value;
@@ -293,7 +293,7 @@ public sealed class ColorDraft : ObservableObject
         };
     }
 
-    /// <summary>由用户完成 HEX、选择器或 RGBA 操作时发布一次已验证线性色。</summary>
+    /// <summary>A verified linear color is released when the user performs an operation on HEX, a selector, or RGBA.</summary>
     public bool TryCommit()
     {
         if (!TryCommit(out var color))
@@ -311,7 +311,7 @@ public sealed class ColorDraft : ObservableObject
         return true;
     }
 
-    /// <summary>设置显式有效用户颜色草稿，不自动提交工程；未修改时不发布变化。</summary>
+    /// <summary>Set the draft of the explicitly valid user color to not automatically commit to the project; do not publish changes if no modifications are made.</summary>
     public void SetValue(SceneColor color)
     {
         ValidateColor(color);
@@ -334,7 +334,7 @@ public sealed class ColorDraft : ObservableObject
         RaiseChanged();
     }
 
-    /// <summary>恢复当前颜色文本或单个线性字段，其余原始草稿继续保留。</summary>
+    /// <summary>Restore the current colored text or individual linear fields, while retaining the remaining original drafts.</summary>
     public void Restore(string fieldKey)
     {
         if (fieldKey is "Hex" or "HexText" or "HexInput" or "Rgba" or "RgbaText" or "ColorInput" or "InputText")
@@ -378,7 +378,7 @@ public sealed class ColorDraft : ObservableObject
         _ = TryCommit(out _);
     }
 
-    /// <summary>仅刷新验证文案，不改变任何源数值和未完成输入。</summary>
+    /// <summary>Only the verification text is updated; no source values are changed, and any unfinished operations remain unchanged.</summary>
     public void RefreshLanguage()
     {
         OnPropertyChanged(nameof(Error));

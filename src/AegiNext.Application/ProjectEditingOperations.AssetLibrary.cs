@@ -5,7 +5,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>修改后续图片导入的默认复制策略，不迁移既有素材。</summary>
+    /// <summary>Modified the default copy strategy for subsequent image imports. Existing materials will not be migrated.</summary>
     public static ProjectDocument SetAssetAutoCopy(ProjectDocument document, bool enabled)
     {
         ProjectValidator.Validate(document);
@@ -13,7 +13,7 @@ public static partial class ProjectEditingOperations
             Verified(document with { AssetLibrary = document.AssetLibrary with { AutoCopyToSources = enabled } });
     }
 
-    /// <summary>新增逻辑素材文件夹，不访问或创建磁盘目录。</summary>
+    /// <summary>A new logical material folder has been created. No disk directories are accessed or created in this folder.</summary>
     public static ProjectDocument AddAssetFolder(ProjectDocument document, ProjectAssetFolder folder)
     {
         ProjectValidator.Validate(document);
@@ -21,24 +21,24 @@ public static partial class ProjectEditingOperations
         return Verified(document with { AssetLibrary = document.AssetLibrary with { Folders = document.AssetLibrary.Folders.Add(folder) } });
     }
 
-    /// <summary>重命名逻辑文件夹，保持内容与磁盘资源位置。</summary>
+    /// <summary>Rename the logical folder while keeping the content and disk resources in the same position.</summary>
     public static ProjectDocument RenameAssetFolder(ProjectDocument document, Guid folderId, string name)
     {
         return EditAssetFolder(document, folderId, folder => folder with { Name = name });
     }
 
-    /// <summary>移动逻辑文件夹及其完整子树；非法父级或循环整次拒绝。</summary>
+    /// <summary>Move the logical folder and its entire subtree; illegal parent levels or circular references result in refusal.</summary>
     public static ProjectDocument MoveAssetFolder(ProjectDocument document, Guid folderId, Guid? parentId)
     {
         return EditAssetFolder(document, folderId, folder => folder with { ParentId = parentId });
     }
 
-    /// <summary>删除单个逻辑文件夹，将直接子文件夹及素材项移到它的父级。</summary>
+    /// <summary>Deleting a single logical folder will also remove all its child folders and related files, which will then be moved to their parent folder.</summary>
     public static ProjectDocument RemoveAssetFolder(ProjectDocument document, Guid folderId)
     {
         ProjectValidator.Validate(document);
         var folder = document.AssetLibrary.Folders.FirstOrDefault(value => value.Id == folderId)
-            ?? throw new KeyNotFoundException("素材文件夹不存在。");
+            ?? throw new KeyNotFoundException("The material folder does not exist.");
         return Verified(document with
         {
             AssetLibrary = document.AssetLibrary with
@@ -51,7 +51,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>登记引用已有图片资源的素材项，允许不同素材项共享同一物理资源。</summary>
+    /// <summary>Materials that reference existing image resources can be registered. Different materials are allowed to share the same physical resource.</summary>
     public static ProjectDocument AddAssetLibraryItem(ProjectDocument document, ProjectAssetLibraryItem item)
     {
         ProjectValidator.Validate(document);
@@ -59,19 +59,19 @@ public static partial class ProjectEditingOperations
         return Verified(document with { AssetLibrary = document.AssetLibrary with { Items = document.AssetLibrary.Items.Add(item) } });
     }
 
-    /// <summary>重命名素材项，不修改源文件名。</summary>
+    /// <summary>Rename the material item without changing the original file name.</summary>
     public static ProjectDocument RenameAssetLibraryItem(ProjectDocument document, Guid itemId, string name)
     {
         return EditAssetLibraryItem(document, itemId, item => item with { Name = name });
     }
 
-    /// <summary>移动素材项到指定逻辑文件夹；空标识表示根目录。</summary>
+    /// <summary>Move the material items to the specified logical folder. An empty indicator indicates the root directory.</summary>
     public static ProjectDocument MoveAssetLibraryItem(ProjectDocument document, Guid itemId, Guid? folderId)
     {
         return EditAssetLibraryItem(document, itemId, item => item with { FolderId = folderId });
     }
 
-    /// <summary>移除未被片段使用的素材项及失去最后引用的资源记录；不删除文件，撤销和共享引用仍然可用。</summary>
+    /// <summary>Removes assets unused by clips and resource records whose last reference was removed. Files remain available for undo and shared references.</summary>
     public static ProjectDocument RemoveUnusedAssetLibraryItems(ProjectDocument document, IReadOnlyCollection<Guid> itemIds)
     {
         ProjectValidator.Validate(document);
@@ -80,12 +80,12 @@ public static partial class ProjectEditingOperations
         var selected = document.AssetLibrary.Items.Where(item => ids.Contains(item.Id)).ToArray();
         if (selected.Length != ids.Count)
         {
-            throw new KeyNotFoundException("素材项不存在。");
+            throw new KeyNotFoundException("The material item does not exist.");
         }
         var usedAssets = document.Layers.Where(layer => layer.Image is not null).Select(layer => layer.Image!.AssetId).ToHashSet();
         if (selected.Any(item => usedAssets.Contains(item.AssetId)))
         {
-            throw new InvalidOperationException("仍被图片片段使用的素材不能移除。");
+            throw new InvalidOperationException("The materials still used for the clip cannot be removed.");
         }
         if (ids.Count == 0)
         {
@@ -104,7 +104,7 @@ public static partial class ProjectEditingOperations
     {
         ProjectValidator.Validate(document);
         var folder = document.AssetLibrary.Folders.FirstOrDefault(value => value.Id == id)
-            ?? throw new KeyNotFoundException("素材文件夹不存在。");
+            ?? throw new KeyNotFoundException("The material folder does not exist.");
         var changed = edit(folder);
         return changed == folder ? document : Verified(document with
         {
@@ -116,7 +116,7 @@ public static partial class ProjectEditingOperations
     {
         ProjectValidator.Validate(document);
         var item = document.AssetLibrary.Items.FirstOrDefault(value => value.Id == id)
-            ?? throw new KeyNotFoundException("素材项不存在。");
+            ?? throw new KeyNotFoundException("The material item does not exist.");
         var changed = edit(item);
         return changed == item ? document : Verified(document with
         {

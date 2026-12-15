@@ -36,7 +36,7 @@ internal sealed class PersonalLibraryPaths
             string.Equals(destination, UserSettingsTransferFiles.ResolvePhysicalPath(LegacyStyleFile), comparison) ||
             string.Equals(destination, UserSettingsTransferFiles.ResolvePhysicalPath(LegacyEffectFile), comparison))
         {
-            throw new InvalidDataException("导出位置不能位于正在使用的效果库目录中。");
+            throw new InvalidDataException("The export position cannot be located in the directory of the effect library that is currently in use.");
         }
     }
 

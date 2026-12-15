@@ -113,7 +113,7 @@ public sealed class WaveformAnalyzerTests
                 readCount++;
                 if (readCount > 1)
                 {
-                    throw new InvalidDataException("范围结束后的读取不应发生。");
+                    throw new InvalidDataException("Reading should not occur after the end of the range.");
                 }
             }
         };

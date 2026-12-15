@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace AegiNext.Media.Analysis;
 
-/// <summary>决定音频缓存内容的不可变分析参数。</summary>
+/// <summary>Determines the immutable analysis parameters for audio cache content.</summary>
 public sealed record AudioAnalysisRecipe
 {
     public int SpectrumSampleRate { get; init; } = 16000;
@@ -23,7 +23,7 @@ public sealed record AudioAnalysisRecipe
     public double EstimatedCacheBytesPerSecond => 16.0 * WaveformAnalyzer.SAMPLE_RATE / WaveformBaseSamples +
                                                   2.0 * SpectrumSampleRate / HopSize * FrequencyBins;
 
-    /// <summary>验证受支持的 FFT 网格、频率范围、窗函数及强度范围。</summary>
+    /// <summary>Verify the supported FFT grids, frequency ranges, window functions, and intensity levels.</summary>
     public void Validate()
     {
         if (SpectrumSampleRate is not (8000 or 16000 or 24000 or 48000) ||
@@ -36,7 +36,7 @@ public sealed record AudioAnalysisRecipe
             MinimumDecibels is < -160 or > -10 || MaximumDecibels is < -40 or > 20 ||
             MaximumDecibels - MinimumDecibels is < 10 or > 160)
         {
-            throw new InvalidDataException("音频分析参数无效。");
+            throw new InvalidDataException("The audio analysis parameters are invalid.");
         }
     }
 

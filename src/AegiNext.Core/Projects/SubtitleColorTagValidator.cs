@@ -3,15 +3,15 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>个人库和工程共用的字幕分类标记边界校验。</summary>
+/// <summary>The boundary validation for subtitle classification markers shared by personal libraries and projects.</summary>
 public static class SubtitleColorTagValidator
 {
-    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目常量采用 ALL_UPPER。")]
+    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Project constants use ALL_UPPER.")]
     public const int MAXIMUM_TAGS = 10000;
-    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "项目常量采用 ALL_UPPER。")]
+    [SuppressMessage("Naming", "CA1707:Identifiers should not contain underscores", Justification = "Project constants use ALL_UPPER.")]
     public const int MAXIMUM_NAME_LENGTH = 128;
 
-    /// <summary>验证非空身份、短名称和严格六位 HEX 色值，不修改定义。</summary>
+    /// <summary>Verify that the identity is non-empty, the name is short, and the color value is a valid six-digit number as defined in HEX. No modifications to the definition are allowed.</summary>
     public static void Validate(SubtitleColorTag tag)
     {
         ArgumentNullException.ThrowIfNull(tag);
@@ -24,7 +24,7 @@ public static class SubtitleColorTagValidator
         ProjectValidator.ValidateText(tag.Name);
     }
 
-    /// <summary>验证完整标记集合及唯一身份，允许同名异色和同色异名。</summary>
+    /// <summary>Verified the complete set of tags and unique identities. Both cases where names are the same but colors differ, and where colors are the same but names differ are allowed.</summary>
     public static void Validate(ImmutableArray<SubtitleColorTag> tags)
     {
         if (tags.IsDefault || tags.Length > MAXIMUM_TAGS)

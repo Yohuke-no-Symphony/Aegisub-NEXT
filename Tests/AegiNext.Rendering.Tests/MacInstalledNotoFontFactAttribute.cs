@@ -2,10 +2,10 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Tests;
 
-/// <summary>仅在安装了当前验收所需 Noto 静态及可变字体组合的 macOS 上运行。</summary>
+/// <summary>Run only on macOS that has the necessary Noto static and variable font combinations installed for this acceptance.</summary>
 public sealed class MacInstalledNotoFontFactAttribute : FactAttribute
 {
-    /// <summary>缺少本机 Noto 字体组合时明确跳过，不把纯夹具测试当作系统字体证据。</summary>
+    /// <summary>When the required Noto font combination is missing, it will be explicitly skipped. Pure fixture tests are not considered as evidence for system fonts.</summary>
     public MacInstalledNotoFontFactAttribute()
     {
         if (!OperatingSystem.IsMacOS())

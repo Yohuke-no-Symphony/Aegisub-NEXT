@@ -35,7 +35,7 @@ internal sealed record EffectPresetPreviewOptions
         if (!double.IsFinite(FontSize) || FontSize <= 0 || !double.IsFinite(Margin) || Margin < 0 ||
             BackgroundBgra >> 24 != byte.MaxValue)
         {
-            throw new ArgumentException("示例样式必须使用有效字号、边距和不透明背景。");
+            throw new ArgumentException("The sample styles must use valid font sizes, margins, and opaque backgrounds.");
         }
         _ = Duration.ToTimestamp(new(1, FramesPerSecond), MediaTimeRounding.CEILING);
     }

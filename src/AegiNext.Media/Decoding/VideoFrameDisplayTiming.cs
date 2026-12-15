@@ -2,10 +2,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Media.Decoding;
 
-/// <summary>显示时间及可追溯依据；推导时间不会写入原始 PTS 或 best-effort 字段。</summary>
+/// <summary>Display the time and traceable basis; the derived time will not be recorded in the original PTS or best-effort fields.</summary>
 public sealed record VideoFrameDisplayTiming(MediaTimestamp Timestamp, VideoDisplayTimingEvidence Evidence)
 {
-    /// <summary>该显示时间是否包含帧时长、声明帧率或流起点推导。</summary>
+    /// <summary>It indicates whether the displayed time includes frame duration, declared frame rate, or information related to the starting point of the stream.</summary>
     public bool IsDerived => (Evidence & (VideoDisplayTimingEvidence.PreviousFrameDuration |
         VideoDisplayTimingEvidence.DeclaredFrameRate | VideoDisplayTimingEvidence.StreamStart)) != 0;
 }

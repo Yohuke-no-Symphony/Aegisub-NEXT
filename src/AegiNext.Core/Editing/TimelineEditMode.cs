@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Editing;
 
-/// <summary>CROP 保持原内容相位并调整局部偏移；STRETCH 精确缩放局部时间；整体移动保持偏移。</summary>
+/// <summary>CROP: Maintain the original phase and adjust the local offset; STRETCH: Precise scaling of the local time; overall movement with preserved offset.</summary>
 public enum TimelineEditMode
 {
     CROP,

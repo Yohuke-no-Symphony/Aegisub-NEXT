@@ -12,7 +12,7 @@ using Buffer = HarfBuzzSharp.Buffer;
 namespace AegiNext.Rendering;
 
 /// <summary>
-/// 使用调用方指定的字体塑形单行、单方向、单脚本文字；不做系统字体回退或段落布局。实例限单线程使用。
+/// Uses the font specified by the caller to create single-line, one-way text based on a single script. No system fonts or paragraph layout mechanisms are used. This feature is available only when running in single-threaded mode.
 /// </summary>
 public sealed class TextShaper : IDisposable
 {
@@ -50,7 +50,7 @@ public sealed class TextShaper : IDisposable
     }
 
     /// <summary>
-    /// 复制字体数据并打开指定字体 face；损坏字体会抛出异常，不静默回退到系统字体。
+    /// Copy the font data and select the desired font face. If the font is damaged, an exception will be thrown, and the system will not revert to the default font.
     /// </summary>
     public TextShaper(ReadOnlySpan<byte> fontData, int faceIndex = 0) : this(CreateTypeface(fontData, faceIndex))
     {
@@ -70,7 +70,7 @@ public sealed class TextShaper : IDisposable
     }
 
     /// <summary>
-    /// 塑形非空单行文本，显式指定像素字号、方向和语言；缺字抛出异常，cluster 使用 UTF-16 下标。
+    /// Shape non-empty single-line text, explicitly specify pixel font size, direction, and language; exceptions due to lack of parameters will result in an exception. Use UTF-16 for subindexing.
     /// </summary>
     public ShapedTextRun Shape(string text, float fontSize, TextDirection direction, string language, float letterSpacing = 0)
     {

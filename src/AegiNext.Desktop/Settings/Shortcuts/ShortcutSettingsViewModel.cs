@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Shortcuts;
 
-/// <summary>快捷键编辑草稿与配置级验证；有效配置自动提交，按键录入由页面局部适配。</summary>
+/// <summary>Shortcut keys are used to edit drafts and perform configuration-level verification. Effective configuration allows automatic commits, while key input is adapted locally on the page.</summary>
 public sealed class ShortcutSettingsViewModel : ObservableObject
 {
     private ShortcutSettingRow[] rows = [];
@@ -18,7 +18,7 @@ public sealed class ShortcutSettingsViewModel : ObservableObject
     private bool waitingForKeyRelease;
     private string? error;
 
-    /// <summary>创建完整命令草稿和有效配置的自动提交命令。</summary>
+    /// <summary>Create a draft of the complete command and an automatic commit command with valid configurations.</summary>
     public ShortcutSettingsViewModel(IEnumerable<ShortcutBinding> bindings)
     {
         ResetCommand = new(Reset);
@@ -114,28 +114,28 @@ public sealed class ShortcutSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>替换已提交配置；保留选择命令。</summary>
+    /// <summary>The committed configuration has been replaced; the selected command remains unchanged.</summary>
     public void UpdateBindings(IEnumerable<ShortcutBinding> bindings)
     {
         var values = bindings.ToImmutableArray();
         ShortcutConfiguration.Validate(values);
         if (values.Length != Enum.GetValues<WorkbenchCommand>().Length)
         {
-            throw new InvalidDataException("快捷键设置必须包含所有命令。");
+            throw new InvalidDataException("The shortcut settings must include every command.");
         }
 
         committedBindings = values;
         ReplaceRows(values);
     }
 
-    /// <summary>刷新命令名称，保留无效手势草稿与选择。</summary>
+    /// <summary>Keep the names of refresh commands, including the drafts of invalid gestures and the selected ones.</summary>
     public void RefreshLanguage()
     {
         ReplaceRows(rows.Select(value => new ShortcutBinding(value.Command, value.Gesture)).ToArray());
         OnPropertyChanged(nameof(RecordLabel));
     }
 
-    /// <summary>录入适配器提交规范化后的语义手势。</summary>
+    /// <summary>Enter the adapted and standardized semantic gestures for submission.</summary>
     public void CaptureGesture(string gesture)
     {
         if (SelectedRow?.Command == WorkbenchCommand.HOLD_SUBTITLE_PREVIEW &&
@@ -150,14 +150,14 @@ public sealed class ShortcutSettingsViewModel : ObservableObject
         IsRecording = false;
     }
 
-    /// <summary>按键适配器拒绝不可表示的输入，保留原绑定。</summary>
+    /// <summary>The button adapter rejects non-representable inputs and retains the original binding.</summary>
     public void RejectGesture()
     {
         IsRecording = false;
         Error = Localization.Get("Settings.ShortcutFormatValidation");
     }
 
-    /// <summary>宿主关闭或失焦时清理录制与等待释放状态。</summary>
+    /// <summary>The system performs cleanup operations when the host closes the device or loses focus, and waits for the device to be released.</summary>
     public void CancelCapture()
     {
         IsRecording = false;

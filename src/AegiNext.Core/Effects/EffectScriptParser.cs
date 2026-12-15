@@ -6,7 +6,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>解析版本 1 和版本 2 的声明式特效文本，拒绝未知指令和超过预算的输入。</summary>
+/// <summary>Parse the declarative effect text for version 1 and version 2, and reject any unknown instructions or inputs that exceed the budget.</summary>
 public static class EffectScriptParser
 {
     public const int MAXIMUM_SOURCE_CHARACTERS = 262144;
@@ -21,7 +21,7 @@ public static class EffectScriptParser
         NUMBER + @"\s*,\s*" + NUMBER + @"\s*\)|" + NUMBER + @")(?:\s+(?<interpolation>[a-z-]+(?:\(\s*" + NUMBER + @"\s*\))?))?$");
     private static readonly Regex durationPattern = Pattern(@"^(?<number>\d+(?:\.\d{1,6})?)(?<unit>ms|s)$");
 
-    /// <summary>从 UTF-8 文本内容读取脚本；不读取文件、程序集或运行环境。</summary>
+    /// <summary>Read the script from the text content of UTF-8. Do not read the file, assembly, or runtime environment.</summary>
     public static EffectScript Parse(string source)
     {
         try
@@ -30,17 +30,17 @@ public static class EffectScriptParser
         }
         catch (Exception error) when (error is OverflowException or DivideByZeroException or InvalidOperationException or System.Text.Json.JsonException or InvalidDataException)
         {
-            throw new EffectScriptException("脚本解析失败：" + error.Message, innerException: error);
+            throw new EffectScriptException("Script parsing failed: " + error.Message, innerException: error);
         }
     }
 
-    /// <summary>解析历史测试及离线旧轨道工具使用的具体脚本；实例入口只接受版本 3。</summary>
+    /// <summary>Analyze the specific scripts used in historical tests and for offline old track tools; the instance entrance only accepts version 3.</summary>
     public static EffectScript ParseLegacy(string source)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (source.Length > MAXIMUM_SOURCE_CHARACTERS)
         {
-            throw new EffectScriptException("脚本超过 256 Ki 字符预算。");
+            throw new EffectScriptException("The script exceeds the budget of 256 Ki characters.");
         }
 
         foreach (var sourceLine in source.TrimStart('\uFEFF').Split('\n'))
@@ -83,7 +83,7 @@ public static class EffectScriptParser
                 var header = headerPattern.Match(text);
                 if (!header.Success)
                 {
-                    throw new EffectScriptException("首条指令应为 effect \"稳定标识\" version 1。", line, column);
+                    throw new EffectScriptException("The first directive must be effect \"id\" version 1, using a stable effect ID.", line, column);
                 }
 
                 id = header.Groups["id"].Value;
@@ -96,7 +96,7 @@ public static class EffectScriptParser
                 {
                     "short-clip compress" => EffectScriptShortClipPolicy.COMPRESS,
                     "short-clip reject" => EffectScriptShortClipPolicy.REJECT,
-                    _ => throw new EffectScriptException("应显式指定 short-clip compress 或 short-clip reject。", line, column)
+                    _ => throw new EffectScriptException("It is necessary to explicitly specify either \"short-clip compress\" or \"short-clip reject\".", line, column)
                 };
                 continue;
             }
@@ -106,12 +106,12 @@ public static class EffectScriptParser
                 var segment = segmentPattern.Match(text);
                 if (!segment.Success)
                 {
-                    throw new EffectScriptException("应开始 segment 名称 fixed 时长 或 segment 名称 flex 权重。", line, column);
+                    throw new EffectScriptException("Start with \"segment name fixed duration\" or \"segment name flex weight\".", line, column);
                 }
 
                 if (segments.Count >= EffectScriptValidator.MAXIMUM_SEGMENTS)
                 {
-                    throw new EffectScriptException("时间段数量超过预算。", line, column);
+                    throw new EffectScriptException("The segment count exceeds the budget.", line, column);
                 }
 
                 segmentName = segment.Groups["name"].Value;
@@ -135,12 +135,12 @@ public static class EffectScriptParser
             var key = keyframePattern.Match(text);
             if (!key.Success)
             {
-                throw new EffectScriptException("关键帧应为 at 段内位置 属性 值 [插值方式]；段以 end 结束。", line, column);
+                throw new EffectScriptException("Use \"at position property value [interpolation]\" for keyframes and close the segment with \"end\".", line, column);
             }
 
             if (++keyCount > EffectScriptValidator.MAXIMUM_KEYFRAMES)
             {
-                throw new EffectScriptException("关键帧数量超过预算。", line, column);
+                throw new EffectScriptException("The keyframe count exceeds the budget.", line, column);
             }
 
             var property = ParseProperty(key.Groups["property"].Value, line, column + key.Groups["property"].Index);
@@ -156,12 +156,12 @@ public static class EffectScriptParser
 
         if (id is null || policy is null)
         {
-            throw new EffectScriptException("缺少脚本标识或短片段规则。");
+            throw new EffectScriptException("Missing script identifier or short clip rules.");
         }
 
         if (segmentName is not null)
         {
-            throw new EffectScriptException("时间段缺少 end。", segmentLine, segmentColumn);
+            throw new EffectScriptException("The time period lacks a \"end\" marker.", segmentLine, segmentColumn);
         }
 
         var result = new EffectScript(id, policy.Value, segments.ToImmutable());
@@ -174,7 +174,7 @@ public static class EffectScriptParser
         var match = durationPattern.Match(text);
         if (!match.Success)
         {
-            throw new EffectScriptException("固定时长必须使用 s 或 ms，最多六位小数。", line, column);
+            throw new EffectScriptException("A fixed duration must use s or ms and have at most six decimal places.", line, column);
         }
 
         var value = ParseDecimal(match.Groups["number"].Value, line, column);
@@ -185,7 +185,7 @@ public static class EffectScriptParser
 
         if (value < 0 || !allowZero && value == 0 || value > EffectScriptValidator.MAXIMUM_FIXED_SECONDS)
         {
-            throw new EffectScriptException(allowZero ? "启动延迟及错开间隔必须非负且不超过 24 小时。" : "固定段时长必须大于零且不超过 24 小时。", line, column);
+            throw new EffectScriptException(allowZero ? "The startup delay and staggering intervals must be non-negative values, and must not exceed 24 hours." : "The duration of the fixed segment must be greater than zero and must not exceed 24 hours.", line, column);
         }
 
         return EffectScriptTiming.Scale(new(1), value);
@@ -197,7 +197,7 @@ public static class EffectScriptParser
         if (dot >= 0 && text.Length - dot - 1 > 6 ||
             !decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
         {
-            throw new EffectScriptException("应使用最多六位小数的非负十进制数。", line, column);
+            throw new EffectScriptException("It is necessary to use non-negative decimal numbers with up to six decimal places.", line, column);
         }
 
         return value;
@@ -212,7 +212,7 @@ public static class EffectScriptParser
                 !int.TryParse(node.Groups["node"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var nodeNumber) ||
                 contourNumber is < 1 or > 10000 || nodeNumber is < 1 or > 10000)
             {
-                throw new EffectScriptException("mask-node 使用 1 到 10000 的轮廓及节点序号。", line, column);
+                throw new EffectScriptException("The mask-node selector takes contour and node indices from 1 to 10,000.", line, column);
             }
 
             var part = node.Groups["part"].Value switch
@@ -250,7 +250,7 @@ public static class EffectScriptParser
             "mask-position" => EffectScriptProperty.MASK_POSITION,
             "mask-scale" => EffectScriptProperty.MASK_SCALE,
             "mask-rotation" => EffectScriptProperty.MASK_ROTATION,
-            _ => throw new EffectScriptException($"未知动画属性：{text}。", line, column)
+            _ => throw new EffectScriptException($"Unknown animation attribute: {text}.", line, column)
         };
         return (property, null);
     }
@@ -263,7 +263,7 @@ public static class EffectScriptParser
             var exponent = ParseNumber(power.Groups["exponent"].Value, line, column);
             if (exponent <= 0)
             {
-                throw new EffectScriptException("power 指数必须为有限正数。", line, column);
+                throw new EffectScriptException("The power exponent must be a finite positive number.", line, column);
             }
 
             return new(KeyframeInterpolation.POWER) { Exponent = exponent };
@@ -276,7 +276,7 @@ public static class EffectScriptParser
             "ease-in" => KeyframeInterpolation.EASE_IN,
             "ease-out" => KeyframeInterpolation.EASE_OUT,
             "ease-in-out" => KeyframeInterpolation.EASE_IN_OUT,
-            _ => throw new EffectScriptException($"未知插值方式：{text}。", line, column)
+            _ => throw new EffectScriptException($"Unknown interpolation method: {text}.", line, column)
         });
     }
 
@@ -305,7 +305,7 @@ public static class EffectScriptParser
         if (!double.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite |
                 NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var value) || !double.IsFinite(value))
         {
-            throw new EffectScriptException("属性值必须为有限十进制数。", line, column);
+            throw new EffectScriptException("The attribute value must be a finite decimal number.", line, column);
         }
 
         return value;
@@ -316,7 +316,7 @@ public static class EffectScriptParser
         var key = keyframePattern.Match(text);
         if (!key.Success)
         {
-            throw new EffectScriptException("关键帧应为 at 段内位置 属性 值 [插值方式]；段以 end 结束。", line, column);
+            throw new EffectScriptException("Use \"at position property value [interpolation]\" for keyframes and close the segment with \"end\".", line, column);
         }
         var property = ParseProperty(key.Groups["property"].Value, line, column + key.Groups["property"].Index);
         var curve = ParseInterpolation(key.Groups["interpolation"].Value, line, column + key.Groups["interpolation"].Index);

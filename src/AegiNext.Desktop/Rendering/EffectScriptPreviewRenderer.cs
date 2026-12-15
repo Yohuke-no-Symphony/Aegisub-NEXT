@@ -106,7 +106,7 @@ internal sealed class EffectScriptPreviewRenderer : IEffectScriptPreviewRenderer
     {
         if (Environment.CurrentManagedThreadId != ownerThread)
         {
-            throw new InvalidOperationException("脚本样例渲染器必须在创建线程上使用和释放。");
+            throw new InvalidOperationException("The script sample renderer must be used and released on the thread that creates it.");
         }
     }
 

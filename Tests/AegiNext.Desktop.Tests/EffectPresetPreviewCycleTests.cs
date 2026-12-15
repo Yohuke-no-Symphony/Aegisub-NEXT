@@ -6,10 +6,10 @@ using AegiNext.Media.Preview;
 
 namespace AegiNext.Desktop.Tests;
 
-/// <summary>验证末帧呈现确认、静态队列公平性和循环等待的取消边界。</summary>
+/// <summary>Verified that the last frame is properly presented, that the static queue maintains fairness, and that the cancellation boundaries for circular waits are properly defined.</summary>
 public sealed class EffectPresetPreviewCycleTests
 {
-    /// <summary>末帧未确认时保持当前循环，新增可见卡片的静态海报仍会交付。</summary>
+    /// <summary>When the last frame is not confirmed, the current cycle will be maintained. The static posters of newly added visible cards will still be delivered.</summary>
     [Fact]
     public async Task AwaitingClosingFrameConfirmationKeepsTheCycleAndRendersOtherVisiblePosters()
     {
@@ -39,7 +39,7 @@ public sealed class EffectPresetPreviewCycleTests
         Assert.True(scheduler.IsCurrent(closing));
     }
 
-    /// <summary>只有原末帧引用能确认循环，合法确认后的首帧从零开始，旧确认不会完成下一轮。</summary>
+    /// <summary>Only the original frame references can confirm the cycle. The first frame after valid confirmation will start from zero. Old confirmations will not be carried forward to the next round.</summary>
     [Fact]
     public async Task AcknowledgingTheExactClosingFrameRestartsAtZeroAndRejectsDuplicateAcknowledgments()
     {
@@ -70,7 +70,7 @@ public sealed class EffectPresetPreviewCycleTests
         Assert.False(restarted.CompletesCycle);
     }
 
-    /// <summary>切卡后返回或替换请求引用、源和 DPI 时，先前派发的末帧确认不能解锁当前循环。</summary>
+    /// <summary>When returning or replacing the request reference, source, and DPI after cutting off, the previously sent last-frame acknowledgments cannot be unlocked for the current cycle.</summary>
     [Theory]
     [InlineData("reactivated")]
     [InlineData("source")]
@@ -124,7 +124,7 @@ public sealed class EffectPresetPreviewCycleTests
         Assert.Same(currentRequest, first.Request);
     }
 
-    /// <summary>等待末帧确认时隐藏或关闭不需要 UI 确认，迟到确认不会阻止释放或恢复。</summary>
+    /// <summary>When waiting for the final frame confirmation, any unnecessary UI interactions can be hidden or disabled. Late confirmations will not prevent the process from being released or resumed.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -167,7 +167,7 @@ public sealed class EffectPresetPreviewCycleTests
         }
     }
 
-    /// <summary>结束帧渲染失败时交付具体错误并停止重试，不进入无人能够确认的等待。</summary>
+    /// <summary>When the end-of-frame rendering fails, specific errors are reported and retrying is stopped. No waiting period that cannot be confirmed by anyone occurs.</summary>
     [Fact]
     public async Task AClosingFrameErrorBecomesIdleWithoutWaitingForConfirmation()
     {

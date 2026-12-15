@@ -19,7 +19,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
         var result = parser.Read(0);
         if (parser.token.Length != 0)
         {
-            throw parser.Error("表达式包含多余内容。");
+            throw parser.Error("The expression contains unnecessary elements.");
         }
         ValidateDepth(result);
         return result;
@@ -33,7 +33,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
         {
             if (current.Depth > MAXIMUM_DEPTH)
             {
-                throw new EffectScriptException($"表达式树深度超过 {MAXIMUM_DEPTH} 层预算。", current.Expression.Line, current.Expression.Column);
+                throw new EffectScriptException($"The expression tree exceeds the depth budget of {MAXIMUM_DEPTH}.", current.Expression.Line, current.Expression.Column);
             }
             foreach (var argument in current.Expression.Arguments)
             {
@@ -46,7 +46,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
     {
         if (++depth > MAXIMUM_DEPTH)
         {
-            throw Error($"表达式嵌套超过 {MAXIMUM_DEPTH} 层预算。");
+            throw Error($"Expression nesting exceeds the depth budget of {MAXIMUM_DEPTH}.");
         }
         var start = tokenStart;
         EffectScriptExpression left;
@@ -87,7 +87,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
             }
             catch (Exception error) when (error is FormatException or OverflowException)
             {
-                throw new EffectScriptException("应使用预算内的精确数字字面量。", line, column + start, error);
+                throw new EffectScriptException("Use an exact numeric literal within the budget.", line, column + start, error);
             }
             _ = decimal.TryParse(number, NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out var value);
             var literal = duration ? EffectScriptParameterValue.FromDuration(
@@ -134,7 +134,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
         }
         else
         {
-            throw Error("缺少表达式。");
+            throw Error("The expression is missing.");
         }
         while (Precedence(token) is var precedence && precedence > minimum)
         {
@@ -162,7 +162,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
     {
         if (token != value)
         {
-            throw Error($"应使用 {value}。");
+            throw Error($"Expected {value}.");
         }
         Next();
     }
@@ -193,7 +193,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
                 }
                 escaped = next == '\\' && !escaped;
             }
-            throw Error("字符串缺少闭合引号。");
+            throw Error("The string is missing a closing quote.");
         }
         if (char.IsAsciiDigit(first) || first == '.')
         {

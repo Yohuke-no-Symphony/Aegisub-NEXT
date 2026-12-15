@@ -5,7 +5,7 @@ using AegiNext.Desktop.Settings.Transfer;
 
 namespace AegiNext.Desktop.Tests.Settings.Transfer;
 
-/// <summary>验证版本化用户设置包的完整往返和严格、有界 ZIP 读取。</summary>
+/// <summary>Verify the complete round-trip process and strict, bounded ZIP retrieval of versioned user settings packages.</summary>
 [Collection("Workspace session")]
 public sealed class UserSettingsBundleStoreTests
 {
@@ -14,7 +14,7 @@ public sealed class UserSettingsBundleStoreTests
         "export-presets.aegiexports", "layouts.json", "manifest.json", "preferences.json", "subtitle-color-tags.json"
     ];
 
-    /// <summary>正式设置和命名布局预设通过当前设置包格式完整往返。</summary>
+    /// <summary>The officially set and named layout presets are fully compatible with the current set of package formats.</summary>
     [Fact]
     public async Task CompleteBundleRoundTripsThroughMemoryAndAtomicFile()
     {
@@ -34,7 +34,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Single(Directory.GetFiles(directory.Path));
     }
 
-    /// <summary>旧设置包保留真实来源版本，手动读取不返回效果素材。</summary>
+    /// <summary>The old configuration package retains the original version of the file. Manual loading does not generate any effect materials.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -61,7 +61,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Empty(bundle.Layouts.Presets);
     }
 
-    /// <summary>未知、重复、缺失或非整数版本清单均按无效包拒绝。</summary>
+    /// <summary>Lists with unknown, duplicate, missing, or non-integer versions will be rejected as invalid packages.</summary>
     [Theory]
     [InlineData("{}")]
     [InlineData("null")]
@@ -79,7 +79,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(entries)));
     }
 
-    /// <summary>非法 UTF-8 清单不会泄漏解码异常类型。</summary>
+    /// <summary>Illegal UTF-8 lists do not reveal the types of decoding errors that occur.</summary>
     [Fact]
     public void InvalidUtf8ManifestReturnsControlledFormatError()
     {
@@ -89,7 +89,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(entries)));
     }
 
-    /// <summary>条目名称必须完全匹配，任何路径或未知大小写条目都无法作为配置读取。</summary>
+    /// <summary>The entry name must match exactly. Any paths or entries with unknown case sensitivity cannot be used as configuration values.</summary>
     [Theory]
     [InlineData("../preferences.json")]
     [InlineData("preferences.json/")]
@@ -106,7 +106,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(entries)));
     }
 
-    /// <summary>重复或缺失配置条目不能构成完整设置包。</summary>
+    /// <summary>Repetitive or missing configuration entries cannot form a complete set of settings.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -119,7 +119,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(altered)));
     }
 
-    /// <summary>任一组成文档不完整都拒绝整包，不返回部分设置。</summary>
+    /// <summary>If any part of the document is incomplete, the entire package should be rejected. No partial settings will be accepted.</summary>
     [Theory]
     [InlineData("preferences.json")]
     [InlineData("export-presets.aegiexports")]
@@ -133,7 +133,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(entries)));
     }
 
-    /// <summary>旧版包重新序列化为当前版本，标签缺失状态继续表示保留本地库。</summary>
+    /// <summary>The old versions of the packages have been resequenced to match the current version. In cases where tags are missing, it is still recommended to keep the local libraries intact.</summary>
     [Fact]
     public void VersionOneBundleRetainsMissingTagLibraryAcrossReserialization()
     {
@@ -150,7 +150,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.False(UserSettingsBundleStore.SerializeFiles(legacy).ContainsKey("subtitle-color-tags.json"));
     }
 
-    /// <summary>各版本只接受该版本声明的完整文件集合。</summary>
+    /// <summary>Each version only accepts the complete set of files as stated for that version.</summary>
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -162,7 +162,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.WriteArchive(entries)));
     }
 
-    /// <summary>高压缩条目仍遵守解压后容量限制，即使目录谎报较小的长度。</summary>
+    /// <summary>High-compression entries still adhere to the capacity limitations after decompression, even if the directory indicates a smaller size.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -179,7 +179,7 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.Deserialize(bytes));
     }
 
-    /// <summary>超大包在流读取前拒绝；已取消保存保持已有文件字节。</summary>
+    /// <summary>The oversized package was rejected before the stream reading process began. Saving has been canceled, and the existing files remain intact.</summary>
     [Fact]
     public async Task FileBudgetAndCancellationPreserveExistingDestination()
     {

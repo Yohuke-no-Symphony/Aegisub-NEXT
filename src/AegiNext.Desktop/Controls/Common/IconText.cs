@@ -8,7 +8,7 @@ using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>独立组合按钮图标与文本，图标身份不依赖本地化 key。</summary>
+/// <summary>The icons and text for the compose button are independent of the localization key.</summary>
 public sealed class IconText : UserControl
 {
     public static readonly StyledProperty<string> TextProperty = AvaloniaProperty.Register<IconText, string>(nameof(Text), string.Empty);
@@ -17,7 +17,7 @@ public sealed class IconText : UserControl
     private readonly StackPanel contentPanel;
     private readonly MaterialIcon icon = WorkbenchIcon.Create("Settings");
 
-    /// <summary>沿用共享字体、行高和图标布局，不改变宿主的 DataContext。</summary>
+    /// <summary>Adopt the same shared font, line height, and icon layout as the host; do not change the DataContext setting of the host.</summary>
     public IconText()
     {
         this.Bind(AutomationProperties.NameProperty, this.GetObservable(TextProperty));

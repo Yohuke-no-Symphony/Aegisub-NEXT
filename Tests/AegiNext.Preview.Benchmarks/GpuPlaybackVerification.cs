@@ -9,7 +9,7 @@ using Avalonia.OpenGL;
 
 namespace AegiNext.Preview.Benchmarks;
 
-/// <summary>经由真实准备/交付循环验证专用 GPU 线程与关闭时的资源回收。</summary>
+/// <summary>The GPU thread is verified through real preparation/delivery cycles, and resource recycling occurs at the end of the process.</summary>
 internal static class GpuPlaybackVerification
 {
     internal static async Task Run(string mediaPath, ProjectDocument document,

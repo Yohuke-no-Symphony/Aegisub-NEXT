@@ -35,7 +35,7 @@ public sealed partial class SubtitleTimelineControl
         waveformGeometryDirty = true;
     }
 
-    /// <summary>接收独立局部峰值、全局回退峰值和音频范围，不改变播放头或工程快照。</summary>
+    /// <summary>Receive independent local peak values, global backtrack peak values, and audio range, without changing the playback head or project snapshot.</summary>
     public void SetWaveform(WaveformData? detail, WaveformData? overview, MediaTime mediaDuration)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(mediaDuration, MediaTime.Zero);

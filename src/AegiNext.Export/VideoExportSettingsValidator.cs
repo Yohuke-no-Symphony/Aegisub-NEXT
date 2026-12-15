@@ -1,9 +1,9 @@
 namespace AegiNext.Export;
 
-/// <summary>校验运行时压制参数与可复用预设，并解析兼容请求的码率控制方式。</summary>
+/// <summary>Validate the rendered video export parameters and reusable presets, and parse the bitrate control methods that are compatible with requests.</summary>
 public static class VideoExportSettingsValidator
 {
-    /// <summary>校验当前模式使用的参数；保留的非活动质量和码率数值不阻塞运行。</summary>
+    /// <summary>Validate the parameters used in the current mode; keep the inactive quality and bitrate values to avoid blocking the operation.</summary>
     public static void Validate(VideoExportSettings settings)
     {
         var rateControlMode = ValidateCommon(settings);
@@ -23,7 +23,7 @@ public static class VideoExportSettingsValidator
         }
     }
 
-    /// <summary>校验预设的明确模式与全部保存数值，确保切换模式时仍可使用保存的参数。</summary>
+    /// <summary>Validate the preset mode and all saved values to ensure that the saved parameters can still be used when switching modes.</summary>
     public static void ValidatePreset(VideoExportSettings settings)
     {
         ValidateCommon(settings);
@@ -37,7 +37,7 @@ public static class VideoExportSettingsValidator
         ValidateAudioBitrate(settings);
     }
 
-    /// <summary>验证活动参数并解析显式码控方式；码率按所有编码器共同支持的 1 kbps 精度向下规范化，保留非活动参数。</summary>
+    /// <summary>Verified the activity parameters and parsed the explicit code-based control mechanism. The bitrate was normalized to 1 kbps, a value supported by all encoders. Non-active parameters were retained.</summary>
     public static VideoExportSettings Normalize(VideoExportSettings settings)
     {
         Validate(settings);
@@ -49,7 +49,7 @@ public static class VideoExportSettingsValidator
         };
     }
 
-    /// <summary>解析有效码控方式；自动模式保持软件 CRF、硬件 VBR 的已有请求语义。</summary>
+    /// <summary>Parsing the effective code control method; the automatic mode retains the existing request semantics of both software-based CRF and hardware-based VBR methods.</summary>
     public static VideoRateControlMode ResolveRateControlMode(VideoExportSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);

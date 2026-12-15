@@ -20,7 +20,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>设置导航和独立页面的组合模型，不拥有工程或控件。</summary>
+/// <summary>Set up a compose model for navigation and independent pages, without owning any projects or controls.</summary>
 public sealed class SettingsWindowViewModel : ObservableObject
 {
     private int pageIndex;
@@ -31,7 +31,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
     private string? externalError;
     private string title = Localization.Get("Settings.Settings");
 
-    /// <summary>使用已加载偏好构造页面模型。</summary>
+    /// <summary>Use the loaded preferences to create the page model.</summary>
     public SettingsWindowViewModel(WorkbenchPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -152,7 +152,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>先处理当前页未保存的修改，再改变设置导航。</summary>
+    /// <summary>First, process the changes that have not been saved on the current page. Then, adjust the navigation settings accordingly.</summary>
     public async Task<bool> SelectPageAsync(SettingsPage page)
     {
         if (!Enum.IsDefined(page) || navigating)
@@ -233,14 +233,14 @@ public sealed class SettingsWindowViewModel : ObservableObject
     }
 
 
-    /// <summary>外部存储或工程工作流返回错误时显示其结果。</summary>
+    /// <summary>Displays the results when an error occurs during the external storage or project workflow.</summary>
     public void ShowError(string? message)
     {
         externalError = message;
         RefreshError();
     }
 
-    /// <summary>更新展示语言，保留所有页面草稿。</summary>
+    /// <summary>Update the displayed language, and keep all pages in draft mode.</summary>
     public void RefreshLanguage()
     {
         Appearance.RefreshLanguage();

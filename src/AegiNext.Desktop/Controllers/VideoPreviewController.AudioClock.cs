@@ -19,7 +19,7 @@ public sealed partial class VideoPreviewController
         }
     }
 
-    /// <summary>配置新音频会话使用的设备校准提供方；回调必须线程安全且不能修改工程。</summary>
+    /// <summary>Configure the device calibration provider for new audio sessions. The callback must be thread-safe and must not modify the project.</summary>
     public void ConfigureAudioCalibration(Func<AudioOutputClockSnapshot, MediaTime>? provider)
     {
         lock (gate)
@@ -33,7 +33,7 @@ public sealed partial class VideoPreviewController
         }
     }
 
-    /// <summary>暂停输出并更新校准，在原始位置恢复同一播放范围、循环和试听拥有者。</summary>
+    /// <summary>Pause the output and update the calibration. Restore the same playback range, loop, and trial listening at the original position.</summary>
     public Task ApplyAudioCalibrationAsync(Action updateCalibration, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(updateCalibration);
@@ -50,7 +50,7 @@ public sealed partial class VideoPreviewController
         }
     }
 
-    /// <summary>重新打开当前设备，保留原始位置、播放范围、循环及独立音频试听的暂停画面。</summary>
+    /// <summary>Reopen the current device, preserving the original position, playback range, loop setting, and pause screens for independent audio preview.</summary>
     public Task ReopenAudioOutputAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -62,10 +62,10 @@ public sealed partial class VideoPreviewController
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(closed, this);
-            var run = current ?? throw new InvalidOperationException("视频尚未打开。");
+            var run = current ?? throw new InvalidOperationException("The video has not been opened yet.");
             if (opening || run.Error is not null || run.Session is not { } session || run.Token.IsCancellationRequested)
             {
-                throw new InvalidOperationException("视频尚未就绪。");
+                throw new InvalidOperationException("The video is not ready yet.");
             }
             var scope = CaptureAudioOutputScopeUnderLock(run, session);
             var previousRange = rangeWorker;
@@ -195,7 +195,7 @@ public sealed partial class VideoPreviewController
             RequireAudioOutputChangeUnderLock(run, operationRevision, cancellationToken);
             if (audioFactory is null || run.Media?.AudioStreamIndex is not { } audioIndex)
             {
-                throw new InvalidOperationException("当前媒体没有可重建的音频输出。");
+                throw new InvalidOperationException("The current media has no audio output to recreate.");
             }
             index = audioIndex;
         }

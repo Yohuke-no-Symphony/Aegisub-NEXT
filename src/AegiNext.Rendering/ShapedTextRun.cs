@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace AegiNext.Rendering;
 
 /// <summary>
-/// 拥有已塑形文字的不可变绘制资源，可在 TextShaper 释放后继续使用；调用方负责释放。
+/// Possesses immutable drawing resources with shaped text; can continue to be used after the release of TextShaper. The caller is responsible for releasing them.
 /// </summary>
 public sealed class ShapedTextRun : IDisposable
 {

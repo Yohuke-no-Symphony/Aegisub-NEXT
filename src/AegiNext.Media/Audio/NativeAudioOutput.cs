@@ -1,18 +1,18 @@
 namespace AegiNext.Media.Audio;
 
 /// <summary>
-/// 原生输出设备的有界 PCM 写入与原子时钟快照。
+/// The native output device performed bounded PCM writing and atomic clock snapshots.
 /// </summary>
 public abstract class NativeAudioOutput : IAudioOutput
 {
     private readonly AudioOutputHandle handle;
 
-    /// <summary>创建默认设备，初始暂停，源格式固定为 48kHz float32 立体声。</summary>
+    /// <summary>Create a default device, with initial pause. The source format is fixed at 48 kHz float32 stereo.</summary>
     protected unsafe NativeAudioOutput(bool system)
     {
         if (NativeAudioMethods.AbiVersion() != 2 || NativeAudioMethods.ClockSnapshotSize() != sizeof(NativeAudioClock))
         {
-            throw new NotSupportedException("原生音频 ABI 与托管绑定不一致。");
+            throw new NotSupportedException("The native audio ABI does not match the managed binding.");
         }
         Span<byte> error = stackalloc byte[NativeAudioMethods.ERROR_CAPACITY];
         error.Clear();
@@ -48,7 +48,7 @@ public abstract class NativeAudioOutput : IAudioOutput
     {
         if (samples.Length == 0 || samples.Length % 2 != 0)
         {
-            throw new ArgumentException("输出必须包含完整的立体声样本帧。", nameof(samples));
+            throw new ArgumentException("The output must contain a complete stereo sample frame.", nameof(samples));
         }
 
         Span<byte> error = stackalloc byte[NativeAudioMethods.ERROR_CAPACITY];
@@ -104,6 +104,6 @@ public abstract class NativeAudioOutput : IAudioOutput
 
     private static int RequireCount(int count)
     {
-        return count >= 0 ? count : throw new IOException("无法读取音频设备队列状态。");
+        return count >= 0 ? count : throw new IOException("Unable to retrieve the status of the audio device queue.");
     }
 }

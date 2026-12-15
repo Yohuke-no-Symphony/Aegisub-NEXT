@@ -4,7 +4,7 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>接受同目录保存的规范化快照，保留历史与保存点身份，且不覆盖保存期间的较新编辑。</summary>
+    /// <summary>Accept standardized snapshots saved in the same directory, retain historical and savepoint identities, and do not overwrite newer edits during the saving process.</summary>
     public void MarkSaved(ProjectDocument originalSnapshot, ProjectDocument persistedSnapshot)
     {
         ArgumentNullException.ThrowIfNull(originalSnapshot);
@@ -29,7 +29,7 @@ public sealed partial class ProjectEditor
         NotifyChanged(ProjectEditorChangeKind.SAVE_POINT);
     }
 
-    /// <summary>原子接受跨目录保存，重定位当前内容并保留实际写盘的旧保存点；旧目录历史不再可用。</summary>
+    /// <summary>The atomic save is stored across directories. The current content is relocated, while the old save points used for writing to disk are retained. The history of the old directory is no longer available.</summary>
     public void AcceptRelocatedSave(ProjectDocument expectedCurrent, ProjectDocument relocatedCurrent,
         ProjectDocument originalSaveSnapshot, ProjectDocument relocatedSaveSnapshot)
     {
@@ -42,7 +42,7 @@ public sealed partial class ProjectEditor
             EnsureNotEditing();
             if (!ReferenceEquals(snapshot, expectedCurrent))
             {
-                throw new InvalidOperationException("工程在资源重定位期间发生变化。");
+                throw new InvalidOperationException("The project has changed during the resource relocation process.");
             }
 
             snapshot = ReferenceEquals(expectedCurrent, originalSaveSnapshot) || relocatedCurrent == relocatedSaveSnapshot

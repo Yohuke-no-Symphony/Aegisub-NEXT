@@ -4,14 +4,14 @@ using AegiNext.Export.Worker;
 
 namespace AegiNext.Export;
 
-/// <summary>通过独立 worker 导出单条音轨，验证后原子提交输出文件。</summary>
+/// <summary>Export a single track through the independent worker, and after verification, commit the output file.</summary>
 public sealed class AudioExporter
 {
-    /// <summary>导出完整源音轨；失败或取消不会发布不完整文件。</summary>
+    /// <summary>Export the complete source track; incomplete files will not be published in case of failure or cancellation.</summary>
     public Task<AudioExportResult> ExportAsync(AudioExportRequest request, IProgress<AudioExportProgress>? progress = null,
         CancellationToken cancellationToken = default) => ExportAsync(request, progress, null, cancellationToken);
 
-    /// <summary>导出完整源音轨，并在发布文件前进入应用提交边界。</summary>
+    /// <summary>Export the complete source track and commit it before releasing the file.</summary>
     public async Task<AudioExportResult> ExportAsync(AudioExportRequest request, IProgress<AudioExportProgress>? progress,
         Action? beforeCommit, CancellationToken cancellationToken)
     {
@@ -56,7 +56,7 @@ public sealed class AudioExporter
             completed.OutputColor is not null || completed.RateControl is not null || completed.OutputGeometry is not null ||
             completed.SubtitleMux is not null)
         {
-            throw new InvalidDataException("导出 worker 未确认音轨及最终音频校验；未提交输出。");
+            throw new InvalidDataException("The export worker did not confirm the audio track and final audio verification. Output was not committed.");
         }
 
         return receipt;

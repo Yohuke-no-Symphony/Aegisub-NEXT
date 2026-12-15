@@ -4,7 +4,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>按同轨时间顺序原子准备多句合并，保留首句身份与样式，并沿用无损合并限制。</summary>
+    /// <summary>Prepare atomic entries in chronological order. Combine multiple sentences together, preserving the identity and style of the first sentence. Also, continue to use the lossless merging mechanism.</summary>
     public static ProjectDocument MergeSubtitles(ProjectDocument document, IEnumerable<Guid> subtitleIds, string separator = "\n")
     {
         ProjectValidator.Validate(document);
@@ -12,7 +12,7 @@ public static partial class ProjectEditingOperations
         var ids = subtitleIds.ToArray();
         if (ids.Length < 2 || ids.Distinct().Count() != ids.Length)
         {
-            throw new ArgumentException("合并必须选择至少两条不同的字幕。", nameof(subtitleIds));
+            throw new ArgumentException("To merge subtitles, you must select at least two different subtitles.", nameof(subtitleIds));
         }
 
         var lines = ids.Select(id => document.Subtitles[SubtitleIndex(document, id)]).OrderBy(line => line.Start).ToArray();

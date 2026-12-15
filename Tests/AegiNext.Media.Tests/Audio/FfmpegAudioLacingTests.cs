@@ -5,7 +5,7 @@ namespace AegiNext.Media.Tests.Audio;
 
 public sealed class FfmpegAudioLacingTests
 {
-    /// <summary>Matroska 同一个 Block 的八个 FLAC 帧保持精确连续 PCM 时间。</summary>
+    /// <summary>Eight FLAC frames of Matroska within the same block remain precisely continuous for PCM time.</summary>
     [AudioFact]
     public async Task EightFrameLacesPreserveContinuous48KhzPcm()
     {
@@ -15,7 +15,7 @@ public sealed class FfmpegAudioLacingTests
         Assert.Equal(fixture.SampleCount, count);
     }
 
-    /// <summary>同 Block 连续性不依赖输出重采样率或重采样器延迟。</summary>
+    /// <summary>It does not depend on the output sampling rate or the delay of the resampler for maintaining continuity within a block.</summary>
     [AudioFact]
     public async Task EightFrameLacesRemainContinuousWhenResampledTo16And44Point1Khz()
     {
@@ -29,7 +29,7 @@ public sealed class FfmpegAudioLacingTests
         }
     }
 
-    /// <summary>来回定位会重新锚定 Block 时间，保持任意样本目标后的连续输出。</summary>
+    /// <summary>The back-and-forth positioning will re-anchor the Block time, ensuring continuous output after any sample target is reached.</summary>
     [AudioFact]
     public async Task ForwardAndBackwardSeeksClipTheTargetAndKeepFollowingLacesContinuous()
     {
@@ -43,7 +43,7 @@ public sealed class FfmpegAudioLacingTests
         }
     }
 
-    /// <summary>音频非零原点与定位后的 Block 识别保留媒体绝对时间。</summary>
+    /// <summary>The audio signal with a non-zero origin ensures that the identified blocks retain their absolute time stamp.</summary>
     [AudioFact]
     public async Task NonzeroAudioOffsetSurvivesContinuousReadAndSeek()
     {
@@ -55,7 +55,7 @@ public sealed class FfmpegAudioLacingTests
         Assert.True(AssertContinuous(decoder, 84000) > 0);
     }
 
-    /// <summary>不同 Block 的真实正向时间间隙继续保留，不能被连续性修复吞掉。</summary>
+    /// <summary>The actual positive time intervals between different blocks are retained, and cannot be overwritten by continuous repairs.</summary>
     [AudioFact]
     public async Task ARealPositiveGapBetweenBlocksKeepsItsMediaTimestamp()
     {
@@ -67,7 +67,7 @@ public sealed class FfmpegAudioLacingTests
         while (decoder.Read() is { } block)
         {
             var start = block.Start.ToTimestamp(new(1, 48000), MediaTimeRounding.FLOOR).Value;
-            Assert.True(start >= previousEnd, $"PCM 回退：{start} < {previousEnd}。");
+            Assert.True(start >= previousEnd, $"PCM Backward: {start} < {previousEnd}.");
             if (start > previousEnd)
             {
                 gaps.Add(start - previousEnd);

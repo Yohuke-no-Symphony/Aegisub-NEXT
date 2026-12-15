@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Export.Presets;
 
-/// <summary>串行持久化的个人压制预设库；磁盘提交成功后发布新的不可变快照。</summary>
+/// <summary>A personal rendered video export preset for serial persistence; publishes a new immutable snapshot after the disk commit is successful.</summary>
 public sealed class VideoExportPresetLibrary : IDisposable
 {
     private readonly string filePath;
@@ -13,13 +13,13 @@ public sealed class VideoExportPresetLibrary : IDisposable
     private bool loaded;
     private int operations;
 
-    /// <summary>使用宿主注入的本机绝对库文件路径，不依赖当前工作目录。</summary>
+    /// <summary>Uses the absolute library file path injected by the host. This approach does not depend on the current working directory.</summary>
     public VideoExportPresetLibrary(string absoluteFilePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(absoluteFilePath);
         if (!Path.IsPathFullyQualified(absoluteFilePath))
         {
-            throw new ArgumentException("压制预设库路径必须为本机绝对路径。", nameof(absoluteFilePath));
+            throw new ArgumentException("The video export preset library path must be an absolute local path.", nameof(absoluteFilePath));
         }
 
         filePath = Path.GetFullPath(absoluteFilePath);
@@ -27,7 +27,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
 
     public VideoExportPresetCollection Snapshot => Volatile.Read(ref snapshot);
 
-    /// <summary>完整加载本地库；不存在时发布空库，损坏文件保持最后成功的快照。</summary>
+    /// <summary>Load the local library completely; if it does not exist, publish an empty library. Damaged files will be retained as the last successful snapshot.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         await EnterAsync(cancellationToken).ConfigureAwait(false);
@@ -41,7 +41,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         }
     }
 
-    /// <summary>按身份新增或修改预设；非法参数或与其他预设重名时整体拒绝。</summary>
+    /// <summary>Add or modify presets based on the identity; reject the operation if there are illegal parameters or the name conflicts with other presets.</summary>
     public async Task UpsertAsync(VideoExportPreset preset, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preset);
@@ -59,13 +59,13 @@ public sealed class VideoExportPresetLibrary : IDisposable
         }
     }
 
-    /// <summary>删除已存在的预设；提交失败或身份不存在时保留当前库。</summary>
+    /// <summary>Delete existing presets; retain the current database when the commit fails or the identity does not exist.</summary>
     public Task RemoveAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return RemoveAsync([id], cancellationToken);
     }
 
-    /// <summary>固定并去重全部身份；完整验证后一次提交，失败或取消不部分删除。</summary>
+    /// <summary>Fix and deduplicate all identities; commit the changes after complete verification. If there is a failure or cancellation, do not delete only some of the data.</summary>
     public async Task RemoveAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -81,7 +81,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
             await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
             if (snapshot.Presets.Count(preset => selection.Contains(preset.Id)) != selection.Count)
             {
-                throw new InvalidDataException("待删除的压制预设不存在。");
+                throw new InvalidDataException("The video export preset to delete does not exist.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -95,13 +95,13 @@ public sealed class VideoExportPresetLibrary : IDisposable
         }
     }
 
-    /// <summary>整体导入一个交换文档；身份、名称或内容冲突时保留现有库。</summary>
+    /// <summary>Import all documents into one exchange folder. In cases where there are conflicts between identities, names, or content, the existing databases will be retained.</summary>
     public Task ImportAsync(string path, CancellationToken cancellationToken = default)
     {
         return ImportAsync([path], cancellationToken);
     }
 
-    /// <summary>读取并验证全部输入后一次提交；任一文件失败、冲突或取消都不部分入库。</summary>
+    /// <summary>After reading and verifying all inputs, commit them once. If any file fails, encounters conflicts, or is canceled, none of the data will be stored partially.</summary>
     public async Task ImportAsync(IEnumerable<string> paths, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(paths);
@@ -138,7 +138,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         }
     }
 
-    /// <summary>导出全部或显式选中的预设；不能将导出内容写回当前使用的库文件。</summary>
+    /// <summary>Export all or explicitly selected presets; the exported content cannot be written back to the current library file.</summary>
     public async Task ExportAsync(string path, IEnumerable<Guid>? ids = null,
         CancellationToken cancellationToken = default)
     {
@@ -154,7 +154,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
                 var selected = snapshot.Presets.Where(preset => selection.Contains(preset.Id)).ToImmutableArray();
                 if (selected.Length != selection.Count)
                 {
-                    throw new InvalidDataException("待导出的压制预设不存在。");
+                    throw new InvalidDataException("The video export preset to export does not exist.");
                 }
 
                 exported = snapshot with { Presets = selected };
@@ -168,7 +168,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         }
     }
 
-    /// <summary>将先前捕获的单条预设导出为独立文档，不修改当前库，也不允许覆盖库文件。</summary>
+    /// <summary>Export the previously captured preset as an independent document. Do not modify the current library, and do not allow overwriting of the library files.</summary>
     public Task ExportPresetAsync(VideoExportPreset preset, string path,
         CancellationToken cancellationToken = default)
     {
@@ -176,7 +176,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         return ExportPresetsAsync([preset], path, cancellationToken);
     }
 
-    /// <summary>将先前捕获的预设集合导出为单个交换文档；立即固定输入，不读取或修改个人库。</summary>
+    /// <summary>Export the previously captured preset collection as a single exchange document; immediately fix the input without reading or modifying the personal library.</summary>
     public async Task ExportPresetsAsync(IEnumerable<VideoExportPreset> presets, string path,
         CancellationToken cancellationToken = default)
     {
@@ -195,7 +195,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         }
     }
 
-    /// <summary>宿主必须先等待全部异步操作完成；操作尚未排空时拒绝释放以保留确定生命周期。</summary>
+    /// <summary>The host must wait for all asynchronous operations to complete before releasing resources. If the operations are not completed yet, the resource cannot be released to maintain its defined lifecycle.</summary>
     public void Dispose()
     {
         lock (lifetime)
@@ -207,7 +207,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
 
             if (operations != 0)
             {
-                throw new InvalidOperationException("请先等待压制预设库异步操作完成，再释放库。");
+                throw new InvalidOperationException("Wait for video export preset operations to finish before disposing of the library.");
             }
 
             disposed = true;
@@ -225,7 +225,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal))
         {
-            throw new InvalidDataException("导出位置不能是正在使用的压制预设库文件。");
+            throw new InvalidDataException("The export destination cannot overwrite the video export preset library in use.");
         }
 
         return destination;

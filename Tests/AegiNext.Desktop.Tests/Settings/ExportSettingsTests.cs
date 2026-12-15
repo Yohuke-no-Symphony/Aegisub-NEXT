@@ -4,11 +4,11 @@ using AegiNext.Export.Presets;
 
 namespace AegiNext.Desktop.Tests.Settings;
 
-/// <summary>验证压制预设编辑草稿、完整保存、批量选择及离开保护。</summary>
+/// <summary>Verify the rendered video export, save the draft in the draft state, select items in batches, and exit the protection mode.</summary>
 [Collection("Workspace session")]
 public sealed class ExportSettingsTests
 {
-    /// <summary>编辑和改名保存使用原身份，并持久化全部活动及保留参数。</summary>
+    /// <summary>Edit and rename the file. Keep using the original identity, and persist all activities as well as parameters.</summary>
     [Fact]
     public async Task SavingEditedPresetPreservesIdentityAndPersistsCompleteSettings()
     {
@@ -41,7 +41,7 @@ public sealed class ExportSettingsTests
         Assert.Null(model.Error);
     }
 
-    /// <summary>只修改输出格式也通知未保存状态，并以原身份持久化完整预设。</summary>
+    /// <summary>Just modifying the output format also notifies the unsaved state, and the complete preset is persisted with the original identity.</summary>
     [Fact]
     public async Task ChangingOnlyContainerNotifiesDirtyAndPersistsTheSelectedFormat()
     {
@@ -81,7 +81,7 @@ public sealed class ExportSettingsTests
         Assert.False(model.IsDirty);
     }
 
-    /// <summary>只有格式发生变化时，切换预设仍需遵守保存、丢弃和取消。</summary>
+    /// <summary>Only when the format changes, should the switching of presets still follow the rules of saving, discarding, and canceling.</summary>
     [Theory]
     [InlineData(0, true, 1)]
     [InlineData(1, true, 0)]
@@ -122,7 +122,7 @@ public sealed class ExportSettingsTests
         }
     }
 
-    /// <summary>无来源的预设编辑器允许保存 WebM 拷贝音频，保留运行时探测的决定权。</summary>
+    /// <summary>The preset editor without a source allows saving of WebM audio copies, retaining the right to make decisions during runtime.</summary>
     [Fact]
     public async Task WebMPresetCanSaveCopiedAudioWithoutSourceMetadata()
     {
@@ -152,7 +152,7 @@ public sealed class ExportSettingsTests
         Assert.False(model.IsDirty);
     }
 
-    /// <summary>与其他预设同名的修改在提交之前失败，保留原始编辑值。</summary>
+    /// <summary>Modifications with the same name as other presets fail before committing, so the original editing values are retained.</summary>
     [Fact]
     public async Task DuplicateNameRejectsSaveWithoutCallingPersistence()
     {
@@ -181,7 +181,7 @@ public sealed class ExportSettingsTests
         Assert.True(model.IsDirty);
     }
 
-    /// <summary>无效活动码率保持可编辑草稿，刷新库和语言都不会覆盖原始文字。</summary>
+    /// <summary>The invalid activity code rate can be kept in the editable draft. Refreshing the library and the language will not overwrite the original text.</summary>
     [Fact]
     public async Task InvalidActiveInputSurvivesRefreshUntilDiscardRestoresSavedPreset()
     {
@@ -211,7 +211,7 @@ public sealed class ExportSettingsTests
         Assert.Null(model.Error);
     }
 
-    /// <summary>离开编辑项时分别遵守保存、丢弃和取消选择。</summary>
+    /// <summary>When leaving a selected item, save, discard, or deselect it accordingly.</summary>
     [Theory]
     [InlineData(0, true, 1)]
     [InlineData(1, true, 0)]
@@ -254,7 +254,7 @@ public sealed class ExportSettingsTests
         }
     }
 
-    /// <summary>切换预设等待存储结果，写入失败保持原选择与完整草稿。</summary>
+    /// <summary>Switch to the preset to wait for storage results. If the write fails, keep the original selection and keep the complete draft.</summary>
     [Fact]
     public async Task FailedSaveBeforeSelectionKeepsDraftAndAllowsRetry()
     {
@@ -294,7 +294,7 @@ public sealed class ExportSettingsTests
         }
     }
 
-    /// <summary>批量导出只发出选中项的已保存不可变配置，批量选择禁止编辑。</summary>
+    /// <summary>Exporting in bulk only sends the saved, immutable configurations of the selected items. Batch selection is disabled for editing purposes.</summary>
     [Fact]
     public async Task BatchSelectionExportsSavedSnapshotsAndDisablesEditing()
     {
@@ -319,7 +319,7 @@ public sealed class ExportSettingsTests
         Assert.True(model.ExportCommand.CanExecute(null));
     }
 
-    /// <summary>复制已保存预设生成新身份，保存前不写入列表且保留全部参数。</summary>
+    /// <summary>Copy the saved preset to generate a new identity. No data will be written to the list before saving, and all parameters will be retained.</summary>
     [Fact]
     public async Task DuplicatingPresetCreatesIndependentUnsavedDraftWithCompleteSettings()
     {
@@ -351,7 +351,7 @@ public sealed class ExportSettingsTests
         Assert.Equal(saved, Assert.Single(model.ExportPresets));
     }
 
-    /// <summary>其他窗口删除正在编辑的预设时保留孤立草稿，保存可用原身份恢复预设。</summary>
+    /// <summary>When deleting the preset being edited in other windows, the isolated draft is retained. Saving the preset allows you to restore it using your original identity.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -391,7 +391,7 @@ public sealed class ExportSettingsTests
         Assert.False(model.IsDirty);
     }
 
-    /// <summary>非法 UTF-16 名称通过字段错误拒绝保存，库刷新不抛异常或覆盖原始值。</summary>
+    /// <summary>The illegal UTF-16 name was rejected due to field errors. No exceptions will be thrown during the database refresh process, and the original values will not be overwritten.</summary>
     [Fact]
     public async Task InvalidUtf16NameRemainsEditableAcrossLibraryRefresh()
     {
@@ -417,7 +417,7 @@ public sealed class ExportSettingsTests
         Assert.True(model.IsDirty);
     }
 
-    /// <summary>最大长度且含代理对的名称可以连续复制，生成的默认名称合法且不冲突。</summary>
+    /// <summary>The names that include the maximum length and surrogate pairs can be copied continuously. The default names generated are valid and do not cause any conflicts.</summary>
     [Fact]
     public async Task DuplicatingMaximumLengthUnicodeNameCreatesUniqueImmediatelySavableNames()
     {
@@ -448,7 +448,7 @@ public sealed class ExportSettingsTests
         Assert.False(model.IsDirty);
     }
 
-    /// <summary>平台投影不将预设标记为已编辑，也不会在刷新或离开时隐式保存。</summary>
+    /// <summary>The platform projection does not mark the preset as edited, nor does it save it implicitly during refreshes or when the user leaves the system.</summary>
     [Theory]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.VBR)]
     [InlineData(VideoCodec.Vp9, VideoRateControlMode.CBR)]

@@ -5,10 +5,10 @@ using AegiNext.SubtitleFormats;
 
 namespace AegiNext.Application.Tests;
 
-/// <summary>验证前导普通文本中的事件旋转原点；混合嵌套用例仅保护既有轨道解析，不证明 libass 嵌套动画语义等价。</summary>
+/// <summary>Verify the event rotation origin in the leading common text; the mixed nested cases only protect the existing track parsing, and do not prove the semantic equivalence of the libass nested animations.</summary>
 public sealed class AssRotationOriginTransformPrefixTests
 {
-    /// <summary>各变换参数形式及嵌套位置采用首个有效原点，并保持公开导出往返。</summary>
+    /// <summary>The forms of each transform parameter and their nesting positions adopt the first valid origin, while maintaining public export for both directions.</summary>
     [Theory]
     [InlineData(@"\t(comment\org(200,140))")]
     [InlineData(@"\t(2,comment\org(200,140))")]
@@ -39,7 +39,7 @@ public sealed class AssRotationOriginTransformPrefixTests
         AssertNoOriginLoss(roundTrip);
     }
 
-    /// <summary>过滤嵌套纯原点时保留既有外层旋转轨道及其求值，不验证该混合嵌套写法的 libass 语义。</summary>
+    /// <summary>When filtering nested pure origin, it retains both the outer rotation track and its evaluation results. The semantics of the libass for this mixed nesting notation is not verified.</summary>
     [Fact]
     public void NestedOriginKeepsTheExistingOuterRotationTrack()
     {
@@ -54,7 +54,7 @@ public sealed class AssRotationOriginTransformPrefixTests
         AssertNoOriginLoss(parsed);
     }
 
-    /// <summary>原点识别保留既有外层颜色轨道，不验证该混合嵌套写法的 libass 语义。</summary>
+    /// <summary>The original identification retains the existing outer color tracks, without verifying the semantics of the mixed nesting notation used in libass.</summary>
     [Fact]
     public void NestedOriginKeepsTheExistingOuterColorTrack()
     {
@@ -67,7 +67,7 @@ public sealed class AssRotationOriginTransformPrefixTests
         AssertNoOriginLoss(parsed);
     }
 
-    /// <summary>嵌套几何被舍弃时保留外层轨道，原点转换报告损失而不推断完整源几何。</summary>
+    /// <summary>When the nested geometry is discarded, the outer track is retained. The origin transformation reports the loss, but the complete source geometry is not inferred.</summary>
     [Fact]
     public void MixedNestedTransformKeepsItsUnsupportedDiagnosticAndTheOuterAnimation()
     {
@@ -81,7 +81,7 @@ public sealed class AssRotationOriginTransformPrefixTests
         Assert.Contains(parsed.Diagnostics, diagnostic => diagnostic.Code == "Ass.RotationOrigin");
     }
 
-    /// <summary>前导文本的处理不会扩大既有严格数字规则，非法原点仍局部诊断。</summary>
+    /// <summary>The processing of leading text does not introduce any additional strict numerical rules. Illegal entries will still be detected locally.</summary>
     [Fact]
     public void MalformedNumberRemainsDiagnosedAndDoesNotConsumeTheValidOrigin()
     {
@@ -92,7 +92,7 @@ public sealed class AssRotationOriginTransformPrefixTests
         Assert.DoesNotContain(parsed.Diagnostics, diagnostic => diagnostic.Code is "Ass.UnsupportedTag" or "Ass.TransformTiming");
     }
 
-    /// <summary>语法和数字有效但超出原生范围的首原点仍消费事件原点，后值不能替代。</summary>
+    /// <summary>The syntax and numbers are valid, but the first origin points that exceed the native range still consume event origins. The subsequent values cannot replace them.</summary>
     [Fact]
     public void UnstorableFirstOriginIsNotReplacedByTheFollowingOrigin()
     {

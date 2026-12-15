@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace AegiNext.Rendering;
 
 /// <summary>
-/// 拥有离屏 F16 表面的绘制上下文。GPU 上下文由调用方持有；实例限同一线程和当前上下文使用。
+/// Possesses a drawing context for the F16 surface outside the screen. The GPU context is held by the caller; instances are limited to using it within the same thread and current context.
 /// </summary>
 public sealed class LinearRenderSurface : IDisposable
 {
@@ -17,7 +17,7 @@ public sealed class LinearRenderSurface : IDisposable
     private bool isDisposed;
 
     /// <summary>
-    /// 创建透明黑表面；不创建窗口，也不执行显示器映射或 tone mapping。
+    /// Creating a transparent black surface; no windows are created, nor do any display mappings or tone mapping operations take place.
     /// </summary>
     public LinearRenderSurface(RenderSurfaceInfo info, GRContext? graphicsContext = null)
     {
@@ -81,7 +81,7 @@ public sealed class LinearRenderSurface : IDisposable
         }
     }
 
-    /// <summary>复制紧密排列的预乘 sRGB BGRA 像素，保留透明度；调用方拥有返回的缓冲。</summary>
+    /// <summary>Copies the closely arranged pre-multiplied sRGB BGRA pixels, preserving the transparency; the caller retains the returned buffer.</summary>
     public byte[] CopySrgbBgra()
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -125,7 +125,7 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>
-    /// 清除为透明黑，可供下一帧复用。
+    /// It has been set to transparent black, allowing for reuse in the next frame.
     /// </summary>
     public void Clear()
     {
@@ -134,7 +134,7 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>
-    /// 按未预乘线性颜色及 source-over 规则填充矩形，坐标单位为像素。
+    /// Fill the rectangle according to the pre-multiplied linear colors and the source-over rule. The coordinate unit is pixels.
     /// </summary>
     public void FillRectangle(Vector2 origin, Vector2 size, LinearColor color)
     {
@@ -145,7 +145,7 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>
-    /// 以灰度抗锯齿填充指定边界内的椭圆。
+    /// Fill the ellipse within the specified boundary using grayscale anti-aliasing.
     /// </summary>
     public void FillEllipse(Vector2 origin, Vector2 size, LinearColor color)
     {
@@ -156,7 +156,7 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>
-    /// 在指定基线原点绘制已塑形文字；不接管文字资源所有权。
+    /// Draw the shaped text at the specified baseline origin; do not take over the ownership of the text resources.
     /// </summary>
     public void DrawText(ShapedTextRun text, Vector2 baselineOrigin, LinearColor color)
     {
@@ -168,7 +168,7 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>
-    /// 以 source-over 合成源表面的快照；透明度作用于整体图层，两个表面必须使用相同亮度标度。
+    /// Create a snapshot of the source surface using source-over. The transparency applies to the entire layer, and both surfaces must use the same brightness scale.
     /// </summary>
     public void Composite(LinearRenderSurface source, Vector2 origin, float opacity)
     {
@@ -188,7 +188,7 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>
-    /// 将原始预乘 RGBA Half 像素逐行复制到调用方缓冲；上到下紧密排列，不解预乘或转换为 8 位。
+    /// Copy the original pre-multiplemented RGBA Half pixels row by row to the caller's buffer. The copies should be arranged vertically, without any need for further preprocessing or conversion to 8-bit format.
     /// </summary>
     public void CopyPixels(Span<Half> destination)
     {
@@ -226,7 +226,7 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>
-    /// 将 F16 样本转换为紧密排列的预乘线性 RGBA float，保留负值与扩展亮度；调用方拥有目标缓冲。
+    /// Convert the F16 samples into closely packed pre-multiplied linear RGBA floats, preserving negative values and extended brightness levels. The caller has access to the target buffer.
     /// </summary>
     public unsafe void CopyPixels(Span<float> destination)
     {

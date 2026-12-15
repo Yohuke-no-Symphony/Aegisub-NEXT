@@ -5,7 +5,7 @@ namespace AegiNext.Application;
 
 public static partial class ProjectEditingOperations
 {
-    /// <summary>合并完整字素选区的激活视觉覆盖，不创建计时或拆分计时组。</summary>
+    /// <summary>Merge the activation visual coverage of complete grapheme regions. No timing is created, nor are timing groups split.</summary>
     public static ProjectDocument ApplySubtitleKaraokeStyleRange(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length, KaraokeVisualStyleEdit edit)
     {
@@ -13,7 +13,7 @@ public static partial class ProjectEditingOperations
             KaraokeVisualState.ACTIVE, edit);
     }
 
-    /// <summary>合并完整字素选区指定状态的视觉覆盖，未计时和禁用文字同样可以保存样式。</summary>
+    /// <summary>Combining the visual coverage of fully graphemic selection states, styles can be saved even when timing is not enabled and text is disabled.</summary>
     public static ProjectDocument ApplySubtitleKaraokeStyleRange(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length, KaraokeVisualState state, KaraokeVisualStyleEdit edit)
     {
@@ -21,14 +21,14 @@ public static partial class ProjectEditingOperations
         return EditKaraokeStyleRange(document, subtitleId, utf16Start, utf16Length, state, edit);
     }
 
-    /// <summary>清除选区的激活覆盖，重新继承整句高亮及原片段默认填充。</summary>
+    /// <summary>Clear the activation overlay of the selected area, and re inherit the highlight of the entire sentence as well as the default filling of the original clip.</summary>
     public static ProjectDocument ClearSubtitleKaraokeStyleRange(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length)
     {
         return ClearSubtitleKaraokeStyleRange(document, subtitleId, utf16Start, utf16Length, KaraokeVisualState.ACTIVE);
     }
 
-    /// <summary>清除选区指定状态的范围覆盖，保留另一状态及全部计时数据。</summary>
+    /// <summary>Clear the range that is specified in the selection range. Keep the other states and all timing data intact.</summary>
     public static ProjectDocument ClearSubtitleKaraokeStyleRange(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length, KaraokeVisualState state)
     {

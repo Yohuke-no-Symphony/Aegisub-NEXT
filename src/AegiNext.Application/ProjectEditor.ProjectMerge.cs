@@ -2,7 +2,7 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>将多个已准备资源的工程作为独立副本合入当前快照，整批成功仅产生一次撤销事务。</summary>
+    /// <summary>Merge multiple projects with prepared resources as independent copies into the current snapshot. Only one undo transaction is generated for a successful batch operation.</summary>
     public ProjectMergeResult MergeProjects(IReadOnlyList<ProjectMergeSource> sources)
     {
         ProjectMergeResult? result = null;

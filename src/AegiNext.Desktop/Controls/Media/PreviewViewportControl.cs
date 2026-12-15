@@ -6,7 +6,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>通过指针中心缩放和拖动平移查看预览内容，不修改内容本身。</summary>
+/// <summary>Use the pointer to scale and drag to preview the content. Do not modify the actual content itself.</summary>
 public sealed class PreviewViewportControl : Border
 {
     private const double MINIMUM_ZOOM = 0.25;
@@ -16,20 +16,20 @@ public sealed class PreviewViewportControl : Border
     private Point panStart;
     private Vector panOffset;
 
-    /// <summary>创建可命中空白区域并裁切内容的预览视口。</summary>
+    /// <summary>Create a preview window that allows for the selection of blank areas and the trimming of content.</summary>
     public PreviewViewportControl()
     {
         Background = Brushes.Transparent;
         ClipToBounds = true;
     }
 
-    /// <summary>相对于内容默认显示大小的缩放比例。</summary>
+    /// <summary>The scaling ratio relative to the default display size of the content.</summary>
     public double Zoom { get; private set; } = 1;
 
-    /// <summary>内容在视口坐标内的平移量。</summary>
+    /// <summary>The amount of translation of the content within the viewport coordinates.</summary>
     public Vector Offset { get; private set; }
 
-    /// <summary>恢复默认显示大小与位置，并结束当前手势。</summary>
+    /// <summary>Restore the default display size and position, and end the current gesture.</summary>
     public void ResetView()
     {
         CancelInteraction();
@@ -38,7 +38,7 @@ public sealed class PreviewViewportControl : Border
         UpdateTransform();
     }
 
-    /// <summary>释放指针捕获，保留已调整的查看位置。</summary>
+    /// <summary>Release the pointer capture and retain the adjusted viewing position.</summary>
     public void CancelInteraction()
     {
         var pointer = panPointer;

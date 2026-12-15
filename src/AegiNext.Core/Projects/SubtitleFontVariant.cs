@@ -2,10 +2,10 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>系统字体命名变体的身份及设计样式特征，不包含平台字体对象或字体文件路径。</summary>
+/// <summary>The identities of system font naming variants, as well as their design characteristics, do not include any information related to platform fonts or font file paths.</summary>
 public readonly record struct SubtitleFontVariant
 {
-    /// <summary>创建字重 400、标准宽度的变体；保存前必须设置实际变体名称。</summary>
+    /// <summary>Created a variant with a font weight of 400 and standard width. Before saving, it is necessary to specify a unique name for the variant.</summary>
     public SubtitleFontVariant()
     {
     }

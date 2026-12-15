@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 一次探测得到的容器与全部媒体流事实，不包含选轨决策或完整逐帧验证结论。
+/// The information obtained from a single detection includes details about the containers and all media streams involved. This information does not include any decisions regarding which segments should be selected, nor complete verification results for each frame.
 /// </summary>
 public sealed record MediaAssetInfo
 {

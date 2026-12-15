@@ -1,13 +1,13 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>字幕说话人的稳定身份和工程内独立保存的显示信息。</summary>
+/// <summary>The stable identity of the subtitle speaker and the display information stored independently within the project.</summary>
 public sealed record ProjectSpeaker
 {
     public Guid Id { get; init; } = Guid.NewGuid();
     public string Name { get; init; } = string.Empty;
     public string Color { get; init; } = "#648ACB";
 
-    /// <summary>校验说话人身份、轨道可显示的名称及不透明 sRGB 色值。</summary>
+    /// <summary>Validate the speaker's identity, the names that can be displayed on the track, and the opaque sRGB color value.</summary>
     public void Validate()
     {
         if (Id == Guid.Empty || string.IsNullOrWhiteSpace(Name) || Name.Length > 128 || Name.Any(char.IsControl) ||

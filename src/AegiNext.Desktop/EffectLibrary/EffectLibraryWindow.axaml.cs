@@ -12,7 +12,7 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.EffectLibrary;
 
-/// <summary>个人素材编辑与分享的独立非模态窗口。</summary>
+/// <summary>A separate modal window for editing and sharing personal materials.</summary>
 public sealed partial class EffectLibraryWindow : Window
 {
     private bool allowClose;
@@ -22,17 +22,17 @@ public sealed partial class EffectLibraryWindow : Window
     internal Task CloseCompletion { get; private set; } = Task.CompletedTask;
     internal Task DisposalCompletion { get; private set; } = Task.CompletedTask;
 
-    /// <summary>供 XAML 构造效果库窗口。</summary>
+    /// <summary>Used to construct the effect library window for XAML.</summary>
     public EffectLibraryWindow() : this(new WorkbenchPreferences())
     {
     }
 
-    /// <summary>使用显式偏好创建效果库。</summary>
+    /// <summary>Use explicit preferences to create effect libraries.</summary>
     public EffectLibraryWindow(WorkbenchPreferences preferences) : this(new EffectLibraryWindowViewModel(preferences), preferences)
     {
     }
 
-    /// <summary>由宿主注入页面组合模型。</summary>
+    /// <summary>The page composition model is injected by the host.</summary>
     public EffectLibraryWindow(EffectLibraryWindowViewModel viewModel, WorkbenchPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(viewModel);
@@ -75,7 +75,7 @@ public sealed partial class EffectLibraryWindow : Window
     public WindowTitleBar TitleBar { get; }
     public EffectLibraryPage CurrentPage => ViewModel.CurrentPage;
 
-    /// <summary>处理未保存草稿后选择指定页面。</summary>
+    /// <summary>After processing the unsaved draft, select the specified page.</summary>
     public void SelectPage(EffectLibraryPage page)
     {
         if (!Enum.IsDefined(page))
@@ -86,7 +86,7 @@ public sealed partial class EffectLibraryWindow : Window
         ViewModel.PageIndex = (int)page;
     }
 
-    /// <summary>刷新页面语言，保留编辑草稿。</summary>
+    /// <summary>Refresh the page language, and keep the draft for editing.</summary>
     public void RefreshLanguage()
     {
         ViewModel.RefreshLanguage();
@@ -104,7 +104,7 @@ public sealed partial class EffectLibraryWindow : Window
         Close();
     }
 
-    /// <summary>呈现当前主题，保留素材草稿。</summary>
+    /// <summary>Present the current topic, keeping the draft of the materials.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -251,37 +251,37 @@ public sealed partial class EffectLibraryWindow : Window
         EffectValidationFailed?.Invoke(this, e);
     }
 
-    /// <summary>同步效果库页面的宿主状态。</summary>
+    /// <summary>The status of the host on the synchronization effect library page.</summary>
     public void UpdateStyles(IEnumerable<SubtitleStylePreset> presets, Guid? selectedId = null)
     {
         ViewModel.Styles.UpdateStyles(presets, selectedId);
     }
 
-    /// <summary>同步效果库页面的宿主状态。</summary>
+    /// <summary>The status of the host on the synchronization effect library page.</summary>
     public void UpdateEffects(IEnumerable<EffectScriptPreset> presets, Guid? selectedId = null)
     {
         ViewModel.Effects.UpdateEffects(presets, selectedId);
     }
 
-    /// <summary>同步效果库页面的宿主状态。</summary>
+    /// <summary>The status of the host on the synchronization effect library page.</summary>
     public void SetEffectOperationBusy(bool busy)
     {
         ViewModel.Effects.IsBusy = busy;
     }
 
-    /// <summary>同步效果库页面的宿主状态。</summary>
+    /// <summary>The status of the host on the synchronization effect library page.</summary>
     public void SetSubtitlePositionMeasurement(Func<SubtitleStylePreset, SubtitlePositionMeasurement> measure)
     {
         ViewModel.Styles.SetPositionMeasurement(measure);
     }
 
-    /// <summary>同步效果库页面的宿主状态。</summary>
+    /// <summary>The status of the host on the synchronization effect library page.</summary>
     public void SetStyleOperationBusy(bool busy)
     {
         ViewModel.Styles.IsBusy = busy;
     }
 
-    /// <summary>同步效果库页面的宿主状态。</summary>
+    /// <summary>The status of the host on the synchronization effect library page.</summary>
     public void UpdateSelectionAvailability(bool available)
     {
         ViewModel.Styles.HasSelectedSubtitle = available;

@@ -2,10 +2,10 @@ using AegiNext.Rendering.Fonts;
 
 namespace AegiNext.Rendering.Tests;
 
-/// <summary>需要实际安装的思源黑体，其他字体的成功捕获不代替此项验收。</summary>
+/// <summary>The Siyuan blackbody radiator that needs to be installed in the actual environment is required for successful verification. The successful capture of other fonts does not replace the requirements of this item.</summary>
 public sealed class MacSourceHanFontFactAttribute : FactAttribute
 {
-    /// <summary>按字体目录的族及全部本地化别名识别思源黑体，缺失时明确跳过。</summary>
+    /// <summary>It uses the font directory and all localized aliases to identify Siyuan Blackface. If necessary, it will simply skip over those cases where this functionality is not available.</summary>
     public MacSourceHanFontFactAttribute()
     {
         if (!OperatingSystem.IsMacOS())

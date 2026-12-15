@@ -4,10 +4,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Application;
 
-/// <summary>资源导入与另存为重定位；媒体按工程目录选择相对或外部引用，字体和图片进入资源目录。</summary>
+/// <summary>Resource import and saving are re-located; media is selected for relative or external references according to the project directory. Fonts and images are placed in the resource directory.</summary>
 public static class ProjectResources
 {
-    /// <summary>以工程目录解析源路径，导入媒体引用或复制字体／图片；复制目标使用内容哈希命名。</summary>
+    /// <summary>Parse the source path using the project directory, import media references, or copy fonts/pictures. The target content is named using a hash.</summary>
     public static async Task<ProjectAsset> ImportAsync(string sourcePath, ProjectAssetKind kind, string projectDirectory,
         CancellationToken cancellationToken = default)
     {
@@ -22,7 +22,7 @@ public static class ProjectResources
         var source = ProjectAssetLocation.ResolveInputPath(sourcePath, projectDirectory);
         if (!File.Exists(source))
         {
-            throw new FileNotFoundException("资源不存在。", source);
+            throw new FileNotFoundException("The resource does not exist.", source);
         }
 
         if (kind == ProjectAssetKind.MEDIA)
@@ -34,7 +34,7 @@ public static class ProjectResources
         Directory.CreateDirectory(directory);
         if (new DirectoryInfo(directory).LinkTarget is not null)
         {
-            throw new InvalidDataException("资源目录不能是符号链接。");
+            throw new InvalidDataException("Resource directories cannot be symbolic links.");
         }
 
         var temporary = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
@@ -46,7 +46,7 @@ public static class ProjectResources
             {
                 if (input.Length > 256L * 1024 * 1024)
                 {
-                    throw new InvalidDataException("字体或图片资源超过 256 MiB。");
+                    throw new InvalidDataException("The font or image resources exceed 256 MiB.");
                 }
 
                 var buffer = new byte[65536];
@@ -57,7 +57,7 @@ public static class ProjectResources
                     total += read;
                     if (total > 256L * 1024 * 1024)
                     {
-                        throw new InvalidDataException("字体或图片资源超过 256 MiB。");
+                        throw new InvalidDataException("The font or image resources exceed 256 MiB.");
                     }
 
                     await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
@@ -82,14 +82,14 @@ public static class ProjectResources
             {
                 if (new FileInfo(destination).LinkTarget is not null)
                 {
-                    throw new InvalidDataException("资源文件不能是符号链接。");
+                    throw new InvalidDataException("Resource files cannot be symbolic links.");
                 }
 
                 await using var existing = File.OpenRead(destination);
                 var existingHash = await SHA256.HashDataAsync(existing, cancellationToken).ConfigureAwait(false);
                 if (!CryptographicOperations.FixedTimeEquals(hash, existingHash))
                 {
-                    throw new InvalidDataException("已存在同名但内容不同的项目资源。");
+                    throw new InvalidDataException("There are already project resources with the same name but different contents.");
                 }
             }
             else
@@ -105,7 +105,7 @@ public static class ProjectResources
         }
     }
 
-    /// <summary>规范化工程目录内的媒体引用；不访问文件系统，不变时保留原快照。</summary>
+    /// <summary>Standardize the media references within the project directory; do not access the file system, and retain the original snapshot in case of no changes.</summary>
     public static ProjectDocument NormalizeMediaReferences(ProjectDocument document, string projectDirectory)
     {
         ProjectValidator.Validate(document);
@@ -137,7 +137,7 @@ public static class ProjectResources
         return result;
     }
 
-    /// <summary>为另存为复制托管小资源，并按新工程目录重定位媒体引用；原工程和旧资源保持不变。</summary>
+    /// <summary>To save the copied managed resources as a new file, relocate the media references to the new project directory. The original project and old resources remain unchanged.</summary>
     public static async Task<ProjectDocument> RebaseAsync(ProjectDocument document, string oldDirectory, string newDirectory,
         CancellationToken cancellationToken = default)
     {
@@ -147,7 +147,7 @@ public static class ProjectResources
         return prepared.Snapshot;
     }
 
-    /// <summary>整批暂存另存为所需资源；目标目录在发布前保持不变，工程保存成功后由调用方接受。</summary>
+    /// <summary>The entire batch is temporarily saved as required resources. The target directory remains unchanged before release, and after the project is successfully saved, it will be accepted by the caller.</summary>
     public static async Task<PreparedProjectRelocation> PrepareRebaseAsync(ProjectDocument document, string oldDirectory,
         string newDirectory, CancellationToken cancellationToken = default)
     {
@@ -181,7 +181,7 @@ public static class ProjectResources
                 var imported = await ImportAsync(source, asset.Kind, importDirectory, cancellationToken).ConfigureAwait(false);
                 if (asset.Sha256 is { } expected && !string.Equals(expected, imported.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidDataException("资源内容与项目记录的 SHA-256 不一致。");
+                    throw new InvalidDataException("The resource content does not match the SHA-256 recorded in the project files.");
                 }
                 var staged = ProjectAssetLocation.Resolve(imported, importDirectory);
                 var retained = Path.Combine(staging, asset.RelativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -193,7 +193,7 @@ public static class ProjectResources
                 var resource = new ProjectMergeResourceFile(asset.RelativePath, imported.Sha256!);
                 if (resources.TryGetValue(asset.RelativePath, out var previous) && previous.Sha256 != resource.Sha256)
                 {
-                    throw new InvalidDataException("同一托管资源路径对应不同内容。");
+                    throw new InvalidDataException("The same managed resource path can correspond to different contents.");
                 }
                 resources[asset.RelativePath] = resource;
                 assets.Add(asset with { Sha256 = imported.Sha256 });
@@ -211,7 +211,7 @@ public static class ProjectResources
             }
             catch (Exception cleanupError)
             {
-                throw new AggregateException("重定位资源准备失败，清理暂存文件时也发生错误。", error, cleanupError);
+                throw new AggregateException("Failed to prepare the relocation resources. An error occurred while cleaning the temporary files.", error, cleanupError);
             }
             throw;
         }

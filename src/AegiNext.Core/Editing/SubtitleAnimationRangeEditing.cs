@@ -3,10 +3,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>文字动画范围的字素重映射、身份复制与来源清理，不提交编辑事务。</summary>
+/// <summary>Grapheme remapping, identity copying, and source cleanup within the text animation range. No edit transactions are committed.</summary>
 public static class SubtitleAnimationRangeEditing
 {
-    /// <summary>按文字变化重映射范围，保留覆盖顺序和身份，并清理失去父范围的生成来源。</summary>
+    /// <summary>Rescale the mapping range based on text changes, maintain the order of coverage and identities, and remove those instances that have lost their parent scope.</summary>
     public static ImmutableArray<SubtitleAnimationRange> Remap(ImmutableArray<SubtitleAnimationRange> ranges, SubtitleTextEditMap map)
     {
         if (ranges.IsEmpty)
@@ -39,7 +39,7 @@ public static class SubtitleAnimationRangeEditing
         return remapped.SequenceEqual(ranges) ? ranges : remapped;
     }
 
-    /// <summary>文字变化且调用方未改写动画范围时，按原字素样式归属更新范围。</summary>
+    /// <summary>When the text changes and the caller does not modify the animation range, the range is updated according to the original grapheme style.</summary>
     public static SubtitleLine RemapTextChange(SubtitleLine original, SubtitleLine edited)
     {
         if (original.Text == edited.Text || original.AnimationRanges.IsEmpty ||
@@ -51,7 +51,7 @@ public static class SubtitleAnimationRangeEditing
         return edited with { AnimationRanges = Remap(original.AnimationRanges, SubtitleTextEditMap.Between(original.Text, edited.Text)) };
     }
 
-    /// <summary>截取分割点一侧的范围；右侧通过 rangeIds 映射范围与生成父来源的身份。</summary>
+    /// <summary>Capture the range on one side of the segmentation point; the right side is mapped using rangeIds to determine the range and the identity of the parent source.</summary>
     public static ImmutableArray<SubtitleAnimationRange> Split(ImmutableArray<SubtitleAnimationRange> ranges, int offset,
         bool right, IReadOnlyDictionary<Guid, Guid>? rangeIds = null)
     {
@@ -75,7 +75,7 @@ public static class SubtitleAnimationRangeEditing
         return PruneOrphanedOrigins(result.ToImmutable());
     }
 
-    /// <summary>按指定身份映射复制范围及其父来源，并平移文字偏移。</summary>
+    /// <summary>Map the replication scope and its parent source according to the specified identities. Also, adjust the text offset accordingly.</summary>
     public static ImmutableArray<SubtitleAnimationRange> Clone(ImmutableArray<SubtitleAnimationRange> ranges,
         IReadOnlyDictionary<Guid, Guid> rangeIds, int textOffset = 0)
     {
@@ -87,7 +87,7 @@ public static class SubtitleAnimationRangeEditing
         }).ToImmutableArray();
     }
 
-    /// <summary>递归移除缺少父范围的生成范围，保留其余范围的顺序。</summary>
+    /// <summary>Recursively removes the generated ranges that lack a parent range, while maintaining the order of the remaining ranges.</summary>
     public static ImmutableArray<SubtitleAnimationRange> PruneOrphanedOrigins(ImmutableArray<SubtitleAnimationRange> ranges)
     {
         var current = ranges;
@@ -112,7 +112,7 @@ public static class SubtitleAnimationRangeEditing
             ? origin with { ParentRangeId = replacement } : origin;
     }
 
-    /// <summary>清除引用已删除文字范围的动画轨道，保留整句轨道和有效范围的轨道。</summary>
+    /// <summary>Clear the animation tracks for the text range that have been deleted. Keep the track for the entire sentence and the tracks for the valid range.</summary>
     public static ProjectLayer PruneTargets(ProjectLayer layer, SubtitleLine line)
     {
         if (!layer.Tracks.Any(track => track.Target.TextRangeId.HasValue))

@@ -6,17 +6,17 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>高级 ASS 标签页的临时投影；不保存量化来源，不量化未编辑的工程时间或外观。</summary>
+/// <summary>Temporary projection in the advanced ASS tab; does not save the quantization source, and does not quantize projects that have not been edited in terms of time or appearance.</summary>
 public sealed record AssTextProjection(string Source, ImmutableArray<AssSourceMapEntry> SourceMap,
     ImmutableArray<SubtitleFormatDiagnostic> Diagnostics)
 {
-    /// <summary>判断动画轨道是否属于高级 ASS 文字投影编辑的范围，供提交时替换文字动画并保留其他轨道。</summary>
+    /// <summary>Determine whether the animation track falls within the scope of advanced ASS text projection editing. This allows for replacing text animations during commit, while retaining other tracks.</summary>
     public static bool IsTextAnimationTrack(AnimationTrack track)
     {
         return AssTextAnimationProjection.IsTextTrack(track);
     }
 
-    /// <summary>生成不含位置标签的工程来源与文字映射；时间相对内容原点零，保留 contentOrigin 可见窗口外的旧时间。</summary>
+    /// <summary>Generate a project source with no position tags and text mapping; time is relative to the origin zero, retaining the old times that are visible outside the contentOrigin window.</summary>
     public static AssTextProjection Create(SubtitleLine line, MediaTime? contentOrigin = null, int canvasWidth = 1920, int canvasHeight = 1080, ProjectLayer? layer = null)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -40,7 +40,7 @@ public sealed record AssTextProjection(string Source, ImmutableArray<AssSourceMa
         return new(source, parsed.SourceMap, diagnostics.ToImmutable());
     }
 
-    /// <summary>解析工程来源，保留原行身份、句时间与原生位置；未改写的字时间、字体资源及精确颜色保持原值。</summary>
+    /// <summary>Analyze the source of the project, retain the original identity, sentence time, and native position; keep the unmodified sentence time, font resources, and precise colors at their original values.</summary>
     public static AssTextEditResult Apply(SubtitleLine original, string source, MediaTime? contentOrigin = null, int canvasWidth = 1920, int canvasHeight = 1080, ProjectLayer? layer = null)
     {
         ArgumentNullException.ThrowIfNull(original);

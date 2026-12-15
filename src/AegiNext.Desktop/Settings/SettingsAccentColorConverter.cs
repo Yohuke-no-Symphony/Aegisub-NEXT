@@ -4,7 +4,7 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Settings;
 
-/// <summary>颜色选择器与可持久化 RGB 字符串的局部呈现转换。</summary>
+/// <summary>The color selector supports local presentation of RGB strings, which can be persisted across sessions.</summary>
 public sealed class SettingsAccentColorConverter : IValueConverter
 {
     /// <inheritdoc />

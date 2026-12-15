@@ -7,11 +7,11 @@ using Xunit.Abstractions;
 
 namespace AegiNext.Media.Tests.Analysis;
 
-/// <summary>验证压缩音频在全片低分辨率分析中保留首尾数据和连续 PCM 时间。</summary>
+/// <summary>Verified that compressed audio retains the beginning and end data, as well as continuous PCM intervals during full low-resolution analysis.</summary>
 [Collection(nameof(NativeDecoderTestGroup))]
 public sealed class AudioAnalysisFullRangeTests(ITestOutputHelper output)
 {
-    /// <summary>五分钟 AAC 从 44.1 kHz 重采样到 48 kHz 后保持连续时间，直到真实文件末尾。</summary>
+    /// <summary>After five minutes, AAC resampling from 44.1 kHz to 48 kHz and maintaining the continuity until the end of the actual file.</summary>
     [AudioFact]
     public async Task FiveMinuteAacDecodesThroughItsTailWithoutPcmTimestampRegressionOrEarlyEof()
     {
@@ -51,7 +51,7 @@ public sealed class AudioAnalysisFullRangeTests(ITestOutputHelper output)
         Assert.Contains(tail.Samples.ToArray(), value => value < -0.05F);
     }
 
-    /// <summary>局部结果被全片请求替换后，两种层及独立频谱层均覆盖五分钟 AAC 的首尾。</summary>
+    /// <summary>After the local results were replaced by the overall request, both layers and the independent spectrum layer covered the first and last five minutes of AAC.</summary>
     [AudioFact]
     public async Task FiveMinuteAacZoomOutReplacesTheOldLocalLayersAndPreservesSpectrumOnlyTailEnergy()
     {
@@ -71,8 +71,8 @@ public sealed class AudioAnalysisFullRangeTests(ITestOutputHelper output)
         Assert.True(full.Waveform.End >= fixture.Duration);
         for (var bucket = 0; bucket < full.Waveform.BucketCount; bucket++)
         {
-            Assert.True(full.Waveform.Peaks.Span[bucket * 2] < -0.05F, $"第 {bucket} 个波形桶缺少负峰值。");
-            Assert.True(full.Waveform.Peaks.Span[bucket * 2 + 1] > 0.05F, $"第 {bucket} 个波形桶缺少正峰值。");
+            Assert.True(full.Waveform.Peaks.Span[bucket * 2] < -0.05F, $"The {bucket}th waveform bucket lacks a negative peak.");
+            Assert.True(full.Waveform.Peaks.Span[bucket * 2 + 1] > 0.05F, $"The {bucket}th waveform bucket lacks a positive peak value.");
         }
         var fullSpectrum = Assert.IsType<SpectrogramData>(full.Spectrogram);
         AssertToneCoverage(fullSpectrum, fixture.Duration);
@@ -85,7 +85,7 @@ public sealed class AudioAnalysisFullRangeTests(ITestOutputHelper output)
         Assert.Equal(fullSpectrum.Levels.ToArray(), spectrum.Levels.ToArray());
     }
 
-    /// <summary>AAC 容器声明的相邻帧短于解码帧时，局部缩至全片仍完整返回，PCM 不得重叠。</summary>
+    /// <summary>AAC When the adjacent frame declared by the container is shorter than the decoded frame, the local version is still returned as a complete file. PCM There should be no overlap between the two versions.</summary>
     [AudioFact]
     public async Task ShortAacPacketDurationsDoNotTurnAFullRangeRequestIntoOverlappingPcm()
     {
@@ -107,18 +107,18 @@ public sealed class AudioAnalysisFullRangeTests(ITestOutputHelper output)
                 continue;
             }
             Assert.True(spectrum.Levels.Span[row * spectrum.Width + column] > 100,
-                $"第 {column} 列（{center}）缺少压缩帧时长边界后的谱能量。");
+                $"Column {column} ({center}) is missing spectral energy after the compressed frame duration boundary.");
         }
     }
 
-    /// <summary>44.1 kHz AAC 的压缩帧时长在 16 kHz 重采样后保持连续，末尾舍入限制在两个样本内。</summary>
+    /// <summary>44.1 The compressed frame duration of kHz and AAC remains continuous after being resampled 16 times at kHz. The rounding at the end is limited to two samples.</summary>
     [AudioFact]
     public async Task ShortAacPacketDurationsRemainContinuousWhenResampledToSixteenKilohertz()
     {
         await AssertResampledShortPacketDurationsAsync(16000);
     }
 
-    /// <summary>44.1 kHz AAC 的压缩帧时长在 48 kHz 重采样后保持连续，末尾舍入限制在两个样本内。</summary>
+    /// <summary>44.1 The compressed frame duration of kHz and AAC remains continuous after being resampled to 48 kHz. The rounding at the end is limited to two samples.</summary>
     [AudioFact]
     public async Task ShortAacPacketDurationsRemainContinuousWhenResampledToFortyEightKilohertz()
     {
@@ -179,7 +179,7 @@ public sealed class AudioAnalysisFullRangeTests(ITestOutputHelper output)
                 continue;
             }
             Assert.True(spectrum.Levels.Span[row * spectrum.Width + column] > 100,
-                $"第 {column} 列（{center}）缺少 1 kHz 谱能量。");
+                $"Column {column} ({center}) is missing 1 kHz spectral energy.");
             coveredColumns++;
             lastCoveredCenter = center;
         }

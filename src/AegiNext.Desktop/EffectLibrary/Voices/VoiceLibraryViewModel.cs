@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.EffectLibrary.Voices;
 
-/// <summary>维护角色选择和声样的呈现状态，操作委托由效果库窗口连接。</summary>
+/// <summary>Maintains the state of role selection and voice sample presentation. The operation is delegated through the effect library window.</summary>
 public sealed class VoiceLibraryViewModel : ObservableObject
 {
     private ImmutableArray<SpeakerVoiceProfile> profiles = [];

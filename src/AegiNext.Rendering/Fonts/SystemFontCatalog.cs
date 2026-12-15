@@ -5,17 +5,17 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Fonts;
 
-/// <summary>系统已安装字体的托管快照，不保留字体或字体样式集合的原生资源。</summary>
+/// <summary>The system has installed the managed snapshots of fonts, and no native resources are retained for fonts or font style collections.</summary>
 public sealed class SystemFontCatalog
 {
     private readonly ImmutableArray<SystemFontFace> systemFaces;
     private readonly ImmutableArray<SystemFontFace> installedFaces;
-    /// <summary>枚举默认系统字体管理器中的全部字体。</summary>
+    /// <summary>Enumerates all the fonts available in the default font manager of the system.</summary>
     public SystemFontCatalog() : this(SKFontManager.Default)
     {
     }
 
-    /// <summary>枚举指定字体管理器及可选的家族集合，管理器的生命周期由调用方持有。</summary>
+    /// <summary>Specifies the font manager and, optionally, the family collection. The lifecycle of the manager is controlled by the caller.</summary>
     public SystemFontCatalog(SKFontManager manager, IEnumerable<string>? familyNames = null,
         CancellationToken cancellationToken = default)
     {
@@ -63,7 +63,7 @@ public sealed class SystemFontCatalog
         Issues = [];
     }
 
-    /// <summary>将完整应用字体族叠加到系统快照；同名族的全部系统变体由应用族替代。</summary>
+    /// <summary>Overlay the entire font family of the application onto the system snapshot; all system variants with the same name are replaced by the application family.</summary>
     public SystemFontCatalog(IEnumerable<FontFamilyBundle> applicationFonts, SystemFontCatalog? systemCatalog = null)
     {
         ArgumentNullException.ThrowIfNull(applicationFonts);
@@ -80,16 +80,16 @@ public sealed class SystemFontCatalog
             !face.Aliases.Any(privateNames.Contains)).Concat(applicationFaces));
     }
 
-    /// <summary>无需枚举原生字体即可取得空目录。</summary>
+    /// <summary>You don't need to enumerate native fonts to obtain an empty directory.</summary>
     public static SystemFontCatalog Empty { get; } = new(Array.Empty<SystemFontFace>());
 
     public ImmutableArray<SystemFontFace> Faces { get; }
     public ImmutableArray<SystemFontCatalogIssue> Issues { get; }
-    /// <summary>当前应用字体族的原始文件快照；集合文件保持完整，供交换与独立导出冻结使用。</summary>
+    /// <summary>The original file snapshot of the currently applied font family; the collection files remain intact for exchange and independent export freezing purposes.</summary>
     public ImmutableArray<FontFamilyBundle> ApplicationFonts { get; } = [];
     internal ImmutableArray<SystemFontFace> InstalledFaces => installedFaces;
 
-    /// <summary>保留系统来源及其他应用字体族，以提供的完整字体族替换同名族。</summary>
+    /// <summary>Retain the system-generated fonts and those used by other applications. Use these fonts to replace those with the same names.</summary>
     public SystemFontCatalog WithFontFamilies(IEnumerable<FontFamilyBundle> applicationFonts)
     {
         ArgumentNullException.ThrowIfNull(applicationFonts);

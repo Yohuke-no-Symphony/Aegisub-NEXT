@@ -9,7 +9,7 @@ namespace AegiNext.Rendering.Projects;
 public sealed partial class ProjectSceneRenderer
 {
     private const int WRAP_PROBE_GRAPHEMES = 32;
-    /// <summary>返回与实际渲染共用的不可变 run、字素、选区和光标几何；快照不持有原生资源。</summary>
+    /// <summary>Returns the immutable run, grapheme, selection, and cursor geometries that are shared with the actual render. The snapshot does not hold native resources.</summary>
     public SubtitleTextLayout MeasureSubtitleTextLayout(ProjectDocument document, SubtitleLine subtitle)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
@@ -19,7 +19,7 @@ public sealed partial class ProjectSceneRenderer
         return Layout(document, subtitle).Snapshot;
     }
 
-    /// <summary>测量已经求值的字幕，动画字距与当前画面及命中几何一致。</summary>
+    /// <summary>The subtitle has been measured, and the animation spacing is consistent with the current screen and geometric constraints.</summary>
     public SubtitleTextLayout MeasureSubtitleTextLayout(ProjectDocument document, EvaluatedLayer layer)
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);

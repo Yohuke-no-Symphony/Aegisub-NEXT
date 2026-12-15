@@ -4,14 +4,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Preview;
 
-/// <summary>预览设置草稿；输入确认与共享偏好的持久化保持独立。</summary>
+/// <summary>The draft settings are previewed; the persistence of input confirmation and sharing preferences remains independent.</summary>
 public sealed class PreviewSettingsViewModel : ObservableObject
 {
     private int subtitleAuditionMilliseconds;
     private string subtitleAuditionMillisecondsText;
     private bool invalidAuditionMilliseconds;
 
-    /// <summary>使用已加载的偏好初始化试听时长及其原始输入。</summary>
+    /// <summary>Use the loaded preferences to set the trial duration and its original input values.</summary>
     public PreviewSettingsViewModel(WorkbenchPreferences preferences)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -30,7 +30,7 @@ public sealed class PreviewSettingsViewModel : ObservableObject
         set => SetProperty(ref subtitleAuditionMillisecondsText, value);
     }
 
-    /// <summary>提交正整数毫秒；无效输入保持原文且不更新偏好。</summary>
+    /// <summary>Commit positive integers in milliseconds; invalid inputs remain unchanged and preferences are not updated.</summary>
     public bool CommitSubtitleAuditionMilliseconds()
     {
         if (!int.TryParse(SubtitleAuditionMillisecondsText, NumberStyles.Integer, CultureInfo.CurrentCulture,
@@ -53,7 +53,7 @@ public sealed class PreviewSettingsViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>恢复已确认的试听时长，并清除本字段的验证错误。</summary>
+    /// <summary>Restored the confirmed trial duration, and removed any verification errors related to this field.</summary>
     public void RestoreSubtitleAuditionMilliseconds()
     {
         SubtitleAuditionMillisecondsText = Format(subtitleAuditionMilliseconds);
@@ -61,7 +61,7 @@ public sealed class PreviewSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>回填已保存偏好，保留尚未确认的原始输入。</summary>
+    /// <summary>The saved preferences have been restored, and the original inputs that have not yet been confirmed are retained.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -75,7 +75,7 @@ public sealed class PreviewSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(SubtitleAuditionMilliseconds));
     }
 
-    /// <summary>刷新错误展示语言并保留未确认输入。</summary>
+    /// <summary>Updated the displayed language to indicate errors, while keeping unverified inputs intact.</summary>
     public void RefreshLanguage() => OnPropertyChanged(nameof(Error));
 
     private static string Format(int value) => value.ToString(CultureInfo.CurrentCulture);

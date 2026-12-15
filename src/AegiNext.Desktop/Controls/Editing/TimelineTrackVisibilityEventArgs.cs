@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>请求设置轨道在预览和压制中的可见性。</summary>
+/// <summary>Request to set the visibility of tracks during preview and rendering video export.</summary>
 public sealed class TimelineTrackVisibilityEventArgs(Guid trackId, bool isHidden) : EventArgs
 {
     public Guid TrackId { get; } = trackId;

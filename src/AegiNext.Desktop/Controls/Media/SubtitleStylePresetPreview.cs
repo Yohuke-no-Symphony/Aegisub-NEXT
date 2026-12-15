@@ -115,7 +115,7 @@ internal sealed class SubtitleStylePresetPreview : Decorator
         }
         catch (Exception error)
         {
-            Trace.TraceError("字幕样式预设预览失败：{0}", error);
+            Trace.TraceError("Subtitle style preset preview failed: {0}", error);
         }
     }
 

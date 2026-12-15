@@ -2,34 +2,34 @@ using AegiNext.Core.Effects;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>验证个人脚本身份、名称、DSL 内容以及库整体约束。</summary>
+/// <summary>Verify the individual's identity, name, DSL content, and overall constraints of the library.</summary>
 public static class EffectScriptPresetService
 {
-    /// <summary>验证单个用户模板；内置脚本的稳定标识不可覆盖。</summary>
+    /// <summary>Verified the individual user templates. The stable status of built-in scripts cannot be overwritten.</summary>
     public static EffectScript Validate(EffectScriptPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
         if (preset.Id == Guid.Empty || string.IsNullOrWhiteSpace(preset.Name) || preset.Name.Length > 128 || preset.Source is null)
         {
-            throw new InvalidDataException("特效模板需要有效标识和不超过 128 字符的名称。");
+            throw new InvalidDataException("The effect template must have a valid identifier and a name that does not exceed 128 characters.");
         }
 
         var script = EffectScriptParser.Parse(preset.Source);
         if (BuiltinEffectScripts.Templates.Any(item => item.Script.Id == script.Id))
         {
-            throw new InvalidDataException("内置特效脚本不可覆盖；请使用新的脚本标识另存为个人模板。");
+            throw new InvalidDataException("The built-in effect script cannot be overwritten; please use a new script identifier to save it as a personal template.");
         }
 
         return script;
     }
 
-    /// <summary>检查集合版本、容量、名称和所有稳定标识，任一失败拒绝整份数据。</summary>
+    /// <summary>Check the version, capacity, name, and all stability indicators of the collection. If any of these checks fail, the entire data file will be rejected.</summary>
     public static void Validate(EffectScriptPresetDocument collection)
     {
         ArgumentNullException.ThrowIfNull(collection);
         if (collection.Version != 1 || collection.Presets.IsDefault || collection.Presets.Length > 512)
         {
-            throw new InvalidDataException("特效脚本库版本无效或超过 512 个模板。");
+            throw new InvalidDataException("The effect script library version is invalid or contains more than 512 templates.");
         }
 
         var ids = new HashSet<Guid>();
@@ -39,13 +39,13 @@ public static class EffectScriptPresetService
         {
             if (preset is null)
             {
-                throw new InvalidDataException("特效模板不能为 null。");
+                throw new InvalidDataException("The effect template cannot be null.");
             }
 
             var script = Validate(preset);
             if (!ids.Add(preset.Id) || !names.Add(preset.Name.Trim()) || !scriptIds.Add(script.Id))
             {
-                throw new InvalidDataException("特效模板标识、名称或脚本标识重复。");
+                throw new InvalidDataException("The identifier, name of the effect template, or script identifier is duplicated.");
             }
         }
     }

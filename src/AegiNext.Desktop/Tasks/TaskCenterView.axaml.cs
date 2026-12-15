@@ -6,17 +6,17 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Tasks;
 
-/// <summary>在主窗口标题栏右侧呈现标准任务弹出层，不拥有共享任务服务。</summary>
+/// <summary>The standard task pop-up layer appears on the right side of the main window's title bar. This layer does not have access to shared task services.</summary>
 public sealed partial class TaskCenterView : UserControl
 {
     private readonly Flyout flyout;
     private readonly Border flyoutContent;
     private TopLevel? owner;
 
-    /// <summary>限制名称最多占据一半文本区域，短名称按内容宽度排列。</summary>
+    /// <summary>The limit is such that the name can occupy up to half of the text area. Short names are arranged according to their width.</summary>
     public static FuncValueConverter<double, double> NameWidthConverter { get; } = new(width => Math.Max(0, width / 2));
 
-    /// <summary>加载局部视图，隔离宿主的业务数据上下文。</summary>
+    /// <summary>Load the local view, isolating the host's business data context.</summary>
     public TaskCenterView()
     {
         DataContext = null;
@@ -26,7 +26,7 @@ public sealed partial class TaskCenterView : UserControl
         flyoutContent.AttachedToVisualTree += (_, _) => UpdateFlyoutWidth();
     }
 
-    /// <summary>关闭属于当前主窗口的弹出层。</summary>
+    /// <summary>Close the pop-up layer that belongs to the current main window.</summary>
     public void CloseFlyout() => flyout.Hide();
 
     /// <inheritdoc />

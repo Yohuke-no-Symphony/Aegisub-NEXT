@@ -3,6 +3,6 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>由一个实例编译的只读临时范围和仿射通道；不保存到原生手工轨道。</summary>
+/// <summary>A read-only temporary range and affine channel compiled from one instance; not saved to native manual tracks.</summary>
 public sealed record CompiledEffectScript(ImmutableArray<SubtitleAnimationRange> Ranges,
     ImmutableArray<CompiledEffectChannel> Channels);

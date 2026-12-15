@@ -1,4 +1,4 @@
 namespace AegiNext.Media.Analysis;
 
-/// <summary>仅包含请求显示的分析层；隐藏层不计算，也不以空白数据代替。</summary>
+/// <summary>Only the analysis layer related to the requested data is included; the hidden layers are not counted at all, and no null values are used as substitutes.</summary>
 public sealed record AudioAnalysisLayers(WaveformData? Waveform, SpectrogramData? Spectrogram);

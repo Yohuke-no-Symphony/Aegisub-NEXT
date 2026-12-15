@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>蒙版创建时捕获的固定局部定位框；节点编辑和形变动画不改变此参考框。</summary>
+/// <summary>The fixed local positioning frame is captured during the creation of masks. This reference frame remains unchanged regardless of node editing or shape changes.</summary>
 public sealed record MaskReferenceFrame
 {
     public ScenePoint Origin { get; init; }

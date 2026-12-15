@@ -8,7 +8,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>保留未解析数值文本的通用输入控件；验证与事务由功能面板承担。</summary>
+/// <summary>Use these universal input controls to handle values that have not been parsed yet. Verification and related tasks are handled by the function panel.</summary>
 public sealed class NumericDraftInput : NumericUpDown
 {
     public static readonly StyledProperty<string> RawTextProperty =
@@ -19,10 +19,10 @@ public sealed class NumericDraftInput : NumericUpDown
     private bool preservingDraft;
     private bool initializingDraft;
 
-    /// <summary>取得标题拖动是否正在更新草稿，供消费者抑制即时事务。</summary>
+    /// <summary>Determine whether the title is being updated in the draft, so that consumers can suppress immediate transactions.</summary>
     public bool IsTitleDragging { get; private set; }
 
-    /// <summary>在基础数值控件初始化格式化期间保持原文为权威输入。</summary>
+    /// <summary>During the initialization and formatting process of the basic value controls, it is important to maintain the original text as the authoritative input.</summary>
     public NumericDraftInput()
     {
         SetCurrentValue(ShowButtonSpinnerProperty, false);
@@ -42,21 +42,21 @@ public sealed class NumericDraftInput : NumericUpDown
         };
     }
 
-    /// <summary>取得或设置包含无效和未完成输入的原始草稿。</summary>
+    /// <summary>Obtain or set the original draft that contains invalid and incomplete inputs.</summary>
     public string RawText
     {
         get => GetValue(RawTextProperty);
         set => SetValue(RawTextProperty, value);
     }
 
-    /// <summary>让有效有限双精度原文在 decimal 控件投影之外仍可编辑和提交。</summary>
+    /// <summary>Allow effective finite double-precision values to be edited and committed outside the decimal control interface.</summary>
     public bool PreserveDoublePrecision
     {
         get => GetValue(PreserveDoublePrecisionProperty);
         set => SetValue(PreserveDoublePrecisionProperty, value);
     }
 
-    /// <summary>将焦点移至模板内的原文输入框，供字段验证定位使用。</summary>
+    /// <summary>Move the focus to the original input field within the template, for use in field validation purposes.</summary>
     public bool FocusInput()
     {
         this.BringIntoView();

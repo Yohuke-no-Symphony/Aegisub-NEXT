@@ -45,7 +45,7 @@ internal static class UserSettingsBundleStore
             2 => VersionTwoFiles,
             3 => VersionThreeFiles,
             4 or CURRENT_VERSION => Files,
-            _ => throw new InvalidDataException("用户设置包版本不受支持。")
+            _ => throw new InvalidDataException("The user settings package version is unsupported.")
         };
     }
 
@@ -67,7 +67,7 @@ internal static class UserSettingsBundleStore
         }
         if (buffer.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("用户设置包超过 128 MiB。");
+            throw new InvalidDataException("The user settings package exceeds 128 MiB.");
         }
         return buffer.ToArray();
     }
@@ -120,7 +120,7 @@ internal static class UserSettingsBundleStore
             }
             catch (Exception error) when (error is McpOperationException or JsonException)
             {
-                throw new InvalidDataException("MCP 设置无效。", error);
+                throw new InvalidDataException("The MCP settings are invalid.", error);
             }
         }
         return new()
@@ -140,7 +140,7 @@ internal static class UserSettingsBundleStore
         cancellationToken.ThrowIfCancellationRequested();
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("用户设置包超过 128 MiB。");
+            throw new InvalidDataException("The user settings package exceeds 128 MiB.");
         }
         try
         {
@@ -148,7 +148,7 @@ internal static class UserSettingsBundleStore
             using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
             if (archive.Entries.Count < VersionThreeFiles.Length || archive.Entries.Count > VersionTwoFiles.Length + 1)
             {
-                throw new InvalidDataException("用户设置包必须包含清单和该版本的完整设置文件。");
+                throw new InvalidDataException("The user settings package must contain a manifest and all settings files for its version.");
             }
             var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
             long expandedBytes = 0;
@@ -159,12 +159,12 @@ internal static class UserSettingsBundleStore
                     VersionTwoFiles.Concat(Files).FirstOrDefault(file => file.Name == entry.FullName)?.MaximumBytes;
                 if (maximum is null || !entries.TryAdd(entry.FullName, entry) || entry.Length > maximum.Value)
                 {
-                    throw new InvalidDataException("用户设置包包含未知、重复、带路径或超出预算的文件。");
+                    throw new InvalidDataException("The user settings package contains unknown or duplicate files, entries with paths, or files that exceed the size budget.");
                 }
                 expandedBytes = checked(expandedBytes + entry.Length);
                 if (expandedBytes > MAXIMUM_FILE_BYTES)
                 {
-                    throw new InvalidDataException("用户设置包解压内容超过 128 MiB。");
+                    throw new InvalidDataException("The uncompressed contents of the user settings package exceed 128 MiB.");
                 }
             }
             version = ReadManifestVersion(ReadEntry(entries[MANIFEST_NAME], MAXIMUM_MANIFEST_BYTES, cancellationToken));
@@ -179,7 +179,7 @@ internal static class UserSettingsBundleStore
             }
             if (entries.Count != expectedFiles.Length + 1 || expectedFiles.Any(file => !entries.ContainsKey(file.Name)))
             {
-                throw new InvalidDataException("用户设置包文件与版本清单不一致。");
+                throw new InvalidDataException("The files in the user settings package do not match its version manifest.");
             }
             return expectedFiles.ToDictionary(file => file.Name,
                 file => ReadEntry(entries[file.Name], file.MaximumBytes, cancellationToken), StringComparer.Ordinal);
@@ -187,7 +187,7 @@ internal static class UserSettingsBundleStore
         catch (Exception error) when (error is ArgumentException or JsonException or OverflowException or
                                      KeyNotFoundException or InvalidOperationException or NotSupportedException)
         {
-            throw new InvalidDataException("用户设置包格式无效。", error);
+            throw new InvalidDataException("The user settings package format is invalid.", error);
         }
     }
 
@@ -252,7 +252,7 @@ internal static class UserSettingsBundleStore
         var bytes = UserSettingsTransferFiles.Read(stream, maximumBytes, cancellationToken);
         if (bytes.LongLength != entry.Length)
         {
-            throw new InvalidDataException("用户设置包文件长度与清单不一致。");
+            throw new InvalidDataException("A file in the user settings package has a different length than specified in the manifest.");
         }
         return bytes;
     }
@@ -264,14 +264,14 @@ internal static class UserSettingsBundleStore
         var root = document.RootElement;
         if (root.ValueKind != JsonValueKind.Object)
         {
-            throw new InvalidDataException("用户设置包清单无效。");
+            throw new InvalidDataException("The user settings package manifest is invalid.");
         }
         var properties = root.EnumerateObject().ToArray();
         if (properties.Length != 1 || properties[0].Name != "version" ||
             properties[0].Value.ValueKind != JsonValueKind.Number ||
             !properties[0].Value.TryGetInt32(out var version) || version is < 1 or > CURRENT_VERSION)
         {
-            throw new InvalidDataException("用户设置包版本不受支持或清单包含未知、重复字段。");
+            throw new InvalidDataException("The user settings package version is unsupported, or its manifest contains unknown or duplicate fields.");
         }
         return version;
     }

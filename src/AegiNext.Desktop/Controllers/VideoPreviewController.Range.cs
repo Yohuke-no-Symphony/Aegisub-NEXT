@@ -17,7 +17,7 @@ public sealed partial class VideoPreviewController
     private MediaTimeRange? playbackScopeRange;
     private bool rangeInterruptedByAudioFailure;
 
-    /// <summary>当前媒体是否仍由字幕范围播放任务拥有；主窗口定位和暂停会立即撤销。</summary>
+    /// <summary>Does the current media still be played within the subtitle range? The positioning and pausing in the main window will be immediately revoked.</summary>
     public bool IsRangePlaybackActive
     {
         get
@@ -29,7 +29,7 @@ public sealed partial class VideoPreviewController
         }
     }
 
-    /// <summary>在原始媒体时间范围内手动开始播放；首次开始后返回，循环由后台拥有者协调。</summary>
+    /// <summary>The playback is initiated manually within the original media duration. After the initial start, the loop continues to be managed by the backend owner.</summary>
     public async Task PlayRangeAsync(MediaTime start, MediaTime end, bool loop, CancellationToken cancellationToken = default)
     {
         await PlayRangeCoreAsync(start, end, loop, false, cancellationToken).ConfigureAwait(false);
@@ -38,13 +38,13 @@ public sealed partial class VideoPreviewController
     internal Task PlayTransportRangeAsync(MediaTimeRange range, MediaTime position, bool loop, CancellationToken ownerToken) =>
         PlayRangeCoreAsync(range.Start, range.End, loop, false, ownerToken, position);
 
-    /// <summary>在原始媒体范围内独立试听音频，视频保持暂停位置与当前画面。</summary>
+    /// <summary>Independently test the audio within the original media range, while keeping the video paused at its current position.</summary>
     public async Task PlayAudioRangeAsync(MediaTime start, MediaTime end, CancellationToken cancellationToken = default)
     {
         await PlayRangeCoreAsync(start, end, false, true, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>判断当前正在播放的范围是否由指定取消令牌持有。</summary>
+    /// <summary>Determine whether the range currently being played is held by the specified cancellation token.</summary>
     public bool IsPlaybackRangeOwnedBy(CancellationToken ownerToken)
     {
         lock (gate)
@@ -77,14 +77,14 @@ public sealed partial class VideoPreviewController
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(closed, this);
-            var run = current ?? throw new InvalidOperationException("视频尚未打开。");
+            var run = current ?? throw new InvalidOperationException("The video has not been opened yet.");
             if (opening || run.Error is not null || run.Session is null || run.Media is null)
             {
-                throw new InvalidOperationException("视频尚未就绪。");
+                throw new InvalidOperationException("The video is not ready yet.");
             }
             if (audioOnly && (run.AudioError is not null || run.Audio is not { Error: null }))
             {
-                throw new InvalidOperationException("音频尚未就绪。", run.AudioError ?? run.Audio?.Error);
+                throw new InvalidOperationException("The audio is not ready yet.", run.AudioError ?? run.Audio?.Error);
             }
             var lower = run.Media.Start ?? MediaTime.Zero;
             var upper = run.Media.Duration is { } duration ? lower + duration : requested.End;
@@ -109,7 +109,7 @@ public sealed partial class VideoPreviewController
         await started.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>调整当前段内播放的循环开关；暂停后调用不会开始播放或重新定位。</summary>
+    /// <summary>Adjust the switch that controls the loop of the current segment. Calling this function after pausing will not trigger any playback or repositioning.</summary>
     public void SetPlaybackRangeLoop(bool loop)
     {
         lock (gate)
@@ -121,7 +121,7 @@ public sealed partial class VideoPreviewController
         }
     }
 
-    /// <summary>仅在指定取消令牌仍拥有当前范围时调整循环开关。</summary>
+    /// <summary>The cycle switch can be adjusted only when the specified cancellation token still holds the current range.</summary>
     public void SetPlaybackRangeLoop(bool loop, CancellationToken ownerToken)
     {
         lock (gate)
@@ -133,13 +133,13 @@ public sealed partial class VideoPreviewController
         }
     }
 
-    /// <summary>立即撤销循环拥有者并暂停，等待旧任务排空后解除媒体范围。</summary>
+    /// <summary>Immediately cancel the ownership of the loop and pause it. Wait until the old tasks are cleared, then release the media resources.</summary>
     public async Task ClearPlaybackRangeAsync()
     {
         await ClearPlaybackRangeCoreAsync(null).ConfigureAwait(false);
     }
 
-    /// <summary>仅撤销指定取消令牌持有的范围，旧拥有者无法停止较新的试听。</summary>
+    /// <summary>Only the range where the specified cancellation tokens are revoked will be affected. Existing owners cannot stop the newer versions from functioning.</summary>
     public async Task ClearPlaybackRangeAsync(CancellationToken ownerToken)
     {
         await ClearPlaybackRangeCoreAsync(ownerToken).ConfigureAwait(false);
@@ -281,7 +281,7 @@ public sealed partial class VideoPreviewController
                     }
                     if (audioOnly && (run.AudioError is not null || run.Audio?.Error is not null))
                     {
-                        throw new InvalidOperationException("音频试听失败。", run.AudioError ?? run.Audio?.Error);
+                        throw new InvalidOperationException("Audio playback failed.", run.AudioError ?? run.Audio?.Error);
                     }
                     if (audioOnly ? run.Audio is { ReachedPlaybackRangeEnd: true }
                         : run.Session!.Snapshot.State == VideoPlaybackState.ENDED)
@@ -414,7 +414,7 @@ public sealed partial class VideoPreviewController
         token.ThrowIfCancellationRequested();
         if (closed || owner != rangeRevision || !IsCurrentUnderLock(run))
         {
-            throw new OperationCanceledException("字幕范围播放已被新的操作替换。", token);
+            throw new OperationCanceledException("A new operation superseded subtitle range playback.", token);
         }
     }
 

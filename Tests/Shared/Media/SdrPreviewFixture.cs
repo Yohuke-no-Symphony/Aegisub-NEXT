@@ -22,7 +22,7 @@ internal sealed class SdrPreviewFixture : IDisposable
     internal static async Task<SdrPreviewFixture> CreateAsync(bool anamorphic)
     {
         var ffmpeg = Environment.GetEnvironmentVariable("AEGINEXT_FFMPEG_PATH");
-        Assert.False(string.IsNullOrWhiteSpace(ffmpeg), "已启用预览测试，必须显式提供 AEGINEXT_FFMPEG_PATH。");
+        Assert.False(string.IsNullOrWhiteSpace(ffmpeg), "Preview testing is enabled. It is necessary to explicitly provide the AEGINEXT_FFMPEG_PATH.");
         Assert.True(Path.IsPathFullyQualified(ffmpeg));
         Assert.True(File.Exists(ffmpeg));
         var directory = Directory.CreateTempSubdirectory("aeginext-sdr-preview-").FullName;
@@ -39,7 +39,7 @@ internal sealed class SdrPreviewFixture : IDisposable
                     "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
                     "-color_range", "tv", "-chroma_sample_location", "left", "-y", mediaPath],
                 TimeSpan.FromSeconds(60), 1024 * 1024, 1024 * 1024, CancellationToken.None);
-            Assert.True(result.ExitCode == 0, $"预览素材生成失败：{result.StandardError}");
+            Assert.True(result.ExitCode == 0, $"Preview material generation failed: {result.StandardError}");
             return new(directory, mediaPath);
         }
         catch

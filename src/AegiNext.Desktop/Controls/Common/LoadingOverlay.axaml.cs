@@ -4,13 +4,13 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Controls.Common;
 
-/// <summary>在宿主内容上显示不抢占焦点的加载状态。</summary>
+/// <summary>Display a loading status that does not interfere with the focus of the host content.</summary>
 public sealed partial class LoadingOverlay : UserControl
 {
     public static readonly StyledProperty<string> MessageProperty =
         AvaloniaProperty.Register<LoadingOverlay, string>(nameof(Message), string.Empty);
 
-    /// <summary>创建由宿主控制显示时机的加载遮罩。</summary>
+    /// <summary>Create a loading mask that is controlled by the host at the appropriate time for display.</summary>
     public LoadingOverlay()
     {
         AvaloniaXamlLoader.Load(this);

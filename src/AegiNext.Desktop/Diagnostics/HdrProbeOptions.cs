@@ -18,7 +18,7 @@ internal sealed record HdrProbeOptions(bool Enabled, bool Automatic, string? Fon
             var option = args[i];
             if (++i == args.Length)
             {
-                throw new ArgumentException($"{option} 缺少路径。");
+                throw new ArgumentException($"{option} lacks a path.");
             }
 
             if (option == "--hdr-probe-font")

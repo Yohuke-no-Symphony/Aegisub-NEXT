@@ -32,13 +32,13 @@ internal sealed class AnimationOptionsPopupViewModel : ObservableObject, IDispos
         drafts.ChoicesRefreshed += OnChoicesRefreshed;
     }
 
-    /// <summary>弹窗打开时冻结的完整属性目标与局部时间。</summary>
+    /// <summary>The complete attribute targets and local time that are frozen when the pop-up window opens.</summary>
     public AnimationEditTarget CapturedTarget { get; }
 
-    /// <summary>当前弹窗接受的工程快照，仅随本弹窗提交更新。</summary>
+    /// <summary>The project snapshot accepted by the current window will only be updated when this window is committed.</summary>
     public ProjectDocument SourceSnapshot => sourceSnapshot;
 
-    /// <summary>当前显式绑定的有序操作身份，普通关键帧为 null。</summary>
+    /// <summary>The currently explicitly bound ordered operation identity. For regular keyframes, it is null.</summary>
     public Guid? CapturedOperationId { get; private set; }
 
     internal bool IsChangingOperation { get; private set; }

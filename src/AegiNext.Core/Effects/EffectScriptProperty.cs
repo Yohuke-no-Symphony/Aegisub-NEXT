@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>脚本可动画属性；位置和缩放均作为一个二维向量声明。</summary>
+/// <summary>Script animation properties; both position and scale are declared as two-dimensional vectors.</summary>
 public enum EffectScriptProperty
 {
     POSITION,

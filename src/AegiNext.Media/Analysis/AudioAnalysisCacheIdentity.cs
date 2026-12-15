@@ -41,7 +41,7 @@ internal static class AudioAnalysisCacheIdentity
         information.Refresh();
         if (information.Length != length || information.LastWriteTimeUtc != modified)
         {
-            throw new IOException("音频缓存指纹读取期间媒体文件发生变化。");
+            throw new IOException("The media file has changed during the read of the audio cache fingerprint.");
         }
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }

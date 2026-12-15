@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>具有稳定节点身份的闭合蒙版曲线编辑。</summary>
+/// <summary>Edit the closed mask curve with a stable node identity.</summary>
 public static class ClipMaskGeometryOperations
 {
-    /// <summary>在指定节点到下一节点的曲线参数处细分，保留形状、轮廓身份及独立变换。</summary>
+    /// <summary>Subdivide at the curve parameters from the specified node to the next node, preserving the shape, contour identity, and independent transformations.</summary>
     public static VectorClipMask SubdivideSegment(VectorClipMask mask, Guid contourId, Guid nodeId, double progress = 0.5)
     {
         ArgumentNullException.ThrowIfNull(mask);
@@ -19,7 +19,7 @@ public static class ClipMaskGeometryOperations
         var index = contour.Nodes.IndexOf(first);
         if (mask.Contours.Sum(item => (long)item.Nodes.Length) >= 10000)
         {
-            throw new InvalidOperationException("蒙版节点总量超过预算。");
+            throw new InvalidOperationException("The total number of mask nodes exceeds the budget.");
         }
         var nextIndex = (index + 1) % contour.Nodes.Length;
         var next = contour.Nodes[nextIndex];

@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Effects;
 
-/// <summary>片段不足以容纳固定段时，按比例压缩固定段或拒绝应用。</summary>
+/// <summary>When the clip is not enough to accommodate the fixed segment, the fixed segment will be compressed proportionally, or the application will be rejected.</summary>
 public enum EffectScriptShortClipPolicy
 {
     COMPRESS,

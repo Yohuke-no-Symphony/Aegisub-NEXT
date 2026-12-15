@@ -101,7 +101,7 @@ public sealed class ProjectPreferencesTests
         Assert.Throws<InvalidDataException>(() => new ProjectPreferences { WorkspaceRoot = path }.Validate());
     }
 
-    /// <summary>无文档目录的账号仍获得绝对默认位置，路径选择不会创建目录。</summary>
+    /// <summary>Accounts without a documentation directory still receive an absolute default position, and path selection does not create directories.</summary>
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]

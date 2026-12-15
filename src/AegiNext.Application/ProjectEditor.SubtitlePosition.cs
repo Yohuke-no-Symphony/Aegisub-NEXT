@@ -5,7 +5,7 @@ namespace AegiNext.Application;
 
 public sealed partial class ProjectEditor
 {
-    /// <summary>以一个可撤销事务清除字幕位置特效，保留锚点、轴心、偏移和其他效果。</summary>
+    /// <summary>Use a revocable transaction to remove the subtitle position effect, while retaining the anchor, axis, offset, and other effects.</summary>
     public void ResetSubtitlePositionEffects(Guid subtitleId)
     {
         Apply("Reset subtitle position effects", document =>
@@ -16,10 +16,10 @@ public sealed partial class ProjectEditor
         });
     }
 
-    /// <summary>以一个可撤销事务恢复字幕自动排版位置，保留大小、旋转和其他效果。</summary>
+    /// <summary>A revocable transaction can be used to restore the automatic layout of subtitles, while maintaining their size, rotation, and other effects.</summary>
     public void ResetSubtitlePosition(Guid subtitleId) => ResetSubtitlePositions([subtitleId]);
 
-    /// <summary>原子恢复所选字幕的自动排版位置及位置特效，保留大小、旋转和其他效果。</summary>
+    /// <summary>The system restores the automatically arranged position and effect of the selected subtitle, while preserving its size, rotation, and other effects.</summary>
     public void ResetSubtitlePositions(IReadOnlyCollection<Guid> subtitleIds)
     {
         ArgumentNullException.ThrowIfNull(subtitleIds);

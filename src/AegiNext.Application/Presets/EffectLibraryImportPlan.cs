@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>绑定到仓库与修订的导入预览，保留同一份已读取输入供确认后提交。</summary>
+/// <summary>Bind to the repository and commit the revised preview. Keep the same read-input for confirmation before committing it.</summary>
 public sealed class EffectLibraryImportPlan
 {
     internal EffectLibraryImportPlan(EffectLibraryRepository owner, Guid expectedRevision,

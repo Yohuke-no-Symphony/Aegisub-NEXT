@@ -13,7 +13,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证桌面图标的嵌入资源、平台尺寸和窗口呈现行为。</summary>
+/// <summary>Verify the embedded resources, platform dimensions, and window rendering behavior of desktop icons.</summary>
 public sealed class AppIconUiTests
 {
     private const int ICO_HEADER_LENGTH = 6;
@@ -21,7 +21,7 @@ public sealed class AppIconUiTests
     private static readonly int[] windowsIconSizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
     private static readonly Uri iconUri = new("avares://aegi-next/Assets/AppIcon.ico");
 
-    /// <summary>独立解码 ICO 中每个尺寸，覆盖任务栏和高 DPI 的系统图标。</summary>
+    /// <summary>Independently decodes each size in ICO, covering both the taskbar and high DPI system icons.</summary>
     [AvaloniaFact]
     public void EmbeddedWindowsIconContainsDecodableFramesForEveryTargetSize()
     {
@@ -64,7 +64,7 @@ public sealed class AppIconUiTests
         Assert.Equal(windowsIconSizes, actualSizes.Order().ToArray());
     }
 
-    /// <summary>确认 Avalonia 默认回退图标和显式窗口图标引用同一份完整资源。</summary>
+    /// <summary>It has been confirmed that Avalonia uses the same resources for default rollback icons and explicit window icons.</summary>
     [AvaloniaFact]
     public void AvaloniaDefaultIconMatchesTheExplicitApplicationIcon()
     {
@@ -77,7 +77,7 @@ public sealed class AppIconUiTests
         Assert.Equal(bitmap.PixelSize.Width, bitmap.PixelSize.Height);
     }
 
-    /// <summary>真实主窗、Dock 浮窗、设置窗及普通窗口均使用应用级图标。</summary>
+    /// <summary>Real main windows, Dock floating windows, configuration windows, and regular windows all use application-level icons.</summary>
     [AvaloniaFact]
     public async Task MainFloatingSettingsAndOrdinaryWindowsReceiveTheApplicationIcon()
     {

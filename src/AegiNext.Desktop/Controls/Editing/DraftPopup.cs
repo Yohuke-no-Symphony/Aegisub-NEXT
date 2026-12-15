@@ -4,20 +4,20 @@ using Avalonia.Controls.Primitives;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>关闭前请求宿主验证草稿，取消时保持原弹层和输入；不持有业务事务。</summary>
+/// <summary>Draft of the request host verification before closing. Keep the original pop-up window and input when canceling; no business transactions are involved.</summary>
 public sealed class DraftPopup : PopupFlyoutBase
 {
-    /// <summary>弹层显示的输入控件。</summary>
+    /// <summary>Input controls for the layer display.</summary>
     public Control? Child { get; set; }
 
-    /// <summary>弹层在目标控件中的贴靠范围。</summary>
+    /// <summary>The range of the target control where the projectile will land.</summary>
     public Rect? PlacementRect
     {
         get => Popup.PlacementRect;
         set => Popup.PlacementRect = value;
     }
 
-    /// <summary>宿主销毁或目标失效时关闭弹层，不再次发布验证请求。</summary>
+    /// <summary>When the host is destroyed or the target becomes invalid, the layer will be closed, and no further verification requests will be sent.</summary>
     public void ForceClose()
     {
         HideCore(false);

@@ -2,22 +2,22 @@ using Avalonia.Input;
 
 namespace AegiNext.Desktop.Shortcuts;
 
-/// <summary>统一解析、规范化和校验应用快捷键，冲突按实际键与修饰键比较。</summary>
+/// <summary>Unify the parsing, standardization, and validation of application shortcuts. In case of conflicts, compare the actual keys with the modifier keys.</summary>
 public static class ShortcutConfiguration
 {
     private const KeyModifiers SUPPORTED_MODIFIERS = KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Alt | KeyModifiers.Shift;
     private static readonly HashSet<string> keyNames = new(Enum.GetNames<Key>(), StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>拒绝重复命令、非法手势以及当前平台上的重复快捷键；空手势不占用键。</summary>
+    /// <summary>Avoid repeating commands, illegal gestures, and duplicate key shortcuts on this platform. Empty gestures do not occupy any keys.</summary>
     public static void Validate(IEnumerable<ShortcutBinding?> bindings, bool? isMacOs = null)
     {
         if (FindConflict(bindings, isMacOs) is { } conflict)
         {
-            throw new InvalidDataException($"快捷键 {conflict.Gesture} 已被其他命令使用。");
+            throw new InvalidDataException($"Shortcut {conflict.Gesture} is already assigned to another command.");
         }
     }
 
-    /// <summary>校验全部格式并返回第一组真实冲突；同一命令的原绑定仅占用一次。</summary>
+    /// <summary>Validate all formats and return the first set of actual conflicts; the original binding of the same command is only occupied once.</summary>
     public static ShortcutConflict? FindConflict(IEnumerable<ShortcutBinding?> bindings, bool? isMacOs = null)
     {
         ArgumentNullException.ThrowIfNull(bindings);
@@ -28,12 +28,12 @@ public static class ShortcutConfiguration
         {
             if (binding is null || !Enum.IsDefined(binding.Command) || !commands.Add(binding.Command))
             {
-                throw new InvalidDataException("快捷键包含未知或重复的命令。");
+                throw new InvalidDataException("The shortcut configuration contains an unknown or duplicate command.");
             }
 
             if (binding.Gesture is null)
             {
-                throw new InvalidDataException("快捷键文本不能为空引用；禁用命令请使用空字符串。");
+                throw new InvalidDataException("The shortcut text cannot be null. Use an empty string to disable the shortcut.");
             }
 
             if (ParseBinding(binding.Gesture, isMacOs ?? OperatingSystem.IsMacOS()) is not { } gesture)
@@ -43,7 +43,7 @@ public static class ShortcutConfiguration
 
             if (binding.Command == WorkbenchCommand.HOLD_SUBTITLE_PREVIEW && !gesture.IsModifierPair)
             {
-                throw new InvalidDataException("按住循环预览需绑定同类左右修饰键。");
+                throw new InvalidDataException("Assign the left and right keys of the same modifier to hold the subtitle preview loop.");
             }
 
             if (!gestures.TryAdd(gesture, binding.Command))
@@ -55,7 +55,7 @@ public static class ShortcutConfiguration
         return conflict;
     }
 
-    /// <summary>将有效文本规范化为可持久化手势；当前平台主修饰键写为 CmdOrCtrl。</summary>
+    /// <summary>Standardize the effective text into persistent gesture notation; write the current platform's primary modifier keys as CmdOrCtrl.</summary>
     public static string NormalizeGesture(string gesture, bool? isMacOs = null)
     {
         ArgumentNullException.ThrowIfNull(gesture);
@@ -68,7 +68,7 @@ public static class ShortcutConfiguration
         };
     }
 
-    /// <summary>将按键捕获结果规范化；纯修饰键或未定义键明确拒绝。</summary>
+    /// <summary>Standardize the results of key capture process; purely decorative keys or undefined keys should be rejected.</summary>
     public static string FormatGesture(Key key, KeyModifiers modifiers, bool? isMacOs = null)
     {
         ValidateKey(key, modifiers);
@@ -110,7 +110,7 @@ public static class ShortcutConfiguration
     {
         if (text.Length > 128 || text.Any(char.IsControl))
         {
-            throw new InvalidDataException("快捷键文本包含控制字符或超过长度限制。");
+            throw new InvalidDataException("The shortcut text contains control characters or exceeds the length limit.");
         }
 
         if (string.IsNullOrWhiteSpace(text))
@@ -133,7 +133,7 @@ public static class ShortcutConfiguration
         }
         catch (Exception error) when (error is ArgumentException or FormatException or OverflowException)
         {
-            throw new InvalidDataException("快捷键格式无效。", error);
+            throw new InvalidDataException("The shortcut format is invalid.", error);
         }
     }
 
@@ -151,7 +151,7 @@ public static class ShortcutConfiguration
         var parts = text.Split('+', StringSplitOptions.TrimEntries);
         if (!keyNames.Contains(parts[^1]))
         {
-            throw new InvalidDataException("快捷键必须包含已命名的有效按键。");
+            throw new InvalidDataException("The shortcut must include a valid named key.");
         }
 
         var modifiers = KeyModifiers.None;
@@ -164,11 +164,11 @@ public static class ShortcutConfiguration
                 "CMD" or "META" => KeyModifiers.Meta,
                 "ALT" => KeyModifiers.Alt,
                 "SHIFT" => KeyModifiers.Shift,
-                _ => throw new InvalidDataException("快捷键包含未知修饰键。")
+                _ => throw new InvalidDataException("The shortcut contains an unknown modifier.")
             };
             if ((modifiers & modifier) != 0)
             {
-                throw new InvalidDataException("快捷键修饰键重复。");
+                throw new InvalidDataException("The shortcut contains a duplicate modifier.");
             }
 
             modifiers |= modifier;
@@ -184,7 +184,7 @@ public static class ShortcutConfiguration
             Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.System or Key.ImeProcessed or Key.DeadCharProcessed ||
             (modifiers & ~SUPPORTED_MODIFIERS) != 0)
         {
-            throw new InvalidDataException("快捷键必须包含有效的非修饰键。");
+            throw new InvalidDataException("The shortcut must include a valid non-modifier key.");
         }
     }
 }

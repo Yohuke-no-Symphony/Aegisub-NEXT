@@ -34,7 +34,7 @@ internal sealed partial class WorkbenchSession
         }
         if (!editor.Snapshot.Tracks.Any(track => track.Id == trackId))
         {
-            throw new KeyNotFoundException("轨道不存在。");
+            throw new KeyNotFoundException("The track does not exist.");
         }
         if (!TryCommitDrafts())
         {

@@ -3,7 +3,7 @@ using Dock.Model.Core;
 
 namespace AegiNext.Desktop.Layouts;
 
-/// <summary>面板浮动前的容器位置、一个相邻面板和窗口边缘，按此顺序用于返回停靠。</summary>
+/// <summary>The position of the container before the panel floats, a neighboring panel, and the edge of the window are used in this order to return to its original position.</summary>
 internal sealed record WorkbenchDockReturnPosition(
     IToolDock Container,
     int TabIndex,

@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Settings.Tasks;
 
-/// <summary>携带已经确认的任务并行上限。</summary>
+/// <summary>Carry the confirmed maximum number of tasks that can be processed simultaneously.</summary>
 public sealed class TaskSettingsChangedEventArgs(int maximumConcurrentTasks) : EventArgs
 {
     public int MaximumConcurrentTasks { get; } = maximumConcurrentTasks;

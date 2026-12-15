@@ -3,23 +3,23 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 提供精确显示时间的原始帧源，成功取得的帧由调用方拥有。
+/// It provides the original frames with accurate time information. The frames that are successfully obtained belong to the caller.
 /// </summary>
 public interface IVideoFrameSource : IDisposable
 {
     /// <summary>
-    /// 顺序读取下一显示帧；同一 PTS 的重复帧已归并。
+    /// Proceed to read the next frame in sequence; duplicate frames of the same PTS have been merged.
     /// </summary>
     PositionedVideoFrame? ReadFrame(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 定位目标时间正在显示的帧，未知或倒退的原始 PTS 明确报错。
+    /// The frame where the target time is located is displayed. The original PTS value is unknown or backward, resulting in a clear error message.
     /// </summary>
     PositionedVideoFrame? SeekFrame(MediaTime target, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 定位时允许在完整帧读取之间放弃过时请求；谓词须快速且线程安全，不能终止底层解码器。
-    /// 不支持帧间中止的实现默认只在开始前检查，调用方仍须拒绝返回的过时结果。
+    /// During positioning, it is allowed to abandon outdated requests between complete frame reads. The predicates must be efficient and thread-safe; they should not cause the underlying decoder to terminate.
+    /// Inter-frame abort mechanisms are not supported. By default, only a check is performed before the process begins. The caller must still refuse to accept any outdated results that are returned.
     /// </summary>
     PositionedVideoFrame? SeekFrame(MediaTime target, Func<bool> isSuperseded, CancellationToken cancellationToken = default)
     {
@@ -27,22 +27,22 @@ public interface IVideoFrameSource : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         if (isSuperseded())
         {
-            throw new OperationCanceledException("视频定位已被新请求替换。");
+            throw new OperationCanceledException("A newer request superseded the video seek.");
         }
 
         return SeekFrame(target, cancellationToken);
     }
 
     /// <summary>
-    /// 通知当前定位请求已过时；必须允许与定位并发且不等待读锁，不终止会话。
-    /// 不支持原生帧间中止的实现无需处理，调用方仍检查交付代际。
+    /// Notified that the current location request is no longer valid. It is necessary to allow concurrent operations with location tracking, without waiting for read locks to complete. The session should not be terminated during this process.
+    /// The implementation of native inter-frame suspension is not supported, and no action is required from the caller. The caller still needs to check the delivery between generations.
     /// </summary>
     void SupersedeSeek()
     {
     }
 
     /// <summary>
-    /// 请求终端协作取消，不用于普通暂停或跳转。
+    /// Requesting collaboration from the terminal to cancel operations. This method is not used for general pauses or redirects.
     /// </summary>
     void Cancel();
 }

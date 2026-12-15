@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>指定数值草稿、范围、精度及步进方式。</summary>
+/// <summary>Specify the draft value, range, precision, and stepping method.</summary>
 public record InputNumberMessageBoxArgs : MessageBoxInputArgs
 {
     public bool IsInt { get; init; }

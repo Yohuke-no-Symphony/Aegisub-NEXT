@@ -115,7 +115,7 @@ internal sealed class SubtitleFontSelectionService
     {
         if (!FontSelectionResolver.TryResolve(Candidates, FromStyle(current), text, out var selection))
         {
-            throw new InvalidDataException("字体名称无效。");
+            throw new InvalidDataException("The font name is invalid.");
         }
         return selection;
     }

@@ -2,10 +2,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>以完整字素边界映射文字替换前后的偏移，供编辑和格式交换共享。</summary>
+/// <summary>Using complete grapheme boundaries to map text replacements for both the before and after offsets, allowing for editing and format exchange sharing.</summary>
 public sealed class SubtitleTextEditMap
 {
-    /// <summary>为指定 UTF-16 区间的替换创建映射；拒绝不完整字素范围及无效替换文字。</summary>
+    /// <summary>Create mappings for replacements within the specified UTF-16 range; incomplete grapheme ranges and invalid replacement texts are rejected.</summary>
     public SubtitleTextEditMap(string text, int start, int length, string replacement)
     {
         ArgumentNullException.ThrowIfNull(replacement);
@@ -17,7 +17,7 @@ public sealed class SubtitleTextEditMap
         }
         catch (InvalidDataException exception)
         {
-            throw new ArgumentException("替换文字包含无效 Unicode 或空字符。", nameof(replacement), exception);
+            throw new ArgumentException("Replacement text contains invalid Unicode or a null character.", nameof(replacement), exception);
         }
         Text = string.Concat(text.AsSpan(0, start), replacement, text.AsSpan(start + length));
         NewBoundaries = Boundaries(Text);
@@ -61,7 +61,7 @@ public sealed class SubtitleTextEditMap
     private int OldStartIndex { get; }
     private int NewStartIndex { get; }
 
-    /// <summary>映射旧字素边界；受影响范围内部只有字素数量相等时才能保留索引。</summary>
+    /// <summary>Mapping of old grapheme boundaries; Indexing can only be retained when the number of graphemes within the affected range is equal.</summary>
     public int MapBoundary(int offset)
     {
         if (offset <= OldStart)
@@ -74,12 +74,12 @@ public sealed class SubtitleTextEditMap
         }
         if (OldCount != NewCount)
         {
-            throw new InvalidOperationException("受影响范围内部不能按原索引映射。");
+            throw new InvalidOperationException("Within the affected range, the original index mapping cannot be used.");
         }
         return NewBoundaries[NewStartIndex + OldBoundaries.IndexOf(offset) - OldStartIndex];
     }
 
-    /// <summary>查找新字素继承样式的旧文字偏移，末尾插入继承最后一个字素。</summary>
+    /// <summary>Find the offset of the old character that inherits from the new grapheme, and insert the last grapheme at the end.</summary>
     public int StyleSourceOffset(int offset)
     {
         if (offset < NewStart)
@@ -105,13 +105,13 @@ public sealed class SubtitleTextEditMap
         return OriginalStart == OldBoundaries[^1] && OriginalStart > 0 ? OldBoundaries[^2] : OriginalStart;
     }
 
-    /// <summary>构建包含末尾偏移的完整字素边界。</summary>
+    /// <summary>Construct a complete grapheme boundary that includes the trailing offset.</summary>
     public static SubtitleTextBoundaries Boundaries(string text)
     {
         return new(text);
     }
 
-    /// <summary>保留共同字素前后缀，为两份文字之间的变化创建单一区间映射。</summary>
+    /// <summary>By retaining common grapheme prefixes and suffixes, a single interval mapping is created for the variations between the two sets of texts.</summary>
     public static SubtitleTextEditMap Between(string original, string edited)
     {
         var previous = Boundaries(original);
@@ -137,13 +137,13 @@ public sealed class SubtitleTextEditMap
         return new(original, previous[prefix], previous[previousEnd] - previous[prefix], edited[next[prefix]..next[nextEnd]]);
     }
 
-    /// <summary>验证 UTF-16 范围位于文字内，并以完整字素边界开始和结束。</summary>
+    /// <summary>Verified that the range of UTF-16 lies within the text, with the start and end occurring at full grapheme boundaries.</summary>
     public static void ValidateRange(string text, SubtitleTextBoundaries boundaries, int start, int length)
     {
         if (start < 0 || length < 0 || (long)start + length > text.Length ||
             !boundaries.Contains(start) || !boundaries.Contains(start + length))
         {
-            throw new ArgumentOutOfRangeException(nameof(start), "编辑范围必须位于完整字素边界。");
+            throw new ArgumentOutOfRangeException(nameof(start), "The editing range must be within the boundaries of complete graphemes.");
         }
     }
 }

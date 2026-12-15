@@ -106,7 +106,7 @@ internal sealed class StartupTestDialogService : IWorkbenchDialogService
         return PendingSaveSelection?.Task ?? Task.FromResult(SavePath);
     }
 
-    /// <summary>记录启动流程请求展示的错误。</summary>
+    /// <summary>Record the errors encountered during the startup process.</summary>
     public Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

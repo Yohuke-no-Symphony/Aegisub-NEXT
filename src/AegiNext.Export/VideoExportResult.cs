@@ -2,11 +2,11 @@ using AegiNext.Media.Decoding;
 
 namespace AegiNext.Export;
 
-/// <summary>已原子提交的成片路径与帧数。</summary>
+/// <summary>The atomic commit path and number of frames.</summary>
 public sealed record VideoExportResult(string OutputPath, ulong Frames, string? Encoder = null,
     VideoDecodeSessionInfo? Decoder = null, VideoExportColor? OutputColor = null,
     VideoRateControlInfo? RateControl = null)
 {
-    /// <summary>经过原生与最终媒体探测验证的实际输出尺寸和补边。</summary>
+    /// <summary>The actual output size and edge filling are verified through native and final media detection.</summary>
     public VideoExportGeometry? OutputGeometry { get; init; }
 }

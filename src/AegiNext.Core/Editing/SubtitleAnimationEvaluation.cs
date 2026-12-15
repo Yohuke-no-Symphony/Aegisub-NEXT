@@ -4,7 +4,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>字幕动画静态继承与逐状态绘制求值，不依赖渲染资源或编辑历史。</summary>
+/// <summary>Subtitle animation inherits from static rendering and evaluates based on individual states, without relying on rendering resources or editing history.</summary>
 public static class SubtitleAnimationEvaluation
 {
     private static readonly ImmutableArray<AnimationProperty> styleProperties =
@@ -15,14 +15,14 @@ public static class SubtitleAnimationEvaluation
         AnimationProperty.SHADOW_COLOR
     ];
 
-    /// <summary>在字素的静态样式上按统一栈执行指定状态的整句及范围操作。</summary>
+    /// <summary>Execute specified operations for entire sentences and ranges in a unified stack on the static style of graphemes.</summary>
     public static SubtitleStyle ApplyStyleAnimations(EvaluatedLayer layer, SubtitleStyle style, int utf16Offset,
         SubtitleAnimationState state, bool includeTypography = true)
     {
         return ApplyAnimations(layer, style, utf16Offset, state, true, includeTypography, false);
     }
 
-    /// <summary>在排版前计算当前字素的字号和字距，不重复应用绘制属性。</summary>
+    /// <summary>Calculate the font size and spacing of each grapheme before layout, without reapplying the drawing properties.</summary>
     public static SubtitleStyle ApplyTypographyAnimations(EvaluatedLayer layer, SubtitleStyle style, int utf16Offset,
         bool includeRanges = true)
     {
@@ -76,7 +76,7 @@ public static class SubtitleAnimationEvaluation
         return style;
     }
 
-    /// <summary>读取完整目标的静态基础值；文本范围采用首字素的局部及高亮继承，局部变换读取范围自身。</summary>
+    /// <summary>Read the static base values of the entire target; the text range adopts the inheritance of the first grapheme and its highlight. The local transform reads the range of itself.</summary>
     public static AnimationValue GetBaseValue(ProjectLayer layer, SubtitleLine? subtitle, AnimationTrackTarget target)
     {
         ArgumentNullException.ThrowIfNull(layer);
@@ -142,7 +142,7 @@ public static class SubtitleAnimationEvaluation
         };
     }
 
-    /// <summary>判断文字范围或整行指定视觉状态的各字素是否具有同一基础值，供面板及脚本识别混合状态。</summary>
+    /// <summary>Determine whether the graphemes that represent the specified visual state for a particular text range or entire line have the same base value, so that panels and scripts can recognize the mix state.</summary>
     public static bool IsBaseValueUniform(ProjectLayer layer, SubtitleLine? subtitle, AnimationTrackTarget target)
     {
         var first = GetBaseValue(layer, subtitle, target);

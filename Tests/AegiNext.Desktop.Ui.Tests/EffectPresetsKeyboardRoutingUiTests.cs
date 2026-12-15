@@ -14,10 +14,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证真实工作台窗口中的预设卡片导航保留本地键盘所有权。</summary>
+/// <summary>Verify that the preset card navigation in the real workbench window retains local keyboard ownership.</summary>
 public sealed class EffectPresetsKeyboardRoutingUiTests
 {
-    /// <summary>停靠和浮动预设面板的方向键与空格不会触发主播放控制，也不会被全局按键释放状态消费。</summary>
+    /// <summary>The direction keys and space bar used to dock and float the preset panel do not trigger the main playback controls, nor are they consumed by the global key release state.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

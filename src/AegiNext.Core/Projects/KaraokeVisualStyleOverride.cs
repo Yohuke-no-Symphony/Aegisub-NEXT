@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>卡拉 OK 演唱前或高亮后的视觉覆盖，不改变字体、字号和排版几何。</summary>
+/// <summary>The visual coverage before or after the karaoke performance does not change the font, font size, or layout geometry.</summary>
 public sealed record KaraokeVisualStyleOverride
 {
     public SceneColor? Fill { get; init; }
@@ -18,7 +18,7 @@ public sealed record KaraokeVisualStyleOverride
     public bool HasOverrides => Fill.HasValue || Stroke.HasValue || StrokeWidth.HasValue || ShadowOffset.HasValue ||
         ShadowBlur.HasValue || ShadowColor.HasValue || FillBlur.HasValue || StrokeBlur.HasValue;
 
-    /// <summary>只合并明确设置的字段，显式零和透明色均保留为覆盖。</summary>
+    /// <summary>Only those fields that are explicitly specified for merging will be kept. Explicit zeros and transparent colors will also be retained as part of the merge process.</summary>
     public KaraokeVisualStyleOverride Merge(KaraokeVisualStyleOverride overlay)
     {
         ArgumentNullException.ThrowIfNull(overlay);
@@ -31,7 +31,7 @@ public sealed record KaraokeVisualStyleOverride
         };
     }
 
-    /// <summary>覆盖绘制属性，保留所有文字排版属性。</summary>
+    /// <summary>Overwrite the rendering properties, preserving all text formatting settings.</summary>
     public SubtitleStyle ApplyTo(SubtitleStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);

@@ -5,14 +5,14 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Tasks;
 
-/// <summary>仅保留轻量任务状态的稳定列表行，不持有执行任务或结果。</summary>
+/// <summary>Only the stable list of tasks in a lightweight state is retained. Tasks or their results are not stored.</summary>
 public sealed class TaskRowViewModel : ObservableObject
 {
     private AegiTaskSnapshot snapshot;
     private Action<Guid>? requestCancellation;
     private double? lastKnownFraction;
 
-    /// <summary>使用任务快照与按标识取消入口创建列表行。</summary>
+    /// <summary>Use task snapshots and create list rows by canceling entries based on identifiers.</summary>
     public TaskRowViewModel(AegiTaskSnapshot snapshot, Action<Guid> requestCancel)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -43,7 +43,7 @@ public sealed class TaskRowViewModel : ObservableObject
     public string ProgressDescription => ProgressText + (HasError ? "\n" + Error : string.Empty);
     public IRelayCommand CancelCommand { get; }
 
-    /// <summary>更新同一任务行，保留控件绑定、焦点和列表身份。</summary>
+    /// <summary>Update the same task row, retaining the control bindings, focus, and list identities.</summary>
     public void Update(AegiTaskSnapshot value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -71,7 +71,7 @@ public sealed class TaskRowViewModel : ObservableObject
         CancelCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>刷新任务语义文本及进度格式，不改变任务状态。</summary>
+    /// <summary>The task's semantic text and progress format are updated. The task status remains unchanged.</summary>
     public void RefreshLanguage()
     {
         OnPropertyChanged(nameof(Name));

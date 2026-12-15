@@ -4,13 +4,13 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证路径进度的首帧启用、内容时钟、草稿和撤销语义。</summary>
+/// <summary>Enable the first frame of path progress verification, content clock, draft, and undo semantics.</summary>
 [Collection("Workspace session")]
 public sealed class PathProgressWorkflowTests
 {
     private const int SAMPLE_INTERVALS = 32;
 
-    /// <summary>启用首个进度关键帧保留完整自然运动，并在偏移和裁剪后仍使用内容时钟。</summary>
+    /// <summary>Enable the first progress keyframe to retain a complete and natural movement, and continue using the content clock after offsetting and trimming.</summary>
     [Theory]
     [InlineData(-2, false)]
     [InlineData(0, false)]
@@ -59,7 +59,7 @@ public sealed class PathProgressWorkflowTests
         Assert.Equal(originalUndo, context.Editor.CanUndo);
     }
 
-    /// <summary>进度重置只恢复选中帧的自然时刻值并保留曲线，禁用只删除进度轨且恢复自然运动。</summary>
+    /// <summary>Resetting the progress only restores the natural time values of the selected frames and retains the curves. It disables the deletion of progress tracks, allowing for the restoration of natural movement.</summary>
     [Fact]
     public async Task ResetKeepsTheSelectedFramesCurveAndDisableRestoresNaturalMotionWithOneUndoEach()
     {
@@ -100,7 +100,7 @@ public sealed class PathProgressWorkflowTests
         Assert.False(context.Editor.CanUndo);
     }
 
-    /// <summary>路径缺失或未启用轨道时拒绝静态进度草稿，不进入不支持的基础值保存或写入工程。</summary>
+    /// <summary>Rejecting the static progress draft when the path is missing or the track is not enabled. Do not proceed with saving or writing to the project if the base value does not support it.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

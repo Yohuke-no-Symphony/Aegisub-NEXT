@@ -3,10 +3,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>运动路径在没有进度轨道时的自然内容时钟，以及等价的线性关键帧轨道。</summary>
+/// <summary>The motion path has a natural content clock when there are no progress tracks, and it corresponds to an equivalent linear keyframe track.</summary>
 public static class MotionPathProgress
 {
-    /// <summary>按路径内容时长计算自然进度，并在路径前后保持起点和终点。</summary>
+    /// <summary>The natural progress is calculated based on the duration of the path, with both the starting and ending points remaining consistent throughout the path.</summary>
     public static double EvaluateNatural(MotionPath motion, MediaTime contentTime)
     {
         ArgumentNullException.ThrowIfNull(motion);
@@ -18,7 +18,7 @@ public static class MotionPathProgress
             ((double)motion.Duration.Numerator / motion.Duration.Denominator), 0, 1);
     }
 
-    /// <summary>创建与自然进度等价的端点轨道，由图层时间语义裁剪到当前内容区间。</summary>
+    /// <summary>Create a track that is equivalent to the natural progress, and trim it to the current content interval based on the layer's time semantics.</summary>
     public static AnimationTrack CreateNaturalTrack(MotionPath motion)
     {
         ArgumentNullException.ThrowIfNull(motion);

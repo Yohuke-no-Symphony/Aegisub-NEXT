@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Colors;
 
-/// <summary>界面、音频图与时间轴个人配色草稿，提交后由工作台保存并应用。</summary>
+/// <summary>The interface, audio diagram, and timeline personal color scheme in the draft have been submitted. The workbench will save and apply these settings after submission.</summary>
 public sealed class ColorsSettingsViewModel : ObservableObject
 {
     private bool updating;
@@ -19,7 +19,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     private readonly AudioGraphPaletteChoice[] schemes = Enumerable.Range(0, AudioGraphPalettes.CUSTOM_INDEX + 1)
         .Select(index => new AudioGraphPaletteChoice(index)).ToArray();
 
-    /// <summary>从已验证的个人偏好构造颜色输入，不持有控件或工程。</summary>
+    /// <summary>Construct color inputs based on verified personal preferences, without holding any controls or projects.</summary>
     public ColorsSettingsViewModel(WorkbenchPreferences preferences)
     {
         InterfaceColors =
@@ -120,7 +120,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>回填已应用设置并保留未完成输入，不发出用户修改事件。</summary>
+    /// <summary>The settings have been applied, and any unfinished operations are retained. No events indicating user modifications will be generated.</summary>
     public void UpdatePreferences(WorkbenchPreferences value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -148,7 +148,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>即时刷新配色名称，保留颜色草稿与表示模式。</summary>
+    /// <summary>Instantly refresh the color names, keeping the color drafts and representation modes.</summary>
     public void RefreshLanguage()
     {
         var wasUpdating = updating;
@@ -310,7 +310,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     {
         if (!ColorHexCodec.TryParse(value, 1, true, out var color))
         {
-            throw new InvalidDataException("配色值无效。");
+            throw new InvalidDataException("The color values are invalid.");
         }
 
         return color;

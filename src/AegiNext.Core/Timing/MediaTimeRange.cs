@@ -1,12 +1,12 @@
 namespace AegiNext.Core.Timing;
 
 /// <summary>
-/// 非空半开时间区间 [Start, End)，允许负媒体时间及字幕重叠。
+/// The subtitle can be displayed during the non-empty half-open time interval [Start, End). Negative media times and subtitle overlaps are allowed.
 /// </summary>
 public sealed record MediaTimeRange
 {
     /// <summary>
-    /// 创建结束时间严格晚于开始时间的区间。
+    /// An interval where the creation end time is strictly later than the start time.
     /// </summary>
     public MediaTimeRange(MediaTime start, MediaTime end)
     {
@@ -26,7 +26,7 @@ public sealed record MediaTimeRange
     public MediaTime Duration => End - Start;
 
     /// <summary>
-    /// 判断时间是否包含在半开区间内。
+    /// Determine whether the time falls within the half-open interval.
     /// </summary>
     public bool Contains(MediaTime time)
     {
@@ -34,7 +34,7 @@ public sealed record MediaTimeRange
     }
 
     /// <summary>
-    /// 判断两个区间是否具有正长度的交集。
+    /// Determine whether there is any intersection between two intervals that has a positive length.
     /// </summary>
     public bool Overlaps(MediaTimeRange other)
     {

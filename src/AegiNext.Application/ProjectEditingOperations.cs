@@ -6,10 +6,10 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Application;
 
-/// <summary>平面轨道片段及字幕拆合的纯不可变事务，可直接传给 ProjectEditor.Apply。</summary>
+/// <summary>The pure immutable transaction for splitting the clip and subtitle, which is related to the plane track, can be directly passed to ProjectEditor.Apply.</summary>
 public static partial class ProjectEditingOperations
 {
-    /// <summary>在严格内部播放头与字素边界拆分；左句保留标识，右句新建标识并延续原动画相位。</summary>
+    /// <summary>Split the text into grapheme boundaries during strict internal playback; retain the identifier for the left sentence, create a new identifier for the right sentence, and continue the original animation phase.</summary>
     public static ProjectDocument SplitSubtitle(ProjectDocument document, Guid subtitleId, MediaTime playhead, int utf16Offset)
     {
         ProjectValidator.Validate(document);
@@ -18,14 +18,14 @@ public static partial class ProjectEditingOperations
         if (playhead <= original.Start || playhead >= original.End || utf16Offset <= 0 || utf16Offset >= original.Text.Length ||
             !StringInfo.ParseCombiningCharacters(original.Text).Contains(utf16Offset))
         {
-            throw new ArgumentException("拆分必须位于字幕时间内部和完整字素边界。", nameof(utf16Offset));
+            throw new ArgumentException("The split must be located within the subtitle time and at the boundaries of complete graphemes.", nameof(utf16Offset));
         }
 
         var leftText = original.Text[..utf16Offset];
         var rightText = original.Text[utf16Offset..];
         if (string.IsNullOrWhiteSpace(leftText) || string.IsNullOrWhiteSpace(rightText))
         {
-            throw new ArgumentException("拆分不能产生空白字幕。", nameof(utf16Offset));
+            throw new ArgumentException("Splitting must leave text in both subtitles.", nameof(utf16Offset));
         }
 
         var layer = SubtitleLayer(document.Layers, subtitleId);
@@ -84,7 +84,7 @@ public static partial class ProjectEditingOperations
         });
     }
 
-    /// <summary>合并相邻字幕，以首句为基础样式并用局部覆盖保留后句外观与完整高亮时钟。</summary>
+    /// <summary>Merge adjacent subtitles, using the first sentence as a template. Retain the appearance of subsequent sentences and the complete highlight by partially covering them.</summary>
     public static ProjectDocument MergeSubtitles(ProjectDocument document, Guid firstId, Guid secondId, string separator = "\n")
     {
         ProjectValidator.Validate(document);
@@ -100,11 +100,11 @@ public static partial class ProjectEditingOperations
         var next = clips.GetTrackClips(firstLayer.TrackId).FirstOrDefault(clip => clip.Start > first.Start);
         if (firstLayer.TrackId != secondLayer.TrackId || next?.SubtitleId != secondId)
         {
-            throw new InvalidOperationException("只能合并同一字幕轨道按时间相邻的两句。");
+            throw new InvalidOperationException("You can only merge subtitle tracks that are adjacent in time.");
         }
         if (first.End > second.Start)
         {
-            throw new InvalidOperationException("重叠字幕不能合并为单个连续句。");
+            throw new InvalidOperationException("Overlapping subtitles cannot be combined into a single continuous sentence.");
         }
 
         if (!HasNeutralVisuals(firstLayer) || !HasNeutralVisuals(secondLayer) ||
@@ -113,7 +113,7 @@ public static partial class ProjectEditingOperations
                 range.PerspectiveDistance != SceneProjection.DEFAULT_DISTANCE || range.ProjectionTranslation != default ||
                 range.Offset != new ScenePoint(0, 0)))
         {
-            throw new InvalidOperationException("包含片段动画、变换、蒙版或混合效果的字幕不能无损合并。");
+            throw new InvalidOperationException("Subtitles that contain clip animations, transforms, masks, or mix effects cannot be merged without loss of quality.");
         }
 
         second = SubtitleStyleScaling.ConvertUnits(second, first.Style.Scaling, document.Width, document.Height);
@@ -184,7 +184,7 @@ public static partial class ProjectEditingOperations
             }
             else
             {
-                throw new InvalidOperationException("请先显式拆分跨越分句位置的计时组。");
+                throw new InvalidOperationException("Please explicitly split the timing groups that span across different clauses.");
             }
         }
 
@@ -242,7 +242,7 @@ public static partial class ProjectEditingOperations
             }
         }
 
-        throw new KeyNotFoundException("字幕不存在。");
+        throw new KeyNotFoundException("There are no subtitles.");
     }
 
     private static ProjectLayer SubtitleLayer(ImmutableArray<ProjectLayer> layers, Guid subtitleId)

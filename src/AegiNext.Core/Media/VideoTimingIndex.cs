@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Core.Media;
 
 /// <summary>
-/// 保存显示顺序的精确帧起点和关键帧候选；时间已经减去媒体时间原点。
+/// Save the exact starting points of keyframes and candidates for keyframes; the time has been subtracted by the media time origin.
 /// </summary>
 public sealed class VideoTimingIndex
 {
@@ -13,7 +13,7 @@ public sealed class VideoTimingIndex
     public static int MaximumFrameCount => MAX_FRAME_COUNT;
 
     /// <summary>
-    /// 创建严格递增的帧时间索引；不补帧、不排序修复、不使用平均帧率。
+    /// Creating a strictly increasing sequence of frame times. No extra frames are added, no sorting or repair operations are performed, and no use of average frame rates is allowed.
     /// </summary>
     public VideoTimingIndex(ImmutableArray<MediaTime> frameTimes, ImmutableArray<int> keyframes)
     {
@@ -58,7 +58,7 @@ public sealed class VideoTimingIndex
     public ImmutableArray<int> Keyframes { get; }
 
     /// <summary>
-    /// 定位实际 PTS 所属帧；结束时间恰等帧起点时取前帧，范围外时间夹到首尾帧。
+    /// Determine the actual frame where PTS occurs; for the end time, take the value of the previous frame when it coincides with the start time of the current frame. For times outside this range, use the first and last frames.
     /// </summary>
     public int FrameAtTime(MediaTime time, bool end = false)
     {
@@ -81,7 +81,7 @@ public sealed class VideoTimingIndex
     }
 
     /// <summary>
-    /// 以帧编号距离选择最近关键帧候选，等距时取之前的候选。
+    /// Select the closest keyframe candidate based on the frame number distance. When selecting equally spaced positions, use the previous candidate.
     /// </summary>
     public int NearestKeyframe(int frame)
     {
@@ -122,7 +122,7 @@ public sealed class VideoTimingIndex
     }
 
     /// <summary>
-    /// 返回帧的精确起点，供半开区间的开始和结束共同使用。
+    /// Returns the exact starting point of a frame, which can be used as the beginning and end points for semi-open intervals.
     /// </summary>
     public MediaTime KeyframeBoundary(int frame)
     {

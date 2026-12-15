@@ -20,7 +20,7 @@ internal static class SubtitleMuxVerification
         var outputStreams = output.Asset.Streams.OrderBy(stream => stream.Index).ToArray();
         if (outputStreams.Length < sourceStreams.Length + 1)
         {
-            throw new InvalidDataException("封装后缺少源流或新增字幕；未提交输出。");
+            throw new InvalidDataException("Muxing lost source streams or the added subtitle stream. Output was not committed.");
         }
 
         var ffprobe = Path.Combine(Path.GetDirectoryName(ffmpeg)!, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
@@ -29,7 +29,7 @@ internal static class SubtitleMuxVerification
         if (!sourceChapters.SequenceEqual(outputChapters, StringComparer.Ordinal) ||
             outputStreams.Skip(sourceStreams.Length + 1).Any(stream => !outputCarriers.Contains(stream.Index)))
         {
-            throw new InvalidDataException("封装后章节或额外流校验失败；未提交输出。");
+            throw new InvalidDataException("Chapter or extra stream verification failed after muxing. Output was not committed.");
         }
 
         for (var index = 0; index < sourceStreams.Length; index++)
@@ -53,7 +53,7 @@ internal static class SubtitleMuxVerification
             subtitle.Disposition.Any(pair => pair.Value != 0 &&
                 !(allowEnabledSubtitle && pair.Key == "default" && pair.Value == 1)))
         {
-            throw new InvalidDataException("新增字幕的编码或播放偏好校验失败；未提交输出。");
+            throw new InvalidDataException("Subtitle codec or playback preference verification failed for the added stream. Output was not committed.");
         }
 
         var extracted = await MediaToolProcess.RunAsync(ffmpeg,
@@ -62,7 +62,7 @@ internal static class SubtitleMuxVerification
             TimeSpan.FromHours(24), checked(Math.Max(65536, expectedSrt.Length * 8 + 65536)), 65536, cancellationToken).ConfigureAwait(false);
         if (extracted.ExitCode != 0)
         {
-            throw new InvalidDataException($"无法验证新增字幕；未提交输出。{extracted.StandardError}");
+            throw new InvalidDataException($"Subtitle verification failed for the added stream. Output was not committed. {extracted.StandardError}");
         }
 
         ValidateSubtitles(expectedSrt, extracted.StandardOutput);
@@ -76,7 +76,7 @@ internal static class SubtitleMuxVerification
         var actual = SubtitleTextFormat.ParseSrt(actualSrt);
         if (actual.Length != expected.Length)
         {
-            throw new InvalidDataException("新增字幕条目数量校验失败；未提交输出。");
+            throw new InvalidDataException("Subtitle cue count verification failed for the added stream. Output was not committed.");
         }
 
         for (var index = 0; index < expected.Length; index++)
@@ -84,7 +84,7 @@ internal static class SubtitleMuxVerification
             if (actual[index].Text != expected[index].Text || !Near(actual[index].Start, expected[index].Start, new(1, 1000)) ||
                 !Near(actual[index].End, expected[index].End, new(1, 1000)))
             {
-                throw new InvalidDataException("新增字幕文本或时间校验失败；目标容器可能不能保留重叠字幕，未提交输出。");
+                throw new InvalidDataException("Subtitle text or timing verification failed for the added stream. The target container may be unable to preserve overlapping cues. Output was not committed.");
             }
         }
     }
@@ -102,7 +102,7 @@ internal static class SubtitleMuxVerification
                 audio.Channels != outputAudio.Channels || audio.ChannelLayout != outputAudio.ChannelLayout) ||
             original.Disposition.Any(pair => !copied.Disposition.TryGetValue(pair.Key, out var value) || value != pair.Value))
         {
-            throw new InvalidDataException($"源流 {original.Index} 的编码、参数或播放偏好未原样保存；未提交输出。");
+            throw new InvalidDataException($"The codec, parameters, or playback preferences for source stream {original.Index} did not survive unchanged. Output was not committed.");
         }
 
         foreach (var name in new[] { "language", "title" })
@@ -111,7 +111,7 @@ internal static class SubtitleMuxVerification
             var outputValue = copied.Tags.FirstOrDefault(pair => pair.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
             if (value is not null && value != outputValue && !(name == "language" && value == "und" && outputValue is null))
             {
-                throw new InvalidDataException($"源流 {original.Index} 的语言或名称未保存；未提交输出。");
+                throw new InvalidDataException($"The language or title for source stream {original.Index} was not preserved. Output was not committed.");
             }
         }
     }
@@ -124,7 +124,7 @@ internal static class SubtitleMuxVerification
         var tolerance = PacketTolerance(source, output);
         if (before is { } expected && (after is not { } actual || !Near(expected, actual, tolerance)))
         {
-            throw new InvalidDataException($"源流 {source.Index} 的媒体时间发生偏移；未提交输出。");
+            throw new InvalidDataException($"The media timing for source stream {source.Index} shifted. Output was not committed.");
         }
     }
 
@@ -151,7 +151,7 @@ internal static class SubtitleMuxVerification
             before.SkipSamples != after.SkipSamples || before.DiscardPadding != after.DiscardPadding ||
             before.End is { } expected && (after.End is not { } actual || !Near(expected, actual, PacketTolerance(source, output))))
         {
-            throw new InvalidDataException($"源音轨 {source.Index} 的包数量、结束时间或首尾采样裁剪未保留；请选择兼容容器，未提交输出。");
+            throw new InvalidDataException($"The output did not preserve the packet count, end time, or leading and trailing sample trimming of source audio stream {source.Index}. Choose a compatible container. Output was not committed.");
         }
     }
 
@@ -164,7 +164,7 @@ internal static class SubtitleMuxVerification
             TimeSpan.FromSeconds(30), 65536, 65536, cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
-            throw new InvalidDataException($"无法验证源流时间：{result.StandardError}");
+            throw new InvalidDataException($"Unable to verify source stream timing: {result.StandardError}");
         }
 
         using var json = JsonDocument.Parse(result.StandardOutput);
@@ -190,7 +190,7 @@ internal static class SubtitleMuxVerification
                 TimeSpan.FromSeconds(30), 65536, 65536, cancellationToken).ConfigureAwait(false);
             if (details.ExitCode != 0)
             {
-                throw new InvalidDataException($"无法识别章节载体：{details.StandardError}");
+                throw new InvalidDataException($"Unable to identify the chapter carrier stream: {details.StandardError}");
             }
 
             using var json = JsonDocument.Parse(details.StandardOutput);
@@ -213,7 +213,7 @@ internal static class SubtitleMuxVerification
             TimeSpan.FromSeconds(30), 1024 * 1024, 65536, cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)
         {
-            throw new InvalidDataException($"无法验证章节：{result.StandardError}");
+            throw new InvalidDataException($"Unable to verify the chapter: {result.StandardError}");
         }
 
         using var json = JsonDocument.Parse(result.StandardOutput);

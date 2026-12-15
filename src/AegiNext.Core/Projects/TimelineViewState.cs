@@ -2,19 +2,19 @@ using System.Collections.Immutable;
 
 namespace AegiNext.Core.Projects;
 
-/// <summary>随工程保存的时间轴视图状态，不参与字幕或特效内容的撤销历史。</summary>
+/// <summary>The state of the timeline view saved along with the project does not participate in the undo history of subtitle or effect content.</summary>
 public sealed record TimelineViewState
 {
     private const int MAXIMUM_VIEW_IDENTITIES = 100000;
 
-    /// <summary>独立展开的特效块；默认全部收起，暂时不存在的目标允许保留。</summary>
+    /// <summary>Independently displayed effect blocks; by default, all are collapsed. Targets that do not exist currently can be retained.</summary>
     public ImmutableArray<TimelineEffectClipId> ExpandedAnimationClips { get; init; } = [];
-    /// <summary>仅用于读取旧工程的属性行折叠状态。</summary>
+    /// <summary>Used only to read the folded status of attribute rows in old projects.</summary>
     public ImmutableArray<TimelineAnimationRowId> CollapsedAnimationRows { get; init; } = [];
-    /// <summary>整体折叠的字幕轨道、场景层及组身份；暂时不存在的身份允许保留。</summary>
+    /// <summary>The subtitle track, scene layer, and group identities are folded together; identities that do not exist yet can be retained.</summary>
     public ImmutableArray<Guid> CollapsedTrackIds { get; init; } = [];
 
-    /// <summary>验证视图身份与集合预算；暂时不存在的所属实体或属性允许保留。</summary>
+    /// <summary>Verify the identity of views and the budget of collections; entities or attributes that do not exist yet can be retained.</summary>
     public void Validate()
     {
         if (ExpandedAnimationClips.IsDefault || ExpandedAnimationClips.Length > MAXIMUM_VIEW_IDENTITIES)

@@ -1,9 +1,9 @@
 namespace AegiNext.Export;
 
-/// <summary>独立音频格式的容器与有效编码参数。</summary>
+/// <summary>Containers for independent audio formats, along with effective encoding parameters.</summary>
 public static class AudioExportCapabilities
 {
-    /// <summary>取得格式对应的文件扩展名。</summary>
+    /// <summary>Obtain the file extension corresponding to the format.</summary>
     public static string GetExtension(AudioFileFormat format) => format switch
     {
         AudioFileFormat.Copy => ".mka",
@@ -15,14 +15,14 @@ public static class AudioExportCapabilities
         _ => throw new ArgumentOutOfRangeException(nameof(format))
     };
 
-    /// <summary>目标格式是否接受有损编码码率。</summary>
+    /// <summary>Does the target format support lossy encoding rates?</summary>
     public static bool UsesBitrate(AudioFileFormat format)
     {
         _ = GetExtension(format);
         return format is AudioFileFormat.Mp3 or AudioFileFormat.Aac or AudioFileFormat.Opus;
     }
 
-    /// <summary>取得有损编码允许的最大码率，单位为 bit/s。</summary>
+    /// <summary>The maximum bitrate that can be obtained through lossy encoding is indicated in bits per second.</summary>
     public static int GetMaximumBitrate(AudioFileFormat format)
     {
         _ = GetExtension(format);
@@ -44,7 +44,7 @@ public static class AudioExportCapabilities
     {
         AudioFileFormat.Mp3 => "mp3",
         AudioFileFormat.Opus => "opus",
-        AudioFileFormat.Copy => throw new ArgumentException("复制模式使用源音轨编码。", nameof(format)),
+        AudioFileFormat.Copy => throw new ArgumentException("Copy mode uses the source track codec.", nameof(format)),
         _ => GetEncoder(format)
     };
 
@@ -52,7 +52,7 @@ public static class AudioExportCapabilities
     {
         if (UsesBitrate(format) && (bitrate < 32000 || bitrate > GetMaximumBitrate(format)))
         {
-            throw new ArgumentOutOfRangeException(nameof(bitrate), "音频码率超出目标格式支持的范围。");
+            throw new ArgumentOutOfRangeException(nameof(bitrate), "The audio bitrate exceeds the range supported by the target format.");
         }
     }
 }

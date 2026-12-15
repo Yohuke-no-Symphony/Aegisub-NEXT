@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace AegiNext.Application;
 
-/// <summary>管理整批合并资源的暂存、发布和接受；撤销编辑后仍保留已接受资源供重做读取。</summary>
+/// <summary>Manage the temporary storage, publication, and acceptance of entire batches of merged resources. After editing, the accepted resources are still retained for re-reading purposes.</summary>
 internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
 {
     private readonly IReadOnlyList<ProjectMergeResourceFile> files;
@@ -26,7 +26,7 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
         this.stagingDirectory = stagingDirectory;
     }
 
-    /// <summary>校验并原子发布整批文件；失败时撤回本次新建文件，已有文件始终保留。</summary>
+    /// <summary>Validate and atomically publish the entire batch of files; if there is a failure, roll back the newly created files. Existing files will remain intact.</summary>
     public async Task CommitAsync(CancellationToken cancellationToken = default)
     {
         lock (lifecycle)
@@ -34,7 +34,7 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             if (operationRunning || failed)
             {
-                throw new InvalidOperationException("合并资源租约正在使用或已经失败。");
+                throw new InvalidOperationException("The process of merging resource leases is in progress, or it has failed.");
             }
             if (committed)
             {
@@ -100,7 +100,7 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
             }
             catch (Exception cleanupError)
             {
-                throw new AggregateException("合并资源发布失败，撤回文件时也发生错误。", error, cleanupError);
+                throw new AggregateException("Failed to merge resources. An error occurred when rolling back the files as well.", error, cleanupError);
             }
 
             throw;
@@ -114,7 +114,7 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
         }
     }
 
-    /// <summary>在工程编辑事务成功应用后接受发布文件，使其继续服务于当前快照和撤销历史。</summary>
+    /// <summary>After the project editing transaction is successfully applied, the published file can continue to serve the current snapshot and the undo history.</summary>
     public void Accept()
     {
         lock (lifecycle)
@@ -122,14 +122,14 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
             ObjectDisposedException.ThrowIf(disposed, this);
             if (operationRunning || !committed || failed)
             {
-                throw new InvalidOperationException("只能接受已成功发布的合并资源。");
+                throw new InvalidOperationException("Only those merged resources that have been successfully published can be accepted.");
             }
 
             accepted = true;
         }
     }
 
-    /// <summary>释放读取租约与暂存文件；尚未接受时仅清理本次实际新建的目标文件。</summary>
+    /// <summary>Released read leases and temporarily stored files. Only the target files that were actually created during this process are cleared when they haven't been accepted yet.</summary>
     public async ValueTask DisposeAsync()
     {
         lock (lifecycle)
@@ -140,7 +140,7 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
             }
             if (operationRunning)
             {
-                throw new InvalidOperationException("合并资源正在发布，不能同时释放租约。");
+                throw new InvalidOperationException("The resources are being merged and are not available for release at this time.");
             }
 
             operationRunning = true;
@@ -214,7 +214,7 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
         var digest = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
         if (!string.Equals(digest, expected, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("已存在同名但内容不同的合并资源。");
+            throw new InvalidDataException("There already exists resources with the same name but different contents.");
         }
 
         stream.Position = 0;
@@ -305,7 +305,7 @@ internal sealed class PreparedProjectResourceFiles : IAsyncDisposable
 
         if (errors.Count > 0)
         {
-            throw new AggregateException("合并资源清理未能完整完成。", errors);
+            throw new AggregateException("The process of merging resources and clearing them up failed to complete completely.", errors);
         }
     }
 }

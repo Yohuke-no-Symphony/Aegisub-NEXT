@@ -3,7 +3,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>一次完成的多片段公共时间平移。</summary>
+/// <summary>Complete multiple clips at the same time, with a shared time shift.</summary>
 public sealed class TimelineClipsMoveEventArgs(Guid primaryId, IEnumerable<Guid> layerIds, MediaTime offset) : EventArgs
 {
     public Guid PrimaryId { get; } = primaryId;

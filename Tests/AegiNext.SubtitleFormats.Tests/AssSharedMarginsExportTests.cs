@@ -5,10 +5,10 @@ using AegiNext.Testing.SubtitleFormats;
 
 namespace AegiNext.SubtitleFormats.Tests;
 
-/// <summary>验证共享 ASS 样式的边距基线和每条对白覆盖保持有效布局。</summary>
+/// <summary>Verify that the margin base and per-line speech coverage in the ASS style are still valid.</summary>
 public sealed class AssSharedMarginsExportTests
 {
-    /// <summary>仅有差异的轴使用零样式基线，另外两轴仍由共享样式继承。</summary>
+    /// <summary>The axis with only differences uses the zero-style baseline. The other two axes continue to be inherited from the shared style.</summary>
     [Theory]
     [InlineData(0, "13", "23")]
     [InlineData(1, "41", "51")]
@@ -50,7 +50,7 @@ public sealed class AssSharedMarginsExportTests
         Assert.Same(second, document.Subtitles[1]);
     }
 
-    /// <summary>零、小于一及格式化为零的边距不会继承另一行的正边距。</summary>
+    /// <summary>Edge distances that are zero, less than one, or formatted as zero will not inherit the positive edge distances of another row.</summary>
     [Theory]
     [InlineData(10, 0, "10", "0", false)]
     [InlineData(10, 0.5, "10", "0.5", false)]
@@ -76,7 +76,7 @@ public sealed class AssSharedMarginsExportTests
         Assert.DoesNotContain(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.StyleName");
     }
 
-    /// <summary>最终序列化值相同即可共享样式基线，不以原始 double 差异创建覆盖。</summary>
+    /// <summary>The styles can be shared if their serialization values are the same. Overlays are not created based on differences between the original double values.</summary>
     [Theory]
     [InlineData(0.5, 0.5, "0.5", false)]
     [InlineData(13.0000000001, 13.0000000002, "13", true)]
@@ -101,7 +101,7 @@ public sealed class AssSharedMarginsExportTests
         Assert.DoesNotContain(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.StyleName");
     }
 
-    /// <summary>分组及边距比较采用画布像素，原行参考单位和属性快照保持不变。</summary>
+    /// <summary>The grouping and margin comparison are based on canvas pixels. The original row reference units and properties of the snapshot remain unchanged.</summary>
     [Fact]
     public void SharedMarginsAreComputedAfterCanvasProjection()
     {
@@ -132,7 +132,7 @@ public sealed class AssSharedMarginsExportTests
         Assert.Equal(320, second.Style.Scaling.ReferenceWidth);
     }
 
-    /// <summary>边距合并不会合并其他导出字段不同的定义，也不会占用既有样式名称。</summary>
+    /// <summary>The margin merging does not combine definitions of other exported fields, and does not occupy existing style names.</summary>
     [Fact]
     public void NonMarginConflictsKeepStableReservedSuffixes()
     {
@@ -154,7 +154,7 @@ public sealed class AssSharedMarginsExportTests
         Assert.Equal(written.Text, AssSubtitleFormat.Write(document).Text);
     }
 
-    /// <summary>不同名称仍代表不同输出样式，即使属性仅边距不同。</summary>
+    /// <summary>Even though the names remain the same, the output formats are still different. This applies even when only the margins of the elements change.</summary>
     [Fact]
     public void DifferentNamesKeepSeparateStyles()
     {
@@ -167,7 +167,7 @@ public sealed class AssSharedMarginsExportTests
         Assert.DoesNotContain(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.StyleName");
     }
 
-    /// <summary>蒙版展开的全部事件沿用所属行的同一组有效边距。</summary>
+    /// <summary>All events covered by the mask will continue to use the same set of valid margins as those in the corresponding row.</summary>
     [Fact]
     public void ExpandedMaskSamplesReuseTheLineDialogueMargins()
     {
@@ -201,7 +201,7 @@ public sealed class AssSharedMarginsExportTests
         Assert.Equal(second.Style.Margins, Assert.Single(imported.Lines, line => line.Text == "second").Style.Margins);
     }
 
-    /// <summary>共享输出基线不会污染局部轴心补偿所需的真实排版测量。</summary>
+    /// <summary>Sharing the output baseline does not contaminate the real layout measurements required for local axis compensation.</summary>
     [Fact]
     public void PlacementMeasurementReceivesTheEffectiveLineMargins()
     {

@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>逐字高亮使用的预设视觉快照，不改变字幕的字体、字号及自然排版。</summary>
+/// <summary>The preset used for highlighting does not change the font, size, or natural layout of the subtitle.</summary>
 public sealed record KaraokeHighlightStyle
 {
     public Guid PresetId { get; init; }
@@ -14,7 +14,7 @@ public sealed record KaraokeHighlightStyle
     public double ShadowBlur { get; init; }
     public SceneColor ShadowColor { get; init; } = SceneColor.Transparent;
 
-    /// <summary>比较实际绘制属性，预设名称和来源标识不影响外观兼容性。</summary>
+    /// <summary>Comparing the actual rendering properties, the names and sources of the presets do not affect compatibility in appearance.</summary>
     public bool VisuallyEquals(KaraokeHighlightStyle? other)
     {
         return other is not null && Fill == other.Fill && Stroke == other.Stroke && StrokeWidth == other.StrokeWidth &&
@@ -22,7 +22,7 @@ public sealed record KaraokeHighlightStyle
             ShadowOffset == other.ShadowOffset && ShadowBlur == other.ShadowBlur && ShadowColor == other.ShadowColor;
     }
 
-    /// <summary>截取样式预设的填充、描边和阴影，保留线性 HDR 颜色。</summary>
+    /// <summary>Extract the fill, outline, and shadow settings from the preset, preserving the linear HDR color.</summary>
     public static KaraokeHighlightStyle FromStyle(Guid presetId, string presetName, SubtitleStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);

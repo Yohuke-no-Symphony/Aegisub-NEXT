@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>共享位置草稿的可复用视图；位置语义和持久化由所属面板承担。</summary>
+/// <summary>A reusable view of the draft position; the semantics and persistence of the position are handled by the associated panel.</summary>
 public sealed partial class LayerPositionEditor : UserControl
 {
     public static readonly StyledProperty<LayerPositionDraft?> DraftProperty =
@@ -62,14 +62,14 @@ public sealed partial class LayerPositionEditor : UserControl
         set => SetValue(CanvasHeightProperty, value);
     }
 
-    /// <summary>决定宿主是否在位置编辑器内显示自动位置操作。</summary>
+    /// <summary>Decides whether the automatic position operation should be displayed in the position editor.</summary>
     public bool ShowAutomaticPositionAction
     {
         get => GetValue(ShowAutomaticPositionActionProperty);
         set => SetValue(ShowAutomaticPositionActionProperty, value);
     }
 
-    /// <summary>字幕可选择自动布局；图片和绘图直接使用共享位置字段。</summary>
+    /// <summary>The subtitle can be automatically arranged; images and drawings can directly use the shared position field.</summary>
     public bool ShowPositionMode
     {
         get => GetValue(ShowPositionModeProperty);
@@ -84,7 +84,7 @@ public sealed partial class LayerPositionEditor : UserControl
     private bool attached;
     private bool synchronizingModes;
 
-    /// <summary>创建数值编辑器，隔离内部草稿上下文并兼容旧 DataContext 输入。</summary>
+    /// <summary>Create a numerical editor to isolate the internal draft context and ensure compatibility with the old DataContext input.</summary>
     public LayerPositionEditor()
     {
         AvaloniaXamlLoader.Load(this);
@@ -128,16 +128,16 @@ public sealed partial class LayerPositionEditor : UserControl
         ChangeModel();
     }
 
-    /// <summary>用户切换显式位置且纯草稿已经同步后，通知父面板提交；模型加载不触发此事件。</summary>
+    /// <summary>When the user switches to an explicit position and the draft is already synchronized, notify the parent panel to commit it. This event is not triggered when the model is loaded.</summary>
     public event EventHandler? ExplicitPositionChanged;
 
-    /// <summary>请求所属面板恢复自动位置，工程动画的重置由所属协调服务决定。</summary>
+    /// <summary>Request the panel to restore its automatic position. The resumption of the project animation is determined by the associated coordination service.</summary>
     public event EventHandler? AutomaticPositionRequested;
 
-    /// <summary>完整九宫格操作已原子更新纯草稿后通知所属面板提交。</summary>
+    /// <summary>The complete nine-grid operation has been atomically updated in the draft stage, and then notified to the corresponding panel for submission.</summary>
     public event EventHandler? PresetPositionChanged;
 
-    /// <summary>将验证焦点定位到该编辑器内部的数值字段。</summary>
+    /// <summary>Focus the verification on the numerical fields within that editor.</summary>
     public bool FocusInvalidField(string fieldKey)
     {
         if (fieldKey is "AutomaticPositionMode" or "CustomPositionMode")

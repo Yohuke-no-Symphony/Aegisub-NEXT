@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Workspace;
 
-/// <summary>工作台字幕导入/导出所用的外部格式。</summary>
+/// <summary>The external format used for importing/exporting subtitle information on the workbench.</summary>
 internal enum SubtitleExchangeFormat
 {
     SRT,

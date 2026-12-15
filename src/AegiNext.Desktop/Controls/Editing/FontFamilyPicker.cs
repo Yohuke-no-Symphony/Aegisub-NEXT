@@ -12,10 +12,10 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>共享的可搜索字体下拉框；搜索草稿与已确认字体分离。</summary>
+/// <summary>A dropdown list of shared, searchable fonts; drafts are separated from confirmed fonts during searching.</summary>
 public sealed class FontFamilyPicker : AutoCompleteBox
 {
-    /// <summary>菜单名称的异步预览提供方，由应用宿主注入。</summary>
+    /// <summary>The provider responsible for providing asynchronous preview of menu items is injected by the application host.</summary>
     public static readonly StyledProperty<IFontNamePreviewProvider?> PreviewProviderProperty =
         AvaloniaProperty.Register<FontFamilyPicker, IFontNamePreviewProvider?>(nameof(PreviewProvider));
 
@@ -29,7 +29,7 @@ public sealed class FontFamilyPicker : AutoCompleteBox
     private FontFamilyMenu? fontMenu;
     private TextBox? input;
 
-    /// <summary>沿用 Avalonia 输入、下拉导航及无障碍模板；目录由宿主提供。</summary>
+    /// <summary>Continued to use Avalonia's input mechanisms, dropdown menus, and accessibility templates. The directories are provided by the host.</summary>
     public FontFamilyPicker()
     {
         MinimumPrefixLength = 0;
@@ -73,27 +73,27 @@ public sealed class FontFamilyPicker : AutoCompleteBox
     public FontSelection CurrentFont => committedFont;
     public bool CommitOnLostFocus { get; set; } = true;
 
-    /// <summary>取得或设置字体名称预览；未提供时使用普通菜单文字。</summary>
+    /// <summary>Gets or sets the preview text for the font name. If not provided, the default menu text will be used.</summary>
     public IFontNamePreviewProvider? PreviewProvider
     {
         get => GetValue(PreviewProviderProperty);
         set => SetValue(PreviewProviderProperty, value);
     }
 
-    /// <summary>宿主接管输入完成命令时，可关闭未展开列表的本地 Esc 恢复。</summary>
+    /// <summary>When the host completes the command input, you can close the unexpanded list using the local Esc key to restore the state.</summary>
     public bool RestoreOnEscape { get; set; } = true;
 
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(AutoCompleteBox);
 
-    /// <summary>追加工程或预设字体，保留尚未提交的输入文本。</summary>
+    /// <summary>Add a project or preset font to retain the input text that has not been committed yet.</summary>
     public void RefreshFontFamilies(IEnumerable<string>? additionalFamilies = null)
     {
         this.additionalFamilies = (additionalFamilies ?? []).ToArray();
         RefreshCandidates();
     }
 
-    /// <summary>替换宿主提供的系统字体目录，并保留搜索草稿。</summary>
+    /// <summary>Replace the system font directory provided by the host, and keep the search draft intact.</summary>
     public void RefreshFontCandidates(IEnumerable<FontPickerCandidate> candidates, IEnumerable<string>? additionalFamilies = null)
     {
         ArgumentNullException.ThrowIfNull(candidates);
@@ -140,13 +140,13 @@ public sealed class FontFamilyPicker : AutoCompleteBox
         }
     }
 
-    /// <summary>回填模型当前字体，不产生用户提交事件。</summary>
+    /// <summary>Committing the current font of the model, without generating user commit events.</summary>
     public void SetCurrentFamily(string familyName)
     {
         SetCurrentFont(new(familyName));
     }
 
-    /// <summary>回填完整字体身份，不产生提交或重新解释不可用的已存变体。</summary>
+    /// <summary>Backfill the complete font identity without committing or reinterpreting any unused variants.</summary>
     public void SetCurrentFont(FontSelection selection)
     {
         var changed = committedFont != selection;
@@ -167,11 +167,11 @@ public sealed class FontFamilyPicker : AutoCompleteBox
         }
     }
 
-    /// <summary>供宿主解析草稿，查询与提交共用候选规则。</summary>
+    /// <summary>Submit the draft for the host to analyze, and query the shared candidate rules.</summary>
     public bool TryResolveSelection(string text, out FontSelection selection) =>
         FontSelectionResolver.TryResolve(FontCandidates, committedFont, text, out selection);
 
-    /// <summary>展开全部候选字体，当前输入与已提交字体均保持不变。</summary>
+    /// <summary>All candidate fonts have been expanded. The current input and the committed fonts remain unchanged.</summary>
     public void OpenFontList()
     {
         input?.Focus();
@@ -186,7 +186,7 @@ public sealed class FontFamilyPicker : AutoCompleteBox
         }
     }
 
-    /// <summary>确认当前文本；空输入不提交，已确认值不重复产生事件。</summary>
+    /// <summary>Confirm the current text; leaving it empty will not result in a commit. Confirmed values will not be repeated, and no events will be generated.</summary>
     public bool CommitText()
     {
         if (synchronizing)

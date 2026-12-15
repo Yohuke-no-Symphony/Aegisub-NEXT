@@ -9,7 +9,7 @@ using Avalonia.Markup.Xaml;
 
 namespace AegiNext.Desktop.Settings.Shortcuts;
 
-/// <summary>按键录入的局部适配，不持有工程或全局输入路由。</summary>
+/// <summary>Local adaptation through key input, without holding any project or global input routes.</summary>
 public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalKeyboardTarget
 {
     private readonly HashSet<Key> capturedKeys = [];
@@ -19,7 +19,7 @@ public sealed partial class ShortcutSettingsView : UserControl, IWorkbenchLocalK
     private Window? window;
     private IDisposable? platformModifierInput;
 
-    /// <summary>先隔离父级上下文，再加载编译绑定并接线局部键盘输入。</summary>
+    /// <summary>First, isolate the parent context, then load and compile the binding, and finally process the local keyboard input.</summary>
     public ShortcutSettingsView()
     {
         DataContext = null;

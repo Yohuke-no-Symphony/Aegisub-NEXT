@@ -5,10 +5,10 @@ using AegiNext.Media.Decoding;
 
 namespace AegiNext.Export;
 
-/// <summary>当前工程的独立压制快照；资源目录必须显式指定，最终输出不会覆盖现有文件。</summary>
+/// <summary>The independent rendered video export snapshot of the current project; the resource directory must be explicitly specified, and the final output will not overwrite existing files.</summary>
 public sealed record VideoExportRequest(ProjectDocument Project, string ProjectDirectory, string OutputPath)
 {
-    /// <summary>本次导出冻结的应用字体族原文件；独立 worker 只读取此快照。</summary>
+    /// <summary>The original file of the font family frozen during this export process; independent workers only read this snapshot.</summary>
     public ImmutableArray<FontFamilyBundle> FontFamilies { get; init; } = [];
     public VideoCodec Codec { get; init; } = VideoCodec.Auto;
     public VideoEncodingMode EncodingMode { get; init; } = VideoEncodingMode.SOFTWARE;
@@ -22,7 +22,7 @@ public sealed record VideoExportRequest(ProjectDocument Project, string ProjectD
     public string? FfmpegPath { get; init; }
     public string? WorkerPath { get; init; }
 
-    /// <summary>提取压制配置，以实际输出路径后缀确定容器，保留兼容请求的自动码控意图。</summary>
+    /// <summary>Extract the rendering video export configuration to determine the container based on the actual output path suffix. Maintain the automatic code control intention that is compatible with requests.</summary>
     public VideoExportSettings ToSettings()
     {
         return new()
@@ -39,7 +39,7 @@ public sealed record VideoExportRequest(ProjectDocument Project, string ProjectD
         };
     }
 
-    /// <summary>使用指定压制配置创建新请求，保留工程快照、解码模式和全部运行路径。</summary>
+    /// <summary>Create a new request using the specified rendering video export settings, retaining the project snapshot, decoding mode, and all execution paths.</summary>
     public VideoExportRequest WithSettings(VideoExportSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);

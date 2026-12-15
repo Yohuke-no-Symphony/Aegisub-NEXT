@@ -9,10 +9,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.Media;
 
-/// <summary>媒体设置页，只呈现偏好并发出语义切换请求。</summary>
+/// <summary>On the media settings page, only the preferred settings are displayed, and semantic switching requests are sent accordingly.</summary>
 public sealed partial class MediaSettingsView : UserControl
 {
-    /// <summary>加载绑定前隔离宿主页面上下文。</summary>
+    /// <summary>Isolate the host page context before binding.</summary>
     public MediaSettingsView()
     {
         DataContext = null;

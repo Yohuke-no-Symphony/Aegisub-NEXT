@@ -1,12 +1,12 @@
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 单个原始像素平面的布局；复制结果仅含按显示行顺序排列的有效字节。
+/// Layout of individual original pixel planes; the copied result only contains valid bytes arranged in order along the display lines.
 /// </summary>
 public sealed record VideoPlaneInfo
 {
     /// <summary>
-    /// 创建平面布局；原始 stride 可为负，单行平面可为零，行字节数和高度必须为正。
+    /// Creating the plane layout. The original stride can be negative; the number of rows in a single plane can be zero. Both the number of rows and the height must be positive values.
     /// </summary>
     public VideoPlaneInfo(int index, int rowBytes, int height, int sourceStride)
     {
@@ -15,7 +15,7 @@ public sealed record VideoPlaneInfo
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         if (height > 1 && Math.Abs((long)sourceStride) < rowBytes)
         {
-            throw new ArgumentOutOfRangeException(nameof(sourceStride), "原始 stride 不能小于有效行大小。");
+            throw new ArgumentOutOfRangeException(nameof(sourceStride), "The original stride cannot be smaller than the effective row size.");
         }
 
         Index = index;

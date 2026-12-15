@@ -40,7 +40,7 @@ internal static class EffectScriptV2Lexer
         }
         if (quoted)
         {
-            throw new EffectScriptException("字符串必须在同一源代码行闭合；换行请使用转义。", line, opening + 1);
+            throw new EffectScriptException("A string must close on the same source line. Use an escape for a line break.", line, opening + 1);
         }
         return text;
     }
@@ -50,7 +50,7 @@ internal static class EffectScriptV2Lexer
         var start = offset;
         if (offset >= text.Length || text[offset] != '"')
         {
-            throw new EffectScriptException("split 分隔符必须为双引号字符串。", line, column + offset);
+            throw new EffectScriptException("The separator for \"split\" must be a string enclosed in double quotes.", line, column + offset);
         }
         var value = new StringBuilder();
         for (offset++; offset < text.Length; offset++)
@@ -69,7 +69,7 @@ internal static class EffectScriptV2Lexer
                     'n' => '\n',
                     'r' => '\r',
                     't' => '\t',
-                    _ => throw new EffectScriptException("字符串仅支持双引号、反斜杠、换行、回车和制表符转义。", line, column + offset)
+                    _ => throw new EffectScriptException("Supported string escapes represent double quotes, backslashes, newlines, carriage returns, or tabs.", line, column + offset)
                 });
             }
             else if (character == '"')
@@ -81,25 +81,25 @@ internal static class EffectScriptV2Lexer
                     ProjectValidator.ValidateText(decoded);
                     if (decoded.Length == 0)
                     {
-                        throw new EffectScriptException("split 分隔符不能为空。", line, column + start);
+                        throw new EffectScriptException("The split delimiter cannot be empty.", line, column + start);
                     }
                     return decoded;
                 }
                 catch (InvalidDataException error)
                 {
-                    throw new EffectScriptException("字符串转义或 Unicode 无效。", line, column + start, error);
+                    throw new EffectScriptException("The string escape or Unicode format is invalid.", line, column + start, error);
                 }
             }
             else if (character < ' ')
             {
-                throw new EffectScriptException("字符串中的控制字符必须使用受支持的转义。", line, column + offset);
+                throw new EffectScriptException("Control characters in strings must be represented using supported escape sequences.", line, column + offset);
             }
             else
             {
                 value.Append(character);
             }
         }
-        throw new EffectScriptException("字符串缺少闭合双引号。", line, column + start);
+        throw new EffectScriptException("The string is missing a closing double quote.", line, column + start);
     }
 
     internal static void SkipWhitespace(string text, ref int offset)

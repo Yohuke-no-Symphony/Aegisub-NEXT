@@ -9,10 +9,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Settings.Koumori;
 
-/// <summary>呈现自动打轴设置，连接字段确认、恢复和输入法组合保护。</summary>
+/// <summary>It presents the automatic timing settings, connects fields for confirmation, restores, and protects the input method compose.</summary>
 public sealed partial class KoumoriSettingsView : UserControl
 {
-    /// <summary>加载吸附距离输入。</summary>
+    /// <summary>Enter the loading adsorption distance.</summary>
     public KoumoriSettingsView()
     {
         DataContext = null;

@@ -10,10 +10,10 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests.Updates;
 
-/// <summary>验证应用级更新提示的静默策略、窗口切换与释放边界。</summary>
+/// <summary>Verifying the silent policy for application-level update notifications, as well as the window switching and release boundaries.</summary>
 public sealed class UpdateWindowCoordinatorUiTests
 {
-    /// <summary>关闭自动检查时不提交网络查询任务。</summary>
+    /// <summary>When the automatic check is disabled, the network query task will not be committed.</summary>
     [AvaloniaFact]
     public async Task DisabledAutomaticChecksNeverQueryTheReleaseSource()
     {
@@ -41,7 +41,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    /// <summary>自动检查无新版本或失败保持静默，同日跳过自动检查，手动检查仍给出反馈。</summary>
+    /// <summary>Automatic checks failed, and no new versions were found. The system remained silent. Automatic checks were also skipped on that day. Manual checks still generate feedback.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -80,7 +80,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    /// <summary>手动加入尚未完成的自动查询后共享一次请求，并收到无更新或失败反馈。</summary>
+    /// <summary>The manual addition of incomplete automatic queries resulted in a shared request, but no updates or failure notifications were received.</summary>
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -192,7 +192,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    /// <summary>并发手动请求共享一次查询，已有提示再次打开只激活原窗口。</summary>
+    /// <summary>Concurrent manual requests share the same query. As indicated above, reopening will only activate the original window.</summary>
     [AvaloniaFact]
     public async Task RepeatedManualChecksShareTheRequestAndKeepOneRegisteredWindow()
     {
@@ -233,7 +233,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    /// <summary>过渡期间到达的新结果只在下一可见所属窗口恢复后提示。</summary>
+    /// <summary>New results that become available during the transition period will only be indicated once the next visible window is displayed again.</summary>
     [AvaloniaFact]
     public async Task ResultArrivingDuringOwnerTransitionUsesTheNextVisibleOwner()
     {
@@ -277,7 +277,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    /// <summary>窗口切换关闭旧提示且不自动重放，但手动入口可重新查看已有结果。</summary>
+    /// <summary>The window will no longer display old prompts, and automatic playback will be disabled. However, you can manually access the results to view them again.</summary>
     [AvaloniaFact]
     public async Task OwnerTransitionClosesTheUpdateWithoutReplayingItAndManualCheckReopensTheResult()
     {
@@ -320,7 +320,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    /// <summary>释放展示协调器后完成的查询不会创建新窗口。</summary>
+    /// <summary>The queries completed after releasing the display coordinator will not create new windows.</summary>
     [AvaloniaFact]
     public async Task DisposedCoordinatorIgnoresAQueryThatCompletesAfterShutdown()
     {
@@ -387,7 +387,7 @@ public sealed class UpdateWindowCoordinatorUiTests
         while (!condition())
         {
             Dispatcher.UIThread.RunJobs();
-            Assert.True(DateTime.UtcNow < deadline, "更新窗口未在 UI 调度完成后出现。");
+            Assert.True(DateTime.UtcNow < deadline, "The update window did not appear after the UI scheduling process was completed.");
             await Task.Delay(5, TestContext.Current.CancellationToken);
         }
         Dispatcher.UIThread.RunJobs();

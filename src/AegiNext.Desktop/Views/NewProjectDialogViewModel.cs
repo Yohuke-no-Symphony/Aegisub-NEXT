@@ -40,13 +40,13 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
     internal Task Completion => Task.WhenAll(CreateCommand.ExecutionTask ?? Task.CompletedTask,
         BrowseCommand.ExecutionTask ?? Task.CompletedTask);
 
-    /// <summary>创建已填写的项目，失败后保持输入。</summary>
+    /// <summary>Created the filled-in project. If it fails, keep entering the information as it is.</summary>
     public AsyncRelayCommand CreateCommand { get; }
 
-    /// <summary>选择项目的父目录。</summary>
+    /// <summary>Select the parent directory of the project.</summary>
     public AsyncRelayCommand BrowseCommand { get; }
 
-    /// <summary>用户填写的项目名称。</summary>
+    /// <summary>The name of the item that the user has filled in.</summary>
     public string ProjectName
     {
         get => projectName;
@@ -60,7 +60,7 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>项目所在父目录的输入草稿。</summary>
+    /// <summary>The draft input for the parent directory where the project is located.</summary>
     public string ProjectLocation
     {
         get => projectLocation;
@@ -74,11 +74,11 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>按当前输入计算的最终项目路径。</summary>
+    /// <summary>The final project path calculated based on the current input values.</summary>
     public string PathPreview => previewPath is null ? string.Empty
         : Localization.Format("Workbench.ProjectPathPreview", previewPath);
 
-    /// <summary>创建或目录选择正在进行。</summary>
+    /// <summary>Creating or selecting a directory is in progress.</summary>
     public bool IsBusy
     {
         get => isBusy;
@@ -93,20 +93,20 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>项目创建请求已提交并在等待结果。</summary>
+    /// <summary>The project creation request has been committed and is now waiting for results.</summary>
     public bool IsCreating
     {
         get => isCreating;
         private set => SetProperty(ref isCreating, value);
     }
 
-    /// <summary>允许编辑当前创建草稿。</summary>
+    /// <summary>Allow editing the currently created draft.</summary>
     public bool CanInteract => !IsBusy && !disposed;
 
-    /// <summary>当前校验或创建错误。</summary>
+    /// <summary>There is a validation error or an issue with the creation.</summary>
     public string? Error => errorKey is null ? error?.Message : Localization.Get(errorKey);
 
-    /// <summary>是否需要显示字段或存储错误。</summary>
+    /// <summary>Is it necessary to display any fields or errors that occur during storage?</summary>
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
 
     private bool CanStart() => !disposed && !IsBusy && !cancellation.IsCancellationRequested;
@@ -260,7 +260,7 @@ internal sealed class NewProjectDialogViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>取消未完成创建并释放语言订阅。</summary>
+    /// <summary>Cancel the incomplete creation process and release the language subscriptions.</summary>
     public void Dispose()
     {
         if (disposed)

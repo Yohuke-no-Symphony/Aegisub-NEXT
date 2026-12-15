@@ -3,7 +3,7 @@ using SkiaSharp;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>渲染器与字幕编辑器共享的不可变局部排版几何，不拥有原生资源且无需释放。</summary>
+/// <summary>The render engine shares a immutable local layout geometry with the subtitle editor. It does not have native resources and does not require any release.</summary>
 public sealed class SubtitleTextLayout
 {
     private readonly SKRect emptyCaret;
@@ -29,7 +29,7 @@ public sealed class SubtitleTextLayout
     public ImmutableArray<SubtitleTextRunGeometry> Runs { get; }
     public ImmutableArray<SubtitleGraphemeGeometry> Graphemes { get; }
 
-    /// <summary>返回距离指针最近的字素及插入侧；所有结果均位于完整字素边界。</summary>
+    /// <summary>Return the grapheme closest to the pointer, and insert it on the side. All results are located within the boundaries of complete graphemes.</summary>
     public SubtitleTextHit HitTest(SKPoint point)
     {
         if (!float.IsFinite(point.X) || !float.IsFinite(point.Y))
@@ -82,7 +82,7 @@ public sealed class SubtitleTextLayout
     private static bool ProjectionHidden(SubtitleGraphemeGeometry grapheme) => grapheme.ProjectionMapping is { } projection &&
         (grapheme.Bounds.IsEmpty || !projection.Matrix.TryInvert(out _));
 
-    /// <summary>获取完整字素边界处的光标；软换行边界优先使用下一排版行的起点。</summary>
+    /// <summary>Obtain the cursor at the full grapheme boundary; for soft line breaks, prioritize using the starting point of the next layout row.</summary>
     public SKRect GetCaretBounds(int utf16Offset)
     {
         if (utf16Offset < 0 || utf16Offset > Text.Length)
@@ -103,7 +103,7 @@ public sealed class SubtitleTextLayout
         throw new ArgumentOutOfRangeException(nameof(utf16Offset), "The caret cannot split a grapheme.");
     }
 
-    /// <summary>获取字素安全选区的逐行矩形，不合并不同排版行。</summary>
+    /// <summary>Obtain the row-by-row rectangles of the grapheme safe zone, without merging different layout rows.</summary>
     public ImmutableArray<SKRect> GetSelectionRects(int utf16Start, int utf16Length)
     {
         if (utf16Length < 0 || (long)utf16Start + utf16Length > Text.Length)

@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>工程持久化的 LayerKind 取值。</summary>
+/// <summary>The value of LayerKind for project persistence.</summary>
 public enum LayerKind
 {
     SUBTITLE,

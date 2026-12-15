@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>导出树的保存素材或可见结果分组；分组勾选状态由当前子项派生。</summary>
+/// <summary>Export the materials or visible results of the tree structure; the selection status of each group is derived from the current item.</summary>
 internal sealed class EffectLibraryExportNode : ObservableObject
 {
     private readonly string? titleKey;

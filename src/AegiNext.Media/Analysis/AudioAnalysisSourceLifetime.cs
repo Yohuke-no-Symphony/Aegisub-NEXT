@@ -18,7 +18,7 @@ internal sealed class AudioAnalysisSourceLifetime : IDisposable
 
     internal IAudioSampleSource Source { get; }
 
-    /// <summary>确保取消先于解码源释放，并等待正在执行的取消回调结束。</summary>
+    /// <summary>Make sure that the cancellation occurs before releasing the decoding source, and wait for the cancellation callback to complete.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0)

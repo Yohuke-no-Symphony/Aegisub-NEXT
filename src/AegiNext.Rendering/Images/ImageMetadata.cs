@@ -4,12 +4,12 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.Rendering.Images;
 
-/// <summary>解码得到的尺寸和完整帧时序；重复次数不含首次播放，-1 表示无限循环。</summary>
+/// <summary>Decoded dimensions and complete frame sequence. The number of repetitions does not include the first play; -1 indicates infinite repetition.</summary>
 public sealed record ImageMetadata
 {
     private readonly ImmutableArray<MediaTime> frameEnds;
 
-    /// <summary>建立有序帧边界，供播放时以二分查找定位。</summary>
+    /// <summary>Establish an ordered sequence of frame boundaries, so that binary search can be used during playback.</summary>
     public ImageMetadata(int width, int height, ImmutableArray<MediaTime> frameDurations, int repetitionCount)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
@@ -41,7 +41,7 @@ public sealed record ImageMetadata
     public bool IsAnimated => FrameCount > 1;
     public MediaTime Duration => frameEnds[^1];
 
-    /// <summary>按半开帧区间选帧；负源时间保持首帧，有限播放结束保持末帧。</summary>
+    /// <summary>Select frames based on the interval between half-frames. The negative source time is maintained until the first frame is played; when playback ends, the last frame is retained.</summary>
     public int GetFrameIndex(MediaTime sourceTime, ImagePlaybackMode mode)
     {
         if (!IsAnimated || sourceTime <= MediaTime.Zero)

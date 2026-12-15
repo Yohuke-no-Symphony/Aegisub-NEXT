@@ -43,7 +43,7 @@ internal sealed partial class SubtitlesPanelView
         base.OnDetachedFromVisualTree(e);
     }
 
-    /// <summary>在字幕列表执行试听和续接，在字幕内容输入中支持换行与续接。</summary>
+    /// <summary>Perform preview and continuation in the subtitle list. Newline and continuation are supported during subtitle content input.</summary>
     public bool OwnsFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
         return command == WorkbenchCommand.MERGE_SUBTITLE && !disposed && focusedElement is Visual visual &&
@@ -51,7 +51,7 @@ internal sealed partial class SubtitlesPanelView
                CanExecuteFocusCommand(command, focusedElement);
     }
 
-    /// <summary>判断列表当前焦点对应的字幕操作能否执行。</summary>
+    /// <summary>Determine whether the subtitle operation corresponding to the current focus in the list can be executed.</summary>
     public bool CanExecuteFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
         if (disposed || session.IsClosing || session.IsProjectBusy || advancingRow || keyboardRoot is null ||
@@ -88,7 +88,7 @@ internal sealed partial class SubtitlesPanelView
                !box.GetVisualDescendants().OfType<TextPresenter>().Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText));
     }
 
-    /// <summary>试听主选字幕、提交并转到下一条字幕，或在当前内容输入插入换行。</summary>
+    /// <summary>Try listening to the main subtitle, commit it, and move on to the next subtitle. Or insert a new line at the current input position.</summary>
     public bool TryExecuteFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
         if (command == WorkbenchCommand.MERGE_SUBTITLE && OwnsFocusCommand(command, focusedElement))

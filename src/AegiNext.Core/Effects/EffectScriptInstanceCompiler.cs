@@ -17,24 +17,24 @@ internal static class EffectScriptInstanceCompiler
         cancellationToken.ThrowIfCancellationRequested();
         if (script.Version != 3)
         {
-            throw new EffectScriptException("特效实例只接受版本 3 脚本。");
+            throw new EffectScriptException("Effect instances only accept scripts from version 3.");
         }
         EffectScriptV3Validator.Validate(script);
         if (subtitle is not null && layer.SubtitleId != subtitle.Id)
         {
-            throw new EffectScriptException("字幕与目标片段不匹配。");
+            throw EffectScriptException.ForSubtitleTarget("The subtitle does not match the target clip.");
         }
         var (origin, end) = LayerAnimationTiming.GetRange(layer);
         if (instance.Id == Guid.Empty || instance.Start < origin || instance.End > end || instance.End <= instance.Start)
         {
-            throw new EffectScriptException("实例时段必须是父片段内容时钟内的正时长区间。");
+            throw new EffectScriptException("The instance must have a positive duration within the parent clip content clock.");
         }
         if (instance.TargetContext is { } context)
         {
             SubtitleAnimationTargetValidation.ValidateIdentity(context);
             if (context.NodeId.HasValue || context.TextRangeId is { } rangeId && subtitle?.AnimationRanges.All(range => range.Id != rangeId) != false)
             {
-                throw new EffectScriptException("实例上下文必须引用当前字幕中存在的文字范围。");
+                throw EffectScriptException.ForSubtitleTarget("The instance context must reference an existing text range in the current subtitle.");
             }
         }
         var symbols = Symbols(script, instance.Parameters, end - origin, instance.End - instance.Start);
@@ -50,7 +50,8 @@ internal static class EffectScriptInstanceCompiler
             var requiresSubtitle = !wholeLayer || scope.Target.Kind != EffectScriptTargetKind.CURRENT || scope.State != SubtitleAnimationState.NORMAL;
             if (requiresSubtitle && (layer.Kind != LayerKind.SUBTITLE || subtitle is null || layer.SubtitleId != subtitle.Id))
             {
-                throw Error(statement, "字幕目标及文字分组需要匹配的字幕片段。");
+                throw EffectScriptException.ForSubtitleTarget(
+                    "Subtitle targets and text grouping require a matching subtitle clip.", statement.Line, statement.Column);
             }
             var textGroups = wholeLayer ? ImmutableArray<EffectScriptTextGroup>.Empty : EffectScriptGroupResolver.Resolve(scope, subtitle!, instance.TargetContext);
             var count = wholeLayer ? 1 : textGroups.Length;
@@ -84,7 +85,7 @@ internal static class EffectScriptInstanceCompiler
             }
             if (ranges.Count + (subtitle?.AnimationRanges.Length ?? 0) > 256)
             {
-                throw Error(statement, "手工与临时文字范围总数超过 256 个预算。");
+                throw Error(statement, "The total number of manual and temporary text ranges exceeds the budget of 256.");
             }
             var previousCount = channels.Count;
             Allocate(script.ShortClipPolicy, scope, groups.ToImmutable(), instance, layer, subtitle, ranges.ToImmutable(), channels, cancellationToken);
@@ -93,7 +94,7 @@ internal static class EffectScriptInstanceCompiler
                 var added = channels[index];
                 if (channels.Take(index).Any(previous => SameTargetComponents(previous.Target, added.Target) && previous.Start < added.End && added.Start < previous.End))
                 {
-                    throw new EffectScriptException("同一完整目标或旋转分量声明了重叠时间区间。", added.Line, added.Column);
+                    throw new EffectScriptException("The same complete target or rotation component has overlapping time intervals.", added.Line, added.Column);
                 }
             }
         }
@@ -101,14 +102,14 @@ internal static class EffectScriptInstanceCompiler
             .Select(EffectScriptRotationTracks.CanonicalTarget).Distinct().Count(target => target.TextRangeId.HasValue || target.State != SubtitleAnimationState.NORMAL);
         if (targets > 8192)
         {
-            throw new EffectScriptException("范围及状态输出超过 8192 条轨道的预算。");
+            throw new EffectScriptException("Range and state output exceeds the budget of 8,192 tracks.");
         }
         foreach (var target in channels.GroupBy(channel => channel.Target))
         {
             if (target.Sum(channel => (long)channel.Multiplier.Keyframes.Length) > AnimationPropertyMetadata.GetMaximumTrackEntries(target.Key.Property))
             {
                 var first = target.First();
-                throw new EffectScriptException("聚合后的系数轨道超过属性关键帧预算。", first.Line, first.Column);
+                throw new EffectScriptException("The aggregated coefficient track exceeds the property keyframe budget.", first.Line, first.Column);
             }
             CompiledEffectChannel? previous = null;
             foreach (var channel in target.OrderBy(channel => channel.Start))
@@ -116,7 +117,7 @@ internal static class EffectScriptInstanceCompiler
                 if (previous is not null && previous.End == channel.Start &&
                     (previous.Multiplier.Keyframes[^1].Value != channel.Multiplier.Keyframes[0].Value || previous.Offset.Keyframes[^1].Value != channel.Offset.Keyframes[0].Value))
                 {
-                    throw new EffectScriptException("共享端点的仿射值不连续。", channel.Line, channel.Column);
+                    throw new EffectScriptException("Affine values differ at a shared endpoint.", channel.Line, channel.Column);
                 }
                 previous = channel;
             }
@@ -203,7 +204,7 @@ internal static class EffectScriptInstanceCompiler
                 var step = statement.Expressions.Length > 2 ? Integer(statement.Expressions[2], symbols) : 1;
                 if (step == 0)
                 {
-                    throw Error(statement, "循环步长不能为零。");
+                    throw Error(statement, "The cycle step size cannot be zero.");
                 }
                 var count = 0;
                 for (var index = new BigInteger(start); step > 0 ? index < stop : index > stop; index += step)
@@ -211,7 +212,7 @@ internal static class EffectScriptInstanceCompiler
                     budget.Step(statement);
                     if (++count > 4096)
                     {
-                        throw Error(statement, "单次循环超过 4096 次预算。");
+                        throw Error(statement, "A single loop exceeds the budget of 4,096 iterations.");
                     }
                     var local = new Dictionary<string, EffectScriptEvaluationValue>(symbols, StringComparer.Ordinal) { [statement.Name] = Number(checked((long)index)) };
                     foreach (var result in Expand(statement.Statements, local, path.Add(checked((long)index)), budget))
@@ -236,7 +237,7 @@ internal static class EffectScriptInstanceCompiler
             {
                 "current" => new(EffectScriptTargetKind.CURRENT),
                 "subtitle" => new(EffectScriptTargetKind.SUBTITLE),
-                _ => throw Error(statement, "scope 目标应为 current、subtitle 或 range。")
+                _ => throw Error(statement, "The value of the \"scope\" parameter should be \"current\", \"subtitle\", or \"range\".")
             };
         var scope = new EffectScriptScope(statement.Name, target, [], statement.Line, statement.Column);
         foreach (var field in statement.Statements.Where(child => child.Kind == EffectScriptStatementKind.FIELD))
@@ -254,10 +255,10 @@ internal static class EffectScriptInstanceCompiler
                     scope = scope with { Stagger = Duration(expression, symbols, true) };
                     break;
                 case "order":
-                    scope = scope with { Order = Evaluate(expression, symbols).Text switch { "forward" => EffectScriptOrder.FORWARD, "reverse" => EffectScriptOrder.REVERSE, _ => throw Error(field, "order 应为 forward 或 reverse。") } };
+                    scope = scope with { Order = Evaluate(expression, symbols).Text switch { "forward" => EffectScriptOrder.FORWARD, "reverse" => EffectScriptOrder.REVERSE, _ => throw Error(field, "The value of \"order\" should be either \"forward\" or \"reverse\".") } };
                     break;
                 case "state":
-                    scope = scope with { State = Evaluate(expression, symbols).Text switch { "normal" => SubtitleAnimationState.NORMAL, "active" => SubtitleAnimationState.ACTIVE, "inactive" => SubtitleAnimationState.INACTIVE, _ => throw Error(field, "state 应为 normal、active 或 inactive。") } };
+                    scope = scope with { State = Evaluate(expression, symbols).Text switch { "normal" => SubtitleAnimationState.NORMAL, "active" => SubtitleAnimationState.ACTIVE, "inactive" => SubtitleAnimationState.INACTIVE, _ => throw Error(field, "The value of \"state\" should be \"normal\", \"active\", or \"inactive\".") } };
                     break;
             }
         }
@@ -275,7 +276,7 @@ internal static class EffectScriptInstanceCompiler
             var delimiters = expression.Arguments.Select(argument => Evaluate(argument, symbols).Text!).ToImmutableArray();
             if (delimiters.Any(string.IsNullOrEmpty) || delimiters.Distinct(StringComparer.Ordinal).Count() != delimiters.Length)
             {
-                throw new EffectScriptException("split 分隔符不能重复或为空。", expression.Line, expression.Column);
+                throw new EffectScriptException("The split delimiters must be nonempty and unique.", expression.Line, expression.Column);
             }
             return new(EffectScriptUnitKind.SPLIT) { Delimiters = delimiters };
         }
@@ -283,7 +284,7 @@ internal static class EffectScriptInstanceCompiler
         {
             "group" => EffectScriptUnitKind.GROUP, "grapheme" => EffectScriptUnitKind.GRAPHEME, "word" => EffectScriptUnitKind.WORD,
             "line" => EffectScriptUnitKind.LINE, "paragraph" => EffectScriptUnitKind.PARAGRAPH,
-            _ => throw new EffectScriptException("未知文字分组方式。", expression.Line, expression.Column)
+            _ => throw new EffectScriptException("Unknown text grouping method.", expression.Line, expression.Column)
         });
     }
 
@@ -297,26 +298,26 @@ internal static class EffectScriptInstanceCompiler
             var source = expanded.Statement;
             if (segments.Count == 128)
             {
-                throw Error(source, "单组展开超过 128 段预算。");
+                throw Error(source, "Expansion exceeds the budget of 128 segments per group.");
             }
             var fixedDuration = source.Text == "fixed" ? Duration(source.Expressions[0], expanded.Symbols, false) : (MediaTime?)null;
             var weight = fixedDuration.HasValue ? new EffectScriptRational(0, 1) : Evaluate(source.Expressions[0], expanded.Symbols).Number;
             if (!fixedDuration.HasValue && (weight.Compare(new(0, 1)) <= 0 || weight.Compare(new(1000, 1)) > 0))
             {
-                throw Error(source, "flex 权重必须大于零且不超过 1000。");
+                throw Error(source, "The flex weight must be greater than zero and must not exceed 1000.");
             }
             var repeat = PositiveInteger(source.Expressions[1], expanded.Symbols);
             var cycle = source.HasCycle ? Duration(source.Expressions[2], expanded.Symbols, false) : (MediaTime?)null;
             if (fixedDuration.HasValue && cycle.HasValue || !fixedDuration.HasValue && source.HasRepeat || !fixedDuration.HasValue && source.PingPong && !cycle.HasValue)
             {
-                throw Error(source, "repeat 仅用于 fixed，cycle 仅用于 flex；flex pingpong 必须指定 cycle。");
+                throw Error(source, "The \"repeat\" parameter is only used for the \"fixed\" mode. The \"cycle\" parameter is only used for the \"flex\" mode. For the \"flex pingpong\" mode, the \"cycle\" parameter must be specified.");
             }
             var keys = ImmutableArray.CreateBuilder<EffectScriptBoundKey>();
             foreach (var expandedKey in Expand(source.Statements, expanded.Symbols, [], budget))
             {
                 if (++keyCount > 4096)
                 {
-                    throw Error(expandedKey.Statement, "单组展开超过 4096 个关键帧预算。");
+                    throw Error(expandedKey.Statement, "Expansion exceeds the budget of 4,096 keyframes per group.");
                 }
                 keys.Add(Key(expandedKey.Statement, expandedKey.Symbols));
             }
@@ -329,7 +330,7 @@ internal static class EffectScriptInstanceCompiler
                     {
                         if (!All(key.Multiplier, 1) || !All(key.Offset, 0))
                         {
-                            throw Error(source, "完整 vec3 旋转不能与标量 rotation 值混用；可使用 rotation-x/y。 ");
+                            throw Error(source, "The complete vec3 rotation cannot be used in conjunction with scalar rotation values. You can use rotation-x/y instead. ");
                         }
                         keys[index] = key with { NativeProperty = AnimationProperty.ROTATION_3D,
                             Multiplier = AnimationValue.FromVector3(new(1, 1, 1)), Offset = AnimationValue.FromVector3(new(0, 0, 0)) };
@@ -342,7 +343,7 @@ internal static class EffectScriptInstanceCompiler
         if (segments.Count > 0 && (!segments.Any(segment => !segment.FixedDuration.HasValue) || !segments.Any(segment => !segment.Keys.IsEmpty)))
         {
             var first = statements[0];
-            throw Error(first, "每组展开结果必须有 flex 段和关键帧。");
+            throw Error(first, "Each expanded group must contain a flex segment and keyframes.");
         }
         return segments.ToImmutable();
     }
@@ -352,7 +353,7 @@ internal static class EffectScriptInstanceCompiler
         var progress = Evaluate(source.Expressions[0], symbols).Number;
         if (progress.Compare(new(0, 1)) < 0 || progress.Compare(new(1, 1)) > 0)
         {
-            throw Error(source, "at 位置必须在 0 到 1 之间。");
+            throw Error(source, "The at position must be between 0 and 1.");
         }
         var parsed = EffectScriptParser.ParseProperty(source.Text, source.Line, source.Column);
         var property = EffectScriptPropertyMetadata.GetAnimationProperty(parsed.Property);
@@ -369,18 +370,18 @@ internal static class EffectScriptInstanceCompiler
         var offset = source.ValueKind is EffectScriptValueKind.ABSOLUTE or EffectScriptValueKind.OFFSET ? value : zero;
         if (multiplier.Kind != kind || offset.Kind != kind)
         {
-            throw Error(source, "关键帧维度与属性不匹配。");
+            throw Error(source, "The keyframe dimensions do not match the attributes.");
         }
         if (source.ValueKind == EffectScriptValueKind.ABSOLUTE && Enumerable.Range(0, value.ComponentCount).Any(index =>
             !double.IsFinite(value.GetComponent(index)) || value.GetComponent(index) < AnimationPropertyMetadata.GetMinimum(property, index) ||
             value.GetComponent(index) > AnimationPropertyMetadata.GetMaximum(property, index)))
         {
-            throw Error(source, "绝对属性值超出项目允许范围。");
+            throw Error(source, "The absolute attribute value exceeds the allowable range for this item.");
         }
         var exponent = Evaluate(source.Expressions[2], symbols).Number.Double;
         if (!double.IsFinite(exponent) || exponent <= 0)
         {
-            throw Error(source, "power 指数必须为有限正数。");
+            throw Error(source, "The power exponent must be a finite positive number.");
         }
         var curve = new AnimationCurve(source.Name switch
         {
@@ -400,13 +401,13 @@ internal static class EffectScriptInstanceCompiler
             {
                 if (previous.Compare(new(-1, 1)) == 0 ? !key.Progress.IsZero : key.Progress.Compare(previous) <= 0)
                 {
-                    throw Error(source, "每个属性必须从 at 0 开始，位置严格递增。");
+                    throw Error(source, "Each property must start at \"at 0\", with strictly increasing positions.");
                 }
                 previous = key.Progress;
             }
             if (previous.Compare(new(1, 1)) != 0)
             {
-                throw Error(source, "每个属性必须以 at 1 结束。");
+                throw Error(source, "Each property must end at \"at 1\".");
             }
         }
     }
@@ -444,7 +445,7 @@ internal static class EffectScriptInstanceCompiler
         var duration = instance.End - instance.Start;
         if (duration < envelope && policy == EffectScriptShortClipPolicy.REJECT)
         {
-            throw new EffectScriptException("实例时长小于作用范围所需包络。", scope.Line, scope.Column);
+            throw new EffectScriptException("The instance duration is shorter than the envelope required by the scope.", scope.Line, scope.Column);
         }
         var compression = duration < envelope ? EffectScriptRational.Divide(EffectScriptRational.From(duration), EffectScriptRational.From(envelope)) : new EffectScriptRational(1, 1);
         var window = duration - Scale(scope.Delay + staggerSpan, compression);
@@ -471,15 +472,15 @@ internal static class EffectScriptInstanceCompiler
                     var count = BigInteger.One + cycles * legs * (frames.Length - 1);
                     if (count > AnimationPropertyMetadata.GetMaximumTrackEntries(target.Property))
                     {
-                        throw new EffectScriptException("重复展开后的关键帧超过属性预算。", first.Line, first.Column);
+                        throw new EffectScriptException("After expanding repetitions, the keyframes exceed the property budget.", first.Line, first.Column);
                     }
                     if (period * checked((long)cycles) < length && ++count > AnimationPropertyMetadata.GetMaximumTrackEntries(target.Property))
                     {
-                        throw new EffectScriptException("循环剩余保持点超过属性预算。", first.Line, first.Column);
+                        throw new EffectScriptException("The hold keyframe for the remaining loop time exceeds the property budget.", first.Line, first.Column);
                     }
                     if ((segment.RepeatCount > 1 || segment.CycleDuration.HasValue) && !segment.PingPong && !Same(frames[0], frames[^1]))
                     {
-                        throw new EffectScriptException("正向重复和循环的仿射端点必须闭合。", first.Line, first.Column);
+                        throw new EffectScriptException("The affine endpoints of forward repetitions and loops must close.", first.Line, first.Column);
                     }
                     var multiplier = ImmutableArray.CreateBuilder<Keyframe>();
                     var offset = ImmutableArray.CreateBuilder<Keyframe>();
@@ -487,7 +488,7 @@ internal static class EffectScriptInstanceCompiler
                     {
                         if (frames.Any(frame => !Same(first, frame)))
                         {
-                            throw new EffectScriptException("零时长段的仿射值不能变化。", first.Line, first.Column);
+                            throw new EffectScriptException("The affine values for zero duration periods cannot change.", first.Line, first.Column);
                         }
                         multiplier.Add(Frame(cursor, first.Multiplier, first.Curve));
                         offset.Add(Frame(cursor, first.Offset, first.Curve));
@@ -540,21 +541,22 @@ internal static class EffectScriptInstanceCompiler
     {
         if (AnimationPropertyMetadata.IsMaskProperty(key.NativeProperty) && layer.Mask is null)
         {
-            throw new EffectScriptException("目标片段尚无蒙版；脚本只能动画已有几何。", key.Line, key.Column);
+            throw new EffectScriptException("The target clip has no mask. The script can animate existing geometry only.", key.Line, key.Column);
         }
         if (key.NativeProperty == AnimationProperty.PATH_PROGRESS && layer.MotionPath is null)
         {
-            throw new EffectScriptException("路径动画需要已有运动路径。", key.Line, key.Column);
+            throw new EffectScriptException("Path animation requires an existing motion path.", key.Line, key.Column);
         }
         if (AnimationPropertyMetadata.IsSubtitleOnlyProperty(key.NativeProperty) && subtitle is null)
         {
-            throw new EffectScriptException("字幕排版和绘制属性需要原字幕样式。", key.Line, key.Column);
+            throw EffectScriptException.ForSubtitleTarget(
+                "Subtitle typography and drawing properties require the original subtitle style.", key.Line, key.Column);
         }
         var frame = new EffectScriptKeyframe(0, key.Property, new(EffectScriptValueKind.BASE), Line: key.Line, Column: key.Column) { NodeSelector = key.NodeSelector };
         var target = EffectScriptCompiler.ResolveInstanceTarget(frame, layer, new(AnimationProperty.FILL, TextRangeId: rangeId, State: state), subtitle) with { Property = key.NativeProperty };
         if (rangeId.HasValue && !AnimationPropertyMetadata.IsTextRangeProperty(target.Property) || state != SubtitleAnimationState.NORMAL && !AnimationPropertyMetadata.IsSubtitleVisualProperty(target.Property))
         {
-            throw new EffectScriptException("当前范围或视觉状态不支持此属性。", key.Line, key.Column);
+            throw new EffectScriptException("This attribute is not supported in the current range or visual state.", key.Line, key.Column);
         }
         return target;
     }
@@ -565,7 +567,7 @@ internal static class EffectScriptInstanceCompiler
         {
             if (frames[^1].Value != frame.Value)
             {
-                throw new EffectScriptException("共享端点的仿射值不连续。", source.Line, source.Column);
+                throw new EffectScriptException("Affine values differ at a shared endpoint.", source.Line, source.Column);
             }
             frames[^1] = frame;
         }
@@ -612,7 +614,7 @@ internal static class EffectScriptInstanceCompiler
         }
         catch (Exception error) when (error is OverflowException or InvalidOperationException)
         {
-            throw new EffectScriptException("表达式需要可表示的整数。", expression.Line, expression.Column, error);
+            throw new EffectScriptException("The expression must represent a whole number.", expression.Line, expression.Column, error);
         }
     }
 
@@ -621,7 +623,7 @@ internal static class EffectScriptInstanceCompiler
         var number = Integer(expression, symbols);
         if (number is < 1 or > int.MaxValue)
         {
-            throw new EffectScriptException("需要可表示的正整数。", expression.Line, expression.Column);
+            throw new EffectScriptException("A positive integer within the supported range is required.", expression.Line, expression.Column);
         }
         return (int)number;
     }
@@ -630,7 +632,7 @@ internal static class EffectScriptInstanceCompiler
         var time = Evaluate(expression, symbols).Number.Time;
         if (time < MediaTime.Zero || !allowZero && time == MediaTime.Zero || time > new MediaTime(86400))
         {
-            throw new EffectScriptException("时长须为正且不超过 24 小时；delay/stagger 允许零。", expression.Line, expression.Column);
+            throw new EffectScriptException("The duration must be positive and at most 24 hours. The delay and stagger fields also allow zero.", expression.Line, expression.Column);
         }
         return time;
     }

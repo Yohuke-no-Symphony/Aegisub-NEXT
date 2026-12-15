@@ -1,7 +1,7 @@
 namespace AegiNext.Media;
 
 /// <summary>
-/// GPU 上传回环与离屏颜色转换的验证结果；不代表对实际交换链图像或面板亮度的测量。
+/// GPU Results of verification for uploading loopback and off-screen color conversion; these results do not represent measurements of actual swap chain images or panel brightness.
 /// </summary>
 public sealed record HdrVerificationResult
 {

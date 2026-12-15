@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>字幕分类标记的稳定身份、名称和不透明 sRGB 颜色；工程保存使用时的独立定义。</summary>
+/// <summary>The stable identity, name, and opaque sRGB color of the subtitle classification marker; independently defined during project storage.</summary>
 public sealed record SubtitleColorTag
 {
     public Guid Id { get; init; } = Guid.NewGuid();

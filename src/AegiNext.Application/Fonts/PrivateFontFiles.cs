@@ -10,7 +10,7 @@ internal static class PrivateFontFiles
     {
         if (digest is not { Length: 64 } || digest.Any(character => !char.IsAsciiDigit(character) && character is not (>= 'a' and <= 'f')))
         {
-            throw new InvalidDataException("字体 SHA-256 无效。");
+            throw new InvalidDataException("The font SHA-256 is not valid.");
         }
         return digest + ".font";
     }
@@ -50,7 +50,7 @@ internal static class PrivateFontFiles
         {
             if (families.IsDefault || !families.IsEmpty)
             {
-                throw new InvalidDataException("不携带字体的交换包必须使用空字体族集合。");
+                throw new InvalidDataException("For exchange packages that do not contain any fonts, it is necessary to use an empty font collection.");
             }
             return;
         }
@@ -58,7 +58,7 @@ internal static class PrivateFontFiles
         var names = families.Select(family => family.FamilyName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (styles.Presets.Any(preset => !names.Contains(preset.Style.FontFamily)))
         {
-            throw new InvalidDataException("样式交换文件必须携带每个样式使用的完整字体族。");
+            throw new InvalidDataException("The style exchange file must contain the complete set of fonts used by each style.");
         }
     }
 
@@ -71,7 +71,7 @@ internal static class PrivateFontFiles
         }
         if (total > FontFamilyBundleValidator.MAXIMUM_TOTAL_FONT_BYTES)
         {
-            throw new InvalidDataException("本次导入去重后内容超过 1 GiB。");
+            throw new InvalidDataException("The imported content after deduplication exceeds 1 GiB.");
         }
     }
 

@@ -14,7 +14,7 @@ internal sealed class ExportEffectScriptTask(WorkbenchSession session, string pa
     {
         if (AegiTaskResource.StoragePath(path) == session.ApplicationContext.GetCanonicalLibraryResource(PersonalLibraryKind.EFFECT))
         {
-            throw new InvalidDataException("导出位置不能是正在使用的效果库文件。");
+            throw new InvalidDataException("The export position cannot be a currently in-use effect library file.");
         }
         var temporary = Path.GetFullPath(path) + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try

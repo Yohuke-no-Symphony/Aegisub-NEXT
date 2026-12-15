@@ -5,16 +5,16 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls.MessageBox;
 
-/// <summary>呈现保留原始文字草稿的通用数值输入。</summary>
+/// <summary>Present a general numerical input that retains the original text draft.</summary>
 public sealed partial class InputNumberMessageBox : MessageBoxWindow
 {
-    /// <summary>构造 XAML 预览窗口。</summary>
+    /// <summary>Construct the XAML preview window.</summary>
     public InputNumberMessageBox()
     {
         AvaloniaXamlLoader.Load(this);
     }
 
-    /// <summary>根据参数预填整数或小数输入。</summary>
+    /// <summary>Enter the value as an integer or decimal based on the parameters.</summary>
     public InputNumberMessageBox(InputNumberMessageBoxArgs args) : this()
     {
         Configure(args, new InputNumberMessageBoxViewModel(args));

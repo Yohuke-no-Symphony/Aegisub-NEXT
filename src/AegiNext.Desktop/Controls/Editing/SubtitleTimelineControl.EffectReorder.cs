@@ -22,7 +22,7 @@ public sealed partial class SubtitleTimelineControl
     private bool effectReorderStarted;
     private bool effectReorderHorizontal;
 
-    /// <summary>释放竖向拖动的特效块后，提交同片段内的一次行重排。</summary>
+    /// <summary>After releasing the effect block that allows vertical dragging, commit a single row rearrangement within the same clip.</summary>
     public event EventHandler<TimelineEffectClipReorderEventArgs>? EffectClipReorderCompleted;
 
     internal double? EffectInsertionY => effectInsertionY;

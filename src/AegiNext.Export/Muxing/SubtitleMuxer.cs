@@ -25,7 +25,7 @@ internal static class SubtitleMuxer
         var source = await probe.ProbeAsync(sourcePath, cancellationToken).ConfigureAwait(false);
         if (source.Asset.Streams.SingleOrDefault(stream => stream.Index == binding.VideoStreamIndex)?.Video is null)
         {
-            throw new InvalidDataException("绑定的源视频流不存在或不是视频。");
+            throw new InvalidDataException("The bound source video stream does not exist or is not a video.");
         }
 
         var earliest = request.Project.Subtitles.Min(line => line.Start) + binding.MediaOrigin;

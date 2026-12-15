@@ -1,6 +1,6 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>字幕范围变换的轴心来源；中心随当前排版变化，字幕锚点沿用整句放置。</summary>
+/// <summary>The axis of the subtitle range transform originates from this point; the center changes with the current layout, and the subtitle anchor remains placed within the entire sentence.</summary>
 public enum SubtitleAnimationPivot
 {
     RANGE_CENTER = 0,

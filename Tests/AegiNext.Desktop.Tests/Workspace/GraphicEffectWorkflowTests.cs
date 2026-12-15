@@ -106,18 +106,24 @@ public sealed class GraphicEffectWorkflowTests
         Assert.Equal(ScopedSource("font-size"), model.SelectedPreset.Source);
         Assert.True(model.SelectedPreset.Revision > originalRevision);
         Assert.False(model.ApplyCommand.CanExecute(null));
+        Assert.Equal(Localization.Get("Workbench.EffectPresetRequiresSubtitle"), model.ApplyHint);
+
+        await session.EffectScripts.UpsertAsync(preset with { Source = ScopedSource("path-progress", "0") });
+        Assert.False(model.ApplyCommand.CanExecute(null));
+        Assert.Equal("Line 5, column 9: Path animation requires an existing motion path.", model.ApplyHint);
+
         await session.EffectScripts.UpsertAsync(preset);
         Assert.Equal(preset.Name, model.SelectedPreset.Name);
         Assert.True(model.ApplyCommand.CanExecute(null));
     }
 
-    private static string ScopedSource(string property) => $$"""
+    private static string ScopedSource(string property, string value = "base") => $$"""
         effect "personal-scope" version 3
         short-clip compress
         scope clip current
             segment hold flex 1
-                at 0 {{property}} base
-                at 1 {{property}} base
+                at 0 {{property}} {{value}}
+                at 1 {{property}} {{value}}
             end
         end
         """;

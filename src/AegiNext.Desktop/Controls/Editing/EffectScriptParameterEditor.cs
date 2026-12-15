@@ -14,7 +14,7 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>复用共享草稿输入编辑模板参数，只发布提交意图。</summary>
+/// <summary>Reuse the shared draft input to edit template parameters, and only commit the intention.</summary>
 public sealed class EffectScriptParameterEditor : UserControl
 {
     public static readonly StyledProperty<EffectScriptParameterDraftSet?> DraftsProperty =
@@ -22,7 +22,7 @@ public sealed class EffectScriptParameterEditor : UserControl
     private readonly StackPanel rows = new() { Spacing = 4 };
     private int revision;
 
-    /// <summary>创建支持字段恢复、严格选项及建议值的参数编辑区。</summary>
+    /// <summary>Create a parameter editing area that supports field recovery, strict options, and recommended values.</summary>
     public EffectScriptParameterEditor()
     {
         Content = rows;
@@ -51,7 +51,7 @@ public sealed class EffectScriptParameterEditor : UserControl
         set => SetValue(DraftsProperty, value);
     }
 
-    /// <summary>定位保留原文的首个非法字段。</summary>
+    /// <summary>The function will retain the first illegal field in the original text.</summary>
     public bool FocusInvalidField()
     {
         var field = Drafts?.InvalidFieldKey;

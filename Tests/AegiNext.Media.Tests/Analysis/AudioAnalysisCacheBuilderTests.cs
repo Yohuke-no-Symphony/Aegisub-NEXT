@@ -90,7 +90,7 @@ public sealed class AudioAnalysisCacheBuilderTests
                     new(MediaTime.Zero), duration, writer, 1, 3072).BuildAsync();
             }
             using var reader = new AudioAnalysisCacheStore(directory, "reuse", new(MediaTime.Zero), duration);
-            await new AudioAnalysisCacheBuilder(_ => throw new InvalidOperationException("完整缓存不得打开解码源。"),
+            await new AudioAnalysisCacheBuilder(_ => throw new InvalidOperationException("The complete cache cannot be opened for decoding."),
                 new(MediaTime.Zero), duration, reader, 1, 3072).BuildAsync();
             Assert.True(reader.IsComplete);
             var expected = new[] { 0F, 0.25F, 0F, 0.25F };

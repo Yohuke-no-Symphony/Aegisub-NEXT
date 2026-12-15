@@ -2,9 +2,9 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Rendering.Projects;
 
-/// <summary>为不可变工程提供可读资源；返回的流由渲染器关闭。</summary>
+/// <summary>Provides readable resources for immutable projects; the returned stream is closed by the renderer.</summary>
 public interface IProjectAssetResolver
 {
-    /// <summary>打开指定资源，不以工作目录推断工程位置。</summary>
+    /// <summary>Open the specified resource, and do not use the working directory to determine the project position.</summary>
     Stream Open(ProjectAsset asset);
 }

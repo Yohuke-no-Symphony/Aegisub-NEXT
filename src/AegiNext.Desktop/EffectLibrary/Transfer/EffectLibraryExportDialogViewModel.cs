@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>管理已保存个人快照的导出选择；文件选择和写入由注入的操作拥有。</summary>
+/// <summary>Manage the export options for saved personal snapshots; file selection and writing are controlled by the operation that performed the injection.</summary>
 internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDisposable, IAsyncDisposable
 {
     private readonly Func<EffectLibraryExportRequest, CancellationToken, Task<bool>> exportAsync;
@@ -121,7 +121,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             }
             if (!ExportFormats.Any(choice => choice.Format == value))
             {
-                throw new ArgumentException("此导出格式不适用于当前素材选择。", nameof(value));
+                throw new ArgumentException("This export format is incompatible with the selected assets.", nameof(value));
             }
             selectedFormat = value;
             NotifyFormat();
@@ -312,7 +312,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
 
     private void OnLanguageChanged(object? sender, EventArgs e) => RefreshLanguage();
 
-    /// <summary>刷新实时展示文案，保持搜索、勾选、展开与格式身份。</summary>
+    /// <summary>Update the real-time display content to keep it up-to-date with search, selection, expansion, and formatting options.</summary>
     public void RefreshLanguage()
     {
         foreach (var node in Roots.Concat(leaves))
@@ -326,7 +326,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         OnPropertyChanged(nameof(Error));
     }
 
-    /// <summary>取消未完成操作并解除树和语言订阅；异步清理任务可由宿主等待。</summary>
+    /// <summary>Cancel any unfinished operations and release subscriptions to the tree structure as well as languages. Asynchronous cleanup tasks can be delayed until later.</summary>
     public void Dispose()
     {
         if (disposed)
@@ -354,7 +354,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         cancellation.Dispose();
     }
 
-    /// <summary>等待当前导出回调完成清理后释放取消源。</summary>
+    /// <summary>Wait for the current export callback to complete the cleanup before canceling the source.</summary>
     public async ValueTask DisposeAsync()
     {
         Dispose();

@@ -11,7 +11,7 @@ namespace AegiNext.Desktop.Tests.Workspace;
 [Collection("Workspace session")]
 public sealed class AudioRecoveryDiagnosticsTests
 {
-    /// <summary>媒体打开任务完成后，预览回调仍能调度独立的音频恢复并继续响应 MCP 控制。</summary>
+    /// <summary>After the media opening task is completed, the preview callback can still schedule independent audio restoration processes, and continue to respond to MCP control.</summary>
     [Fact]
     [SuppressMessage("ReSharper", "AccessToDisposedClosure", Justification = "The context drains all dispatch callbacks before the gate is disposed.")]
     public async Task PreviewRecoversAudioAfterTheMediaOpenTaskHasFinished()
@@ -76,7 +76,7 @@ public sealed class AudioRecoveryDiagnosticsTests
         Assert.Equal(VideoPlaybackState.PLAYING, session.Controller.Snapshot.State);
     }
 
-    /// <summary>设备恢复期间较早的 UI Tick 不能在恢复完成后重新显示已经失效的输出错误。</summary>
+    /// <summary>Earlier UI ticks during the device recovery process cannot be displayed again after the recovery is complete. This means that any error messages that became invalid during this period will no longer be visible.</summary>
     [Fact]
     [SuppressMessage("ReSharper", "AccessToDisposedClosure", Justification = "The context drains all dispatch callbacks before the gate is disposed.")]
     public async Task ACompletedOutputRecoveryCannotRestoreAnErrorFromAnEarlierTickSnapshot()

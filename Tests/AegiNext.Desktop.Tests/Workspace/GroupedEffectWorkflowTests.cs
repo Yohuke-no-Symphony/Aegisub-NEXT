@@ -4,11 +4,11 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
-/// <summary>验证工作台异步应用分组脚本时的批量事务和失败原子性。</summary>
+/// <summary>Verify the batch transactions and failure atomicity when applying scripts for asynchronous applications on the workbench.</summary>
 [Collection("Workspace session")]
 public sealed class GroupedEffectWorkflowTests
 {
-    /// <summary>批量生成范围与轨道一次提交，一次撤销恢复应用前快照。</summary>
+    /// <summary>Batch generate the range and commit it to the track. Then, restore the snapshot before applying the change.</summary>
     [Fact]
     public async Task WorkbenchBatchApplicationCommitsAllGeneratedRangesAndTracksWithOneUndo()
     {
@@ -42,7 +42,7 @@ public sealed class GroupedEffectWorkflowTests
         Assert.Same(applied, context.Editor.Snapshot);
     }
 
-    /// <summary>后续目标范围越界时，不提交先前目标已准备的范围或轨道。</summary>
+    /// <summary>When the subsequent target range exceeds the limit, the areas or tracks prepared for the previous targets will not be committed.</summary>
     [Fact]
     public async Task LaterTargetFailureLeavesNoGeneratedRangesTracksOrUndoEntry()
     {

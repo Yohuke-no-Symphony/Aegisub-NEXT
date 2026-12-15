@@ -15,7 +15,7 @@ internal static class AudioAnalysisSampleValidation
                 var values = new Vector<float>(samples.Slice(offset, Vector<float>.Count));
                 if (!Vector.LessThanOrEqualAll(Vector.Abs(values), limit))
                 {
-                    throw new InvalidDataException("PCM 包含非有限样本。");
+                    throw new InvalidDataException("PCM contains non-finite samples.");
                 }
                 offset += Vector<float>.Count;
             }
@@ -24,7 +24,7 @@ internal static class AudioAnalysisSampleValidation
         {
             if (!float.IsFinite(sample))
             {
-                throw new InvalidDataException("PCM 包含非有限样本。");
+                throw new InvalidDataException("PCM contains non-finite samples.");
             }
         }
     }

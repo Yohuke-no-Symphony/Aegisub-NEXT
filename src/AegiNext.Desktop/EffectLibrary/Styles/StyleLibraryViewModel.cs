@@ -12,7 +12,7 @@ using ProjectTextAlignment = AegiNext.Core.Projects.TextAlignment;
 
 namespace AegiNext.Desktop.EffectLibrary.Styles;
 
-/// <summary>字幕样式库页面的独立草稿、验证和语义请求。</summary>
+/// <summary>Independent drafts, verifications, and semantic requests for the subtitle style library page.</summary>
 public sealed class StyleLibraryViewModel : ObservableObject
 {
     private ImmutableArray<SubtitleStylePreset> styles = [];
@@ -70,7 +70,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         InvalidatePreview();
     }
 
-    /// <summary>创建样式命令；工程和存储操作交由会话处理。</summary>
+    /// <summary>Create style commands; project and storage operations are handled by the session.</summary>
     public StyleLibraryViewModel()
     {
         Scaling.Changed += (_, _) =>
@@ -555,7 +555,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         }
     }
 
-    /// <summary>同步已提交样式库并保留选择标识。</summary>
+    /// <summary>The committed style libraries have been synchronized, and the selected identifiers are retained.</summary>
     public void UpdateStyles(IEnumerable<SubtitleStylePreset> presets, Guid? selectedId = null)
     {
         ArgumentNullException.ThrowIfNull(presets);
@@ -608,7 +608,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         LoadDraft(SelectedStyle is null ? null : new(SelectedStyle));
     }
 
-    /// <summary>按稳定身份同步列表选择；多选支持批量导出与删除。</summary>
+    /// <summary>Select the list for export based on the stable identity. Multiple selections support batch export and deletion.</summary>
     public void SelectStyles(Guid? primaryId, IEnumerable<Guid> ids)
     {
         if (loading)
@@ -624,7 +624,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         RefreshActions();
     }
 
-    /// <summary>等待未保存修改的处理结果，再切换列表选择。</summary>
+    /// <summary>Wait for the result of the unsaved modifications before switching between lists and making selections.</summary>
     public Task<bool> SelectStylesAsync(Guid? primaryId, IEnumerable<Guid> ids)
     {
         if (switching || loading)
@@ -665,7 +665,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         }
     }
 
-    /// <summary>有未保存修改时，等待保存、恢复或取消的决定。</summary>
+    /// <summary>If any changes have not been saved, wait for a decision regarding whether to save, restore, or cancel those changes.</summary>
     public async Task<bool> PrepareToLeaveAsync()
     {
         DraftChanging?.Invoke(this, EventArgs.Empty);
@@ -682,7 +682,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         return choice == 0 && await SavePendingAsync();
     }
 
-    /// <summary>验证有效草稿并等待持久化，失败时保持编辑状态。</summary>
+    /// <summary>Verify the draft and wait for persistence. If it fails, maintain the editing state.</summary>
     public async Task<bool> SavePendingAsync()
     {
         if (CommitPendingInputs?.Invoke() == false)
@@ -697,7 +697,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         return preset is not null && SaveDraftAsync is not null && await SaveDraftAsync(preset);
     }
 
-    /// <summary>恢复当前已保存样式，或直接丢弃尚未入库的新草稿。</summary>
+    /// <summary>Restore the currently saved styles, or directly discard the new drafts that have not yet been stored.</summary>
     public void DiscardDraft()
     {
         var saved = draft is null ? null : styles.FirstOrDefault(value => value.Id == draft.Preset.Id);
@@ -800,14 +800,14 @@ public sealed class StyleLibraryViewModel : ObservableObject
         }
     }
 
-    /// <summary>注入组合根提供的纯测量入口；页面模型不拥有字体或原生渲染器。</summary>
+    /// <summary>Inject the pure measurement entry provided by the compose root; the page model does not have fonts or native renderers.</summary>
     public void SetPositionMeasurement(Func<SubtitleStylePreset, SubtitlePositionMeasurement> measure)
     {
         ArgumentNullException.ThrowIfNull(measure);
         SetPositionMeasurement((preset, _) => measure(preset));
     }
 
-    /// <summary>按当前示例文字测量字体和位置，不提交页面草稿。</summary>
+    /// <summary>Measure the font and position according to the current example text. Do not commit the draft of the page.</summary>
     public void SetPositionMeasurement(Func<SubtitleStylePreset, string, SubtitlePositionMeasurement> measure)
     {
         ArgumentNullException.ThrowIfNull(measure);
@@ -816,7 +816,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         InvalidatePreview();
     }
 
-    /// <summary>提交局部字体控件已确认的字体名。</summary>
+    /// <summary>Commit the font names that have been confirmed for the local font control.</summary>
     public void CommitFont(string familyName)
     {
         CommitFont(new FontSelection(familyName));
@@ -828,7 +828,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
         NotifyFontChanged();
     }
 
-    /// <summary>确认九宫格对齐并清除旧的独立文字对齐覆盖。</summary>
+    /// <summary>Confirm that the nine-grid is aligned properly, and remove any old alignment settings that may interfere with the new settings.</summary>
     public void CommitAlignment(ProjectTextAlignment alignment)
     {
         if (!Enum.IsDefined(alignment))
@@ -861,14 +861,14 @@ public sealed class StyleLibraryViewModel : ObservableObject
         }
     }
 
-    /// <summary>显示字体控件拒绝空白输入的结果。</summary>
+    /// <summary>Displays the result of the font control's refusal to accept empty inputs.</summary>
     public void RejectFont()
     {
         InvalidFieldKey = "FontInput";
         SetError("FontRequired");
     }
 
-    /// <summary>刷新标签但不覆盖尚未确认的草稿。</summary>
+    /// <summary>Refresh the tags, but do not overwrite the drafts that have not yet been confirmed.</summary>
     public void RefreshLanguage()
     {
         var wasLoading = loading;

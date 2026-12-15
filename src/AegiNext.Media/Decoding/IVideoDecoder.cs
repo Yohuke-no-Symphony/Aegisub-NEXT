@@ -3,24 +3,24 @@ using AegiNext.Core.Timing;
 namespace AegiNext.Media.Decoding;
 
 /// <summary>
-/// 顺序解码与关键帧定位契约；除取消外的操作由持有者串行执行。
+/// Sequential decoding and keyframe positioning agreements; operations other than cancellation are executed serially by the holder.
 /// </summary>
 public interface IVideoDecoder : IDisposable
 {
     MediaTimeBase StreamTimeBase { get; }
 
     /// <summary>
-    /// 读取独立原始帧，正常 EOF 返回 null。
+    /// Read the independent original frame. In normal cases, EOF returns null.
     /// </summary>
     IVideoFrame? ReadFrame(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 按原始媒体时间向前定位关键帧；后续仍需解码选择显示帧。
+    /// Move the keyframe forward according to the original media time; subsequent frames still need to be decoded and selected for display.
     /// </summary>
     void SeekToKeyFrame(MediaTime target, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 请求终端协作取消，可以与读取或定位并发。
+    /// Requesting the terminal to cooperate in canceling the operation can be done concurrently with reading or positioning processes.
     /// </summary>
     void Cancel();
 }

@@ -1,15 +1,15 @@
 namespace AegiNext.Core.Projects;
 
-/// <summary>采用列向量的双精度平面齐次投影；保留分母符号用于前向裁剪。</summary>
+/// <summary>Using a double-precision plane homogeneous projection of column vectors; retaining the denominator sign for forward trimming.</summary>
 public readonly record struct ProjectionMatrix3x3(double M11, double M12, double M13,
     double M21, double M22, double M23, double M31, double M32, double M33)
 {
     public static ProjectionMatrix3x3 Identity { get; } = new(1, 0, 0, 0, 1, 0, 0, 0, 1);
 
-    /// <summary>返回投影点的齐次分母。</summary>
+    /// <summary>Returns the homogeneous denominator of the projection point.</summary>
     public double W(ScenePoint point) => M31 * point.X + M32 * point.Y + M33;
 
-    /// <summary>映射已确定处于有效投影域的点。</summary>
+    /// <summary>The mapping has determined the points that belong to the valid projection domain.</summary>
     public ScenePoint Map(ScenePoint point)
     {
         var w = W(point);
@@ -17,7 +17,7 @@ public readonly record struct ProjectionMatrix3x3(double M11, double M12, double
             (M21 * point.X + M22 * point.Y + M23) / w);
     }
 
-    /// <summary>映射有限且满足前向分母条件的点。</summary>
+    /// <summary>Points that are mapped to finite values and satisfy the forward denominator condition.</summary>
     public bool TryMap(ScenePoint point, out ScenePoint result, double minimumW = 0)
     {
         var w = W(point);
@@ -30,7 +30,7 @@ public readonly record struct ProjectionMatrix3x3(double M11, double M12, double
         return double.IsFinite(result.X) && double.IsFinite(result.Y);
     }
 
-    /// <summary>逆映射后再次确认原投影的前向可见域。</summary>
+    /// <summary>After the inverse mapping, it is necessary to reconfirm the forward visible range of the original projection.</summary>
     public bool TryUnmap(ScenePoint point, out ScenePoint result, double minimumW = SceneProjection.NEAR_PLANE_RATIO)
     {
         if (TryInvert(out var inverse) && inverse.TryMap(point, out result, double.NegativeInfinity) &&
@@ -42,7 +42,7 @@ public readonly record struct ProjectionMatrix3x3(double M11, double M12, double
         return false;
     }
 
-    /// <summary>求非奇异投影的逆矩阵。</summary>
+    /// <summary>Find the inverse of the non-singular projection matrix.</summary>
     public bool TryInvert(out ProjectionMatrix3x3 inverse)
     {
         var a = M22 * M33 - M23 * M32;
@@ -70,7 +70,7 @@ public readonly record struct ProjectionMatrix3x3(double M11, double M12, double
         double.IsFinite(M21) && double.IsFinite(M22) && double.IsFinite(M23) &&
         double.IsFinite(M31) && double.IsFinite(M32) && double.IsFinite(M33);
 
-    /// <summary>在源平面按投影前向半平面裁切多边形。</summary>
+    /// <summary>The polygon is cut along the forward half-plane in the source plane.</summary>
     public IReadOnlyList<ScenePoint> Clip(IReadOnlyList<ScenePoint> polygon,
         double minimumW = SceneProjection.NEAR_PLANE_RATIO)
     {
@@ -103,7 +103,7 @@ public readonly record struct ProjectionMatrix3x3(double M11, double M12, double
         return result;
     }
 
-    /// <summary>组合投影，右侧矩阵先作用于源点。</summary>
+    /// <summary>In the compose projection, the matrix on the right side acts on the source point first.</summary>
     public static ProjectionMatrix3x3 operator *(ProjectionMatrix3x3 left, ProjectionMatrix3x3 right) => new(
         left.M11 * right.M11 + left.M12 * right.M21 + left.M13 * right.M31,
         left.M11 * right.M12 + left.M12 * right.M22 + left.M13 * right.M32,

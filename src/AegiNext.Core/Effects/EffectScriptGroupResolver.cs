@@ -4,12 +4,12 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Effects;
 
-/// <summary>把脚本目标与文字分组解析为原文中的连续字素安全范围，不依赖排版或渲染资源。</summary>
+/// <summary>The script targets and text are grouped to parse into the continuous grapheme range in the original text, without relying on layout or render resources.</summary>
 public static class EffectScriptGroupResolver
 {
     private const int MAXIMUM_GROUPS = 256;
 
-    /// <summary>在当前范围或显式字幕目标内分组，保留原文字与分隔符；返回顺序由作用域指定，非法边界或预算产生源位置诊断。</summary>
+    /// <summary>Group within the current range or explicit subtitle targets, preserving the original text and separator; the return order is determined by the scope. Invalid boundaries or budget-related source positions are diagnosed.</summary>
     public static ImmutableArray<EffectScriptTextGroup> Resolve(EffectScriptScope scope, SubtitleLine subtitle,
         AnimationTrackTarget? context = null)
     {
@@ -20,16 +20,16 @@ public static class EffectScriptGroupResolver
         ArgumentNullException.ThrowIfNull(scope.Unit);
         if (!Enum.IsDefined(scope.Order) || !Enum.IsDefined(scope.Unit.Kind))
         {
-            throw Error(scope, "文字分组的目标、单位或顺序无效。");
+            throw Error(scope, "The target, unit, or order of text grouping is invalid.");
         }
         if (scope.Unit.Kind == EffectScriptUnitKind.CHUNK && scope.Unit.Count <= 0)
         {
-            throw Error(scope, "chunk 的字素数量必须大于零。");
+            throw Error(scope, "The grapheme count for chunk must be greater than zero.");
         }
         if (scope.Unit.Kind == EffectScriptUnitKind.SPLIT && (scope.Unit.Delimiters.IsDefaultOrEmpty ||
             scope.Unit.Delimiters.Any(delimiter => string.IsNullOrEmpty(delimiter))))
         {
-            throw Error(scope, "split 需要至少一个非空文字分隔符。");
+            throw Error(scope, "The \"split\" operation requires at least one non-empty character delimiter.");
         }
 
         var text = subtitle.Text;
@@ -63,7 +63,7 @@ public static class EffectScriptGroupResolver
                 AddSplit(scope, text, boundaries, start, end, groups);
                 break;
             default:
-                throw Error(scope, "未知文字分组单位。");
+                throw Error(scope, "Unknown text grouping unit.");
         }
 
         var result = groups.ToImmutable();
@@ -85,16 +85,18 @@ public static class EffectScriptGroupResolver
                 var range = subtitle.AnimationRanges.FirstOrDefault(range => range.Id == id);
                 if (range is null)
                 {
-                    throw Error(scope, "当前文字动画范围不属于目标字幕。");
+                    throw EffectScriptException.ForSubtitleTarget(
+                        "The current text animation range does not belong to the target subtitle.", scope.Line, scope.Column);
                 }
                 var rangeEnd = (long)range.Utf16Start + range.Utf16Length;
                 if (range.Utf16Start < 0 || range.Utf16Length <= 0 || rangeEnd > subtitle.Text.Length)
                 {
-                    throw Error(scope, "当前文字动画范围为空或超出目标字幕。");
+                    throw EffectScriptException.ForSubtitleTarget(
+                        "The current text animation range is empty or extends past the target subtitle.", scope.Line, scope.Column);
                 }
                 if (!boundaries.Contains(range.Utf16Start) || !boundaries.Contains((int)rangeEnd))
                 {
-                    throw Error(scope, "当前文字动画范围不能拆开完整字素。");
+                    throw Error(scope, "The current text animation range cannot split a grapheme.");
                 }
                 return (range.Utf16Start, (int)rangeEnd);
             case EffectScriptTargetKind.RANGE:
@@ -102,11 +104,13 @@ public static class EffectScriptGroupResolver
                 var last = first + scope.Target.Count;
                 if (first < 0 || scope.Target.Count <= 0 || last > boundaries.Length - 1)
                 {
-                    throw Error(scope, "range 的起点与数量必须是字幕内从 1 开始的完整字素范围。");
+                    throw EffectScriptException.ForSubtitleTarget(
+                        "The range start and count must specify whole graphemes within the subtitle, starting at index 1.",
+                        scope.Line, scope.Column);
                 }
                 return (boundaries[(int)first], boundaries[(int)last]);
             default:
-                throw Error(scope, "未知文字分组目标。");
+                throw Error(scope, "Unknown text grouping target.");
         }
     }
 
@@ -200,7 +204,7 @@ public static class EffectScriptGroupResolver
             var next = cursor + match.Length;
             if (!boundaries.Contains(cursor) || !boundaries.Contains(next))
             {
-                throw Error(scope, "split 分隔符命中不能拆开组合字、emoji 或 CRLF 的完整字素。");
+                throw Error(scope, "A split delimiter match cannot break a grapheme, such as a combining sequence, emoji, or CRLF.");
             }
             AddTrimmed(scope, text, boundaries, groupStart, cursor, groups);
             groupStart = next;
@@ -266,7 +270,7 @@ public static class EffectScriptGroupResolver
         }
         if (groups.Count == MAXIMUM_GROUPS)
         {
-            throw Error(scope, $"文字分组超过每作用域 {MAXIMUM_GROUPS} 个范围的预算。");
+            throw Error(scope, $"Text grouping exceeds the budget of {MAXIMUM_GROUPS} ranges per scope.");
         }
         groups.Add(new(start, end - start));
     }

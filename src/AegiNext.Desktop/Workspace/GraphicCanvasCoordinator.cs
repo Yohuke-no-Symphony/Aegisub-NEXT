@@ -5,7 +5,7 @@ using AegiNext.Desktop.I18n;
 
 namespace AegiNext.Desktop.Workspace;
 
-/// <summary>固定图形编辑手势的文档与目标，将创建、裁剪和轮廓结果合并为单次事务。</summary>
+/// <summary>Fix the documents and targets for the graphic editing gestures, combining creation, trimming, and contour results into a single operation.</summary>
 internal sealed class GraphicCanvasCoordinator
 {
     private readonly WorkbenchSession session;

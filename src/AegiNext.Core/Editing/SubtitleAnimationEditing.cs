@@ -3,10 +3,10 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Editing;
 
-/// <summary>完整动画目标的静态基础值编辑，保留无关样式及范围身份，不提交历史事务。</summary>
+/// <summary>Edit the static base values for the complete animation target. Keep the irrelevant styles and scope identities, and do not commit any historical transactions.</summary>
 public static class SubtitleAnimationEditing
 {
-    /// <summary>修改完整目标的静态基础值；范围样式拆分并归一已有局部覆盖，局部变换保存在范围自身。</summary>
+    /// <summary>Modify the static base values of the entire target; split and normalize the range style, with local transformations retained within the range itself.</summary>
     public static ProjectDocument SetBaseValue(ProjectDocument document, Guid layerId, AnimationTrackTarget target,
         AnimationValue value)
     {
@@ -77,7 +77,7 @@ public static class SubtitleAnimationEditing
     {
         if (length <= 0)
         {
-            throw new InvalidDataException("状态基础样式需要非空文字范围。");
+            throw new InvalidDataException("The base style for a visual state requires a nonempty text range.");
         }
         var end = checked(start + length);
         if (target.State == SubtitleAnimationState.NORMAL)
@@ -199,7 +199,7 @@ public static class SubtitleAnimationEditing
     {
         if (value.Kind != AnimationPropertyMetadata.GetValueKind(property))
         {
-            throw new InvalidDataException("基础值维度与动画属性不一致。");
+            throw new InvalidDataException("The base value dimension does not match the animation properties.");
         }
         for (var component = 0; component < value.ComponentCount; component++)
         {
@@ -207,7 +207,7 @@ public static class SubtitleAnimationEditing
             if (!double.IsFinite(number) || number < AnimationPropertyMetadata.GetMinimum(property, component) ||
                 number > AnimationPropertyMetadata.GetMaximum(property, component))
             {
-                throw new InvalidDataException("动画基础值超出属性范围。");
+                throw new InvalidDataException("The animation base value exceeds the allowed range.");
             }
         }
     }

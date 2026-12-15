@@ -204,18 +204,18 @@ internal sealed class RecentProjectService : IAsyncDisposable
 
         if (new FileInfo(storagePath).Length > MAX_FILE_BYTES)
         {
-            throw new InvalidDataException("最近项目记录文件过大。");
+            throw new InvalidDataException("The recent projects file is too large.");
         }
 
         var loaded = JsonSerializer.Deserialize<RecentProjectEntry[]>(File.ReadAllBytes(storagePath), jsonOptions)
-                     ?? throw new InvalidDataException("最近项目记录为空。");
+                     ?? throw new InvalidDataException("The recent project records are empty.");
         var normalized = new List<RecentProjectEntry>(loaded.Length);
         foreach (var entry in loaded)
         {
             if (entry is null || string.IsNullOrWhiteSpace(entry.Path) ||
                 string.IsNullOrWhiteSpace(entry.Name) || entry.LastUsedUtc == default)
             {
-                throw new InvalidDataException("最近项目记录无效。");
+                throw new InvalidDataException("Recent project records are invalid.");
             }
 
             var fullPath = Path.GetFullPath(entry.Path);
@@ -257,7 +257,7 @@ internal sealed class RecentProjectService : IAsyncDisposable
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(latest, jsonOptions);
                 if (bytes.Length > MAX_FILE_BYTES)
                 {
-                    throw new InvalidDataException("最近项目记录文件过大。");
+                    throw new InvalidDataException("The recent projects file is too large.");
                 }
 
                 await File.WriteAllBytesAsync(temporary, bytes);
@@ -325,7 +325,7 @@ internal sealed class RecentProjectService : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            throw new IOException("最近项目记录正由另一个实例更新。");
+            throw new IOException("Another application instance is updating the recent projects file.");
         }
     }
 

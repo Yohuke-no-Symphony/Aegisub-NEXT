@@ -4,7 +4,7 @@ using AegiNext.Core.Timing;
 
 namespace AegiNext.SubtitleFormats;
 
-/// <summary>字幕格式导入的原子片段：文字、图层变换、工程坐标蒙版及属性动画。</summary>
+/// <summary>The atomic clips imported in subtitle format include: text, layer transforms, project coordinates masks, and property animations.</summary>
 public sealed record SubtitleClipImport(SubtitleLine Line, ClipMask? Mask, ImmutableArray<AnimationTrack> Tracks, MediaTime ContentOffset = default)
 {
     public LayerTransform Transform { get; init; } = new();

@@ -2,7 +2,7 @@ using AegiNext.Core.Effects;
 
 namespace AegiNext.Desktop.Controls;
 
-/// <summary>为特效脚本提供词法颜色，保留共享原生文本输入与布局行为。</summary>
+/// <summary>Provide lexical colors for the effect scripts, while retaining the shared native text input and layout behavior.</summary>
 public sealed class EffectScriptTextPresenter : SyntaxTextPresenter
 {
     private protected override IReadOnlyList<SyntaxToken> Tokenize(string source)

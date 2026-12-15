@@ -6,10 +6,10 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
-/// <summary>验证 Fluent 文本控件的菜单在显示期间跟随工作台语言。</summary>
+/// <summary>Verified that the menu of the Fluent text control follows the language of the workbench during display.</summary>
 public sealed class TextMenuLocalizationUiTests
 {
-    /// <summary>切换语言会更新现有弹层的标签，并保留文本控件的命令、快捷键和选区。</summary>
+    /// <summary>Switching between languages will update the labels of existing layers, while keeping the commands, shortcuts, and selection settings of text controls intact.</summary>
     [AvaloniaTheory]
     [InlineData(false, false)]
     [InlineData(false, true)]
