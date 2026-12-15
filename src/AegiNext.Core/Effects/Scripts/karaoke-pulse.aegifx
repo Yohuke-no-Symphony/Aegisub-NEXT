@@ -1,0 +1,25 @@
+effect "karaoke-pulse" version 3
+short-clip compress
+
+var scale = vec2(1.25, 1.25) label "Peak scale"
+var spacing = 60ms label "Untimed letter stagger"
+
+if clip.hasKaraoke
+    scope notes current
+        unit karaoke
+        segment pulse flex 1
+            at 0 scale base ease-out
+            at 0.35 scale factor(scale) ease-in-out
+            at 1 scale base
+        end
+    end
+else
+    scope letters current
+        unit grapheme
+        stagger spacing
+        segment pulse fixed 150ms pingpong
+            at 0 scale base ease-in-out
+            at 1 scale factor(scale)
+        end
+    end
+end

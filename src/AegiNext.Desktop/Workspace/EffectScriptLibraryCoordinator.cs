@@ -1,6 +1,7 @@
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
+using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Workspace.Diagnostics;
 using System.Collections.Immutable;
@@ -221,11 +222,17 @@ internal sealed class EffectScriptLibraryCoordinator(WorkbenchSession session, I
         }
     }
 
-    private static string BuiltinName(string id) => Localization.Get("Workbench." + (id switch
+    private static string BuiltinName(string id) => Localization.Get(id switch
     {
-        "fade-in-out" => "Fade", "fade-in" => "FadeIn", "fade-out" => "FadeOut",
-        "pop-in" => "Pop", "pop-out" => "PopOut", "slide-in" => "Slide", "slide-out" => "SlideOut",
-        "letter-bounce" => "LetterBounce", "letter-pulse" => "LetterPulse",
-        _ => throw new ArgumentOutOfRangeException(nameof(id))
-    }));
+        "fade-in-out" => "Workbench.Fade",
+        "fade-in" => "Workbench.FadeIn",
+        "fade-out" => "Workbench.FadeOut",
+        "pop-in" => "Workbench.Pop",
+        "pop-out" => "Workbench.PopOut",
+        "slide-in" => "Workbench.Slide",
+        "slide-out" => "Workbench.SlideOut",
+        "letter-bounce" => "Workbench.LetterBounce",
+        "letter-pulse" => "Workbench.LetterPulse",
+        _ => EffectScriptLibraryItem.BuiltinNameKey(id)
+    });
 }

@@ -1,0 +1,23 @@
+effect "pan-zoom" version 3
+short-clip compress
+
+var direction = "right" label "Direction" options ["Left":"left", "Right":"right", "Up":"up", "Down":"down"]
+var distance = 16 label "Travel distance"
+var zoom = 1.12 label "End scale"
+
+scope whole current
+    segment drift flex 1
+        at 0 scale base ease-in-out
+        at 1 scale factor(zoom, zoom)
+        at 0 position base ease-in-out
+        if direction == "left"
+            at 1 position offset(-distance, 0)
+        elif direction == "right"
+            at 1 position offset(distance, 0)
+        elif direction == "up"
+            at 1 position offset(0, -distance)
+        else
+            at 1 position offset(0, distance)
+        end
+    end
+end

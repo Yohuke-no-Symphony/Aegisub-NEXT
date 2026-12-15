@@ -3,6 +3,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.Rendering;
 using AegiNext.Media.Preview;
 using AegiNext.Rendering.Fonts;
+using AegiNext.Rendering.Projects;
 using SkiaSharp;
 
 namespace AegiNext.Desktop.Tests;
@@ -59,11 +60,17 @@ public sealed class EffectPresetPreviewRenderingTests
         Assert.Equal(1, renderer.CompilationCount);
     }
 
-    /// <summary>The generation of word-for-word results involves the participation of real drawings; it is not possible to keep only the entire track.</summary>
     [Theory]
     [InlineData("letter-bounce")]
     [InlineData("letter-pulse")]
-    public void GroupedSubtitleAnimationRendersItsGeneratedRanges(string id)
+    [InlineData("letter-weave")]
+    [InlineData("word-accent")]
+    [InlineData("word-flip")]
+    [InlineData("smart-in")]
+    [InlineData("pan-zoom")]
+    [InlineData("float-loop")]
+    [InlineData("focus-in")]
+    public void BuiltinAnimationChangesPreviewPixelsWithoutRecompiling(string id)
     {
         var options = new EffectPresetPreviewOptions();
         using var renderer = new EffectPresetPreviewRenderer(options);
@@ -73,6 +80,27 @@ public sealed class EffectPresetPreviewRenderingTests
 
         Assert.NotEqual(resting.Pixels.ToArray(), animated.Pixels.ToArray());
         Assert.Equal(1, renderer.CompilationCount);
+    }
+
+    [Theory]
+    [InlineData("karaoke-lift")]
+    [InlineData("karaoke-pulse")]
+    [InlineData("karaoke-sway")]
+    [InlineData("karaoke-glow")]
+    [InlineData("karaoke-rhythm")]
+    public void KaraokeVariantsChangePixelsBeyondTheNativeHighlight(string id)
+    {
+        var scene = EffectPresetPreviewScene.Create(new(), BuiltinEffectScripts.Get(id).Source, CancellationToken.None);
+        var document = scene.Document;
+        var control = document with { Layers = [document.Layers[0] with { Effects = [] }] };
+        var note = document.Subtitles[0].Karaoke[1];
+        var middle = (note.Start + note.End) / 2;
+        var rowBytes = document.Width * 4;
+        var background = new byte[rowBytes * document.Height];
+        using var renderer = new ProjectSceneRenderer(scene.Assets, SystemFontCatalog.Empty);
+        var native = renderer.ComposePreview(control, middle, background, document.Width, document.Height, rowBytes);
+        var animated = renderer.ComposePreview(document, middle, background, document.Width, document.Height, rowBytes);
+        Assert.NotEqual(native, animated);
     }
 
     /// <summary>Host DPI only increases the output resolution and reuses the same source version of the isolated compilation results.</summary>

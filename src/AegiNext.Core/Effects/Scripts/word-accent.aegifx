@@ -1,0 +1,21 @@
+effect "word-accent" version 3
+short-clip compress
+
+var keyword = "" label "Word (empty for last word)"
+var color = rgba(1, 0.52, 0.045, 1) label "Accent color"
+var zoom = 1.14 label "Peak scale"
+
+scope words current
+    unit word
+    if (keyword == "" and group.index == group.count - 1) or group.text == keyword
+        segment accent flex 1
+            at 0 fill base ease-out
+            at 0.2 fill color hold
+            at 0.8 fill color ease-in
+            at 1 fill base
+            at 0 scale base ease-out
+            at 0.2 scale factor(zoom, zoom) ease-in-out
+            at 1 scale base
+        end
+    end
+end

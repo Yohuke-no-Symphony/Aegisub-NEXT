@@ -1,0 +1,17 @@
+effect "word-flip" version 3
+short-clip compress
+
+var duration = 420ms label "Flip duration"
+var spacing = 120ms label "Word stagger"
+var angle = 72 label "Tilt angle"
+
+scope words current
+    unit word
+    stagger spacing
+    segment flip fixed duration
+        at 0 rotation-x base ease-in
+        at 0.35 rotation-x offset(-angle) ease-out
+        at 0.8 rotation-x offset(angle / 6) ease-in-out
+        at 1 rotation-x base
+    end
+end

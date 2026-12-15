@@ -1,12 +1,26 @@
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.EffectLibrary.Effects;
+using AegiNext.Desktop.I18n;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Tests;
 
 public sealed class EffectScriptLibraryViewModelTests
 {
+    [Theory]
+    [InlineData("zh-CN")]
+    [InlineData("en-US")]
+    [InlineData("ja-JP")]
+    public void EveryBuiltinHasADistinctNameInTheShippedPack(string language)
+    {
+        var pack = LanguagePackReader.Read(Path.Combine(AppContext.BaseDirectory, "i18n", language + ".json"));
+        var names = BuiltinEffectScripts.Templates.Select(template =>
+            pack.Strings[EffectScriptLibraryItem.BuiltinNameKey(template.Script.Id)]).ToArray();
+        Assert.All(names, name => Assert.False(string.IsNullOrWhiteSpace(name)));
+        Assert.Distinct(names);
+    }
+
     [Fact]
     public async Task LanguageRefreshPreservesIndependentDraftAndDiagnosticsDuringTransientSelectionReset()
     {

@@ -1,0 +1,14 @@
+effect "float-loop" version 3
+short-clip compress
+
+var period = 1800ms label "Cycle" suggest ["Fast":900ms, "Normal":1800ms, "Slow":3s]
+var height = 8 label "Float height"
+
+scope whole current
+    segment drift flex 1 cycle period
+        at 0 position base ease-out
+        at 0.25 position offset(0, -height) ease-in-out
+        at 0.75 position offset(0, height) ease-in
+        at 1 position base
+    end
+end

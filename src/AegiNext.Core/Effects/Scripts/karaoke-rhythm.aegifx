@@ -1,0 +1,46 @@
+effect "karaoke-rhythm" version 3
+short-clip compress
+
+var longNote = 500ms label "Long note threshold"
+var shortNote = 200ms label "Short note threshold"
+var height = 14 label "Lift height"
+var zoom = 1.2 label "Long note scale"
+var accent = 1.1 label "Quick pulse scale"
+
+if clip.hasKaraoke
+    scope notes current
+        unit karaoke
+        if group.duration >= longNote
+            segment sustain flex 1
+                at 0 position base ease-out
+                at 0.3 position offset(0, -height) hold
+                at 0.7 position offset(0, -height) ease-in
+                at 1 position base
+                at 0 scale base ease-out
+                at 0.5 scale factor(zoom, zoom) ease-in
+                at 1 scale base
+            end
+        elif group.duration >= shortNote
+            segment hop flex 1
+                at 0 position base ease-out
+                at 0.5 position offset(0, -height) ease-in
+                at 1 position base
+            end
+        else
+            segment tap flex 1
+                at 0 scale base ease-out
+                at 0.5 scale factor(accent, accent) ease-in
+                at 1 scale base
+            end
+        end
+    end
+else
+    scope phrase current
+        unit line
+        segment pulse flex 1
+            at 0 scale base ease-out
+            at 0.5 scale factor(accent, accent) ease-in
+            at 1 scale base
+        end
+    end
+end

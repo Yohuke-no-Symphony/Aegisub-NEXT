@@ -1,0 +1,38 @@
+effect "karaoke-glow" version 3
+short-clip compress
+
+var color = rgba(0.06, 0.72, 1, 1) label "Glow color"
+var width = 5 label "Glow width"
+var blur = 4 label "Glow blur"
+var spacing = 60ms label "Untimed letter stagger"
+
+if clip.hasKaraoke
+    scope notes current
+        unit karaoke
+        state active
+        segment light flex 1
+            at 0 stroke base ease-out
+            at 0.5 stroke color ease-in
+            at 1 stroke base
+            at 0 stroke-width base ease-out
+            at 0.5 stroke-width width ease-in
+            at 1 stroke-width base
+            at 0 stroke-blur base ease-out
+            at 0.5 stroke-blur blur ease-in
+            at 1 stroke-blur base
+        end
+    end
+else
+    scope letters current
+        unit grapheme
+        stagger spacing
+        segment light fixed 180ms pingpong
+            at 0 stroke base ease-out
+            at 1 stroke color
+            at 0 stroke-width base ease-out
+            at 1 stroke-width width
+            at 0 stroke-blur base ease-out
+            at 1 stroke-blur blur
+        end
+    end
+end

@@ -1,0 +1,27 @@
+effect "smart-in" version 3
+short-clip compress
+
+var duration = 300ms label "Entrance duration"
+var height = 24 label "Rise distance"
+var zoom = 1.12 label "Peak scale"
+
+scope whole current
+    if effect.duration < 2 * duration
+        segment fade fixed duration
+            at 0 opacity 0 ease-out
+            at 1 opacity base
+        end
+    else
+        segment spring fixed duration
+            at 0 opacity 0 ease-out
+            at 0.5 opacity base
+            at 1 opacity base
+            at 0 position offset(0, height) ease-out
+            at 0.7 position offset(0, -height / 6) ease-in-out
+            at 1 position base
+            at 0 scale factor(0.85, 0.85) ease-out
+            at 0.7 scale factor(zoom, zoom) ease-in-out
+            at 1 scale base
+        end
+    end
+end

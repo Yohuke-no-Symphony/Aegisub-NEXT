@@ -251,13 +251,17 @@ public sealed class EffectPresetsGridUiTests
             _ => null
         });
         await using var host = await EffectPresetPanelTestHost.CreateAsync(renderer);
-        await host.WaitUntilAsync(() => host.Card("pop-out").ViewModel.HasPreviewError && host.Card("fade-out").ViewModel.HasPreviewError);
+        host.Card("fade-out").BringIntoView();
+        await host.WaitUntilAsync(() => host.Card("fade-out").ViewModel.HasPreviewError);
+        Assert.Contains("Missing mask node.", host.Card("fade-out").ViewModel.PreviewStatus);
         var selected = host.ViewModel.Items.Single(item => item.Id == "pop-out");
         host.ViewModel.SelectedPreset = selected;
+        host.Card(selected.Id).BringIntoView();
+        await host.WaitUntilAsync(() => selected.HasPreviewError);
         var source = host.Session.DocumentSnapshot;
         var request = host.Card(selected.Id).Request;
+        Assert.NotNull(request);
         Assert.Equal(Localization.Get("Workbench.EffectPresetRequiresPath"), selected.PreviewStatus);
-        Assert.Contains("Missing mask node.", host.Card("fade-out").ViewModel.PreviewStatus);
 
         Localization.SetLanguage("zh-CN");
         host.Flush();

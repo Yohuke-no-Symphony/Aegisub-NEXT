@@ -61,27 +61,26 @@ public sealed class BuiltinEffectScriptUiTests
         Assert.False(context.Session.Editor.CanUndo);
     }
 
+    public static TheoryData<string> BuiltinIds => new(BuiltinEffectScripts.Templates.Select(template => template.Script.Id));
+
     [AvaloniaTheory]
-    [InlineData("fade-in-out")]
-    [InlineData("pop-in")]
-    [InlineData("slide-in")]
-    [InlineData("fade-in")]
-    [InlineData("fade-out")]
-    [InlineData("pop-out")]
-    [InlineData("slide-out")]
-    [InlineData("letter-bounce")]
-    [InlineData("letter-pulse")]
+    [MemberData(nameof(BuiltinIds))]
     public async Task PresetSelectorAppliesTheEmbeddedScriptWithOneUndo(string id)
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
         var cueId = context.Session.Editor.AddSubtitle(new(1), new(7, 5), "脚本字幕");
+        var karaoke = id.StartsWith("karaoke-", StringComparison.Ordinal);
+        if (karaoke)
+        {
+            context.Session.Editor.CreateKaraokeClip(cueId, 0, 2, new(0), new(1, 4));
+            context.Session.Editor.CreateKaraokeClip(cueId, 2, 2, new(1, 4), new(2, 5));
+        }
         context.Session.SelectCue(cueId);
         Assert.Equal(cueId, context.Session.SelectedCueId);
         context.Window.GetCommand(WorkbenchCommand.VIEW_EFFECTS).Execute(null);
         var before = context.Session.DocumentSnapshot;
         var template = BuiltinEffectScripts.Get(id);
-
 
         UiTestActions.SelectBuiltinPreset(context.Window, id);
         UiTestActions.Click(context.Window, "ApplyPresetButton");
@@ -92,6 +91,8 @@ public sealed class BuiltinEffectScriptUiTests
         Assert.Empty(actual.Tracks);
         Assert.Empty(context.Session.DocumentSnapshot.Subtitles[0].AnimationRanges);
         var instance = Assert.Single(actual.Effects);
+        Assert.Equal(context.ViewModel.EffectPresets.Items.Single(item => item.Id == id).Name, instance.Name);
+        Assert.DoesNotContain("Settings.Effect_", instance.Name, StringComparison.Ordinal);
         Assert.Equal(template.Source, instance.Source);
         Assert.Equal(before.Layers[0].AnimationOffset, instance.Start);
         Assert.Equal(before.Layers[0].AnimationOffset + before.Layers[0].End - before.Layers[0].Start, instance.End);
@@ -101,10 +102,15 @@ public sealed class BuiltinEffectScriptUiTests
         {
             Assert.Equal(4, compiled.Ranges.Length);
         }
+        if (karaoke)
+        {
+            Assert.Equal([2, 2], compiled.Ranges.Select(range => range.Utf16Length));
+        }
         var restored = ProjectStore.Deserialize(ProjectStore.Serialize(context.Session.DocumentSnapshot));
         Assert.Equal(instance.Id, Assert.Single(restored.Layers[0].Effects).Id);
         Assert.Equal(instance.Source, restored.Layers[0].Effects[0].Source);
         Assert.Equal(instance.Parameters, restored.Layers[0].Effects[0].Parameters);
+        Assert.Equal(before.Subtitles[0].Karaoke.ToArray(), restored.Subtitles[0].Karaoke.ToArray());
         Assert.True(context.Session.Editor.Undo());
         Assert.Same(before, context.Session.DocumentSnapshot);
     }

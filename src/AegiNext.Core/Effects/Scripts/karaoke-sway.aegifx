@@ -1,0 +1,31 @@
+effect "karaoke-sway" version 3
+short-clip compress
+
+var angle = 16 label "Tilt angle" suggest ["Subtle":8, "Normal":16, "Strong":24]
+var spacing = 60ms label "Untimed letter stagger"
+
+if clip.hasKaraoke
+    scope notes current
+        unit karaoke
+        segment sway flex 1
+            at 0 rotation base ease-out
+            if group.index % 2 == 0
+                at 0.3 rotation offset(-angle) ease-in-out
+                at 0.75 rotation offset(angle / 2) ease-in-out
+            else
+                at 0.3 rotation offset(angle) ease-in-out
+                at 0.75 rotation offset(-angle / 2) ease-in-out
+            end
+            at 1 rotation base
+        end
+    end
+else
+    scope letters current
+        unit grapheme
+        stagger spacing
+        segment tilt fixed 160ms pingpong
+            at 0 rotation base ease-out
+            at 1 rotation offset(angle * (1 - 2 * (group.index % 2)))
+        end
+    end
+end

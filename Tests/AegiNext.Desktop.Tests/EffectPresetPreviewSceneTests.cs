@@ -127,30 +127,27 @@ public sealed class EffectPresetPreviewSceneTests
         Assert.Equal(new MediaTime(5), first.Document.Layers[0].End);
     }
 
-    /// <summary>The complete project is generated using the same business application pipeline for both sentence-level and word-level built-in scripts.</summary>
+    public static TheoryData<string> BuiltinIds => new(BuiltinEffectScripts.Templates.Select(template => template.Script.Id));
+
     [Theory]
-    [InlineData("fade-in")]
-    [InlineData("fade-out")]
-    [InlineData("fade-in-out")]
-    [InlineData("pop-in")]
-    [InlineData("pop-out")]
-    [InlineData("slide-in")]
-    [InlineData("slide-out")]
-    [InlineData("letter-bounce")]
-    [InlineData("letter-pulse")]
+    [MemberData(nameof(BuiltinIds))]
     public void BuiltinEffectsCompileTheirCompleteLayerAndSubtitleResults(string id)
     {
         var scene = EffectPresetPreviewScene.Create(new(), BuiltinEffectScripts.Get(id).Source, CancellationToken.None);
         ProjectValidator.Validate(scene.Document);
 
-        Assert.Empty(scene.Document.Layers[0].Tracks);
-        var instance = Assert.Single(scene.Document.Layers[0].Effects);
-        if (id.StartsWith("letter-", StringComparison.Ordinal))
+        var layer = Assert.Single(scene.Document.Layers);
+        var subtitle = Assert.Single(scene.Document.Subtitles);
+        var instance = Assert.Single(layer.Effects);
+        var plan = EffectScriptCompiler.CompileInstance(EffectScriptParser.Parse(instance.Source), instance, layer, subtitle);
+        Assert.NotEmpty(plan.Channels);
+        Assert.Empty(layer.Tracks);
+        Assert.Empty(subtitle.AnimationRanges);
+        var karaoke = id.StartsWith("karaoke-", StringComparison.Ordinal);
+        Assert.Equal(karaoke ? 10 : 0, subtitle.Karaoke.Length);
+        if (karaoke || id.StartsWith("letter-", StringComparison.Ordinal))
         {
-            var plan = EffectScriptCompiler.CompileInstance(EffectScriptParser.Parse(instance.Source), instance,
-                scene.Document.Layers[0], scene.Document.Subtitles[0]);
             Assert.Equal(10, plan.Ranges.Length);
-            Assert.Empty(scene.Document.Subtitles[0].AnimationRanges);
         }
     }
 

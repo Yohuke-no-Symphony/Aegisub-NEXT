@@ -1,0 +1,25 @@
+effect "karaoke-lift" version 3
+short-clip compress
+
+var height = 20 label "Bounce height"
+var spacing = 60ms label "Untimed letter stagger"
+
+if clip.hasKaraoke
+    scope notes current
+        unit karaoke
+        segment bounce flex 1
+            at 0 position base ease-out
+            at 0.5 position offset(0, -height) ease-in
+            at 1 position base
+        end
+    end
+else
+    scope letters current
+        unit grapheme
+        stagger spacing
+        segment bounce fixed 150ms pingpong
+            at 0 position base ease-out
+            at 1 position offset(0, -height)
+        end
+    end
+end

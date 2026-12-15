@@ -16,6 +16,34 @@
 
 新脚本统一使用 **version 3**；旧版本原文需要改写。旧工程中已有手工动画继续保留。
 
+## 选择内置特效
+
+在**特效预设**按名称选择。下表中的链接可查看实际脚本。要学习 `if`，可以先改动**自适应入场**的时长，再比较**逐字交错**和**关键词强调**如何分别按序号和原文选组。
+
+| 预设 | 动画与参数 |
+|---|---|
+| [虚化渐入](../../src/AegiNext.Core/Effects/Scripts/focus-in.aegifx) | 由模糊透明逐渐变清晰，可调起始模糊半径和时长。 |
+| [循环漂浮](../../src/AegiNext.Core/Effects/Scripts/float-loop.aegifx) | 围绕原位上下浮动，可调周期和高度。 |
+| [逐词翻转](../../src/AegiNext.Core/Effects/Scripts/word-flip.aegifx) | 各词依次绕 X 轴翻转并回摆，可调角度和启动间隔。 |
+| [自适应入场](../../src/AegiNext.Core/Effects/Scripts/smart-in.aegifx) | 实例短于入场时长的两倍时只淡入，达到两倍时上移并缩放回弹。默认分界为 600 ms。 |
+| [平移推近](../../src/AegiNext.Core/Effects/Scripts/pan-zoom.aegifx) | 在 `Direction` 中选择左、右、上、下，移动时逐渐放大。 |
+| [逐字交错](../../src/AegiNext.Core/Effects/Scripts/letter-weave.aegifx) | 相邻字素向相反方向移动、倾斜，再回到原位。 |
+| [关键词强调](../../src/AegiNext.Core/Effects/Scripts/word-accent.aegifx) | `keyword` 留空时放大并着色最后一个词。填入原文后强调所有完整匹配的词。 |
+
+逐词效果按空白分词，标点保留在词内。连续的无空格中文会作为一个词处理。
+
+### 卡拉 OK 变种
+
+脚本通过 `if clip.hasKaraoke` 判断是否有启用的计时。有计时时，只有选区内的完整计时组参与动画，多字一组一起动。没有启用的计时时，前四项按字素错开播放，最后一项按行缩放。添加特效不会生成或改写工程计时。
+
+| 预设 | 每组的动作 |
+|---|---|
+| [卡拉 OK 弹跳](../../src/AegiNext.Core/Effects/Scripts/karaoke-lift.aegifx) | 在该组时长的一半处跳到最高点。 |
+| [卡拉 OK 脉冲](../../src/AegiNext.Core/Effects/Scripts/karaoke-pulse.aegifx) | 快速放大，随后恢复，可单独设置横纵缩放。 |
+| [卡拉 OK 摇摆](../../src/AegiNext.Core/Effects/Scripts/karaoke-sway.aegifx) | 相邻组交替向左、向右倾斜并回摆。 |
+| [卡拉 OK 发光](../../src/AegiNext.Core/Effects/Scripts/karaoke-glow.aegifx) | 激活部分的描边发光，可调颜色、宽度和模糊半径。 |
+| [卡拉 OK 长短音](../../src/AegiNext.Core/Effects/Scripts/karaoke-rhythm.aegifx) | 默认从 500 ms 起上浮并放大，200 ms 至不足 500 ms 弹跳，更短时轻微缩放。两个分界值均可调。 |
+
 ## 草稿预览
 
 选中一个脚本，循环预览当前源码，包括未保存修改。可调整**预览文本**、**时长（秒）**、**预览样式**及声明参数，渲染使用所选样式及应用字体库。试调参数不改写源码默认值，也不保存模板。

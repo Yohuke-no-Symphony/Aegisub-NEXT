@@ -1,0 +1,25 @@
+effect "letter-weave" version 3
+short-clip compress
+
+var duration = 380ms label "Weave duration"
+var spacing = 55ms label "Letter stagger"
+var height = 18 label "Travel distance"
+var angle = 12 label "Tilt angle"
+
+scope letters current
+    unit grapheme
+    stagger spacing
+    segment weave fixed duration
+        at 0 position base ease-out
+        at 0 rotation base ease-out
+        if group.index % 2 == 0
+            at 0.4 position offset(0, -height) ease-in-out
+            at 0.4 rotation offset(-angle) ease-in-out
+        else
+            at 0.4 position offset(0, height) ease-in-out
+            at 0.4 rotation offset(angle) ease-in-out
+        end
+        at 1 position base
+        at 1 rotation base
+    end
+end

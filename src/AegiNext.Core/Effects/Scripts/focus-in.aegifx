@@ -1,0 +1,14 @@
+effect "focus-in" version 3
+short-clip compress
+
+var duration = 400ms label "Duration" suggest ["Fast":200ms, "Normal":400ms, "Slow":800ms]
+var radius = 10 label "Starting blur" suggest ["Soft":4, "Medium":10, "Strong":20]
+
+scope whole current
+    segment focus fixed duration
+        at 0 blur radius ease-out
+        at 1 blur base
+        at 0 opacity 0 ease-out
+        at 1 opacity base
+    end
+end

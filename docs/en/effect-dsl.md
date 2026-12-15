@@ -16,6 +16,34 @@ Open **Edit → Resource Library → Effect Scripts → My scripts** to create o
 
 All new scripts use **version 3**. Earlier source versions must be rewritten; older native projects still retain their existing manual animation.
 
+## Choose a built-in effect
+
+Select a card by name in **Effect presets**. Each link below opens the shipped script. To explore `if`, change the duration of **Adaptive entrance**, then compare how **Alternating letters** and **Word emphasis** select groups by index and by text.
+
+| Preset | Motion and controls |
+|---|---|
+| [Focus in](../../src/AegiNext.Core/Effects/Scripts/focus-in.aegifx) | Fade into focus. Adjust the starting blur radius and duration. |
+| [Floating loop](../../src/AegiNext.Core/Effects/Scripts/float-loop.aegifx) | Drift above and below the original position. Adjust the period and height. |
+| [Word flip](../../src/AegiNext.Core/Effects/Scripts/word-flip.aegifx) | Tilt each word around its X axis and swing back. Adjust the angle and stagger. |
+| [Adaptive entrance](../../src/AegiNext.Core/Effects/Scripts/smart-in.aegifx) | Fade in when the instance is shorter than twice the entrance duration. At or above that threshold (600 ms by default), rise and spring into place. |
+| [Pan and zoom](../../src/AegiNext.Core/Effects/Scripts/pan-zoom.aegifx) | Choose left, right, up, or down in `Direction` to move while zooming in. |
+| [Alternating letters](../../src/AegiNext.Core/Effects/Scripts/letter-weave.aegifx) | Move and tilt adjacent graphemes in opposite directions, then return to the original pose. |
+| [Word emphasis](../../src/AegiNext.Core/Effects/Scripts/word-accent.aegifx) | Leave `keyword` empty to enlarge and tint the last word. Enter text to emphasize every exact word match. |
+
+Word effects split on whitespace and keep punctuation attached. A continuous stretch of Chinese text without spaces counts as one word.
+
+### Karaoke variants
+
+These scripts use `if clip.hasKaraoke` to check for enabled timings. When timings exist, only complete timed groups within the selection animate. Multiple characters in one group move together. Without enabled timings, the first four effects stagger by grapheme and the last pulses by line. Adding a preset leaves project timings unchanged.
+
+| Preset | Motion within each timed group |
+|---|---|
+| [Karaoke bounce](../../src/AegiNext.Core/Effects/Scripts/karaoke-lift.aegifx) | Reach the peak halfway through the note. |
+| [Karaoke pulse](../../src/AegiNext.Core/Effects/Scripts/karaoke-pulse.aegifx) | Grow quickly and settle back. Set horizontal and vertical scale independently. |
+| [Karaoke sway](../../src/AegiNext.Core/Effects/Scripts/karaoke-sway.aegifx) | Alternate the initial tilt between left and right, then swing back. |
+| [Karaoke glow](../../src/AegiNext.Core/Effects/Scripts/karaoke-glow.aegifx) | Light up the active stroke. Adjust the color, width, and blur radius. |
+| [Karaoke rhythm](../../src/AegiNext.Core/Effects/Scripts/karaoke-rhythm.aegifx) | Lift and enlarge notes of at least 500 ms, bounce from 200 ms to under 500 ms, and pulse gently on shorter notes. Both thresholds are adjustable. |
+
 ## Preview a draft
 
 Select one script to loop its current source, including unsaved edits. Adjust **Preview text**, **Duration (seconds)**, **Preview style**, and declared parameters. Rendering uses the selected style and the application font library. Parameter trials do not rewrite source defaults or save the template.

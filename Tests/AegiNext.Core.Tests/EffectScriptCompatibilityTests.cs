@@ -15,6 +15,18 @@ public sealed class EffectScriptCompatibilityTests
     [InlineData("slide-out", false)]
     [InlineData("letter-bounce", true)]
     [InlineData("letter-pulse", true)]
+    [InlineData("focus-in", false)]
+    [InlineData("float-loop", false)]
+    [InlineData("word-flip", true)]
+    [InlineData("smart-in", false)]
+    [InlineData("pan-zoom", false)]
+    [InlineData("letter-weave", true)]
+    [InlineData("word-accent", true)]
+    [InlineData("karaoke-lift", true)]
+    [InlineData("karaoke-pulse", true)]
+    [InlineData("karaoke-sway", true)]
+    [InlineData("karaoke-glow", true)]
+    [InlineData("karaoke-rhythm", true)]
     public void BuiltinRequirementsSeparateTextGroupingFromWholeClipEffects(string id, bool requiresSubtitle)
     {
         Assert.Equal(requiresSubtitle, EffectScriptCompatibility.RequiresSubtitle(BuiltinEffectScripts.Get(id).Script));

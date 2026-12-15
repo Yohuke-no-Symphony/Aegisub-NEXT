@@ -12,9 +12,11 @@ public sealed record EffectScriptLibraryItem(EffectScriptPreset Preset, bool IsB
     public Guid Id => Preset.Id;
     public string Name => Preset.Name;
 
+    internal static string BuiltinNameKey(string id) => "Settings.Effect_" + id;
+
     internal static EffectScriptLibraryItem FromBuiltin(EffectScriptTemplate template)
     {
         var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(template.Script.Id)).AsSpan(0, 16));
-        return new(new(id, Localization.Get("Settings.Effect_" + template.Script.Id), template.Source), true);
+        return new(new(id, Localization.Get(BuiltinNameKey(template.Script.Id)), template.Source), true);
     }
 }
