@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
@@ -25,6 +26,7 @@ internal static class EffectScriptV3Validator
         }
         var symbols = script.Parameters.ToDictionary(parameter => parameter.Name, parameter => parameter.Kind, StringComparer.Ordinal);
         symbols.Add("clip.duration", EffectScriptParameterKind.DURATION);
+        symbols.Add("clip.hasKaraoke", EffectScriptParameterKind.BOOLEAN);
         symbols.Add("effect.duration", EffectScriptParameterKind.DURATION);
         Visit(script.Statements, symbols);
     }
@@ -36,6 +38,8 @@ internal static class EffectScriptV3Validator
             var expressions = statement.Expressions;
             switch (statement.Kind)
             {
+                case EffectScriptStatementKind.FIELD:
+                    throw Error(statement, "Declare scope fields directly inside the scope, before any control flow or animation.");
                 case EffectScriptStatementKind.IF:
                     Require(expressions[0], symbols, EffectScriptParameterKind.BOOLEAN);
                     Visit(statement.Statements, symbols);
@@ -69,8 +73,16 @@ internal static class EffectScriptV3Validator
                     var grouped = new Dictionary<string, EffectScriptParameterKind>(symbols, StringComparer.Ordinal)
                     {
                         ["group.index"] = EffectScriptParameterKind.NUMBER,
-                        ["group.count"] = EffectScriptParameterKind.NUMBER
+                        ["group.count"] = EffectScriptParameterKind.NUMBER,
+                        ["group.text"] = EffectScriptParameterKind.STRING
                     };
+                    if (statement.Statements.Any(field => field.IsKaraokeUnit))
+                    {
+                        ValidateKaraokeStagger(statement);
+                        grouped.Add("group.start", EffectScriptParameterKind.DURATION);
+                        grouped.Add("group.end", EffectScriptParameterKind.DURATION);
+                        grouped.Add("group.duration", EffectScriptParameterKind.DURATION);
+                    }
                     Visit(statement.Statements.Where(child => child.Kind != EffectScriptStatementKind.FIELD).ToImmutableArray(), grouped);
                     break;
                 case EffectScriptStatementKind.SEGMENT:
@@ -113,6 +125,15 @@ internal static class EffectScriptV3Validator
                     }
                     break;
             }
+        }
+    }
+
+    internal static void ValidateKaraokeStagger(EffectScriptStatement scope, MediaTime? resolved = null)
+    {
+        var field = scope.Statements.FirstOrDefault(child => child is { Kind: EffectScriptStatementKind.FIELD, Name: "stagger" });
+        if (field is not null && (resolved ?? field.Expressions[0].Literal?.Duration ?? MediaTime.Zero) != MediaTime.Zero)
+        {
+            throw Error(field, "Karaoke groups use their original start times. The stagger must be zero.");
         }
     }
 

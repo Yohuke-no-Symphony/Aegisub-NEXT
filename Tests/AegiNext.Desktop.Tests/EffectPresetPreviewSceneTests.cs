@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
@@ -8,6 +9,67 @@ namespace AegiNext.Desktop.Tests;
 /// <summary>Verify the isolation requirements, styling guidelines, and actual script prerequisites of the unified examples.</summary>
 public sealed class EffectPresetPreviewSceneTests
 {
+    [Fact]
+    public void PreviewSuppliesTemporaryGraphemeTimingForTheKaraokeBranch()
+    {
+        const string SOURCE = """
+            effect "lyrics" version 3
+            short-clip compress
+            if not clip.hasKaraoke
+                scope fallback subtitle
+                    segment fade flex 1
+                        at 0 opacity 0
+                        at 1 opacity 1
+                    end
+                end
+            else
+                scope lyrics subtitle
+                    unit karaoke
+                    segment pulse flex 1
+                        at 0 scale base
+                        at 1 scale factor(1.2, 1.2)
+                    end
+                end
+            end
+            """;
+        var options = new EffectPresetPreviewOptions { Text = "夜🎤e\u0301", Duration = new(2) };
+        var scene = EffectPresetPreviewScene.Create(options, SOURCE, CancellationToken.None);
+        var subtitle = Assert.Single(scene.Document.Subtitles);
+        var layer = Assert.Single(scene.Document.Layers);
+        var instance = Assert.Single(layer.Effects);
+        var plan = EffectScriptCompiler.CompileInstance(EffectScriptParser.Parse(SOURCE), instance, layer, subtitle);
+
+        Assert.Equal(new[] { "夜", "🎤", "e\u0301" }, subtitle.Karaoke.Select(clip => subtitle.Text.Substring(clip.Utf16Start, clip.Utf16Length)));
+        Assert.Equal(new MediaTime[] { new(0), new(2, 3), new(4, 3) }, plan.Channels.Select(channel => channel.Start));
+        Assert.Equal(options.Duration, plan.Channels[^1].End);
+        Assert.Empty(subtitle.AnimationRanges);
+        Assert.Empty(layer.Tracks);
+        Assert.Equal(SOURCE, instance.Source);
+    }
+
+    [Fact]
+    public void PreviewOnlyGeneratesTimingWhenABoundUnitUsesKaraoke()
+    {
+        const string SOURCE = """
+            effect "dynamic-unit" version 3
+            short-clip compress
+            var mode = "word" options ["Words": "word", "Lyrics": "karaoke"]
+            scope lyrics current
+                unit mode # unit karaoke
+                segment pulse flex 1
+                    at 0 scale base
+                    at 1 scale factor(1.2, 1.2)
+                end
+            end
+            """;
+        var parameters = ImmutableDictionary<string, EffectScriptParameterValue>.Empty.Add("mode", EffectScriptParameterValue.FromString("karaoke"));
+        var withTiming = EffectPresetPreviewScene.Create(new(), SOURCE, null, CancellationToken.None, parameters);
+        var ordinary = EffectPresetPreviewScene.Create(new(), SOURCE, CancellationToken.None);
+
+        Assert.NotEmpty(Assert.Single(withTiming.Document.Subtitles).Karaoke);
+        Assert.Empty(Assert.Single(ordinary.Document.Subtitles).Karaoke);
+    }
+
     /// <summary>In the default scenario, conventional text, one-second duration, and independent logical styles are used as references.</summary>
     [Fact]
     public void DefaultSceneFreezesTheStandardExampleAndSamplesItsMidpoint()

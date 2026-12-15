@@ -20,6 +20,8 @@
 
 选中一个脚本，循环预览当前源码，包括未保存修改。可调整**预览文本**、**时长（秒）**、**预览样式**及声明参数，渲染使用所选样式及应用字体库。试调参数不改写源码默认值，也不保存模板。
 
+脚本声明 `unit karaoke` 时，资源库预览会把示例时长按完整字素等分。临时计时只用于预览。应用到工程时，脚本直接读取字幕中已启用的卡拉 OK 计时。
+
 使用播放／暂停、循环和进度条检查帧。预览区空格切换播放，文本输入保留正常空格。Cmd/Ctrl＋滚轮缩放，左键拖动平移；切换页面暂停播放。源码停止输入约 200 ms 后更新，错误只显示在预览区。非法参数保留原文，Esc 只恢复当前字段。
 
 导出窗口读取打开时已保存的个人资源。要分享草稿，请先保存。在**导入与导出 → 导出…**中选择**脚本原文（.aegifx）**，再勾选个人或内置脚本。详见[导出资源](workbench.md#导出资源)。
@@ -70,13 +72,15 @@ end
 
 上面的循环示例需要字幕至少包含三个完整字素。`if / elif / else / end` 与 `for i in range(start, stop[, step]) / end` 在对应层级展开作用域、段或关键帧。循环为整数半开区间，索引只读，步长不能为零；所有分支检查语法、符号和类型，仅命中分支求值。空分支透传，不支持赋值、while、文件访问、自定义函数或逐帧控制流。
 
-`clip.duration` 是父片段时长，`effect.duration` 是实例时长。分组后，`group.index` 表示过滤空白、应用 `order` 后从零开始的启动顺序，`group.count` 为组数；它们可控制该组的段和关键帧，不能配置当前作用域如何分组。
+`clip.duration` 是父片段时长，`effect.duration` 是实例时长。用 `if clip.hasKaraoke` 判断整句字幕是否有已启用的卡拉 OK 计时，只有停用组时结果为 `false`。
+
+分组后，`group.index` 是过滤空白、应用 `order` 后从零开始的序号，`group.count` 为组数，`group.text` 是当前组的原文。例如 `if group.text == "星"` 只匹配整组文字恰好为「星」的组。这些变量可控制组内的段和关键帧，不能用于设置当前作用域的分组、顺序或延迟。
 
 ## 组合特效实例
 
 手工动画行与启用的实例按照统一特效栈自下而上执行；没有自定义顺序的片段仍以手工动画在下、实例在上。脚本通道读取同一帧的上游值：factor 乘以上游动画，offset 在其上相加，绝对值覆盖；手工行在执行时以当前帧采样值替换其完整目标。未声明区间以及实例半开时段之外的帧透传。交换行可能改变结果，禁用或删除实例会露出其上游贡献。
 
-移动保持时长，裁剪或改长后重新分配 fixed／flex。父片段裁剪取实例交集，空交集删除；拉伸同比例映射时间。复制、拆分产生新实例 ID。修改文字会根据当前原文重新生成临时分组；删除实例引用的父文字范围会删除对应实例。
+移动保持时长。裁剪或改长后，普通分组重新分配 fixed／flex，卡拉 OK 分组保留原计时进度。裁剪父片段时保留与实例重叠的时段，删除没有交集的实例。拉伸按比例映射时间。复制、拆分产生新实例 ID。修改文字会根据当前原文重新生成临时分组。删除实例引用的父文字范围会删除对应实例。
 
 ## 文字分组
 
@@ -98,6 +102,7 @@ end
 |---|---|
 | `group` | 整个目标为一组；默认值 |
 | `grapheme` | 每个非空白完整字素为一组；跳过空格与硬换行 |
+| `karaoke` | 每个完整落在目标范围内的已启用卡拉 OK 计时组共用一个轴心，按自己的起止时间播放 |
 | `chunk(2)` | 每个硬行内连续两个字素一组；行内空格算字素且随组变换；末尾不足两个仍保留 |
 | `word` | 连续非空白文字为一组，标点附着在词上；没有空格的中文整段为一个词组 |
 | `line` | 每个显式 LF 或 CRLF 行为一组，不包含行末换行 |
@@ -114,13 +119,30 @@ end
 
 ### 启动顺序与视觉状态
 
-默认是 `delay 0ms`、`stagger 0ms`、`order forward`、`state normal`。过滤空白并确定顺序后，组序号 `i` 从零开始，该组启动时间为：
+默认是 `delay 0ms`、`stagger 0ms`、`order forward`、`state normal`。除 `unit karaoke` 外，各组按下式启动，`i` 是从零开始的组序号。
 
 ```text
 特效实例起点 + delay + i × stagger
 ```
 
-实例时间使用包含 `AnimationOffset` 的图层内容时钟。`order reverse` 反转组的启动顺序，不改变字幕文字。`delay` 和 `stagger` 必须非负。各作用域使用自己声明的状态；即使面板选中其他状态，省略 `state` 仍为普通状态。`state active`、`state inactive` 作用于已有卡拉 OK 绘制通道，不创建逐字计时，也不改变字形几何。
+实例时间使用包含 `AnimationOffset` 的图层内容时钟。普通分组下，`order reverse` 反转组的启动顺序，保留原文顺序。`delay` 和 `stagger` 必须非负。各作用域使用自己声明的状态。即使面板选中其他状态，省略 `state` 仍为普通状态。`state active`、`state inactive` 作用于已有卡拉 OK 绘制通道，不创建逐字计时，也不改变字形几何。
+
+### 跟随卡拉 OK 计时
+
+在 `scope` 中声明 `unit karaoke`，让同一计时组的文字一起运动。脚本会跳过仅部分选中的组、纯空白组、停用组和未计时文字。即使 `clip.hasKaraoke` 为真，选区中也可能没有完整组，此时该作用域不改变画面。
+
+只有明确指定 `unit karaoke`，才能在组内的段和关键帧中读取以下时长变量。若已有名为 `karaoke` 的参数，`unit karaoke` 仍引用该参数，请用 `unit "karaoke"` 明确指定计时分组。
+
+| 变量 | 含义 |
+|---|---|
+| `group.start`、`group.end` | 相对字幕可见起点的开始和结束时间。裁剪后开始时间可能为负 |
+| `group.duration` | 原计时组的完整时长，等于 `group.end - group.start` |
+
+组序号默认按正文排列，`order reverse` 只反转序号。每组从自己的起点计算 `delay`，`stagger` 必须省略或为零。原有空档、重叠和倒序演唱都会保留。拖动计时后动画自动跟随。
+
+在[跟唱弹跳示例](../en/examples/effects/grouped-karaoke.aegifx)中，若「夜空」共用 0–500 ms 的计时，两字会在 250 ms 一起到达最高点。将特效实例的起点裁到 250 ms，第一帧就显示最高点。整句没有启用计时时，示例改为整句淡入。
+
+[按时长选择动画的示例](../en/examples/effects/grouped-karaoke-duration.aegifx)使用 `if / elif / else` 判断每组的时长。达到 500 ms 的组大幅放大，达到 200 ms 且不足 500 ms 的组向上弹跳，更短的组小幅放大。
 
 ### 固定重复与弹性循环
 
@@ -139,7 +161,7 @@ end
 
 ### 短片段规则
 
-不同文字组可以展开不同的段。设 `Fi` 是该组固定总时长，`Qi` 是考虑 flex 权重后，保证每个循环段至少一个完整周期所需的最小弹性时长。对 `N` 组、实例时长 `T`：
+每个展开后非空的组都需要关键帧。只有固定段时，最后一段结束后恢复上游动画。设 `Fi` 是该组固定总时长，`Qi` 是考虑 flex 权重后，保证每个循环段至少一个完整周期所需的最小弹性时长。普通分组按组数 `N` 和实例时长 `T` 共同计算压缩比例。
 
 ```text
 E = delay + max(N − 1, 0) × stagger + max(Fi + Qi)
@@ -147,6 +169,8 @@ k = T < E 时取 T / E，否则为 1
 ```
 
 `reject` 在 `T < E` 时拒绝应用；`compress` 将 delay、stagger、固定时长和 cycle 周期统一乘以 `k`。所有组共用压缩后的动画窗口，各组扣除自己的固定总时长，再按自己的 flex 权重分配剩余时长。非循环段压缩为零时，折叠的关键帧值必须一致；空展开直接透传上游结果。
+
+`unit karaoke` 对每个计时组独立计算，取 `N = 1`、`T = group.duration`。使用 `compress` 时，短音不会压缩其他组的动画。使用 `reject` 时，任一组时长不足都会拒绝整次应用。
 
 ## 属性与值
 
@@ -186,7 +210,7 @@ k = T < E 时取 T / E，否则为 1
 
 ## 原生工程与 ASS 交换
 
-工程格式 v19 将源码快照和强类型参数与手工动画分别保存；支持的旧工程加载为空实例集合。保存 `.aeginext` 才能完整保留可编辑实例。
+原生工程将源码快照和强类型参数与手工动画分别保存。保存 `.aeginext` 才能完整保留可编辑实例。卡拉 OK 分组沿用脚本 v3，分享含新语法的工程或脚本时，接收方也需要使用支持这些语法的客户端。
 
 预览和视频导出使用原生有序栈。ASS 使用临时采样投影，不修改工程，并报告 `Ass.EffectInstances`：ASS 无法保留源码、参数和实例身份。已有采样和几何有损提示继续生效，范围平移及透视可能无法表达。SRT 及仅封装字幕路径对启用的视觉实例报告 `Srt.EffectInstances`；禁用实例不贡献画面。详见 [ASS 互转换能力](ass-compatibility.md)。
 
@@ -202,6 +226,8 @@ k = T < E 时取 T / E，否则为 1
 - [内置逐字弹跳](../../src/AegiNext.Core/Effects/Scripts/letter-bounce.aegifx)
 - [内置逐字放大往返](../../src/AegiNext.Core/Effects/Scripts/letter-pulse.aegifx)
 - [按单词分组](../en/examples/effects/grouped-words.aegifx)
+- [按卡拉 OK 计时弹跳，无计时时整句淡入](../en/examples/effects/grouped-karaoke.aegifx)
+- [根据卡拉 OK 分段时长选择动画](../en/examples/effects/grouped-karaoke-duration.aegifx)
 - [两个字素一组](../en/examples/effects/grouped-pairs.aegifx)
 - [按字面分隔符分组](../en/examples/effects/grouped-split.aegifx)
 - [按硬行分组](../en/examples/effects/grouped-lines.aegifx)

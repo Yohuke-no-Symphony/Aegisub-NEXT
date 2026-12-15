@@ -202,7 +202,7 @@ public static class EffectScriptValidator
 
     private static void ValidateUnit(EffectScriptUnit unit, int line, int column)
     {
-        if (!Enum.IsDefined(unit.Kind) || unit.Count <= 0 || unit.Delimiters.IsDefault ||
+        if (!Enum.IsDefined(unit.Kind) || unit.Kind == EffectScriptUnitKind.KARAOKE || unit.Count <= 0 || unit.Delimiters.IsDefault ||
             unit.Kind != EffectScriptUnitKind.CHUNK && unit.Count != 1 ||
             (unit.Kind == EffectScriptUnitKind.SPLIT ? unit.Delimiters.IsEmpty : !unit.Delimiters.IsEmpty))
         {

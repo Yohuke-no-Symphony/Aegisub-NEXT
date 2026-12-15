@@ -6,8 +6,9 @@ namespace AegiNext.Core.Effects;
 /// <summary>Provides syntax highlighting and contextual completions for effect-script editors.</summary>
 public static class EffectScriptLanguage
 {
-    private static readonly Regex tokens = new("#[^\\r\\n]*|\"(?:\\\\[^\\r\\n]|[^\"\\\\\\r\\n])*\"?|mask-node\\(\\s*\\d+\\s*,\\s*\\d+\\s*\\)\\.(?:position|in-handle|out-handle)|[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:ms|s)?|[A-Za-z_][A-Za-z0-9_-]*|\\s+|.",
+    private static readonly Regex tokens = new("#[^\\r\\n]*|\"(?:\\\\[^\\r\\n]|[^\"\\\\\\r\\n])*\"?|mask-node\\(\\s*\\d+\\s*,\\s*\\d+\\s*\\)\\.(?:position|in-handle|out-handle)|[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:ms|s)?|(?:clip|effect|group)\\.[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_-]*|\\s+|.",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+    private static readonly Regex karaokeParameter = new(@"(?m)^\s*var\s+karaoke\s*=", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly Regex keyPrefix = new(@"^\s*at\s+(?:\([^)]*\)|\S+)\s+", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly Regex selectorWhitespace = new(@"mask-node\(\s*(\d+)\s*,\s*(\d+)\s*\)", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly HashSet<string> keywords =
@@ -18,12 +19,14 @@ public static class EffectScriptLanguage
     ];
     private static readonly HashSet<string> scopeFields = ["unit", "delay", "stagger", "order", "state"];
     private static readonly string[] units = ["group", "grapheme", "chunk(2)", "word", "line", "paragraph", "split(\"、\", \",\")"];
+    private static readonly string[] timingProperties = ["group.start", "group.end", "group.duration"];
     private static readonly string[] interpolation = ["linear", "hold", "ease-in", "ease-out", "ease-in-out", "power(2)"];
 
     /// <summary>Classifies the source by UTF-16 range, including incomplete drafts.</summary>
     public static IReadOnlyList<EffectScriptSyntaxToken> Tokenize(string source)
     {
         ArgumentNullException.ThrowIfNull(source);
+        var hasKaraokeParameter = karaokeParameter.IsMatch(source);
         var result = new List<EffectScriptSyntaxToken>();
         foreach (Match match in tokens.Matches(source))
         {
@@ -32,7 +35,9 @@ public static class EffectScriptLanguage
             {
                 '#' => EffectScriptSyntaxKind.COMMENT,
                 '"' => EffectScriptSyntaxKind.STRING,
-                _ when keywords.Contains(value) => EffectScriptSyntaxKind.KEYWORD,
+                _ when keywords.Contains(value) || value == "karaoke" && !hasKaraokeParameter => EffectScriptSyntaxKind.KEYWORD,
+                _ when value is "clip.duration" or "clip.hasKaraoke" or "effect.duration" or "group.index" or "group.count" or "group.text" ||
+                    timingProperties.Contains(value, StringComparer.Ordinal) => EffectScriptSyntaxKind.PROPERTY,
                 _ when EffectScriptPropertyMetadata.TryGetProperty(value, out _) || value == "mask-node" => EffectScriptSyntaxKind.PROPERTY,
                 _ when value is "base" or "offset" or "factor" or "rgba" or "vec2" or "vec3" or "range" or "chunk" or "split" => EffectScriptSyntaxKind.FUNCTION,
                 _ when interpolation.Contains(value, StringComparer.Ordinal) || value == "power" => EffectScriptSyntaxKind.INTERPOLATION,
@@ -138,7 +143,7 @@ public static class EffectScriptLanguage
                 }
                 else
                 {
-                    if (context.VersionTwo && !context.ScopeHasSegments)
+                    if (context.VersionTwo && !context.ScopeBodyStarted)
                     {
                         AddScopeFields(candidates, context);
                     }
@@ -163,10 +168,10 @@ public static class EffectScriptLanguage
             candidates.Add(("subtitle", EffectScriptCompletionHint.TARGET));
             candidates.Add(("range(1,1)", EffectScriptCompletionHint.TARGET));
         }
-        else if (context.VersionTwo && context.Block == "scope" && !context.ScopeHasSegments && words.Length == 1 &&
+        else if (context.VersionTwo && context.Block == "scope" && !context.ScopeBodyStarted && words.Length == 1 &&
                  !context.ScopeFields.Contains(words[0]))
         {
-            AddScopeFieldValues(candidates, words[0]);
+            AddScopeFieldValues(candidates, words[0], context);
         }
         else if (words[0] == "segment" && words.Length == 2 && (!context.VersionTwo || context.Block == "scope"))
         {
@@ -226,16 +231,31 @@ public static class EffectScriptLanguage
             candidates.Add(("options [\"Fast\": 50ms, \"Slow\": 200ms]", EffectScriptCompletionHint.OPTIONS));
             candidates.Add(("suggest [\"Fast\": 50ms, \"Slow\": 200ms]", EffectScriptCompletionHint.SUGGEST));
         }
-        if (context.VersionThree && words.FirstOrDefault() is "at" or "if" or "elif" or "for" or "delay" or "stagger" or "segment")
+        if (context.VersionThree && words.FirstOrDefault() is "at" or "if" or "elif" or "for" or "delay" or "stagger" or "segment" &&
+            !(context.KaraokeGrouping && words[0] == "stagger"))
         {
             candidates.AddRange(Regex.Matches(source[..lineStart], @"(?m)^\s*var\s+([A-Za-z_][A-Za-z0-9_]*)")
                 .Select(match => (match.Groups[1].Value, EffectScriptCompletionHint.PARAMETER)));
             candidates.Add(("clip.duration", EffectScriptCompletionHint.CONTEXT));
             candidates.Add(("effect.duration", EffectScriptCompletionHint.CONTEXT));
-            if (context.Block is not null)
+            var conditional = words[0] is "if" or "elif";
+            if (conditional)
+            {
+                candidates.Add(("clip.hasKaraoke", EffectScriptCompletionHint.CONTEXT));
+            }
+            if (context.Block is not null && (conditional || words[0] == "at" && context.Block == "segment" ||
+                words[0] == "segment" && words.Length >= 3 || words[0] == "for" && before.Contains("range(", StringComparison.Ordinal)))
             {
                 candidates.Add(("group.index", EffectScriptCompletionHint.CONTEXT));
                 candidates.Add(("group.count", EffectScriptCompletionHint.CONTEXT));
+                if (conditional)
+                {
+                    candidates.Add(("group.text", EffectScriptCompletionHint.CONTEXT));
+                }
+                if (context.KaraokeGrouping)
+                {
+                    candidates.AddRange(timingProperties.Select(name => (name, EffectScriptCompletionHint.CONTEXT)));
+                }
             }
         }
 
@@ -273,7 +293,9 @@ public static class EffectScriptLanguage
         var versionThree = false;
         var hasHeader = false;
         var hasShortClip = false;
-        var hasSegments = false;
+        var scopeBodyStarted = false;
+        var karaokeGrouping = false;
+        var hasKaraokeParameter = karaokeParameter.IsMatch(source);
         var explicitRange = false;
         var textRange = false;
         var state = SubtitleAnimationState.NORMAL;
@@ -297,13 +319,15 @@ public static class EffectScriptLanguage
             }
             else if (words[0] is "if" or "for")
             {
+                scopeBodyStarted |= blocks.Contains("scope");
                 blocks.Add(words[0]);
             }
             else if (versionTwo && words[0] == "scope" && !blocks.Contains("scope") && !blocks.Contains("segment"))
             {
                 blocks.Add("scope");
                 fields.Clear();
-                hasSegments = false;
+                scopeBodyStarted = false;
+                karaokeGrouping = false;
                 explicitRange = words.Length >= 3 && words[2].StartsWith("range(", StringComparison.Ordinal);
                 textRange = explicitRange;
                 state = SubtitleAnimationState.NORMAL;
@@ -311,7 +335,7 @@ public static class EffectScriptLanguage
             else if (words[0] == "segment" && (blocks.Count == 0 && !versionTwo || blocks.Contains("scope") && !blocks.Contains("segment")))
             {
                 blocks.Add("segment");
-                hasSegments = true;
+                scopeBodyStarted = true;
             }
             else if (words[0] == "end" && words.Length == 1 && blocks.Count > 0)
             {
@@ -320,17 +344,20 @@ public static class EffectScriptLanguage
                 if (closing == "scope")
                 {
                     fields.Clear();
-                    hasSegments = false;
+                    scopeBodyStarted = false;
+                    karaokeGrouping = false;
                     textRange = false;
                     state = SubtitleAnimationState.NORMAL;
                 }
             }
-            else if (blocks.Contains("scope") && !blocks.Contains("segment") && scopeFields.Contains(words[0]))
+            else if (!scopeBodyStarted && blocks.Contains("scope") && scopeFields.Contains(words[0]))
             {
                 fields.Add(words[0]);
                 if (words.Length >= 2 && words[0] == "unit")
                 {
                     textRange = explicitRange || words[1] != "group";
+                    karaokeGrouping = versionThree && words.Length == 2 &&
+                        (words[1] == "\"karaoke\"" || words[1] == "karaoke" && !hasKaraokeParameter);
                 }
                 else if (words.Length >= 2 && words[0] == "state")
                 {
@@ -343,7 +370,8 @@ public static class EffectScriptLanguage
                 }
             }
         }
-        return new(versionTwo, hasHeader, hasShortClip, blocks.LastOrDefault(block => block is "scope" or "segment"), fields, hasSegments, textRange, state, versionThree);
+        return new(versionTwo, hasHeader, hasShortClip, blocks.LastOrDefault(block => block is "scope" or "segment"),
+            fields, scopeBodyStarted, textRange, state, versionThree, karaokeGrouping, hasKaraokeParameter);
     }
 
     private static IEnumerable<string> PropertyCandidates(EffectScriptLanguageContext context)
@@ -363,12 +391,16 @@ public static class EffectScriptLanguage
         {
             candidates.Add(("unit grapheme", EffectScriptCompletionHint.UNIT));
             candidates.Add(("unit group", EffectScriptCompletionHint.UNIT));
+            if (context.VersionThree)
+            {
+                candidates.Add(("unit " + context.KaraokeUnit, EffectScriptCompletionHint.UNIT));
+            }
         }
         if (!context.ScopeFields.Contains("delay"))
         {
             candidates.Add(("delay 0ms", EffectScriptCompletionHint.DELAY));
         }
-        if (!context.ScopeFields.Contains("stagger"))
+        if (!context.ScopeFields.Contains("stagger") && !context.KaraokeGrouping)
         {
             candidates.Add(("stagger 60ms", EffectScriptCompletionHint.STAGGER));
         }
@@ -382,18 +414,27 @@ public static class EffectScriptLanguage
         }
     }
 
-    private static void AddScopeFieldValues(List<(string Text, EffectScriptCompletionHint Hint)> candidates, string field)
+    private static void AddScopeFieldValues(List<(string Text, EffectScriptCompletionHint Hint)> candidates, string field, EffectScriptLanguageContext context)
     {
         switch (field)
         {
             case "unit":
                 candidates.AddRange(units.Select(value => (value, EffectScriptCompletionHint.UNIT)));
+                if (context.VersionThree)
+                {
+                    candidates.Add((context.KaraokeUnit, EffectScriptCompletionHint.UNIT));
+                }
                 break;
             case "delay":
                 candidates.Add(("0ms", EffectScriptCompletionHint.DELAY));
                 candidates.Add(("100ms", EffectScriptCompletionHint.DELAY));
                 break;
             case "stagger":
+                if (context.KaraokeGrouping)
+                {
+                    candidates.Add(("0ms", EffectScriptCompletionHint.STAGGER));
+                    break;
+                }
                 candidates.Add(("60ms", EffectScriptCompletionHint.STAGGER));
                 candidates.Add(("300ms", EffectScriptCompletionHint.STAGGER));
                 break;

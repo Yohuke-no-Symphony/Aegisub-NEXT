@@ -1,0 +1,23 @@
+# Bounce each timed lyric as a unit. Untimed subtitles fade in as a whole.
+effect "karaoke-bounce" version 3
+short-clip compress
+
+var height = 20 label "弹跳高度"
+
+if clip.hasKaraoke
+    scope lyrics subtitle
+        unit karaoke
+        segment bounce flex 1
+            at 0 position base ease-out
+            at 0.5 position offset(0, -height) ease-in
+            at 1 position base
+        end
+    end
+else
+    scope fallback subtitle
+        segment fade fixed 300ms
+            at 0 opacity 0
+            at 1 opacity base
+        end
+    end
+end

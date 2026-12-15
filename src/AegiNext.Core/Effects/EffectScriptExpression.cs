@@ -8,4 +8,7 @@ public sealed record EffectScriptExpression(EffectScriptExpressionKind Kind, str
 {
     internal EffectScriptRational? ExactNumber { get; init; }
     public EffectScriptParameterValue? Literal { get; init; }
+
+    internal bool ReadsKaraokeState => Kind == EffectScriptExpressionKind.NAME && Text == "clip.hasKaraoke" ||
+        Arguments.Any(argument => argument.ReadsKaraokeState);
 }

@@ -8,6 +8,58 @@ namespace AegiNext.SubtitleFormats.Tests;
 public sealed class EffectInstanceAssExportTests
 {
     [Fact]
+    public void KaraokeEffectSamplesEachOriginalGroupAndExportsItsTimingWithoutBaking()
+    {
+        var line = new SubtitleLine
+        {
+            Text = "夜空中", End = new(2), Style = new() { FontSize = 20 },
+            Karaoke =
+            [
+                new(0, 2, new(1, 4), new(3, 4), SceneColor.White),
+                new(2, 1, new(1), new(3, 2), SceneColor.White)
+            ]
+        };
+        var effect = new EffectInstance
+        {
+            Name = "Pulse", End = line.End, Source = """
+                effect "lyric-pulse" version 3
+                short-clip compress
+                scope lyrics subtitle
+                    unit karaoke
+                    segment pulse flex 1
+                        at 0 font-size base
+                        at 0.5 font-size factor(2)
+                        at 1 font-size base
+                    end
+                end
+                """
+        };
+        var layer = new ProjectLayer { SubtitleId = line.Id, End = line.End, Effects = [effect] };
+        var document = new ProjectDocument { Subtitles = [line], Layers = [layer] };
+
+        var projection = AssEffectInstanceProjection.Create(document, ImmutableArray.CreateBuilder<SubtitleFormatDiagnostic>());
+        var written = AssSubtitleFormat.Write(document);
+        var imported = Assert.Single(AssSubtitleFormat.Parse(written.Text).Lines);
+
+        Assert.Equal(line.Karaoke.Select(group => (group.Utf16Start, group.Utf16Length, group.Start, group.End)),
+            imported.Karaoke.Select(group => (group.Utf16Start, group.Utf16Length, group.Start, group.End)));
+        Assert.Contains(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.EffectInstances");
+        Assert.Contains("\\t(", written.Text, StringComparison.Ordinal);
+        foreach (var group in line.Karaoke)
+        {
+            var range = Assert.Single(projection.Subtitles[0].AnimationRanges,
+                value => value.Utf16Start == group.Utf16Start && value.Utf16Length == group.Utf16Length);
+            var track = Assert.Single(projection.Layers[0].Tracks, value => value.Target.TextRangeId == range.Id);
+            Assert.Equal(40, SceneEvaluator.EvaluateScalarTrack(track, (group.Start + group.End) / 2), 6);
+            Assert.Equal(20, SceneEvaluator.EvaluateScalarTrack(track, new(7, 8)), 6);
+        }
+        Assert.Same(line, document.Subtitles[0]);
+        Assert.Same(effect, Assert.Single(document.Layers[0].Effects));
+        Assert.Empty(line.AnimationRanges);
+        Assert.Empty(layer.Tracks);
+    }
+
+    [Fact]
     public void MixedInlineTypographyIsSampledPerSafeTextRunWithoutChangingTheSource()
     {
         var line = new SubtitleLine

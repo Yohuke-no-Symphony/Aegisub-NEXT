@@ -1,4 +1,5 @@
 using AegiNext.Core.Editing;
+using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 
@@ -6,6 +7,101 @@ namespace AegiNext.Application.Tests;
 
 public sealed class EffectInstanceLifecycleTests
 {
+    private const string KARAOKE_SOURCE = """
+        effect "timed-lyrics" version 3
+        short-clip compress
+        if clip.hasKaraoke
+            scope lyrics subtitle
+                unit karaoke
+                segment lift flex 1
+                    at 0 position base
+                    at 1 position offset(0, -20)
+                end
+            end
+        end
+        """;
+
+    [Fact]
+    public void KaraokeGroupsStayEditableAfterReloadAndFollowSubtitleStretch()
+    {
+        var editor = new ProjectEditor(EffectInstanceTestSources.Document());
+        var id = editor.Snapshot.Subtitles[0].Id;
+        editor.CreateKaraokeClip(id, 1, 2, new(1, 3), new(5, 3));
+        editor.AddEffectInstances(id, "Lyrics", KARAOKE_SOURCE);
+        var saved = editor.Snapshot;
+
+        var loaded = ProjectStore.Deserialize(ProjectStore.Serialize(saved));
+
+        Assert.Equal(Assert.Single(saved.Subtitles[0].Karaoke), Assert.Single(loaded.Subtitles[0].Karaoke));
+        Assert.Equal(KARAOKE_SOURCE, Assert.Single(loaded.Layers[0].Effects).Source);
+        Assert.Empty(loaded.Layers[0].Tracks);
+        Assert.Empty(loaded.Subtitles[0].AnimationRanges);
+        var reopened = new ProjectEditor(loaded);
+        reopened.SetSubtitleTiming(id, new(0), new(8), TimelineEditMode.STRETCH);
+        var plan = Assert.Single(new PreparedProjectScene(reopened.Snapshot).GetEffectPlans(id));
+        var group = Assert.Single(plan.Ranges);
+        var channel = Assert.Single(plan.Channels);
+        Assert.Equal((1, 2), (group.Utf16Start, group.Utf16Length));
+        Assert.Equal(new MediaTime(2, 3), channel.Start);
+        Assert.Equal(new MediaTime(10, 3), channel.End);
+    }
+
+    [Fact]
+    public void CachedKaraokePlanFollowsTimingHistorySplitsMergesAndEnablement()
+    {
+        var editor = new ProjectEditor(EffectInstanceTestSources.Document());
+        var id = editor.Snapshot.Subtitles[0].Id;
+        editor.CreateKaraokeClip(id, 0, 2, new(1), new(2));
+        var groupId = Assert.Single(editor.Snapshot.Subtitles[0].Karaoke).Id;
+        editor.AddEffectInstances(id, "Lyrics", KARAOKE_SOURCE);
+        var cache = new EffectCompilationCache();
+        CompiledEffectScript Plan() => Assert.Single(new PreparedProjectScene(editor.Snapshot, cache).GetEffectPlans(id));
+
+        Assert.Equal(new MediaTime(1), Assert.Single(Plan().Channels).Start);
+        editor.SetKaraokeClipRange(id, groupId, new(2), new(4));
+        Assert.Equal(new MediaTime(2), Assert.Single(Plan().Channels).Start);
+        Assert.True(editor.Undo());
+        Assert.Equal(new MediaTime(1), Assert.Single(Plan().Channels).Start);
+        Assert.True(editor.Redo());
+        Assert.Equal(new MediaTime(2), Assert.Single(Plan().Channels).Start);
+
+        editor.SplitKaraokeClipIntoGraphemes(id, groupId);
+        Assert.Equal(new MediaTime[] { new(2), new(3) }, Plan().Channels.Select(channel => channel.Start));
+        editor.MergeKaraokeClips(id, groupId, editor.Snapshot.Subtitles[0].Karaoke[1].Id);
+        Assert.Equal(2, Assert.Single(Plan().Ranges).Utf16Length);
+        editor.SetSubtitleKaraokeEnabled(id, false);
+        Assert.Empty(Plan().Channels);
+        editor.SetSubtitleKaraokeEnabled(id, true);
+        Assert.Equal(new MediaTime(4), Assert.Single(Plan().Channels).End);
+    }
+
+    [Fact]
+    public void AShortKaraokeGroupInTheSecondTargetRejectsTheEntireBatch()
+    {
+        var document = EffectInstanceTestSources.Document(2);
+        document = document with
+        {
+            Subtitles =
+            [
+                document.Subtitles[0] with { Karaoke = [new(0, 2, new(0), new(1), SceneColor.White)] },
+                document.Subtitles[1] with { Karaoke = [new(0, 2, new(0), new(1, 10), SceneColor.White)] }
+            ]
+        };
+        var source = EffectInstanceTestSources.GROUPED
+            .Replace("unit grapheme", "unit karaoke", StringComparison.Ordinal)
+            .Replace("short-clip compress", "short-clip reject", StringComparison.Ordinal);
+        var editor = new ProjectEditor(document);
+        editor.AddEffectInstances(document.Layers[0].Id, "Lyrics", source);
+        Assert.True(editor.Undo());
+
+        Assert.Throws<EffectScriptException>(() => editor.AddEffectInstances(
+            document.Layers.Select(layer => layer.Id).ToArray(), "Lyrics", source));
+
+        Assert.Same(document, editor.Snapshot);
+        Assert.False(editor.CanUndo);
+        Assert.True(editor.CanRedo);
+    }
+
     [Fact]
     public void CropIntersectsInstanceWindowsAndRemovesEmptyIntersectionsWithoutBaking()
     {

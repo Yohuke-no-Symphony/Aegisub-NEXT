@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
 
 namespace AegiNext.Core.Effects;
 
@@ -62,6 +63,9 @@ public static class EffectScriptGroupResolver
             case EffectScriptUnitKind.SPLIT:
                 AddSplit(scope, text, boundaries, start, end, groups);
                 break;
+            case EffectScriptUnitKind.KARAOKE:
+                AddKaraoke(scope, subtitle, boundaries, start, end, groups);
+                break;
             default:
                 throw Error(scope, "Unknown text grouping unit.");
         }
@@ -111,6 +115,27 @@ public static class EffectScriptGroupResolver
                 return (boundaries[(int)first], boundaries[(int)last]);
             default:
                 throw Error(scope, "Unknown text grouping target.");
+        }
+    }
+
+    private static void AddKaraoke(EffectScriptScope scope, SubtitleLine subtitle, SubtitleTextBoundaries boundaries,
+        int start, int end, ImmutableArray<EffectScriptTextGroup>.Builder groups)
+    {
+        var previousEnd = 0;
+        foreach (var segment in subtitle.Karaoke)
+        {
+            if (segment.Utf16Start < previousEnd || segment.Utf16Length <= 0 ||
+                segment.Utf16Length > subtitle.Text.Length - segment.Utf16Start ||
+                !boundaries.Contains(segment.Utf16Start) || !boundaries.Contains(segment.Utf16Start + segment.Utf16Length) ||
+                segment.Start < MediaTime.Zero || segment.Start >= segment.End)
+            {
+                throw Error(scope, "Karaoke groups require ordered, non-overlapping whole graphemes and positive time intervals.");
+            }
+            previousEnd = segment.Utf16Start + segment.Utf16Length;
+            if (segment.Utf16Start >= start && previousEnd <= end)
+            {
+                Add(scope, subtitle.Text, segment.Utf16Start, previousEnd, groups, new(segment.Start, segment.End));
+            }
         }
     }
 
@@ -262,7 +287,7 @@ public static class EffectScriptGroupResolver
     }
 
     private static void Add(EffectScriptScope scope, string text, int start, int end,
-        ImmutableArray<EffectScriptTextGroup>.Builder groups)
+        ImmutableArray<EffectScriptTextGroup>.Builder groups, MediaTimeRange? timing = null)
     {
         if (start == end || IsWhitespace(text, start, end))
         {
@@ -272,7 +297,7 @@ public static class EffectScriptGroupResolver
         {
             throw Error(scope, $"Text grouping exceeds the budget of {MAXIMUM_GROUPS} ranges per scope.");
         }
-        groups.Add(new(start, end - start));
+        groups.Add(new(start, end - start) { Timing = timing });
     }
 
     private static EffectScriptException Error(EffectScriptScope scope, string message)

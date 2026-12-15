@@ -20,6 +20,8 @@ All new scripts use **version 3**. Earlier source versions must be rewritten; ol
 
 Select one script to loop its current source, including unsaved edits. Adjust **Preview text**, **Duration (seconds)**, **Preview style**, and declared parameters. Rendering uses the selected style and the application font library. Parameter trials do not rewrite source defaults or save the template.
 
+For scripts that declare `unit karaoke`, the library preview divides the sample duration evenly among complete graphemes. These timings exist only in the preview. In a project the script reads the subtitle's enabled karaoke timings.
+
 Use play/pause, loop, and the position slider to inspect a frame. Space toggles playback in the preview area; text inputs retain normal space input. Cmd/Ctrl + wheel zooms and left drag pans. Leaving the page pauses playback. Source changes update after about 200 ms; errors stay local to preview. Correct invalid parameter input or press Esc to restore only that field.
 
 The export dialog reads saved resources when it opens. Save draft edits first to include them. Open **Import & Export → Export…**, choose **Script source (.aegifx)** and select personal or built-in scripts. See [Export resources](workbench.md#export-resources).
@@ -70,13 +72,15 @@ end
 
 The loop example requires at least three subtitle graphemes. `if / elif / else / end` and `for i in range(start, stop[, step]) / end` expand scopes, segments, or keyframes at their corresponding nesting level. Loops use integer half-open ranges and a read-only index; step cannot be zero. All branches receive syntax, symbol, and type checking, while only selected branches evaluate. Empty branches pass through. There is no assignment, while loop, file access, custom function, or per-frame control flow.
 
-`clip.duration` is the parent clip's duration; `effect.duration` is the instance's duration. After grouping, `group.index` is the zero-based start order after whitespace filtering and `order`, and `group.count` is the resulting count. These group values can control that group's segments and keyframes; they cannot configure the current scope's grouping.
+`clip.duration` is the parent clip's duration and `effect.duration` is the instance's duration. Use `if clip.hasKaraoke` to check whether the subtitle has any enabled karaoke timings. If all timings are disabled, the result is `false`.
+
+After whitespace filtering and `order`, `group.index` is the zero-based group index, `group.count` is the group count, and `group.text` is the original text of this group. For example, `if group.text == "星"` matches a group whose entire text is “星”. Use these values to control segments and keyframes. They are unavailable when setting up the scope's grouping, order, or delay.
 
 ## Combining instances
 
 Manual animation rows and enabled instances run in their shared stack order, from bottom to top. Existing clips without a custom order keep manual animation below the instances. Every script channel reads the upstream value at that same frame: factor multiplies animated upstream input, offset adds to it, and an absolute value replaces it. A manual row replaces its complete target with the sampled animation value when reached. Undeclared intervals and frames outside an instance's half-open time range pass through. Reordering rows can change the result; disabling or removing an instance reveals its upstream contribution.
 
-Moving preserves instance duration. Trimming or changing duration reallocates fixed/flex timing. Parent trimming intersects attached ranges and removes empty instances; stretching maps their times proportionally. Copy and split create new instance IDs. Text edits rebuild temporary grouping from the current text; deleting an instance's selected parent text range deletes that instance.
+Moving preserves instance duration. Trimming or changing duration reallocates fixed/flex timing for ordinary groups. Karaoke groups keep their original progress. Trimming the parent keeps only the overlapping part of each instance and removes instances with no overlap. Stretching maps times proportionally. Copy and split create new instance IDs. Text edits rebuild temporary groups from the current text. Deleting a parent text range removes instances that target it.
 
 ## Grouped text
 
@@ -98,6 +102,7 @@ The default `unit group` treats the selected source as one group. With `current`
 |---|---|
 | `group` | One complete selected target; default |
 | `grapheme` | One complete non-whitespace grapheme; spaces and hard breaks are skipped |
+| `karaoke` | Each enabled karaoke group fully inside the target shares a pivot and plays over its own time range |
 | `chunk(2)` | Consecutive pairs of graphemes within each hard line; inline spaces count and move with their group; a short final group is retained |
 | `word` | Consecutive non-whitespace text; punctuation stays attached; Chinese without spaces forms one token |
 | `line` | One group per explicit LF or CRLF line, excluding its line break |
@@ -114,13 +119,30 @@ Quoted separators support `\"`, `\\`, `\n`, `\r`, and `\t`; unknown escapes fail
 
 ### Start groups and choose a state
 
-Defaults are `delay 0ms`, `stagger 0ms`, `order forward`, and `state normal`. For group index `i`, starting at zero after whitespace filtering and ordering, its start is:
+Defaults are `delay 0ms`, `stagger 0ms`, `order forward`, and `state normal`. All units except `karaoke` use the following start time for zero-based group index `i`.
 
 ```text
 Effect instance start + delay + i × stagger
 ```
 
-Instance times use the layer's content clock, including `AnimationOffset`. `order reverse` reverses group start order while preserving the subtitle's text. Delay and stagger are nonnegative. Each scope uses the scope's declared state and defaults to Normal even if another state is selected in Effects. `state active` and `state inactive` target the existing karaoke painting channels; they do not create karaoke timing or change geometry.
+Instance times use the layer's content clock, including `AnimationOffset`. For ordinary groups, `order reverse` reverses group start order while preserving the subtitle's text. Delay and stagger are nonnegative. Each scope defaults to Normal even if another state is selected in Effects. `state active` and `state inactive` target existing karaoke paint channels without creating timing or changing geometry.
+
+### Follow karaoke timing
+
+Declare `unit karaoke` inside a scope to move all the text in each timed group together. The scope skips partially selected groups, whitespace-only groups, disabled groups, and untimed text. Even when `clip.hasKaraoke` is true, the selection can contain no complete groups. In that case the scope leaves the picture unchanged.
+
+Only the animation body of a scope that explicitly declares `unit karaoke` can read the following duration values. If an existing parameter is named `karaoke`, `unit karaoke` still refers to that parameter. Write `unit "karaoke"` to select timed groups explicitly.
+
+| Variable | Meaning |
+|---|---|
+| `group.start`, `group.end` | Start and end relative to the subtitle's visible start. The start can be negative after trimming |
+| `group.duration` | The group's full original duration, equal to `group.end - group.start` |
+
+Group indices follow text order by default. `order reverse` reverses only the indices. Each group measures `delay` from its own start. Omit `stagger` or set it to zero. Gaps, overlaps, and singing out of text order are preserved. Editing a group's timing updates the animation automatically.
+
+In the [karaoke bounce example](examples/effects/grouped-karaoke.aegifx), if “夜空” forms one group from 0 to 500 ms, both characters reach the peak together at 250 ms. Trim the instance to start at 250 ms and its first frame shows that peak. With no enabled timings the entire subtitle fades in.
+
+The [duration example](examples/effects/grouped-karaoke-duration.aegifx) uses `if / elif / else` to choose between a large pulse for notes of at least 500 ms, a bounce for notes from 200 ms to under 500 ms, and a small pulse for shorter notes.
 
 ### Repeat and cycle
 
@@ -139,7 +161,7 @@ end
 
 ### Short Clips
 
-Each group may expand a different set of segments. Let `Fi` be its fixed total and `Qi` the minimum flex allocation needed to fit a complete period in each cyclic segment, accounting for its flex weights. For `N` groups and instance duration `T`:
+Each nonempty group expansion requires keyframes. A group with only fixed segments passes through the upstream animation after its last segment ends. Let `Fi` be the group's fixed total and `Qi` the minimum flex allocation needed to fit a complete period in each cyclic segment, accounting for its flex weights. Ordinary groups share a compression factor calculated from the group count `N` and instance duration `T`.
 
 ```text
 E = delay + max(N − 1, 0) × stagger + max(Fi + Qi)
@@ -147,6 +169,8 @@ k = T / E when T < E; otherwise 1
 ```
 
 `reject` refuses `T < E`. `compress` scales delay, stagger, fixed durations, and cycle periods together by `k`. Each group shares the resulting animation window; after its fixed total is deducted, its own flex weights divide the remainder. Zero-duration noncyclic segments must have identical collapsed endpoints. Empty expansion passes the upstream result through.
+
+`unit karaoke` applies this calculation separately to each group with `N = 1` and `T = group.duration`. With `compress`, a short note leaves other groups' animations unchanged. With `reject`, one group falling short rejects the entire edit.
 
 ## Properties and values
 
@@ -186,7 +210,7 @@ Script IDs and declared scope/segment names use lowercase ASCII letters, digits,
 
 ## Native project and ASS exchange
 
-Project format v19 saves source snapshots and typed parameters separately from manual animation. Older supported projects load with an empty instance collection. Save `.aeginext` to retain complete editable instances.
+Native projects save source snapshots and typed parameters separately from manual animation. Save `.aeginext` to retain complete editable instances. Karaoke grouping uses script version 3. When sharing a project or script that uses the new syntax, make sure the recipient's client supports it.
 
 Preview and video export use the native ordered stack. ASS creates a temporary sampled projection, without modifying the project, and reports `Ass.EffectInstances`: source, parameters, and instance identity cannot be retained in ASS. Existing sampling and geometry loss diagnostics still apply; range translation and perspective may be unrepresentable. SRT and subtitle-only mux paths report `Srt.EffectInstances` for enabled visual instances. Disabled instances produce no visual contribution. See [ASS interoperability](ass-compatibility.md).
 
@@ -202,6 +226,8 @@ Preview and video export use the native ordered stack. ASS creates a temporary s
 - [Builtin letter bounce](../../src/AegiNext.Core/Effects/Scripts/letter-bounce.aegifx)
 - [Builtin letter pulse](../../src/AegiNext.Core/Effects/Scripts/letter-pulse.aegifx)
 - [Grouped words](examples/effects/grouped-words.aegifx)
+- [Karaoke bounce with a whole-subtitle fade for untimed lines](examples/effects/grouped-karaoke.aegifx)
+- [Choose a motion by karaoke group duration](examples/effects/grouped-karaoke-duration.aegifx)
 - [Pairs of graphemes](examples/effects/grouped-pairs.aegifx)
 - [Literal separators](examples/effects/grouped-split.aegifx)
 - [Hard lines](examples/effects/grouped-lines.aegifx)

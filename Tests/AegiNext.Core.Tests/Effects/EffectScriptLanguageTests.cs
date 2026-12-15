@@ -4,6 +4,62 @@ namespace AegiNext.Core.Tests.Effects;
 
 public sealed class EffectScriptLanguageTests
 {
+    private const string V3_HEADER = "effect \"lyrics\" version 3\nshort-clip compress\n";
+    private const string LYRICS_SCOPE = "scope lyrics subtitle\n";
+
+    [Theory]
+    [InlineData("if clip.has", "clip.hasKaraoke")]
+    [InlineData(LYRICS_SCOPE + "u", "unit karaoke")]
+    [InlineData(LYRICS_SCOPE + "unit kar", "karaoke")]
+    [InlineData(LYRICS_SCOPE + "unit grapheme\nif group.te", "group.text")]
+    [InlineData(LYRICS_SCOPE + "unit karaoke # song\nif group.st", "group.start")]
+    [InlineData(LYRICS_SCOPE + "unit \"karaoke\"\nsegment pulse fixed group.du", "group.duration")]
+    [InlineData(LYRICS_SCOPE + "unit karaoke\nfor i in range(0, 2)\nsegment pulse flex 1\nif group.e", "group.end")]
+    [InlineData("var karaoke = \"word\"\n" + LYRICS_SCOPE + "u", "unit \"karaoke\"")]
+    public void VersionThreeCompletesKaraokeAtTheCurrentExpression(string prefix, string insertion)
+    {
+        var source = V3_HEADER + prefix;
+        var item = Assert.Single(EffectScriptLanguage.Complete(source, source.Length), item => item.Insertion == insertion);
+        Assert.Equal(source.Length, item.Start + item.Length);
+        Assert.StartsWith(source[item.Start..], item.Insertion, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("if group.")]
+    [InlineData(LYRICS_SCOPE + "if group.")]
+    [InlineData(LYRICS_SCOPE + "unit word\nif group.")]
+    [InlineData(LYRICS_SCOPE + "unit karaoke\ndelay group.")]
+    [InlineData(LYRICS_SCOPE + "unit karaoke\nstagger group.")]
+    [InlineData(LYRICS_SCOPE + "unit karaoke\nend\nscope tail subtitle\nif group.")]
+    [InlineData("var karaoke=\"word\"\n" + LYRICS_SCOPE + "unit karaoke\nif group.")]
+    public void TimingCompletionsRequireAnExplicitKaraokeBody(string prefix)
+    {
+        var source = V3_HEADER + prefix;
+        Assert.DoesNotContain(EffectScriptLanguage.Complete(source, source.Length),
+            item => item.Insertion is "group.start" or "group.end" or "group.duration");
+    }
+
+    [Fact]
+    public void KaraokeCompletionsExcludeLegacyUnitsAndConflictingStagger()
+    {
+        var legacy = "effect \"lyrics\" version 2\nshort-clip compress\n" + LYRICS_SCOPE + "unit ";
+        Assert.DoesNotContain(EffectScriptLanguage.Complete(legacy, legacy.Length), item => item.Insertion == "karaoke");
+        var scope = V3_HEADER + LYRICS_SCOPE + "unit karaoke\n";
+        Assert.DoesNotContain(EffectScriptLanguage.Complete(scope, scope.Length), item => item.Insertion.StartsWith("stagger ", StringComparison.Ordinal));
+        var stagger = scope + "stagger ";
+        Assert.Equal("0ms", Assert.Single(EffectScriptLanguage.Complete(stagger, stagger.Length)).Insertion);
+    }
+
+    [Fact]
+    public void KaraokeTokensKeepContextPropertiesWholeAndRespectQuotedText()
+    {
+        const string SOURCE = "unit karaoke\nif clip.hasKaraoke and group.text == \"group.start\" and group.duration > 0s # group.end";
+        var tokens = EffectScriptLanguage.Tokenize(SOURCE);
+        Assert.Contains(tokens, token => token.Kind == EffectScriptSyntaxKind.KEYWORD && SOURCE.Substring(token.Start, token.Length) == "karaoke");
+        Assert.Equal(new[] { "clip.hasKaraoke", "group.text", "group.duration" },
+            tokens.Where(token => token.Kind == EffectScriptSyntaxKind.PROPERTY).Select(token => SOURCE.Substring(token.Start, token.Length)));
+    }
+
     [Fact]
     public void CompletionsUseUtf16OffsetsAndSemanticHintsAfterCrLf()
     {

@@ -12,4 +12,9 @@ public sealed record EffectScriptStatement(EffectScriptStatementKind Kind, strin
     public bool HasRepeat { get; init; }
     public bool PingPong { get; init; }
     public EffectScriptValueKind ValueKind { get; init; }
+
+    internal bool IsKaraokeUnit => Kind == EffectScriptStatementKind.FIELD && Name == "unit" && Expressions[0].Literal?.Text == "karaoke";
+
+    internal bool ReadsKaraokeState => Expressions.Any(expression => expression.ReadsKaraokeState) ||
+        Statements.Any(child => child.ReadsKaraokeState) || Alternatives.Any(child => child.ReadsKaraokeState);
 }

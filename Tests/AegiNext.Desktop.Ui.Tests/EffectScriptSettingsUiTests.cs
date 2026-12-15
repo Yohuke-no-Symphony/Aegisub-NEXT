@@ -226,8 +226,10 @@ public sealed class EffectScriptSettingsUiTests
         }
     }
 
-    [AvaloniaFact]
-    public void RealTextInputAndKeyboardCompletionReplaceThePrefixWithoutExtraSpaceOrClick()
+    [AvaloniaTheory]
+    [InlineData("at 0 ", "po", "position")]
+    [InlineData("effect \"lyrics\" version 3\nshort-clip compress\nscope song subtitle\nunit karaoke\nif ", "group.du", "group.duration")]
+    public void RealTextInputAndKeyboardCompletionReplaceThePrefixWithoutExtraSpaceOrClick(string before, string prefix, string insertion)
     {
         using var environment = new UiTestEnvironment();
         var window = new EffectLibraryWindow(new WorkbenchPreferences());
@@ -240,14 +242,14 @@ public sealed class EffectScriptSettingsUiTests
             var source = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
             source.Focus();
             source.SelectAll();
-            window.KeyTextInput("at 0 po");
+            window.KeyTextInput(before + prefix);
             source.CaretIndex = source.Text!.Length;
             UiTestActions.Press(window, Key.Space, RawInputModifiers.Control);
             var completion = UiTestActions.Find<ListBox>(window, "ScriptCompletions");
             Assert.True(completion.IsVisible);
-            Assert.Equal("position", ((EffectScriptCompletion)completion.SelectedItem!).Insertion);
+            Assert.Equal(insertion, ((EffectScriptCompletion)completion.SelectedItem!).Insertion);
             UiTestActions.Press(window, Key.Enter);
-            Assert.Equal("at 0 position", source.Text);
+            Assert.Equal(before + insertion, source.Text);
             Assert.Equal(source.Text, window.ViewModel.Effects.Source);
             Assert.False(completion.IsVisible);
             Assert.Equal(source.Text.Length, source.CaretIndex);

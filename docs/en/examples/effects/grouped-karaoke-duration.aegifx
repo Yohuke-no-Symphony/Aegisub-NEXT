@@ -1,0 +1,26 @@
+effect "karaoke-by-duration" version 3
+short-clip compress
+
+scope lyrics subtitle
+    unit karaoke
+
+    if group.duration >= 500ms
+        segment long-note flex 1
+            at 0 scale base ease-out
+            at 0.5 scale factor(1.3, 1.3) ease-in
+            at 1 scale base
+        end
+    elif group.duration >= 200ms
+        segment short-note flex 1
+            at 0 position base
+            at 0.5 position offset(0, -12)
+            at 1 position base
+        end
+    else
+        segment fast-note flex 1
+            at 0 scale base
+            at 0.5 scale factor(1.1, 1.1)
+            at 1 scale base
+        end
+    end
+end

@@ -37,7 +37,7 @@ internal static class EffectScriptInstanceCompiler
                 throw EffectScriptException.ForSubtitleTarget("The instance context must reference an existing text range in the current subtitle.");
             }
         }
-        var symbols = Symbols(script, instance.Parameters, end - origin, instance.End - instance.Start);
+        var symbols = Symbols(script, instance.Parameters, end - origin, instance.End - instance.Start, subtitle?.Karaoke.IsDefaultOrEmpty == false);
         var budget = new EffectScriptExpansionBudget(cancellationToken);
         var ranges = ImmutableArray.CreateBuilder<SubtitleAnimationRange>();
         var channels = ImmutableArray.CreateBuilder<CompiledEffectChannel>();
@@ -55,17 +55,21 @@ internal static class EffectScriptInstanceCompiler
             }
             var textGroups = wholeLayer ? ImmutableArray<EffectScriptTextGroup>.Empty : EffectScriptGroupResolver.Resolve(scope, subtitle!, instance.TargetContext);
             var count = wholeLayer ? 1 : textGroups.Length;
-            var groups = ImmutableArray.CreateBuilder<EffectScriptBoundGroup>();
+            var groups = ImmutableArray.CreateBuilder<EffectScriptBoundGroup>(count);
+            var scopeRanges = ImmutableArray.CreateBuilder<SubtitleAnimationRange>();
+            var animations = statement.Statements.Where(child => child.Kind != EffectScriptStatementKind.FIELD).ToImmutableArray();
             for (var index = 0; index < count; index++)
             {
-                var local = new Dictionary<string, EffectScriptEvaluationValue>(expanded.Symbols, StringComparer.Ordinal)
+                var group = wholeLayer ? null : textGroups[index];
+                if (group?.Timing is { } timing && (timing.Start >= instance.End || timing.End <= instance.Start))
                 {
-                    ["group.index"] = Number(index),
-                    ["group.count"] = Number(count)
-                };
-                var body = Segments(statement.Statements.Where(child => child.Kind != EffectScriptStatementKind.FIELD).ToImmutableArray(), local, budget);
+                    continue;
+                }
+                var text = group is null ? subtitle?.Text ?? string.Empty : subtitle!.Text.Substring(group.Utf16Start, group.Utf16Length);
+                var local = GroupSymbols(expanded.Symbols, index, count, text, group?.Timing, origin);
+                var body = Segments(animations, local, budget);
                 Guid? id = null;
-                if (!wholeLayer)
+                if (group is not null)
                 {
                     if (scope.Unit.Kind == EffectScriptUnitKind.GROUP && scope.Target.Kind == EffectScriptTargetKind.CURRENT)
                     {
@@ -73,22 +77,30 @@ internal static class EffectScriptInstanceCompiler
                     }
                     else
                     {
-                        var group = textGroups[index];
                         id = RangeId(instance.Id, statement.Name, expanded.Path, group);
                         if (!body.IsEmpty)
                         {
-                            ranges.Add(new(id.Value, group.Utf16Start, group.Utf16Length));
+                            scopeRanges.Add(new(id.Value, group.Utf16Start, group.Utf16Length));
                         }
                     }
                 }
-                groups.Add(new(id, body));
+                groups.Add(new(id, body, group?.Timing));
+            }
+            var previousCount = channels.Count;
+            Allocate(script.ShortClipPolicy, scope, groups.ToImmutable(), instance, layer, subtitle, scopeRanges.ToImmutable(), channels, cancellationToken);
+            if (scope.Unit.Kind == EffectScriptUnitKind.KARAOKE)
+            {
+                var visible = channels.Skip(previousCount).Select(channel => channel.Target.TextRangeId).ToHashSet();
+                ranges.AddRange(scopeRanges.Where(range => visible.Contains(range.Id)));
+            }
+            else
+            {
+                ranges.AddRange(scopeRanges);
             }
             if (ranges.Count + (subtitle?.AnimationRanges.Length ?? 0) > 256)
             {
                 throw Error(statement, "The total number of manual and temporary text ranges exceeds the budget of 256.");
             }
-            var previousCount = channels.Count;
-            Allocate(script.ShortClipPolicy, scope, groups.ToImmutable(), instance, layer, subtitle, ranges.ToImmutable(), channels, cancellationToken);
             for (var index = previousCount; index < channels.Count; index++)
             {
                 var added = channels[index];
@@ -129,16 +141,14 @@ internal static class EffectScriptInstanceCompiler
     {
         try
         {
-            var symbols = Symbols(script, null, new(1), new(1));
+            var symbols = Symbols(script, null, new(1), new(1), false);
             var budget = new EffectScriptExpansionBudget(default);
             var scopes = ImmutableArray.CreateBuilder<EffectScriptScope>();
             foreach (var expanded in Expand(script.Statements, symbols, [], budget))
             {
                 var scope = Layout(expanded.Statement, expanded.Symbols);
-                var local = new Dictionary<string, EffectScriptEvaluationValue>(expanded.Symbols, StringComparer.Ordinal)
-                {
-                    ["group.index"] = Number(0), ["group.count"] = Number(1)
-                };
+                var local = GroupSymbols(expanded.Symbols, 0, 1, string.Empty,
+                    scope.Unit.Kind == EffectScriptUnitKind.KARAOKE ? new(MediaTime.Zero, new(1)) : null, MediaTime.Zero);
                 var segments = Segments(expanded.Statement.Statements.Where(child => child.Kind != EffectScriptStatementKind.FIELD).ToImmutableArray(), local, budget);
                 scopes.Add(scope with { Segments = segments.Select((segment, index) => new EffectScriptSegment("segment-" + index.ToString(CultureInfo.InvariantCulture), segment.FixedDuration,
                     segment.Weight.Decimal, segment.Keys.Select(key => new EffectScriptKeyframe(key.Progress.Decimal, key.Property,
@@ -171,13 +181,35 @@ internal static class EffectScriptInstanceCompiler
     }
 
     private static Dictionary<string, EffectScriptEvaluationValue> Symbols(EffectScript script, IReadOnlyDictionary<string, EffectScriptParameterValue>? parameters,
-        MediaTime clipDuration, MediaTime effectDuration)
+        MediaTime clipDuration, MediaTime effectDuration, bool hasKaraoke)
     {
         var symbols = EffectScriptParameterBinder.Bind(script, parameters).ToDictionary(pair => pair.Key, pair => EffectScriptEvaluationValue.From(pair.Value), StringComparer.Ordinal);
-        symbols["clip.duration"] = new(EffectScriptParameterKind.DURATION) { Number = EffectScriptRational.From(clipDuration) };
-        symbols["effect.duration"] = new(EffectScriptParameterKind.DURATION) { Number = EffectScriptRational.From(effectDuration) };
+        symbols["clip.duration"] = TimeValue(clipDuration);
+        symbols["clip.hasKaraoke"] = new(EffectScriptParameterKind.BOOLEAN) { Boolean = hasKaraoke };
+        symbols["effect.duration"] = TimeValue(effectDuration);
         return symbols;
     }
+
+    private static Dictionary<string, EffectScriptEvaluationValue> GroupSymbols(Dictionary<string, EffectScriptEvaluationValue> symbols,
+        int index, int count, string text, MediaTimeRange? timing, MediaTime origin)
+    {
+        var local = new Dictionary<string, EffectScriptEvaluationValue>(symbols, StringComparer.Ordinal)
+        {
+            ["group.index"] = Number(index),
+            ["group.count"] = Number(count),
+            ["group.text"] = new(EffectScriptParameterKind.STRING) { Text = text }
+        };
+        if (timing is not null)
+        {
+            local["group.start"] = TimeValue(timing.Start - origin);
+            local["group.end"] = TimeValue(timing.End - origin);
+            local["group.duration"] = TimeValue(timing.Duration);
+        }
+        return local;
+    }
+
+    private static EffectScriptEvaluationValue TimeValue(MediaTime value) =>
+        new(EffectScriptParameterKind.DURATION) { Number = EffectScriptRational.From(value) };
 
     private static IEnumerable<(EffectScriptStatement Statement, Dictionary<string, EffectScriptEvaluationValue> Symbols, ImmutableArray<long> Path)> Expand(
         ImmutableArray<EffectScriptStatement> statements, Dictionary<string, EffectScriptEvaluationValue> symbols, ImmutableArray<long> path, EffectScriptExpansionBudget budget)
@@ -262,6 +294,10 @@ internal static class EffectScriptInstanceCompiler
                     break;
             }
         }
+        if (scope.Unit.Kind == EffectScriptUnitKind.KARAOKE)
+        {
+            EffectScriptV3Validator.ValidateKaraokeStagger(statement, scope.Stagger);
+        }
         return scope;
     }
 
@@ -283,7 +319,7 @@ internal static class EffectScriptInstanceCompiler
         return new(Evaluate(expression, symbols).Text switch
         {
             "group" => EffectScriptUnitKind.GROUP, "grapheme" => EffectScriptUnitKind.GRAPHEME, "word" => EffectScriptUnitKind.WORD,
-            "line" => EffectScriptUnitKind.LINE, "paragraph" => EffectScriptUnitKind.PARAGRAPH,
+            "line" => EffectScriptUnitKind.LINE, "paragraph" => EffectScriptUnitKind.PARAGRAPH, "karaoke" => EffectScriptUnitKind.KARAOKE,
             _ => throw new EffectScriptException("Unknown text grouping method.", expression.Line, expression.Column)
         });
     }
@@ -340,10 +376,10 @@ internal static class EffectScriptInstanceCompiler
             ValidateKeys(keys, source);
             segments.Add(new(source.Name, fixedDuration, weight, repeat, source.PingPong, cycle, keys.ToImmutable(), source.Line, source.Column));
         }
-        if (segments.Count > 0 && (!segments.Any(segment => !segment.FixedDuration.HasValue) || !segments.Any(segment => !segment.Keys.IsEmpty)))
+        if (segments.Count > 0 && keyCount == 0)
         {
             var first = statements[0];
-            throw Error(first, "Each expanded group must contain a flex segment and keyframes.");
+            throw Error(first, "Each nonempty group must contain keyframes.");
         }
         return segments.ToImmutable();
     }
@@ -412,6 +448,53 @@ internal static class EffectScriptInstanceCompiler
         }
     }
 
+    private static (MediaTime FixedDuration, EffectScriptRational Weight, MediaTime MinimumDuration) Measure(EffectScriptBoundGroup group)
+    {
+        var fixedDuration = MediaTime.Zero;
+        var weight = new EffectScriptRational(0, 1);
+        foreach (var segment in group.Segments)
+        {
+            if (segment.FixedDuration is { } leg)
+            {
+                fixedDuration += leg * segment.RepeatCount * (segment.PingPong ? 2 : 1);
+            }
+            else
+            {
+                weight = EffectScriptRational.Add(weight, segment.Weight);
+            }
+        }
+        var minimumFlex = MediaTime.Zero;
+        foreach (var segment in group.Segments)
+        {
+            if (segment.CycleDuration is { } cycle)
+            {
+                var required = Scale(cycle, EffectScriptRational.Divide(weight, segment.Weight));
+                if (required > minimumFlex)
+                {
+                    minimumFlex = required;
+                }
+            }
+        }
+        return (fixedDuration, weight, fixedDuration + minimumFlex);
+    }
+
+    private static (EffectScriptRational Compression, MediaTime Window) Fit(EffectScriptShortClipPolicy policy,
+        EffectScriptScope scope, MediaTime duration, MediaTime minimum, MediaTime staggerSpan = default)
+    {
+        var lead = scope.Delay + staggerSpan;
+        var envelope = lead + minimum;
+        if (duration < envelope && policy == EffectScriptShortClipPolicy.REJECT)
+        {
+            throw new EffectScriptException(scope.Unit.Kind == EffectScriptUnitKind.KARAOKE
+                ? "The karaoke group is shorter than the envelope required by its animation."
+                : "The instance duration is shorter than the envelope required by the scope.", scope.Line, scope.Column);
+        }
+        var compression = duration < envelope
+            ? EffectScriptRational.Divide(EffectScriptRational.From(duration), EffectScriptRational.From(envelope))
+            : new EffectScriptRational(1, 1);
+        return (compression, duration - Scale(lead, compression));
+    }
+
     private static void Allocate(EffectScriptShortClipPolicy policy, EffectScriptScope scope, ImmutableArray<EffectScriptBoundGroup> groups,
         EffectInstance instance, ProjectLayer layer, SubtitleLine? subtitle, ImmutableArray<SubtitleAnimationRange> ranges,
         ImmutableArray<CompiledEffectChannel>.Builder channels, CancellationToken cancellationToken)
@@ -420,47 +503,30 @@ internal static class EffectScriptInstanceCompiler
         {
             return;
         }
-        var fixedTotals = groups.Select(group => group.Segments.Aggregate(MediaTime.Zero, (sum, segment) => sum +
-            (segment.FixedDuration is { } fixedTime ? fixedTime * segment.RepeatCount * (segment.PingPong ? 2 : 1) : MediaTime.Zero))).ToArray();
-        var weights = groups.Select(group => group.Segments.Aggregate(new EffectScriptRational(0, 1), (sum, segment) => EffectScriptRational.Add(sum, segment.Weight))).ToArray();
-        var maximum = MediaTime.Zero;
-        for (var index = 0; index < groups.Length; index++)
-        {
-            var minimum = MediaTime.Zero;
-            foreach (var segment in groups[index].Segments.Where(segment => segment.CycleDuration.HasValue))
-            {
-                var required = Scale(segment.CycleDuration!.Value, EffectScriptRational.Divide(weights[index], segment.Weight));
-                if (required > minimum)
-                {
-                    minimum = required;
-                }
-            }
-            if (fixedTotals[index] + minimum > maximum)
-            {
-                maximum = fixedTotals[index] + minimum;
-            }
-        }
-        var staggerSpan = scope.Stagger * (groups.Length - 1);
-        var envelope = scope.Delay + staggerSpan + maximum;
-        var duration = instance.End - instance.Start;
-        if (duration < envelope && policy == EffectScriptShortClipPolicy.REJECT)
-        {
-            throw new EffectScriptException("The instance duration is shorter than the envelope required by the scope.", scope.Line, scope.Column);
-        }
-        var compression = duration < envelope ? EffectScriptRational.Divide(EffectScriptRational.From(duration), EffectScriptRational.From(envelope)) : new EffectScriptRational(1, 1);
-        var window = duration - Scale(scope.Delay + staggerSpan, compression);
+        var requirements = groups.Select(Measure).ToArray();
+        var shared = scope.Unit.Kind == EffectScriptUnitKind.KARAOKE ? default :
+            Fit(policy, scope, instance.End - instance.Start, requirements.Max(value => value.MinimumDuration), scope.Stagger * (groups.Length - 1));
         var projectedSubtitle = subtitle is null ? null : subtitle with { AnimationRanges = subtitle.AnimationRanges.AddRange(ranges) };
         for (var index = 0; index < groups.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var group = groups[index];
-            var cursor = instance.Start + Scale(scope.Delay + scope.Stagger * index, compression);
-            var remaining = window - Scale(fixedTotals[index], compression);
+            if (group.Segments.IsEmpty)
+            {
+                continue;
+            }
+            var (fixedDuration, weight, minimumDuration) = requirements[index];
+            var (compression, window) = group.Timing is { } timing ? Fit(policy, scope, timing.Duration, minimumDuration) : shared;
+            var cursor = (group.Timing?.Start ?? instance.Start) + Scale(scope.Delay + scope.Stagger * index, compression);
+            var remaining = window - Scale(fixedDuration, compression);
             foreach (var segment in group.Segments)
             {
                 var legs = segment.PingPong ? 2 : 1;
                 var length = segment.FixedDuration is { } fixedTime ? Scale(fixedTime * segment.RepeatCount * legs, compression) :
-                    Scale(remaining, EffectScriptRational.Divide(segment.Weight, weights[index]));
+                    Scale(remaining, EffectScriptRational.Divide(segment.Weight, weight));
+                var segmentEnd = cursor + length;
+                var start = cursor < instance.Start ? instance.Start : cursor;
+                var end = segmentEnd > instance.End ? instance.End : segmentEnd;
                 var period = segment.FixedDuration is { } fixedLeg ? Scale(fixedLeg * legs, compression) : segment.CycleDuration is { } cycle ? Scale(cycle, compression) : length;
                 var cycles = segment.FixedDuration.HasValue ? new BigInteger(segment.RepeatCount) : segment.CycleDuration.HasValue ? EffectScriptTiming.ExactFloor(length, period) : BigInteger.One;
                 var leg = period == MediaTime.Zero ? MediaTime.Zero : period / legs;
@@ -512,11 +578,22 @@ internal static class EffectScriptInstanceCompiler
                             }
                         }
                     }
-                    Hold(multiplier, cursor + length);
-                    Hold(offset, cursor + length);
-                    channels.Add(new(new(target, multiplier.ToImmutable()), new(target, offset.ToImmutable()), cursor, cursor + length, first.Line, first.Column));
+                    if (group.Timing is not null && start >= end)
+                    {
+                        continue;
+                    }
+                    Hold(multiplier, segmentEnd);
+                    Hold(offset, segmentEnd);
+                    var multiplierTrack = new AnimationTrack(target, multiplier.ToImmutable());
+                    var offsetTrack = new AnimationTrack(target, offset.ToImmutable());
+                    if (start != cursor || end != segmentEnd)
+                    {
+                        multiplierTrack = AnimationTrackSlicer.Clip(multiplierTrack, start, end);
+                        offsetTrack = AnimationTrackSlicer.Clip(offsetTrack, start, end);
+                    }
+                    channels.Add(new(multiplierTrack, offsetTrack, start, end, first.Line, first.Column));
                 }
-                cursor += length;
+                cursor = segmentEnd;
             }
         }
     }

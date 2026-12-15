@@ -8,6 +8,40 @@ namespace AegiNext.Rendering.Tests;
 public sealed class EffectInstanceRenderingTests
 {
     [Fact]
+    public void ClippedKaraokeAnimationPreservesGroupProgressInPreviewAndFrameRendering()
+    {
+        var document = Document();
+        var line = document.Subtitles[0] with { Karaoke = [new(0, 2, new(1, 4), new(3, 4), SceneColor.White)] };
+        var effect = Instance("at 0 scale base\nat 1 scale factor(3, 3)", "unit karaoke") with { Start = new(1, 2) };
+        var clipped = document with
+        {
+            Subtitles = [line],
+            Layers = [document.Layers[0] with { Effects = [effect] }]
+        };
+        var native = document with
+        {
+            Subtitles = [line with { AnimationRanges = [new(Guid.NewGuid(), 0, 2) { Scale = new(2, 2) }] }]
+        };
+        using var actualRenderer = Renderer();
+        using var expectedRenderer = Renderer();
+        var time = new MediaTime(1, 2);
+        var background = new byte[document.Width * document.Height * 4];
+
+        Assert.Equal(expectedRenderer.ComposePreview(native, time, background, document.Width, document.Height, document.Width * 4),
+            actualRenderer.ComposePreview(clipped, time, background, document.Width, document.Height, document.Width * 4));
+        var active = Pixels(actualRenderer, clipped);
+        Assert.Equal(Pixels(expectedRenderer, native), active);
+
+        var ended = clipped with
+        {
+            Layers = [clipped.Layers[0] with { Effects = [effect with { Start = new(0), End = time }] }]
+        };
+        var inactive = Pixels(actualRenderer, ended);
+        Assert.NotEqual(active, inactive);
+        Assert.Equal(Pixels(expectedRenderer, document with { Subtitles = [line] }), inactive);
+    }
+
+    [Fact]
     public void TransientGroupGeometryMatchesNativeRangesWithoutPersistingThem()
     {
         var document = Document();

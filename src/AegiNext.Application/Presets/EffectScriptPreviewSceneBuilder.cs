@@ -38,7 +38,13 @@ public static class EffectScriptPreviewSceneBuilder
             Layers = [layer]
         };
 
-        return ProjectEditingOperations.AddEffectInstances(document, [layer.Id], name, source, parameters,
-            cancellationToken: cancellationToken);
+        var script = EffectScriptParser.Parse(source);
+        var bound = EffectScriptParameterBinder.Bind(script, parameters);
+        if (script.UsesKaraokeUnit(bound))
+        {
+            document = ProjectEditingOperations.GenerateSubtitleKaraokeClips(document, subtitle.Id);
+        }
+
+        return ProjectEditingOperations.AddBoundEffectInstances(document, [layer.Id], name, source, bound, null, cancellationToken);
     }
 }

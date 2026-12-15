@@ -11,7 +11,7 @@ public sealed class EffectCompilationCache
     private readonly Lock gate = new();
     private readonly Dictionary<EffectPlanCacheKey, CompiledEffectScript> plans = [];
     private readonly Queue<EffectPlanCacheKey> order = [];
-    private readonly Dictionary<string, EffectScript> scripts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (EffectScript Script, bool ReadsKaraokeState)> scripts = new(StringComparer.Ordinal);
 
     public long CompilationCount { get; private set; }
 
@@ -25,28 +25,36 @@ public sealed class EffectCompilationCache
             ? string.Join(';', mask.Contours.Select(contour => contour.Id.ToString("D") + ":" +
                 string.Join(',', contour.Nodes.Select(node => node.Id))))
             : layer.Mask?.GetType().Name ?? string.Empty;
-        var key = new EffectPlanCacheKey(layer.Id, instance.Id, instance.Source,
-            string.Concat(instance.Parameters.OrderBy(pair => pair.Key, StringComparer.Ordinal)
-                .Select(pair => EncodePart(pair.Key) + EncodePart(pair.Value.ToSource()))),
-            instance.Start, instance.End, layer.End - layer.Start, layer.AnimationOffset, layer.Kind,
-            subtitle?.Id, subtitle?.Text ?? string.Empty, instance.TargetContext,
-            range?.Utf16Start ?? 0, range?.Utf16Length ?? 0, topology);
+        var parameters = string.Concat(instance.Parameters.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(pair => EncodePart(pair.Key) + EncodePart(pair.Value.ToSource())));
         lock (gate)
         {
-            if (plans.TryGetValue(key, out var existing))
+            if (!scripts.TryGetValue(instance.Source, out var cached))
             {
-                return existing;
-            }
-            if (!scripts.TryGetValue(instance.Source, out var script))
-            {
-                script = EffectScriptParser.Parse(instance.Source);
+                var script = EffectScriptParser.Parse(instance.Source);
+                cached = (script, script.Statements.Any(statement => statement.ReadsKaraokeState));
                 if (scripts.Count >= MAXIMUM_ENTRIES)
                 {
                     scripts.Clear();
                 }
-                scripts.Add(instance.Source, script);
+                scripts.Add(instance.Source, cached);
             }
-            var plan = EffectScriptCompiler.CompileInstance(script, instance, layer, subtitle, cancellationToken);
+            var timing = default(EffectKaraokeTimingKey);
+            if (subtitle?.Karaoke.IsDefaultOrEmpty == false)
+            {
+                timing = cached.Script.UsesKaraokeUnit(instance.Parameters)
+                    ? new(true, subtitle.Karaoke)
+                    : new(cached.ReadsKaraokeState, default);
+            }
+            var key = new EffectPlanCacheKey(layer.Id, instance.Id, instance.Source, parameters,
+                instance.Start, instance.End, layer.End - layer.Start, layer.AnimationOffset, layer.Kind,
+                subtitle?.Id, subtitle?.Text ?? string.Empty, instance.TargetContext,
+                range?.Utf16Start ?? 0, range?.Utf16Length ?? 0, topology, timing);
+            if (plans.TryGetValue(key, out var existing))
+            {
+                return existing;
+            }
+            var plan = EffectScriptCompiler.CompileInstance(cached.Script, instance, layer, subtitle, cancellationToken);
             if (plans.Count >= MAXIMUM_ENTRIES)
             {
                 plans.Remove(order.Dequeue());

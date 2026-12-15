@@ -20,7 +20,9 @@ Paths are relative to the AegiNext checkout. Read the maintained `docs/en/effect
 | Per-grapheme rich-style evaluation | `src/AegiNext.Core/Editing/SubtitleAnimationEvaluation.cs`, `EffectStyleOperation.cs` |
 | Native render integration | `src/AegiNext.Rendering/Projects/ProjectSceneRenderer.SubtitleAnimation.cs` |
 | Temporary ASS projection and diagnostics | `src/AegiNext.SubtitleFormats/AssEffectInstanceProjection.cs`, `AssSubtitleFormat.cs` |
-| Editor grammar, typed drafts/inputs | `src/AegiNext.Desktop/Controls/Editing/EffectScriptLanguage.cs`, `EffectScriptLanguageContext.cs`, `EffectScriptParameterEditor.cs`, `src/AegiNext.Desktop/Editing/EffectScriptParameterDraftSet.cs` |
+| Editor grammar and completion | `src/AegiNext.Core/Effects/EffectScriptLanguage.cs`, `EffectScriptLanguageContext.cs` |
+| Typed drafts and inputs | `src/AegiNext.Desktop/Controls/Editing/EffectScriptParameterEditor.cs`, `src/AegiNext.Desktop/Editing/EffectScriptParameterDraftSet.cs` |
+| Library preview and sample timing | `src/AegiNext.Application/Presets/EffectScriptPreviewSceneBuilder.cs` |
 | Built-ins and reusable source examples | `src/AegiNext.Core/Effects/Scripts/*.aegifx`, `docs/en/examples/effects/*.aegifx` |
 
 In a table cell with several filenames, unqualified filenames share the first path's directory. Do not use the old V2 compiler/ownership/composer as the implementation map for instance evaluation.
@@ -30,10 +32,17 @@ In a table cell with several filenames, unqualified filenames share the first pa
 - Use `EffectScriptParameterBinder.Bind(script, values)` to fill defaults and reject unknown names, wrong types, or strict options nonmembership. Options/defaults are constant; suggestions allow custom values. Preserve labels and the typed payload through project serialization.
 - Round-trip via `EffectScriptParameterValue.Parse`/`ToSource`. Equivalent decimal scales and duration units must normalize; repeating rational durations must remain exact. Scientific notation and signed zero need round-trip coverage for vector/color values. Invalid vector/color components must fail even in inactive branches.
 - All branches are statically checked; only the selected branch evaluates. Test inactive type errors, inactive division-by-zero, and short-circuit boolean behavior separately. Loop bounds/step are integers; check negative steps, zero step, read-only/no-shadow indices, and nesting.
-- `group.index` is the zero-based start order after filtering and `order`; `group.count` includes resolved groups whose bodies later expand empty. Empty first/middle groups must leave later stagger slots intact. Scope layout fields are fixed before group expansion.
+- `group.text` reads each resolved group’s original text. `group.index` is its zero-based index after filtering and `order`. `group.count` includes resolved groups whose bodies later expand empty. Empty first/middle groups must leave later stagger slots intact. Scope layout fields are fixed before group expansion.
 - Dynamic scope IDs use declaration name plus actual nested loop values, not an execution ordinal. Combine with instance ID and absolute text span for temporary range identity. Recompile the current source/text instead of remapping a persisted generated family.
 
 See `docs/en/examples/effects/parameterized-letters.aegifx` for typed suggestions, conditions, integer loops, exact `at point / 3`, and group-dependent keys. Compile that file itself when maintaining the example.
+
+## Karaoke timing
+
+- Compile `docs/en/examples/effects/grouped-karaoke.aegifx` with enabled and disabled timings. Check `grouped-karaoke-duration.aegifx` at both thresholds. `clip.hasKaraoke` tests whether `SubtitleLine.Karaoke` is nonempty before scope selection. Use only fully selected, nonblank groups. Preserve original spans, gaps, overlaps, and timing out of text order. Reversing indices keeps each group attached to its own time range.
+- In an explicit `unit karaoke` body, subtract `layer.AnimationOffset` from both content-clock bounds for `group.start` and `group.end`. A negative relative start is valid. Keep `group.duration` equal to the full difference. Reject timing fields in layout expressions or other units, even inside untaken branches.
+- Apply the envelope below per group with `N = 1`, `T = group.duration`, and the original group content start in place of `instance.Start`. Reject nonzero `stagger`. Limit visibility to the instance window without restarting the curve. Verify values halfway through a trimmed nonlinear animation.
+- Recheck cache invalidation for retiming, regrouping, disabling, restoring, and Undo. The library preview may generate evenly spaced sample grapheme timings in its own document. Project application must leave original timing data intact.
 
 ## Shared timing envelope
 
@@ -85,7 +94,7 @@ dotnet test Tests/AegiNext.Rendering.Tests/AegiNext.Rendering.Tests.csproj -c Re
 dotnet test Tests/AegiNext.SubtitleFormats.Tests/AegiNext.SubtitleFormats.Tests.csproj -c Release --no-restore --filter 'FullyQualifiedName~EffectInstance|FullyQualifiedName~EffectScopeAss'
 ```
 
-Test long/exact/short/tiny positive windows, different per-group bodies, weighted cycles/remainders, emoji/combining text, CRLF and separator boundaries, mixed rich styles, actual animated upstream, effect order/disable/remove, text edits, parent-range deletion, move/trim/stretch/copy/split, v19 save/reload and old-project empty-instance migration. Preserve original native data through rendering/export. Real UI checks include drafts/completion/caret/input-method behavior and close every test window.
+Test long/exact/short/tiny positive windows, different per-group bodies, weighted cycles/remainders, emoji/combining text, CRLF and separator boundaries, mixed rich styles, actual animated upstream, effect order/disable/remove, text edits, parent-range deletion, move/trim/stretch/copy/split, native save/reload and old-project empty-instance migration. Preserve original native data through rendering/export. Real UI checks include drafts/completion/caret/input-method behavior and close every test window.
 
 ## Explicit legacy regressions
 

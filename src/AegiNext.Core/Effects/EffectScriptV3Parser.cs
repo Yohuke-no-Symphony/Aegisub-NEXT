@@ -318,6 +318,7 @@ internal sealed class EffectScriptV3Parser
                 }
                 var expression = field switch
                 {
+                    "unit" when value == "karaoke" && !parameters.Any(parameter => parameter.Name == value) => String(value, source),
                     "unit" => ExpressionTarget(value, source, space + 1, "group", "grapheme", "word", "line", "paragraph", "chunk", "split"),
                     "order" when value is "forward" or "reverse" => String(value, source),
                     "state" when value is "normal" or "active" or "inactive" => String(value, source),

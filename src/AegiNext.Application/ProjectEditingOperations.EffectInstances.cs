@@ -28,6 +28,13 @@ public static partial class ProjectEditingOperations
         }
         var script = EffectScriptParser.Parse(source);
         var bound = EffectScriptParameterBinder.Bind(script, parameters);
+        return AddBoundEffectInstances(document, selection, name, source, bound, targetContext, cancellationToken);
+    }
+
+    internal static ProjectDocument AddBoundEffectInstances(ProjectDocument document, HashSet<Guid> selection,
+        string name, string source, ImmutableDictionary<string, EffectScriptParameterValue> bound,
+        AnimationTrackTarget? targetContext, CancellationToken cancellationToken)
+    {
         var layers = MapTrackLayers(document.Layers, layer =>
         {
             cancellationToken.ThrowIfCancellationRequested();

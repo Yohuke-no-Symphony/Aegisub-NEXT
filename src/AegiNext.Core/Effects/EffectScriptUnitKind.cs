@@ -9,5 +9,6 @@ public enum EffectScriptUnitKind
     WORD,
     LINE,
     PARAGRAPH,
-    SPLIT
+    SPLIT,
+    KARAOKE
 }
