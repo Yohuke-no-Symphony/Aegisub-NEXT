@@ -20,7 +20,7 @@ public sealed class TaskSettingsUiTests
         try
         {
             window.Show();
-            window.SelectPage(SettingsPage.TASKS);
+            window.SelectPage(SettingsPage.APPEARANCE);
             var input = UiTestActions.Find<NumericDraftInput>(window, "MaximumConcurrentTasksInput");
             var box = Assert.Single(input.GetVisualDescendants().OfType<TextBox>());
             var changes = new List<int>();
@@ -35,9 +35,9 @@ public sealed class TaskSettingsUiTests
             window.SelectPage(SettingsPage.MEDIA);
             Localization.SetLanguage("zh-CN");
             window.UpdatePreferences(new() { MaximumConcurrentTasks = 8 });
-            window.SelectPage(SettingsPage.TASKS);
+            window.SelectPage(SettingsPage.APPEARANCE);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal("任务", window.ViewModel.PageTitle);
+            Assert.Equal("常规", window.ViewModel.PageTitle);
             Assert.Equal("33", input.RawText);
             Assert.True(window.ViewModel.HasError);
             Assert.True(box.Focus());

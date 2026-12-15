@@ -11,7 +11,7 @@ public sealed class UserSettingsBundleStoreTests
 {
     private static readonly string[] archiveFileNames =
     [
-        "export-presets.aegiexports", "layouts.json", "manifest.json", "preferences.json", "subtitle-color-tags.json"
+        "layouts.json", "manifest.json", "preferences.json", "subtitle-color-tags.json"
     ];
 
     /// <summary>The officially set and named layout presets are fully compatible with the current set of package formats.</summary>
@@ -23,7 +23,8 @@ public sealed class UserSettingsBundleStoreTests
         var bytes = UserSettingsBundleStore.Serialize(bundle);
         var entries = UserSettingsTransferTestData.ReadArchive(bytes);
 
-        Assert.Equal(5, entries.Count);
+        Assert.Equal(4, entries.Count);
+        Assert.Equal(6, UserSettingsBundleStore.CURRENT_VERSION);
         Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(entries["manifest.json"])!["version"]!.GetValue<int>());
         Assert.Equal(archiveFileNames,
             entries.Keys.Order(StringComparer.Ordinal).ToArray());
@@ -38,6 +39,9 @@ public sealed class UserSettingsBundleStoreTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
     public void LegacySettingsPreserveSourceVersionAndOnlyReturnSettings(int version)
     {
         var imported = UserSettingsBundleStore.Deserialize(UserSettingsTransferTestData.CreateLegacyArchive(version));
@@ -47,6 +51,9 @@ public sealed class UserSettingsBundleStoreTests
         Assert.Equal("zh-CN", imported.Preferences.Language);
         Assert.DoesNotContain("subtitle-styles.aegistyles", UserSettingsBundleStore.SerializeFiles(imported).Keys);
         Assert.DoesNotContain("effect-scripts.json", UserSettingsBundleStore.SerializeFiles(imported).Keys);
+        Assert.DoesNotContain("export-presets.aegiexports", UserSettingsBundleStore.SerializeFiles(imported).Keys);
+        Assert.Equal(version >= 4, imported.Mcp is not null);
+        Assert.Single(imported.Layouts.Presets);
     }
 
     [Fact]
@@ -55,7 +62,7 @@ public sealed class UserSettingsBundleStoreTests
         var bundle = UserSettingsBundleStore.Deserialize(UserSettingsBundleStore.Serialize(new()));
 
         Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, bundle.SourceVersion);
-        Assert.Empty(bundle.ExportPresets.Presets);
+        Assert.DoesNotContain("export-presets.aegiexports", UserSettingsBundleStore.SerializeFiles(bundle).Keys);
         Assert.NotNull(bundle.ColorTags);
         Assert.Empty(bundle.ColorTags.Tags);
         Assert.Empty(bundle.Layouts.Presets);

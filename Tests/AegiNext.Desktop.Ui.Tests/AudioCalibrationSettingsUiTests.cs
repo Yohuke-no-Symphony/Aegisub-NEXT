@@ -33,6 +33,8 @@ public sealed class AudioCalibrationSettingsUiTests
             window.SelectPage(SettingsPage.MEDIA);
             var model = window.ViewModel.Media;
             model.UpdateAudioStatus(Clock("speaker"));
+            var error = UiTestActions.Find<TextBlock>(window, "AudioCalibrationError");
+            Assert.False(error.IsVisible);
             var requests = new List<AudioDeviceCalibration>();
             model.AudioCalibrationChanged += (_, request) => requests.Add(request.Calibration);
             var input = UiTestActions.Find<NumericDraftInput>(window, "AudioExtraDelayInput");
@@ -42,10 +44,11 @@ public sealed class AudioCalibrationSettingsUiTests
             box.Text = text;
             UiTestActions.Press(window, Key.Enter);
             Assert.NotNull(model.AudioCalibrationError);
+            Assert.True(error.IsVisible);
             Assert.Equal(text, input.RawText);
             Assert.Empty(requests);
             Assert.True(Assert.IsType<ListBoxItem>(UiTestActions.Find<ListBox>(window, "Navigation").SelectedItem).Focus());
-            window.SelectPage(SettingsPage.PREVIEW);
+            window.SelectPage(SettingsPage.APPEARANCE);
             Localization.SetLanguage("zh-CN");
             window.UpdatePreferences(preferences with { Theme = WorkbenchTheme.DARK });
             window.SelectPage(SettingsPage.MEDIA);
@@ -53,10 +56,12 @@ public sealed class AudioCalibrationSettingsUiTests
             Assert.Equal(text, input.RawText);
             Assert.Equal(text, box.Text);
             Assert.NotNull(model.AudioCalibrationError);
+            Assert.True(error.IsVisible);
             Assert.True(box.Focus());
             UiTestActions.Press(window, Key.Escape);
             Assert.Equal("25", input.RawText);
             Assert.Null(model.AudioCalibrationError);
+            Assert.False(error.IsVisible);
             Assert.Empty(requests);
         }
         finally
@@ -78,6 +83,8 @@ public sealed class AudioCalibrationSettingsUiTests
             window.Show();
             window.SelectPage(SettingsPage.MEDIA);
             var model = window.ViewModel.Media;
+            var error = UiTestActions.Find<TextBlock>(window, "AudioCalibrationError");
+            Assert.False(error.IsVisible);
             var requests = new List<AudioDeviceCalibration>();
             model.AudioCalibrationChanged += (_, request) => requests.Add(request.Calibration);
             model.UpdateAudioStatus(Clock("speaker"));

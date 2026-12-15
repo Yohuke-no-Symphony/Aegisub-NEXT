@@ -1,35 +1,28 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:updates="using:AegiNext.Desktop.Settings.Updates"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.Updates.UpdateSettingsView"
              x:DataType="updates:UpdateSettingsViewModel" Classes="business-surface">
-  <ScrollViewer Name="UpdatesPage">
-    <StackPanel Spacing="16">
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-          <TextBlock Text="{Loc Key=Updates.CurrentVersion}" VerticalAlignment="Center" />
-          <TextBlock Name="UpdateSettingsCurrentVersion" Grid.Column="1" Text="{Binding CurrentVersion}"
-                     VerticalAlignment="Center" />
-        </Grid>
-      </Border>
-      <Border Classes="card">
-        <CheckBox Name="AutoCheckUpdatesInput" Content="{Loc Key=Settings.AutoCheckUpdates}"
-                  IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}"
-                  AutomationProperties.Name="{Loc Key=Settings.AutoCheckUpdates}" />
-      </Border>
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
-          <TextBlock Text="{Loc Key=Settings.UpdateChannel}" VerticalAlignment="Center" />
-          <ComboBox Name="UpdateChannelInput" Grid.Column="1" ItemsSource="{Binding Channels}"
-                    SelectedItem="{Binding SelectedChannel, Mode=TwoWay}"
-                    AutomationProperties.Name="{Loc Key=Settings.UpdateChannel}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="updates:UpdateChannelChoice">
-                <TextBlock Text="{Binding Label}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </Grid>
-      </Border>
+  <Border Classes="card settings-group">
+    <StackPanel>
+      <TextBlock Classes="settings-title" Text="{Loc Key=Settings.Updates}" />
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Updates.CurrentVersion}">
+        <TextBlock Name="UpdateSettingsCurrentVersion" Text="{Binding CurrentVersion}" VerticalAlignment="Center" />
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AutoCheckUpdates}">
+        <ToggleSwitch Name="AutoCheckUpdatesInput" Classes="settings-switch" IsChecked="{Binding AutoCheckUpdates, Mode=TwoWay}"
+                      AutomationProperties.Name="{Loc Key=Settings.AutoCheckUpdates}" />
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.UpdateChannel}" SeparatorThickness="0">
+        <ComboBox Name="UpdateChannelInput" ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel, Mode=TwoWay}"
+                  AutomationProperties.Name="{Loc Key=Settings.UpdateChannel}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="updates:UpdateChannelChoice">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </common:PropertyRowControl>
     </StackPanel>
-  </ScrollViewer>
+  </Border>
 </UserControl>

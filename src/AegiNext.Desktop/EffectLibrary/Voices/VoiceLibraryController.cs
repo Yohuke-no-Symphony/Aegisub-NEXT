@@ -29,6 +29,7 @@ internal sealed class VoiceLibraryController : IDisposable
         this.context = context;
         this.dialogs = dialogs;
         this.session = session;
+        model.ConfirmLeaveAsync = ConfirmLeaveAsync;
         model.Create = () => RunAsync(CreateAsync);
         model.Rename = (roleId, name) => RunAsync(token => RenameAsync(roleId, name, token));
         model.EditColor = speaker => RunAsync(token => EditRoleColorAsync(speaker, token));
@@ -99,6 +100,24 @@ internal sealed class VoiceLibraryController : IDisposable
             (auditionRole != model.CurrentRole?.Speaker.Id || !model.Samples.Any(sample => sample.IsPlaying)))
         {
             StopAudition();
+        }
+    }
+
+    private async Task<int> ConfirmLeaveAsync()
+    {
+        var token = lifetime.Token;
+        try
+        {
+            return await dialogs.ConfirmVoiceRenameAsync().WaitAsync(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return 2;
+        }
+        catch (Exception error)
+        {
+            await PresentErrorAsync(error, token);
+            return 2;
         }
     }
 
@@ -350,6 +369,7 @@ internal sealed class VoiceLibraryController : IDisposable
         model.PropertyChanged -= OnRoleSelectionChanged;
         model.Enroll = null;
         model.Create = null;
+        model.ConfirmLeaveAsync = null;
         model.Rename = null;
         model.EditColor = null;
         model.Remove = null;

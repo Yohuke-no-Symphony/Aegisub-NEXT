@@ -1,3 +1,4 @@
+using Avalonia;
 using AegiNext.Application.Presets;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Presets;
@@ -46,16 +47,15 @@ public sealed class VoiceLibraryUiTests
             Assert.Equal(EffectLibraryPage.VOICES, window.CurrentPage);
             Assert.True(UiTestActions.Find<VoiceLibraryView>(window, "VoicesView").IsEffectivelyVisible);
             var createButton = UiTestActions.Find<Button>(window, "VoiceCreateRole");
-            var exportButton = UiTestActions.Find<Button>(window, "ExportVoicesButton");
-            Assert.Same(createButton.Parent, exportButton.Parent);
-            Assert.True(createButton.Bounds.Right < exportButton.Bounds.Left);
-            Assert.Equal(createButton.Bounds.Height, exportButton.Bounds.Height);
-            Assert.Equal(createButton.Bounds.Center.Y, exportButton.Bounds.Center.Y);
+            var sampleButton = UiTestActions.Find<Button>(window.TitleBar, "VoiceAddSample");
+            var browser = UiTestActions.Find<LibraryBrowser>(UiTestActions.Find<VoiceLibraryView>(window, "VoicesView"), "Browser");
+            Assert.True(createButton.IsEffectivelyVisible && sampleButton.IsEffectivelyVisible);
+            Assert.True(createButton.TranslatePoint(default, window)!.Value.Y > sampleButton.TranslatePoint(default, window)!.Value.Y);
             Assert.True(UiTestActions.Find<ListBox>(window, "VoiceRoles").AutoScrollToSelectedItem);
             Assert.Equal(role, model.SelectedRole!.Speaker);
             Assert.Equal(2, model.Samples.Count);
             Assert.True(model.AuditionCommand.CanExecute(model.Samples[0]));
-            var search = UiTestActions.Find<TextBox>(window, "VoiceSearch");
+            var search = UiTestActions.Find<TextBox>(browser, "ResourceSearch");
             search.Text = "different name";
             Assert.Empty(model.Roles);
             Assert.Equal(role.Name, model.SelectedName);
@@ -324,8 +324,9 @@ public sealed class VoiceLibraryUiTests
         {
             await coordinator.OpenAsync(owner, page: EffectLibraryPage.VOICES);
             var window = coordinator.Window!;
-            UiTestActions.Click(window, "ExportVoicesButton");
-            await window.ViewModel.Voices.ExportCommand.ExecutionTask!.WaitAsync(token);
+            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
+            UiTestActions.Click(window, "ExportEffectLibraryButton");
+            await coordinator.TransferCompletion.WaitAsync(token);
             Assert.Equal(extension, dialogs.SaveExtension);
             Assert.True(File.Exists(path), window.ViewModel.Voices.Error);
             await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RemoveVoiceAsync(role.Id, token));

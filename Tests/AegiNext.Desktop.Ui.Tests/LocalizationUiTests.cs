@@ -73,14 +73,15 @@ public sealed class LocalizationUiTests
     }
 
     [AvaloniaFact]
-    public void AppearanceTimelineHeadingUsesTheActiveLanguage()
+    public void TimelinePageAndTriggerUseTheActiveLanguage()
     {
         using var environment = new UiTestEnvironment();
         var window = new SettingsWindow(new() { Language = "en-US" });
         try
         {
             window.Show();
-            var heading = UiTestActions.Find<TextBlock>(window, "TimelineSettingsHeading");
+            window.SelectPage(SettingsPage.TIMELINE);
+            var heading = UiTestActions.Find<TextBlock>(window, "PageTitle");
             var trigger = UiTestActions.Find<ComboBox>(window, "TimelineTimestampTriggerCombo");
             Assert.Equal("Timeline", heading.Text);
             Assert.Equal(0, trigger.SelectedIndex);

@@ -6,7 +6,7 @@ using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Transfer;
 using AegiNext.Media.Decoding;
-using AegiNext.Export;
+using AegiNext.Mcp.Protocol;
 using AegiNext.Export.Presets;
 
 namespace AegiNext.Desktop.Tests.Settings.Transfer;
@@ -30,14 +30,6 @@ internal static class UserSettingsTransferTestData
                     WorkspaceRoot = Path.Combine(Path.GetTempPath(), "transfer-workspace"), AutoSaveEnabled = false,
                     AutoSaveIntervalMinutes = 7, BackupEnabled = true, BackupIntervalMinutes = 11, MaximumBackupCount = 17
                 }
-            },
-            ExportPresets = new()
-            {
-                Presets = [new(Guid.NewGuid(), "字幕压制", new()
-                {
-                    Codec = VideoCodec.Hevc, EncodingMode = VideoEncodingMode.HARDWARE, RateControlMode = VideoRateControlMode.CBR,
-                    Preset = "veryslow", Quality = 17, VideoBitrate = 12345678, AudioMode = AudioExportMode.Aac, AudioBitrate = 256000
-                })]
             },
             ColorTags = new SubtitleColorTagLibraryDocument
             {
@@ -76,10 +68,19 @@ internal static class UserSettingsTransferTestData
             {
                 Presets = [new(Guid.NewGuid(), "Legacy effect", "effect \"legacy-transfer\" version 3\nshort-clip compress\nscope clip current\nsegment stay flex 1\n    at 0 opacity base\n    at 1 opacity base\nend\nend\n")]
             }),
-            ["export-presets.aegiexports"] = VideoExportPresetStore.Serialize(bundle.ExportPresets),
-            ["layouts.json"] = WorkspaceLayoutStore.Serialize(bundle.Layouts)
+            ["export-presets.aegiexports"] = VideoExportPresetStore.Serialize(new() { Presets = [new(Guid.NewGuid(), "Legacy export", new())] }),
+            ["layouts.json"] = version >= 5 ? WorkspaceSettingsTransfer.ExportLayouts(bundle.Layouts) : WorkspaceLayoutStore.Serialize(bundle.Layouts)
         };
-        if (version == 2)
+        if (version >= 3)
+        {
+            files.Remove("subtitle-styles.aegistyles");
+            files.Remove("effect-scripts.json");
+        }
+        if (version >= 4)
+        {
+            files.Add("mcp-settings.json", McpSettingsFile.Serialize(new()));
+        }
+        if (version >= 2)
         {
             files.Add("subtitle-color-tags.json", SubtitleColorTagStore.Serialize(bundle.ColorTags!));
         }

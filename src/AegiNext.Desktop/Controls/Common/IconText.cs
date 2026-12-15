@@ -11,6 +11,7 @@ namespace AegiNext.Desktop.Controls.Common;
 /// <summary>The icons and text for the compose button are independent of the localization key.</summary>
 public sealed class IconText : UserControl
 {
+    public static readonly StyledProperty<bool> ShowTextProperty = AvaloniaProperty.Register<IconText, bool>(nameof(ShowText), true);
     public static readonly StyledProperty<string> TextProperty = AvaloniaProperty.Register<IconText, string>(nameof(Text), string.Empty);
     public static readonly StyledProperty<string> IconKeyProperty = AvaloniaProperty.Register<IconText, string>(nameof(IconKey), "Settings");
     private readonly TextBlock label;
@@ -38,6 +39,12 @@ public sealed class IconText : UserControl
         UpdateLabelVisibility();
     }
 
+    public bool ShowText
+    {
+        get => GetValue(ShowTextProperty);
+        set => SetValue(ShowTextProperty, value);
+    }
+
     public string Text
     {
         get => GetValue(TextProperty);
@@ -54,7 +61,7 @@ public sealed class IconText : UserControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == TextProperty && contentPanel is not null)
+        if ((change.Property == TextProperty || change.Property == ShowTextProperty) && contentPanel is not null)
         {
             UpdateLabelVisibility();
         }
@@ -65,7 +72,7 @@ public sealed class IconText : UserControl
     }
     private void UpdateLabelVisibility()
     {
-        label.IsVisible = !string.IsNullOrEmpty(Text);
+        label.IsVisible = ShowText && !string.IsNullOrEmpty(Text);
         contentPanel.Spacing = label.IsVisible ? 8 : 0;
     }
 

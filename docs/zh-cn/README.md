@@ -9,7 +9,7 @@
 | 指南 | 内容 |
 |---|---|
 | [快速开始](quick-start.md) | 完成第一个字幕工程与视频 |
-| [工作台](workbench.md) | 面板、播放、布局、工程备份与效果库分享 |
+| [工作台](workbench.md) | 面板、播放、布局、工程备份与资源库分享 |
 | [字幕编辑](subtitle-editing.md) | 富文本、卡拉 OK、试听、ASS、SRT 与 LRC |
 | [ASS 互转换能力](ass-compatibility.md) | 对应、超集与缺失功能，转换边界和优先级 |
 | [ASS 标签核查](ass-tag-audit.md) | 原生能力、双向转换、实现状态与转换边界 |
@@ -25,7 +25,7 @@
 | [构建](building.md) | 配置依赖、运行、调试与测试 |
 | [发布](publishing.md) | 构建便携包、Windows 安装包和 DMG，并校验产物 |
 | [架构](architecture.md) | 查找模块与工程存储约定 |
-| [工作区集成](composable-workspace.md) | 面板、控件、布局、本地化与效果库存储 |
+| [工作区集成](composable-workspace.md) | 面板、控件、布局、本地化与资源库存储 |
 | [媒体](media.md) | 媒体探测、解码、时钟与预览 |
 | [渲染](rendering.md) | 场景几何与线性 F16 合成 |
 

@@ -37,6 +37,19 @@ public sealed class McpSupportSettingsUiTests
 
             var toggle = UiTestActions.Find<ToggleSwitch>(window, "McpSupportSwitch");
             var port = UiTestActions.Find<NumericDraftInput>(window, "McpPortInput");
+            var endpoint = UiTestActions.Find<SelectableTextBlock>(window, "McpEndpoint");
+            Assert.Equal(preferences.Endpoint, endpoint.Text);
+            Assert.True(endpoint.TranslatePoint(default, window)!.Value.Y < port.TranslatePoint(default, window)!.Value.Y);
+            var indicator = UiTestActions.Find<Avalonia.Controls.Shapes.Ellipse>(window, "ListeningIndicator");
+            Assert.True(indicator.IsVisible);
+            string? copied = null;
+            model.WriteClipboardAsync = text =>
+            {
+                copied = text;
+                return Task.CompletedTask;
+            };
+            UiTestActions.Click(window, "McpCopyEndpointButton");
+            Assert.Equal(preferences.Endpoint, copied);
             var track = toggle.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "SwitchKnobBounds");
             var trackRight = track.TranslatePoint(new(track.Bounds.Width, 0), window)!.Value.X;
             var portRight = port.TranslatePoint(new(port.Bounds.Width, 0), window)!.Value.X;
@@ -59,6 +72,7 @@ public sealed class McpSupportSettingsUiTests
             await model.FlushPendingSettingsAsync();
 
             Assert.False(toggle.IsChecked);
+            Assert.False(indicator.IsVisible);
             Assert.True(toggle.IsEffectivelyEnabled);
             Assert.Equal(Localization.Get("Settings.McpDisabled"), model.ServiceState);
 
@@ -69,6 +83,7 @@ public sealed class McpSupportSettingsUiTests
             await model.FlushPendingSettingsAsync();
 
             Assert.False(toggle.IsChecked);
+            Assert.False(indicator.IsVisible);
             Assert.True(toggle.IsEffectivelyEnabled);
             Assert.Equal(Localization.Get("Settings.McpDisabled"), model.ServiceState);
             Assert.Equal(Localization.Format("Settings.McpFailed", "Test port is in use."), model.Error);

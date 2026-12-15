@@ -91,7 +91,6 @@ public sealed class EffectScriptErrorLogUiTests
         await context.Session.EffectScripts.Completion;
         var settings = await OpenSettingsAsync(context);
         var model = settings.ViewModel.Effects;
-        var selectedId = model.SelectedEffect!.Id;
         const string name = "Retried effect";
         var blocked = context.Session.ApplicationContext.EffectLibrary.ManifestPath;
         Directory.CreateDirectory(Path.GetDirectoryName(blocked)!);
@@ -99,6 +98,7 @@ public sealed class EffectScriptErrorLogUiTests
         Directory.CreateDirectory(blocked);
         context.Window.Layouts.Hide(WorkbenchPanelIds.LOG);
         context.Session.Journal.Clear();
+        UiTestActions.Click(settings, "PersonalScripts");
         UiTestActions.Click(settings, "AddEffectScriptButton");
         var operation = model.AddCommand.ExecutionTask!;
         var prompt = Assert.Single(settings.OwnedWindows.OfType<InputStringMessageBox>());
@@ -131,7 +131,8 @@ public sealed class EffectScriptErrorLogUiTests
         Assert.Equal(context.Session.LastError!.ToString(), entry.Details);
         AssertErrorVisible(context, entry);
         Assert.True(settings.IsVisible);
-        Assert.Equal(selectedId, model.SelectedEffect!.Id);
+        Assert.True(model.IsPersonalPage);
+        Assert.Null(model.SelectedEffect);
         Assert.False(model.IsDirty);
         Assert.All(model.Effects, item => Assert.True(item.IsBuiltin));
         Assert.Empty(context.Session.EffectScriptLibrary.Snapshot.Presets);

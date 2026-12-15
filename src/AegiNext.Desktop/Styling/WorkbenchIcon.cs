@@ -75,6 +75,7 @@ internal static class WorkbenchIcon
             "Export" or "ExportText" or "EXPORT_SUBTITLES" or "EXPORT_ASS" or "EXPORT_LRC" or "EXPORT_ENHANCED_LRC" or "EXPORT_VIDEO" or "VIEW_EXPORT" => MaterialIconKind.Export,
             "Settings" or "OPEN_SETTINGS" or "ManageStyles" => MaterialIconKind.Cog,
             "AUTO_TIMING" => MaterialIconKind.Waveform,
+            "OPEN_EXPORT_PRESET_LIBRARY" => MaterialIconKind.Export,
             "OPEN_VOICE_LIBRARY" => MaterialIconKind.AccountVoice,
             "Help" => MaterialIconKind.HelpCircleOutline,
             "OPEN_ABOUT" or "VIEW_VIDEO_INFO" => MaterialIconKind.InformationOutline,

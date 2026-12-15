@@ -367,8 +367,12 @@ public sealed class SettingsViewModelTests
         Assert.Null(typeof(SettingsWindowViewModel).GetProperty("Styles"));
         Assert.Null(typeof(SettingsWindowViewModel).GetProperty("Effects"));
         Assert.Null(typeof(SettingsWindowViewModel).GetProperty("Voices"));
-        Assert.Equal(new[] { EffectLibraryPage.STYLES, EffectLibraryPage.EFFECTS, EffectLibraryPage.TRANSFER, EffectLibraryPage.VOICES },
-            Enum.GetValues<EffectLibraryPage>());
-        Assert.DoesNotContain(Enum.GetNames<SettingsPage>(), name => name is "STYLES" or "EFFECTS");
+        Assert.Null(typeof(SettingsWindowViewModel).GetProperty("ExportPresets"));
+        Assert.Equal(new[]
+        {
+            EffectLibraryPage.STYLES, EffectLibraryPage.EFFECTS, EffectLibraryPage.TRANSFER,
+            EffectLibraryPage.VOICES, EffectLibraryPage.EXPORT_PRESETS
+        }, Enum.GetValues<EffectLibraryPage>());
+        Assert.DoesNotContain(Enum.GetNames<SettingsPage>(), name => name is "STYLES" or "EFFECTS" or "VOICES" or "EXPORT" or "EXPORT_PRESETS");
     }
 }

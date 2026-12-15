@@ -2,18 +2,15 @@ using System.ComponentModel;
 using AegiNext.Desktop.Controls;
 using AegiNext.Export.Presets;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
-using Avalonia.Controls.Selection;
 using Avalonia.Markup.Xaml;
-using Avalonia.VisualTree;
 
-namespace AegiNext.Desktop.Settings.Export;
+namespace AegiNext.Desktop.EffectLibrary.ExportPresets;
 
 /// <summary>Rendering video export, preset selection, option refreshing, and error field adaptation.</summary>
 public sealed partial class ExportSettingsView : UserControl
 {
     private readonly ListBox presetList;
-    private readonly ComboBox[] choices;
+    private readonly VideoExportSettingsEditor videoEditor;
     private ExportSettingsViewModel? model;
     private bool synchronizingSelection;
 
@@ -22,17 +19,16 @@ public sealed partial class ExportSettingsView : UserControl
     {
         DataContext = null;
         AvaloniaXamlLoader.Load(this);
+        this.FindControl<LibraryBrowser>("Browser")!.SearchChanged += SynchronizeSelection;
         presetList = this.FindControl<ListBox>("ExportPresetList")!;
-        choices = [this.FindControl<ComboBox>("CodecCombo")!, this.FindControl<ComboBox>("ContainerCombo")!, this.FindControl<ComboBox>("SpeedCombo")!,
-            this.FindControl<ComboBox>("AudioModeCombo")!, this.FindControl<ComboBox>("QualityModeCombo")!,
-            this.FindControl<ComboBox>("BitrateModeCombo")!];
+        videoEditor = this.FindControl<VideoExportSettingsEditor>("VideoSettingsEditor")!;
         DataContextChanged += (_, _) => ChangeModel();
-        DetachedFromVisualTree += (_, _) => CancelNumericDrags();
+        DetachedFromVisualTree += (_, _) => videoEditor.CancelNumericDrags();
         PropertyChanged += (_, args) =>
         {
             if (args.Property == IsVisibleProperty && !IsVisible)
             {
-                CancelNumericDrags();
+                videoEditor.CancelNumericDrags();
             }
         };
         presetList.SelectionChanged += OnSelectionChanged;
@@ -43,27 +39,30 @@ public sealed partial class ExportSettingsView : UserControl
     {
         if (model is { Error: not null, InvalidFieldKey: { } fieldKey })
         {
-            this.FindControl<Control>(fieldKey)?.Focus();
+            if (this.FindControl<Control>(fieldKey) is { } field)
+            {
+                field.Focus();
+            }
+            else
+            {
+                videoEditor.FocusInvalidField(fieldKey);
+            }
         }
     }
 
     private void ChangeModel()
     {
-        CancelNumericDrags();
+        videoEditor.CancelNumericDrags();
         if (model is not null)
         {
             model.PropertyChanged -= OnModelChanged;
             model.DraftChanging -= OnDraftChanging;
-            model.ChoicesRefreshing -= OnChoicesRefreshing;
-            model.ChoicesRefreshed -= OnChoicesRefreshed;
         }
         model = DataContext as ExportSettingsViewModel;
         if (model is not null)
         {
             model.PropertyChanged += OnModelChanged;
             model.DraftChanging += OnDraftChanging;
-            model.ChoicesRefreshing += OnChoicesRefreshing;
-            model.ChoicesRefreshed += OnChoicesRefreshed;
             SynchronizeSelection();
         }
     }
@@ -74,7 +73,7 @@ public sealed partial class ExportSettingsView : UserControl
         {
             return;
         }
-        CancelNumericDrags();
+        videoEditor.CancelNumericDrags();
         var ids = presetList.Selection.SelectedItems.OfType<VideoExportPreset>().Select(value => value.Id).ToArray();
         var primary = e.AddedItems.OfType<VideoExportPreset>().LastOrDefault()?.Id ??
             (model.SelectedPreset is { } current && ids.Contains(current.Id) ? current.Id : ids.Cast<Guid?>().FirstOrDefault());
@@ -92,33 +91,17 @@ public sealed partial class ExportSettingsView : UserControl
 
     private void SynchronizeSelection()
     {
-        if (model is null || synchronizingSelection)
+        if (synchronizingSelection || model is null)
         {
             return;
         }
-        var values = presetList.Items.OfType<VideoExportPreset>().ToArray();
-        if (presetList.Selection.SelectedItems.OfType<VideoExportPreset>().Select(value => value.Id)
-            .ToHashSet().SetEquals(model.SelectedIds))
-        {
-            return;
-        }
+
         synchronizingSelection = true;
         try
         {
-            using var update = presetList.Selection.BatchUpdate();
-            presetList.Selection.Clear();
-            var primary = Array.FindIndex(values, value => value.Id == model.SelectedPreset?.Id);
-            if (primary >= 0 && model.SelectedIds.Contains(values[primary].Id))
-            {
-                presetList.Selection.Select(primary);
-            }
-            for (var index = 0; index < values.Length; index++)
-            {
-                if (index != primary && model.SelectedIds.Contains(values[index].Id))
-                {
-                    presetList.Selection.Select(index);
-                }
-            }
+            this.FindControl<LibraryBrowser>("Browser")!.Synchronize(
+                this.FindControl<ListBox>("ExportPresetList")!, model.ExportPresets, model.SelectedIds, model.SelectedPreset?.Id,
+                item => item.Name);
         }
         finally
         {
@@ -130,7 +113,7 @@ public sealed partial class ExportSettingsView : UserControl
     {
         if (e.PropertyName is nameof(ExportSettingsViewModel.SelectedPreset) or nameof(ExportSettingsViewModel.SelectedIds))
         {
-            CancelNumericDrags();
+            videoEditor.CancelNumericDrags();
         }
         if (e.PropertyName is nameof(ExportSettingsViewModel.ExportPresets) or nameof(ExportSettingsViewModel.SelectedIds))
         {
@@ -142,33 +125,5 @@ public sealed partial class ExportSettingsView : UserControl
         }
     }
 
-    private void OnDraftChanging(object? sender, EventArgs e) => CancelNumericDrags();
-
-    private void CancelNumericDrags()
-    {
-        foreach (var title in this.GetVisualDescendants().OfType<NumericDragLabel>())
-        {
-            title.CancelDrag();
-        }
-    }
-
-    private void OnChoicesRefreshing(object? sender, EventArgs e)
-    {
-        foreach (var choice in choices)
-        {
-            var selectedIndex = choice.SelectedIndex;
-            choice.BeginInit();
-            choice.SetCurrentValue(SelectingItemsControl.SelectedIndexProperty, selectedIndex);
-        }
-    }
-
-    private void OnChoicesRefreshed(object? sender, EventArgs e)
-    {
-        var selection = new[] { model!.Codec, model.Container, model.Speed, model.AudioMode, model.QualityMode, model.BitrateMode };
-        for (var index = 0; index < choices.Length; index++)
-        {
-            choices[index].EndInit();
-            choices[index].SetCurrentValue(SelectingItemsControl.SelectedIndexProperty, selection[index]);
-        }
-    }
+    private void OnDraftChanging(object? sender, EventArgs e) => videoEditor.CancelNumericDrags();
 }

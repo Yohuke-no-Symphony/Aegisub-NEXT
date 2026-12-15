@@ -8,9 +8,8 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource PreviewBackground}">
   <Grid RowDefinitions="Auto,*">
     <common:WindowTitleBar Name="EffectLibraryExportTitleBar" Title="{Loc Key=EffectLibrary.ExportDialogTitle}" />
-    <Grid Grid.Row="1" Margin="24" RowDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto" RowSpacing="8">
-      <TextBlock Classes="heading" FontSize="20" Text="{Loc Key=EffectLibrary.ExportDialogTitle}" />
-      <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+    <Grid Grid.Row="1" Margin="16" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowSpacing="8">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBox Name="EffectLibraryExportSearch" Text="{Binding SearchText, Mode=TwoWay}"
                  PlaceholderText="{Loc Key=EffectLibrary.ExportSearch}" AutomationProperties.Name="{Loc Key=EffectLibrary.ExportSearch}"
                  IsEnabled="{Binding CanInteract}">
@@ -33,7 +32,7 @@
           <common:IconText IconKey="SelectNone" />
         </Button>
       </Grid>
-      <Border Grid.Row="2" Classes="card" Padding="8">
+      <Border Grid.Row="1" Classes="card" Padding="8">
         <Grid RowDefinitions="*,Auto">
           <TreeView Name="EffectLibraryExportTree" ItemsSource="{Binding Roots}" Background="Transparent"
                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsEnabled="{Binding CanInteract}">
@@ -62,7 +61,7 @@
           <TextBlock Grid.Row="1" Text="{Loc Key=EffectLibrary.ExportEmptyLibrary}" IsVisible="{Binding IsEmpty}" Classes="field" TextWrapping="Wrap" Margin="8" />
         </Grid>
       </Border>
-      <StackPanel Grid.Row="3" Spacing="4">
+      <StackPanel Grid.Row="2" Spacing="4">
         <common:PropertyRowControl Header="{Loc Key=EffectLibrary.ExportFormat}" SeparatorThickness="0">
           <ComboBox Name="EffectLibraryExportDialogFormat" IsEnabled="{Binding CanInteract}">
             <ComboBox.ItemTemplate>
@@ -80,9 +79,9 @@
                         AutomationProperties.Name="{Loc Key=EffectLibrary.ExportWithoutFonts}" />
         </common:PropertyRowControl>
       </StackPanel>
-      <TextBlock Grid.Row="4" Text="{Loc Key=EffectLibrary.SourceExportHint}" IsVisible="{Binding IsSourceFormat}" Classes="field" TextWrapping="Wrap" />
-      <TextBlock Grid.Row="5" Text="{Loc Key=EffectLibrary.ExportInProgress}" IsVisible="{Binding IsBusy}" Classes="field" />
-      <Grid Grid.Row="6" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Right">
+      <TextBlock Grid.Row="3" Text="{Loc Key=EffectLibrary.SourceExportHint}" IsVisible="{Binding IsSourceFormat}" Classes="field" TextWrapping="Wrap" />
+      <TextBlock Grid.Row="4" Text="{Loc Key=EffectLibrary.ExportInProgress}" IsVisible="{Binding IsBusy}" Classes="field" />
+      <Grid Grid.Row="5" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Right">
         <Button Name="EffectLibraryExportCancel" Content="{Loc Key=Workbench.Cancel}" Click="OnCancel" VerticalAlignment="Stretch" />
         <Button Name="EffectLibraryExportSelected" Grid.Column="1" Command="{Binding ExportSelectedCommand}"
                 Content="{Loc Key=EffectLibrary.ExportSelected}" Classes="accent" VerticalAlignment="Stretch" />

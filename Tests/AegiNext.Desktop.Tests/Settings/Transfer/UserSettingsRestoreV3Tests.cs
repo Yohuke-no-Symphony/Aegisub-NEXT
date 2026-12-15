@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
+using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Transfer;
 using AegiNext.Desktop.Startup;
 
@@ -12,7 +13,7 @@ public sealed class UserSettingsRestoreV3Tests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void UnsupportedLegacyPendingPreservesTheNewManifestAndAllLiveFiles(int version)
+    public void LegacyPendingAppliesPreferencesWithoutInspectingTheNewManifest(int version)
     {
         using var directory = new TemporaryWorkbenchDirectory();
         var paths = new PersonalLibraryPaths(directory.Path);
@@ -28,20 +29,20 @@ public sealed class UserSettingsRestoreV3Tests
         File.WriteAllBytes(pendingPath, pending);
         using var restore = new UserSettingsRestoreService(directory.Path);
 
-        Assert.Throws<InvalidDataException>(restore.ApplyPending);
+        restore.ApplyPending();
 
-        Assert.Equal("original preferences", File.ReadAllText(preferencesPath));
+        Assert.Equal("zh-CN", WorkbenchPreferencesStore.Deserialize(File.ReadAllBytes(preferencesPath)).Language);
         Assert.Equal("damaged new manifest", File.ReadAllText(manifestPath));
-        Assert.Equal(pending, File.ReadAllBytes(pendingPath));
-        Assert.True(restore.HasPending);
+        Assert.False(File.Exists(pendingPath));
+        Assert.False(restore.HasPending);
         Assert.False(restore.HasRecoveryJournal);
-        Assert.Null(restore.RetentionBackupPath);
+        Assert.NotNull(restore.RetentionBackupPath);
     }
 
     [Theory]
     [InlineData("directory")]
     [InlineData("danglingLink")]
-    public void UnsupportedLegacyPendingLeavesNonRegularManifestUntouched(string kind)
+    public void LegacyPendingLeavesNonRegularManifestUntouched(string kind)
     {
         using var directory = new TemporaryWorkbenchDirectory();
         var paths = new PersonalLibraryPaths(directory.Path);
@@ -61,10 +62,12 @@ public sealed class UserSettingsRestoreV3Tests
         File.WriteAllBytes(pendingPath, pending);
         using var restore = new UserSettingsRestoreService(directory.Path);
 
-        Assert.Throws<InvalidDataException>(restore.ApplyPending);
+        restore.ApplyPending();
 
-        Assert.Equal(pending, File.ReadAllBytes(pendingPath));
-        Assert.False(File.Exists(Path.Combine(directory.Path, "preferences.json")));
+        Assert.False(File.Exists(pendingPath));
+        Assert.True(File.Exists(Path.Combine(directory.Path, "preferences.json")));
+        Assert.True(kind == "directory" ? Directory.Exists(paths.EffectLibraryManifestFile) :
+            new FileInfo(paths.EffectLibraryManifestFile).LinkTarget is not null);
         Assert.False(restore.HasRecoveryJournal);
     }
 
@@ -77,6 +80,7 @@ public sealed class UserSettingsRestoreV3Tests
         File.WriteAllText(paths.EffectLibraryManifestFile, "new library manifest");
         File.WriteAllText(paths.LegacyStyleFile, "legacy style bytes");
         File.WriteAllText(paths.LegacyEffectFile, "legacy effect bytes");
+        File.WriteAllText(paths.ExportPresetFile, "existing export presets");
         using var restore = new UserSettingsRestoreService(directory.Path);
         var bundle = UserSettingsTransferTestData.CreateBundle();
         await restore.StageAsync(bundle);
@@ -86,24 +90,28 @@ public sealed class UserSettingsRestoreV3Tests
         Assert.Equal("new library manifest", File.ReadAllText(paths.EffectLibraryManifestFile));
         Assert.Equal("legacy style bytes", File.ReadAllText(paths.LegacyStyleFile));
         Assert.Equal("legacy effect bytes", File.ReadAllText(paths.LegacyEffectFile));
+        Assert.Equal("existing export presets", File.ReadAllText(paths.ExportPresetFile));
         Assert.False(restore.HasPending);
         var backup = SettingsTransferJson.Deserialize<UserSettingsRestoreBackup>(
             File.ReadAllBytes(Path.Combine(restore.RetentionBackupPath!, "backup.json")), 65536);
         Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, backup.Version);
         Assert.Equal(UserSettingsBundleStore.GetFiles(backup.Version).Length, backup.Files.Length);
-        Assert.DoesNotContain(backup.Files, file => file.Name is "subtitle-styles.aegistyles" or "effect-scripts.json");
+        Assert.DoesNotContain(backup.Files, file => file.Name is "subtitle-styles.aegistyles" or "effect-scripts.json" or "export-presets.aegiexports");
     }
 
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void LegacyPendingWithoutNewManifestIsRejectedAndPreservesAllOriginalFiles(int version)
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void LegacyPendingRestoresOnlySettingsAndNeverBacksUpResources(int version)
     {
         using var directory = new TemporaryWorkbenchDirectory();
         var paths = new PersonalLibraryPaths(directory.Path);
         var originals = new Dictionary<string, byte[]>(StringComparer.Ordinal)
         {
-            ["preferences.json"] = "original preferences"u8.ToArray(),
+            [Path.GetFileName(paths.ExportPresetFile)] = "local export presets"u8.ToArray(),
             [Path.GetFileName(paths.LegacyStyleFile)] = "original styles"u8.ToArray(),
             [Path.GetFileName(paths.LegacyEffectFile)] = "original effects"u8.ToArray()
         };
@@ -113,21 +121,25 @@ public sealed class UserSettingsRestoreV3Tests
         }
         var restoreDirectory = Path.Combine(directory.Path, ".settings-restore");
         Directory.CreateDirectory(restoreDirectory);
-        var bytes = UserSettingsTransferTestData.CreateLegacyArchive(version);
+        var entries = UserSettingsTransferTestData.ReadArchive(UserSettingsTransferTestData.CreateLegacyArchive(version));
+        entries["export-presets.aegiexports"] = [0xFF];
+        var bytes = UserSettingsTransferTestData.WriteArchive(entries);
         var pendingPath = Path.Combine(restoreDirectory, "pending.aegisettings");
         File.WriteAllBytes(pendingPath, bytes);
         using var restore = new UserSettingsRestoreService(directory.Path);
 
-        Assert.Throws<InvalidDataException>(restore.ApplyPending);
+        restore.ApplyPending();
 
         foreach (var (name, content) in originals)
         {
             Assert.Equal(content, File.ReadAllBytes(Path.Combine(directory.Path, name)));
         }
-        Assert.Equal(bytes, File.ReadAllBytes(pendingPath));
-        Assert.True(restore.HasPending);
+        Assert.False(File.Exists(pendingPath));
+        Assert.False(restore.HasPending);
+        Assert.Equal("zh-CN", WorkbenchPreferencesStore.Deserialize(File.ReadAllBytes(Path.Combine(directory.Path, "preferences.json"))).Language);
+        Assert.False(File.Exists(Path.Combine(restore.RetentionBackupPath!, "export-presets.aegiexports")));
         Assert.False(restore.HasRecoveryJournal);
-        Assert.Null(restore.RetentionBackupPath);
+        Assert.NotNull(restore.RetentionBackupPath);
         Assert.False(File.Exists(paths.EffectLibraryManifestFile));
     }
 
@@ -140,6 +152,11 @@ public sealed class UserSettingsRestoreV3Tests
     [InlineData(2, "applying", true)]
     [InlineData(2, "committed", false)]
     [InlineData(2, "committed", true)]
+    [InlineData(3, "applying", true)]
+    [InlineData(4, "committed", true)]
+    [InlineData(5, "applying", false)]
+    [InlineData(5, "applying", true)]
+    [InlineData(5, "committed", true)]
     public void LegacyJournalRecoversItsOwnFileSetWithoutTouchingTheNewLibrary(int version, string phase, bool retainPending)
     {
         using var directory = new TemporaryWorkbenchDirectory();
@@ -188,20 +205,18 @@ public sealed class UserSettingsRestoreV3Tests
             File.WriteAllBytes(Path.Combine(restoreDirectory, "pending.aegisettings"), pending);
         }
         using var restore = new UserSettingsRestoreService(directory.Path);
-        if (phase == "applying" && retainPending)
-        {
-            Assert.Throws<InvalidDataException>(restore.ApplyPending);
-        }
-        else
-        {
-            restore.ApplyPending();
-        }
+        restore.ApplyPending();
 
         Assert.Equal("active new manifest", File.ReadAllText(paths.EffectLibraryManifestFile));
         Assert.False(restore.HasRecoveryJournal);
-        Assert.Equal(phase == "applying" && retainPending, restore.HasPending);
+        Assert.False(restore.HasPending);
         foreach (var name in expected.Keys)
         {
+            if (phase == "applying" && retainPending && UserSettingsBundleStore.Files.Any(file => file.Name == name))
+            {
+                Assert.True(File.Exists(Path.Combine(directory.Path, name)));
+                continue;
+            }
             var wanted = phase == "committed" ? expected[name] : originals[name];
             Assert.Equal(wanted is not null, File.Exists(Path.Combine(directory.Path, name)));
             if (wanted is not null)

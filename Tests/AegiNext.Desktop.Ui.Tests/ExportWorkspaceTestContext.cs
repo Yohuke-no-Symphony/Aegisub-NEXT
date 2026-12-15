@@ -66,7 +66,7 @@ internal sealed class ExportWorkspaceTestContext : IAsyncDisposable
                 [WorkbenchPanelIds.EFFECTS] = new EffectsPanelView(viewModel.Effects, Session),
                 [WorkbenchPanelIds.EFFECT_PRESETS] = new EffectPresetsPanelView(viewModel.EffectPresets, Session),
                 [WorkbenchPanelIds.MASKS] = new MaskPanelView(viewModel.Masks, Session),
-                [WorkbenchPanelIds.EXPORT] = new ExportPanelView(viewModel.Export, Session),
+                [WorkbenchPanelIds.EXPORT] = new ExportPanelView(viewModel.Export),
                 [WorkbenchPanelIds.LOG] = new LogPanelView(viewModel.Log, Session.Journal),
                 [WorkbenchPanelIds.SUBTITLE_DETAILS] = new AegiNext.Desktop.Panels.SubtitleDetails.SubtitleDetailsPanelView(Session)
             };

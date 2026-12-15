@@ -3,7 +3,7 @@ using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Core.Presets;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Settings;
-using AegiNext.Desktop.Settings.Export;
+using AegiNext.Desktop.EffectLibrary.ExportPresets;
 using AegiNext.Desktop.Settings.Tasks;
 using AegiNext.Desktop.Settings.TimingPostProcessor;
 using AegiNext.Desktop.Views;

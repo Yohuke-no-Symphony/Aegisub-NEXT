@@ -1,34 +1,36 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:koumori="using:AegiNext.Desktop.Settings.Koumori" xmlns:inputs="using:AegiNext.Desktop.Controls"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.Koumori.KoumoriSettingsView"
              x:DataType="koumori:KoumoriSettingsViewModel" Classes="business-surface">
-  <Border Classes="card">
-    <StackPanel Spacing="12">
-      <TextBlock Text="{Loc Key=Settings.SpeechTimingGroup}" FontWeight="SemiBold" />
-      <Border Height="1" Background="{DynamicResource PreviewBorder}" />
-      <CheckBox Content="{Loc Key=Koumori.Enable}" IsChecked="{Binding Enabled, Mode=TwoWay}" />
-      <Grid ColumnDefinitions="*,*" ColumnSpacing="16" MaxWidth="528" HorizontalAlignment="Left">
-        <StackPanel Spacing="4">
-          <TextBlock Classes="field" Text="{Loc Key=Koumori.ModelSource}" TextWrapping="Wrap" />
-          <ComboBox Name="KoumoriModelSourceCombo" ItemsSource="{Binding ModelSources}"
-                    SelectedItem="{Binding SelectedModelSource, Mode=TwoWay}"
-                    AutomationProperties.Name="{Loc Key=Koumori.ModelSource}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="koumori:KoumoriModelSourceChoice">
-                <TextBlock Text="{Binding Label}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="4">
+  <Border Classes="card settings-group">
+    <StackPanel>
+      <TextBlock Classes="settings-title" Text="{Loc Key=Settings.SpeechTimingGroup}" />
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Koumori.Enable}">
+        <ToggleSwitch Name="KoumoriEnabledSwitch" Classes="settings-switch" IsChecked="{Binding Enabled, Mode=TwoWay}"
+                      AutomationProperties.Name="{Loc Key=Koumori.Enable}" />
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Koumori.ModelSource}">
+        <ComboBox Name="KoumoriModelSourceCombo" ItemsSource="{Binding ModelSources}"
+                  SelectedItem="{Binding SelectedModelSource, Mode=TwoWay}"
+                  AutomationProperties.Name="{Loc Key=Koumori.ModelSource}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="koumori:KoumoriModelSourceChoice">
+              <TextBlock Text="{Binding Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+        <common:PropertyRowControl.Header>
           <inputs:NumericDragLabel Name="MaximumSnapMillisecondsInputTitle" Text="{Loc Key=Koumori.MaximumDistance}"
                                    TextWrapping="Wrap" Input="{Binding #MaximumSnapMillisecondsInput}" />
-          <inputs:NumericDraftInput Name="MaximumSnapMillisecondsInput"
-              RawText="{Binding MaximumSnapMillisecondsText, Mode=TwoWay}" Minimum="1" Maximum="1000" Increment="10"
-              FormatString="0" PreserveDoublePrecision="True" AutomationProperties.Name="{Loc Key=Koumori.MaximumDistance}" />
-        </StackPanel>
-      </Grid>
-      <StackPanel Name="ManualModelSettings" IsVisible="{Binding IsManualModel}" Spacing="4">
+        </common:PropertyRowControl.Header>
+        <inputs:NumericDraftInput Name="MaximumSnapMillisecondsInput"
+            RawText="{Binding MaximumSnapMillisecondsText, Mode=TwoWay}" Minimum="1" Maximum="1000" Increment="10"
+            FormatString="0" PreserveDoublePrecision="True" AutomationProperties.Name="{Loc Key=Koumori.MaximumDistance}" />
+      </common:PropertyRowControl>
+      <StackPanel Name="ManualModelSettings" IsVisible="{Binding IsManualModel}" Spacing="4" Margin="0,4,0,6">
         <TextBlock Classes="field" Text="{Loc Key=Koumori.ModelDirectory}" />
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBox Name="KoumoriModelDirectoryInput" Text="{Binding ModelDirectoryText, Mode=TwoWay}"

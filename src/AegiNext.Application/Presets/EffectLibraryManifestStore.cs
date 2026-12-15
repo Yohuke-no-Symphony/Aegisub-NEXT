@@ -51,7 +51,7 @@ internal static class EffectLibraryManifestStore
                 throw new JsonException("The effect library manifest must be a JSON object.");
             }
             RejectDuplicateKeys(document.RootElement);
-            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is not (1 or 2 or 3))
+            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is not (1 or 2 or 3 or 4))
             {
                 throw new InvalidDataException("The effect library manifest version is invalid.");
             }
@@ -85,8 +85,9 @@ internal static class EffectLibraryManifestStore
 
     private static void Validate(EffectLibraryManifest manifest)
     {
-        if (manifest.Version is not (2 or 3) || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
+        if (manifest.Version is not (2 or 3 or 4) || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
             (manifest.Version == 2 ? !manifest.Voices.IsDefault || manifest.LegacyVoicesMigrated : manifest.Voices.IsDefault) ||
+            (manifest.Version == 4 ? manifest.ExportPresets.IsDefault : !manifest.ExportPresets.IsDefault) ||
             manifest.Styles.Length > 256 || manifest.Effects.Length > 512)
         {
             throw new InvalidDataException("The effect library manifest version, revision, or entry count is invalid.");
@@ -127,6 +128,17 @@ internal static class EffectLibraryManifestStore
         if (!manifest.Voices.IsDefault)
         {
             SpeakerVoiceContent.ValidateReferences(manifest.Voices);
+        }
+        if (!manifest.ExportPresets.IsDefault)
+        {
+            var exports = new HashSet<Guid>();
+            foreach (var name in manifest.ExportPresets)
+            {
+                if (!exports.Add(EntryIdentity(name, ".aegiexports")))
+                {
+                    throw new InvalidDataException("The resource manifest contains duplicate video export preset IDs.");
+                }
+            }
         }
     }
 

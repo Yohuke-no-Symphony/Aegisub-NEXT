@@ -15,6 +15,13 @@ namespace AegiNext.Desktop.EffectLibrary.Styles;
 /// <summary>Independent drafts, verifications, and semantic requests for the subtitle style library page.</summary>
 public sealed class StyleLibraryViewModel : ObservableObject
 {
+    private string searchText = string.Empty;
+    public string SearchText
+    {
+        get => searchText;
+        set => SetProperty(ref searchText, value ?? string.Empty);
+    }
+
     private ImmutableArray<SubtitleStylePreset> styles = [];
     private LibraryStyleDraft? draft;
     internal event EventHandler? DraftChanging;
@@ -118,7 +125,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
             {
                 SelectionCompletion = SavePendingAsync();
             }
-        }, () => CanEdit && !switching);
+        }, () => CanEdit && !switching && IsDirty);
         ApplyCommand = new(() => Submit(true), () => CanApply);
         CaptureCommand = new(() => CaptureRequested?.Invoke(this, new(SelectedStyle!)),
             () => HasSelectedSubtitle && SelectedStyle is not null && selectedIds.Length == 1 && !IsBusy && !switching);
@@ -241,6 +248,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
     {
         if (!loading)
         {
+            NotifyDraftChanged();
             previewRevision++;
             OnPropertyChanged(nameof(PreviewRevision));
         }
@@ -303,6 +311,7 @@ public sealed class StyleLibraryViewModel : ObservableObject
             if (SetProperty(ref name, value) && !loading)
             {
                 draft?.Rename(value);
+                NotifyDraftChanged();
             }
         }
     }
@@ -559,12 +568,19 @@ public sealed class StyleLibraryViewModel : ObservableObject
     public void UpdateStyles(IEnumerable<SubtitleStylePreset> presets, Guid? selectedId = null)
     {
         ArgumentNullException.ThrowIfNull(presets);
+        var next = presets.ToImmutableArray();
+        if (selectedId is null && next.Length == styles.Length && next.ToHashSet().SetEquals(styles))
+        {
+            styles = next;
+            OnPropertyChanged(nameof(Styles));
+            return;
+        }
         DraftChanging?.Invoke(this, EventArgs.Empty);
         var pending = draft;
         var dirty = IsDirty;
         var wasNew = pending is not null && styles.All(value => value.Id != pending.Preset.Id);
         var previousSelection = selectedIds;
-        styles = presets.ToImmutableArray();
+        styles = next;
         var committed = pending is not null && styles.FirstOrDefault(value => value.Id == pending.Preset.Id) == pending.Preset;
         var selection = selectedId ?? (committed ? pending?.Preset.Id : SelectedStyle?.Id);
         loading = true;
@@ -919,6 +935,15 @@ public sealed class StyleLibraryViewModel : ObservableObject
     private void ClearSelection()
     {
         SetSelection(null, []);
+    }
+
+    internal void NotifyDraftChanged()
+    {
+        if (!loading)
+        {
+            OnPropertyChanged(nameof(IsDirty));
+            SaveCommand.NotifyCanExecuteChanged();
+        }
     }
 
     private void ChangeStyle(Func<SubtitleStyle, SubtitleStyle> change)

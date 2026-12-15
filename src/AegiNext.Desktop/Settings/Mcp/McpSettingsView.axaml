@@ -31,31 +31,105 @@
       </Setter>
     </ControlTheme>
   </UserControl.Resources>
-  <ScrollViewer>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="16">
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="{Loc Key=Settings.McpEnableSupport}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <ToggleSwitch Name="McpSupportSwitch" Grid.Column="1" IsChecked="{Binding SupportEnabled, Mode=TwoWay}"
-                          IsEnabled="{Binding CanChangeSupport}" OnContent="" OffContent="" Width="40" ClipToBounds="True"
-                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                          AutomationProperties.Name="{Loc Key=Settings.McpEnableSupport}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <SelectableTextBlock Text="{Binding Endpoint}" TextWrapping="Wrap" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="{Binding ServiceState}" Classes="field" VerticalAlignment="Center" />
-          </Grid>
-          <TextBlock Text="{Binding ServiceError}" TextWrapping="Wrap" Foreground="{DynamicResource PreviewError}"
-                     IsVisible="{Binding !!ServiceError}" />
-          <Grid ColumnDefinitions="*,160">
-            <TextBlock Text="{Loc Key=Settings.McpPort}" VerticalAlignment="Center" />
-            <inputs:NumericDraftInput Name="McpPortInput" Grid.Column="1" RawText="{Binding PortText, Mode=TwoWay}"
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.McpService}" />
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.McpEnableSupport}">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Ellipse Name="ListeningIndicator" Width="7" Height="7" Fill="{DynamicResource WorkbenchAppearanceActive}"
+                         VerticalAlignment="Center" IsVisible="{Binding IsListening}" />
+                <TextBlock Text="{Binding ServiceState}" Classes="field" VerticalAlignment="Center" />
+              </StackPanel>
+              <ToggleSwitch Name="McpSupportSwitch" Classes="settings-switch" IsChecked="{Binding SupportEnabled, Mode=TwoWay}"
+                            IsEnabled="{Binding CanChangeSupport}" AutomationProperties.Name="{Loc Key=Settings.McpEnableSupport}" />
+            </StackPanel>
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.McpEndpoint}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <SelectableTextBlock Name="McpEndpoint" Text="{Binding Endpoint}" VerticalAlignment="Center" />
+              <Button Name="McpCopyEndpointButton" Classes="icon-button" Command="{Binding CopyEndpointCommand}"
+                      ToolTip.Tip="{Loc Key=Settings.McpCopyEndpoint}" AutomationProperties.Name="{Loc Key=Settings.McpCopyEndpoint}">
+                <icons:MaterialIcon Kind="ContentCopy" Width="16" Height="16" />
+              </Button>
+            </StackPanel>
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.McpPort}" SeparatorThickness="0">
+            <inputs:NumericDraftInput Name="McpPortInput" RawText="{Binding PortText, Mode=TwoWay}"
                                       Minimum="1" Maximum="65535" Increment="1" FormatString="0" LostFocus="OnPortLostFocus"
                                       AutomationProperties.Name="{Loc Key=Settings.McpPort}" />
+          </common:PropertyRowControl>
+          <TextBlock Classes="settings-detail" Text="{Binding ServiceError}" Foreground="{DynamicResource PreviewError}"
+                     IsVisible="{Binding !!ServiceError}" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="44">
+            <TextBlock Text="{Loc Key=Settings.McpClients}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Command="{Binding RefreshCommand}" VerticalAlignment="Center"
+                    AutomationProperties.Name="{Loc Key=Settings.McpDetect}">
+              <common:IconText IconKey="Refresh" Text="{Loc Key=Settings.McpDetect}" />
+            </Button>
           </Grid>
-          <TextBlock Text="{Loc Key=Settings.McpTimingRequirements}" />
-          <StackPanel>
+          <ItemsControl ItemsSource="{Binding VisibleClients}" Grid.IsSharedSizeScope="True">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="mcp:McpHarnessRow">
+                <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,1,0,0" Padding="0,8">
+                  <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="McpRegister" />
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="McpSkill" />
+                      <ColumnDefinition Width="32" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Status}" Classes="field" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Name="McpRegisterButton" Command="{Binding Register}" CommandParameter="{Binding}"
+                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding RegisterText}">
+                      <common:IconText IconKey="{Binding RegisterIconKey}" Text="{Binding RegisterText}" />
+                    </Button>
+                    <Button Grid.Column="2" Name="McpInstallSkillButton" Command="{Binding InstallSkill}" CommandParameter="{Binding}"
+                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding SkillText}">
+                      <common:IconText IconKey="{Binding SkillIconKey}" Text="{Binding SkillText}" />
+                    </Button>
+                    <Button Grid.Column="3" Name="McpClientActions" Classes="icon-button" IsVisible="{Binding CanRevoke}"
+                            VerticalAlignment="Center" ToolTip.Tip="{Loc Key=Settings.McpMore}"
+                            AutomationProperties.Name="{Loc Key=Settings.McpMore}">
+                      <icons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" />
+                      <Button.Flyout>
+                        <MenuFlyout>
+                          <MenuItem Header="{Loc Key=Settings.McpRevoke}" Command="{Binding Revoke}" CommandParameter="{Binding}" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ToggleButton Name="McpShowUndetectedButton" IsVisible="{Binding HasUndetectedClients}"
+                        IsChecked="{Binding ShowUndetectedClients, Mode=TwoWay}" Margin="0,4,0,6"
+                        AutomationProperties.Name="{Loc Key=Settings.McpUndetected}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <icons:MaterialIcon Kind="ChevronDown" Width="16" Height="16" IsVisible="{Binding !ShowUndetectedClients}" />
+              <icons:MaterialIcon Kind="ChevronUp" Width="16" Height="16" IsVisible="{Binding ShowUndetectedClients}" />
+              <TextBlock Text="{Loc Key=Settings.McpUndetected}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ToggleButton>
+          <TextBlock Text="{Binding Feedback}" IsVisible="{Binding !!Feedback}" Classes="field settings-detail" />
+        </StackPanel>
+      </Border>
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.McpTimingRequirements}" />
+          <StackPanel Margin="0,8,0,0">
             <TextBox Name="McpTimingRequirementsInput" Text="{Binding TimingRequirements, Mode=TwoWay}"
                      Classes="code-input" Theme="{StaticResource McpMarkdownTextBoxTheme}" TemplateApplied="OnTimingTemplateApplied"
                      Height="156" MinHeight="96" MaxHeight="640"
@@ -70,48 +144,6 @@
                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
             </Border>
           </StackPanel>
-        </StackPanel>
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="{Loc Key=Settings.McpClients}" FontWeight="SemiBold" VerticalAlignment="Center" />
-            <Button Grid.Column="1" Classes="icon-button" Command="{Binding RefreshCommand}" VerticalAlignment="Center"
-                    ToolTip.Tip="{Loc Key=Settings.McpDetect}" AutomationProperties.Name="{Loc Key=Settings.McpDetect}">
-              <icons:MaterialIcon Kind="Magnify" Width="16" Height="16" />
-            </Button>
-          </Grid>
-          <ItemsControl ItemsSource="{Binding Clients}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="mcp:McpHarnessRow">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4">
-                  <StackPanel Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding Status}" Classes="field" TextWrapping="Wrap" />
-                  </StackPanel>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
-                              HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Button Command="{Binding Register}" CommandParameter="{Binding}"
-                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4"
-                            AutomationProperties.Name="{Binding RegisterText}">
-                      <common:IconText IconKey="{Binding RegisterIconKey}" Text="{Binding RegisterText}" />
-                    </Button>
-                    <Button Command="{Binding Revoke}" CommandParameter="{Binding}" IsVisible="{Binding CanRevoke}"
-                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4"
-                            AutomationProperties.Name="{Loc Key=Settings.McpRevoke}">
-                      <common:IconText IconKey="RemoveLink" Text="{Loc Key=Settings.McpRevoke}" />
-                    </Button>
-                    <Button Name="McpInstallSkillButton" Command="{Binding InstallSkill}" CommandParameter="{Binding}"
-                            Height="{StaticResource WorkbenchControlHeight}" Padding="12,4"
-                            AutomationProperties.Name="{Binding SkillText}">
-                      <common:IconText IconKey="{Binding SkillIconKey}" Text="{Binding SkillText}" />
-                    </Button>
-                  </StackPanel>
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Text="{Binding Feedback}" IsVisible="{Binding !!Feedback}" Classes="field" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
     </StackPanel>

@@ -6,5 +6,6 @@ public enum EffectLibraryPage
     STYLES,
     EFFECTS,
     TRANSFER,
-    VOICES
+    VOICES,
+    EXPORT_PRESETS
 }

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using AegiNext.Application.Presets;
@@ -10,6 +11,7 @@ using AegiNext.Desktop.EffectLibrary.Transfer;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
+using AegiNext.Export.Presets;
 using AegiNext.Rendering.Fonts;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -142,8 +144,9 @@ public sealed class EffectLibraryExportIntegrationUiTests
     [InlineData(EffectLibraryPage.STYLES)]
     [InlineData(EffectLibraryPage.EFFECTS)]
     [InlineData(EffectLibraryPage.VOICES)]
+    [InlineData(EffectLibraryPage.EXPORT_PRESETS)]
     [InlineData(EffectLibraryPage.TRANSFER)]
-    public async Task EveryExportEntryOpensTheSameSavedLibraryWithoutSelectionOrDraftProcessing(EffectLibraryPage page)
+    public async Task OnlyTheTransferTabOffersExportAndOpensTheSavedLibraryWithoutChangingDrafts(EffectLibraryPage page)
     {
         using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
         await using var context = new DesktopApplicationContext(new(environment.DirectoryPath), new() { AutoCheckUpdates = false });
@@ -159,6 +162,18 @@ public sealed class EffectLibraryExportIntegrationUiTests
         {
             await coordinator.OpenAsync(owner, page: page);
             var window = coordinator.Window!;
+            Assert.Equal(page, window.CurrentPage);
+            window.UpdateLayout();
+            var visibleButtons = window.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible).Select(button => button.Name).ToArray();
+            Assert.Equal(page == EffectLibraryPage.TRANSFER, visibleButtons.Contains("ExportEffectLibraryButton"));
+            Assert.Equal(page == EffectLibraryPage.TRANSFER, visibleButtons.Contains("ImportEffectLibraryButton"));
+            foreach (var removed in new[] { "ImportStylesButton", "ExportStylesButton", "ImportEffectScriptButton", "ExportEffectScriptButton",
+                         "ExportVoicesButton", "ImportExportPresetsButton", "ExportExportPresetsButton" })
+            {
+                Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), control => control.Name == removed);
+            }
+            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
             window.ViewModel.Styles.FontSizeText = "7e-";
             var scriptId = Assert.Single(before.Effects.Presets).Id;
             window.ViewModel.Effects.SelectEffects(scriptId, [scriptId]);
@@ -168,19 +183,13 @@ public sealed class EffectLibraryExportIntegrationUiTests
             Assert.Equal(Assert.Single(before.Styles.Presets).Id, Assert.Single(window.ViewModel.Styles.SelectedIds));
             Assert.Equal(scriptId, Assert.Single(window.ViewModel.Effects.SelectedIds));
 
-            UiTestActions.Click(window, page switch
-            {
-                EffectLibraryPage.STYLES => "ExportStylesButton",
-                EffectLibraryPage.EFFECTS => "ExportEffectScriptButton",
-                EffectLibraryPage.VOICES => "ExportVoicesButton",
-                _ => "ExportEffectLibraryButton"
-            });
+            UiTestActions.Click(window, "ExportEffectLibraryButton");
             await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Equal(1, dialogs.ExportDialogRequests);
             Assert.Same(before, dialogs.ExportDialogSnapshot);
             Assert.Same(before, context.EffectLibrary.Snapshot);
-            Assert.Equal(page, window.CurrentPage);
+            Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
             Assert.Equal(styleDraft, window.ViewModel.Styles.Draft);
             Assert.Equal(effectDraft, window.ViewModel.Effects.Draft);
             Assert.Equal("7e-", window.ViewModel.Styles.FontSizeText);
@@ -276,6 +285,43 @@ public sealed class EffectLibraryExportIntegrationUiTests
         Assert.Empty(Directory.EnumerateDirectories(output));
     }
 
+    [AvaloniaTheory]
+    [InlineData(EffectLibraryExportFormat.INDEPENDENT, ".aegiexports")]
+    [InlineData(EffectLibraryExportFormat.PACKAGE, ".aegilibrary")]
+    public async Task SingleEncodingPresetUsesTheChosenFileTypeAndTheSavedSnapshot(EffectLibraryExportFormat format,
+        string extension)
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        await using var context = new DesktopApplicationContext(new(environment.DirectoryPath), new() { AutoCheckUpdates = false });
+        await context.Initialization;
+        var preset = new VideoExportPreset(Guid.NewGuid(), "Saved", new() { Quality = 19 });
+        await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.UpdateAsync(context.EffectLibrary.Snapshot.Revision,
+            current => current with { ExportPresets = new() { Presets = [preset] } }));
+        var path = Path.Combine(environment.DirectoryPath, "selected" + extension);
+        var dialogs = new StartupTestDialogService { SavePath = path };
+        dialogs.ExportDialogHandler = async (snapshot, exportAsync, token) =>
+        {
+            await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.UpdateAsync(snapshot.Revision,
+                current => current with { ExportPresets = new() { Presets = [preset with { Name = "Changed" }] } }));
+            return await exportAsync(new([], [], format) { ExportPresets = snapshot.ExportPresets.Presets }, dialogs, token);
+        };
+        using var model = new EffectLibraryTransferViewModel();
+        using var coordinator = new EffectLibraryTransferCoordinator(context, model, dialogs,
+            () => throw new InvalidOperationException("Export should not process drafts."));
+
+        await coordinator.ExportDialogAsync();
+
+        Assert.Null(model.Error);
+        Assert.Equal(0, dialogs.FolderRequests);
+        Assert.Equal(extension, dialogs.SaveExtension);
+        Assert.EndsWith(extension, dialogs.SuggestedSaveName, StringComparison.Ordinal);
+        var exported = format == EffectLibraryExportFormat.PACKAGE
+            ? (await EffectLibraryPackageStore.LoadAsync(path)).ExportPresets
+            : await VideoExportPresetStore.LoadAsync(path);
+        Assert.Equal(preset, Assert.Single(exported.Presets));
+        Assert.Equal("Changed", Assert.Single(context.EffectLibrary.Snapshot.ExportPresets.Presets).Name);
+    }
+
     [AvaloniaFact]
     public async Task PickerCancellationAndManagedPathFailureCanRetryInTheSameDialogWithoutGlobalErrors()
     {
@@ -321,7 +367,7 @@ public sealed class EffectLibraryExportIntegrationUiTests
         await context.Initialization;
         var personal = Effect("saved-raw");
         await context.RunEffectOperationAsync(() => context.EffectScriptLibrary.UpsertAsync(personal));
-        var dialogs = new StartupTestDialogService { FolderPath = context.EffectLibrary.DirectoryPath };
+        var dialogs = new StartupTestDialogService { SavePath = context.EffectLibrary.ManifestPath };
         using var coordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
         var owner = new Window();
         owner.Show();
@@ -331,30 +377,40 @@ public sealed class EffectLibraryExportIntegrationUiTests
             var window = coordinator.Window!;
             var model = window.ViewModel.Effects;
             model.SelectEffects(personal.Id, [personal.Id]);
+            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
             model.Source = "effect broken";
-            var builtin = model.Effects.First(item => item.IsBuiltin);
-            model.SelectEffects(builtin.Id, [builtin.Id, personal.Id]);
 
             UiTestActions.Click(window, "ExportEffectScriptSourceButton");
             await coordinator.TransferCompletion;
             Assert.True(window.ViewModel.HasError);
             Assert.Null(context.LastError);
             Assert.Equal(0, dialogs.ExportDialogRequests);
-            var output = Path.Combine(environment.DirectoryPath, "raw-output");
-            Directory.CreateDirectory(output);
-            dialogs.FolderPath = output;
+            var output = Path.Combine(environment.DirectoryPath, "personal.aegifx");
+            dialogs.SavePath = output;
             UiTestActions.Click(window, "ExportEffectScriptSourceButton");
             await coordinator.TransferCompletion;
 
-            var sources = await Task.WhenAll(Directory.GetFiles(output, "*.aegifx").Select(path => File.ReadAllTextAsync(path)));
-            Assert.Equal(new[] { builtin.Preset.Source, personal.Source }.Order(), sources.Order());
+            Assert.Equal(personal.Source, await File.ReadAllTextAsync(output));
             Assert.False(window.ViewModel.HasError);
-            Assert.Equal(EffectLibraryPage.EFFECTS, window.CurrentPage);
+            Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
             Assert.Equal(0, dialogs.PresetConfirmationRequests);
             Assert.Equal(personal, Assert.Single(context.EffectScriptLibrary.Snapshot.Presets));
-            model.SelectEffects(personal.Id, [personal.Id]);
+            await model.SelectBuiltInPageAsync(true);
+            Assert.False(model.IsBuiltInPage);
             Assert.Equal("effect broken", model.Source);
             Assert.True(model.IsDirty);
+
+            dialogs.PresetChoice = 1;
+            await model.SelectBuiltInPageAsync(true);
+            Assert.True(model.IsBuiltInPage);
+            var builtin = model.Effects.First(item => item.IsBuiltin);
+            model.SelectEffects(builtin.Id, [builtin.Id]);
+            var builtinPath = Path.Combine(environment.DirectoryPath, "builtin.aegifx");
+            dialogs.SavePath = builtinPath;
+            UiTestActions.Click(window, "ExportEffectScriptSourceButton");
+            await coordinator.TransferCompletion;
+            Assert.Equal(builtin.Preset.Source, await File.ReadAllTextAsync(builtinPath));
+            Assert.False(window.ViewModel.HasError);
         }
         finally
         {

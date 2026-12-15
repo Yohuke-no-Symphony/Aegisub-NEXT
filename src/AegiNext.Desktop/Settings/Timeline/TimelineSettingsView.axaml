@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AegiNext.Desktop.Settings.Appearance"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             x:Class="AegiNext.Desktop.Settings.Timeline.TimelineSettingsView" Classes="business-surface"
+             x:DataType="vm:AppearanceSettingsViewModel">
+  <ScrollViewer Name="TimelinePage" HorizontalScrollBarVisibility="Disabled">
+    <Border Classes="card settings-group" VerticalAlignment="Top">
+      <StackPanel>
+        <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineDragOffsetTooltip}">
+          <ToggleSwitch Name="TimelineDragOffsetTooltipSwitch" Classes="settings-switch" IsChecked="{Binding TimelineDragOffsetTooltipEnabled, Mode=TwoWay}"
+                        AutomationProperties.Name="{Loc Key=Settings.TimelineDragOffsetTooltip}" />
+        </common:PropertyRowControl>
+        <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineDragTimestampTooltip}">
+          <ToggleSwitch Name="TimelineDragTimestampTooltipSwitch" Classes="settings-switch" IsChecked="{Binding TimelineDragTimestampTooltipEnabled, Mode=TwoWay}"
+                        AutomationProperties.Name="{Loc Key=Settings.TimelineDragTimestampTooltip}" />
+        </common:PropertyRowControl>
+        <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineTimestampTrigger}">
+          <ComboBox Name="TimelineTimestampTriggerCombo" SelectedIndex="{Binding TimelineTimestampTriggerIndex, Mode=TwoWay}"
+                    IsEnabled="{Binding TimelineDragTimestampTooltipEnabled}"
+                    AutomationProperties.Name="{Loc Key=Settings.TimelineTimestampTrigger}">
+            <ComboBoxItem Content="{Loc Key=Settings.TimelineTimestampClickAndDrag}" />
+            <ComboBoxItem Content="{Loc Key=Settings.TimelineTimestampDragOnly}" />
+          </ComboBox>
+        </common:PropertyRowControl>
+        <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioSeparateTracks}" SeparatorThickness="0">
+          <ToggleSwitch Name="AudioSeparateTracksSwitch" Classes="settings-switch" IsChecked="{Binding ShowAudioOnSeparateTracks, Mode=TwoWay}"
+                        AutomationProperties.Name="{Loc Key=Settings.AudioSeparateTracks}" />
+        </common:PropertyRowControl>
+      </StackPanel>
+    </Border>
+  </ScrollViewer>
+</UserControl>

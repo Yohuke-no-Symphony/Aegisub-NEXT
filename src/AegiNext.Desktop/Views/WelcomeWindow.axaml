@@ -92,7 +92,7 @@
             <StackPanel Grid.Row="2" Spacing="4">
               <Button Name="WelcomeEffectLibraryButton" Classes="welcome-action welcome-secondary" Command="{Binding StyleLibraryCommand}"
                       AutomationProperties.Name="{Loc Key=Startup.OpenEffectLibrary}">
-                <common:IconText IconKey="Styles" Text="{Loc Key=Startup.OpenEffectLibrary}" />
+                <common:IconText IconKey="EffectLibrary" Text="{Loc Key=Startup.OpenEffectLibrary}" />
               </Button>
               <Button Name="WelcomeSettingsButton" Classes="welcome-action welcome-secondary" Command="{Binding SettingsCommand}"
                       AutomationProperties.Name="{Loc Key=Settings.Settings}">

@@ -11,9 +11,9 @@ namespace AegiNext.Desktop.Tests.Startup;
 [Collection("Workspace session")]
 public sealed class ExportPresetApplicationContextTests
 {
-    /// <summary>The team leader with a resource conflict will maintain the commit order. After starting, the independent databases can still be updated in parallel.</summary>
+    /// <summary>All writes share one manifest and must hold the same resource lock.</summary>
     [Fact]
-    public async Task ConflictingExportQueueHeadPreservesOrderBeforeIndependentStyleWork()
+    public async Task ExportAndStyleChangesCommitInQueueOrder()
     {
         using var directory = new TemporaryWorkbenchDirectory();
         await using var context = new DesktopApplicationContext(new(directory.Path));
@@ -54,15 +54,13 @@ public sealed class ExportPresetApplicationContextTests
             Assert.False(nextEntered.Task.IsCompleted);
             release.TrySetResult();
             await nextEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            await styleWork.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(styleWork.IsCompleted);
+            Assert.Equal(0, exportChanges);
+            releaseSecond.TrySetResult();
+            await Task.WhenAll(first, second, styleWork).WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Equal(1, styleChanges);
             Assert.Equal(0, effectChanges);
-            Assert.Equal(0, exportChanges);
-            Assert.True(nextEntered.Task.IsCompleted);
-            releaseSecond.TrySetResult();
-            await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
-
             Assert.Equal(preset, Assert.Single(context.ExportPresetLibrary.Snapshot.Presets));
             Assert.Equal(1, exportChanges);
             Assert.False(context.ExportPresetsBusy);
@@ -158,6 +156,16 @@ public sealed class ExportPresetApplicationContextTests
         Assert.Equal(updated.Name, first.ViewModel.Export.SelectedPreset?.Name);
         Assert.Equal(preset.Settings, first.ViewModel.Export.CaptureSettings(true));
         Assert.Equal(secondSettings, second.ViewModel.Export.CaptureSettings(true));
+        var extra = new VideoExportPreset(Guid.NewGuid(), "追加预设", secondSettings);
+        await context.RunExportPresetOperationAsync(() => context.ExportPresetLibrary.UpsertAsync(extra));
+        var revision = context.EffectLibrary.Snapshot.Revision;
+        await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.ReorderAsync(revision,
+            AegiNext.Application.Presets.EffectLibraryItemKind.EXPORT_PRESET, [extra.Id, preset.Id]));
+        Assert.Equal([extra.Id, preset.Id], first.ViewModel.Export.Presets.Select(value => value.Id));
+        Assert.Equal(preset.Id, first.ViewModel.Export.SelectedPreset?.Id);
+        Assert.Equal(preset.Settings, first.ViewModel.Export.CaptureSettings(true));
+        Assert.Equal(secondSettings, second.ViewModel.Export.CaptureSettings(true));
+        await context.RunExportPresetOperationAsync(() => context.ExportPresetLibrary.RemoveAsync(extra.Id));
         await first.DisposeAsync();
         await context.RunExportPresetOperationAsync(() => context.ExportPresetLibrary.RemoveAsync(preset.Id));
         Assert.True(first.IsClosing);
@@ -192,8 +200,10 @@ public sealed class ExportPresetApplicationContextTests
             release.TrySetResult();
             await Task.WhenAll(operation, disposal).WaitAsync(TimeSpan.FromSeconds(5));
 
-            var stored = await VideoExportPresetStore.LoadAsync(Path.Combine(directory.Path, "export-presets.aegiexports"));
-            Assert.Equal(preset, Assert.Single(stored.Presets));
+            Assert.False(File.Exists(context.LibraryPaths.ExportPresetFile));
+            await using var reopened = new DesktopApplicationContext(new(directory.Path));
+            await reopened.Initialization;
+            Assert.Equal(preset, Assert.Single(reopened.EffectLibrary.Snapshot.ExportPresets.Presets));
             await Assert.ThrowsAsync<ObjectDisposedException>(() => context.ExportPresetLibrary.LoadAsync());
             await context.DisposeAsync();
         }

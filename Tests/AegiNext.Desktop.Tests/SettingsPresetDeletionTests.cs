@@ -1,10 +1,9 @@
-using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
-using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.EffectLibrary.Effects;
-using AegiNext.Desktop.Settings.Export;
+using AegiNext.Desktop.EffectLibrary.ExportPresets;
 using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Export.Presets;
 
@@ -139,7 +138,7 @@ public sealed class SettingsPresetDeletionTests
         var model = new ExportSettingsViewModel();
         model.UpdatePresets([first, second, third]);
         Assert.True(await model.SelectPresetsAsync(second.Id, [first.Id, second.Id]));
-        SettingsExportPresetDeleteEventArgs? requested = null;
+        LibraryExportPresetDeleteEventArgs? requested = null;
         model.DeleteRequested += (_, args) => requested = args;
 
         Assert.True(model.DeleteCommand.CanExecute(null));
@@ -163,7 +162,7 @@ public sealed class SettingsPresetDeletionTests
         model.Name = "Unsaved";
         model.QualityText = "7e-";
         var draft = model.Draft;
-        SettingsExportPresetDeleteEventArgs? requested = null;
+        LibraryExportPresetDeleteEventArgs? requested = null;
         model.DeleteRequested += (_, args) => requested = args;
 
         model.DeleteCommand.Execute(null);
@@ -216,7 +215,7 @@ public sealed class SettingsPresetDeletionTests
         var ids = new List<Guid> { second, first, second };
         var style = new LibraryStyleDeleteEventArgs(ids);
         var effect = new LibraryEffectDeleteEventArgs(ids);
-        var export = new SettingsExportPresetDeleteEventArgs(ids);
+        var export = new LibraryExportPresetDeleteEventArgs(ids);
         ids.Clear();
 
         Assert.Equal(new[] { second, first }, style.Ids.ToArray());
@@ -224,7 +223,7 @@ public sealed class SettingsPresetDeletionTests
         Assert.Equal(new[] { second, first }, export.Ids.ToArray());
         Assert.Equal(first, new LibraryStyleDeleteEventArgs(first).Id);
         Assert.Equal(first, new LibraryEffectDeleteEventArgs(first).Id);
-        Assert.Equal(first, new SettingsExportPresetDeleteEventArgs(first).Id);
+        Assert.Equal(first, new LibraryExportPresetDeleteEventArgs(first).Id);
     }
 
     private static EffectScriptPreset Effect(string name)

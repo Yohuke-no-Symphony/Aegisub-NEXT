@@ -77,12 +77,17 @@ internal static class UiTestActions
 
     internal static async Task AddLibraryEntryAsync(Window owner, string addButton, string? name = null)
     {
+        if (owner is EffectLibraryWindow scripts && addButton == "AddEffectScriptButton" && scripts.ViewModel.Effects.IsBuiltInPage)
+        {
+            Click(scripts, "PersonalScripts");
+            await scripts.ViewModel.Effects.SelectionCompletion;
+        }
         Click(owner, addButton);
         var completion = owner switch
         {
             EffectLibraryWindow library when addButton == "AddStyleButton" => library.ViewModel.Styles.SelectionCompletion,
+            EffectLibraryWindow library when addButton == "AddExportPresetButton" => library.ViewModel.ExportPresets.SelectionCompletion,
             EffectLibraryWindow library => library.ViewModel.Effects.SelectionCompletion,
-            SettingsWindow settings => settings.ViewModel.ExportPresets.SelectionCompletion,
             _ => throw new ArgumentException("Unknown library window.", nameof(owner))
         };
         var dialog = Assert.Single(owner.OwnedWindows.OfType<InputStringMessageBox>());

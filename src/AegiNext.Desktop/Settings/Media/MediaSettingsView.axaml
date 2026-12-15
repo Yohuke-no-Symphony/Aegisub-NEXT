@@ -1,42 +1,46 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:media="using:AegiNext.Desktop.Settings.Media"
              xmlns:inputs="using:AegiNext.Desktop.Controls"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.Media.MediaSettingsView" Classes="business-surface"
              x:DataType="media:MediaSettingsViewModel">
-  <ScrollViewer Name="MediaPage" IsVisible="{Binding $parent[UserControl].IsVisible}">
-    <StackPanel Spacing="16">
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.PreviewDecodeMode}" VerticalAlignment="Center" />
-            <ComboBox Name="PreviewDecodeModeCombo" Grid.Column="1" ItemsSource="{Binding DecodeModes}"
-                      SelectedItem="{Binding SelectedDecodeMode, Mode=TwoWay}"
-                      IsEnabled="{Binding CanChangeDecodeMode}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="media:VideoDecodeModeChoice">
-                  <TextBlock Text="{Binding Label}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </Grid>
-          <TextBlock Text="{Binding DecodeDescription}" Classes="field" TextWrapping="Wrap" />
-          <TextBlock Name="DecodeStatus" Text="{Binding DecodeStatus}" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Loc Key=Settings.AudioTiming}" Classes="heading" />
-          <TextBlock Name="AudioClockStatus" Text="{Binding AudioClockStatus}" TextWrapping="Wrap" />
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="AudioExtraDelayInputTitle" Text="{Loc Key=Settings.AudioExtraDelay}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #AudioExtraDelayInput}" />
-            <inputs:NumericDraftInput Name="AudioExtraDelayInput" Grid.Column="1"
-                RawText="{Binding ExtraDelayMillisecondsText, Mode=TwoWay}" IsEnabled="{Binding CanCalibrate}"
-                Minimum="-1000" Maximum="1000" Increment="1" FormatString="0" PreserveDoublePrecision="True" />
-          </Grid>
-          <TextBlock Text="{Binding AudioCalibrationError}" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding AudioCalibrationStatus}" Classes="field" />
-        </StackPanel>
-      </Border>
-    </StackPanel>
-  </ScrollViewer>
+  <StackPanel Spacing="16">
+    <Border Classes="card settings-group">
+      <StackPanel>
+        <TextBlock Classes="settings-title" Text="{Loc Key=Settings.VideoDecoding}" />
+        <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.PreviewDecodeMode}" SeparatorThickness="0">
+          <ComboBox Name="PreviewDecodeModeCombo" ItemsSource="{Binding DecodeModes}"
+                    SelectedItem="{Binding SelectedDecodeMode, Mode=TwoWay}" IsEnabled="{Binding CanChangeDecodeMode}"
+                    AutomationProperties.Name="{Loc Key=Settings.PreviewDecodeMode}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="media:VideoDecodeModeChoice">
+                <TextBlock Text="{Binding Label}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </common:PropertyRowControl>
+        <TextBlock Text="{Binding DecodeDescription}" Classes="field settings-detail" IsVisible="{Binding !!DecodeDescription}" />
+        <TextBlock Name="DecodeStatus" Text="{Binding DecodeStatus}" Classes="field settings-detail" IsVisible="{Binding !!DecodeStatus}" />
+      </StackPanel>
+    </Border>
+    <Border Classes="card settings-group">
+      <StackPanel>
+        <TextBlock Classes="settings-title" Text="{Loc Key=Settings.AudioTiming}" />
+        <TextBlock Name="AudioClockStatus" Text="{Binding AudioClockStatus}" Classes="field settings-detail" IsVisible="{Binding !!AudioClockStatus}" />
+        <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+          <common:PropertyRowControl.Header>
+            <inputs:NumericDragLabel Name="AudioExtraDelayInputTitle" Text="{Loc Key=Settings.AudioExtraDelay}" TextWrapping="Wrap"
+                                     Input="{Binding #AudioExtraDelayInput}" />
+          </common:PropertyRowControl.Header>
+          <inputs:NumericDraftInput Name="AudioExtraDelayInput" RawText="{Binding ExtraDelayMillisecondsText, Mode=TwoWay}"
+                                    IsEnabled="{Binding CanCalibrate}" Minimum="-1000" Maximum="1000" Increment="1"
+                                    FormatString="0" PreserveDoublePrecision="True"
+                                    AutomationProperties.Name="{Loc Key=Settings.AudioExtraDelay}" />
+        </common:PropertyRowControl>
+        <TextBlock Name="AudioCalibrationError" Text="{Binding AudioCalibrationError}" Classes="settings-detail"
+                   IsVisible="{Binding !!AudioCalibrationError}" Foreground="{DynamicResource PreviewError}" />
+        <TextBlock Text="{Binding AudioCalibrationStatus}" Classes="field settings-detail" IsVisible="{Binding !!AudioCalibrationStatus}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
 </UserControl>

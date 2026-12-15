@@ -39,9 +39,9 @@ public sealed class ProjectSettingsUiTests
             Assert.Equal("3e-", interval.RawText);
             Localization.SetLanguage("zh-CN");
             Dispatcher.UIThread.RunJobs();
-            var toggle = UiTestActions.Find<CheckBox>(window, "CopyImportedAssetsToggle");
+            var toggle = UiTestActions.Find<ToggleSwitch>(window, "CopyImportedAssetsToggle");
             Assert.False(toggle.IsChecked);
-            Assert.Equal(Localization.Get("Settings.CopyImportedAssetsToSources"), toggle.Content);
+            Assert.Equal(Localization.Get("Settings.CopyImportedAssetsToSources"), Avalonia.Automation.AutomationProperties.GetName(toggle));
             Assert.Single(changes);
             UiTestActions.Click(window, "CopyImportedAssetsToggle");
             Assert.True(preferences.Projects.CopyImportedAssetsToSources);

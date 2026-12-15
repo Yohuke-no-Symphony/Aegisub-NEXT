@@ -4,6 +4,7 @@ using AegiNext.Application.Speakers;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
 using AegiNext.Desktop.I18n;
+using AegiNext.Export.Presets;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
@@ -40,14 +41,18 @@ internal sealed class EffectLibraryExportNode : ObservableObject
 
     internal EffectLibraryExportNode(SpeakerVoiceProfile voice) => Voice = voice;
 
+    internal EffectLibraryExportNode(VideoExportPreset exportPreset) => ExportPreset = exportPreset;
+
     internal event Action<EffectLibraryExportNode, bool>? SelectionRequested;
     internal ImmutableArray<EffectLibraryExportNode> AllChildren => allChildren;
     public SubtitleStylePreset? Style { get; }
     public EffectScriptPreset? Effect { get; }
     public SpeakerVoiceProfile? Voice { get; }
+    public VideoExportPreset? ExportPreset { get; }
     public string? DslId { get; }
     public bool IsGroup => titleKey is not null;
-    public string Name => titleKey is not null ? Localization.Get(titleKey) : Style?.Name ?? Effect?.Name ?? Voice!.Speaker.Name;
+    public string Name => titleKey is not null ? Localization.Get(titleKey) :
+        Style?.Name ?? Effect?.Name ?? Voice?.Speaker.Name ?? ExportPreset!.Name;
     public IReadOnlyList<EffectLibraryExportNode> Children => children;
     public bool MatchesSearch => matchesSearch;
     public bool CanSelect => enabled && (!IsGroup || Children.Count > 0);

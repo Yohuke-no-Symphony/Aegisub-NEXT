@@ -5,7 +5,6 @@ using AegiNext.Desktop.Rendering;
 using AegiNext.Rendering.Fonts;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Selection;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
@@ -20,6 +19,10 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
     private StyleLibraryViewModel? model;
     private bool synchronizingSelection;
     private readonly SubtitleStylePreviewScheduler preview;
+    private readonly PreviewViewportControl sceneViewport;
+    private readonly PreviewViewportControl textViewport;
+    private readonly VideoFramePresenter sceneFrame;
+    private readonly VideoFramePresenter textFrame;
     private SubtitleFontSelectionService? observedFonts;
     private long previewRevision;
     private Guid? previewPresetId;
@@ -31,7 +34,12 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
     {
         DataContext = null;
         AvaloniaXamlLoader.Load(this);
-        preview = new(SubtitleStylePreviewRenderer.Render, PresentPreview);
+        this.FindControl<LibraryBrowser>("Browser")!.SearchChanged += SynchronizeSelection;
+        sceneViewport = this.FindControl<PreviewViewportControl>("StylePreviewViewport")!;
+        textViewport = this.FindControl<PreviewViewportControl>("StyleTextPreviewViewport")!;
+        sceneFrame = this.FindControl<VideoFramePresenter>("StylePreviewFrame")!;
+        textFrame = this.FindControl<VideoFramePresenter>("StyleTextPreviewFrame")!;
+        preview = new(SubtitleStylePreviewRenderer.RenderPair, PresentPreview);
         DataContextChanged += (_, _) => ChangeModel();
         AttachedToVisualTree += (_, _) =>
         {
@@ -82,8 +90,7 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
             observedFonts.Changed -= OnFontsChanged;
             observedFonts = null;
         }
-        this.FindControl<PreviewViewportControl>("StylePreviewViewport")!.ResetView();
-        this.FindControl<VideoFramePresenter>("StylePreviewFrame")!.Clear();
+        ResetPreview();
         if (model is not null)
         {
             model.PropertyChanged -= ModelChanged;
@@ -137,34 +144,17 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
 
     private void SynchronizeSelection()
     {
-        if (model is null || synchronizingSelection)
+        if (synchronizingSelection || model is null)
         {
             return;
         }
-        var list = this.FindControl<ListBox>("StyleList")!;
-        var values = list.Items.OfType<AegiNext.Core.Presets.SubtitleStylePreset>().ToArray();
-        if (list.Selection.SelectedItems.OfType<AegiNext.Core.Presets.SubtitleStylePreset>().Select(value => value.Id)
-            .ToHashSet().SetEquals(model.SelectedIds))
-        {
-            return;
-        }
+
         synchronizingSelection = true;
         try
         {
-            using var update = list.Selection.BatchUpdate();
-            list.Selection.Clear();
-            var primary = Array.FindIndex(values, value => value.Id == model.SelectedStyle?.Id);
-            if (primary >= 0 && model.SelectedIds.Contains(values[primary].Id))
-            {
-                list.Selection.Select(primary);
-            }
-            for (var index = 0; index < values.Length; index++)
-            {
-                if (index != primary && model.SelectedIds.Contains(values[index].Id))
-                {
-                    list.Selection.Select(index);
-                }
-            }
+            this.FindControl<LibraryBrowser>("Browser")!.Synchronize(
+                this.FindControl<ListBox>("StyleList")!, model.Styles, model.SelectedIds, model.SelectedStyle?.Id,
+                item => item.Name);
         }
         finally
         {
@@ -273,6 +263,10 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
 
     private void OnFontPickerChanged(object? sender, AvaloniaPropertyChangedEventArgs args)
     {
+        if (args.Property == AutoCompleteBox.TextProperty)
+        {
+            model?.NotifyDraftChanged();
+        }
         if (args.Property == AutoCompleteBox.IsDropDownOpenProperty &&
             this.FindControl<FontFamilyPicker>("FontInput")!.IsDropDownOpen)
         {
@@ -313,6 +307,20 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
             new(style.FontFamily, style.FontVariant, !style.FontAssetId.HasValue));
     }
 
+    private void ResetPreview()
+    {
+        sceneViewport.ResetView();
+        textViewport.ResetView();
+        sceneFrame.Clear();
+        textFrame.Clear();
+    }
+
+    private void CancelPreviewInteraction()
+    {
+        sceneViewport.CancelInteraction();
+        textViewport.CancelInteraction();
+    }
+
     private void RefreshPreview()
     {
         var revision = ++previewRevision;
@@ -320,16 +328,14 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
         if (disposed || model is null || !model.HasPreview)
         {
             previewPresetId = null;
-            this.FindControl<PreviewViewportControl>("StylePreviewViewport")!.ResetView();
-            this.FindControl<VideoFramePresenter>("StylePreviewFrame")!.Clear();
+            ResetPreview();
             model?.SetPreviewError(null);
             return;
         }
         if (previewPresetId != model.Draft!.Id)
         {
             previewPresetId = model.Draft.Id;
-            this.FindControl<PreviewViewportControl>("StylePreviewViewport")!.ResetView();
-            this.FindControl<VideoFramePresenter>("StylePreviewFrame")!.Clear();
+            ResetPreview();
             model.SetPreviewError(null);
         }
         if (!IsVisible || !this.IsAttachedToVisualTree() || !model.TryCreatePreviewPreset(out var preset))
@@ -350,9 +356,10 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
                 return;
             }
             model.SetPreviewError(result.Error?.Message);
-            if (result.Frame is { } frame)
+            if (result.Frame is { } frame && result.TextFrame is { } detail)
             {
-                this.FindControl<VideoFramePresenter>("StylePreviewFrame")!.Present(frame);
+                sceneFrame.Present(frame);
+                textFrame.Present(detail);
             }
         });
     }
@@ -365,7 +372,7 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
         {
             if (!IsVisible)
             {
-                this.FindControl<PreviewViewportControl>("StylePreviewViewport")!.CancelInteraction();
+                CancelPreviewInteraction();
             }
             RefreshPreview();
         }
@@ -382,7 +389,7 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
         ReleaseScalingBindings();
         disposed = true;
         previewRevision++;
-        this.FindControl<PreviewViewportControl>("StylePreviewViewport")!.CancelInteraction();
+        CancelPreviewInteraction();
         preview.Dispose();
         this.FindControl<FontFamilyPicker>("FontInput")!.PropertyChanged -= OnFontPickerChanged;
         if (observedFonts is not null)
@@ -397,20 +404,11 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
             model.CommitPendingInputs = null;
             model.HasPendingInputs = null;
         }
-        this.FindControl<VideoFramePresenter>("StylePreviewFrame")!.Dispose();
+        sceneFrame.Dispose();
+        textFrame.Dispose();
     }
 
-    private void SaveStyle(object? sender, RoutedEventArgs e)
-    {
-        Submit(false);
-    }
-
-    private void ApplyStyle(object? sender, RoutedEventArgs e)
-    {
-        Submit(true);
-    }
-
-    private void Submit(bool apply)
+    internal void SaveStyle()
     {
         if (model is null)
         {
@@ -425,7 +423,7 @@ public sealed partial class StyleLibraryView : UserControl, IDisposable
             return;
         }
 
-        var command = apply ? model.ApplyCommand : model.SaveCommand;
+        var command = model.SaveCommand;
         if (command.CanExecute(null))
         {
             command.Execute(null);

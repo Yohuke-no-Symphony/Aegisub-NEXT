@@ -4,7 +4,7 @@ using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Panels.Export;
-using AegiNext.Desktop.Settings.Export;
+using AegiNext.Desktop.EffectLibrary.ExportPresets;
 using AegiNext.Export;
 using AegiNext.Export.Presets;
 using Avalonia;
@@ -39,10 +39,10 @@ public sealed class ExportContainerUiTests
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
         var model = context.Session.ViewModel.Export;
 
-        view.FindControl<ComboBox>("CodecCombo")!.SelectedItem = Assert.Single(model.Codecs, value => value.Codec == codec);
+        UiTestActions.Find<ComboBox>(view, "CodecCombo").SelectedItem = Assert.Single(model.Codecs, value => value.Codec == codec);
         context.Flush();
 
-        var selector = view.FindControl<ComboBox>("ContainerCombo")!;
+        var selector = UiTestActions.Find<ComboBox>(view, "ContainerCombo");
         var formats = selector.Items.Cast<VideoContainerChoice>().Select(value => value.Container).ToArray();
         Assert.Contains(VideoContainerFormat.MKV, formats);
         Assert.Equal(mp4, formats.Contains(VideoContainerFormat.MP4));
@@ -64,12 +64,12 @@ public sealed class ExportContainerUiTests
         context.Flush();
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
         var model = context.Session.ViewModel.Export;
-        var selector = view.FindControl<ComboBox>("ContainerCombo")!;
+        var selector = UiTestActions.Find<ComboBox>(view, "ContainerCombo");
         SelectContainer(context.Owner, selector, VideoContainerFormat.MKV);
 
         foreach (var codec in new[] { VideoCodec.Vp8, VideoCodec.Vp9, VideoCodec.Av1, VideoCodec.Hevc })
         {
-            view.FindControl<ComboBox>("CodecCombo")!.SelectedItem = Assert.Single(model.Codecs, value => value.Codec == codec);
+            UiTestActions.Find<ComboBox>(view, "CodecCombo").SelectedItem = Assert.Single(model.Codecs, value => value.Codec == codec);
             context.Flush();
             Assert.Equal(VideoContainerFormat.MKV, Assert.IsType<VideoContainerChoice>(selector.SelectedItem).Container);
             Assert.Equal(VideoContainerFormat.MKV, model.SelectedContainer);
@@ -95,19 +95,19 @@ public sealed class ExportContainerUiTests
         var model = context.Session.ViewModel.Export;
         model.SelectedCodec = VideoCodec.Vp9;
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
-        var audio = view.FindControl<ComboBox>("AudioModeCombo")!;
+        var audio = UiTestActions.Find<ComboBox>(view, "AudioModeCombo");
         audio.SelectedIndex = (int)AudioExportMode.Aac;
         context.Flush();
-        var hint = view.FindControl<TextBlock>("AudioCompatibilityHint")!;
+        var hint = UiTestActions.Find<TextBlock>(view, "AudioCompatibilityHint");
         Assert.False(hint.IsEffectivelyVisible);
 
-        SelectContainer(context.Owner, view.FindControl<ComboBox>("ContainerCombo")!, VideoContainerFormat.WEBM);
+        SelectContainer(context.Owner, UiTestActions.Find<ComboBox>(view, "ContainerCombo"), VideoContainerFormat.WEBM);
 
         Assert.Equal((int)AudioExportMode.Opus, audio.SelectedIndex);
         Assert.Equal((int)AudioExportMode.Opus, model.AudioMode);
         Assert.True(hint.IsEffectivelyVisible);
         Assert.Equal(Localization.Get("Workbench.WebMAudioConvertedHint"), hint.Text);
-        SelectContainer(context.Owner, view.FindControl<ComboBox>("ContainerCombo")!, VideoContainerFormat.MKV);
+        SelectContainer(context.Owner, UiTestActions.Find<ComboBox>(view, "ContainerCombo"), VideoContainerFormat.MKV);
         Assert.Equal((int)AudioExportMode.Opus, model.AudioMode);
         Assert.False(hint.IsEffectivelyVisible);
         Assert.False(context.Editor.CanUndo);
@@ -131,18 +131,18 @@ public sealed class ExportContainerUiTests
         model.SelectedCodec = VideoCodec.Vp9;
         model.AudioMode = (int)AudioExportMode.Opus;
         model.SelectedContainer = VideoContainerFormat.WEBM;
-        using var panel = presetEditor ? null : new ExportPanelView(context.Session.ViewModel.Export, context.Session);
+        using var panel = presetEditor ? null : new ExportPanelView(context.Session.ViewModel.Export);
         Control view = presetEditor ? new ExportSettingsView { DataContext = settings } : panel!;
         var host = new Window { Width = presetEditor ? 820 : 420, Height = 1000, Content = view };
         try
         {
             host.Show();
             Flush(host);
-            var selector = view.FindControl<ComboBox>("ContainerCombo")!;
+            var selector = UiTestActions.Find<ComboBox>(view, "ContainerCombo");
             var selected = selector.SelectedItem;
-            view.FindControl<NumericDraftInput>("QualityInput")!.RawText = "7e-";
-            view.FindControl<NumericDraftInput>("VideoBitrateInput")!.RawText = "unfinished video";
-            view.FindControl<NumericDraftInput>("AudioBitrateInput")!.RawText = "unfinished audio";
+            UiTestActions.Find<NumericDraftInput>(view, "QualityInput").RawText = "7e-";
+            UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput").RawText = "unfinished video";
+            UiTestActions.Find<NumericDraftInput>(view, "AudioBitrateInput").RawText = "unfinished audio";
 
             foreach (var language in new[] { "zh-CN", "en-US" })
             {
@@ -157,11 +157,11 @@ public sealed class ExportContainerUiTests
                 Assert.Equal("7e-", model.QualityText);
                 Assert.Equal("unfinished video", model.VideoBitrateText);
                 Assert.Equal("unfinished audio", model.AudioBitrateText);
-                Assert.Equal("7e-", view.FindControl<NumericDraftInput>("QualityInput")!.RawText);
-                Assert.Equal("unfinished video", view.FindControl<NumericDraftInput>("VideoBitrateInput")!.RawText);
-                Assert.Equal("unfinished audio", view.FindControl<NumericDraftInput>("AudioBitrateInput")!.RawText);
-                Assert.Equal(Localization.Get("Workbench.OutputFormat"), view.FindControl<PropertyRowControl>("ContainerRow")!.Header);
-                Assert.Equal(Localization.Get("Workbench.WebMAudioHint"), view.FindControl<TextBlock>("AudioCompatibilityHint")!.Text);
+                Assert.Equal("7e-", UiTestActions.Find<NumericDraftInput>(view, "QualityInput").RawText);
+                Assert.Equal("unfinished video", UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput").RawText);
+                Assert.Equal("unfinished audio", UiTestActions.Find<NumericDraftInput>(view, "AudioBitrateInput").RawText);
+                Assert.Equal(Localization.Get("Workbench.OutputFormat"), UiTestActions.Find<PropertyRowControl>(view, "ContainerRow").Header);
+                Assert.Equal(Localization.Get("Workbench.WebMAudioHint"), UiTestActions.Find<TextBlock>(view, "AudioCompatibilityHint").Text);
             }
             Assert.False(context.Editor.CanUndo);
         }
@@ -193,10 +193,11 @@ public sealed class ExportContainerUiTests
         {
             host.Show();
             Flush(host);
-            var selector = view.FindControl<ComboBox>("ContainerCombo")!;
+            var selector = UiTestActions.Find<ComboBox>(view, "ContainerCombo");
             SelectContainer(host, selector, VideoContainerFormat.MKV);
             Assert.True(model.IsDirty);
-            UiTestActions.Click(host, "SaveExportPresetButton");
+            Assert.True(model.SaveCommand.CanExecute(null));
+            model.SaveCommand.Execute(null);
             await model.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.NotNull(committed);
@@ -235,7 +236,7 @@ public sealed class ExportContainerUiTests
         var settings = new ExportSettingsViewModel();
         settings.UpdatePresets([new(Guid.NewGuid(), "Geometry", VideoExportCapabilities.CreateDefaultSettings(VideoCodec.Vp9))]);
         context.Session.ViewModel.Export.SelectedCodec = VideoCodec.Vp9;
-        using var panel = presetEditor ? null : new ExportPanelView(context.Session.ViewModel.Export, context.Session);
+        using var panel = presetEditor ? null : new ExportPanelView(context.Session.ViewModel.Export);
         Control view = presetEditor ? new ExportSettingsView { DataContext = settings } : panel!;
         var host = new Window
         {
@@ -248,12 +249,18 @@ public sealed class ExportContainerUiTests
         {
             host.Show();
             Flush(host);
-            var selector = view.FindControl<ComboBox>("ContainerCombo")!;
+            var selector = UiTestActions.Find<ComboBox>(view, "ContainerCombo");
             selector.BringIntoView();
             Flush(host);
+            var sections = view.GetVisualDescendants().OfType<PropertySection>().ToArray();
+            Assert.Equal(3, sections.Length);
+            Assert.All(sections, section => Assert.True(section.IsExpanded));
+            Assert.Contains(sections[0], selector.GetVisualAncestors());
+            Assert.Contains(sections[1], UiTestActions.Find<ComboBox>(view, "QualityModeCombo").GetVisualAncestors());
+            Assert.Contains(sections[2], UiTestActions.Find<ComboBox>(view, "AudioModeCombo").GetVisualAncestors());
             var row = Assert.Single(selector.GetVisualAncestors().OfType<PropertyRowControl>());
             var title = Assert.Single(row.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == Localization.Get("Workbench.OutputFormat"));
-            var codec = view.FindControl<ComboBox>("CodecCombo")!;
+            var codec = UiTestActions.Find<ComboBox>(view, "CodecCombo");
             var selectorPoint = selector.TranslatePoint(default, view)!.Value;
             var codecPoint = codec.TranslatePoint(default, view)!.Value;
             var titlePoint = title.TranslatePoint(default, view)!.Value;
@@ -261,6 +268,7 @@ public sealed class ExportContainerUiTests
             Assert.InRange(Math.Abs(selector.Bounds.Width - codec.Bounds.Width), 0, 0.5);
             Assert.True(selectorPoint.Y >= titlePoint.Y + title.Bounds.Height);
             Assert.InRange(selector.Bounds.Width, 100, row.Bounds.Width);
+            Assert.True(selectorPoint.X + selector.Bounds.Width <= view.Bounds.Width + 0.5);
             Assert.Equal(11, title.FontSize);
             Assert.Equal(host.ActualThemeVariant, selector.ActualThemeVariant);
 
@@ -284,7 +292,7 @@ public sealed class ExportContainerUiTests
         }
         finally
         {
-            view.FindControl<ComboBox>("ContainerCombo")!.IsDropDownOpen = false;
+            UiTestActions.Find<ComboBox>(view, "ContainerCombo").IsDropDownOpen = false;
             host.Close();
             view.DataContext = null;
         }

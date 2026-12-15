@@ -1,18 +1,21 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:preview="using:AegiNext.Desktop.Settings.Preview"
              xmlns:inputs="using:AegiNext.Desktop.Controls"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.Preview.PreviewSettingsView"
              x:DataType="preview:PreviewSettingsViewModel" Classes="business-surface">
-  <ScrollViewer Name="PreviewPage">
-    <StackPanel Spacing="16">
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-          <inputs:NumericDragLabel Name="SubtitleAuditionMillisecondsInputTitle" Text="{Loc Key=Settings.SubtitleAuditionMilliseconds}" VerticalAlignment="Center" Input="{Binding #SubtitleAuditionMillisecondsInput}" />
-          <inputs:NumericDraftInput Name="SubtitleAuditionMillisecondsInput" Grid.Column="1"
-              RawText="{Binding SubtitleAuditionMillisecondsText, Mode=TwoWay}"
-              Minimum="1" Maximum="2147483647" Increment="1" FormatString="0" PreserveDoublePrecision="True" />
-        </Grid>
-      </Border>
+  <Border Classes="card settings-group">
+    <StackPanel>
+      <TextBlock Classes="settings-title" Text="{Loc Key=Settings.SubtitleAudition}" />
+      <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+        <common:PropertyRowControl.Header>
+          <inputs:NumericDragLabel Name="SubtitleAuditionMillisecondsInputTitle" Text="{Loc Key=Settings.SubtitleAuditionMilliseconds}" TextWrapping="Wrap"
+                                   Input="{Binding #SubtitleAuditionMillisecondsInput}" />
+        </common:PropertyRowControl.Header>
+        <inputs:NumericDraftInput Name="SubtitleAuditionMillisecondsInput" RawText="{Binding SubtitleAuditionMillisecondsText, Mode=TwoWay}"
+                                  Minimum="1" Maximum="2147483647" Increment="1" FormatString="0" PreserveDoublePrecision="True"
+                                  AutomationProperties.Name="{Loc Key=Settings.SubtitleAuditionMilliseconds}" />
+      </common:PropertyRowControl>
     </StackPanel>
-  </ScrollViewer>
+  </Border>
 </UserControl>

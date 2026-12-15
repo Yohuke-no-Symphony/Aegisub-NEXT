@@ -3,9 +3,9 @@ using AegiNext.Application.Tasks;
 using AegiNext.Desktop.Startup;
 using AegiNext.Export.Presets;
 
-namespace AegiNext.Desktop.Settings.Export;
+namespace AegiNext.Desktop.EffectLibrary.ExportPresets;
 
-internal sealed class SettingsExportPresetExportTask(DesktopApplicationContext owner,
+internal sealed class LibraryExportPresetExportTask(DesktopApplicationContext owner,
     ImmutableArray<VideoExportPreset> presets, string destination) : AegiTask
 {
     public override string Name => "Tasks.ExportPresets";

@@ -8,6 +8,7 @@ using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Application.Tests.Presets;
 
@@ -237,6 +238,31 @@ public sealed class EffectLibraryVoiceTests
         Assert.Equal(2, preview.Rows.Count(row => row.Kind == EffectLibraryItemKind.VOICE && row.Status == EffectLibraryImportStatus.IDENTICAL));
         await import.CommitImportAsync(preview, new Dictionary<int, EffectLibraryImportDecision>());
         Assert.Equal(2, received.Snapshot.Voices.Length);
+    }
+
+    [Fact]
+    public async Task AddingExportPresetsToV3PreservesVoicesAndEmbeddedFontsAfterReload()
+    {
+        using var directory = new TemporaryProjectDirectory();
+        using var repository = new EffectLibraryRepository(Path.Combine(directory.Path, "library"));
+        var voice = Voice("Singer", 17);
+        var style = new SubtitleStylePreset(Guid.NewGuid(), "Style", new SubtitleStyle());
+        var family = TestStylePackageStore.Family(style.Style.FontFamily);
+        await repository.UpdateAsync(Guid.Empty, snapshot => snapshot with
+        {
+            Styles = new() { Presets = [style] }, FontFamilies = [family], Voices = [voice]
+        });
+        using var reopened = new EffectLibraryRepository(repository.DirectoryPath);
+        using var library = new VideoExportPresetLibrary(reopened);
+        var preset = new VideoExportPreset(Guid.NewGuid(), "Video", new());
+        await library.UpsertAsync(preset);
+        await repository.LoadAsync();
+        Assert.Equal(preset, Assert.Single(repository.Snapshot.ExportPresets.Presets));
+        Assert.Equal(style.Id, Assert.Single(repository.Snapshot.Styles.Presets).Id);
+        Assert.Equal(family.Files[0].Sha256, Assert.Single(repository.Snapshot.FontFamilies).Files[0].Sha256);
+        var role = Assert.Single(repository.Snapshot.Voices);
+        Assert.Equal(voice.Speaker, role.Speaker);
+        Assert.Equal(voice.Samples.Single().Sha256, Assert.Single(role.Samples).Sha256);
     }
 
     [Fact]

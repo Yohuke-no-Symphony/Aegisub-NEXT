@@ -21,4 +21,6 @@ internal sealed record EffectLibraryManifest
     public ImmutableArray<SpeakerVoiceProfileReference> Voices { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool LegacyVoicesMigrated { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<string> ExportPresets { get; init; }
 }

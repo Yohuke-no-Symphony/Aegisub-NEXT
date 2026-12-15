@@ -616,7 +616,9 @@ public sealed class TimingPostProcessorSettingsUiTests
             Assert.Equal(750, context.Preferences.TimingPostProcessor.Options.LeadInMilliseconds);
             Assert.Equal(0.375f, context.Preferences.Volume);
             Assert.True(context.Preferences.TimelineClassicTimingEnabled);
-            Assert.Equal(context.Preferences, context.PreferencesStore.Load());
+            var workspace = await DesktopGlobalWorkspaceState.Open(environment.DirectoryPath).ReadAsync();
+            Assert.NotNull(workspace?.Preferences);
+            Assert.Equal(context.Preferences, workspace.Preferences.Apply(context.PreferencesStore.Load()));
             Assert.False(UiTestActions.Find<Button>(window, "AssociateTimingPostProcessorButton").IsEffectivelyEnabled);
             coordinator.Close();
             await coordinator.OpenAsync(owner, page: SettingsPage.TIMING_POST_PROCESSOR);
@@ -753,7 +755,7 @@ public sealed class TimingPostProcessorSettingsUiTests
             Assert.False(UiTestActions.Find<Button>(window, "AssociateTimingPostProcessorButton").IsEffectivelyEnabled);
             Assert.False(UiTestActions.Find<Button>(window, "UnlinkTimingPostProcessorButton").IsEffectivelyEnabled);
             model.IsBusy = false;
-            Assert.True(UiTestActions.Find<CheckBox>(window, "TimingPostProcessorKeyframeSnapCheck").IsEffectivelyEnabled);
+            Assert.True(UiTestActions.Find<ToggleSwitch>(window, "TimingPostProcessorKeyframeSnapSwitch").IsEffectivelyEnabled);
             Assert.True(model.KeyframeSnapEnabled);
         }
         finally
@@ -816,6 +818,12 @@ public sealed class TimingPostProcessorSettingsUiTests
                 Assert.True(input.Bounds.Width >= 60);
                 Assert.False(string.IsNullOrWhiteSpace(input.RawText));
             }
+
+            var title = UiTestActions.Find<NumericDragLabel>(window, "LeadInMillisecondsInputTitle");
+            var toggle = UiTestActions.Find<ToggleSwitch>(window, "TimingLeadInSwitch");
+            var labelCenter = title.TranslatePoint(new(0, title.Bounds.Height / 2), window)!.Value.Y;
+            var toggleCenter = toggle.TranslatePoint(new(0, toggle.Bounds.Height / 2), window)!.Value.Y;
+            Assert.InRange(Math.Abs(labelCenter - toggleCenter), 0, 1);
 
             var apply = UiTestActions.Find<Button>(window, "AssociateTimingPostProcessorButton");
             apply.BringIntoView();

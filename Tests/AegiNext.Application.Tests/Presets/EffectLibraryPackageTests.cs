@@ -8,6 +8,7 @@ using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Application.Tests.Presets;
 
@@ -104,6 +105,43 @@ public sealed class EffectLibraryPackageTests
         {
             Effects = new() { Presets = [new(Guid.NewGuid(), "Builtin", BuiltinEffectScripts.Get("fade-in").Source)] }
         }));
+    }
+
+    [Theory]
+    [InlineData("hash")]
+    [InlineData("wrong-id")]
+    [InlineData("multi-entry")]
+    [InlineData("old-version")]
+    [InlineData("missing-metadata")]
+    public void ExportPresetEntriesRequireV4AndOneMatchingPresetPerDigest(string mutation)
+    {
+        var preset = new VideoExportPreset(Guid.NewGuid(), "One", new());
+        var other = preset with { Id = Guid.NewGuid(), Name = "Two" };
+        var original = EffectLibraryPackageStore.Serialize(new() { ExportPresets = new() { Presets = [preset] } });
+        var malformed = Rewrite(original, entries =>
+        {
+            var manifest = JsonNode.Parse(entries[0].Data)!.AsObject();
+            if (mutation == "missing-metadata")
+            {
+                manifest.Remove("exportPresets");
+            }
+            else if (mutation == "old-version")
+            {
+                manifest["version"] = 2;
+            }
+            else
+            {
+                var data = VideoExportPresetStore.Serialize(new() { Presets = mutation == "multi-entry" ? [preset, other] : [other] });
+                entries[1] = (entries[1].Path, data);
+                if (mutation != "hash")
+                {
+                    manifest["exportPresets"]![0]!["sha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data));
+                }
+            }
+            entries[0] = (entries[0].Path, Encoding.UTF8.GetBytes(manifest.ToJsonString()));
+        });
+
+        Assert.Throws<InvalidDataException>(() => EffectLibraryPackageStore.Deserialize(malformed));
     }
 
     [Fact]

@@ -19,9 +19,9 @@ public sealed class ExportEncodingModeUiTests
         context.Flush();
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
         var vm = context.Session.ViewModel.Export;
-        var toggle = view.FindControl<CheckBox>("HardwareEncoderToggle")!;
-        var crf = view.FindControl<NumericDraftInput>("QualityInput")!;
-        var bitrate = view.FindControl<NumericDraftInput>("VideoBitrateInput")!;
+        var toggle = UiTestActions.Find<CheckBox>(view, "HardwareEncoderToggle");
+        var crf = UiTestActions.Find<NumericDraftInput>(view, "QualityInput");
+        var bitrate = UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput");
         Assert.False(vm.UseHardwareEncoder);
         Assert.True(crf.IsEffectivelyVisible);
         Assert.False(bitrate.IsEffectivelyVisible);
@@ -92,9 +92,9 @@ public sealed class ExportEncodingModeUiTests
         context.Layouts.Activate(WorkbenchPanelIds.EXPORT);
         context.Flush();
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
-        var quality = view.FindControl<ComboBox>("QualityModeCombo")!;
-        var rateControl = view.FindControl<ComboBox>("BitrateModeCombo")!;
-        var bitrate = view.FindControl<NumericDraftInput>("VideoBitrateInput")!;
+        var quality = UiTestActions.Find<ComboBox>(view, "QualityModeCombo");
+        var rateControl = UiTestActions.Find<ComboBox>(view, "BitrateModeCombo");
+        var bitrate = UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput");
         quality.SelectedIndex = 1;
         rateControl.SelectedIndex = mode;
         bitrate.RawText = "12.5";
@@ -102,7 +102,7 @@ public sealed class ExportEncodingModeUiTests
         Assert.True(quality.IsEnabled);
         Assert.True(bitrate.IsEffectivelyVisible);
         Assert.True(rateControl.IsEffectivelyVisible);
-        Assert.False(view.FindControl<NumericDraftInput>("QualityInput")!.IsEffectivelyVisible);
+        Assert.False(UiTestActions.Find<NumericDraftInput>(view, "QualityInput").IsEffectivelyVisible);
         UiTestCapture.CaptureExportPanel(context.Owner, "cpu-" + expected.ToString().ToLowerInvariant());
         context.Dialogs.ResolveOutput(context.OutputPath);
 
@@ -127,10 +127,10 @@ public sealed class ExportEncodingModeUiTests
         context.Layouts.Activate(WorkbenchPanelIds.EXPORT);
         context.Flush();
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
-        var quality = view.FindControl<ComboBox>("QualityModeCombo")!;
-        var toggle = view.FindControl<CheckBox>("HardwareEncoderToggle")!;
-        var crf = view.FindControl<NumericDraftInput>("QualityInput")!;
-        var bitrate = view.FindControl<NumericDraftInput>("VideoBitrateInput")!;
+        var quality = UiTestActions.Find<ComboBox>(view, "QualityModeCombo");
+        var toggle = UiTestActions.Find<CheckBox>(view, "HardwareEncoderToggle");
+        var crf = UiTestActions.Find<NumericDraftInput>(view, "QualityInput");
+        var bitrate = UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput");
         crf.RawText = "unfinished quality";
         bitrate.RawText = "unfinished bitrate";
 
@@ -159,8 +159,8 @@ public sealed class ExportEncodingModeUiTests
         context.Layouts.Activate(WorkbenchPanelIds.EXPORT);
         context.Flush();
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
-        var audio = view.FindControl<ComboBox>("AudioModeCombo")!;
-        var bitrate = view.FindControl<NumericDraftInput>("AudioBitrateInput")!;
+        var audio = UiTestActions.Find<ComboBox>(view, "AudioModeCombo");
+        var bitrate = UiTestActions.Find<NumericDraftInput>(view, "AudioBitrateInput");
         Assert.False(bitrate.IsEffectivelyVisible);
         audio.SelectedIndex = 1;
         bitrate.RawText = "unfinished";
@@ -194,12 +194,12 @@ public sealed class ExportEncodingModeUiTests
         context.Flush();
         var view = context.Panels[WorkbenchPanelIds.EXPORT];
         var vm = context.Session.ViewModel.Export;
-        view.FindControl<ComboBox>("QualityModeCombo")!.SelectedIndex = 1;
-        view.FindControl<ComboBox>("BitrateModeCombo")!.SelectedIndex = 1;
-        view.FindControl<ComboBox>("SpeedCombo")!.SelectedIndex = 0;
-        view.FindControl<NumericDraftInput>("QualityInput")!.RawText = "unfinished quality";
-        view.FindControl<NumericDraftInput>("VideoBitrateInput")!.RawText = "unfinished bitrate";
-        view.FindControl<NumericDraftInput>("AudioBitrateInput")!.RawText = "unfinished audio";
+        UiTestActions.Find<ComboBox>(view, "QualityModeCombo").SelectedIndex = 1;
+        UiTestActions.Find<ComboBox>(view, "BitrateModeCombo").SelectedIndex = 1;
+        UiTestActions.Find<ComboBox>(view, "SpeedCombo").SelectedIndex = 0;
+        UiTestActions.Find<NumericDraftInput>(view, "QualityInput").RawText = "unfinished quality";
+        UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput").RawText = "unfinished bitrate";
+        UiTestActions.Find<NumericDraftInput>(view, "AudioBitrateInput").RawText = "unfinished audio";
 
         Localization.SetLanguage("zh-CN");
         context.Flush();
@@ -211,9 +211,9 @@ public sealed class ExportEncodingModeUiTests
         Assert.Equal("unfinished quality", vm.QualityText);
         Assert.Equal("unfinished bitrate", vm.VideoBitrateText);
         Assert.Equal("unfinished audio", vm.AudioBitrateText);
-        Assert.Equal(1, view.FindControl<ComboBox>("QualityModeCombo")!.SelectedIndex);
-        Assert.Equal(1, view.FindControl<ComboBox>("BitrateModeCombo")!.SelectedIndex);
-        Assert.Equal(0, view.FindControl<ComboBox>("SpeedCombo")!.SelectedIndex);
+        Assert.Equal(1, UiTestActions.Find<ComboBox>(view, "QualityModeCombo").SelectedIndex);
+        Assert.Equal(1, UiTestActions.Find<ComboBox>(view, "BitrateModeCombo").SelectedIndex);
+        Assert.Equal(0, UiTestActions.Find<ComboBox>(view, "SpeedCombo").SelectedIndex);
         Assert.False(context.Editor.CanUndo);
     }
 }

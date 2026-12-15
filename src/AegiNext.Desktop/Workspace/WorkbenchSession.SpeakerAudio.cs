@@ -185,8 +185,7 @@ internal sealed partial class WorkbenchSession
 
     internal void RefreshSpeakerProfiles()
     {
-        var roles = applicationContext.EffectLibrary.Snapshot.Voices
-            .OrderBy(voice => voice.Speaker.Name, StringComparer.Ordinal).ThenBy(voice => voice.Speaker.Id).ToArray();
+        var roles = applicationContext.EffectLibrary.Snapshot.Voices.ToArray();
         var current = roles.Select(voice => voice.Speaker).ToArray();
         var available = roles.Where(voice => voice.Samples.Any(sample => sample.Duration >= SpeakerVoxLock.MinimumReferenceDuration))
             .Select(voice => voice.Speaker).ToArray();

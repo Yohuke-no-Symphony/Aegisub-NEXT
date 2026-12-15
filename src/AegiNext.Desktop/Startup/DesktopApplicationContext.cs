@@ -74,7 +74,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         EffectLibraryTransfer = new(EffectLibrary, FontSource, new FontFamilyValidator());
         StyleLibrary = new(EffectLibrary);
         EffectScriptLibrary = new(EffectLibrary);
-        ExportPresetLibrary = new(LibraryPaths.ExportPresetFile);
+        ExportPresetLibrary = new(EffectLibrary);
         ColorTagLibrary = new(LibraryPaths.ColorTagFile);
         RecentProjects = new(PreferencesStore.DirectoryPath, Tasks, deferLoad: true);
         RecentProjects.ErrorChanged += OnRecentProjectsError;
@@ -118,7 +118,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal IReadOnlyCollection<AegiTaskResource> SettingsResources =>
     [
         AegiTaskResource.DeferredStoragePath(Path.Combine(PreferencesStore.DirectoryPath, "preferences.json")),
-        GetLibraryResource(PersonalLibraryKind.EXPORT), GetLibraryResource(PersonalLibraryKind.COLOR_TAG),
+        GetLibraryResource(PersonalLibraryKind.COLOR_TAG),
         AegiTaskResource.DeferredStoragePath(Path.Combine(PreferencesStore.DirectoryPath, "recent-projects.json")),
         AegiTaskResource.DeferredStoragePath(Path.Combine(PreferencesStore.DirectoryPath, "layouts.json")),
         AegiTaskResource.Named("settings-restore:" + PreferencesStore.DirectoryPath)
@@ -140,7 +140,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         {
             lock (lifetime)
             {
-                return preferencesLoadError ?? workspaceLoadError ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.EXPORT)
+                return preferencesLoadError ?? workspaceLoadError
                     ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.COLOR_TAG);
             }
         }
@@ -153,7 +153,8 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             {
                 return libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.EFFECT_LIBRARY)
                     ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.STYLE)
-                    ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.EFFECT);
+                    ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.EFFECT)
+                    ?? libraryLoadErrors.GetValueOrDefault(PersonalLibraryKind.EXPORT);
             }
         }
     }
@@ -369,7 +370,6 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                 VoiceLibraryMigrationError = error;
             }
         }, PersonalLibraryKind.EFFECT_LIBRARY, false));
-        await context.RunStageAsync("Tasks.ExportPresetLibrary", _ => ExecuteLibraryOperationAsync(() => ExportPresetLibrary.LoadAsync(), PersonalLibraryKind.EXPORT, false));
         await context.RunStageAsync("Tasks.ColorTagLibrary", _ => ExecuteLibraryOperationAsync(
             () => ColorTagLibrary.LoadAsync(CreateDefaultColorTags()), PersonalLibraryKind.COLOR_TAG, false));
         var recoveryErrors = new List<Exception>();
@@ -400,7 +400,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         IncrementLibraryOperations(kind, 1);
         BusyChanged?.Invoke(this, EventArgs.Empty);
         var before = LibrarySnapshot(kind);
-        var previousSharedLibrary = kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY
+        var previousSharedLibrary = kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY or PersonalLibraryKind.EXPORT
             ? EffectLibrary.Snapshot : null;
         try
         {
@@ -418,9 +418,6 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             {
                 switch (kind)
                 {
-                    case PersonalLibraryKind.EXPORT:
-                        ExportPresetsChanged?.Invoke(this, EventArgs.Empty);
-                        break;
                     case PersonalLibraryKind.COLOR_TAG:
                         ColorTagsChanged?.Invoke(this, EventArgs.Empty);
                         break;
@@ -465,6 +462,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                     {
                         EffectsChanged?.Invoke(this, EventArgs.Empty);
                     }
+                    if (!ReferenceEquals(previous.ExportPresets, current.ExportPresets))
+                    {
+                        ExportPresetsChanged?.Invoke(this, EventArgs.Empty);
+                    }
                     if (previous.Voices != current.Voices)
                     {
                         SpeakerLibraryChanged?.Invoke(this, EventArgs.Empty);
@@ -484,6 +485,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         switch (kind)
         {
             case PersonalLibraryKind.EFFECT_LIBRARY:
+                Interlocked.Add(ref queuedExports, change);
                 Interlocked.Add(ref queuedStyles, change);
                 Interlocked.Add(ref queuedEffects, change);
                 break;

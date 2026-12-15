@@ -1,0 +1,43 @@
+<Grid xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:converters="using:Avalonia.Data.Converters"
+      xmlns:library="using:AegiNext.Desktop.EffectLibrary"
+      xmlns:icons="using:Material.Icons.Avalonia"
+      x:Class="AegiNext.Desktop.EffectLibrary.LibraryBrowser" x:DataType="library:LibraryBrowser"
+      RowDefinitions="Auto,*,Auto" ClipToBounds="True">
+  <Border Grid.RowSpan="3" Classes="card" CornerRadius="8" BorderThickness="1" />
+  <TextBox Name="ResourceSearch" Margin="9,9,9,7" x:DataType="library:LibraryBrowser"
+           Text="{Binding $parent[library:LibraryBrowser].SearchText, Mode=TwoWay}"
+           PlaceholderText="{Binding $parent[library:LibraryBrowser].SearchHint}"
+           AutomationProperties.Name="{Binding $parent[library:LibraryBrowser].SearchHint}">
+    <TextBox.InnerLeftContent>
+      <icons:MaterialIcon Kind="Magnify" Margin="8,0,0,0" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
+    </TextBox.InnerLeftContent>
+    <TextBox.InnerRightContent>
+      <Button Classes="icon-button" Width="32" Height="32" Click="ClearSearch" IsVisible="{Binding $parent[library:LibraryBrowser].SearchText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+              ToolTip.Tip="{Loc Key=EffectLibrary.ExportClearSearch}" AutomationProperties.Name="{Loc Key=EffectLibrary.ExportClearSearch}">
+        <icons:MaterialIcon Kind="Close" Width="16" Height="16" />
+      </Button>
+    </TextBox.InnerRightContent>
+  </TextBox>
+  <Border Grid.Row="1" Margin="1,0" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,1" IsHitTestVisible="False" />
+  <TextBlock Name="EmptyLabel" Grid.Row="1" ZIndex="2" Classes="field" Margin="12" TextWrapping="Wrap" IsVisible="False"
+             Text="{Loc Key=EffectLibrary.NoItems}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+  <TextBlock Name="NoMatchesLabel" Grid.Row="1" ZIndex="2" Classes="field" Margin="12" TextWrapping="Wrap" IsVisible="False"
+             Text="{Loc Key=EffectLibrary.NoMatches}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+  <Border Name="InsertionLine" Grid.Row="1" VerticalAlignment="Top" ZIndex="3" IsVisible="False"
+          Height="2" Background="{DynamicResource WorkbenchDockActiveForeground}" IsHitTestVisible="False" />
+  <Button Name="ResourceActions" Grid.Row="2" Classes="icon-button" HorizontalAlignment="Right" Margin="8"
+          Width="32" Height="32" Click="ShowMenu" IsVisible="{Binding $parent[library:LibraryBrowser].CanManage}"
+          AutomationProperties.Name="{Loc Key=EffectLibrary.More}" ToolTip.Tip="{Loc Key=EffectLibrary.More}">
+    <icons:MaterialIcon Kind="DotsHorizontal" Width="18" Height="18" />
+  </Button>
+  <Grid.ContextMenu>
+    <ContextMenu Name="ActionsMenu" x:DataType="library:LibraryBrowser">
+      <MenuItem Name="DuplicateResource" Header="{Loc Key=Settings.Duplicate}" Command="{Binding DuplicateCommand}" IsVisible="{Binding DuplicateCommand, Converter={x:Static converters:ObjectConverters.IsNotNull}}" />
+      <MenuItem Name="MoveResourceUp" Header="{Loc Key=EffectLibrary.MoveUp}" Command="{Binding MoveUpCommand}" />
+      <MenuItem Name="MoveResourceDown" Header="{Loc Key=EffectLibrary.MoveDown}" Command="{Binding MoveDownCommand}" />
+      <Separator />
+      <MenuItem Name="DeleteResource" Header="{Loc Key=Settings.Delete}" Command="{Binding DeleteCommand}" />
+    </ContextMenu>
+  </Grid.ContextMenu>
+</Grid>

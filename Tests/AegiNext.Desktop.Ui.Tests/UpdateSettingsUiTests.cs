@@ -22,8 +22,8 @@ public sealed class UpdateSettingsUiTests
         try
         {
             window.Show();
-            window.SelectPage(SettingsPage.UPDATES);
-            var automatic = UiTestActions.Find<CheckBox>(window, "AutoCheckUpdatesInput");
+            window.SelectPage(SettingsPage.APPEARANCE);
+            var automatic = UiTestActions.Find<ToggleSwitch>(window, "AutoCheckUpdatesInput");
             var channel = UiTestActions.Find<ComboBox>(window, "UpdateChannelInput");
             var changes = new List<UpdateSettingsChangedEventArgs>();
             window.UpdatesChanged += (_, args) => changes.Add(args);
@@ -36,7 +36,7 @@ public sealed class UpdateSettingsUiTests
             Localization.SetLanguage("zh-CN");
             Dispatcher.UIThread.RunJobs();
             Assert.Same(selected, channel.SelectedItem);
-            Assert.Equal(Localization.Get("Settings.Updates"), window.ViewModel.PageTitle);
+            Assert.Equal(Localization.Get("Settings.General"), window.ViewModel.PageTitle);
             Assert.Equal(Localization.Get("Settings.UpdateChannelIncludePrerelease"), selected.Label);
             Assert.Empty(changes);
 
@@ -44,8 +44,8 @@ public sealed class UpdateSettingsUiTests
             Assert.False(automatic.IsChecked);
             Assert.Equal(UpdateChannel.STABLE, Assert.IsType<UpdateChannelChoice>(channel.SelectedItem).Channel);
             Assert.Empty(changes);
-            window.SelectPage(SettingsPage.TASKS);
-            window.SelectPage(SettingsPage.UPDATES);
+            window.SelectPage(SettingsPage.MEDIA);
+            window.SelectPage(SettingsPage.APPEARANCE);
             Assert.Equal(UpdateChannel.STABLE, Assert.IsType<UpdateChannelChoice>(channel.SelectedItem).Channel);
         }
         finally
@@ -66,7 +66,7 @@ public sealed class UpdateSettingsUiTests
         try
         {
             owner.Show();
-            await coordinator.OpenAsync(owner, page: SettingsPage.UPDATES);
+            await coordinator.OpenAsync(owner, page: SettingsPage.APPEARANCE);
             var window = Assert.IsType<SettingsWindow>(coordinator.Window);
 
             UiTestActions.Click(window, "AutoCheckUpdatesInput");
@@ -81,7 +81,7 @@ public sealed class UpdateSettingsUiTests
             coordinator.Close();
             window.ViewModel.Updates.AutoCheckUpdates = true;
             Assert.False(application.Preferences.AutoCheckUpdates);
-            await coordinator.OpenAsync(owner, page: SettingsPage.UPDATES);
+            await coordinator.OpenAsync(owner, page: SettingsPage.APPEARANCE);
             var reopened = Assert.IsType<SettingsWindow>(coordinator.Window);
             Assert.NotSame(window, reopened);
             Assert.False(reopened.ViewModel.Updates.AutoCheckUpdates);
@@ -119,11 +119,11 @@ public sealed class UpdateSettingsUiTests
             var draft = library.ViewModel.Styles.Draft;
             Assert.True(library.ViewModel.Styles.IsDirty);
 
-            await coordinator.OpenAsync(owner, page: SettingsPage.UPDATES);
+            await coordinator.OpenAsync(owner, page: SettingsPage.APPEARANCE);
             var window = Assert.IsType<SettingsWindow>(coordinator.Window);
 
             Assert.Equal(0, dialogs.PresetConfirmationRequests);
-            Assert.Equal(SettingsPage.UPDATES, window.CurrentPage);
+            Assert.Equal(SettingsPage.APPEARANCE, window.CurrentPage);
             Assert.Equal(EffectLibraryPage.STYLES, library.CurrentPage);
             Assert.Equal(draft, library.ViewModel.Styles.Draft);
             Assert.Equal("Update navigation draft", library.ViewModel.Styles.Name);

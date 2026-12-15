@@ -8,11 +8,18 @@ using AegiNext.Export;
 using AegiNext.Export.Presets;
 using CommunityToolkit.Mvvm.Input;
 
-namespace AegiNext.Desktop.Settings.Export;
+namespace AegiNext.Desktop.EffectLibrary.ExportPresets;
 
 /// <summary>Request for the semantics of rendering video export, selection, verification, and batch swapping of the independent parameters of the preset.</summary>
 public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
 {
+    private string searchText = string.Empty;
+    public string SearchText
+    {
+        get => searchText;
+        set => SetProperty(ref searchText, value ?? string.Empty);
+    }
+
     private ImmutableArray<VideoExportPreset> exportPresets = [];
     private ImmutableArray<Guid> selectedIds = [];
     private VideoExportPreset? selectedPreset;
@@ -33,9 +40,10 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
     {
         AddCommand = new(() => SelectionCompletion = AddAsync(), () => !IsBusy && !switching);
         DuplicateCommand = new(() => SelectionCompletion = DuplicateAsync(), () => CanEdit && !switching);
-        SaveCommand = new(() => SelectionCompletion = SavePendingAsync(), () => CanEdit && !switching);
+        SaveCommand = new(() => SelectionCompletion = SavePendingAsync(), () => IsDirty && CanEdit && !switching);
         DeleteCommand = new(Delete, () => CanDelete);
         CaptureCommand = new(() => SelectionCompletion = CaptureAsync(), () => HasWorkspace && !IsBusy && !switching);
+        OpenExportCommand = new(() => OpenExportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !switching);
         ImportCommand = new(() => ImportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !switching);
         ExportCommand = new(() => ExportRequested?.Invoke(this,
             new(exportPresets.Where(value => selectedIds.Contains(value.Id)).ToImmutableArray())),
@@ -45,8 +53,10 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
 
     public event EventHandler? CaptureRequested;
     public event EventHandler? ImportRequested;
-    public event EventHandler<SettingsExportPresetDeleteEventArgs>? DeleteRequested;
-    public event EventHandler<SettingsExportPresetsEventArgs>? ExportRequested;
+    internal event EventHandler? OpenExportRequested;
+    public RelayCommand OpenExportCommand { get; }
+    public event EventHandler<LibraryExportPresetDeleteEventArgs>? DeleteRequested;
+    public event EventHandler<LibraryExportPresetsEventArgs>? ExportRequested;
     public RelayCommand AddCommand { get; }
     public RelayCommand DuplicateCommand { get; }
     public RelayCommand SaveCommand { get; }
@@ -145,13 +155,20 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
     public void UpdatePresets(IEnumerable<VideoExportPreset> presets, Guid? selectedId = null)
     {
         ArgumentNullException.ThrowIfNull(presets);
+        var next = presets.ToImmutableArray();
+        if (selectedId is null && next.Length == exportPresets.Length && next.ToHashSet().SetEquals(exportPresets))
+        {
+            exportPresets = next;
+            OnPropertyChanged(nameof(ExportPresets));
+            return;
+        }
         DraftChanging?.Invoke(this, EventArgs.Empty);
         var pending = draft;
         var dirty = IsDirty;
         var wasNew = newDraft;
         var selectionBefore = selectedIds;
         var captured = CreatePreset(false);
-        exportPresets = presets.ToImmutableArray();
+        exportPresets = next;
         var committed = captured is not null && exportPresets.FirstOrDefault(value => value.Id == captured.Id) == captured;
         var selection = selectedId ?? (committed ? captured?.Id : SelectedPreset?.Id);
         loading = true;
@@ -534,7 +551,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         OnPropertyChanged(nameof(IsAvailable));
         OnPropertyChanged(nameof(CanEdit));
         OnPropertyChanged(nameof(CanDelete));
-        foreach (var command in new[] { AddCommand, DuplicateCommand, SaveCommand, DeleteCommand, CaptureCommand, ImportCommand, ExportCommand })
+        foreach (var command in new[] { AddCommand, DuplicateCommand, SaveCommand, DeleteCommand, CaptureCommand, ImportCommand, ExportCommand, OpenExportCommand })
         {
             command.NotifyCanExecuteChanged();
         }

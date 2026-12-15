@@ -149,17 +149,19 @@ public sealed class KoumoriPreferencesMigrationTests
         Assert.Same(upgraded, WorkbenchPreferencesMigration.Upgrade(upgraded, WorkbenchPreferencesStore.Serialize(upgraded)));
     }
 
-    [Fact]
-    public void SavedAutoTimingShortcutSurvivesAddingVoiceLibraryCommand()
+    [Theory]
+    [InlineData(WorkbenchCommand.OPEN_VOICE_LIBRARY)]
+    [InlineData(WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY)]
+    public void SavedAutoTimingShortcutSurvivesNewLibraryCommand(WorkbenchCommand added)
     {
-        var previous = ShortcutDefaults.CreateBindings().Where(binding => binding.Command != WorkbenchCommand.OPEN_VOICE_LIBRARY)
+        var previous = ShortcutDefaults.CreateBindings().Where(binding => binding.Command < added)
             .Select(binding => binding.Command == WorkbenchCommand.AUTO_TIMING ? binding with { Gesture = "Shift+F12" } : binding)
             .ToImmutableArray();
         var upgraded = WorkbenchPreferencesMigration.Upgrade(new WorkbenchPreferences { ShortcutBindings = previous });
 
         upgraded.Validate();
-        Assert.Equal(previous, upgraded.ShortcutBindings.Where(binding => binding.Command != WorkbenchCommand.OPEN_VOICE_LIBRARY));
-        Assert.Empty(Assert.Single(upgraded.ShortcutBindings, binding => binding.Command == WorkbenchCommand.OPEN_VOICE_LIBRARY).Gesture);
+        Assert.Equal(previous, upgraded.ShortcutBindings.Where(binding => binding.Command < added));
+        Assert.Empty(Assert.Single(upgraded.ShortcutBindings, binding => binding.Command == added).Gesture);
     }
 
     [Fact]

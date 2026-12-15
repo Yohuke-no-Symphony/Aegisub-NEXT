@@ -15,7 +15,7 @@ public sealed class EffectLibraryMenuTests
         Assert.Equal("Workbench.MenuEffectLibrary", library.LabelKey);
         Assert.Equal("EffectLibrary", library.IconKey);
         Assert.Equal<WorkbenchCommand?>([WorkbenchCommand.OPEN_STYLE_LIBRARY,
-            WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY, WorkbenchCommand.OPEN_VOICE_LIBRARY,
+            WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY, WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY,
             WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER], library.Commands);
         Assert.DoesNotContain(Enum.GetNames<SettingsPage>(), page => page is "STYLES" or "EFFECTS");
         var bindings = ShortcutDefaults.CreateBindings();

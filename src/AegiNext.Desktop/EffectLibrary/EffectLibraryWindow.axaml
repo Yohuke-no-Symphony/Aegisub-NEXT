@@ -6,6 +6,7 @@
         xmlns:styles="using:AegiNext.Desktop.EffectLibrary.Styles"
         xmlns:effects="using:AegiNext.Desktop.EffectLibrary.Effects"
         xmlns:transfer="using:AegiNext.Desktop.EffectLibrary.Transfer"
+        xmlns:export="using:AegiNext.Desktop.EffectLibrary.ExportPresets"
         xmlns:voices="using:AegiNext.Desktop.EffectLibrary.Voices"
         xmlns:icons="using:Material.Icons.Avalonia"
         x:Class="AegiNext.Desktop.EffectLibrary.EffectLibraryWindow"
@@ -15,71 +16,132 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource PreviewBackground}">
   <Window.Styles>
     <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <Style Selector="ListBox.library-tabs.compact ListBoxItem TextBlock">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.library-tabs.compact ListBoxItem">
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Grid.title-actions Button">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="9,4" />
+    </Style>
   </Window.Styles>
   <Grid RowDefinitions="Auto,*">
-    <controls:WindowTitleBar Name="EffectLibraryTitleBar" Title="{Binding Title}" />
-    <Grid Grid.Row="1" ColumnDefinitions="184,*">
-      <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,1,0" Padding="12,16">
-        <ListBox Name="Navigation" Background="Transparent" IsEnabled="{Binding IsNavigationAvailable}"
+    <controls:WindowTitleBar Name="EffectLibraryTitleBar" Title="{Binding Title}">
+      <controls:WindowTitleBar.CenterContent>
+        <controls:TitleBarNavigation Name="Navigation" Classes="library-tabs" Background="Transparent" Padding="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" IsEnabled="{Binding IsNavigationAvailable}"
                  SelectedValueBinding="{markup:CompiledBinding DataContext, DataType={x:Type ListBoxItem}}"
                  SelectedValue="{Binding CurrentPage, Mode=TwoWay}">
-          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.STYLES}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <icons:MaterialIcon Width="18" Height="18" Kind="FormatText" />
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.STYLES}"
+                       AutomationProperties.Name="{Loc Key=EffectLibrary.Styles}" ToolTip.Tip="{Loc Key=EffectLibrary.Styles}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <icons:MaterialIcon Width="16" Height="16" Kind="FormatText" />
               <TextBlock Text="{Loc Key=EffectLibrary.Styles}" VerticalAlignment="Center" />
             </StackPanel>
           </ListBoxItem>
-          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.EFFECTS}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <icons:MaterialIcon Width="18" Height="18" Kind="Creation" />
+          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.EFFECTS}"
+                       AutomationProperties.Name="{Loc Key=EffectLibrary.Effects}" ToolTip.Tip="{Loc Key=EffectLibrary.Effects}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <icons:MaterialIcon Width="16" Height="16" Kind="Creation" />
               <TextBlock Text="{Loc Key=EffectLibrary.Effects}" VerticalAlignment="Center" />
             </StackPanel>
           </ListBoxItem>
-          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.VOICES}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <icons:MaterialIcon Width="18" Height="18" Kind="Waveform" />
+          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.VOICES}"
+                       AutomationProperties.Name="{Loc Key=EffectLibrary.Voices}" ToolTip.Tip="{Loc Key=EffectLibrary.Voices}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <icons:MaterialIcon Width="16" Height="16" Kind="Waveform" />
               <TextBlock Text="{Loc Key=EffectLibrary.Voices}" VerticalAlignment="Center" />
             </StackPanel>
           </ListBoxItem>
-          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.TRANSFER}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <icons:MaterialIcon Width="18" Height="18" Kind="Import" />
+          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.EXPORT_PRESETS}"
+                       AutomationProperties.Name="{Loc Key=EffectLibrary.ExportPresets}" ToolTip.Tip="{Loc Key=EffectLibrary.ExportPresets}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <icons:MaterialIcon Width="16" Height="16" Kind="Export" />
+              <TextBlock Text="{Loc Key=EffectLibrary.ExportPresets}" VerticalAlignment="Center" />
+            </StackPanel>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static library:EffectLibraryPage.TRANSFER}"
+                       AutomationProperties.Name="{Loc Key=EffectLibrary.Transfer}" ToolTip.Tip="{Loc Key=EffectLibrary.Transfer}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <icons:MaterialIcon Width="16" Height="16" Kind="Import" />
               <TextBlock Text="{Loc Key=EffectLibrary.Transfer}" VerticalAlignment="Center" />
             </StackPanel>
           </ListBoxItem>
-        </ListBox>
-      </Border>
-      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="24,20" RowSpacing="16">
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-          <TextBlock Name="PageTitle" Classes="heading" Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold"
-                     VerticalAlignment="Center" />
-          <Button Name="VoiceCreateRole" Grid.Column="1" IsVisible="{Binding IsVoicesVisible}"
-                  Command="{Binding Voices.CreateCommand}" VerticalAlignment="Center">
-            <controls:IconText IconKey="Add" Text="{Loc Key=Settings.Add}" />
+        </controls:TitleBarNavigation>
+      </controls:WindowTitleBar.CenterContent>
+      <controls:WindowTitleBar.RightContent>
+        <Grid Classes="title-actions" IsEnabled="{Binding IsNavigationAvailable}">
+          <StackPanel Name="StyleLibraryToolbar" Orientation="Horizontal" Spacing="6"
+                      IsVisible="{Binding IsStylesVisible}" IsEnabled="{Binding Styles.IsAvailable}">
+            <Button Name="CaptureStyleButton" Command="{Binding Styles.CaptureCommand}">
+              <controls:IconText Text="{Loc Key=Settings.CaptureFromSelectedClip}" IconKey="Subtitles" />
+            </Button>
+            <Button Name="SaveStyleButton" Click="SaveStyle" IsEnabled="{Binding Styles.IsDirty}" Classes="accent">
+              <controls:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
+            </Button>
+          </StackPanel>
+          <StackPanel Name="EffectLibraryToolbar" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsEffectsVisible}">
+            <Button Name="ValidateEffectScriptButton" IsVisible="{Binding Effects.IsPersonalPage}"
+                    Command="{Binding Effects.ValidateCommand}" ToolTip.Tip="{Binding Effects.ValidationStatus}">
+              <controls:IconText Text="{Loc Key=Settings.ValidateScript}" IconKey="ValidateScript" />
+            </Button>
+            <Button Name="SaveEffectScriptButton" IsVisible="{Binding Effects.IsPersonalPage}"
+                    Command="{Binding Effects.SaveCommand}" Classes="accent">
+              <controls:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
+            </Button>
+          </StackPanel>
+          <Button Name="VoiceAddSample" IsVisible="{Binding IsVoicesVisible}" Height="32" IsEnabled="{Binding Voices.CanEdit}">
+            <controls:IconText IconKey="AddTrack" Text="{Loc Key=EffectLibrary.VoiceAddSample}" />
+            <Button.Flyout>
+              <MenuFlyout>
+                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollFile}"
+                          Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static voices:VoiceSampleSource.FILE}" />
+                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollRange}"
+                          Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static voices:VoiceSampleSource.RANGE}" />
+                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollTurn}"
+                          Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static voices:VoiceSampleSource.UTTERANCE}" />
+              </MenuFlyout>
+            </Button.Flyout>
           </Button>
-          <Button Name="ExportVoicesButton" Grid.Column="2" IsVisible="{Binding IsVoicesVisible}"
-                  Command="{Binding Voices.ExportCommand}" VerticalAlignment="Center">
-            <controls:IconText IconKey="Export" Text="{Loc Key=EffectLibrary.VoiceExport}" />
-          </Button>
+          <StackPanel Name="ExportPresetLibraryToolbar" Orientation="Horizontal" Spacing="6"
+                      IsVisible="{Binding IsExportPresetsVisible}" IsEnabled="{Binding ExportPresets.IsAvailable}">
+            <Button Name="CaptureExportSettingsButton" Command="{Binding ExportPresets.CaptureCommand}">
+              <controls:IconText IconKey="Export" Text="{Loc Key=Settings.CaptureExportSettings}" />
+            </Button>
+            <Button Name="SaveExportPresetButton" Command="{Binding ExportPresets.SaveCommand}" Classes="accent">
+              <controls:IconText IconKey="Save" Text="{Loc Key=Settings.Save}" />
+            </Button>
+          </StackPanel>
         </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsStylesVisible}">
-          <styles:StyleLibraryView Name="StylesView" DataContext="{Binding Styles}"
-                                   IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsEffectsVisible}">
-          <effects:EffectScriptLibraryView Name="EffectsView" DataContext="{Binding Effects}"
-                                          IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsTransferVisible}">
-          <transfer:EffectLibraryTransferView Name="TransferView" DataContext="{Binding Transfer}"
-                                             IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsVoicesVisible}">
-          <voices:VoiceLibraryView Name="VoicesView" DataContext="{Binding Voices}" />
-        </Grid>
-        <TextBlock Name="EffectLibraryError" Grid.Row="2" Text="{Binding InlineError}" IsVisible="{Binding HasInlineError}"
-                   Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" MaxHeight="64" />
+      </controls:WindowTitleBar.RightContent>
+    </controls:WindowTitleBar>
+    <Grid Grid.Row="1" RowDefinitions="*,Auto" Margin="16,12,16,16" RowSpacing="6">
+      <Grid IsVisible="{Binding IsExportPresetsVisible}">
+        <export:ExportSettingsView Name="ExportPresetsView" DataContext="{Binding ExportPresets}" />
       </Grid>
+      <Grid IsVisible="{Binding IsStylesVisible}">
+        <styles:StyleLibraryView Name="StylesView" DataContext="{Binding Styles}"
+                                 IsVisible="{Binding $parent[Grid].IsVisible}" />
+      </Grid>
+      <Grid IsVisible="{Binding IsEffectsVisible}">
+        <effects:EffectScriptLibraryView Name="EffectsView" DataContext="{Binding Effects}"
+                                        IsVisible="{Binding $parent[Grid].IsVisible}" />
+      </Grid>
+      <Grid IsVisible="{Binding IsTransferVisible}">
+        <transfer:EffectLibraryTransferView Name="TransferView" DataContext="{Binding Transfer}"
+                                           IsVisible="{Binding $parent[Grid].IsVisible}" />
+      </Grid>
+      <Grid IsVisible="{Binding IsVoicesVisible}">
+        <voices:VoiceLibraryView Name="VoicesView" DataContext="{Binding Voices}" />
+      </Grid>
+      <TextBlock Name="EffectLibraryError" Grid.Row="1" Text="{Binding InlineError}" IsVisible="{Binding HasInlineError}"
+                 Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" MaxHeight="64" />
     </Grid>
   </Grid>
 </Window>

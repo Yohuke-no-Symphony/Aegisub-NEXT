@@ -11,7 +11,7 @@
           Padding="{Binding CaptionInsets, ElementName=Root}"
           chrome:WindowDecorationProperties.ElementRole="User">
     <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
-      <local:WindowTitleBarLayout Name="ContentLayout" Margin="8,0" ClipToBounds="True">
+      <local:WindowTitleBarLayout Name="ContentLayout" CaptionInsets="{Binding CaptionInsets, ElementName=Root}" Margin="8,0" ClipToBounds="True">
         <ContentControl Name="MenuPresenter"
                         Content="{Binding MenuContent, ElementName=Root}"
                         VerticalContentAlignment="Center"

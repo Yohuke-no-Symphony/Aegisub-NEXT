@@ -33,10 +33,12 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     private bool busy;
     private bool refreshing;
     private bool disposed;
+    private bool showUndetectedClients;
 
     public McpSettingsViewModel()
     {
         supportEnabled = savedPreferences.Enabled;
+        CopyEndpointCommand = new AsyncRelayCommand(CopyEndpointAsync, () => !string.IsNullOrEmpty(Endpoint));
         RefreshCommand = new AsyncRelayCommand(() => RefreshAsync(interactive: true), () => !IsBusy);
         RegisterCommand = new AsyncRelayCommand<McpHarnessRow>(RegisterAsync, row => !IsBusy && status?.Listening == true && row?.CanRegister == true);
         RevokeCommand = new AsyncRelayCommand<McpHarnessRow>(RevokeAsync, row => !IsBusy && status is not null && row?.CanRevoke == true);
@@ -51,11 +53,30 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
     internal Func<McpPreferencesChange, CancellationToken, Task<McpServiceStatus>>? SavePreferencesAsync { get; set; }
     internal Func<string, CancellationToken, Task<bool>>? ConfirmSkillReplacementAsync { get; set; }
     internal Func<string, CancellationToken, Task>? PresentOperationError { get; set; }
+    internal Func<string, Task>? WriteClipboardAsync { get; set; }
+    public IAsyncRelayCommand CopyEndpointCommand { get; }
     public IAsyncRelayCommand RefreshCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RegisterCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> RevokeCommand { get; }
     public IAsyncRelayCommand<McpHarnessRow> InstallSkillCommand { get; }
     public IReadOnlyList<McpHarnessRow> Clients { get; private set; } = [];
+    public bool HasUndetectedClients => Clients.Any(row => !row.CanRegister && !row.CanRevoke);
+    public IReadOnlyList<McpHarnessRow> VisibleClients => ShowUndetectedClients ? Clients :
+        Clients.Where(row => row.CanRegister || row.CanRevoke).ToArray();
+    public bool ShowUndetectedClients
+    {
+        get => showUndetectedClients;
+        set
+        {
+            if (SetProperty(ref showUndetectedClients, value))
+            {
+                OnPropertyChanged(nameof(VisibleClients));
+            }
+        }
+    }
+
+    public bool IsListening => status?.Listening == true;
+
     public string ServiceState => Localization.Get(status switch
     {
         { Preferences.Enabled: false } => "Settings.McpDisabled",
@@ -350,6 +371,27 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task CopyEndpointAsync()
+    {
+        if (disposed || string.IsNullOrEmpty(Endpoint) || WriteClipboardAsync is not { } write)
+        {
+            return;
+        }
+
+        try
+        {
+            await write(Endpoint);
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or UnauthorizedAccessException or
+                                          NotSupportedException or System.Runtime.InteropServices.ExternalException)
+        {
+            if (!disposed)
+            {
+                await PresentFailureAsync("Settings.McpFailed", exception.Message);
+            }
+        }
+    }
+
     private Task RegisterAsync(McpHarnessRow? row) => RunAsync(async token =>
     {
         if (row is not null && registrations is not null && status?.Listening == true)
@@ -441,6 +483,8 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
             return;
         }
         var previous = savedPreferences;
+        var registrationsChanged = status?.Preferences.Port != next?.Preferences.Port ||
+                                   !(status?.Clients ?? []).SequenceEqual(next?.Clients ?? []);
         status = next;
         if (next is not null)
         {
@@ -455,8 +499,18 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
                 SetProperty(ref timingRequirements, savedPreferences.TimingRequirements, nameof(TimingRequirements));
             }
         }
-        RefreshClientText();
+        if (registrationsChanged)
+        {
+            RefreshClientText();
+        }
+        else
+        {
+            OnPropertyChanged(nameof(ServiceState));
+            RefreshCommands();
+        }
+        CopyEndpointCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanChangeSupport));
+        OnPropertyChanged(nameof(IsListening));
         OnPropertyChanged(nameof(Endpoint));
         OnPropertyChanged(nameof(ServiceError));
         ScheduleSave();
@@ -474,6 +528,8 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
             status?.Clients.FirstOrDefault(entry => entry.ClientId == installation.Id), status?.Preferences.Port ?? McpPreferences.DEFAULT_PORT,
             RegisterCommand, RevokeCommand, InstallSkillCommand)).ToArray();
         OnPropertyChanged(nameof(Clients));
+        OnPropertyChanged(nameof(HasUndetectedClients));
+        OnPropertyChanged(nameof(VisibleClients));
         OnPropertyChanged(nameof(ServiceState));
         OnPropertyChanged(nameof(Feedback));
         RefreshCommands();
@@ -512,6 +568,7 @@ public sealed class McpSettingsViewModel : ObservableObject, IDisposable
             return;
         }
         disposed = true;
+        WriteClipboardAsync = null;
         timer.Stop();
         timer.Tick -= OnTick;
         saveTimer.Stop();

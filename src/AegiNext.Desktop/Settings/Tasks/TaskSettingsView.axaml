@@ -1,22 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:tasks="using:AegiNext.Desktop.Settings.Tasks"
              xmlns:inputs="using:AegiNext.Desktop.Controls"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.Tasks.TaskSettingsView"
              x:DataType="tasks:TaskSettingsViewModel" Classes="business-surface">
-  <ScrollViewer Name="TasksPage">
-    <StackPanel Spacing="16">
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="MaximumConcurrentTasksInputTitle" Text="{Loc Key=Settings.MaximumConcurrentTasks}" VerticalAlignment="Center" Input="{Binding #MaximumConcurrentTasksInput}" />
-            <inputs:NumericDraftInput Name="MaximumConcurrentTasksInput" Grid.Column="1"
-                RawText="{Binding MaximumConcurrentTasksText, Mode=TwoWay}"
-                Minimum="1" Maximum="32" Increment="1" FormatString="0" PreserveDoublePrecision="True"
-                AutomationProperties.Name="{Loc Key=Settings.MaximumConcurrentTasks}" />
-          </Grid>
-          <TextBlock Classes="field" Text="{Loc Key=Settings.MaximumConcurrentTasksHelp}" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
+  <Border Classes="card settings-group">
+    <StackPanel>
+      <TextBlock Classes="settings-title" Text="{Loc Key=Settings.Tasks}" />
+      <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+        <common:PropertyRowControl.Header>
+          <inputs:NumericDragLabel Name="MaximumConcurrentTasksInputTitle" Text="{Loc Key=Settings.MaximumConcurrentTasks}" TextWrapping="Wrap"
+                                   Input="{Binding #MaximumConcurrentTasksInput}" />
+        </common:PropertyRowControl.Header>
+        <inputs:NumericDraftInput Name="MaximumConcurrentTasksInput" RawText="{Binding MaximumConcurrentTasksText, Mode=TwoWay}"
+                                  Minimum="1" Maximum="32" Increment="1" FormatString="0" PreserveDoublePrecision="True"
+                                  AutomationProperties.Name="{Loc Key=Settings.MaximumConcurrentTasks}" />
+      </common:PropertyRowControl>
+      <TextBlock Classes="field settings-detail" Text="{Loc Key=Settings.MaximumConcurrentTasksHelp}" />
     </StackPanel>
-  </ScrollViewer>
+  </Border>
 </UserControl>

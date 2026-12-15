@@ -20,7 +20,7 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class TimelineDisplayOptionsUiTests
 {
     [AvaloniaFact]
-    public async Task AppearanceSettingUpdatesAudioTracksImmediatelyWithoutEditingTheProject()
+    public async Task TimelineSettingUpdatesAudioTracksImmediatelyWithoutEditingTheProject()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
@@ -32,14 +32,14 @@ public sealed class TimelineDisplayOptionsUiTests
         var settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
         try
         {
-            settings.SelectPage(SettingsPage.APPEARANCE);
-            var checkBox = UiTestActions.Find<CheckBox>(settings, "AudioSeparateTracksCheckBox");
-            Assert.True(checkBox.IsEffectivelyVisible);
-            Assert.False(checkBox.IsChecked);
+            settings.SelectPage(SettingsPage.TIMELINE);
+            var toggle = UiTestActions.Find<ToggleSwitch>(settings, "AudioSeparateTracksSwitch");
+            Assert.True(toggle.IsEffectivelyVisible);
+            Assert.False(toggle.IsChecked);
             var rebuilds = 0;
             settings.AudioAnalysisRebuildRequested += (_, _) => rebuilds++;
 
-            UiTestActions.Click(settings, "AudioSeparateTracksCheckBox");
+            UiTestActions.Click(settings, "AudioSeparateTracksSwitch");
             Assert.True(context.Session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks);
             Assert.True(timeline.ShowAudioOnSeparateTracks);
             Assert.True(timeline.ContentHeight > originalHeight);
@@ -47,8 +47,8 @@ public sealed class TimelineDisplayOptionsUiTests
 
             settings.SelectPage(SettingsPage.AUDIO_ANALYSIS);
             UiTestActions.Click(settings, "ResetAudioAnalysisButton");
-            Assert.False(checkBox.IsEffectivelyVisible);
-            Assert.False(checkBox.IsChecked);
+            Assert.False(toggle.IsEffectivelyVisible);
+            Assert.False(toggle.IsChecked);
             Assert.False(timeline.ShowAudioOnSeparateTracks);
             Assert.Equal(originalHeight, timeline.ContentHeight);
             Assert.Equal(0, rebuilds);

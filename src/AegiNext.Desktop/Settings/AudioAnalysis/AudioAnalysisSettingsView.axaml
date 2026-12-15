@@ -1,144 +1,169 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:audio="using:AegiNext.Desktop.Settings.AudioAnalysis"
              xmlns:inputs="using:AegiNext.Desktop.Controls"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.AudioAnalysis.AudioAnalysisSettingsView"
              x:DataType="audio:AudioAnalysisSettingsViewModel" Classes="business-surface">
   <ScrollViewer Name="AudioAnalysisPage">
     <StackPanel Spacing="16">
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="heading" Text="{Loc Key=Settings.AudioPerformance}" />
-          <CheckBox Name="AutomaticWorkersCheckBox" Content="{Loc Key=Settings.AudioWorkersAutomatic}"
-                    IsChecked="{Binding UseAutomaticWorkers, Mode=TwoWay}" />
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="MaximumWorkersInputTitle" Text="{Loc Key=Settings.AudioMaximumWorkers}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MaximumWorkersInput}" />
-            <inputs:NumericDraftInput Name="MaximumWorkersInput" Grid.Column="1" RawText="{Binding MaximumWorkersText, Mode=TwoWay}"
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.AudioPerformance}" />
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioWorkersAutomatic}">
+            <ToggleSwitch Name="AutomaticWorkersSwitch" Classes="settings-switch" IsChecked="{Binding UseAutomaticWorkers, Mode=TwoWay}"
+                          AutomationProperties.Name="{Loc Key=Settings.AudioWorkersAutomatic}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="MaximumWorkersInputTitle" Text="{Loc Key=Settings.AudioMaximumWorkers}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MaximumWorkersInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="MaximumWorkersInput" RawText="{Binding MaximumWorkersText, Mode=TwoWay}"
                 Minimum="1" Maximum="{Binding MaximumWorkersLimit}" Increment="1" FormatString="0.###" PreserveDoublePrecision="True" IsEnabled="{Binding CanEditMaximumWorkers}"
                 AutomationProperties.Name="{Loc Key=Settings.AudioMaximumWorkers}" />
-          </Grid>
-          <TextBlock Text="{Binding WorkersDescription}" Classes="field" TextWrapping="Wrap" />
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="MemoryBudgetInputTitle" Text="{Loc Key=Settings.AudioMemoryBudget}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MemoryBudgetInput}" />
-            <inputs:NumericDraftInput Name="MemoryBudgetInput" Grid.Column="1" RawText="{Binding MemoryBudgetText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="MemoryBudgetInputTitle" Text="{Loc Key=Settings.AudioMemoryBudget}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MemoryBudgetInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="MemoryBudgetInput" RawText="{Binding MemoryBudgetText, Mode=TwoWay}"
                 Minimum="32" Maximum="512" Increment="16" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioMemoryBudget}" />
-          </Grid>
+          </common:PropertyRowControl>
+          <TextBlock Text="{Binding WorkersDescription}" Classes="field settings-detail" />
         </StackPanel>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="heading" Text="{Loc Key=Settings.AudioDisplay}" />
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="SpectrogramTrackHeightInputTitle" Text="{Loc Key=Settings.SpectrogramTrackHeight}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrogramTrackHeightInput}" />
-            <inputs:NumericDraftInput Name="SpectrogramTrackHeightInput" Grid.Column="1" RawText="{Binding SpectrogramTrackHeightText, Mode=TwoWay}"
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.AudioDisplay}" />
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="SpectrogramTrackHeightInputTitle" Text="{Loc Key=Settings.SpectrogramTrackHeight}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrogramTrackHeightInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="SpectrogramTrackHeightInput" RawText="{Binding SpectrogramTrackHeightText, Mode=TwoWay}"
                 Minimum="{Binding MinimumTrackHeight}" Maximum="{Binding MaximumTrackHeight}" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.SpectrogramTrackHeight}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="WaveformTrackHeightInputTitle" Text="{Loc Key=Settings.WaveformTrackHeight}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #WaveformTrackHeightInput}" />
-            <inputs:NumericDraftInput Name="WaveformTrackHeightInput" Grid.Column="1" RawText="{Binding WaveformTrackHeightText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="WaveformTrackHeightInputTitle" Text="{Loc Key=Settings.WaveformTrackHeight}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #WaveformTrackHeightInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="WaveformTrackHeightInput" RawText="{Binding WaveformTrackHeightText, Mode=TwoWay}"
                 Minimum="{Binding MinimumTrackHeight}" Maximum="{Binding MaximumTrackHeight}" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.WaveformTrackHeight}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="WaveformGainInputTitle" Text="{Loc Key=Settings.AudioWaveformGain}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #WaveformGainInput}" />
-            <inputs:NumericDraftInput Name="WaveformGainInput" Grid.Column="1" RawText="{Binding WaveformGainText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="WaveformGainInputTitle" Text="{Loc Key=Settings.AudioWaveformGain}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #WaveformGainInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="WaveformGainInput" RawText="{Binding WaveformGainText, Mode=TwoWay}"
                 Minimum="0.25" Maximum="8" Increment="0.25" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioWaveformGain}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="SpectrumBrightnessInputTitle" Text="{Loc Key=Settings.AudioSpectrumBrightness}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrumBrightnessInput}" />
-            <inputs:NumericDraftInput Name="SpectrumBrightnessInput" Grid.Column="1" RawText="{Binding SpectrumBrightnessText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="SpectrumBrightnessInputTitle" Text="{Loc Key=Settings.AudioSpectrumBrightness}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrumBrightnessInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="SpectrumBrightnessInput" RawText="{Binding SpectrumBrightnessText, Mode=TwoWay}"
                 Minimum="0.25" Maximum="4" Increment="0.25" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioSpectrumBrightness}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="SpectrumContrastInputTitle" Text="{Loc Key=Settings.AudioSpectrumContrast}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrumContrastInput}" />
-            <inputs:NumericDraftInput Name="SpectrumContrastInput" Grid.Column="1" RawText="{Binding SpectrumContrastText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="SpectrumContrastInputTitle" Text="{Loc Key=Settings.AudioSpectrumContrast}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #SpectrumContrastInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="SpectrumContrastInput" RawText="{Binding SpectrumContrastText, Mode=TwoWay}"
                 Minimum="0.25" Maximum="4" Increment="0.25" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioSpectrumContrast}" />
-          </Grid>
+          </common:PropertyRowControl>
         </StackPanel>
       </Border>
-      <CheckBox Name="AudioAdvancedCheckBox" Content="{Loc Key=Settings.AudioAdvanced}" IsChecked="{Binding AdvancedMode, Mode=TwoWay}" />
-      <Border Classes="card" IsVisible="{Binding AdvancedMode}">
-        <StackPanel Spacing="12">
-          <TextBlock Classes="heading" Text="{Loc Key=Settings.AudioRecipe}" />
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioSegmentSamples}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <ComboBox Name="SegmentSamplesCombo" Grid.Column="1" ItemsSource="{Binding SegmentSizes}"
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioAdvanced}" SeparatorThickness="0">
+            <ToggleSwitch Name="AudioAdvancedSwitch" Classes="settings-switch" IsChecked="{Binding AdvancedMode, Mode=TwoWay}"
+                          AutomationProperties.Name="{Loc Key=Settings.AudioAdvanced}" />
+          </common:PropertyRowControl>
+        </StackPanel>
+      </Border>
+      <Border Name="AudioRecipeGroup" Classes="card settings-group" IsVisible="{Binding AdvancedMode}">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.AudioRecipe}" />
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioSegmentSamples}">
+            <ComboBox Name="SegmentSamplesCombo" ItemsSource="{Binding SegmentSizes}"
                       SelectedItem="{Binding SegmentSamples, Mode=TwoWay}"
                       AutomationProperties.Name="{Loc Key=Settings.AudioSegmentSamples}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioSpectrumSampleRate}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <ComboBox Name="SpectrumSampleRateCombo" Grid.Column="1" ItemsSource="{Binding SampleRates}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioSpectrumSampleRate}">
+            <ComboBox Name="SpectrumSampleRateCombo" ItemsSource="{Binding SampleRates}"
                       SelectedItem="{Binding SpectrumSampleRate, Mode=TwoWay}"
                       AutomationProperties.Name="{Loc Key=Settings.AudioSpectrumSampleRate}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioFftSize}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <ComboBox Name="FftSizeCombo" Grid.Column="1" ItemsSource="{Binding FftSizes}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioFftSize}">
+            <ComboBox Name="FftSizeCombo" ItemsSource="{Binding FftSizes}"
                       SelectedItem="{Binding FftSize, Mode=TwoWay}"
                       AutomationProperties.Name="{Loc Key=Settings.AudioFftSize}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioHopDivisor}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <ComboBox Name="HopDivisorCombo" Grid.Column="1" ItemsSource="{Binding HopDivisors}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioHopDivisor}">
+            <ComboBox Name="HopDivisorCombo" ItemsSource="{Binding HopDivisors}"
                       SelectedItem="{Binding HopDivisor, Mode=TwoWay}"
                       AutomationProperties.Name="{Loc Key=Settings.AudioHopDivisor}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioFrequencyBins}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <ComboBox Name="FrequencyBinsCombo" Grid.Column="1" ItemsSource="{Binding FrequencyBinChoices}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioFrequencyBins}">
+            <ComboBox Name="FrequencyBinsCombo" ItemsSource="{Binding FrequencyBinChoices}"
                       SelectedItem="{Binding FrequencyBins, Mode=TwoWay}"
                       AutomationProperties.Name="{Loc Key=Settings.AudioFrequencyBins}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioWaveformBaseSamples}" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <ComboBox Name="WaveformBaseSamplesCombo" Grid.Column="1" ItemsSource="{Binding WaveformBaseChoices}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioWaveformBaseSamples}">
+            <ComboBox Name="WaveformBaseSamplesCombo" ItemsSource="{Binding WaveformBaseChoices}"
                       SelectedItem="{Binding WaveformBaseSamples, Mode=TwoWay}"
                       AutomationProperties.Name="{Loc Key=Settings.AudioWaveformBaseSamples}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="MinimumFrequencyInputTitle" Text="{Loc Key=Settings.AudioMinimumFrequency}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MinimumFrequencyInput}" />
-            <inputs:NumericDraftInput Name="MinimumFrequencyInput" Grid.Column="1" RawText="{Binding MinimumFrequencyText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="MinimumFrequencyInputTitle" Text="{Loc Key=Settings.AudioMinimumFrequency}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MinimumFrequencyInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="MinimumFrequencyInput" RawText="{Binding MinimumFrequencyText, Mode=TwoWay}"
                 Minimum="10" Maximum="{Binding MaximumFrequencyLimit}" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioMinimumFrequency}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="MaximumFrequencyInputTitle" Text="{Loc Key=Settings.AudioMaximumFrequency}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MaximumFrequencyInput}" />
-            <inputs:NumericDraftInput Name="MaximumFrequencyInput" Grid.Column="1" RawText="{Binding MaximumFrequencyText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="MaximumFrequencyInputTitle" Text="{Loc Key=Settings.AudioMaximumFrequency}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MaximumFrequencyInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="MaximumFrequencyInput" RawText="{Binding MaximumFrequencyText, Mode=TwoWay}"
                 Minimum="10" Maximum="{Binding MaximumFrequencyLimit}" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioMaximumFrequency}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="MinimumDecibelsInputTitle" Text="{Loc Key=Settings.AudioMinimumDecibels}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MinimumDecibelsInput}" />
-            <inputs:NumericDraftInput Name="MinimumDecibelsInput" Grid.Column="1" RawText="{Binding MinimumDecibelsText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="MinimumDecibelsInputTitle" Text="{Loc Key=Settings.AudioMinimumDecibels}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MinimumDecibelsInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="MinimumDecibelsInput" RawText="{Binding MinimumDecibelsText, Mode=TwoWay}"
                 Minimum="-160" Maximum="-10" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioMinimumDecibels}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="MaximumDecibelsInputTitle" Text="{Loc Key=Settings.AudioMaximumDecibels}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MaximumDecibelsInput}" />
-            <inputs:NumericDraftInput Name="MaximumDecibelsInput" Grid.Column="1" RawText="{Binding MaximumDecibelsText, Mode=TwoWay}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="MaximumDecibelsInputTitle" Text="{Loc Key=Settings.AudioMaximumDecibels}" VerticalAlignment="Center" TextWrapping="Wrap" Input="{Binding #MaximumDecibelsInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="MaximumDecibelsInput" RawText="{Binding MaximumDecibelsText, Mode=TwoWay}"
                 Minimum="-40" Maximum="20" Increment="1" FormatString="0.###" PreserveDoublePrecision="True"
                 AutomationProperties.Name="{Loc Key=Settings.AudioMaximumDecibels}" />
-          </Grid>
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioWindow}" VerticalAlignment="Center" />
-            <ComboBox Name="AudioWindowCombo" Grid.Column="1" ItemsSource="{Binding WindowChoices}"
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioWindow}" SeparatorThickness="0">
+            <ComboBox Name="AudioWindowCombo" ItemsSource="{Binding WindowChoices}"
                       SelectedItem="{Binding SelectedWindow, Mode=TwoWay}" AutomationProperties.Name="{Loc Key=Settings.AudioWindow}">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="audio:AudioSpectrumWindowChoice"><TextBlock Text="{Binding Label}" /></DataTemplate>
               </ComboBox.ItemTemplate>
             </ComboBox>
-          </Grid>
-          <TextBlock Text="{Binding RecipeDescription}" Classes="field" TextWrapping="Wrap" />
-          <TextBlock Text="{Loc Key=Settings.AudioRecipeRangeHelp}" Classes="field" TextWrapping="Wrap" />
-          <Button Name="ApplyAudioRecipeButton" Content="{Loc Key=Settings.AudioApplyRecipe}" Command="{Binding ApplyCommand}" HorizontalAlignment="Left" />
+          </common:PropertyRowControl>
+          <TextBlock Text="{Binding RecipeDescription}" Classes="field settings-detail" />
+          <TextBlock Text="{Loc Key=Settings.AudioRecipeRangeHelp}" Classes="field settings-detail" />
+          <Button Name="ApplyAudioRecipeButton" Margin="0,4,0,6" Content="{Loc Key=Settings.AudioApplyRecipe}" Command="{Binding ApplyCommand}" HorizontalAlignment="Right" />
         </StackPanel>
       </Border>
-      <Button Name="ResetAudioAnalysisButton" Content="{Loc Key=Settings.AudioReset}" Command="{Binding ResetCommand}" HorizontalAlignment="Left" />
+      <Button Name="ResetAudioAnalysisButton" Content="{Loc Key=Settings.AudioReset}" Command="{Binding ResetCommand}" HorizontalAlignment="Right" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

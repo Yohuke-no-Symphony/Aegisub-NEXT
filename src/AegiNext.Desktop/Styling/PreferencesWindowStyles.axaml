@@ -1,4 +1,4 @@
-<Styles xmlns="https://github.com/avaloniaui">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:library="using:AegiNext.Desktop.EffectLibrary">
 
     <Style Selector="Button">
       <Setter Property="Padding" Value="{StaticResource WorkbenchButtonPadding}" />
@@ -24,5 +24,79 @@
     <Style Selector="Border.card">
       <Setter Property="Background" Value="{DynamicResource PreviewSurface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}" />
+    </Style>
+
+    <Style Selector="ListBox.library-list">
+      <Setter Property="Background" Value="{DynamicResource PreviewSurface}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}" />
+      <Setter Property="Foreground" Value="{DynamicResource PreviewForeground}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    </Style>
+    <Style Selector="ListBox.library-list ListBoxItem, ListBox.library-tabs ListBoxItem">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{DynamicResource PreviewForeground}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="ListBox.library-tabs ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Padding" Value="7,4" />
+    </Style>
+    <Style Selector="ListBox.library-list ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-tabs ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchSectionHover}" />
+      <Setter Property="Foreground" Value="{DynamicResource PreviewForeground}" />
+    </Style>
+    <Style Selector="ListBox.library-list ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-tabs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
+      <Setter Property="Foreground" Value="{DynamicResource PreviewForeground}" />
+    </Style>
+    <Style Selector="ListBox.library-list ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchMenuPressed}" />
+    </Style>
+    <Style Selector="ListBox.library-list ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter, ListBox.library-tabs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkbenchDockActiveForeground}" />
+    </Style>
+    <Style Selector="ListBox.library-list ListBoxItem:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
+      <Setter Property="Opacity" Value="0.65" />
+    </Style>
+    <Style Selector="library|LibraryBrowser.read-only Border.drag-handle">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="library|LibraryBrowser.filtered Border.drag-handle">
+      <Setter Property="Opacity" Value="0.3" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="Button.script-source">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.script-source.chosen">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkbenchDockActiveForeground}" />
+    </Style>
+    <Style Selector="GridSplitter.library-splitter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel Background="Transparent">
+            <Border Name="SplitterIndicator" Width="2" HorizontalAlignment="Center" IsHitTestVisible="False"
+                    Background="{TemplateBinding Background}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="GridSplitter.library-splitter:pointerover, GridSplitter.library-splitter:focus-visible, GridSplitter.library-splitter:pressed">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockActiveForeground}" />
     </Style>
 </Styles>

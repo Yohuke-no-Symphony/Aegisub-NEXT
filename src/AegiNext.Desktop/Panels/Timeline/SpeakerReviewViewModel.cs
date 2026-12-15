@@ -188,8 +188,11 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
             var all = new SpeakerChoice(null, Localization.Get("Workbench.SpeakerAll"));
             var library = session.SpeakerProfiles;
             Filters = [all, .. Rows.Where(row => resultSpeakers.Contains(row.Id)).Select(row => new SpeakerChoice(row.Id, row.Name))];
-            Assignments = snapshot.Speakers.Concat(library).Where(speaker => speaker.Id != Guid.Empty)
-                .DistinctBy(speaker => speaker.Id).Select(ToChoice).ToArray();
+            var libraryIds = library.Select(speaker => speaker.Id).ToHashSet();
+            var projectRoles = snapshot.Speakers.ToDictionary(speaker => speaker.Id);
+            Assignments = snapshot.Speakers.Where(speaker => !libraryIds.Contains(speaker.Id))
+                .Concat(library.Select(speaker => projectRoles.GetValueOrDefault(speaker.Id, speaker)))
+                .Where(speaker => speaker.Id != Guid.Empty).Select(ToChoice).ToArray();
             Profiles = [all, .. session.SpeakerAnalysisProfiles.Select(ToChoice)];
             filter = Filters.FirstOrDefault(item => item.Id == filter?.Id) ?? all;
             profile = Profiles.FirstOrDefault(item => item.Id == profile?.Id) ?? all;

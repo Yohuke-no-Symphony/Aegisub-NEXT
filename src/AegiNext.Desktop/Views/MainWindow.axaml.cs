@@ -103,7 +103,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["effects"] = new EffectsPanelView(ViewModel.Effects, Session),
             [WorkbenchPanelIds.EFFECT_PRESETS] = new EffectPresetsPanelView(ViewModel.EffectPresets, Session),
             [WorkbenchPanelIds.MASKS] = new MaskPanelView(ViewModel.Masks, Session),
-            ["export"] = new ExportPanelView(ViewModel.Export, Session),
+            ["export"] = new ExportPanelView(ViewModel.Export),
             [WorkbenchPanelIds.SUBTITLE_DETAILS] = new SubtitleDetailsPanelView(Session),
             [WorkbenchPanelIds.LOG] = new LogPanelView(ViewModel.Log, Session.Journal, () => Session.IsClosing)
         };
@@ -382,13 +382,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             OpenSettings(request.SettingsPage);
         }
         else if (request.Command is WorkbenchCommand.OPEN_STYLE_LIBRARY or WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY or
-                 WorkbenchCommand.OPEN_VOICE_LIBRARY or WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER)
+                 WorkbenchCommand.OPEN_VOICE_LIBRARY or WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY or WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER)
         {
             await OpenEffectLibraryAsync(request.Command switch
             {
                 WorkbenchCommand.OPEN_STYLE_LIBRARY => EffectLibraryPage.STYLES,
                 WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY => EffectLibraryPage.EFFECTS,
                 WorkbenchCommand.OPEN_VOICE_LIBRARY => EffectLibraryPage.VOICES,
+                WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY => EffectLibraryPage.EXPORT_PRESETS,
                 _ => EffectLibraryPage.TRANSFER
             });
         }

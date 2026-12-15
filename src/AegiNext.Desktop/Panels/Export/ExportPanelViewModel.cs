@@ -152,6 +152,7 @@ internal sealed class ExportPanelViewModel : VideoExportSettingsViewModel
         set => SetProperty(ref status, value);
     }
 
+    public ICommand ManagePresetsCommand => session.ViewModel.GetCommand(WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY);
     public ICommand EncodeCommand => session.ViewModel.GetCommand(WorkbenchCommand.EXPORT_VIDEO);
     public ICommand CancelEncodeCommand { get; }
 

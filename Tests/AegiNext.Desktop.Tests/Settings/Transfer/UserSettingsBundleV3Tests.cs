@@ -13,7 +13,7 @@ public sealed class UserSettingsBundleV3Tests
             UserSettingsBundleStore.Serialize(UserSettingsTransferTestData.CreateBundle()));
 
         Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(files["manifest.json"])!["version"]!.GetValue<int>());
-        Assert.Equal(["export-presets.aegiexports", "layouts.json", "manifest.json", "preferences.json", "subtitle-color-tags.json"],
+        Assert.Equal(["layouts.json", "manifest.json", "preferences.json", "subtitle-color-tags.json"],
             files.Keys.Order(StringComparer.Ordinal).ToArray());
     }
 
@@ -36,20 +36,20 @@ public sealed class UserSettingsBundleV3Tests
         Assert.DoesNotContain("effect-scripts.json", restaged.Keys);
         Assert.Equal(version == 2, restaged.ContainsKey("subtitle-color-tags.json"));
         Assert.Equal("zh-CN", imported.Preferences.Language);
-        Assert.Single(imported.ExportPresets.Presets);
+        Assert.DoesNotContain("export-presets.aegiexports", restaged.Keys);
         Assert.Single(imported.Layouts.Presets);
     }
 
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void GenuineLegacyStyleJsonCannotBeAppliedAsPendingSettings(int version)
+    public void GenuineLegacyStyleJsonIsExcludedFromPendingSettings(int version)
     {
         var bytes = UserSettingsTransferTestData.CreateLegacyArchive(version);
         var files = UserSettingsTransferTestData.ReadArchive(bytes);
         Assert.Equal(7, JsonNode.Parse(files["subtitle-styles.aegistyles"])!["version"]!.GetValue<int>());
         Assert.Equal(version, UserSettingsBundleStore.Deserialize(bytes).SourceVersion);
-        Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.DeserializeForRestore(bytes));
+        Assert.DoesNotContain("subtitle-styles.aegistyles", UserSettingsBundleStore.DeserializeForRestore(bytes).Content.Keys);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class UserSettingsBundleV3Tests
         var files = UserSettingsTransferTestData.ReadArchive(bytes);
 
         Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, JsonNode.Parse(files["manifest.json"])!["version"]!.GetValue<int>());
-        Assert.Equal(4, files.Count);
+        Assert.Equal(3, files.Count);
         Assert.False(files.ContainsKey("subtitle-color-tags.json"));
         Assert.Null(UserSettingsBundleStore.Deserialize(bytes).ColorTags);
     }
@@ -68,8 +68,6 @@ public sealed class UserSettingsBundleV3Tests
     [Theory]
     [InlineData("preferences.json", false)]
     [InlineData("preferences.json", true)]
-    [InlineData("export-presets.aegiexports", false)]
-    [InlineData("export-presets.aegiexports", true)]
     [InlineData("layouts.json", false)]
     [InlineData("layouts.json", true)]
     public void OptionalTagsDoNotMakeAnyOtherSettingOptional(string missingName, bool includeTags)
@@ -94,13 +92,16 @@ public sealed class UserSettingsBundleV3Tests
     [Theory]
     [InlineData("subtitle-styles.aegistyles")]
     [InlineData("effect-scripts.json")]
-    public void LegacyPendingReaderRejectsUnsupportedMaterialsWhileManualImportKeepsSettings(string name)
+    [InlineData("export-presets.aegiexports")]
+    public void LegacyPendingReaderAndManualImportBothIgnoreUnsupportedMaterials(string name)
     {
         var files = UserSettingsTransferTestData.ReadArchive(UserSettingsTransferTestData.CreateLegacyArchive(2));
         files[name] = "{}"u8.ToArray();
         var bytes = UserSettingsTransferTestData.WriteArchive(files);
 
         Assert.Equal(2, UserSettingsBundleStore.Deserialize(bytes).SourceVersion);
-        Assert.Throws<InvalidDataException>(() => UserSettingsBundleStore.DeserializeForRestore(bytes));
+        var payload = UserSettingsBundleStore.DeserializeForRestore(bytes);
+        Assert.DoesNotContain(name, payload.Content.Keys);
+        Assert.DoesNotContain(payload.Files, file => file.Name == name);
     }
 }

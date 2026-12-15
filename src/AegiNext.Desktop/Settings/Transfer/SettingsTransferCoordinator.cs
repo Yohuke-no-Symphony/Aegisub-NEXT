@@ -80,7 +80,6 @@ internal sealed class SettingsTransferCoordinator : IDisposable
             var snapshot = new UserSettingsBundle
             {
                 Preferences = applicationContext.Preferences,
-                ExportPresets = applicationContext.ExportPresetLibrary.Snapshot,
                 ColorTags = applicationContext.ColorTagLibrary.Snapshot,
                 Layouts = layouts ?? applicationContext.InitialLayout,
                 Mcp = mcp
@@ -125,8 +124,8 @@ internal sealed class SettingsTransferCoordinator : IDisposable
             if (!disposed)
             {
                 preview = imported;
-                window.ViewModel.Transfer.SetPreview(Path.GetFileName(path), imported.ExportPresets.Presets.Length,
-                    imported.Layouts.Presets.Count, imported.ColorTags?.Tags.Length, imported.SourceVersion);
+                window.ViewModel.Transfer.SetPreview(Path.GetFileName(path), imported.Layouts.Presets.Count,
+                    imported.ColorTags?.Tags.Length, imported.SourceVersion);
             }
         });
     }

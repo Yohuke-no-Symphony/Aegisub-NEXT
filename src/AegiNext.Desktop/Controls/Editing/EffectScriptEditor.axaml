@@ -6,7 +6,7 @@
     <ControlTheme x:Key="ScriptTextBoxTheme" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="PART_BorderElement" Background="{TemplateBinding Background}"
+          <Border Name="ScriptEditorFrame" Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}" Padding="{TemplateBinding Padding}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">

@@ -17,6 +17,7 @@ internal interface IWorkbenchDialogService
     Task<SceneColor?> PromptColorAsync(string titleKey, string label, SceneColor value, ColorPaletteStore palette,
         bool isAlphaEnabled, CancellationToken cancellationToken = default) => Task.FromResult<SceneColor?>(null);
     Task<int> ConfirmPresetChangesAsync(bool effects);
+    Task<int> ConfirmVoiceRenameAsync() => ConfirmPresetChangesAsync(false);
     Task<int> ConfirmExportPresetChangesAsync() => ConfirmPresetChangesAsync(false);
     Task<int> ConfirmColorTagChangesAsync() => ConfirmPresetChangesAsync(false);
     Task<bool> ConfirmPresetDeletionAsync(PresetDeletionRequest request, CancellationToken cancellationToken = default)

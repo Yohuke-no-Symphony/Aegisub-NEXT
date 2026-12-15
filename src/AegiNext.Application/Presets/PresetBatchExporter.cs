@@ -2,6 +2,7 @@ using System.Text;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Application.Presets;
 
@@ -121,6 +122,16 @@ public static class PresetBatchExporter
             return (voice.Speaker.Id, SafeStem(voice.Speaker.Name));
         }).ToArray();
         return GetDestinations(entries, directory, ".aegivoice");
+    }
+
+    internal static IReadOnlyList<string> GetExportPresetDestinations(IEnumerable<VideoExportPreset> presets, string directory)
+    {
+        var entries = presets.Select(preset =>
+        {
+            ArgumentNullException.ThrowIfNull(preset);
+            return (preset.Id, SafeStem(preset.Name));
+        }).ToArray();
+        return GetDestinations(entries, directory, ".aegiexports");
     }
 
     private static string[] GetDestinations((Guid Id, string Stem)[] entries, string directory, string extension)

@@ -57,7 +57,7 @@ public sealed class EffectLibraryMenuUiTests
                 Assert.Equal(children, current.Items.OfType<MenuItem>());
                 Assert.Equal(ExpectedChildren(language), children.Select(child => Assert.IsType<string>(child.Header)));
                 Assert.Equal(new[] { WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
-                    WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
+                    WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
                 Assert.Same(snapshot, context.Session.Editor.Snapshot);
                 Assert.False(context.Session.Editor.CanUndo);
             }
@@ -95,7 +95,7 @@ public sealed class EffectLibraryMenuUiTests
             Assert.Equal(children, current.Menu!.Items.OfType<NativeMenuItem>());
             Assert.Equal(ExpectedChildren(language), children.Select(child => child.Header));
             Assert.Equal(new[] { WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
-                WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
+                WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER }.Select(context.Window.GetCommand), children.Select(child => child.Command));
             Assert.Same(snapshot, context.Session.Editor.Snapshot);
             Assert.False(context.Session.Editor.CanUndo);
             if (OperatingSystem.IsMacOS())
@@ -166,9 +166,9 @@ public sealed class EffectLibraryMenuUiTests
     {
         return language switch
         {
-            "zh-CN" => "效果库",
-            "ja-JP" => "エフェクトライブラリ",
-            _ => "Effect Library"
+            "zh-CN" => "资源库",
+            "ja-JP" => "リソースライブラリ",
+            _ => "Resource Library"
         };
     }
 
@@ -176,9 +176,9 @@ public sealed class EffectLibraryMenuUiTests
     {
         return language switch
         {
-            "zh-CN" => ["样式库", "特效脚本", "角色声库", "导入与导出"],
-            "ja-JP" => ["スタイルライブラリ", "エフェクトスクリプト", "キャラクター音声ライブラリ", "インポートとエクスポート"],
-            _ => ["Style Library", "Effect Scripts", "Character Voice Library", "Import & Export"]
+            "zh-CN" => ["样式库", "特效脚本", "角色声库", "压制预设", "导入与导出"],
+            "ja-JP" => ["スタイルライブラリ", "エフェクトスクリプト", "キャラクター音声ライブラリ", "エンコードプリセット", "インポートとエクスポート"],
+            _ => ["Style Library", "Effect Scripts", "Character Voice Library", "Encoding Presets", "Import & Export"]
         };
     }
 }

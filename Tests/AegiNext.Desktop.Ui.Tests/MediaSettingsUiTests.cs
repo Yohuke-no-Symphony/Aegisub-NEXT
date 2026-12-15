@@ -77,7 +77,7 @@ public sealed class MediaSettingsUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(VideoDecodeMode.Auto, Assert.IsType<VideoDecodeModeChoice>(selector.SelectedItem).Mode);
             Assert.Equal("自动", Assert.IsType<VideoDecodeModeChoice>(selector.SelectedItem).Label);
-            Assert.Equal("媒体", UiTestActions.Find<TextBlock>(window, "PageTitle").Text);
+            Assert.Equal("播放与预览", UiTestActions.Find<TextBlock>(window, "PageTitle").Text);
             Assert.Equal(3, requests.Count);
             selector.SelectedIndex = 2;
             window.ViewModel.Media.IsBusy = true;

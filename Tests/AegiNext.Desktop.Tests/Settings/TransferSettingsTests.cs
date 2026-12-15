@@ -1,6 +1,4 @@
-using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Transfer;
-using AegiNext.Export.Presets;
 
 namespace AegiNext.Desktop.Tests.Settings;
 
@@ -56,26 +54,17 @@ public sealed class TransferSettingsTests
         Assert.False(model.RestartCommand.CanExecute(null));
     }
 
-    /// <summary>After separating the effect library, the draft of the rendered video export can still be canceled and moved to the settings page.</summary>
-    [Fact]
-    public async Task TransferNavigationRetainsExistingTemplateLeaveGuard()
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(3, true)]
+    [InlineData(5, true)]
+    [InlineData(6, false)]
+    public void TransferPreviewMarksOnlyOlderBundlesAsContainingIgnoredResources(int version, bool ignored)
     {
-        Assert.Equal((int)SettingsPage.EXPORT_PRESETS + 1, (int)SettingsPage.TRANSFER);
-        var model = new SettingsWindowViewModel(new());
-        var preset = new VideoExportPreset(Guid.NewGuid(), "Saved", new());
-        model.ExportPresets.UpdatePresets([preset]);
-        model.ExportPresets.SaveDraftAsync = _ => Task.FromResult(true);
-        model.ExportPresets.ConfirmLeaveAsync = () => Task.FromResult(2);
-        Assert.True(await model.SelectPageAsync(SettingsPage.EXPORT_PRESETS));
-        model.ExportPresets.Name = "Unsaved name";
-
-        Assert.False(await model.SelectPageAsync(SettingsPage.TRANSFER));
-        Assert.Equal(SettingsPage.EXPORT_PRESETS, model.CurrentPage);
-        Assert.Equal("Unsaved name", model.ExportPresets.Name);
-        Assert.True(model.ExportPresets.IsDirty);
-        model.ExportPresets.ConfirmLeaveAsync = () => Task.FromResult(1);
-        Assert.True(await model.SelectPageAsync(SettingsPage.TRANSFER));
-        Assert.True(model.IsTransferVisible);
-        Assert.False(model.ExportPresets.IsDirty);
+        var model = new UserSettingsTransferViewModel();
+        model.SetPreview("settings.aegisettings", 2, version: version);
+        Assert.Equal(ignored, model.HasIgnoredLegacyMaterials);
+        model.ClearPreview();
+        Assert.False(model.HasIgnoredLegacyMaterials);
     }
 }

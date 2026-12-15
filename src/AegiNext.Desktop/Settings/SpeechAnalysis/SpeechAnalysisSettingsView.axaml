@@ -8,9 +8,9 @@
     <StackPanel Spacing="16">
       <koumori:KoumoriSettingsView DataContext="{Binding Koumori}"
                                    IsVisible="{Binding $parent[speech:SpeechAnalysisSettingsView].IsVisible}" />
-      <Border Classes="card" IsVisible="{Binding HasModelManagement}">
-        <StackPanel Spacing="6">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <Border Classes="card settings-group" IsVisible="{Binding HasModelManagement}">
+        <StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="44">
             <TextBlock Text="{Loc Key=Settings.SpeechModelsTitle}" FontWeight="SemiBold"
                        TextWrapping="Wrap" VerticalAlignment="Center" />
             <Button Name="OpenSpeechModelManager" Grid.Column="1" IsEnabled="{Binding Models.CanOpen}"
@@ -23,16 +23,16 @@
           <ItemsControl Name="ActiveSpeechModels" ItemsSource="{Binding Models.Categories}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="speech:SpeechModelCategory">
-                <controls:PropertyRowControl Header="{Binding Label}" MinHeight="{StaticResource WorkbenchControlHeight}" Padding="0,4">
-                  <TextBlock Text="{Binding CurrentModelName}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <controls:PropertyRowControl Classes="setting-row" Header="{Binding Label}">
+                  <TextBlock Text="{Binding CurrentModelName}" MaxWidth="300" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </controls:PropertyRowControl>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <controls:PropertyRowControl Header="{Loc Key=Settings.McpSpeechComputeMode}" SeparatorThickness="0" Padding="0,4">
+          <controls:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.McpSpeechComputeMode}" SeparatorThickness="0">
             <ComboBox Name="WhisperComputeModeCombo" ItemsSource="{Binding WhisperCompute.Modes}"
-                      SelectedItem="{Binding WhisperCompute.SelectedMode, Mode=TwoWay}" HorizontalAlignment="Left"
-                      MinWidth="216" AutomationProperties.Name="{Loc Key=Settings.McpSpeechComputeMode}">
+                      SelectedItem="{Binding WhisperCompute.SelectedMode, Mode=TwoWay}"
+                      AutomationProperties.Name="{Loc Key=Settings.McpSpeechComputeMode}">
               <ComboBox.ItemTemplate>
                 <DataTemplate x:DataType="speech:WhisperComputeModeChoice">
                   <TextBlock Text="{Binding Label}" />

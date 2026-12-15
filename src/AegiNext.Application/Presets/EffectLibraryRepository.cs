@@ -4,6 +4,7 @@ using AegiNext.Core.Presets;
 using AegiNext.Core.Fonts;
 using AegiNext.Application.Fonts;
 using AegiNext.Application.Speakers;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Application.Presets;
 
@@ -75,12 +76,59 @@ public sealed partial class EffectLibraryRepository : IDisposable
         return UpdateCoreAsync(null, current => current with { Effects = update(current.Effects) }, beforeCommit, cancellationToken);
     }
 
-    /// <summary>Commits cross-library changes only while the preview revision is current. Rejects stale previews before invoking the update delegate.</summary>
+    /// <summary>Commits a change only if the expected revision is still current after refreshing from disk.</summary>
     public Task UpdateAsync(Guid expectedRevision, Func<EffectLibrarySnapshot, EffectLibrarySnapshot> update,
         Action? beforeCommit = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(update);
         return UpdateCoreAsync(expectedRevision, update, beforeCommit, cancellationToken);
+    }
+
+    /// <summary>Commit a permutation of all identities in one category against the displayed revision.</summary>
+    public Task ReorderAsync(Guid expectedRevision, EffectLibraryItemKind kind, IReadOnlyList<Guid> orderedIds,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(orderedIds);
+        var ids = orderedIds.ToArray();
+        return UpdateAsync(expectedRevision, current => kind switch
+        {
+            EffectLibraryItemKind.STYLE => current with
+            {
+                Styles = current.Styles with { Presets = Reorder(current.Styles.Presets, ids, item => item.Id) }
+            },
+            EffectLibraryItemKind.EFFECT => current with
+            {
+                Effects = current.Effects with { Presets = Reorder(current.Effects.Presets, ids, item => item.Id) }
+            },
+            EffectLibraryItemKind.VOICE => current with
+            {
+                Voices = Reorder(current.Voices, ids, item => item.Speaker.Id)
+            },
+            EffectLibraryItemKind.EXPORT_PRESET => current with
+            {
+                ExportPresets = current.ExportPresets with { Presets = Reorder(current.ExportPresets.Presets, ids, item => item.Id) }
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        }, cancellationToken: cancellationToken);
+    }
+
+    private static ImmutableArray<T> Reorder<T>(ImmutableArray<T> items, Guid[] ids, Func<T, Guid> identity)
+    {
+        if (items.Length != ids.Length)
+        {
+            throw new InvalidDataException("A resource order must include every item in the category.");
+        }
+        var byId = items.ToDictionary(identity);
+        var ordered = ImmutableArray.CreateBuilder<T>(ids.Length);
+        foreach (var id in ids)
+        {
+            if (!byId.Remove(id, out var item))
+            {
+                throw new InvalidDataException("The resource order contains an unknown or duplicate identity.");
+            }
+            ordered.Add(item);
+        }
+        return ordered.MoveToImmutable();
     }
 
     /// <summary>Checks whether the export destination would overwrite the application-managed effect library or private font files.</summary>
@@ -130,7 +178,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
             var current = Snapshot;
             if (expectedRevision is { } expected && current.Revision != expected)
             {
-                throw new InvalidOperationException("The effect library has changed. Review the import preview again.");
+                throw new InvalidOperationException("The resource library has changed. Review the current selection and try again.");
             }
             var updated = update(current) ?? throw new InvalidDataException("The effect library update cannot return null.");
             await CommitAsync(updated, beforeCommit, cancellationToken).ConfigureAwait(false);
@@ -243,11 +291,22 @@ public sealed partial class EffectLibraryRepository : IDisposable
                 }
                 effects.Add(preset);
             }
+            var exports = ImmutableArray.CreateBuilder<VideoExportPreset>();
+            if (!nextManifest.ExportPresets.IsDefault)
+            {
+                foreach (var name in nextManifest.ExportPresets)
+                {
+                    var content = await ReadEntryAsync("exports", name, ".aegiexports", VideoExportPresetStore.MAXIMUM_FILE_BYTES,
+                        cancellationToken).ConfigureAwait(false);
+                    exports.Add(VideoExportPresetStore.DeserializeEntry(content, EffectLibraryManifestStore.EntryIdentity(name, ".aegiexports")));
+                }
+            }
             var value = new EffectLibrarySnapshot
             {
                 Revision = nextManifest.Revision,
                 Styles = new() { Presets = styles.ToImmutable() },
                 Effects = new() { Presets = effects.ToImmutable() },
+                ExportPresets = new() { Presets = exports.ToImmutable() },
                 FontFamilies = await ReadFontFamiliesAsync(nextManifest.FontFamilies, FontDirectoryPath, cancellationToken).ConfigureAwait(false),
                 Voices = await ReadVoicesAsync(nextManifest, verifyUnchanged, cancellationToken).ConfigureAwait(false)
             };
@@ -388,15 +447,26 @@ public sealed partial class EffectLibraryRepository : IDisposable
             effectNames.Add(name);
             entries.Add(Path.Combine("effects", name), bytes);
         }
+        var exportNames = ImmutableArray.CreateBuilder<string>();
+        foreach (var preset in value.ExportPresets.Presets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bytes = VideoExportPresetStore.Serialize(new() { Presets = [preset] });
+            var name = $"{preset.Id:N}-{Digest(bytes)}.aegiexports";
+            exportNames.Add(name);
+            entries.Add(Path.Combine("exports", name), bytes);
+        }
         var audio = SpeakerVoiceContent.CollectAudio(value.Voices);
         var legacyVoicesMigrated = completeVoiceMigration || manifest?.LegacyVoicesMigrated == true;
-        var writeVoiceManifest = legacyVoicesMigrated || !value.Voices.IsEmpty;
+        var writeExports = manifest?.Version == 4 || exportNames.Count > 0;
+        var writeVoiceManifest = writeExports || legacyVoicesMigrated || !value.Voices.IsEmpty;
         var nextManifest = new EffectLibraryManifest
         {
-            Version = writeVoiceManifest ? 3 : 2,
+            Version = writeExports ? 4 : writeVoiceManifest ? 3 : 2,
             Revision = Guid.NewGuid(),
             Styles = styleNames.ToImmutable(),
             Effects = effectNames.ToImmutable(),
+            ExportPresets = writeExports ? exportNames.ToImmutable() : default,
             FontFamilies = PrivateFontFiles.References(value.FontFamilies),
             Voices = writeVoiceManifest ? SpeakerVoiceContent.References(value.Voices) : default,
             LegacyVoicesMigrated = legacyVoicesMigrated
@@ -514,6 +584,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
     {
         _ = SubtitleStylePresetMetadataStore.Serialize(value.Styles);
         _ = EffectScriptPresetStore.Serialize(value.Effects);
+        VideoExportPresetValidator.Validate(value.ExportPresets);
         FontFamilyBundleValidator.ValidateLibrary(value.FontFamilies);
     }
 
@@ -563,6 +634,10 @@ public sealed partial class EffectLibraryRepository : IDisposable
             });
         }
         CleanupDirectory("effects", ".aegieffect", manifest.Effects);
+        if (!manifest.ExportPresets.IsDefault)
+        {
+            CleanupDirectory("exports", ".aegiexports", manifest.ExportPresets);
+        }
         var activeVoices = manifest.Voices.IsDefault
             ? []
             : manifest.Voices.SelectMany(voice => voice.Samples).Select(sample => SpeakerVoiceContent.FileName(sample.Sha256)).ToImmutableArray();
@@ -602,6 +677,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
         return Directory.Exists(Path.Combine(directory, "legacy")) && Directory.EnumerateFiles(Path.Combine(directory, "legacy")).Any() ||
             Directory.Exists(Path.Combine(directory, "styles")) && Directory.EnumerateFiles(Path.Combine(directory, "styles")).Any() ||
             Directory.Exists(Path.Combine(directory, "effects")) && Directory.EnumerateFiles(Path.Combine(directory, "effects"), "*.aegieffect").Any() ||
+            Directory.Exists(Path.Combine(directory, "exports")) && Directory.EnumerateFiles(Path.Combine(directory, "exports"), "*.aegiexports").Any() ||
             Directory.Exists(Path.Combine(directory, SpeakerVoiceContent.AUDIO_DIRECTORY)) &&
             Directory.EnumerateFiles(Path.Combine(directory, SpeakerVoiceContent.AUDIO_DIRECTORY), "*.wav").Any();
     }
@@ -643,6 +719,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
     {
         return first.Version == second.Version && first.LegacyVoicesMigrated == second.LegacyVoicesMigrated &&
             SpeakerVoiceContent.SameReferences(first.Voices, second.Voices) &&
+            (first.Version != 4 || first.ExportPresets.SequenceEqual(second.ExportPresets)) &&
             first.Styles.SequenceEqual(second.Styles) && first.Effects.SequenceEqual(second.Effects) &&
             first.FontFamilies.Select(family => family.FamilyName + ":" + string.Join(",", family.Files.Select(file => file.Sha256)))
                 .SequenceEqual(second.FontFamilies.Select(family => family.FamilyName + ":" + string.Join(",", family.Files.Select(file => file.Sha256))), StringComparer.Ordinal);

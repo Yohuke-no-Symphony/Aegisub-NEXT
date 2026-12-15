@@ -6,12 +6,12 @@
 
 | Location | Responsibility |
 |---|---|
-| `src/AegiNext.Core` | Rational time, immutable project/scene models, validation, animation, masks, and effect DSL |
-| `src/AegiNext.Application` | Editing transactions, Undo/Redo, storage/resources, and applying subtitle imports and projection edits |
+| `src/AegiNext.Core` | Rational time, immutable project and scene models, validation, animation, masks, effect DSL and encoding preset contracts |
+| `src/AegiNext.Application` | Editing transactions, Undo/Redo, resource library storage and exchange, encoding preset files, subtitle imports and projection edits |
 | `src/AegiNext.SubtitleFormats` | ASS/SRT/TXT conversion, format diagnostics, ASS text projection, and subtitle timeline mapping |
 | `src/AegiNext.Rendering` | UI-independent Skia/HarfBuzz shaping, scene geometry, and linear F16 composition |
 | `src/AegiNext.Media` | Probing, frame ownership, native adapters, playback/analysis, and preview |
-| `src/AegiNext.Export` | Export capabilities/settings, presets, worker protocol, native burn-in sessions, and independent subtitle muxing |
+| `src/AegiNext.Export` | Encoding and hardware integration, worker protocol, native burn-in sessions and independent subtitle muxing |
 | `src/AegiNext.Desktop` | Avalonia workspace, panels, controls, menus, preferences, and platform hosts |
 | `src/AegiNext.ExportWorker` | Independent `aegn-exporter` host using Application to read snapshots and calling Export |
 | `src/AegiNext.Cli` | Spectre.Console aegnc host composing Application, SubtitleFormats, Rendering, and Export without a Desktop reference |
@@ -25,7 +25,7 @@ SubtitleFormats depends only on Core and returns converted data and diagnostics.
 
 ## Video export boundaries
 
-`AegiNext.Export` is an independent managed module. It defines formats, quality ranges, containers, and hardware candidates shared by settings validation, desktop drafts, and completion checks. CPU uses libx264, libx265, libvpx, libvpx-vp9, or libsvtav1. VP8 CQ saves both quality and bitrate; other formats' CRF modes use quality, while VBR/CBR use an explicit target bitrate. See [Video export](export.md) for user ranges, defaults, and platform support.
+`AegiNext.Core` defines encoding presets, parameters, formats, quality ranges, containers and hardware candidates, and validates the parameter values. `AegiNext.Application` reads and writes `.aegiexports` files and manages [resource library storage and sharing](composable-workspace.md#resource-library-storage-and-sharing). `AegiNext.Export` consumes these contracts to execute encoding. CPU uses libx264, libx265, libvpx, libvpx-vp9 or libsvtav1. VP8 CQ stores both quality and bitrate. Other formats' CRF modes use quality, while VBR/CBR use an explicit target bitrate. See [Video export](export.md) for user ranges, defaults and platform support.
 
 Desktop freezes the project and settings, then starts an independent worker. Application retains ownership of tasks, editing transactions, and persistence. The burn-in path checks source-audio/container compatibility before video encoding, calls native export for linear composition and encoding, and muxes final MP4, MKV, or WebM through the same native session. Intermediate NUT retains source presentation timestamps. Static HDR fields reach final muxing through explicit structures; absent temporary-container fields cannot be treated as evidence that source metadata is absent. External tools prepare AAC/Opus tracks; native muxing retains packets for copied audio.
 
@@ -79,7 +79,7 @@ Autosave captures committed content and view state through a serialized persiste
 
 `DesktopApplicationContext` owns one `AegiTaskService`. Its kernel lives in `Application/Tasks` without Avalonia, Media, or Rendering references. Concrete business tasks declare their scope, execution mode, cancellation, editing restriction, and complete resource set independently.
 
-The shared queue starts tasks in submission order. An unavailable resource at the head holds later submissions. A blocking task waits for all predecessors, runs exclusively, and holds every successor behind its barrier. The default limit is four; Settings → Tasks allows 1–32. Lowering it leaves running operations intact. Project writes, media controllers, personal libraries, and normalized storage paths are exclusive resources acquired together. Internal stages reuse their parent's slot, resources, and cancellation token.
+The shared queue starts tasks in submission order. An unavailable resource at the head holds later submissions. A blocking task waits for all predecessors, runs exclusively, and holds every successor behind its barrier. The default limit is four; Settings → General → Background tasks allows 1–32. Lowering it leaves running operations intact. Project writes, media controllers, personal libraries, and normalized storage paths are exclusive resources acquired together. Internal stages reuse their parent's slot, resources, and cancellation token.
 
 A handle supports awaiting completion; cancelling the wait does not cancel its operation. Explicit cancellation keeps resources and editing leases until subprocess exit and cleanup finish. Atomic commit validates cancellation and input first, then disables cancellation. Queued tasks acquire no editing lease. Scope restrictions include that project's floating panels.
 
@@ -113,8 +113,8 @@ Use this entry inventory when checking that new business operations use the serv
 | `Workspace` automatic persistence | `AutomaticProjectPersistenceTask`; backup pruning uses `ProjectPersistenceTask` or a parent stage |
 | `Startup` / `Editing` application services | `ApplicationInitializationTask`, `EnumerateSystemFontsTask`, `PreferencesWriteTask`, `RecentProjectsWriteTask`, `PersonalLibraryTask` |
 | `Layouts` persistence | `LayoutWriteTask`; the coordinator retains layout interaction orchestration |
-| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`, `EffectLibraryImportCommitTask`, `EffectLibraryExportTask`; style/script mutations use `PersonalLibraryTask` |
-| `Settings/Export` | `SettingsExportPresetExportTask`; library mutations use `PersonalLibraryTask` |
+| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`, `EffectLibraryImportCommitTask` and `EffectLibraryExportTask` exchange all four kinds. Library edits and reordering use `PersonalLibraryTask`. |
+| `EffectLibrary/ExportPresets` | `LibraryExportPresetExportTask` writes the selected presets to one `.aegiexports` file |
 | `Settings/Transfer` | `UserSettingsLayoutCaptureTask`, `UserSettingsExportTask`, `UserSettingsImportTask`, `UserSettingsRestoreStageTask`, `UserSettingsRestoreCancelTask` |
 
 Image import is available through File → Import images and the Project assets panel. Project backup recovery uses the manual file workflow described in [Workbench](workbench.md#save-and-recover); settings recovery follows the restoration tasks above. Playback loops, single-frame decoding, drag seeking, the audio clock, and live preview remain internal real-time pipelines whose owning business tasks manage cancellation and completion. Viewport requests and individual analysis blocks do not create separate task records.

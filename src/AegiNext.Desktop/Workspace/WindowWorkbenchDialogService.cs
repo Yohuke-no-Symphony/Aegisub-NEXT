@@ -118,6 +118,9 @@ internal sealed partial class WindowWorkbenchDialogService : IWorkbenchDialogSer
         return ConfirmPresetChangesAsync(effects ? "Settings.UnsavedEffectText" : "Settings.UnsavedStyleText");
     }
 
+    /// <summary>Resolve a pending character name before changing the current selection.</summary>
+    public Task<int> ConfirmVoiceRenameAsync() => ConfirmPresetChangesAsync("EffectLibrary.UnsavedVoiceName");
+
     /// <summary>Ask about the rendered video export preset: Save, restore, or cancel the switch.</summary>
     public Task<int> ConfirmExportPresetChangesAsync()
     {

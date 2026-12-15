@@ -1,9 +1,7 @@
-using AegiNext.Media.Preview;
-
 namespace AegiNext.Desktop.Rendering;
 
 internal sealed class SubtitleStylePreviewScheduler(
-    Func<SubtitleStylePreviewRequest, CancellationToken, SdrVideoFrame> render,
+    Func<SubtitleStylePreviewRequest, CancellationToken, SubtitleStylePreviewResult> render,
     Action<SubtitleStylePreviewResult> present) : IDisposable
 {
     private readonly object gate = new();
@@ -66,24 +64,23 @@ internal sealed class SubtitleStylePreviewScheduler(
                 pending = null;
                 activeCancellation = cancellation = new();
             }
-            SdrVideoFrame? frame = null;
-            Exception? error = null;
+            SubtitleStylePreviewResult? result = null;
             try
             {
-                frame = render(request, cancellation.Token);
+                result = render(request, cancellation.Token);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
             }
             catch (Exception failure)
             {
-                error = failure;
+                result = new(request, null, null, failure);
             }
             lock (gate)
             {
-                if (!disposed && !cancellation.IsCancellationRequested && request.Revision == latestRevision)
+                if (result is not null && !disposed && !cancellation.IsCancellationRequested && request.Revision == latestRevision)
                 {
-                    present(new(request, frame, error));
+                    present(result);
                 }
                 activeCancellation = null;
                 cancellation.Dispose();

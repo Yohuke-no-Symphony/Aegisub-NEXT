@@ -22,8 +22,8 @@ public sealed class UpdatePreferencesTests
         Assert.Equal(UpdateChannel.INCLUDE_PRERELEASE, preferences.UpdateChannel);
         Assert.Equal(50, (int)WorkbenchCommand.SEEK_CLIP_END);
         Assert.Equal(51, (int)WorkbenchCommand.CHECK_UPDATES);
-        Assert.Equal(13, (int)SettingsPage.SUBTITLE_COLOR_TAGS);
-        Assert.Equal(14, (int)SettingsPage.UPDATES);
+        Assert.Equal(11, (int)SettingsPage.SUBTITLE_COLOR_TAGS);
+        Assert.Equal(0, (int)SettingsPage.APPEARANCE);
     }
 
     [Theory]

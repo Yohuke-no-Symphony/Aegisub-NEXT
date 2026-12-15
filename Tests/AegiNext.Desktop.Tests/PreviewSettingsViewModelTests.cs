@@ -80,22 +80,20 @@ public sealed class PreviewSettingsViewModelTests
     }
 
     [Fact]
-    public void PreviewPageIsIndependentFromMediaAndNavigationPreservesItsInvalidDraft()
+    public void PlaybackAndPreviewPagePreservesInvalidAuditionDraftDuringNavigation()
     {
         var model = new SettingsWindowViewModel(new());
-        model.PageIndex = (int)SettingsPage.PREVIEW;
+        model.PageIndex = (int)SettingsPage.MEDIA;
         model.Preview.SubtitleAuditionMillisecondsText = "0";
         Assert.False(model.Preview.CommitSubtitleAuditionMilliseconds());
 
-        model.PageIndex = (int)SettingsPage.MEDIA;
-        Assert.True(model.IsMediaVisible);
-        Assert.False(model.IsPreviewVisible);
+        model.PageIndex = (int)SettingsPage.APPEARANCE;
+        Assert.False(model.IsMediaVisible);
         Assert.False(model.HasError);
         model.RefreshLanguage();
-        model.PageIndex = (int)SettingsPage.PREVIEW;
+        model.PageIndex = (int)SettingsPage.MEDIA;
 
-        Assert.True(model.IsPreviewVisible);
-        Assert.False(model.IsMediaVisible);
+        Assert.True(model.IsMediaVisible);
         Assert.True(model.HasError);
         Assert.Equal("0", model.Preview.SubtitleAuditionMillisecondsText);
     }

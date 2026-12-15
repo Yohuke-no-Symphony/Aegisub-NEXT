@@ -6,12 +6,12 @@
 
 | 位置 | 职责 |
 |---|---|
-| `src/AegiNext.Core` | 有理时间、不可变工程/场景模型、验证、动画、蒙版和特效 DSL |
-| `src/AegiNext.Application` | 编辑事务、Undo/Redo、存储/资源，以及提交字幕导入和投影编辑 |
+| `src/AegiNext.Core` | 有理时间、不可变工程与场景模型、验证、动画、蒙版、特效 DSL、压制参数与预设契约 |
+| `src/AegiNext.Application` | 编辑事务、Undo/Redo、资源库持久化与交换、压制预设文件、字幕导入与投影编辑 |
 | `src/AegiNext.SubtitleFormats` | ASS/SRT/TXT 转换、格式诊断、ASS 文本投影和字幕时间轴映射 |
 | `src/AegiNext.Rendering` | 独立于 UI 的 Skia/HarfBuzz 排版、场景几何和线性 F16 合成 |
 | `src/AegiNext.Media` | 探测、帧所有权、原生适配、播放/分析与预览 |
-| `src/AegiNext.Export` | 导出能力与参数、预设、worker 协议、原生烧录会话和独立字幕封装 |
+| `src/AegiNext.Export` | 编码与硬件调用、worker 协议、原生烧录会话和独立字幕封装 |
 | `src/AegiNext.Desktop` | Avalonia 工作区、面板、控件、菜单、偏好和平台宿主 |
 | `src/AegiNext.ExportWorker` | 使用 Application 读取快照、调用 Export 的独立 `aegn-exporter` 宿主 |
 | `src/AegiNext.Cli` | Spectre.Console 的 aegnc 主机，组合 Application、SubtitleFormats、Rendering 与 Export；不引用 Desktop |
@@ -25,7 +25,7 @@ SubtitleFormats 仅依赖 Core，返回转换数据与诊断。Application 通�
 
 ## 视频导出边界
 
-`AegiNext.Export` 是独立托管模块，集中定义格式、品质范围、容器与硬件候选，供设置校验、桌面参数草稿和完成回执共同使用。CPU 使用 libx264、libx265、libvpx、libvpx-vp9 或 libsvtav1；VP8 的 CQ 同时保存质量与码率，其他格式的 CRF 只使用质量，VBR/CBR 使用明确的目标码率。用户范围、默认值及平台矩阵见[视频导出](export.md)。
+`AegiNext.Core` 定义压制预设模型、编码参数、格式、品质范围、容器和硬件候选，并负责纯参数校验。`AegiNext.Application` 处理 `.aegiexports` 的读写以及[资源库的存储与分享](composable-workspace.md#资源库存储与分享)。`AegiNext.Export` 复用这些参数执行编码。CPU 使用 libx264、libx265、libvpx、libvpx-vp9 或 libsvtav1。VP8 的 CQ 同时保存质量与码率，其他格式的 CRF 只使用质量，VBR/CBR 使用明确的目标码率。用户范围、默认值及平台矩阵见[视频导出](export.md)。
 
 Desktop 捕获不可变工程和参数，再启动独立 worker；Application 继续拥有任务、编辑事务和持久化。烧录路径在视频编码前检查源音轨与容器兼容性，调用原生导出进行线性合成和编码，并在同一原生会话中封装最终 MP4、MKV 或 WebM。中间 NUT 保留源呈现时间戳；静态 HDR 字段通过显式结构传递到最终封装，不能从临时容器的缺失字段推断它们不存在。AAC/Opus 音轨准备由外部工具完成，复制音轨由原生封装保留音频包。
 
@@ -79,7 +79,7 @@ MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节
 
 `DesktopApplicationContext` 持有唯一 `AegiTaskService`；内核位于 `Application/Tasks`，不引用 Avalonia、Media 或 Rendering。业务模块的具体 `AegiTask` 声明名称、作用域、运行模式、取消、编辑限制和全部资源。运行模式与可取消性、编辑限制互相独立。
 
-统一队列按提交序号启动，队首资源未就绪时后续任务等待。阻断任务等待此前全部任务结束并独占运行，后续任务不能越过屏障。默认并行上限为 4，可在“设置 → 任务”调至 1–32；降低上限不会终止正在运行的任务。工程写入、媒体控制器、个人库和规范化存储路径按资源互斥，全部资源一次取得。内部阶段复用父任务的名额、资源和取消令牌。
+统一队列按提交序号启动，队首资源未就绪时后续任务等待。阻断任务等待此前全部任务结束并独占运行，后续任务不能越过屏障。默认并行上限为 4，可在“设置 → 常规 → 后台任务”调至 1–32；降低上限不会终止正在运行的任务。工程写入、媒体控制器、个人库和规范化存储路径按资源互斥，全部资源一次取得。内部阶段复用父任务的名额、资源和取消令牌。
 
 提交返回可等待的句柄；取消调用方的等待不取消任务，任务取消必须显式请求。任务进入取消中后，直到子进程退出与清理结束才释放资源及编辑租约。原子提交前检查取消和输入有效性，提交中关闭取消入口。排队不锁住工程，短时编辑租约默认只限制所属工程及其浮动面板。
 
@@ -113,8 +113,8 @@ MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节
 | `Workspace` 自动持久化 | `AutomaticProjectPersistenceTask`；备份清理通过 `ProjectPersistenceTask` 或父任务阶段执行 |
 | `Startup`／`Editing` 应用服务 | `ApplicationInitializationTask`、`EnumerateSystemFontsTask`、`PreferencesWriteTask`、`RecentProjectsWriteTask`、`PersonalLibraryTask` |
 | `Layouts` 布局持久化 | `LayoutWriteTask`；保留协调器对布局交互的编排 |
-| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`、`EffectLibraryImportCommitTask`、`EffectLibraryExportTask`；样式／脚本增删改使用 `PersonalLibraryTask` |
-| `Settings/Export` | `SettingsExportPresetExportTask`；库增删改使用 `PersonalLibraryTask` |
+| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`、`EffectLibraryImportCommitTask`、`EffectLibraryExportTask` 负责四类资源交换。库编辑和排序通过 `PersonalLibraryTask` 提交。 |
+| `EffectLibrary/ExportPresets` | `LibraryExportPresetExportTask` 将列表选中的预设写入一个 `.aegiexports` 文件 |
 | `Settings/Transfer` | `UserSettingsLayoutCaptureTask`、`UserSettingsExportTask`、`UserSettingsImportTask`、`UserSettingsRestoreStageTask`、`UserSettingsRestoreCancelTask` |
 
 图片可通过“文件 → 导入图片”或项目素材面板导入。工程备份按[工作台](workbench.md#保存与恢复)中的手动文件流程恢复，设置恢复遵守上述恢复任务边界。播放循环、单帧解码、拖动定位、音频时钟与实时预览继续走内部实时管线，其所属耗时业务任务负责取消和完成。分析视口请求及每个分析块不会各自产生任务记录。

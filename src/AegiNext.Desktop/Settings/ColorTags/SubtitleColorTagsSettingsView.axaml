@@ -27,7 +27,7 @@
     </ScrollViewer>
     <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="16">
       <Grid>
-        <ListBox Name="ColorTagList" ItemsSource="{Binding Tags}"
+        <ListBox Classes="library-list" Name="ColorTagList" ItemsSource="{Binding Tags}"
                  SelectedItem="{Binding SelectedTag, Mode=TwoWay}" IsEnabled="{Binding IsAvailable}"
                  Background="{DynamicResource PreviewSurface}">
           <ListBox.ItemTemplate>
@@ -44,9 +44,9 @@
         <TextBlock IsVisible="{Binding IsEmpty}" Text="{Loc Key=Settings.EmptyColorTags}" Classes="field"
                    HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
       </Grid>
-      <ScrollViewer Name="ColorTagEditorScroll" Grid.Column="1" AllowAutoHide="False"
+      <ScrollViewer Name="ColorTagEditorScroll" Grid.Column="1" AllowAutoHide="True"
                     HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Name="ColorTagEditor" Spacing="12">
+        <StackPanel Name="ColorTagEditor" Margin="0,0,16,0" Spacing="12">
           <StackPanel Spacing="8" IsEnabled="{Binding CanEdit}">
             <TextBlock Text="{Loc Key=Settings.ColorTagName}" Classes="field" />
             <TextBox Name="ColorTagNameInput" Text="{Binding SelectedTag.Name, Mode=TwoWay}" MaxLength="128" />

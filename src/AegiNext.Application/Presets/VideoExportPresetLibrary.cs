@@ -1,11 +1,13 @@
 using System.Collections.Immutable;
+using AegiNext.Application.Presets;
 
 namespace AegiNext.Export.Presets;
 
-/// <summary>A personal rendered video export preset for serial persistence; publishes a new immutable snapshot after the disk commit is successful.</summary>
+/// <summary>Edits the host's ordered export presets or a standalone exchange file.</summary>
 public sealed class VideoExportPresetLibrary : IDisposable
 {
-    private readonly string filePath;
+    private readonly EffectLibraryRepository? repository;
+    private readonly string? filePath;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Lock lifetime = new();
     private VideoExportPresetCollection snapshot = new();
@@ -13,7 +15,14 @@ public sealed class VideoExportPresetLibrary : IDisposable
     private bool loaded;
     private int operations;
 
-    /// <summary>Uses the absolute library file path injected by the host. This approach does not depend on the current working directory.</summary>
+    /// <summary>Use the shared resource repository without taking ownership of its lifetime.</summary>
+    public VideoExportPresetLibrary(EffectLibraryRepository repository)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        this.repository = repository;
+    }
+
+    /// <summary>Open an explicitly selected standalone preset file.</summary>
     public VideoExportPresetLibrary(string absoluteFilePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(absoluteFilePath);
@@ -25,7 +34,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         filePath = Path.GetFullPath(absoluteFilePath);
     }
 
-    public VideoExportPresetCollection Snapshot => Volatile.Read(ref snapshot);
+    public VideoExportPresetCollection Snapshot => repository?.Snapshot.ExportPresets ?? Volatile.Read(ref snapshot);
 
     /// <summary>Load the local library completely; if it does not exist, publish an empty library. Damaged files will be retained as the last successful snapshot.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
@@ -33,7 +42,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         await EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await ReadAsync(cancellationToken).ConfigureAwait(false);
+            await (repository?.LoadAsync(cancellationToken) ?? ReadAsync(cancellationToken)).ConfigureAwait(false);
         }
         finally
         {
@@ -48,10 +57,12 @@ public sealed class VideoExportPresetLibrary : IDisposable
         await EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
-            var index = FindIndex(preset.Id);
-            var items = index < 0 ? snapshot.Presets.Add(preset) : snapshot.Presets.SetItem(index, preset);
-            await CommitAsync(snapshot with { Presets = items }, cancellationToken).ConfigureAwait(false);
+            await UpdateAsync(current =>
+            {
+                var existing = current.Presets.FirstOrDefault(item => item.Id == preset.Id);
+                var items = existing is null ? current.Presets.Add(preset) : current.Presets.Replace(existing, preset);
+                return current with { Presets = items };
+            }, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -78,16 +89,15 @@ public sealed class VideoExportPresetLibrary : IDisposable
                 return;
             }
 
-            await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
-            if (snapshot.Presets.Count(preset => selection.Contains(preset.Id)) != selection.Count)
+            await UpdateAsync(current =>
             {
-                throw new InvalidDataException("The video export preset to delete does not exist.");
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            var items = snapshot.Presets.Where(preset => !selection.Contains(preset.Id)).ToImmutableArray();
-            await CommitAsync(snapshot with { Presets = items }, cancellationToken)
-                .ConfigureAwait(false);
+                var items = current.Presets.RemoveAll(preset => selection.Contains(preset.Id));
+                if (current.Presets.Length - items.Length != selection.Count)
+                {
+                    throw new InvalidDataException("The video export preset to delete does not exist.");
+                }
+                return current with { Presets = items };
+            }, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -114,23 +124,20 @@ public sealed class VideoExportPresetLibrary : IDisposable
                 return;
             }
 
-            await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
-            var items = snapshot.Presets;
+            var incoming = new VideoExportPresetCollection();
             foreach (var path in inputs)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var imported = await VideoExportPresetStore.LoadAsync(path, cancellationToken).ConfigureAwait(false);
-                items = items.AddRange(imported.Presets);
-                VideoExportPresetValidator.Validate(snapshot with { Presets = items });
+                incoming = incoming with { Presets = incoming.Presets.AddRange(imported.Presets) };
+                VideoExportPresetValidator.Validate(incoming);
             }
 
-            if (items == snapshot.Presets)
+            if (!incoming.Presets.IsEmpty)
             {
-                return;
+                await UpdateAsync(current => current with { Presets = current.Presets.AddRange(incoming.Presets) },
+                    cancellationToken).ConfigureAwait(false);
             }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            await CommitAsync(snapshot with { Presets = items }, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -147,17 +154,17 @@ public sealed class VideoExportPresetLibrary : IDisposable
         try
         {
             await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
-            var exported = snapshot;
+            var exported = Snapshot;
             if (ids is not null)
             {
                 var selection = ids.ToHashSet();
-                var selected = snapshot.Presets.Where(preset => selection.Contains(preset.Id)).ToImmutableArray();
+                var selected = exported.Presets.Where(preset => selection.Contains(preset.Id)).ToImmutableArray();
                 if (selected.Length != selection.Count)
                 {
                     throw new InvalidDataException("The video export preset to export does not exist.");
                 }
 
-                exported = snapshot with { Presets = selected };
+                exported = exported with { Presets = selected };
             }
 
             await VideoExportPresetStore.SaveAsync(exported, destination, cancellationToken).ConfigureAwait(false);
@@ -219,9 +226,9 @@ public sealed class VideoExportPresetLibrary : IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var destination = Path.GetFullPath(path);
-        var resolvedDestination = ResolveParentDirectories(destination);
-        var resolvedLibrary = ResolveParentDirectories(filePath);
-        if (string.Equals(resolvedDestination, resolvedLibrary, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+        if (repository?.IsManagedPath(destination) == true ||
+            filePath is not null && string.Equals(EffectLibraryPath.ResolvePhysicalPath(destination),
+                EffectLibraryPath.ResolvePhysicalPath(filePath), OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal))
         {
@@ -231,37 +238,24 @@ public sealed class VideoExportPresetLibrary : IDisposable
         return destination;
     }
 
-    private static string ResolveParentDirectories(string path)
+    private async Task UpdateAsync(Func<VideoExportPresetCollection, VideoExportPresetCollection> update,
+        CancellationToken cancellationToken)
     {
-        var directory = ResolveDirectory(new(Path.GetDirectoryName(path)!));
-        return Path.Combine(directory, Path.GetFileName(path));
-    }
-
-    private static string ResolveDirectory(DirectoryInfo directory)
-    {
-        if (directory.Parent is not { } parent)
+        if (repository is not null)
         {
-            return directory.FullName;
+            await repository.UpdateContentAsync(current => current with { ExportPresets = update(current.ExportPresets) },
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            return;
         }
-
-        var resolved = new DirectoryInfo(Path.Combine(ResolveDirectory(parent), directory.Name));
-        if (resolved.Exists && resolved.ResolveLinkTarget(true) is { } target)
-        {
-            return ResolveDirectory(new(target.FullName));
-        }
-
-        return resolved.FullName;
-    }
-
-    private async Task CommitAsync(VideoExportPresetCollection updated, CancellationToken cancellationToken)
-    {
-        await VideoExportPresetStore.SaveAsync(updated, filePath, cancellationToken).ConfigureAwait(false);
+        await EnsureLoadedAsync(cancellationToken).ConfigureAwait(false);
+        var updated = update(snapshot);
+        await VideoExportPresetStore.SaveAsync(updated, filePath!, cancellationToken).ConfigureAwait(false);
         Volatile.Write(ref snapshot, updated);
     }
 
     private Task EnsureLoadedAsync(CancellationToken cancellationToken)
     {
-        return loaded ? Task.CompletedTask : ReadAsync(cancellationToken);
+        return repository?.EnsureInitializedAsync(cancellationToken) ?? (loaded ? Task.CompletedTask : ReadAsync(cancellationToken));
     }
 
     private async Task ReadAsync(CancellationToken cancellationToken)
@@ -269,7 +263,7 @@ public sealed class VideoExportPresetLibrary : IDisposable
         VideoExportPresetCollection result;
         try
         {
-            result = await VideoExportPresetStore.LoadAsync(filePath, cancellationToken).ConfigureAwait(false);
+            result = await VideoExportPresetStore.LoadAsync(filePath!, cancellationToken).ConfigureAwait(false);
         }
         catch (FileNotFoundException)
         {
@@ -283,19 +277,6 @@ public sealed class VideoExportPresetLibrary : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
         Volatile.Write(ref snapshot, result);
         loaded = true;
-    }
-
-    private int FindIndex(Guid id)
-    {
-        for (var index = 0; index < snapshot.Presets.Length; index++)
-        {
-            if (snapshot.Presets[index].Id == id)
-            {
-                return index;
-            }
-        }
-
-        return -1;
     }
 
     private async Task EnterAsync(CancellationToken cancellationToken)

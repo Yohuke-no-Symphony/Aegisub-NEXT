@@ -57,7 +57,7 @@ Text fields keep their text-entry behavior. If function keys are captured by the
 
 ### Classic Aegisub controls
 
-Select a subtitle first. Q/W/E/R work with Timeline or a subtitle row focused, outside text editing. Short audition ranges default to 500 ms; adjust their duration in **Settings → Preview**.
+Select a subtitle first. Q/W/E/R work with Timeline or a subtitle row focused, outside text editing. Short audition ranges default to 500 ms; adjust their duration in **Settings → Playback & preview**.
 
 | Action | Default key / mouse |
 |---|---|

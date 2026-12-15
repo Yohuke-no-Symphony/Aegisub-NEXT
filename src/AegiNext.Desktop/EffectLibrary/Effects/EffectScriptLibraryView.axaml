@@ -1,57 +1,67 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:lib="using:AegiNext.Desktop.EffectLibrary"
+             xmlns:mi="using:Material.Icons.Avalonia"
+             xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controlsCommon="using:AegiNext.Desktop.Controls.Common"
              xmlns:effects="using:AegiNext.Desktop.EffectLibrary.Effects"
              xmlns:presets="clr-namespace:AegiNext.Core.Presets;assembly=AegiNext.Core"
              xmlns:controls="using:AegiNext.Desktop.Controls"
              x:Class="AegiNext.Desktop.EffectLibrary.Effects.EffectScriptLibraryView" Classes="business-surface" x:DataType="effects:EffectScriptLibraryViewModel">
-  <Grid RowDefinitions="Auto,*" RowSpacing="12">
-    <WrapPanel Name="EffectLibraryToolbar">
-      <Button Name="AddEffectScriptButton" Command="{Binding AddCommand}" Margin="0,0,6,6">
-        <controlsCommon:IconText Text="{Loc Key=Settings.Add}" IconKey="Add" />
-      </Button>
-      <Button Name="DeleteEffectScriptButton" Command="{Binding DeleteCommand}" Margin="0,0,6,6">
-        <controlsCommon:IconText Text="{Loc Key=Settings.Delete}" IconKey="Delete" />
-      </Button>
-      <Button Name="ImportEffectScriptButton" Command="{Binding ImportCommand}" Margin="0,0,6,6">
-        <controlsCommon:IconText Text="{Loc Key=Settings.Import}" IconKey="Import" />
-      </Button>
-      <Button Name="ExportEffectScriptButton" Command="{Binding ExportCommand}" Margin="0,0,6,6">
-        <controlsCommon:IconText Text="{Loc Key=EffectLibrary.OpenExportDialog}" IconKey="Export" />
-      </Button>
-      <Button Name="ExportEffectScriptSourceButton" Command="{Binding ExportSourceCommand}" Margin="0,0,6,6">
-        <controlsCommon:IconText Text="{Loc Key=EffectLibrary.ExportSourceAction}" IconKey="Export" />
-      </Button>
-      <Button Name="ValidateEffectScriptButton" Command="{Binding ValidateCommand}" Margin="0,0,6,6"
-              ToolTip.Tip="{Binding ValidationStatus}">
-        <controlsCommon:IconText Text="{Loc Key=Settings.ValidateScript}" IconKey="ValidateScript" />
-      </Button>
-      <Button Name="SaveEffectScriptButton" Command="{Binding SaveCommand}" Classes="accent" Margin="0,0,6,6">
-        <controlsCommon:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
-      </Button>
-    </WrapPanel>
-    <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="12">
-      <ListBox Name="EffectScriptList" SelectionMode="Multiple" SelectionChanged="SelectionChanged"
-               AutoScrollToSelectedItem="True" IsEnabled="{Binding !IsBusy}">
-        <ListBox.ItemTemplate>
-          <DataTemplate DataType="effects:EffectScriptLibraryItem">
-            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-      <Grid Grid.Column="1" ColumnDefinitions="*,240" ColumnSpacing="12">
-        <Grid RowDefinitions="Auto,*" RowSpacing="8">
-          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-            <TextBlock Text="{Loc Key=Settings.Name}" VerticalAlignment="Center" />
-            <TextBox Name="EffectScriptNameInput" Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}" IsEnabled="{Binding !IsBusy}" MaxLength="128" />
-          </Grid>
-          <controls:EffectScriptEditor Name="EffectScriptEditor" Grid.Row="1" Source="{Binding Source, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}"
-               IsEnabled="{Binding !IsBusy}" DiagnosticLine="{Binding DiagnosticLine}" DiagnosticColumn="{Binding DiagnosticColumn}" />
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220" MinWidth="164" MaxWidth="360" />
+      <ColumnDefinition Width="12" />
+      <ColumnDefinition Width="*" MinWidth="520" />
+    </Grid.ColumnDefinitions>
+    <Grid RowDefinitions="Auto,*" RowSpacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Button Name="PersonalScripts" Click="SelectSource" Classes="script-source" Classes.chosen="{Binding IsPersonalPage}"
+                Content="{Loc Key=EffectLibrary.MyScripts}" />
+        <Button Name="BuiltInScripts" Click="SelectSource" Classes="script-source" Classes.chosen="{Binding IsBuiltInPage}"
+                Content="{Loc Key=EffectLibrary.BuiltIn}" />
+      </StackPanel>
+      <lib:LibraryBrowser Name="Browser" Grid.Row="1" SearchHint="{Loc Key=EffectLibrary.SearchEffects}"
+                          SearchText="{Binding SearchText, Mode=TwoWay}" DeleteCommand="{Binding DeleteCommand}" CanManage="{Binding IsPersonalPage}">
+        <ListBox Name="EffectScriptList" Grid.Row="1" Classes="library-list" Margin="4,4" AutoScrollToSelectedItem="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Multiple" SelectionChanged="SelectionChanged" IsEnabled="{Binding !IsBusy}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="effects:EffectScriptLibraryItem">
+              <Grid ColumnDefinitions="Auto,Auto,*">
+                <Border Classes="drag-handle" Background="Transparent" Cursor="SizeNorthSouth" Padding="2,6,6,6"
+                        ToolTip.Tip="{Loc Key=EffectLibrary.Reorder}" AutomationProperties.Name="{Loc Key=EffectLibrary.Reorder}">
+                  <mi:MaterialIcon Kind="DragVertical" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
+                </Border>
+                <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <Button Name="AddEffectScriptButton" Grid.Row="2" Margin="8" HorizontalAlignment="Left" Command="{Binding AddCommand}" IsVisible="{Binding IsPersonalPage}">
+          <controlsCommon:IconText Text="{Loc Key=Settings.Add}" IconKey="Add" />
+        </Button>
+      </lib:LibraryBrowser>
+    </Grid>
+    <GridSplitter Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
+    <Grid Grid.Column="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="260" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="260" MinWidth="216" MaxWidth="480" />
+      </Grid.ColumnDefinitions>
+      <Grid RowDefinitions="Auto,*" RowSpacing="8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+          <TextBlock Text="{Loc Key=Settings.Name}" VerticalAlignment="Center" />
+          <TextBox Name="EffectScriptNameInput" Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}" IsEnabled="{Binding !IsBusy}" MaxLength="128" />
         </Grid>
-        <ScrollViewer Name="EffectPreviewScrollViewer" Grid.Column="1" HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
-          <Grid Name="EffectPreviewPanel" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6"
-                VerticalAlignment="Top">
+        <controls:EffectScriptEditor Name="EffectScriptEditor" Grid.Row="1" Source="{Binding Source, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}"
+             IsEnabled="{Binding !IsBusy}" DiagnosticLine="{Binding DiagnosticLine}" DiagnosticColumn="{Binding DiagnosticColumn}" />
+      </Grid>
+      <GridSplitter Name="PreviewSplitter" Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
+      <ScrollViewer Name="EffectPreviewScrollViewer" Grid.Column="2" HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto" AllowAutoHide="True">
+        <Grid Name="EffectPreviewPanel" Margin="0,0,16,0" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6"
+              VerticalAlignment="Top">
           <controlsCommon:PropertyRowControl Name="EffectPreviewTextRow" IsStacked="True" SeparatorThickness="0"
                                             Header="{Loc Key=EffectLibrary.EffectPreviewText}">
             <TextBox Name="EffectPreviewTextInput" Text="{Binding PreviewText, Mode=TwoWay}" AcceptsReturn="True"
@@ -114,9 +124,8 @@
           </Grid>
           <controls:EffectScriptParameterEditor Name="PreviewParameterEditor" Grid.Row="7" Drafts="{Binding PreviewParameters}"
                                                IsVisible="{Binding HasPreviewParameters}" />
-          </Grid>
-        </ScrollViewer>
-      </Grid>
+        </Grid>
+      </ScrollViewer>
     </Grid>
   </Grid>
 </UserControl>

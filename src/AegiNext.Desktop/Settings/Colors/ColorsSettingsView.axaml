@@ -1,21 +1,20 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controlsCommon="using:AegiNext.Desktop.Controls.Common"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              xmlns:controls="using:AegiNext.Desktop.Controls" xmlns:vm="using:AegiNext.Desktop.Settings.Colors"
              x:Class="AegiNext.Desktop.Settings.Colors.ColorsSettingsView" x:DataType="vm:ColorsSettingsViewModel"
              Classes="business-surface">
   <ScrollViewer Name="ColorsPage" IsVisible="{Binding $parent[UserControl].IsVisible}">
     <StackPanel Spacing="16">
       <Button Name="ResetColorsButton" HorizontalAlignment="Right" Command="{Binding ResetColorsCommand}">
-        <controlsCommon:IconText Text="{Loc Key=Settings.ResetColors}" IconKey="ResetColors" />
+        <common:IconText Text="{Loc Key=Settings.ResetColors}" IconKey="ResetColors" />
       </Button>
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-          <TextBlock Text="{Loc Key=Settings.Accent}" VerticalAlignment="Center" />
-          <controls:ColorDraftInput Name="AccentPicker" Draft="{Binding AccentDraft}" Grid.Column="1" />
-        </Grid>
+      <Border Classes="card settings-group">
+        <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.Accent}" SeparatorThickness="0">
+          <controls:ColorDraftInput Width="280" Name="AccentPicker" Draft="{Binding AccentDraft}" />
+        </common:PropertyRowControl>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
+      <Border Classes="card settings-group">
+        <StackPanel Spacing="4" Margin="0,6">
           <Grid ColumnDefinitions="*,1.65*,1.65*" ColumnSpacing="12">
             <TextBlock Text="{Loc Key=Settings.InterfaceColors}" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Light}" Foreground="{DynamicResource PreviewMuted}" />
@@ -23,86 +22,72 @@
           </Grid>
           <ItemsControl Name="InterfaceColorRows" ItemsSource="{Binding InterfaceColors}">
             <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+              <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InterfaceColorRow">
-                <Grid ColumnDefinitions="*,1.65*,1.65*" ColumnSpacing="12">
+                <Grid ColumnDefinitions="*,1.65*,1.65*" ColumnSpacing="12" MinHeight="44">
                   <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <controls:ColorDraftInput Grid.Column="1" Draft="{Binding Light}" VerticalAlignment="Top" />
-                  <controls:ColorDraftInput Grid.Column="2" Draft="{Binding Dark}" VerticalAlignment="Top" />
+                  <controls:ColorDraftInput Grid.Column="1" Draft="{Binding Light}" VerticalAlignment="Center" />
+                  <controls:ColorDraftInput Grid.Column="2" Draft="{Binding Dark}" VerticalAlignment="Center" />
                 </Grid>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioPalette}" VerticalAlignment="Center" />
-            <ComboBox Name="AudioPaletteCombo" Grid.Column="1" ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme, Mode=TwoWay}">
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioPalette}" SeparatorThickness="0">
+            <ComboBox Name="AudioPaletteCombo" ItemsSource="{Binding Schemes}" SelectedItem="{Binding SelectedScheme, Mode=TwoWay}">
               <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:AudioGraphPaletteChoice"><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
             </ComboBox>
-          </Grid>
+          </common:PropertyRowControl>
           <controls:AudioGraphPreviewControl Name="AudioPalettePreview" Palette="{Binding AudioGraph}" Height="100" />
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioLow}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="AudioLowPicker" Draft="{Binding LowDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioMid}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="AudioMidPicker" Draft="{Binding MidDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioHigh}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="AudioHighPicker" Draft="{Binding HighDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.AudioWaveform}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="AudioWaveformPicker" Draft="{Binding WaveformDraft}" Grid.Column="1" />
-          </Grid>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioLow}">
+            <controls:ColorDraftInput Width="280" Name="AudioLowPicker" Draft="{Binding LowDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioMid}">
+            <controls:ColorDraftInput Width="280" Name="AudioMidPicker" Draft="{Binding MidDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioHigh}">
+            <controls:ColorDraftInput Width="280" Name="AudioHighPicker" Draft="{Binding HighDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.AudioWaveform}" SeparatorThickness="0">
+            <controls:ColorDraftInput Width="280" Name="AudioWaveformPicker" Draft="{Binding WaveformDraft}" />
+          </common:PropertyRowControl>
         </StackPanel>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Loc Key=Settings.TimelineClipColors}" />
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineTimeGridLine}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineTimeGridLinePicker" Draft="{Binding TimeGridLineDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineTrackSeparator}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineTrackSeparatorPicker" Draft="{Binding TrackSeparatorDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineMediaRangeFill}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineMediaRangeFillPicker" Draft="{Binding MediaRangeFillDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineSelectedClip}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineSelectedClipPicker" Draft="{Binding SelectedClipDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineInactiveClip}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineInactiveClipPicker" Draft="{Binding InactiveClipDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineStartLine}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineStartLinePicker" Draft="{Binding StartLineDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineEndLine}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineEndLinePicker" Draft="{Binding EndLineDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineSelectedRangeFill}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineSelectedRangeFillPicker" Draft="{Binding SelectedRangeFillDraft}" Grid.Column="1" />
-          </Grid>
-          <Grid ColumnDefinitions="*,280" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineInactiveRangeFill}" VerticalAlignment="Center" />
-            <controls:ColorDraftInput Name="TimelineInactiveRangeFillPicker" Draft="{Binding InactiveRangeFillDraft}" Grid.Column="1" />
-          </Grid>
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.TimelineClipColors}" />
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineTimeGridLine}">
+            <controls:ColorDraftInput Width="280" Name="TimelineTimeGridLinePicker" Draft="{Binding TimeGridLineDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineTrackSeparator}">
+            <controls:ColorDraftInput Width="280" Name="TimelineTrackSeparatorPicker" Draft="{Binding TrackSeparatorDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineMediaRangeFill}">
+            <controls:ColorDraftInput Width="280" Name="TimelineMediaRangeFillPicker" Draft="{Binding MediaRangeFillDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineSelectedClip}">
+            <controls:ColorDraftInput Width="280" Name="TimelineSelectedClipPicker" Draft="{Binding SelectedClipDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineInactiveClip}">
+            <controls:ColorDraftInput Width="280" Name="TimelineInactiveClipPicker" Draft="{Binding InactiveClipDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineStartLine}">
+            <controls:ColorDraftInput Width="280" Name="TimelineStartLinePicker" Draft="{Binding StartLineDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineEndLine}">
+            <controls:ColorDraftInput Width="280" Name="TimelineEndLinePicker" Draft="{Binding EndLineDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineSelectedRangeFill}">
+            <controls:ColorDraftInput Width="280" Name="TimelineSelectedRangeFillPicker" Draft="{Binding SelectedRangeFillDraft}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimelineInactiveRangeFill}" SeparatorThickness="0">
+            <controls:ColorDraftInput Width="280" Name="TimelineInactiveRangeFillPicker" Draft="{Binding InactiveRangeFillDraft}" />
+          </common:PropertyRowControl>
         </StackPanel>
       </Border>
     </StackPanel>

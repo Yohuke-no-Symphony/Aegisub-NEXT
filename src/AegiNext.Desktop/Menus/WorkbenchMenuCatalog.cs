@@ -20,7 +20,7 @@ internal sealed class WorkbenchMenuCatalog(Func<WorkbenchCommand, ICommand> comm
             new("LRC", [WorkbenchCommand.IMPORT_LRC, WorkbenchCommand.EXPORT_LRC, WorkbenchCommand.EXPORT_ENHANCED_LRC])]),
         new("Edit", [WorkbenchCommand.UNDO, WorkbenchCommand.REDO, null, WorkbenchCommand.OPEN_SETTINGS],
             [new("EffectLibrary", [WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
-                WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER], LocalizationKey: "Workbench.MenuEffectLibrary", IconKey: "EffectLibrary")]),
+                WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER], LocalizationKey: "Workbench.MenuEffectLibrary", IconKey: "EffectLibrary")]),
         new("View", [WorkbenchCommand.VIEW_PREVIEW, WorkbenchCommand.VIEW_VIDEO_INFO, WorkbenchCommand.VIEW_TIMELINE, WorkbenchCommand.VIEW_SUBTITLES,
             WorkbenchCommand.OPEN_SUBTITLE_DETAILS, WorkbenchCommand.AUTO_TIMING,
             WorkbenchCommand.VIEW_ASSETS, WorkbenchCommand.VIEW_DRAWING_TOOLS, WorkbenchCommand.VIEW_STYLES, WorkbenchCommand.VIEW_EFFECTS,

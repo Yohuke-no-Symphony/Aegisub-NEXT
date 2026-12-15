@@ -33,6 +33,7 @@ internal sealed class PersonalLibraryPaths
             destination.StartsWith(legacyVoices + Path.DirectorySeparatorChar, comparison) ||
             destination.StartsWith(fontRoot + Path.DirectorySeparatorChar, comparison) ||
             destination.StartsWith(root + Path.DirectorySeparatorChar, comparison) ||
+            string.Equals(destination, UserSettingsTransferFiles.ResolvePhysicalPath(ExportPresetFile), comparison) ||
             string.Equals(destination, UserSettingsTransferFiles.ResolvePhysicalPath(LegacyStyleFile), comparison) ||
             string.Equals(destination, UserSettingsTransferFiles.ResolvePhysicalPath(LegacyEffectFile), comparison))
         {
@@ -44,8 +45,7 @@ internal sealed class PersonalLibraryPaths
     {
         return kind switch
         {
-            PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY => EffectLibraryDirectory,
-            PersonalLibraryKind.EXPORT => ExportPresetFile,
+            PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY or PersonalLibraryKind.EXPORT => EffectLibraryDirectory,
             PersonalLibraryKind.COLOR_TAG => ColorTagFile,
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };

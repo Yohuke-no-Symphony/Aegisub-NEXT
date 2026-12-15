@@ -1,17 +1,17 @@
 using System.Collections.Immutable;
 
-namespace AegiNext.Desktop.Settings;
+namespace AegiNext.Desktop.EffectLibrary.ExportPresets;
 
 /// <summary>Request to delete fixed personal rendered video export presets, or confirm the discard of draft files that have not been saved yet.</summary>
-public sealed class SettingsExportPresetDeleteEventArgs : EventArgs
+public sealed class LibraryExportPresetDeleteEventArgs : EventArgs
 {
     /// <summary>Fix a saved identity in a way that is compatible with single-item calls.</summary>
-    public SettingsExportPresetDeleteEventArgs(Guid id) : this([id])
+    public LibraryExportPresetDeleteEventArgs(Guid id) : this([id])
     {
     }
 
     /// <summary>Fix and deduplicate the saved identities; draft requests are marked with an independent identity.</summary>
-    public SettingsExportPresetDeleteEventArgs(IEnumerable<Guid> ids, bool isDraftOnly = false, Guid? draftId = null)
+    public LibraryExportPresetDeleteEventArgs(IEnumerable<Guid> ids, bool isDraftOnly = false, Guid? draftId = null)
     {
         ArgumentNullException.ThrowIfNull(ids);
         Ids = ids.Distinct().ToImmutableArray();

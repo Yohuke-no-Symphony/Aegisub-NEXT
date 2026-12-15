@@ -6,7 +6,6 @@ using AegiNext.Core.Presets;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
-using AegiNext.Desktop.Settings.Export;
 using AegiNext.Desktop.Settings.Projects;
 using AegiNext.Desktop.Settings.Preview;
 using AegiNext.Desktop.Settings.Tasks;
@@ -31,10 +30,8 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     private WorkbenchPreferences? presentedPreferences;
     private bool disposed;
     private IWindowChrome? chrome;
-    private SettingsExportPresetCoordinator? exportPresets;
     private SettingsTransferCoordinator? transfer;
     private Task closedTransferCompletion = Task.CompletedTask;
-    internal Task ExportCompletion => exportPresets?.Completion ?? Task.CompletedTask;
     internal Task TransferCompletion => Task.WhenAll(closedTransferCompletion, transfer?.Completion ?? Task.CompletedTask);
     internal Task DisposalCompletion { get; private set; } = Task.CompletedTask;
     internal Task TimingCompletion { get; private set; } = Task.CompletedTask;
@@ -70,7 +67,6 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         try
         {
             Subscribe(window);
-            exportPresets = new(applicationContext, window, dialogs, session);
             transfer = new(applicationContext, window, dialogs, captureLayout, requestApplicationExit);
             window.UpdateShortcuts(applicationContext.Preferences.ShortcutBindings);
             window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets);
@@ -102,8 +98,6 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         catch
         {
             DisposeTransfer();
-            exportPresets?.Dispose();
-            exportPresets = null;
             Unsubscribe(window);
             Window = null;
             this.session = null;
@@ -131,7 +125,6 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
 
         disposed = true;
         DisposeTransfer();
-        exportPresets?.Dispose();
         Window?.CloseImmediately();
     }
 
@@ -227,8 +220,6 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         {
             DisposalCompletion = Task.WhenAll(DisposalCompletion, window.ViewModel.SpeechAnalysis.Completion);
             DisposeTransfer();
-            exportPresets?.Dispose();
-            exportPresets = null;
             Unsubscribe(window);
             chrome?.Dispose();
             chrome = null;

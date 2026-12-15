@@ -42,12 +42,11 @@ public sealed class TransferSettingsUiTests
 
                 var exported = await UserSettingsBundleStore.LoadAsync(path);
                 Assert.Equal(preferences, exported.Preferences);
-                Assert.Equal(original, Assert.Single(exported.ExportPresets.Presets));
                 Assert.Equal("Live layout", Assert.Single(exported.Layouts.Presets).Name);
                 Assert.Equal(".aegisettings", dialogs.Inner.SaveExtension);
                 using var archive = ZipFile.OpenRead(path);
-                Assert.Equal(5, archive.Entries.Count);
-                Assert.DoesNotContain(archive.Entries, entry => entry.FullName is "subtitle-styles.aegistyles" or "effect-scripts.json");
+                Assert.Equal(4, archive.Entries.Count);
+                Assert.DoesNotContain(archive.Entries, entry => entry.FullName is "subtitle-styles.aegistyles" or "effect-scripts.json" or "export-presets.aegiexports");
                 Assert.False(window.ViewModel.HasError);
             }
             finally
@@ -61,7 +60,7 @@ public sealed class TransferSettingsUiTests
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task LegacySettingsPreviewExplainsIgnoredMaterialsAndStagesOnlyVersionThree(int version)
+    public async Task LegacySettingsPreviewExplainsIgnoredMaterialsAndStagesOnlyCurrentSettings(int version)
     {
         await WithSettingsAsync(async (context, coordinator, window, dialogs, outputDirectory) =>
         {
@@ -70,7 +69,6 @@ public sealed class TransferSettingsUiTests
             var imported = new UserSettingsBundle
             {
                 Preferences = context.Preferences with { Volume = 0.2f },
-                ExportPresets = new() { Presets = [new(Guid.NewGuid(), "Legacy export", new())] },
                 Layouts = CreateLayout(),
                 ColorTags = version == 1 ? null : new()
             };
@@ -83,7 +81,7 @@ public sealed class TransferSettingsUiTests
 
             Assert.True(window.ViewModel.Transfer.HasPreview);
             Assert.True(window.ViewModel.Transfer.HasIgnoredLegacyMaterials);
-            Assert.Equal(Localization.Format("Settings.TransferPreviewSummary", 1, 1), window.ViewModel.Transfer.PreviewSummary);
+            Assert.Equal(Localization.Format("Settings.TransferPreviewSummary", 1), window.ViewModel.Transfer.PreviewSummary);
             var notice = UiTestActions.Find<TextBlock>(window, "UserSettingsLegacyMaterialsNotice");
             Assert.True(notice.IsVisible);
             Assert.Equal(Localization.Get("Settings.TransferLegacyMaterialsIgnored"), notice.Text);
@@ -95,10 +93,10 @@ public sealed class TransferSettingsUiTests
             Assert.Same(effects, context.EffectScriptLibrary.Snapshot);
             var pendingPath = Path.Combine(context.PreferencesStore.DirectoryPath, ".settings-restore", "pending.aegisettings");
             var pending = await UserSettingsBundleStore.LoadAsync(pendingPath);
-            Assert.Equal(3, pending.SourceVersion);
+            Assert.Equal(UserSettingsBundleStore.CURRENT_VERSION, pending.SourceVersion);
             Assert.Equal(version == 1, pending.ColorTags is null);
             using var archive = ZipFile.OpenRead(pendingPath);
-            Assert.DoesNotContain(archive.Entries, entry => entry.FullName is "subtitle-styles.aegistyles" or "effect-scripts.json");
+            Assert.DoesNotContain(archive.Entries, entry => entry.FullName is "subtitle-styles.aegistyles" or "effect-scripts.json" or "export-presets.aegiexports");
         });
     }
 
@@ -120,7 +118,6 @@ public sealed class TransferSettingsUiTests
                     Volume = 0.15f,
                     Projects = preferences.Projects with { WorkspaceRoot = Path.Combine(outputDirectory, "ImportedProjects") }
                 },
-                ExportPresets = new() { Presets = [new(Guid.NewGuid(), "Imported", new())] },
                 Layouts = CreateLayout()
             };
             var path = Path.Combine(outputDirectory, "restore.aegisettings");
@@ -336,6 +333,7 @@ public sealed class TransferSettingsUiTests
         var files = UserSettingsBundleStore.SerializeFiles(settings);
         files.Add("subtitle-styles.aegistyles", "ignored style document"u8.ToArray());
         files.Add("effect-scripts.json", [0xFF]);
+        files.Add("export-presets.aegiexports", [0xFF]);
         files.Add("manifest.json", System.Text.Encoding.UTF8.GetBytes($"{{\"version\":{version}}}"));
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         foreach (var (name, bytes) in files)

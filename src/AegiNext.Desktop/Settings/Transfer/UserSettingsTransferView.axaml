@@ -6,21 +6,23 @@
   <ScrollViewer Name="TransferPage" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="16">
       <TextBlock Text="{Loc Key=Settings.TransferScope}" Classes="field" TextWrapping="Wrap" />
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Loc Key=Settings.TransferExport}" FontWeight="SemiBold" />
-          <Button Name="ExportUserSettingsButton" Command="{Binding ExportCommand}" HorizontalAlignment="Left">
-            <common:IconText IconKey="Export" Text="{Loc Key=Settings.Export}" />
-          </Button>
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TransferExport}" SeparatorThickness="0">
+            <Button Name="ExportUserSettingsButton" Command="{Binding ExportCommand}">
+              <common:IconText IconKey="Export" Text="{Loc Key=Settings.Export}" />
+            </Button>
+          </common:PropertyRowControl>
         </StackPanel>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Loc Key=Settings.TransferImport}" FontWeight="SemiBold" />
-          <Button Name="ImportUserSettingsButton" Command="{Binding ImportCommand}" HorizontalAlignment="Left">
-            <common:IconText IconKey="Import" Text="{Loc Key=Settings.TransferChooseFile}" />
-          </Button>
-          <StackPanel Name="UserSettingsImportPreview" IsVisible="{Binding HasPreview}" Spacing="12">
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TransferImport}" SeparatorThickness="0">
+            <Button Name="ImportUserSettingsButton" Command="{Binding ImportCommand}">
+              <common:IconText IconKey="Import" Text="{Loc Key=Settings.TransferChooseFile}" />
+            </Button>
+          </common:PropertyRowControl>
+          <StackPanel Name="UserSettingsImportPreview" Margin="0,8,0,6" IsVisible="{Binding HasPreview}" Spacing="12">
             <TextBlock Name="UserSettingsImportFileName" Text="{Binding FileName}" TextTrimming="CharacterEllipsis"
                        ToolTip.Tip="{Binding FileName}" />
             <TextBlock Name="UserSettingsImportSummary" Text="{Binding PreviewSummary}" TextWrapping="Wrap" Classes="field" />
@@ -31,7 +33,7 @@
                       IsChecked="{Binding KeepWorkspaceRoot, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" />
             <TextBlock Text="{Loc Key=Settings.TransferReplaceDescription}" Classes="field" TextWrapping="Wrap" />
             <Button Name="StageSettingsRestoreButton" Command="{Binding StageRestoreCommand}" Classes="accent"
-                    HorizontalAlignment="Left" Content="{Loc Key=Settings.TransferRestoreNextStart}" />
+                    HorizontalAlignment="Right" Content="{Loc Key=Settings.TransferRestoreNextStart}" />
           </StackPanel>
         </StackPanel>
       </Border>

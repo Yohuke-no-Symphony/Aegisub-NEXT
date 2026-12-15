@@ -1,5 +1,5 @@
-using AegiNext.Application.Presets;
 using AegiNext.Desktop.EffectLibrary.Transfer;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Desktop.Tests;
 
@@ -47,11 +47,11 @@ public sealed class EffectLibraryExportDialogViewModelTests
 
     /// <summary>Every time you open it, no materials are selected by default, and the package format is used. The tree structure is expanded, and only the snapshot personal materials are included.</summary>
     [Fact]
-    public void NewDialogStartsWithNoSelectionAndThreeExpandedPersonalRoots()
+    public void NewDialogStartsWithNoSelectionAndFourExpandedPersonalRoots()
     {
         var snapshot = EffectLibraryExportDialogTestData.Snapshot();
         using var model = new EffectLibraryExportDialogViewModel(snapshot, (_, _) => Task.FromResult(false));
-        Assert.Equal(3, model.Roots.Count);
+        Assert.Equal(4, model.Roots.Count);
         Assert.All(model.Roots, root => Assert.True(root.IsExpanded));
         Assert.Equal(4, model.TotalCount);
         Assert.Equal(4, model.VisibleCount);
@@ -68,6 +68,41 @@ public sealed class EffectLibraryExportDialogViewModelTests
         model.StyleRoot.IsChecked = true;
         using var reopened = new EffectLibraryExportDialogViewModel(snapshot, (_, _) => Task.FromResult(false));
         Assert.Equal(0, reopened.SelectedCount);
+    }
+
+    [Fact]
+    public async Task EncodingPresetsRemainIndependentOfOtherKindsAndExportInSnapshotOrderAcrossSearches()
+    {
+        var snapshot = EffectLibraryExportDialogTestData.Snapshot();
+        var first = new VideoExportPreset(snapshot.Styles.Presets[0].Id, "Zulu", new());
+        var second = new VideoExportPreset(Guid.NewGuid(), "Alpha", new() { Quality = 18 });
+        snapshot = snapshot with { ExportPresets = new() { Presets = [first, second] } };
+        EffectLibraryExportRequest? exported = null;
+        await using var model = new EffectLibraryExportDialogViewModel(snapshot, (request, _) =>
+        {
+            exported = request;
+            return Task.FromResult(false);
+        });
+
+        model.EffectRoot.Children[0].IsChecked = true;
+        model.SelectedFormat = EffectLibraryExportFormat.SOURCE;
+        model.SearchText = "alpha";
+        var presets = model.Roots[^1];
+        Assert.Same(second, Assert.Single(presets.Children).ExportPreset);
+        presets.IsChecked = true;
+        Assert.Equal(EffectLibraryExportFormat.PACKAGE, model.SelectedFormat);
+        model.SearchText = "zulu";
+        presets.IsChecked = true;
+        Assert.Equal(2, model.HiddenSelectedCount);
+        Assert.False(model.CanChangeFontExport);
+        await model.ExportSelectedCommand.ExecuteAsync(null);
+
+        Assert.Empty(exported!.Styles);
+        Assert.Single(exported.Effects);
+        Assert.Equal(new[] { first, second }, exported.ExportPresets.ToArray());
+        model.ClearSelectionCommand.Execute(null);
+        model.SelectAllCommand.Execute(null);
+        Assert.Equal(6, model.SelectedCount);
     }
 
     /// <summary>When styles and effects are shared through the Guid, they still represent different categories of choices. The search results do not match the original source code text.</summary>

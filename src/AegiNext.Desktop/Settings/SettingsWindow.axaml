@@ -1,13 +1,11 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:markup="using:Avalonia.Markup.Xaml.MarkupExtensions"
-        xmlns:shortcuts="using:AegiNext.Desktop.Shortcuts"
-        xmlns:presets="using:AegiNext.Core.Presets"
         xmlns:controls="using:AegiNext.Desktop.Controls.Common"
         xmlns:settings="using:AegiNext.Desktop.Settings"
+        xmlns:timelinePages="using:AegiNext.Desktop.Settings.Timeline"
         xmlns:appearance="using:AegiNext.Desktop.Settings.Appearance"
         xmlns:shortcutPages="using:AegiNext.Desktop.Settings.Shortcuts"
-        xmlns:exportPages="using:AegiNext.Desktop.Settings.Export"
         xmlns:transferPages="using:AegiNext.Desktop.Settings.Transfer"
         xmlns:colorPages="using:AegiNext.Desktop.Settings.Colors"
         xmlns:colorTagPages="using:AegiNext.Desktop.Settings.ColorTags"
@@ -27,158 +25,147 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource PreviewBackground}">
   <Window.Styles>
     <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <StyleInclude Source="/Styling/SettingsWindowStyles.axaml" />
   </Window.Styles>
   <Grid RowDefinitions="Auto,*">
     <controls:WindowTitleBar Name="SettingsTitleBar" Title="{Binding Title}" />
     <Grid Grid.Row="1" ColumnDefinitions="208,*">
-      <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,1,0" Padding="12,16">
-        <Grid RowDefinitions="Auto,*" RowSpacing="16">
-          <TextBlock Classes="heading" Text="{Loc Key=Settings.Settings}" Margin="12,0" FontSize="20" FontWeight="SemiBold" />
-          <ListBox Name="Navigation" Grid.Row="1" IsEnabled="{Binding IsNavigationAvailable}"
-                   Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   SelectedValueBinding="{markup:CompiledBinding DataContext, DataType={x:Type ListBoxItem}}"
-                   SelectedValue="{Binding CurrentPage, Mode=TwoWay}">
-            <ListBox.ItemsPanel>
-              <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.Styles>
-              <Style Selector="ListBoxItem">
-                <Setter Property="Padding" Value="10,6" />
-                <Setter Property="MinHeight" Value="32" />
-                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-              </Style>
-              <Style Selector="ListBoxItem.navigation-section">
-                <Setter Property="Padding" Value="10,0" />
-                <Setter Property="MinHeight" Value="28" />
-                <Setter Property="Margin" Value="0,10,0,0" />
-                <Setter Property="IsEnabled" Value="False" />
-                <Setter Property="Focusable" Value="False" />
-                <Setter Property="IsHitTestVisible" Value="False" />
-              </Style>
-              <Style Selector="ListBoxItem.navigation-section.first">
-                <Setter Property="Margin" Value="0" />
-              </Style>
-              <Style Selector="TextBlock.navigation-section-title">
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-              </Style>
-              <Style Selector="TextBlock">
-                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-              </Style>
-            </ListBox.Styles>
-            <ListBoxItem Classes="navigation-section first">
-              <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationGeneral}" />
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.APPEARANCE}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="ThemeLightDark" />
-                <TextBlock Text="{Loc Key=Settings.Appearance}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.COLORS}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Palette" />
-                <TextBlock Text="{Loc Key=Settings.Colors}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.SHORTCUTS}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Keyboard" />
-                <TextBlock Text="{Loc Key=Settings.Shortcuts}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.TASKS}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="FormatListBulleted" />
-                <TextBlock Text="{Loc Key=Settings.Tasks}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.UPDATES}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Update" />
-                <TextBlock Text="{Loc Key=Settings.Updates}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.MCP}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Connection" />
-                <TextBlock Text="{Loc Key=Settings.Mcp}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem Classes="navigation-section">
-              <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationSubtitles}" />
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.SUBTITLE_COLOR_TAGS}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="TagOutline" />
-                <TextBlock Text="{Loc Key=Settings.SubtitleColorTags}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.KOUMORI}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Waveform" />
-                <TextBlock Text="{Loc Key=Settings.Koumori}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.TIMING_POST_PROCESSOR}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="ClockOutline" />
-                <TextBlock Text="{Loc Key=Settings.TimingNavigation}" VerticalAlignment="Center"
-                           ToolTip.Tip="{Loc Key=Settings.TimingPostProcessor}" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem Classes="navigation-section">
-              <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationMedia}" />
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.MEDIA}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="PlayBoxOutline" />
-                <TextBlock Text="{Loc Key=Settings.Media}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.PREVIEW}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Play" />
-                <TextBlock Text="{Loc Key=Settings.Preview}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.AUDIO_ANALYSIS}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Waveform" />
-                <TextBlock Text="{Loc Key=Settings.AudioAnalysis}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem Classes="navigation-section">
-              <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationProjectData}" />
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.PROJECTS}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="FolderOpenOutline" />
-                <TextBlock Text="{Loc Key=Settings.Projects}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.EXPORT_PRESETS}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Export" />
-                <TextBlock Text="{Loc Key=Settings.ExportPresets}" VerticalAlignment="Center" />
-              </StackPanel>
-            </ListBoxItem>
-            <ListBoxItem DataContext="{x:Static settings:SettingsPage.TRANSFER}">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <materialIcons:MaterialIcon Width="18" Height="18" Kind="Import" />
-                <TextBlock Text="{Loc Key=Settings.TransferNavigation}" VerticalAlignment="Center"
-                           ToolTip.Tip="{Loc Key=Settings.Transfer}" />
-              </StackPanel>
-            </ListBoxItem>
-          </ListBox>
-        </Grid>
+      <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,1,0" Padding="12">
+        <ListBox Name="Navigation" IsEnabled="{Binding IsNavigationAvailable}"
+                 Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 SelectedValueBinding="{markup:CompiledBinding DataContext, DataType={x:Type ListBoxItem}}"
+                 SelectedValue="{Binding CurrentPage, Mode=TwoWay}">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Padding" Value="10,6" />
+              <Setter Property="MinHeight" Value="32" />
+              <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+            <Style Selector="ListBoxItem.navigation-section">
+              <Setter Property="Padding" Value="10,0" />
+              <Setter Property="MinHeight" Value="26" />
+              <Setter Property="Margin" Value="0,8,0,0" />
+              <Setter Property="IsEnabled" Value="False" />
+              <Setter Property="Focusable" Value="False" />
+              <Setter Property="IsHitTestVisible" Value="False" />
+            </Style>
+            <Style Selector="ListBoxItem.navigation-section.first">
+              <Setter Property="Margin" Value="0" />
+            </Style>
+            <Style Selector="TextBlock.navigation-section-title">
+              <Setter Property="FontSize" Value="12" />
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
+              <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style Selector="TextBlock">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            </Style>
+          </ListBox.Styles>
+          <ListBoxItem Classes="navigation-section first">
+            <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationGeneral}" />
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.APPEARANCE}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="CogOutline" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.General}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.COLORS}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Palette" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Colors}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.SHORTCUTS}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Keyboard" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Shortcuts}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.MCP}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Connection" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Mcp}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem Classes="navigation-section">
+            <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationSubtitles}" />
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.TIMELINE}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Timeline" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Timeline}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.SUBTITLE_COLOR_TAGS}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="TagOutline" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.SubtitleColorTags}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.KOUMORI}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Waveform" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Koumori}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.TIMING_POST_PROCESSOR}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="ClockOutline" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.TimingNavigation}" VerticalAlignment="Center"
+                         ToolTip.Tip="{Loc Key=Settings.TimingPostProcessor}" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem Classes="navigation-section">
+            <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationMedia}" />
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.MEDIA}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="PlayBoxOutline" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Media}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.AUDIO_ANALYSIS}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Waveform" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.AudioAnalysis}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem Classes="navigation-section">
+            <TextBlock Classes="navigation-section-title" Text="{Loc Key=Settings.NavigationProjectData}" />
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.PROJECTS}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="FolderOpenOutline" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Projects}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.TRANSFER}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Import" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.TransferNavigation}" VerticalAlignment="Center"
+                         ToolTip.Tip="{Loc Key=Settings.Transfer}" />
+            </Grid>
+          </ListBoxItem>
+        </ListBox>
       </Border>
-      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="24,20" RowSpacing="16">
-        <TextBlock Name="PageTitle" Classes="heading" Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold" />
-        <Grid Grid.Row="1" IsVisible="{Binding IsAppearanceVisible}">
-          <appearance:AppearanceSettingsView Name="AppearanceView" DataContext="{Binding Appearance}"
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="24,20">
+        <TextBlock Name="PageTitle" Margin="0,0,0,16" Classes="heading" Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold" />
+        <ScrollViewer Grid.Row="1" Name="AppearancePage" IsVisible="{Binding IsAppearanceVisible}"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="16">
+            <appearance:AppearanceSettingsView Name="AppearanceView" DataContext="{Binding Appearance}" />
+            <taskPages:TaskSettingsView Name="TasksView" DataContext="{Binding Tasks}"
+                                        IsVisible="{Binding $parent[ScrollViewer].IsVisible}" />
+            <updatePages:UpdateSettingsView Name="UpdatesView" DataContext="{Binding Updates}" />
+          </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" IsVisible="{Binding IsTimelineVisible}">
+          <timelinePages:TimelineSettingsView Name="TimelineView" DataContext="{Binding Appearance}"
                                              IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsShortcutsVisible}">
@@ -193,33 +180,26 @@
           <colorTagPages:SubtitleColorTagsSettingsView Name="ColorTagsView" DataContext="{Binding ColorTags}"
                                                      IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsMediaVisible}">
-          <mediaPages:MediaSettingsView Name="MediaView" DataContext="{Binding Media}"
-                                       IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
+        <ScrollViewer Grid.Row="1" Name="MediaPage" IsVisible="{Binding IsMediaVisible}"
+                      HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="16">
+            <mediaPages:MediaSettingsView Name="MediaView" DataContext="{Binding Media}"
+                                         IsVisible="{Binding $parent[ScrollViewer].IsVisible}" />
+            <previewPages:PreviewSettingsView Name="PreviewView" DataContext="{Binding Preview}"
+                                             IsVisible="{Binding $parent[ScrollViewer].IsVisible}" />
+          </StackPanel>
+        </ScrollViewer>
         <Grid Grid.Row="1" IsVisible="{Binding IsProjectsVisible}">
           <projectPages:ProjectSettingsView Name="ProjectsView" DataContext="{Binding Projects}"
-                                           IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsPreviewVisible}">
-          <previewPages:PreviewSettingsView Name="PreviewView" DataContext="{Binding Preview}"
                                            IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsTimingPostProcessorVisible}">
           <timingPages:TimingPostProcessorSettingsView Name="TimingPostProcessorView" DataContext="{Binding TimingPostProcessor}"
                                                      IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsExportPresetsVisible}">
-          <exportPages:ExportSettingsView Name="ExportPresetsView" DataContext="{Binding ExportPresets}"
-                                          IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsTransferVisible}">
           <transferPages:UserSettingsTransferView Name="TransferView" DataContext="{Binding Transfer}"
                                                  IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsTasksVisible}">
-          <taskPages:TaskSettingsView Name="TasksView" DataContext="{Binding Tasks}"
-                                     IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsKoumoriVisible}">
           <speechPages:SpeechAnalysisSettingsView Name="SpeechAnalysisView" DataContext="{Binding SpeechAnalysis}"
@@ -232,11 +212,7 @@
           <audioPages:AudioAnalysisSettingsView Name="AudioAnalysisView" DataContext="{Binding AudioAnalysis}"
                                                IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
-        <Grid Grid.Row="1" IsVisible="{Binding IsUpdatesVisible}">
-          <updatePages:UpdateSettingsView Name="UpdatesView" DataContext="{Binding Updates}"
-                                         IsVisible="{Binding $parent[Grid].IsVisible}" />
-        </Grid>
-        <TextBlock Name="SettingsError" Grid.Row="2" Text="{Binding Error}"
+        <TextBlock Name="SettingsError" Margin="0,16,0,0" Grid.Row="2" Text="{Binding Error}"
                    Foreground="{DynamicResource PreviewError}" IsVisible="{Binding HasError}" TextWrapping="Wrap"
                    MaxHeight="64" TextTrimming="CharacterEllipsis" />
       </Grid>

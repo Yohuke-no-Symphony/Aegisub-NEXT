@@ -12,7 +12,7 @@ Each addition creates an independent instance with a source snapshot. Project fi
 
 Row order saves with the project as a unified effect stack, evaluated from bottom to top. A manual animation row writes its sampled value at that position; a script instance combines its channels with the values reached so far. Moving a manual row across a script instance can change the result, just as reordering instances does. Each text range retains its local geometry hierarchy.
 
-Open **Edit → Effect Library → Effect Scripts** to create or edit templates. Builtin source is read-only, while its preview parameters remain adjustable. **Validate** reports source locations and **Locate Error** moves the caret. Completion opens while typing or with Cmd/Ctrl + Space; arrows select, Enter/Tab insert, and Esc dismisses.
+Open **Edit → Resource Library → Effect Scripts → My scripts** to create or edit personal scripts. The **Built-in** tab lets you inspect source and adjust preview parameters. **Validate script** reports source locations and **Locate Error** moves the caret. Completion opens while typing or with Cmd/Ctrl + Space. Arrows select, Enter/Tab insert, and Esc dismisses.
 
 All new scripts use **version 3**. Earlier source versions must be rewritten; older native projects still retain their existing manual animation.
 
@@ -22,7 +22,7 @@ Select one script to loop its current source, including unsaved edits. Adjust **
 
 Use play/pause, loop, and the position slider to inspect a frame. Space toggles playback in the preview area; text inputs retain normal space input. Cmd/Ctrl + wheel zooms and left drag pans. Leaving the page pauses playback. Source changes update after about 200 ms; errors stay local to preview. Correct invalid parameter input or press Esc to restore only that field.
 
-The export dialog shares saved personal materials without saving an editor draft. **Export source…** also permits builtin source. See [Share styles and scripts](workbench.md#share-styles-and-scripts).
+The export dialog reads saved resources when it opens. Save draft edits first to include them. Select personal or built-in scripts and choose **Import & Export → Export source…** to share their source. See [Export resources](workbench.md#export-resources).
 
 ## Parameters and control flow
 

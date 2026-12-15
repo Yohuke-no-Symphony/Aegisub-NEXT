@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using AegiNext.Desktop.EffectLibrary.Effects;
+using AegiNext.Desktop.EffectLibrary.ExportPresets;
 using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.EffectLibrary.Transfer;
 using AegiNext.Desktop.EffectLibrary.Voices;
@@ -26,6 +27,7 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         preferences.Validate();
         Styles.PropertyChanged += OnPageChanged;
         Effects.PropertyChanged += OnPageChanged;
+        ExportPresets.PropertyChanged += OnPageChanged;
         Transfer.PropertyChanged += OnPageChanged;
         Voices.PropertyChanged += OnPageChanged;
     }
@@ -34,15 +36,24 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
     public EffectScriptLibraryViewModel Effects { get; } = new();
     public EffectLibraryTransferViewModel Transfer { get; } = new();
     public VoiceLibraryViewModel Voices { get; } = new();
+    public ExportSettingsViewModel ExportPresets { get; } = new();
+    public bool IsExportPresetsVisible => CurrentPage == EffectLibraryPage.EXPORT_PRESETS;
     public string Title => title;
     public bool IsNavigationAvailable => !navigating;
-    public bool HasUnsavedTemplates => Styles.IsDirty || Effects.IsDirty;
+    public string? SelectedScriptsLabel => SelectionLabel(Effects.SelectedEffect?.Name, Effects.SelectedIds.Length);
+    public string? SelectedPresetsLabel => SelectionLabel(ExportPresets.SelectedPreset?.Name, ExportPresets.SelectedIds.Length);
+
+    private static string? SelectionLabel(string? name, int count) =>
+        count > 1 ? Localization.Format("EffectLibrary.SelectedItems", count) : name;
+
+    public bool HasUnsavedTemplates => Styles.IsDirty || Effects.IsDirty || Voices.IsDirty || ExportPresets.IsDirty;
     public bool IsStylesVisible => CurrentPage == EffectLibraryPage.STYLES;
     public bool IsEffectsVisible => CurrentPage == EffectLibraryPage.EFFECTS;
     public bool IsTransferVisible => CurrentPage == EffectLibraryPage.TRANSFER;
     public bool IsVoicesVisible => CurrentPage == EffectLibraryPage.VOICES;
     public string PageTitle => Localization.Get("EffectLibrary." + (CurrentPage switch
     {
+        EffectLibraryPage.EXPORT_PRESETS => "ExportPresets",
         EffectLibraryPage.STYLES => "Styles",
         EffectLibraryPage.EFFECTS => "Effects",
         EffectLibraryPage.VOICES => "Voices",
@@ -50,6 +61,7 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
     }));
     public string? InlineError => backgroundError ?? loadError ?? (CurrentPage switch
     {
+        EffectLibraryPage.EXPORT_PRESETS => ExportPresets.Error,
         EffectLibraryPage.STYLES => Styles.Error,
         EffectLibraryPage.EFFECTS => Effects.Error,
         EffectLibraryPage.VOICES => Voices.MigrationError,
@@ -58,6 +70,23 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
     public bool HasInlineError => !string.IsNullOrWhiteSpace(InlineError);
     public string? Error => operationError ?? InlineError ?? (CurrentPage == EffectLibraryPage.VOICES ? Voices.Error : null);
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
+    internal Func<Guid>? GetRevision { get; set; }
+    internal Func<LibraryListOrder, IReadOnlyList<Guid>, Task>? SaveOrderAsync { get; set; }
+    internal Task OrderCompletion { get; private set; } = Task.CompletedTask;
+
+    internal void Move(LibraryListOrder order, int boundary)
+    {
+        if (GetRevision?.Invoke() != order.Revision || !OrderCompletion.IsCompleted || SaveOrderAsync is null)
+        {
+            return;
+        }
+        var updated = LibraryListOrder.Insert(order.Ids, order.Selection, boundary);
+        if (!order.Ids.SequenceEqual(updated))
+        {
+            OrderCompletion = SaveOrderAsync(order, updated);
+        }
+    }
+
     internal Task NavigationCompletion { get; private set; } = Task.CompletedTask;
 
     public EffectLibraryPage CurrentPage
@@ -111,7 +140,24 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
                     return false;
                 }
             }
+            else if (CurrentPage == EffectLibraryPage.VOICES)
+            {
+                await Voices.SelectionCompletion;
+                if (!await Voices.PrepareToLeaveAsync())
+                {
+                    return false;
+                }
+            }
+            else if (CurrentPage == EffectLibraryPage.EXPORT_PRESETS)
+            {
+                await ExportPresets.SelectionCompletion;
+                if (ExportPresets.SaveDraftAsync is not null && !await ExportPresets.PrepareToLeaveAsync())
+                {
+                    return false;
+                }
+            }
             pageIndex = (int)page;
+            OnPropertyChanged(nameof(IsExportPresetsVisible));
             OnPropertyChanged(nameof(IsStylesVisible));
             OnPropertyChanged(nameof(IsEffectsVisible));
             OnPropertyChanged(nameof(IsTransferVisible));
@@ -165,15 +211,26 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
     {
         Styles.RefreshLanguage();
         Effects.RefreshLanguage();
+        ExportPresets.RefreshLanguage();
         Transfer.RefreshLanguage();
         Voices.RefreshLanguage();
         SetProperty(ref title, Localization.Get("EffectLibrary.Title"), nameof(Title));
+        OnPropertyChanged(nameof(SelectedScriptsLabel));
+        OnPropertyChanged(nameof(SelectedPresetsLabel));
         OnPropertyChanged(nameof(PageTitle));
         RefreshError();
     }
 
     private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (sender == Effects && e.PropertyName is nameof(Effects.SelectedEffect) or nameof(Effects.SelectedIds))
+        {
+            OnPropertyChanged(nameof(SelectedScriptsLabel));
+        }
+        if (sender == ExportPresets && e.PropertyName is nameof(ExportPresets.SelectedPreset) or nameof(ExportPresets.SelectedIds))
+        {
+            OnPropertyChanged(nameof(SelectedPresetsLabel));
+        }
         if (e.PropertyName == nameof(Error))
         {
             operationError = null;

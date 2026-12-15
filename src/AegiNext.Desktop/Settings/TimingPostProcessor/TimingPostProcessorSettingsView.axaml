@@ -2,6 +2,7 @@
              xmlns:timing="using:AegiNext.Desktop.Settings.TimingPostProcessor"
              xmlns:inputs="using:AegiNext.Desktop.Controls"
              xmlns:icons="using:Material.Icons.Avalonia"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.TimingPostProcessor.TimingPostProcessorSettingsView"
              x:DataType="timing:TimingPostProcessorSettingsViewModel" Classes="business-surface">
   <Grid RowDefinitions="*,Auto" RowSpacing="12">
@@ -9,12 +10,12 @@
       <Border Name="TimingPostProcessorStylesCard" Classes="card" Padding="8">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
           <TextBlock Text="{Loc Key=Settings.TimingApplyToStyles}" TextWrapping="Wrap" FontWeight="SemiBold" />
-          <ListBox Name="TimingPostProcessorStylesList" Grid.Row="1" ItemsSource="{Binding Styles}" SelectedItem="{Binding SelectedStyle, Mode=TwoWay}" Background="Transparent">
+          <ListBox Classes="library-list" Name="TimingPostProcessorStylesList" Grid.Row="1" ItemsSource="{Binding Styles}" SelectedItem="{Binding SelectedStyle, Mode=TwoWay}">
             <ListBox.Resources>
               <x:Double x:Key="CheckBoxMinHeight">24</x:Double>
             </ListBox.Resources>
             <ListBox.Styles>
-              <Style Selector="ListBoxItem">
+              <Style Selector="ListBox.library-list ListBoxItem">
                 <Setter Property="MinHeight" Value="26" />
                 <Setter Property="Padding" Value="4,1" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -46,33 +47,44 @@
         </Grid>
       </Border>
       <ScrollViewer Name="TimingPostProcessorParametersScrollViewer" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="8">
-          <Border Classes="card" Padding="12">
-            <StackPanel Spacing="6">
-              <TextBlock Text="{Loc Key=Settings.TimingLead}" FontWeight="SemiBold" />
+        <StackPanel Spacing="16">
+          <Border Classes="card settings-group">
+            <StackPanel Margin="0,0,0,6">
+              <TextBlock Text="{Loc Key=Settings.TimingLead}" Classes="settings-title" />
               <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                 <StackPanel Spacing="4">
-                  <CheckBox IsChecked="{Binding LeadInEnabled, Mode=TwoWay}" AutomationProperties.Name="{Loc Key=Settings.TimingLeadIn}">
-                    <inputs:NumericDragLabel Name="LeadInMillisecondsInputTitle" Text="{Loc Key=Settings.TimingLeadIn}"
-                                             Input="{Binding #LeadInMillisecondsInput}" />
-                  </CheckBox>
+                  <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+                    <common:PropertyRowControl.Header>
+                      <inputs:NumericDragLabel Name="LeadInMillisecondsInputTitle" Text="{Loc Key=Settings.TimingLeadIn}"
+                                               TextWrapping="Wrap" Input="{Binding #LeadInMillisecondsInput}" />
+                    </common:PropertyRowControl.Header>
+                    <ToggleSwitch Name="TimingLeadInSwitch" Classes="settings-switch" IsChecked="{Binding LeadInEnabled, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Loc Key=Settings.TimingLeadIn}" />
+                  </common:PropertyRowControl>
                   <inputs:NumericDraftInput Name="LeadInMillisecondsInput" RawText="{Binding LeadInMillisecondsText, Mode=TwoWay}"
                       IsEnabled="{Binding LeadInEnabled}" Minimum="0" Maximum="2147483647" Increment="1" FormatString="0" PreserveDoublePrecision="True" />
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="4">
-                  <CheckBox IsChecked="{Binding LeadOutEnabled, Mode=TwoWay}" AutomationProperties.Name="{Loc Key=Settings.TimingLeadOut}">
-                    <inputs:NumericDragLabel Name="LeadOutMillisecondsInputTitle" Text="{Loc Key=Settings.TimingLeadOut}"
-                                             Input="{Binding #LeadOutMillisecondsInput}" />
-                  </CheckBox>
+                  <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+                    <common:PropertyRowControl.Header>
+                      <inputs:NumericDragLabel Name="LeadOutMillisecondsInputTitle" Text="{Loc Key=Settings.TimingLeadOut}"
+                                               TextWrapping="Wrap" Input="{Binding #LeadOutMillisecondsInput}" />
+                    </common:PropertyRowControl.Header>
+                    <ToggleSwitch Name="TimingLeadOutSwitch" Classes="settings-switch" IsChecked="{Binding LeadOutEnabled, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Loc Key=Settings.TimingLeadOut}" />
+                  </common:PropertyRowControl>
                   <inputs:NumericDraftInput Name="LeadOutMillisecondsInput" RawText="{Binding LeadOutMillisecondsText, Mode=TwoWay}"
                       IsEnabled="{Binding LeadOutEnabled}" Minimum="0" Maximum="2147483647" Increment="1" FormatString="0" PreserveDoublePrecision="True" />
                 </StackPanel>
               </Grid>
             </StackPanel>
           </Border>
-          <Border Classes="card" Padding="12">
-            <StackPanel Spacing="6">
-              <CheckBox Content="{Loc Key=Settings.TimingAdjacency}" IsChecked="{Binding AdjacencyEnabled, Mode=TwoWay}" FontWeight="SemiBold" />
+          <Border Classes="card settings-group">
+            <StackPanel Margin="0,0,0,6">
+              <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimingAdjacency}" SeparatorThickness="0">
+                <ToggleSwitch Name="TimingPostProcessorAdjacencySwitch" Classes="settings-switch" IsChecked="{Binding AdjacencyEnabled, Mode=TwoWay}"
+                              AutomationProperties.Name="{Loc Key=Settings.TimingAdjacency}" />
+              </common:PropertyRowControl>
               <StackPanel Spacing="6" IsEnabled="{Binding AdjacencyEnabled}">
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                   <StackPanel Spacing="4">
@@ -95,10 +107,12 @@
               </StackPanel>
             </StackPanel>
           </Border>
-          <Border Classes="card" Padding="12" ToolTip.Tip="{Loc Key=Settings.TimingKeyframeHint}">
-            <StackPanel Spacing="6">
-              <CheckBox Name="TimingPostProcessorKeyframeSnapCheck" Content="{Loc Key=Settings.TimingKeyframeSnap}"
-                        IsChecked="{Binding KeyframeSnapEnabled, Mode=TwoWay}" FontWeight="SemiBold" />
+          <Border Classes="card settings-group" ToolTip.Tip="{Loc Key=Settings.TimingKeyframeHint}">
+            <StackPanel Margin="0,0,0,6">
+              <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.TimingKeyframeSnap}" SeparatorThickness="0">
+                <ToggleSwitch Name="TimingPostProcessorKeyframeSnapSwitch" Classes="settings-switch" IsChecked="{Binding KeyframeSnapEnabled, Mode=TwoWay}"
+                              AutomationProperties.Name="{Loc Key=Settings.TimingKeyframeSnap}" />
+              </common:PropertyRowControl>
               <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6" IsEnabled="{Binding KeyframeSnapEnabled}">
                 <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
                   <inputs:NumericDragLabel Name="StartBeforeMillisecondsInputTitle" Text="{Loc Key=Settings.TimingStartBefore}" TextWrapping="Wrap" Input="{Binding #StartBeforeMillisecondsInput}" />
@@ -127,7 +141,7 @@
       </ScrollViewer>
     </Grid>
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding Status}" IsVisible="{Binding !!Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
       <Button Name="UnlinkTimingPostProcessorButton" Grid.Column="1" Content="{Loc Key=Settings.TimingUnlink}"
               Command="{Binding UnlinkCommand}" />
       <Button Name="AssociateTimingPostProcessorButton" Grid.Column="2" Content="{Loc Key=Settings.TimingAssociate}"

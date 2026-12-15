@@ -1,7 +1,8 @@
 using AegiNext.Application;
+using AegiNext.Application.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
-using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Export;
@@ -30,9 +31,9 @@ public sealed class ExportSettingsUiTests
             VideoBitrate = 12345000
         };
         var original = new VideoExportPreset(Guid.NewGuid(), "Windows GPU", settings);
-        await WithSettingsAsync(async (context, _, window, _, directory) =>
+        await WithLibraryAsync(async (context, _, window, _, _) =>
         {
-            var path = Path.Combine(directory, "export-presets.aegiexports");
+            var path = context.EffectLibrary.ManifestPath;
             var bytes = await File.ReadAllBytesAsync(path);
             var model = window.ViewModel.ExportPresets;
             var toggle = UiTestActions.Find<CheckBox>(window, "HardwareEncoderToggle");
@@ -63,7 +64,7 @@ public sealed class ExportSettingsUiTests
     public async Task EditingAndRenamingPresetPersistsCompleteConfigurationWithOriginalId()
     {
         var original = new VideoExportPreset(Guid.NewGuid(), "Original", new());
-        await WithSettingsAsync(async (context, coordinator, window, _, directory) =>
+        await WithLibraryAsync(async (context, coordinator, window, _, _) =>
         {
             UiTestActions.SetText(UiTestActions.Find<TextBox>(window, "ExportPresetNameInput"), "Renamed 字幕");
             UiTestActions.Find<NumericDraftInput>(window, "QualityInput").RawText = "17";
@@ -84,12 +85,13 @@ public sealed class ExportSettingsUiTests
             Assert.Equal(original.Id, saved.Id);
             Assert.Equal("Renamed 字幕", saved.Name);
             Assert.Equal(CreateSettings() with { Preset = "veryslow" }, saved.Settings);
-            var persisted = await VideoExportPresetStore.LoadAsync(Path.Combine(directory, "export-presets.aegiexports"));
-            Assert.Equal(saved, Assert.Single(persisted.Presets));
+            using var reloaded = new EffectLibraryRepository(context.EffectLibrary.DirectoryPath);
+            await reloaded.LoadAsync();
+            Assert.Equal(saved, Assert.Single(reloaded.Snapshot.ExportPresets.Presets));
             Assert.False(window.ViewModel.ExportPresets.IsDirty);
             Assert.Equal(saved.Id, window.ViewModel.ExportPresets.SelectedPreset?.Id);
             Assert.False(window.ViewModel.HasError);
-            UiTestCapture.CaptureExportPanel(window, "settings-edited-preset");
+            UiTestCapture.CaptureExportPanel(window, "library-edited-preset");
         }, original);
     }
 
@@ -100,7 +102,7 @@ public sealed class ExportSettingsUiTests
     public async Task MultipleFileImportIsAtomicAndPreservesAllParameters(bool corruptSecondFile)
     {
         var existing = new VideoExportPreset(Guid.NewGuid(), "Existing", new());
-        await WithSettingsAsync(async (context, coordinator, window, dialogs, directory) =>
+        await WithLibraryAsync(async (context, coordinator, window, dialogs, directory) =>
         {
             var first = new VideoExportPreset(Guid.NewGuid(), "Hardware", CreateSettings());
             var second = new VideoExportPreset(Guid.NewGuid(), "Software", new()
@@ -120,36 +122,78 @@ public sealed class ExportSettingsUiTests
                 await VideoExportPresetStore.SaveAsync(new() { Presets = [second] }, secondPath);
             }
             dialogs.Inner.OpenPaths = [firstPath, secondPath];
-            var before = context.ExportPresetLibrary.Snapshot;
-            var libraryPath = Path.Combine(directory, "export-presets.aegiexports");
+            var before = context.EffectLibrary.Snapshot;
+            var libraryPath = context.EffectLibrary.ManifestPath;
             var bytes = await File.ReadAllBytesAsync(libraryPath);
 
-            UiTestActions.Click(window, "ImportExportPresetsButton");
-            if (corruptSecondFile)
-            {
-                var error = await UiTestActions.WaitForMessageBoxAsync(window, coordinator.ExportCompletion);
-                UiTestActions.Click(error, "MessageBoxOkButton");
-            }
-            await coordinator.ExportCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
+            UiTestActions.Click(window, "ImportEffectLibraryButton");
+            await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
+            var transfer = window.ViewModel.Transfer;
+            Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
             Assert.Equal(1, dialogs.InputRequests);
+            Assert.Contains("*.aegiexports", dialogs.Inner.OpenFilesPatterns!);
+            Assert.Same(before, context.EffectLibrary.Snapshot);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(libraryPath));
+            Assert.Single(window.ViewModel.ExportPresets.ExportPresets);
             Assert.False(window.ViewModel.ExportPresets.IsBusy);
             if (corruptSecondFile)
             {
-                Assert.Same(before, context.ExportPresetLibrary.Snapshot);
-                Assert.Equal(bytes, await File.ReadAllBytesAsync(libraryPath));
-                Assert.Single(window.ViewModel.ExportPresets.ExportPresets);
-                Assert.False(window.ViewModel.HasError);
+                Assert.False(transfer.HasPreview);
+                Assert.NotNull(transfer.Error);
+                Assert.Equal("EffectLibrary.Transfer", Assert.Single(dialogs.Inner.Errors).TitleKey);
+                return;
             }
-            else
+
+            Assert.Null(transfer.Error);
+            Assert.Equal(new[] { first.Name, second.Name }, transfer.Rows.Select(row => row.Name));
+            Assert.All(transfer.Rows, row =>
             {
-                Assert.Equal(3, context.ExportPresetLibrary.Snapshot.Presets.Length);
-                Assert.Contains(first, context.ExportPresetLibrary.Snapshot.Presets);
-                Assert.Contains(second, context.ExportPresetLibrary.Snapshot.Presets);
-                Assert.Equal(3, window.ViewModel.ExportPresets.ExportPresets.Length);
-                Assert.False(window.ViewModel.HasError);
-            }
+                Assert.Equal(EffectLibraryItemKind.EXPORT_PRESET, row.Row.Kind);
+                Assert.Equal(EffectLibraryImportDecision.IMPORT, row.Decision);
+            });
+
+            UiTestActions.Click(window, "CommitEffectLibraryImportButton");
+            await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var expected = new[] { existing, first, second };
+            Assert.False(transfer.HasPreview);
+            Assert.Null(transfer.Error);
+            Assert.Empty(dialogs.Inner.Errors);
+            Assert.Equal(expected, context.ExportPresetLibrary.Snapshot.Presets);
+            Assert.Equal(expected, window.ViewModel.ExportPresets.ExportPresets);
+            using var reloaded = new EffectLibraryRepository(context.EffectLibrary.DirectoryPath);
+            await reloaded.LoadAsync();
+            Assert.Equal(expected, reloaded.Snapshot.ExportPresets.Presets);
         }, existing);
+    }
+
+    /// <summary>The toolbar opens the shared export selection tree with the complete saved library and leaves the current draft intact.</summary>
+    [AvaloniaFact]
+    public async Task ToolbarExportOpensSharedResourcePickerWithSavedPresets()
+    {
+        var first = new VideoExportPreset(Guid.NewGuid(), "First", new());
+        var second = new VideoExportPreset(Guid.NewGuid(), "Second", CreateSettings());
+        await WithLibraryAsync(async (context, coordinator, window, dialogs, _) =>
+        {
+            var snapshot = context.EffectLibrary.Snapshot;
+            var model = window.ViewModel.ExportPresets;
+            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
+            model.Name = "Unsaved name";
+
+            UiTestActions.Click(window, "ExportEffectLibraryButton");
+            await coordinator.TransferCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(1, dialogs.Inner.ExportDialogRequests);
+            Assert.Same(snapshot, dialogs.Inner.ExportDialogSnapshot);
+            Assert.Equal(new[] { first, second }, snapshot.ExportPresets.Presets);
+            Assert.Equal(0, dialogs.Inner.SaveCount);
+            Assert.Equal(0, dialogs.Inner.PresetConfirmationRequests);
+            Assert.Same(snapshot, context.EffectLibrary.Snapshot);
+            Assert.Equal("Unsaved name", model.Name);
+            Assert.True(model.IsDirty);
+        }, first, second);
     }
 
     /// <summary>Exporting in bulk freezes the saved configurations of the selected items before the file selector is opened, and only one file is generated.</summary>
@@ -159,7 +203,7 @@ public sealed class ExportSettingsUiTests
         var presets = Enumerable.Range(1, 3).Select(index =>
             new VideoExportPreset(Guid.NewGuid(), $"Preset {index}", CreateSettings() with { VideoBitrate = index * 4000000 }))
             .ToArray();
-        await WithSettingsAsync(async (context, coordinator, window, dialogs, directory) =>
+        await WithLibraryAsync(async (context, coordinator, window, dialogs, directory) =>
         {
             var model = window.ViewModel.ExportPresets;
             Assert.True(await model.SelectPresetsAsync(presets[0].Id, [presets[0].Id, presets[2].Id]));
@@ -168,13 +212,15 @@ public sealed class ExportSettingsUiTests
             var pending = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             dialogs.PendingOutput = pending;
             var output = Path.Combine(directory, "batch.aegiexports");
-            UiTestActions.Click(window, "ExportExportPresetsButton");
+            Assert.True(model.ExportCommand.CanExecute(null));
+            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
+            UiTestActions.Click(window, "ExportSelectedPresetsButton");
             var completion = coordinator.ExportCompletion;
             try
             {
                 await dialogs.OutputShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
                 Assert.True(model.IsBusy);
-                Assert.False(UiTestActions.Find<Button>(window, "ImportExportPresetsButton").IsEffectivelyEnabled);
+                Assert.False(UiTestActions.Find<Button>(window, "ExportSelectedPresetsButton").IsEffectivelyEnabled);
                 var changed = presets[0] with { Name = "Changed after picker", Settings = presets[0].Settings with { VideoBitrate = 24000000 } };
                 await context.RunExportPresetOperationAsync(() => context.ExportPresetLibrary.UpsertAsync(changed));
                 pending.TrySetResult(output);
@@ -201,7 +247,7 @@ public sealed class ExportSettingsUiTests
     public async Task CancelledExportKeepsUnsavedEditorAndPersonalLibrary()
     {
         var saved = new VideoExportPreset(Guid.NewGuid(), "Saved", CreateSettings());
-        await WithSettingsAsync(async (context, coordinator, window, dialogs, directory) =>
+        await WithLibraryAsync(async (context, coordinator, window, dialogs, directory) =>
         {
             var snapshot = context.ExportPresetLibrary.Snapshot;
             var model = window.ViewModel.ExportPresets;
@@ -209,11 +255,12 @@ public sealed class ExportSettingsUiTests
             UiTestActions.Find<NumericDraftInput>(window, "VideoBitrateInput").RawText = "7e-";
             dialogs.Inner.SavePath = null;
 
-            UiTestActions.Click(window, "ExportExportPresetsButton");
+            Assert.True(model.ExportCommand.CanExecute(null));
+            model.ExportCommand.Execute(null);
             await coordinator.ExportCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Same(snapshot, context.ExportPresetLibrary.Snapshot);
-            Assert.Single(Directory.GetFiles(directory, "*.aegiexports"));
+            Assert.Empty(Directory.GetFiles(directory, "*.aegiexports"));
             Assert.Equal("Unsaved name", model.Name);
             Assert.Equal("7e-", model.VideoBitrateText);
             Assert.True(model.IsDirty);
@@ -228,12 +275,13 @@ public sealed class ExportSettingsUiTests
     {
         var deleting = new VideoExportPreset(Guid.NewGuid(), "Deleting", new());
         var remaining = new VideoExportPreset(Guid.NewGuid(), "Remaining", CreateSettings());
-        await WithSettingsAsync(async (context, coordinator, window, _, _) =>
+        await WithLibraryAsync(async (context, coordinator, window, _, _) =>
         {
             window.ViewModel.ExportPresets.Name = "Unsaved deletion draft";
             UiTestActions.Find<NumericDraftInput>(window, "QualityInput").RawText = "7e-";
 
-            UiTestActions.Click(window, "DeleteExportPresetButton");
+            Assert.True(window.ViewModel.ExportPresets.DeleteCommand.CanExecute(null));
+            window.ViewModel.ExportPresets.DeleteCommand.Execute(null);
             await coordinator.ExportCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Equal(remaining, Assert.Single(context.ExportPresetLibrary.Snapshot.Presets));
@@ -252,10 +300,10 @@ public sealed class ExportSettingsUiTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ClosingPendingPickerCannotMutateReopenedSettings(bool export)
+    public async Task ClosingPendingPickerCannotMutateReopenedLibrary(bool export)
     {
         var saved = new VideoExportPreset(Guid.NewGuid(), "Saved", new());
-        await WithSettingsAsync(async (context, coordinator, window, dialogs, directory) =>
+        await WithLibraryAsync(async (context, coordinator, window, dialogs, directory) =>
         {
             var input = new TaskCompletionSource<IReadOnlyList<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
             var output = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -265,8 +313,17 @@ public sealed class ExportSettingsUiTests
             var lateOutput = Path.Combine(directory, "late-output.aegiexports");
             var importPath = Path.Combine(directory, "late-input.aegiexports");
             await VideoExportPresetStore.SaveAsync(new() { Presets = [new(Guid.NewGuid(), "Late import", CreateSettings())] }, importPath);
-            UiTestActions.Click(window, export ? "ExportExportPresetsButton" : "ImportExportPresetsButton");
-            var completion = coordinator.ExportCompletion;
+            if (export)
+            {
+                Assert.True(window.ViewModel.ExportPresets.ExportCommand.CanExecute(null));
+                window.ViewModel.ExportPresets.ExportCommand.Execute(null);
+            }
+            else
+            {
+                Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
+                UiTestActions.Click(window, "ImportEffectLibraryButton");
+            }
+            var completion = export ? coordinator.ExportCompletion : coordinator.TransferCompletion;
             try
             {
                 await (export ? dialogs.OutputShown.Task : dialogs.InputShown.Task).WaitAsync(TimeSpan.FromSeconds(5));
@@ -276,8 +333,8 @@ public sealed class ExportSettingsUiTests
                 await completion.WaitAsync(TimeSpan.FromSeconds(5));
                 Assert.Null(coordinator.Window);
                 Assert.False(window.IsVisible);
-                await coordinator.OpenAsync(owner, page: SettingsPage.EXPORT_PRESETS);
-                var reopened = Assert.IsType<SettingsWindow>(coordinator.Window);
+                await coordinator.OpenAsync(owner, page: EffectLibraryPage.EXPORT_PRESETS);
+                var reopened = Assert.IsType<EffectLibraryWindow>(coordinator.Window);
                 Assert.NotSame(window, reopened);
                 reopened.ViewModel.ExportPresets.Name = "New window draft";
                 input.TrySetResult([importPath]);
@@ -307,16 +364,16 @@ public sealed class ExportSettingsUiTests
     public async Task NavigationHonorsDirtyExportPresetDecision(int decision, bool leaves, bool saves)
     {
         var saved = new VideoExportPreset(Guid.NewGuid(), "Saved", new());
-        await WithSettingsAsync(async (context, _, window, dialogs, _) =>
+        await WithLibraryAsync(async (context, _, window, dialogs, _) =>
         {
             dialogs.Inner.PresetChoice = decision;
             UiTestActions.SetText(UiTestActions.Find<TextBox>(window, "ExportPresetNameInput"), "Edited name");
             UiTestActions.Find<NumericDraftInput>(window, "QualityInput").RawText = "29";
 
-            UiTestActions.SelectSettingsPage(window, SettingsPage.APPEARANCE);
+            UiTestActions.SelectEffectLibraryPage(window, EffectLibraryPage.STYLES);
             await window.ViewModel.NavigationCompletion.WaitAsync(TimeSpan.FromSeconds(5));
 
-            Assert.Equal(leaves ? SettingsPage.APPEARANCE : SettingsPage.EXPORT_PRESETS, window.CurrentPage);
+            Assert.Equal(leaves ? EffectLibraryPage.STYLES : EffectLibraryPage.EXPORT_PRESETS, window.CurrentPage);
             Assert.Equal(window.CurrentPage, UiTestActions.Find<ListBox>(window, "Navigation").SelectedValue);
             Assert.Equal(1, dialogs.Inner.PresetConfirmationRequests);
             var persisted = Assert.Single(context.ExportPresetLibrary.Snapshot.Presets);
@@ -330,11 +387,11 @@ public sealed class ExportSettingsUiTests
 
     /// <summary>Close the coordinator to cancel the draft dialog that has not been decided yet. The decision to save the late drafts does not affect the new window.</summary>
     [AvaloniaFact]
-    public async Task DisposingSettingsCancelsPendingDirtyDecisionWithoutSaving()
+    public async Task DisposingLibraryCancelsPendingDirtyDecisionWithoutSaving()
     {
         var first = new VideoExportPreset(Guid.NewGuid(), "First", new());
         var second = new VideoExportPreset(Guid.NewGuid(), "Second", CreateSettings());
-        await WithSettingsAsync(async (context, coordinator, window, dialogs, _) =>
+        await WithLibraryAsync(async (context, coordinator, window, dialogs, _) =>
         {
             var snapshot = context.ExportPresetLibrary.Snapshot;
             var pending = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -349,10 +406,10 @@ public sealed class ExportSettingsUiTests
                 coordinator.Dispose();
                 Assert.False(await switching.WaitAsync(TimeSpan.FromSeconds(5)));
                 Assert.False(pending.Task.IsCompleted);
-                using var reopenedCoordinator = new SettingsWindowCoordinator(context, _ => dialogs);
+                using var reopenedCoordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
                 try
                 {
-                    await reopenedCoordinator.OpenAsync(owner, page: SettingsPage.EXPORT_PRESETS);
+                    await reopenedCoordinator.OpenAsync(owner, page: EffectLibraryPage.EXPORT_PRESETS);
                     var reopened = reopenedCoordinator.Window!;
                     reopened.ViewModel.ExportPresets.Name = "New window draft";
                     pending.TrySetResult(0);
@@ -366,6 +423,7 @@ public sealed class ExportSettingsUiTests
                 finally
                 {
                     reopenedCoordinator.Dispose();
+                    await reopenedCoordinator.DisposalCompletion.WaitAsync(TimeSpan.FromSeconds(5));
                 }
             }
             finally
@@ -400,11 +458,11 @@ public sealed class ExportSettingsUiTests
         session.ViewModel.Export.ApplySettings(settings);
         var document = editor.Snapshot;
         var owner = new Window();
-        using var coordinator = new SettingsWindowCoordinator(context, _ => dialogs);
+        using var coordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
         try
         {
             owner.Show();
-            await coordinator.OpenAsync(owner, session, SettingsPage.EXPORT_PRESETS);
+            await coordinator.OpenAsync(owner, session, EffectLibraryPage.EXPORT_PRESETS);
             var window = coordinator.Window!;
             UiTestActions.Click(window, "CaptureExportSettingsButton");
             await window.ViewModel.ExportPresets.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
@@ -427,15 +485,14 @@ public sealed class ExportSettingsUiTests
         }
         finally
         {
-            var completion = coordinator.ExportCompletion;
             coordinator.Dispose();
-            await completion.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(coordinator.TransferCompletion, coordinator.DisposalCompletion).WaitAsync(TimeSpan.FromSeconds(5));
             owner.Close();
         }
     }
 
-    private static async Task WithSettingsAsync(
-        Func<DesktopApplicationContext, SettingsWindowCoordinator, SettingsWindow, ExportSettingsDialogStub, string, Task> test,
+    private static async Task WithLibraryAsync(
+        Func<DesktopApplicationContext, EffectLibraryWindowCoordinator, EffectLibraryWindow, ExportSettingsDialogStub, string, Task> test,
         params VideoExportPreset[] presets)
     {
         using var environment = new UiTestEnvironment();
@@ -446,19 +503,18 @@ public sealed class ExportSettingsUiTests
             await context.RunExportPresetOperationAsync(() => context.ExportPresetLibrary.UpsertAsync(preset));
         }
         var dialogs = new ExportSettingsDialogStub();
-        using var coordinator = new SettingsWindowCoordinator(context, _ => dialogs);
+        using var coordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
         var owner = new Window();
         try
         {
             owner.Show();
-            await coordinator.OpenAsync(owner, page: SettingsPage.EXPORT_PRESETS);
+            await coordinator.OpenAsync(owner, page: EffectLibraryPage.EXPORT_PRESETS);
             await test(context, coordinator, coordinator.Window!, dialogs, environment.DirectoryPath);
         }
         finally
         {
-            var completion = coordinator.ExportCompletion;
             coordinator.Dispose();
-            await completion.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(coordinator.TransferCompletion, coordinator.DisposalCompletion).WaitAsync(TimeSpan.FromSeconds(5));
             owner.Close();
         }
     }

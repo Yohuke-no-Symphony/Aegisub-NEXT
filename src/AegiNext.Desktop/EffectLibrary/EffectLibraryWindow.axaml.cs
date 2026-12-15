@@ -3,6 +3,7 @@ using AegiNext.Core.Presets;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.EffectLibrary.Effects;
+using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using Avalonia.Controls;
@@ -12,7 +13,7 @@ using Avalonia.Threading;
 
 namespace AegiNext.Desktop.EffectLibrary;
 
-/// <summary>A separate modal window for editing and sharing personal materials.</summary>
+/// <summary>A non-modal window for editing and sharing personal materials.</summary>
 public sealed partial class EffectLibraryWindow : Window
 {
     private bool allowClose;
@@ -90,6 +91,12 @@ public sealed partial class EffectLibraryWindow : Window
     public void RefreshLanguage()
     {
         ViewModel.RefreshLanguage();
+        this.FindControl<TitleBarNavigation>("Navigation")!.RefreshLabels();
+    }
+
+    private void SaveStyle(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        this.FindControl<StyleLibraryView>("StylesView")!.SaveStyle();
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -124,7 +131,7 @@ public sealed partial class EffectLibraryWindow : Window
         {
             return;
         }
-        if (ViewModel.Styles.SaveDraftAsync is null && ViewModel.Effects.SaveDraftAsync is null)
+        if (ViewModel.Styles.SaveDraftAsync is null && ViewModel.Effects.SaveDraftAsync is null && ViewModel.ExportPresets.SaveDraftAsync is null)
         {
             DisposalCompletion = effectsView.DisposePreviewAsync();
             return;
@@ -148,7 +155,10 @@ public sealed partial class EffectLibraryWindow : Window
             await ViewModel.NavigationCompletion;
             await ViewModel.Styles.SelectionCompletion;
             await ViewModel.Effects.SelectionCompletion;
-            if (allowClose || await ViewModel.Styles.PrepareToLeaveAsync() && await ViewModel.Effects.PrepareToLeaveAsync())
+            await ViewModel.ExportPresets.SelectionCompletion;
+            await ViewModel.Voices.SelectionCompletion;
+            if (allowClose || await ViewModel.Styles.PrepareToLeaveAsync() && await ViewModel.Effects.PrepareToLeaveAsync()
+                && await ViewModel.ExportPresets.PrepareToLeaveAsync() && await ViewModel.Voices.PrepareToLeaveAsync())
             {
                 DisposalCompletion = effectsView.DisposePreviewAsync();
                 await DisposalCompletion;

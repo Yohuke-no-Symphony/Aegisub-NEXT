@@ -297,7 +297,7 @@ internal sealed class WorkspaceProbe
 
     private void CaptureExportChoices()
     {
-        var export = MainWindow.Panels[WorkbenchPanelIds.EXPORT];
+        var export = MainWindow.Panels[WorkbenchPanelIds.EXPORT].FindControl<VideoExportSettingsEditor>("VideoSettingsEditor")!;
         report.ExportCodecChoiceCount = export.FindControl<ComboBox>("CodecCombo")!.ItemCount;
         report.ExportSpeedChoiceCount = export.FindControl<ComboBox>("SpeedCombo")!.ItemCount;
         report.ExportAudioModeChoiceCount = export.FindControl<ComboBox>("AudioModeCombo")!.ItemCount;

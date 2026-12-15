@@ -12,7 +12,7 @@ namespace AegiNext.Desktop.Settings.Transfer;
 
 internal static class UserSettingsBundleStore
 {
-    internal const int CURRENT_VERSION = 5;
+    internal const int CURRENT_VERSION = 6;
     internal const int MAXIMUM_FILE_BYTES = 128 * 1024 * 1024;
     private const string MANIFEST_NAME = "manifest.json";
     private const int MAXIMUM_MANIFEST_BYTES = 1024;
@@ -34,8 +34,10 @@ internal static class UserSettingsBundleStore
         new("layouts.json", WorkspaceLayoutStore.MAXIMUM_FILE_BYTES),
         new("subtitle-color-tags.json", SubtitleColorTagStore.MAXIMUM_FILE_BYTES)
     ];
-    internal static ImmutableArray<UserSettingsBundleFile> Files { get; } =
+    private static ImmutableArray<UserSettingsBundleFile> VersionFourAndFiveFiles { get; } =
         [.. VersionThreeFiles, new("mcp-settings.json", McpPreferences.MAXIMUM_FILE_BYTES)];
+    internal static ImmutableArray<UserSettingsBundleFile> Files { get; } =
+        VersionFourAndFiveFiles.RemoveAll(file => file.Name == "export-presets.aegiexports");
 
     internal static ImmutableArray<UserSettingsBundleFile> GetFiles(int version)
     {
@@ -44,7 +46,8 @@ internal static class UserSettingsBundleStore
             1 => VersionOneFiles,
             2 => VersionTwoFiles,
             3 => VersionThreeFiles,
-            4 or CURRENT_VERSION => Files,
+            4 or 5 => VersionFourAndFiveFiles,
+            CURRENT_VERSION => Files,
             _ => throw new InvalidDataException("The user settings package version is unsupported.")
         };
     }
@@ -84,17 +87,7 @@ internal static class UserSettingsBundleStore
         var content = ReadArchive(bytes, out var version, cancellationToken);
         var settings = DeserializeSettings(content, version, cancellationToken);
         var restored = SerializeFiles(settings, cancellationToken);
-        if (version < 3)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            restored.Add("subtitle-styles.aegistyles",
-                SubtitleStylePresetStore.Serialize(SubtitleStylePresetStore.Deserialize(content["subtitle-styles.aegistyles"])));
-            cancellationToken.ThrowIfCancellationRequested();
-            restored.Add("effect-scripts.json",
-                EffectScriptPresetStore.Serialize(EffectScriptPresetStore.Deserialize(content["effect-scripts.json"])));
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        return new(settings, GetFiles(version).Where(file => restored.ContainsKey(file.Name)).ToImmutableArray(), restored);
+        return new(settings, Files.Where(file => restored.ContainsKey(file.Name)).ToImmutableArray(), restored);
     }
 
     private static UserSettingsBundle DeserializeSettings(Dictionary<string, byte[]> content, int version,
@@ -103,11 +96,9 @@ internal static class UserSettingsBundleStore
         cancellationToken.ThrowIfCancellationRequested();
         var preferences = WorkbenchPreferencesStore.Deserialize(content["preferences.json"], allowForeignWorkspace: true);
         cancellationToken.ThrowIfCancellationRequested();
-        var exports = VideoExportPresetStore.Deserialize(content["export-presets.aegiexports"]);
-        cancellationToken.ThrowIfCancellationRequested();
         var tags = content.TryGetValue("subtitle-color-tags.json", out var bytes) ? SubtitleColorTagStore.Deserialize(bytes) : null;
         cancellationToken.ThrowIfCancellationRequested();
-        var layouts = version == CURRENT_VERSION
+        var layouts = version >= 5
             ? WorkspaceSettingsTransfer.ReadLayouts(content["layouts.json"])
             : WorkspaceLayoutStore.Deserialize(content["layouts.json"]);
         cancellationToken.ThrowIfCancellationRequested();
@@ -127,7 +118,6 @@ internal static class UserSettingsBundleStore
         {
             SourceVersion = version,
             Preferences = preferences,
-            ExportPresets = exports,
             ColorTags = tags,
             Layouts = layouts,
             Mcp = mcp
@@ -146,7 +136,7 @@ internal static class UserSettingsBundleStore
         {
             using var buffer = new MemoryStream(bytes.ToArray(), false);
             using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
-            if (archive.Entries.Count < VersionThreeFiles.Length || archive.Entries.Count > VersionTwoFiles.Length + 1)
+            if (archive.Entries.Count < 3 || archive.Entries.Count > VersionTwoFiles.Length + 1)
             {
                 throw new InvalidDataException("The user settings package must contain a manifest and all settings files for its version.");
             }
@@ -173,7 +163,7 @@ internal static class UserSettingsBundleStore
             {
                 expectedFiles = expectedFiles.Where(file => file.Name != "subtitle-color-tags.json").ToImmutableArray();
             }
-            if (version == CURRENT_VERSION && !entries.ContainsKey("mcp-settings.json"))
+            if (version >= 5 && !entries.ContainsKey("mcp-settings.json"))
             {
                 expectedFiles = expectedFiles.Where(file => file.Name != "mcp-settings.json").ToImmutableArray();
             }
@@ -181,7 +171,7 @@ internal static class UserSettingsBundleStore
             {
                 throw new InvalidDataException("The files in the user settings package do not match its version manifest.");
             }
-            return expectedFiles.ToDictionary(file => file.Name,
+            return Files.Where(file => entries.ContainsKey(file.Name)).ToDictionary(file => file.Name,
                 file => ReadEntry(entries[file.Name], file.MaximumBytes, cancellationToken), StringComparer.Ordinal);
         }
         catch (Exception error) when (error is ArgumentException or JsonException or OverflowException or
@@ -213,8 +203,6 @@ internal static class UserSettingsBundleStore
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         cancellationToken.ThrowIfCancellationRequested();
         files.Add("preferences.json", WorkbenchPreferencesStore.Serialize(bundle.Preferences, allowForeignWorkspace: true));
-        cancellationToken.ThrowIfCancellationRequested();
-        files.Add("export-presets.aegiexports", VideoExportPresetStore.Serialize(bundle.ExportPresets));
         cancellationToken.ThrowIfCancellationRequested();
         files.Add("layouts.json", WorkspaceLayoutStore.Serialize(bundle.Layouts));
         cancellationToken.ThrowIfCancellationRequested();

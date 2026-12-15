@@ -1,4 +1,6 @@
 using System.Windows.Input;
+using AegiNext.Application.Speakers;
+using Avalonia.Controls.Primitives;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -18,6 +20,22 @@ public sealed partial class VoiceLibraryView : UserControl
         AvaloniaXamlLoader.Load(this);
         roleNameInput = this.FindControl<TextBox>("VoiceRoleNameInput")!;
         roleNameInput.PropertyChanged += OnRoleNameVisibilityChanged;
+    }
+
+    private async void OnRoleSelectionChanged(object? sender, SelectionChangedEventArgs args)
+    {
+        if (sender is not ListBox { SelectedItem: SpeakerVoiceProfile role } list ||
+            DataContext is not VoiceLibraryViewModel model || model.SelectedRole == role)
+        {
+            return;
+        }
+
+        model.SelectedRole = role;
+        await model.SelectionCompletion;
+        if (ReferenceEquals(DataContext, model) && !Equals(list.SelectedItem, model.SelectedRole))
+        {
+            list.SetCurrentValue(SelectingItemsControl.SelectedItemProperty, model.SelectedRole);
+        }
     }
 
     private void OnRoleNameVisibilityChanged(object? sender, AvaloniaPropertyChangedEventArgs args)

@@ -1,63 +1,31 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:shortcuts="using:AegiNext.Desktop.Shortcuts" xmlns:presets="using:AegiNext.Core.Presets"
-             xmlns:controls="using:AegiNext.Desktop.Controls" xmlns:settings="using:AegiNext.Desktop.Settings"
              xmlns:vm="using:AegiNext.Desktop.Settings.Appearance"
              xmlns:i18n="using:AegiNext.Desktop.I18n"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.Appearance.AppearanceSettingsView" Classes="business-surface"
              x:DataType="vm:AppearanceSettingsViewModel">
-  <ScrollViewer Name="AppearancePage" IsVisible="{Binding $parent[UserControl].IsVisible}">
-    <StackPanel Spacing="16">
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
-          <TextBlock Text="{Loc Key=Settings.Theme}" VerticalAlignment="Center" />
-          <ComboBox Name="ThemeCombo" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}"
-                    Grid.Column="1" />
-        </Grid>
-      </Border>
-      <Border Classes="card">
-        <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
-          <TextBlock Text="{Loc Key=Settings.Language}" VerticalAlignment="Center" />
-          <ComboBox Name="LanguageCombo" ItemsSource="{Binding Languages}"
-                    SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}" Grid.Column="1">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="i18n:LanguageInfo">
-                <TextBlock Text="{Binding LanguageName}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </Grid>
-      </Border>
-      <Border Classes="card" IsVisible="{Binding ShowMenuLocation}">
-        <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
-          <TextBlock Text="{Loc Key=Settings.MenuLocation}" VerticalAlignment="Center" />
-          <ComboBox Name="MenuLocationCombo" Grid.Column="1" ItemsSource="{Binding MenuLocations}"
-                    SelectedIndex="{Binding MenuLocationIndex, Mode=TwoWay}" />
-        </Grid>
-      </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Name="TimelineSettingsHeading" Text="{Loc Key=Settings.Timeline}" />
-          <CheckBox Name="TimelineDragOffsetTooltipCheckBox"
-                    Content="{Loc Key=Settings.TimelineDragOffsetTooltip}"
-                    IsChecked="{Binding TimelineDragOffsetTooltipEnabled, Mode=TwoWay}" />
-          <CheckBox Name="TimelineDragTimestampTooltipCheckBox"
-                    Content="{Loc Key=Settings.TimelineDragTimestampTooltip}"
-                    IsChecked="{Binding TimelineDragTimestampTooltipEnabled, Mode=TwoWay}" />
-          <Grid ColumnDefinitions="*,240" ColumnSpacing="16">
-            <TextBlock Text="{Loc Key=Settings.TimelineTimestampTrigger}" VerticalAlignment="Center" />
-            <ComboBox Name="TimelineTimestampTriggerCombo" Grid.Column="1"
-                      SelectedIndex="{Binding TimelineTimestampTriggerIndex, Mode=TwoWay}"
-                      IsEnabled="{Binding TimelineDragTimestampTooltipEnabled}"
-                      AutomationProperties.Name="{Loc Key=Settings.TimelineTimestampTrigger}">
-              <ComboBoxItem Content="{Loc Key=Settings.TimelineTimestampClickAndDrag}" />
-              <ComboBoxItem Content="{Loc Key=Settings.TimelineTimestampDragOnly}" />
-            </ComboBox>
-          </Grid>
-          <CheckBox Name="AudioSeparateTracksCheckBox"
-                    Content="{Loc Key=Settings.AudioSeparateTracks}"
-                    IsChecked="{Binding ShowAudioOnSeparateTracks, Mode=TwoWay}" />
-        </StackPanel>
-      </Border>
+  <Border Classes="card settings-group">
+    <StackPanel>
+      <TextBlock Classes="settings-title" Text="{Loc Key=Settings.Appearance}" />
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.Theme}">
+        <ComboBox Name="ThemeCombo" ItemsSource="{Binding Themes}" SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}"
+                  AutomationProperties.Name="{Loc Key=Settings.Theme}" />
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.Language}" SeparatorThickness="0">
+        <ComboBox Name="LanguageCombo" ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage, Mode=TwoWay}"
+                  AutomationProperties.Name="{Loc Key=Settings.Language}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="i18n:LanguageInfo">
+              <TextBlock Text="{Binding LanguageName}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </common:PropertyRowControl>
+      <Border Height="1" Background="{DynamicResource PreviewBorder}" IsVisible="{Binding ShowMenuLocation}" />
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.MenuLocation}" SeparatorThickness="0" IsVisible="{Binding ShowMenuLocation}">
+        <ComboBox Name="MenuLocationCombo" ItemsSource="{Binding MenuLocations}" SelectedIndex="{Binding MenuLocationIndex, Mode=TwoWay}"
+                  AutomationProperties.Name="{Loc Key=Settings.MenuLocation}" />
+      </common:PropertyRowControl>
     </StackPanel>
-  </ScrollViewer>
+  </Border>
 </UserControl>

@@ -2,10 +2,11 @@ using AegiNext.Core.Presets;
 using System.Collections.Immutable;
 using AegiNext.Core.Fonts;
 using AegiNext.Application.Speakers;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Application.Presets;
 
-/// <summary>Shared personal styles, effects, and character sound libraries are not carried with any settings or stored revisions.</summary>
+/// <summary>Portable personal resources without application preferences or repository revisions.</summary>
 public sealed record EffectLibraryPackage
 {
     public SubtitleStylePresetCollection Styles { get; init; } = new();
@@ -13,4 +14,5 @@ public sealed record EffectLibraryPackage
     public bool IncludesFonts { get; init; } = true;
     public ImmutableArray<FontFamilyBundle> FontFamilies { get; init; } = [];
     public ImmutableArray<SpeakerVoiceProfile> Voices { get; init; } = [];
+    public VideoExportPresetCollection ExportPresets { get; init; } = new();
 }

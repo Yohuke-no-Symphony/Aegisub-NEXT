@@ -24,7 +24,7 @@
     <Grid ColumnDefinitions="*,180" ColumnSpacing="12" Margin="12,0">
       <TextBlock Text="{Loc Key=Settings.Action}" Classes="field" /><TextBlock Grid.Column="1" Text="{Loc Key=Settings.Gesture}" Classes="field" />
     </Grid>
-    <ListBox Name="ShortcutList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+    <ListBox Classes="library-list" Name="ShortcutList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
              Grid.Row="1" Background="{DynamicResource PreviewSurface}">
       <ListBox.Styles>
         <Style Selector="ListBoxItem" x:DataType="vm:ShortcutSettingsListItem">

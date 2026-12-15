@@ -1,64 +1,90 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
              xmlns:transfer="using:AegiNext.Desktop.EffectLibrary.Transfer"
+             xmlns:library="using:AegiNext.Desktop.EffectLibrary"
              x:Class="AegiNext.Desktop.EffectLibrary.Transfer.EffectLibraryTransferView"
              x:DataType="transfer:EffectLibraryTransferViewModel" Classes="business-surface">
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Spacing="16">
-      <Button Name="ExportEffectLibraryButton" Command="{Binding ExportCommand}" HorizontalAlignment="Left">
-        <common:IconText IconKey="Export" Text="{Loc Key=EffectLibrary.OpenExportDialog}" />
-      </Button>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Loc Key=EffectLibrary.ImportDescription}" Classes="field" TextWrapping="Wrap" />
-          <Button Name="ImportEffectLibraryButton" Command="{Binding ImportCommand}" HorizontalAlignment="Left">
-            <common:IconText IconKey="Import" Text="{Loc Key=EffectLibrary.ChooseFiles}" />
-          </Button>
-          <StackPanel Name="EffectLibraryImportPreview" IsVisible="{Binding HasPreview}" Spacing="12">
-            <TextBlock Name="EffectLibraryImportSummary" Text="{Binding PreviewSummary}" Classes="field" TextWrapping="Wrap" />
-            <ListBox Name="EffectLibraryImportRows" ItemsSource="{Binding Rows}" MaxHeight="320"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="Transparent">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="transfer:EffectLibraryImportRowViewModel">
-                  <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4" Margin="0,4">
-                    <StackPanel Spacing="2">
-                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                      <TextBlock Text="{Binding SourceName}" Classes="field" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourceName}" />
-                    </StackPanel>
-                    <ComboBox Name="EffectLibraryImportDecision" Grid.Column="1" ItemsSource="{Binding DecisionChoices}"
-                              SelectedItem="{Binding SelectedDecisionChoice, Mode=TwoWay}" IsEnabled="{Binding IsDecisionAvailable}">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="transfer:EffectLibraryImportDecisionChoice">
-                          <TextBlock Text="{Binding Text}" />
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8">
-                      <TextBlock Text="{Binding KindText}" Classes="field" />
-                      <TextBlock Text="{Binding StatusText}" Classes="field" />
-                    </StackPanel>
-                    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding ConflictDescription}" IsVisible="{Binding HasConflictDescription}"
-                               Classes="field" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding DslIdChangeText}" IsVisible="{Binding HasDslIdChange}"
-                               Classes="field" TextWrapping="Wrap" />
-                    <TextBlock Name="EffectLibraryImportDiagnostics" Grid.Row="4" Grid.ColumnSpan="2"
-                               Text="{Binding DiagnosticsText}" IsVisible="{Binding HasDiagnostics}"
-                               Classes="field" TextWrapping="Wrap" />
-                  </Grid>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-            <TextBlock Text="{Binding SelectedImportSummary}" Classes="field" />
-            <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
-              <Button Name="CommitEffectLibraryImportButton" Command="{Binding CommitImportCommand}" Content="{Loc Key=EffectLibrary.ConfirmImport}"
-                      Classes="accent" VerticalAlignment="Stretch" />
-              <Button Name="ClearEffectLibraryImportPreviewButton" Grid.Column="1" Command="{Binding ClearPreviewCommand}"
-                      Content="{Loc Key=Workbench.Cancel}" VerticalAlignment="Stretch" />
-            </Grid>
-          </StackPanel>
-        </StackPanel>
-      </Border>
+  <Grid RowDefinitions="Auto,*" RowSpacing="12">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Left">
+        <Button Name="ImportEffectLibraryButton" Command="{Binding ImportCommand}" VerticalAlignment="Stretch">
+          <common:IconText IconKey="Import" Text="{Loc Key=EffectLibrary.ChooseFiles}" />
+        </Button>
+        <Button Name="ExportEffectLibraryButton" Grid.Column="1" Command="{Binding ExportCommand}" VerticalAlignment="Stretch">
+          <common:IconText IconKey="Export" Text="{Loc Key=EffectLibrary.OpenExportDialog}" />
+        </Button>
+      </Grid>
+      <TextBlock Text="{Loc Key=EffectLibrary.ImportDescription}" Classes="field" TextWrapping="Wrap" IsVisible="{Binding !HasPreview}" />
       <TextBlock Name="EffectLibraryTransferStatus" Text="{Binding Status}" IsVisible="{Binding HasStatus}" Classes="field" TextWrapping="Wrap" />
     </StackPanel>
-  </ScrollViewer>
+    <Grid Grid.Row="1" IsVisible="{Binding !HasPreview}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Top">
+      <StackPanel DataContext="{Binding $parent[library:EffectLibraryWindow].ViewModel}"
+                  x:DataType="library:EffectLibraryWindowViewModel" Spacing="8">
+        <Border Classes="card" Padding="16,12" IsVisible="{Binding Effects.HasSelection}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <TextBlock Text="{Loc Key=EffectLibrary.ExportSource}" />
+              <TextBlock Text="{Binding SelectedScriptsLabel}" Classes="field" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button Name="ExportEffectScriptSourceButton" Grid.Column="1" Command="{Binding Effects.ExportSourceCommand}">
+              <common:IconText IconKey="Export" Text="{Loc Key=EffectLibrary.ExportSourceAction}" />
+            </Button>
+          </Grid>
+        </Border>
+        <Border Classes="card" Padding="16,12" IsVisible="{Binding !!ExportPresets.SelectedPreset}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <TextBlock Text="{Loc Key=EffectLibrary.PresetFile}" />
+              <TextBlock Text="{Binding SelectedPresetsLabel}" Classes="field" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Button Name="ExportSelectedPresetsButton" Grid.Column="1" Command="{Binding ExportPresets.ExportCommand}">
+              <common:IconText IconKey="Export" Text="{Loc Key=Workbench.ExportExportPreset}" />
+            </Button>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+    <Grid Name="EffectLibraryImportPreview" Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="12" IsVisible="{Binding HasPreview}">
+      <TextBlock Name="EffectLibraryImportSummary" Text="{Binding PreviewSummary}" TextWrapping="Wrap" />
+      <ListBox Name="EffectLibraryImportRows" Grid.Row="1" Classes="library-list" ItemsSource="{Binding Rows}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{Binding PreviewSummary}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="transfer:EffectLibraryImportRowViewModel">
+            <Grid ColumnDefinitions="*,132,144,136" RowDefinitions="Auto,Auto" ColumnSpacing="12">
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                <TextBlock Text="{Binding SourceName}" Classes="field" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourceName}" />
+              </StackPanel>
+              <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding KindText}" Classes="field" VerticalAlignment="Center" TextWrapping="Wrap" />
+              <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding StatusText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+              <ComboBox Name="EffectLibraryImportDecision" Grid.Row="0" Grid.Column="3" ItemsSource="{Binding DecisionChoices}"
+                        SelectedItem="{Binding SelectedDecisionChoice, Mode=TwoWay}" IsEnabled="{Binding IsDecisionAvailable}"
+                        HorizontalAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="{Binding Name}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="transfer:EffectLibraryImportDecisionChoice">
+                    <TextBlock Text="{Binding Text}" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4">
+                <TextBlock Text="{Binding ConflictDescription}" IsVisible="{Binding HasConflictDescription}"
+                           Classes="field" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding DslIdChangeText}" IsVisible="{Binding HasDslIdChange}"
+                           Classes="field" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Name="EffectLibraryImportDiagnostics" Text="{Binding DiagnosticsText}" IsVisible="{Binding HasDiagnostics}"
+                           Classes="field" TextWrapping="Wrap" Margin="0,4,0,0" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Text="{Binding SelectedImportSummary}" Classes="field" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <Button Name="ClearEffectLibraryImportPreviewButton" Grid.Column="1" Command="{Binding ClearPreviewCommand}"
+                Content="{Loc Key=Workbench.Cancel}" VerticalAlignment="Stretch" />
+        <Button Name="CommitEffectLibraryImportButton" Grid.Column="2" Command="{Binding CommitImportCommand}"
+                Content="{Loc Key=EffectLibrary.ConfirmImport}" Classes="accent" VerticalAlignment="Stretch" />
+      </Grid>
+    </Grid>
+  </Grid>
 </UserControl>

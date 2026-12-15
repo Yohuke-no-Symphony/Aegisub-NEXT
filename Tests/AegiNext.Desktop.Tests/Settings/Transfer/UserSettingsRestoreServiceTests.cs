@@ -122,7 +122,7 @@ public sealed class UserSettingsRestoreServiceTests
     {
         using var directory = new TemporaryWorkbenchDirectory();
         var original = WriteOriginalFiles(directory.Path);
-        var bundle = UserSettingsTransferTestData.CreateBundle();
+        var bundle = UserSettingsTransferTestData.CreateBundle() with { Mcp = new() };
         using (var restore = new UserSettingsRestoreService(directory.Path, index =>
                {
                    if (index == failedIndex)

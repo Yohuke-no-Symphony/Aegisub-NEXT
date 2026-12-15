@@ -56,7 +56,8 @@ internal static class WorkbenchPreferencesMigration
         var frameCommands = commands.Where(command => command <= WorkbenchCommand.NEXT_FRAME);
         var videoInfoCommands = commands.Where(command => command <= WorkbenchCommand.VIEW_VIDEO_INFO);
         var holdPreviewCommands = commands.Where(command => command <= WorkbenchCommand.HOLD_SUBTITLE_PREVIEW);
-        var preserveFrameBindings = present.SetEquals(frameCommands) || present.SetEquals(videoInfoCommands) || present.SetEquals(holdPreviewCommands);
+        var preserveFrameBindings = present.SetEquals(frameCommands) || present.SetEquals(videoInfoCommands) ||
+                                    present.SetEquals(holdPreviewCommands) || present.SetEquals(commands.Where(command => command <= WorkbenchCommand.OPEN_VOICE_LIBRARY));
         if (!preserveFrameBindings && !present.SetEquals(auditionEndCommands) && !present.SetEquals(openAudioCommands) && !present.SetEquals(lrcCommands) && !present.SetEquals(autoTimingCommands) && !present.SetEquals(effectLibraryCommands) && !present.SetEquals(drawingCommands) && !present.SetEquals(imageCommands) && !present.SetEquals(updateCommands) && !present.SetEquals(clipBoundaryCommands) && !present.SetEquals(mergeCommands) && !present.SetEquals(processorCommands) && !present.SetEquals(timingCommands) && !present.SetEquals(clipCommands) && !present.SetEquals(maskCommands) && !present.SetEquals(aboutCommands) && !present.SetEquals(legacy) && !present.SetEquals(previous) && !present.SetEquals(current) && !present.SetEquals(subtitleDetails) && !present.SetEquals(focusCommands) && !present.SetEquals(projectCommands))
         {
             return value;

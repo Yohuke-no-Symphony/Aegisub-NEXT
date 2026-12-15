@@ -208,7 +208,7 @@ public sealed class SettingsWindowUiTests
             Assert.Equal(ProjectTextAlignment.TOP_RIGHT, changed.Style.Alignment);
             Assert.Equal(position, changed.Style.Position);
 
-            UiTestActions.Click(window, "DuplicateStyleButton");
+            window.ViewModel.Styles.DuplicateCommand.Execute(null);
             UiTestActions.Click(window, "SaveStyleButton");
             Assert.NotEqual(original.Id, saved[^1].Id);
             Assert.Equal(original.Style.FontFamily, saved[^1].Style.FontFamily);
@@ -251,7 +251,8 @@ public sealed class SettingsWindowUiTests
             var changes = new List<string>();
             picker.FamilyCommitted += (_, value) => changes.Add(value.FamilyName);
             var input = picker.GetVisualDescendants().OfType<TextBox>().Single();
-            Assert.True(UiTestActions.Find<Button>(window, "SaveStyleButton").Focus());
+            Assert.False(UiTestActions.Find<Button>(window, "SaveStyleButton").IsEffectivelyEnabled);
+            Assert.True(UiTestActions.Find<Button>(window, "AddStyleButton").Focus());
             picker.OpenFontList();
             Assert.True(input.IsFocused);
             UiTestActions.Press(window, Key.Escape);
@@ -435,25 +436,29 @@ public sealed class SettingsWindowUiTests
     }
 
     [AvaloniaFact]
-    public void TimelineTimestampTriggerAlignsWithTheOtherAppearanceSelectors()
+    public void TimelineTimestampTriggerIsAlignedAndRemembersItsValueWhileHiddenInTheTimeline()
     {
         using var environment = new UiTestEnvironment();
         var window = new SettingsWindow(new() { Language = "en-US" });
         try
         {
             window.Show();
-            window.UpdateLayout();
             var theme = UiTestActions.Find<ComboBox>(window, "ThemeCombo");
+            var right = theme.TranslatePoint(new(theme.Bounds.Width, 0), window)!.Value.X;
+            window.SelectPage(SettingsPage.TIMELINE);
             var trigger = UiTestActions.Find<ComboBox>(window, "TimelineTimestampTriggerCombo");
-            var row = Assert.IsType<Grid>(trigger.Parent);
-            var label = Assert.Single(row.Children.OfType<TextBlock>());
-            var themeLeft = theme.TranslatePoint(default, window)!.Value.X;
-            var triggerLeft = trigger.TranslatePoint(default, window)!.Value.X;
-
-            Assert.True(label.Bounds.Width > 0);
-            Assert.True(trigger.Bounds.Left > label.Bounds.Right);
-            Assert.Equal(themeLeft, triggerLeft, 2);
-            Assert.Equal(theme.Bounds.Width, trigger.Bounds.Width, 2);
+            var toggle = UiTestActions.Find<ToggleSwitch>(window, "TimelineDragTimestampTooltipSwitch");
+            Assert.True(toggle.IsChecked);
+            Assert.Equal(right, trigger.TranslatePoint(new(trigger.Bounds.Width, 0), window)!.Value.X, 2);
+            Assert.Equal(right, toggle.TranslatePoint(new(toggle.Bounds.Width, 0), window)!.Value.X, 2);
+            Assert.Equal(240, trigger.Bounds.Width);
+            trigger.SelectedIndex = 1;
+            UiTestActions.Click(window, toggle);
+            Assert.False(trigger.IsEffectivelyEnabled);
+            Assert.Equal(1, trigger.SelectedIndex);
+            UiTestActions.Click(window, toggle);
+            Assert.True(trigger.IsEffectivelyEnabled);
+            Assert.Equal(1, trigger.SelectedIndex);
         }
         finally
         {

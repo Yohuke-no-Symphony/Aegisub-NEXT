@@ -6,6 +6,7 @@ using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Application;
 
@@ -15,6 +16,8 @@ namespace AegiNext.Application;
 [JsonSerializable(typeof(ImmutableArray<SubtitleKaraokeStyleSpan>))]
 [JsonSerializable(typeof(SubtitleStylePresetCollection))]
 [JsonSerializable(typeof(EffectScriptPresetDocument))]
+[JsonSerializable(typeof(VideoExportPresetCollection))]
+[JsonSerializable(typeof(System.Text.Json.Nodes.JsonObject))]
 [JsonSerializable(typeof(EffectLibraryManifest))]
 [JsonSerializable(typeof(EffectLibraryPackageManifest))]
 [JsonSerializable(typeof(int))]

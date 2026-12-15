@@ -2,54 +2,74 @@
              xmlns:projects="using:AegiNext.Desktop.Settings.Projects"
              xmlns:inputs="using:AegiNext.Desktop.Controls"
              xmlns:icons="using:Material.Icons.Avalonia"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Settings.Projects.ProjectSettingsView"
              x:DataType="projects:ProjectSettingsViewModel" Classes="business-surface">
-  <ScrollViewer Name="ProjectsPage">
+  <ScrollViewer Name="ProjectsPage" HorizontalScrollBarVisibility="Disabled">
     <StackPanel Spacing="16">
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Loc Key=Settings.ProjectWorkspace}" />
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBox Name="WorkspaceRootInput" Text="{Binding WorkspaceRootText, Mode=TwoWay}" />
-            <Button Name="BrowseWorkspaceButton" Grid.Column="1" ToolTip.Tip="{Loc Key=Workbench.BrowseProjectLocation}">
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.ProjectWorkspace}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,6">
+            <TextBox Name="WorkspaceRootInput" Text="{Binding WorkspaceRootText, Mode=TwoWay}"
+                     AutomationProperties.Name="{Loc Key=Settings.ProjectWorkspace}" />
+            <Button Name="BrowseWorkspaceButton" Grid.Column="1" Classes="icon-button"
+                    ToolTip.Tip="{Loc Key=Workbench.BrowseProjectLocation}" AutomationProperties.Name="{Loc Key=Workbench.BrowseProjectLocation}">
               <icons:MaterialIcon Kind="FolderOpenOutline" Width="18" Height="18" />
             </Button>
           </Grid>
         </StackPanel>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Loc Key=Settings.ProjectAssetImport}" />
-          <CheckBox Name="CopyImportedAssetsToggle" Content="{Loc Key=Settings.CopyImportedAssetsToSources}"
-                    IsChecked="{Binding CopyImportedAssetsToSources, Mode=TwoWay}" />
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.ProjectAssetImport}" />
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.CopyImportedAssetsToSources}" SeparatorThickness="0">
+            <ToggleSwitch Name="CopyImportedAssetsToggle" Classes="settings-switch" IsChecked="{Binding CopyImportedAssetsToSources, Mode=TwoWay}"
+                          AutomationProperties.Name="{Loc Key=Settings.CopyImportedAssetsToSources}" />
+          </common:PropertyRowControl>
         </StackPanel>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <CheckBox Name="AutoSaveToggle" Content="{Loc Key=Settings.ProjectAutoSave}"
-                    IsChecked="{Binding AutoSaveEnabled, Mode=TwoWay}" />
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <inputs:NumericDragLabel Name="AutoSaveIntervalInputTitle" Text="{Loc Key=Settings.ProjectIntervalMinutes}" VerticalAlignment="Center" Input="{Binding #AutoSaveIntervalInput}" />
-            <inputs:NumericDraftInput Name="AutoSaveIntervalInput" Grid.Column="1"
-                RawText="{Binding AutoSaveIntervalText, Mode=TwoWay}" Minimum="1" Maximum="1440" Increment="1"
-                FormatString="0" IsEnabled="{Binding AutoSaveEnabled}" />
-          </Grid>
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.ProjectAutoSave}">
+            <ToggleSwitch Name="AutoSaveToggle" Classes="settings-switch" IsChecked="{Binding AutoSaveEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="{Loc Key=Settings.ProjectAutoSave}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="AutoSaveIntervalInputTitle" Text="{Loc Key=Settings.ProjectIntervalMinutes}" TextWrapping="Wrap"
+                                       Input="{Binding #AutoSaveIntervalInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="AutoSaveIntervalInput" RawText="{Binding AutoSaveIntervalText, Mode=TwoWay}"
+                                      Minimum="1" Maximum="1440" Increment="1" FormatString="0" IsEnabled="{Binding AutoSaveEnabled}"
+                                      AutomationProperties.Name="{Loc Key=Settings.ProjectIntervalMinutes}" />
+          </common:PropertyRowControl>
         </StackPanel>
       </Border>
-      <Border Classes="card">
-        <StackPanel Spacing="12">
-          <CheckBox Name="BackupToggle" Content="{Loc Key=Settings.ProjectBackup}"
-                    IsChecked="{Binding BackupEnabled, Mode=TwoWay}" />
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16" RowDefinitions="Auto,Auto" RowSpacing="12">
-            <inputs:NumericDragLabel Name="BackupIntervalInputTitle" Text="{Loc Key=Settings.ProjectIntervalMinutes}" VerticalAlignment="Center" Input="{Binding #BackupIntervalInput}" />
-            <inputs:NumericDraftInput Name="BackupIntervalInput" Grid.Column="1"
-                RawText="{Binding BackupIntervalText, Mode=TwoWay}" Minimum="1" Maximum="1440" Increment="1"
-                FormatString="0" IsEnabled="{Binding BackupEnabled}" />
-            <inputs:NumericDragLabel Name="MaximumBackupCountInputTitle" Grid.Row="1" Text="{Loc Key=Settings.ProjectMaximumBackups}" VerticalAlignment="Center" Input="{Binding #MaximumBackupCountInput}" />
-            <inputs:NumericDraftInput Name="MaximumBackupCountInput" Grid.Column="1" Grid.Row="1"
-                RawText="{Binding MaximumBackupCountText, Mode=TwoWay}" Minimum="1" Maximum="1000" Increment="1"
-                FormatString="0" IsEnabled="{Binding BackupEnabled}" />
-          </Grid>
+      <Border Classes="card settings-group">
+        <StackPanel>
+          <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.ProjectBackup}">
+            <ToggleSwitch Name="BackupToggle" Classes="settings-switch" IsChecked="{Binding BackupEnabled, Mode=TwoWay}"
+                          AutomationProperties.Name="{Loc Key=Settings.ProjectBackup}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="BackupIntervalInputTitle" Text="{Loc Key=Settings.ProjectIntervalMinutes}" TextWrapping="Wrap"
+                                       Input="{Binding #BackupIntervalInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="BackupIntervalInput" RawText="{Binding BackupIntervalText, Mode=TwoWay}"
+                                      Minimum="1" Maximum="1440" Increment="1" FormatString="0" IsEnabled="{Binding BackupEnabled}"
+                                      AutomationProperties.Name="{Loc Key=Settings.ProjectIntervalMinutes}" />
+          </common:PropertyRowControl>
+          <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+            <common:PropertyRowControl.Header>
+              <inputs:NumericDragLabel Name="MaximumBackupCountInputTitle" Text="{Loc Key=Settings.ProjectMaximumBackups}" TextWrapping="Wrap"
+                                       Input="{Binding #MaximumBackupCountInput}" />
+            </common:PropertyRowControl.Header>
+            <inputs:NumericDraftInput Name="MaximumBackupCountInput" RawText="{Binding MaximumBackupCountText, Mode=TwoWay}"
+                                      Minimum="1" Maximum="1000" Increment="1" FormatString="0" IsEnabled="{Binding BackupEnabled}"
+                                      AutomationProperties.Name="{Loc Key=Settings.ProjectMaximumBackups}" />
+          </common:PropertyRowControl>
         </StackPanel>
       </Border>
     </StackPanel>

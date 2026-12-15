@@ -1,16 +1,14 @@
-using AegiNext.Core.Presets;
-using AegiNext.Desktop.EffectLibrary;
 using System.Collections.Immutable;
+using System.Windows.Input;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
+using AegiNext.Core.Presets;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.MessageBox;
+using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.I18n;
-using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Startup;
-using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Workspace;
-using AegiNext.Export.Presets;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -31,14 +29,16 @@ public sealed class PresetDeletionConfirmationUiTests
     [InlineData(PresetDeletionTestPage.EXPORT_PRESETS, true)]
     public async Task BatchDeletionWaitsForConfirmationAndCancellingPreservesLibraryAndSelection(PresetDeletionTestPage page, bool accepted)
     {
-        await WithSettingsAsync(page, async (context, coordinator, window, dialogs, directory, ids) =>
+        await WithLibraryAsync(page, async (context, coordinator, window, dialogs, ids) =>
         {
             Assert.True(await SelectAsync(window, page, ids[0], [ids[0], ids[1]]));
-            var snapshot = Snapshot(context, page);
-            var bytes = await File.ReadAllBytesAsync(LibraryPath(directory, page));
+            var snapshot = context.EffectLibrary.Snapshot;
+            var bytes = await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath);
             var selection = SelectedIds(window, page);
 
-            UiTestActions.Click(window, DeleteButton(page));
+            var delete = DeleteCommand(window, page);
+            Assert.True(delete.CanExecute(null));
+            delete.Execute(null);
             var completion = coordinator.DeletionCompletion;
             var request = await dialogs.DeletionShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.False(request.IsDraftOnly);
@@ -46,10 +46,10 @@ public sealed class PresetDeletionConfirmationUiTests
             Assert.Equal("First", request.Names[0]);
             Assert.Equal("Second", request.Names[1]);
             Assert.False(completion.IsCompleted);
-            Assert.Same(snapshot, Snapshot(context, page));
-            Assert.Equal(ids, LibraryIds(context, page));
+            Assert.Same(snapshot, context.EffectLibrary.Snapshot);
+            Assert.Equal(ids, LibraryIds(context.EffectLibrary.Snapshot, page));
             Assert.True(IsBusy(window, page));
-            Assert.False(UiTestActions.Find<Button>(window, DeleteButton(page)).IsEffectivelyEnabled);
+            Assert.False(delete.CanExecute(null));
             dialogs.PendingDeletion.TrySetResult(accepted);
             await completion.WaitAsync(TimeSpan.FromSeconds(5));
             Dispatcher.UIThread.RunJobs();
@@ -58,18 +58,18 @@ public sealed class PresetDeletionConfirmationUiTests
             Assert.False(IsBusy(window, page));
             if (accepted)
             {
-                Assert.Equal(new[] { ids[2] }, LibraryIds(context, page));
-                Assert.Equal(new[] { ids[2] }, await PersistedIdsAsync(directory, page));
+                Assert.Equal(new[] { ids[2] }, LibraryIds(context.EffectLibrary.Snapshot, page));
+                Assert.Equal(new[] { ids[2] }, await PersistedIdsAsync(context, page));
                 Assert.DoesNotContain(DraftId(window, page), ids.Take(2).Select(id => (Guid?)id));
                 await RenameRemainingAsync(context, page);
-                Assert.Equal(new[] { ids[2] }, LibraryIds(context, page));
+                Assert.Equal(new[] { ids[2] }, LibraryIds(context.EffectLibrary.Snapshot, page));
                 Assert.DoesNotContain(DraftId(window, page), ids.Take(2).Select(id => (Guid?)id));
                 Assert.False(IsDirty(window, page));
             }
             else
             {
-                Assert.Same(snapshot, Snapshot(context, page));
-                Assert.Equal(bytes, await File.ReadAllBytesAsync(LibraryPath(directory, page)));
+                Assert.Same(snapshot, context.EffectLibrary.Snapshot);
+                Assert.Equal(bytes, await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath));
                 Assert.Equal(selection, SelectedIds(window, page));
             }
         });
@@ -84,20 +84,22 @@ public sealed class PresetDeletionConfirmationUiTests
     [InlineData(PresetDeletionTestPage.EXPORT_PRESETS, true)]
     public async Task DirtySavedPresetDeletionPreservesInvalidDraftOnCancelAndCannotResurrectDeletedIdentity(PresetDeletionTestPage page, bool accepted)
     {
-        await WithSettingsAsync(page, async (context, coordinator, window, dialogs, directory, ids) =>
+        await WithLibraryAsync(page, async (context, coordinator, window, dialogs, ids) =>
         {
             Assert.True(await SelectAsync(window, page, ids[0], [ids[0]]));
             SetInvalidDraft(window, page);
-            var snapshot = Snapshot(context, page);
-            var bytes = await File.ReadAllBytesAsync(LibraryPath(directory, page));
+            var snapshot = context.EffectLibrary.Snapshot;
+            var bytes = await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath);
             var draftId = DraftId(window, page);
             Assert.True(IsDirty(window, page));
 
-            UiTestActions.Click(window, DeleteButton(page));
+            var delete = DeleteCommand(window, page);
+            Assert.True(delete.CanExecute(null));
+            delete.Execute(null);
             var completion = coordinator.DeletionCompletion;
             var request = await dialogs.DeletionShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal("First", Assert.Single(request.Names));
-            Assert.Same(snapshot, Snapshot(context, page));
+            Assert.Same(snapshot, context.EffectLibrary.Snapshot);
             Assert.Equal(draftId, DraftId(window, page));
             Assert.Equal("7e-", InvalidText(window, page));
             dialogs.PendingDeletion.TrySetResult(accepted);
@@ -106,19 +108,19 @@ public sealed class PresetDeletionConfirmationUiTests
 
             if (accepted)
             {
-                Assert.Equal(ids.Skip(1), LibraryIds(context, page));
+                Assert.Equal(ids.Skip(1), LibraryIds(context.EffectLibrary.Snapshot, page));
                 Assert.NotEqual(draftId, DraftId(window, page));
                 Assert.False(IsDirty(window, page));
                 await RenameRemainingAsync(context, page);
                 Assert.NotEqual(draftId, DraftId(window, page));
-                Assert.DoesNotContain(ids[0], LibraryIds(context, page));
-                Assert.DoesNotContain(ids[0], await PersistedIdsAsync(directory, page));
+                Assert.DoesNotContain(ids[0], LibraryIds(context.EffectLibrary.Snapshot, page));
+                Assert.DoesNotContain(ids[0], await PersistedIdsAsync(context, page));
                 Assert.False(IsDirty(window, page));
             }
             else
             {
-                Assert.Same(snapshot, Snapshot(context, page));
-                Assert.Equal(bytes, await File.ReadAllBytesAsync(LibraryPath(directory, page)));
+                Assert.Same(snapshot, context.EffectLibrary.Snapshot);
+                Assert.Equal(bytes, await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath));
                 Assert.Equal(draftId, DraftId(window, page));
                 Assert.Equal("Unsaved name", DraftName(window, page));
                 Assert.Equal("7e-", InvalidText(window, page));
@@ -133,17 +135,19 @@ public sealed class PresetDeletionConfirmationUiTests
     public async Task CapturedEncodingDraftDiscardRequiresConfirmationAndNeverChangesPersonalLibrary(bool accepted)
     {
         const PresetDeletionTestPage page = PresetDeletionTestPage.EXPORT_PRESETS;
-        await WithSettingsAsync(page, async (context, coordinator, window, dialogs, directory, _) =>
+        await WithLibraryAsync(page, async (context, coordinator, window, dialogs, _) =>
         {
-            Assert.IsType<SettingsWindow>(window).ViewModel.ExportPresets.CaptureFromSettings(new());
+            window.ViewModel.ExportPresets.CaptureFromSettings(new());
             SetInvalidDraft(window, page);
             var draftId = DraftId(window, page);
-            var snapshot = Snapshot(context, page);
-            var bytes = await File.ReadAllBytesAsync(LibraryPath(directory, page));
+            var snapshot = context.EffectLibrary.Snapshot;
+            var bytes = await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath);
             Assert.NotNull(draftId);
             Assert.Empty(SelectedIds(window, page));
 
-            UiTestActions.Click(window, DeleteButton(page));
+            var delete = DeleteCommand(window, page);
+            Assert.True(delete.CanExecute(null));
+            delete.Execute(null);
             var completion = coordinator.DeletionCompletion;
             var request = await dialogs.DeletionShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.True(request.IsDraftOnly);
@@ -153,8 +157,8 @@ public sealed class PresetDeletionConfirmationUiTests
             dialogs.PendingDeletion.TrySetResult(accepted);
             await completion.WaitAsync(TimeSpan.FromSeconds(5));
 
-            Assert.Same(snapshot, Snapshot(context, page));
-            Assert.Equal(bytes, await File.ReadAllBytesAsync(LibraryPath(directory, page)));
+            Assert.Same(snapshot, context.EffectLibrary.Snapshot);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath));
             if (accepted)
             {
                 Assert.Null(DraftId(window, page));
@@ -176,18 +180,20 @@ public sealed class PresetDeletionConfirmationUiTests
     [InlineData(PresetDeletionTestPage.EXPORT_PRESETS)]
     public async Task ClosingPendingConfirmationRejectsLateAcceptanceAndDoesNotChangeReopenedWindow(PresetDeletionTestPage page)
     {
-        await WithSettingsAsync(page, async (context, coordinator, window, dialogs, directory, ids) =>
+        await WithLibraryAsync(page, async (context, coordinator, window, dialogs, ids) =>
         {
             Assert.True(await SelectAsync(window, page, ids[0], [ids[0], ids[1]]));
-            var snapshot = Snapshot(context, page);
-            var bytes = await File.ReadAllBytesAsync(LibraryPath(directory, page));
-            UiTestActions.Click(window, DeleteButton(page));
+            var snapshot = context.EffectLibrary.Snapshot;
+            var bytes = await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath);
+            var delete = DeleteCommand(window, page);
+            Assert.True(delete.CanExecute(null));
+            delete.Execute(null);
             var completion = coordinator.DeletionCompletion;
             await dialogs.DeletionShown.Task.WaitAsync(TimeSpan.FromSeconds(5));
             var owner = Assert.IsType<Window>(window.Owner);
 
             window.Close();
-            await CloseCompletion(window).WaitAsync(TimeSpan.FromSeconds(5));
+            await window.CloseCompletion.WaitAsync(TimeSpan.FromSeconds(5));
             await completion.WaitAsync(TimeSpan.FromSeconds(5));
 
             Assert.Null(coordinator.Window);
@@ -195,16 +201,16 @@ public sealed class PresetDeletionConfirmationUiTests
             Assert.True(dialogs.DeletionToken.IsCancellationRequested);
             Assert.False(dialogs.PendingDeletion.Task.IsCompleted);
             await coordinator.OpenAsync(owner, page: page);
-            var reopened = Assert.IsAssignableFrom<Window>(coordinator.Window);
+            var reopened = Assert.IsType<EffectLibraryWindow>(coordinator.Window);
             Assert.NotSame(window, reopened);
             Assert.True(await SelectAsync(reopened, page, ids[0], [ids[0]]));
             SetInvalidDraft(reopened, page);
             dialogs.PendingDeletion.TrySetResult(true);
             Dispatcher.UIThread.RunJobs();
 
-            Assert.Same(snapshot, Snapshot(context, page));
-            Assert.Equal(bytes, await File.ReadAllBytesAsync(LibraryPath(directory, page)));
-            Assert.Equal(ids, LibraryIds(context, page));
+            Assert.Same(snapshot, context.EffectLibrary.Snapshot);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath));
+            Assert.Equal(ids, LibraryIds(context.EffectLibrary.Snapshot, page));
             Assert.Equal("Unsaved name", DraftName(reopened, page));
             Assert.Equal("7e-", InvalidText(reopened, page));
             Assert.False(IsBusy(reopened, page));
@@ -281,8 +287,8 @@ public sealed class PresetDeletionConfirmationUiTests
         frame.Save(Path.Combine(directory, $"headless-preset-deletion-{kind}-{languageId}.png"), PngBitmapEncoderOptions.Default);
     }
 
-    private static async Task WithSettingsAsync(PresetDeletionTestPage page,
-        Func<DesktopApplicationContext, PresetDeletionTestHost, Window, PresetDeletionDialogStub, string, Guid[], Task> test)
+    private static async Task WithLibraryAsync(PresetDeletionTestPage page,
+        Func<DesktopApplicationContext, PresetDeletionTestHost, EffectLibraryWindow, PresetDeletionDialogStub, Guid[], Task> test)
     {
         using var environment = new UiTestEnvironment();
         await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
@@ -308,122 +314,95 @@ public sealed class PresetDeletionConfirmationUiTests
             }
         }
         var dialogs = new PresetDeletionDialogStub();
-        using var coordinator = new PresetDeletionTestHost(context, dialogs, page);
+        using var coordinator = new PresetDeletionTestHost(context, dialogs);
         var owner = new Window();
         try
         {
             owner.Show();
             await coordinator.OpenAsync(owner, page: page);
-            await test(context, coordinator, coordinator.Window!, dialogs, environment.DirectoryPath, ids);
+            await test(context, coordinator, coordinator.Window!, dialogs, ids);
         }
         finally
         {
             var completion = coordinator.DeletionCompletion;
             coordinator.Dispose();
             dialogs.PendingDeletion.TrySetResult(false);
-            await completion.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(completion, coordinator.DisposalCompletion).WaitAsync(TimeSpan.FromSeconds(5));
             owner.Close();
         }
     }
 
-    private static string DeleteButton(PresetDeletionTestPage page) => page switch
+    private static ICommand DeleteCommand(EffectLibraryWindow window, PresetDeletionTestPage page) => page switch
     {
-        PresetDeletionTestPage.STYLES => "DeleteStyleButton",
-        PresetDeletionTestPage.EFFECTS => "DeleteEffectScriptButton",
-        _ => "DeleteExportPresetButton"
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.DeleteCommand,
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.DeleteCommand,
+        _ => window.ViewModel.ExportPresets.DeleteCommand
     };
 
-    private static string LibraryPath(string directory, PresetDeletionTestPage page) => Path.Combine(directory, page switch
+    private static Guid[] LibraryIds(EffectLibrarySnapshot snapshot, PresetDeletionTestPage page) => page switch
     {
-        PresetDeletionTestPage.STYLES or PresetDeletionTestPage.EFFECTS => Path.Combine("effect-library", "manifest.json"),
-        _ => "export-presets.aegiexports"
-    });
-
-    private static object Snapshot(DesktopApplicationContext context, PresetDeletionTestPage page) => page switch
-    {
-        PresetDeletionTestPage.STYLES => context.StyleLibrary.Snapshot,
-        PresetDeletionTestPage.EFFECTS => context.EffectScriptLibrary.Snapshot,
-        _ => context.ExportPresetLibrary.Snapshot
+        PresetDeletionTestPage.STYLES => snapshot.Styles.Presets.Select(preset => preset.Id).ToArray(),
+        PresetDeletionTestPage.EFFECTS => snapshot.Effects.Presets.Select(preset => preset.Id).ToArray(),
+        _ => snapshot.ExportPresets.Presets.Select(preset => preset.Id).ToArray()
     };
 
-    private static Guid[] LibraryIds(DesktopApplicationContext context, PresetDeletionTestPage page) => page switch
+    private static async Task<Guid[]> PersistedIdsAsync(DesktopApplicationContext context, PresetDeletionTestPage page)
     {
-        PresetDeletionTestPage.STYLES => context.StyleLibrary.Snapshot.Presets.Select(preset => preset.Id).ToArray(),
-        PresetDeletionTestPage.EFFECTS => context.EffectScriptLibrary.Snapshot.Presets.Select(preset => preset.Id).ToArray(),
-        _ => context.ExportPresetLibrary.Snapshot.Presets.Select(preset => preset.Id).ToArray()
-    };
-
-    private static async Task<Guid[]> PersistedIdsAsync(string directory, PresetDeletionTestPage page)
-    {
-        if (page is PresetDeletionTestPage.STYLES or PresetDeletionTestPage.EFFECTS)
-        {
-            using var repository = new EffectLibraryRepository(Path.Combine(directory, "effect-library"));
-            await repository.LoadAsync();
-            return page == PresetDeletionTestPage.STYLES
-                ? repository.Snapshot.Styles.Presets.Select(preset => preset.Id).ToArray()
-                : repository.Snapshot.Effects.Presets.Select(preset => preset.Id).ToArray();
-        }
-        var path = LibraryPath(directory, page);
-        return (await VideoExportPresetStore.LoadAsync(path)).Presets.Select(preset => preset.Id).ToArray();
+        using var repository = new EffectLibraryRepository(context.EffectLibrary.DirectoryPath);
+        await repository.LoadAsync();
+        return LibraryIds(repository.Snapshot, page);
     }
 
-    private static Task<bool> SelectAsync(Window window, PresetDeletionTestPage page, Guid primaryId, Guid[] ids) => page switch
+    private static Task<bool> SelectAsync(EffectLibraryWindow window, PresetDeletionTestPage page, Guid primaryId, Guid[] ids) => page switch
     {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.SelectStylesAsync(primaryId, ids),
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.SelectEffectsAsync(primaryId, ids),
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.SelectPresetsAsync(primaryId, ids)
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.SelectStylesAsync(primaryId, ids),
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.SelectEffectsAsync(primaryId, ids),
+        _ => window.ViewModel.ExportPresets.SelectPresetsAsync(primaryId, ids)
     };
 
-    private static Task CloseCompletion(Window window) => window switch
+    private static ImmutableArray<Guid> SelectedIds(EffectLibraryWindow window, PresetDeletionTestPage page) => page switch
     {
-        EffectLibraryWindow library => library.CloseCompletion,
-        SettingsWindow settings => settings.CloseCompletion,
-        _ => throw new ArgumentOutOfRangeException(nameof(window))
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.SelectedIds,
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.SelectedIds,
+        _ => window.ViewModel.ExportPresets.SelectedIds
     };
 
-    private static ImmutableArray<Guid> SelectedIds(Window window, PresetDeletionTestPage page) => page switch
+    private static Guid? DraftId(EffectLibraryWindow window, PresetDeletionTestPage page) => page switch
     {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.SelectedIds,
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.SelectedIds,
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.SelectedIds
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.Draft?.Id,
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.Draft?.Id,
+        _ => window.ViewModel.ExportPresets.Draft?.Id
     };
 
-    private static Guid? DraftId(Window window, PresetDeletionTestPage page) => page switch
+    private static string DraftName(EffectLibraryWindow window, PresetDeletionTestPage page) => page switch
     {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.Draft?.Id,
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.Draft?.Id,
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.Draft?.Id
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.Name,
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.Name,
+        _ => window.ViewModel.ExportPresets.Name
     };
 
-    private static string DraftName(Window window, PresetDeletionTestPage page) => page switch
+    private static string InvalidText(EffectLibraryWindow window, PresetDeletionTestPage page) => page switch
     {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.Name,
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.Name,
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.Name
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.FontSizeText,
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.Source,
+        _ => window.ViewModel.ExportPresets.QualityText
     };
 
-    private static string InvalidText(Window window, PresetDeletionTestPage page) => page switch
+    private static bool IsDirty(EffectLibraryWindow window, PresetDeletionTestPage page) => page switch
     {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.FontSizeText,
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.Source,
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.QualityText
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.IsDirty,
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.IsDirty,
+        _ => window.ViewModel.ExportPresets.IsDirty
     };
 
-    private static bool IsDirty(Window window, PresetDeletionTestPage page) => page switch
+    private static bool IsBusy(EffectLibraryWindow window, PresetDeletionTestPage page) => page switch
     {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.IsDirty,
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.IsDirty,
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.IsDirty
+        PresetDeletionTestPage.STYLES => window.ViewModel.Styles.IsBusy,
+        PresetDeletionTestPage.EFFECTS => window.ViewModel.Effects.IsBusy,
+        _ => window.ViewModel.ExportPresets.IsBusy
     };
 
-    private static bool IsBusy(Window window, PresetDeletionTestPage page) => page switch
-    {
-        PresetDeletionTestPage.STYLES => ((EffectLibraryWindow)window).ViewModel.Styles.IsBusy,
-        PresetDeletionTestPage.EFFECTS => ((EffectLibraryWindow)window).ViewModel.Effects.IsBusy,
-        _ => ((SettingsWindow)window).ViewModel.ExportPresets.IsBusy
-    };
-
-    private static void SetInvalidDraft(Window window, PresetDeletionTestPage page)
+    private static void SetInvalidDraft(EffectLibraryWindow window, PresetDeletionTestPage page)
     {
         var nameInput = page switch
         {
@@ -438,8 +417,8 @@ public sealed class PresetDeletionConfirmationUiTests
         }
         else if (page == PresetDeletionTestPage.EFFECTS)
         {
-            ((EffectLibraryWindow)window).ViewModel.Effects.Source = "7e-";
-            ((EffectLibraryWindow)window).ViewModel.Effects.ValidateCommand.Execute(null);
+            window.ViewModel.Effects.Source = "7e-";
+            window.ViewModel.Effects.ValidateCommand.Execute(null);
         }
         else
         {

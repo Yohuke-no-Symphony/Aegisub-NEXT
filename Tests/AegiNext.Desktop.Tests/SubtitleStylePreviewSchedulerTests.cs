@@ -1,6 +1,5 @@
 using AegiNext.Core.Presets;
 using AegiNext.Desktop.Rendering;
-using AegiNext.Media.Preview;
 
 namespace AegiNext.Desktop.Tests;
 
@@ -22,7 +21,7 @@ public sealed class SubtitleStylePreviewSchedulerTests
                 Assert.True(unblock.Wait(TimeSpan.FromSeconds(5), CancellationToken.None));
             }
             token.ThrowIfCancellationRequested();
-            return new(1, 1, [0, 0, 0, 255]);
+            return new(request, new(1, 1, [0, 0, 0, 255]), null, null);
         }, result => results.Add(result));
         scheduler.Submit(Request(1));
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
@@ -43,11 +42,11 @@ public sealed class SubtitleStylePreviewSchedulerTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var unblock = new ManualResetEventSlim();
         var results = 0;
-        using var scheduler = new SubtitleStylePreviewScheduler((_, _) =>
+        using var scheduler = new SubtitleStylePreviewScheduler((request, _) =>
         {
             entered.SetResult();
             Assert.True(unblock.Wait(TimeSpan.FromSeconds(5), CancellationToken.None));
-            return new SdrVideoFrame(1, 1, [0, 0, 0, 255]);
+            return new(request, new(1, 1, [0, 0, 0, 255]), null, null);
         }, _ => Interlocked.Increment(ref results));
         scheduler.Submit(Request(1));
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));

@@ -9,6 +9,20 @@ public sealed class WindowTitleBarLayout : Panel
     private const double CONTENT_SPACING = 12;
     private double availableMenuWidth;
 
+    public static readonly StyledProperty<Thickness> CaptionInsetsProperty =
+        WindowTitleBar.CaptionInsetsProperty.AddOwner<WindowTitleBarLayout>();
+
+    static WindowTitleBarLayout()
+    {
+        AffectsMeasure<WindowTitleBarLayout>(CaptionInsetsProperty);
+    }
+
+    public Thickness CaptionInsets
+    {
+        get => GetValue(CaptionInsetsProperty);
+        set => SetValue(CaptionInsetsProperty, value);
+    }
+
     public event EventHandler? AvailableMenuWidthChanged;
     public double AvailableMenuWidth => availableMenuWidth;
 
@@ -28,6 +42,19 @@ public sealed class WindowTitleBarLayout : Panel
         var rightWidth = right.DesiredSize.Width;
         var rightSpacing = rightWidth > 0 ? CONTENT_SPACING : 0;
         var contentWidth = Math.Max(0, availableSize.Width - rightWidth - rightSpacing);
+        if (center is ContentControl { Content: TitleBarNavigation navigation } && menu is ContentControl { Content: null })
+        {
+            SetAvailableMenuWidth(0);
+            menu.Measure(default);
+            title.Measure(new(contentWidth, availableSize.Height));
+            var start = title.DesiredSize.Width + CONTENT_SPACING * 2;
+            var midpoint = WindowMidpoint(availableSize.Width);
+            var room = Math.Min(midpoint - start, contentWidth - midpoint);
+            navigation.Fit(Math.Max(0, room * 2), availableSize.Height);
+            center.Measure(new(Math.Max(0, contentWidth - start), availableSize.Height));
+            return new(start + center.DesiredSize.Width + rightSpacing + rightWidth,
+                Math.Max(title.DesiredSize.Height, Math.Max(center.DesiredSize.Height, right.DesiredSize.Height)));
+        }
         center.Measure(new(contentWidth, availableSize.Height));
         title.Measure(new(double.PositiveInfinity, availableSize.Height));
         var hasCenter = center is ContentControl { Content: not null };
@@ -60,7 +87,16 @@ public sealed class WindowTitleBarLayout : Panel
         var contentWidth = Math.Max(0, finalSize.Width - rightWidth - rightSpacing);
         right.Arrange(new(finalSize.Width - rightWidth, 0, rightWidth, finalSize.Height));
         var hasCenter = center is ContentControl { Content: not null };
-        if (hasCenter)
+        if (center is ContentControl { Content: TitleBarNavigation navigation } && menu is ContentControl { Content: null })
+        {
+            menu.Arrange(default);
+            title.Arrange(new(CONTENT_SPACING, 0, title.DesiredSize.Width, finalSize.Height));
+            var start = title.DesiredSize.Width + CONTENT_SPACING * 2;
+            var width = Math.Min(center.DesiredSize.Width, Math.Max(0, contentWidth - start));
+            var left = navigation.IsCompact ? start : WindowMidpoint(finalSize.Width) - width / 2;
+            center.Arrange(new(left, 0, width, finalSize.Height));
+        }
+        else if (hasCenter)
         {
             var centerWidth = Math.Min(center.DesiredSize.Width, contentWidth);
             var centerLeft = (contentWidth - centerWidth) / 2;
@@ -81,6 +117,8 @@ public sealed class WindowTitleBarLayout : Panel
 
         return finalSize;
     }
+
+    private double WindowMidpoint(double width) => (width + CaptionInsets.Right - CaptionInsets.Left) / 2;
 
     private void SetAvailableMenuWidth(double value)
     {

@@ -11,6 +11,7 @@ using AegiNext.Application.Fonts;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Fonts;
 using AegiNext.Core.Presets;
+using AegiNext.Export.Presets;
 
 namespace AegiNext.Application.Presets;
 
@@ -139,6 +140,11 @@ public static class EffectLibraryPackageStore
         cancellationToken.ThrowIfCancellationRequested();
         _ = SubtitleStylePresetMetadataStore.Serialize(package.Styles);
         _ = EffectScriptPresetStore.Serialize(package.Effects);
+        VideoExportPresetValidator.Validate(package.ExportPresets);
+        if (kind != EffectLibraryArchiveKind.LIBRARY && !package.ExportPresets.Presets.IsEmpty)
+        {
+            throw new InvalidDataException("Only a resource package may include video export presets.");
+        }
         PrivateFontFiles.ValidateCoverage(package.Styles, package.FontFamilies, package.IncludesFonts);
         if (kind == EffectLibraryArchiveKind.STYLES && (!package.Effects.Presets.IsEmpty || !package.Voices.IsEmpty))
         {
@@ -168,6 +174,15 @@ public static class EffectLibraryPackageStore
             files.Add(path, bytes);
             effects.Add(new() { Path = path, Sha256 = Digest(bytes) });
         }
+        var exports = ImmutableArray.CreateBuilder<EffectLibraryPackageFile>();
+        foreach (var preset in package.ExportPresets.Presets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var path = $"exports/{preset.Id:N}.aegiexports";
+            var bytes = VideoExportPresetStore.Serialize(new() { Presets = [preset] });
+            files.Add(path, bytes);
+            exports.Add(new() { Path = path, Sha256 = Digest(bytes) });
+        }
         foreach (var font in package.FontFamilies.SelectMany(family => family.Files).OrderBy(file => file.Sha256, StringComparer.Ordinal))
         {
             files.TryAdd("fonts/" + PrivateFontFiles.Name(font.Sha256), font.Data.AsMemory());
@@ -179,9 +194,15 @@ public static class EffectLibraryPackageStore
         }
         var manifest = new EffectLibraryPackageManifest
         {
-            Version = kind == EffectLibraryArchiveKind.LIBRARY ? (package.Voices.IsEmpty ? 2 : 3) : 1,
+            Version = kind switch
+            {
+                EffectLibraryArchiveKind.LIBRARY when exports.Count > 0 => 4,
+                EffectLibraryArchiveKind.LIBRARY => package.Voices.IsEmpty ? 2 : 3,
+                _ => 1
+            },
             Format = ArchiveFormat(kind),
             Styles = styles.ToImmutable(), Effects = effects.ToImmutable(),
+            ExportPresets = exports.Count == 0 ? default : exports.ToImmutable(),
             IncludesFonts = package.IncludesFonts,
             FontFamilies = package.IncludesFonts ? PrivateFontFiles.References(package.FontFamilies) : [],
             Voices = package.Voices.IsEmpty ? default : SpeakerVoiceContent.References(package.Voices)
@@ -237,6 +258,10 @@ public static class EffectLibraryPackageStore
             RejectDuplicateKeys(document.RootElement);
             var manifest = document.RootElement.Deserialize(typeInfo) ??
                 throw new InvalidDataException("The exchange package manifest cannot be null.");
+            if (!document.RootElement.TryGetProperty("includesFonts", out _))
+            {
+                manifest = manifest with { IncludesFonts = true };
+            }
             if (!MatchesArchiveKind(manifest, kind) || manifest.Format != ArchiveFormat(kind) ||
                 manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
                 manifest.Styles.Length > 256 || manifest.Effects.Length > 512 || manifest.FontFamilies.Length > 256)
@@ -269,6 +294,15 @@ public static class EffectLibraryPackageStore
                     throw new InvalidDataException("The effect identity in the package does not match the file path.");
                 }
                 effects.Add(preset);
+            }
+            var exports = ImmutableArray.CreateBuilder<VideoExportPreset>();
+            if (!manifest.ExportPresets.IsDefault)
+            {
+                foreach (var file in manifest.ExportPresets)
+                {
+                    var content = ReadReferenced(entries, referenced, file, "exports/", ".aegiexports", cancellationToken);
+                    exports.Add(VideoExportPresetStore.DeserializeEntry(content, PathIdentity(file.Path, "exports/", ".aegiexports")));
+                }
             }
             var fontData = new Dictionary<string, ImmutableArray<byte>>(StringComparer.Ordinal);
             var families = ImmutableArray.CreateBuilder<FontFamilyBundle>();
@@ -314,12 +348,14 @@ public static class EffectLibraryPackageStore
             {
                 Styles = new() { Presets = styles.ToImmutable() },
                 Effects = new() { Presets = effects.ToImmutable() },
+                ExportPresets = new() { Presets = exports.ToImmutable() },
                 IncludesFonts = manifest.IncludesFonts,
                 FontFamilies = families.ToImmutable(),
                 Voices = voices
             };
             _ = SubtitleStylePresetMetadataStore.Serialize(result.Styles);
             _ = EffectScriptPresetStore.Serialize(result.Effects);
+            VideoExportPresetValidator.Validate(result.ExportPresets);
             PrivateFontFiles.ValidateCoverage(result.Styles, result.FontFamilies, result.IncludesFonts);
             return result;
         }
@@ -331,6 +367,7 @@ public static class EffectLibraryPackageStore
 
     private static bool MatchesArchiveKind(EffectLibraryPackageManifest manifest, EffectLibraryArchiveKind kind) => kind switch
     {
+        _ when manifest.Version != 4 && !manifest.ExportPresets.IsDefault => false,
         EffectLibraryArchiveKind.STYLES => manifest.Version == 1 && manifest.Effects.IsEmpty && manifest.Voices.IsDefault,
         EffectLibraryArchiveKind.VOICE => manifest.Version == 1 && !manifest.Voices.IsDefault && manifest.Voices.Length == 1 &&
             manifest.Styles.IsEmpty && manifest.Effects.IsEmpty && !manifest.IncludesFonts,
@@ -338,6 +375,7 @@ public static class EffectLibraryPackageStore
         {
             2 => manifest.Voices.IsDefault,
             3 => !manifest.Voices.IsDefaultOrEmpty,
+            4 => !manifest.ExportPresets.IsDefaultOrEmpty,
             _ => false
         }
     };
@@ -421,6 +459,11 @@ public static class EffectLibraryPackageStore
         {
             _ = PathIdentity(name, "styles/", ".json");
             return SubtitleStylePresetMetadataStore.MAXIMUM_FILE_BYTES;
+        }
+        if (name.StartsWith("exports/", StringComparison.Ordinal))
+        {
+            _ = PathIdentity(name, "exports/", ".aegiexports");
+            return VideoExportPresetStore.MAXIMUM_FILE_BYTES;
         }
         if (name.StartsWith("fonts/", StringComparison.Ordinal) && name.Length == 75 && name.EndsWith(".font", StringComparison.Ordinal))
         {

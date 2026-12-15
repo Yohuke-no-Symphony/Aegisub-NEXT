@@ -36,6 +36,7 @@ public sealed class EffectScriptSettingsUiTests
         {
             window.Show();
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             var input = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
             Assert.True(input.Focus());
@@ -79,6 +80,7 @@ public sealed class EffectScriptSettingsUiTests
         {
             window.Show();
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             var input = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
             input.Focus();
@@ -125,6 +127,7 @@ public sealed class EffectScriptSettingsUiTests
         {
             window.Show();
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             var input = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
             input.Focus();
@@ -168,6 +171,7 @@ public sealed class EffectScriptSettingsUiTests
         {
             window.Show();
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             var input = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
             input.Text = "at 0 sc";
@@ -209,6 +213,7 @@ public sealed class EffectScriptSettingsUiTests
             Assert.Contains("effect", source.Text, StringComparison.Ordinal);
             Assert.False(UiTestActions.Find<Button>(window, "SaveEffectScriptButton").IsEffectivelyEnabled);
             Assert.Null(window.FindControl<Button>("DuplicateEffectScriptButton"));
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             Assert.False(source.IsReadOnly);
             Assert.True(window.ViewModel.Effects.IsDirty);
@@ -231,6 +236,7 @@ public sealed class EffectScriptSettingsUiTests
         {
             window.Show();
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             var source = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
             source.Focus();
@@ -262,6 +268,7 @@ public sealed class EffectScriptSettingsUiTests
         {
             window.Show();
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             var input = UiTestActions.Find<TextBox>(window, "ScriptTextInput");
             input.Text = "effect broken\n";
@@ -336,12 +343,15 @@ public sealed class EffectScriptSettingsUiTests
             window.Show();
             window.UpdateSelectionAvailability(false);
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             UiTestActions.Click(window, "SaveEffectScriptButton");
             Assert.NotNull(saved);
             window.UpdateEffects([saved], saved.Id);
             Assert.False(window.ViewModel.Effects.IsDirty);
+            window.SelectPage(EffectLibraryPage.TRANSFER);
             UiTestActions.Click(window, "ExportEffectScriptSourceButton");
+            window.SelectPage(EffectLibraryPage.EFFECTS);
             Assert.Equal(saved, exported);
             Assert.NotNull(EffectScriptParser.Parse(exported!.Source));
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ApplyEffectScriptButton");
@@ -377,13 +387,15 @@ public sealed class EffectScriptSettingsUiTests
             var expected = range ? new[] { first.Id, second.Id, third.Id } : [first.Id, third.Id];
             Assert.Equal(expected, window.ViewModel.Effects.SelectedIds.ToArray());
             Assert.False(UiTestActions.Find<Button>(window, "SaveEffectScriptButton").IsEffectivelyEnabled);
-            Assert.True(UiTestActions.Find<Button>(window, "DeleteEffectScriptButton").IsEffectivelyEnabled);
+            Assert.True(window.ViewModel.Effects.DeleteCommand.CanExecute(null));
             Assert.False(UiTestActions.Find<Button>(window, "ValidateEffectScriptButton").IsEffectivelyEnabled);
             Assert.True(UiTestActions.Find<TextBox>(window, "ScriptTextInput").IsReadOnly);
 
             window.RefreshLanguage();
             window.UpdateEffects([first, second, third]);
+            window.SelectPage(EffectLibraryPage.TRANSFER);
             UiTestActions.Click(window, "ExportEffectScriptSourceButton");
+            window.SelectPage(EffectLibraryPage.EFFECTS);
 
             Assert.Equal(expected, exported.Select(item => item.Id).ToArray());
             var list = UiTestActions.Find<ListBox>(window, "EffectScriptList");
@@ -468,10 +480,11 @@ public sealed class EffectScriptSettingsUiTests
         {
             window.Show();
             window.SelectPage(EffectLibraryPage.EFFECTS);
+            UiTestActions.Click(window, "PersonalScripts");
             UiTestActions.Click(window, "AddEffectScriptButton");
             UiTestActions.Find<TextBox>(window, "ScriptTextInput").Text = "effect broken";
             var draft = Assert.IsType<EffectScriptPreset>(window.ViewModel.Effects.Draft);
-            UiTestActions.Click(window, "DeleteEffectScriptButton");
+            window.ViewModel.Effects.DeleteCommand.Execute(null);
 
             Assert.NotNull(deletion);
             Assert.True(deletion.IsDraftOnly);

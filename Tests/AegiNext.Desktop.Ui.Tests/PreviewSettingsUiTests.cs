@@ -29,12 +29,12 @@ public sealed class PreviewSettingsUiTests
         {
             await context.Initialization;
             owner.Show();
-            await coordinator.OpenAsync(owner, page: SettingsPage.PREVIEW);
+            await coordinator.OpenAsync(owner, page: SettingsPage.MEDIA);
             var window = Assert.IsType<SettingsWindow>(coordinator.Window);
             var changes = 0;
             window.PreviewChanged += (_, _) => changes++;
-            Assert.True(window.ViewModel.IsPreviewVisible);
-            Assert.False(window.ViewModel.IsMediaVisible);
+            Assert.True(window.ViewModel.IsMediaVisible);
+            Assert.True(UiTestActions.Find<ComboBox>(window, "PreviewDecodeModeCombo").IsEffectivelyVisible);
             var input = UiTestActions.Find<NumericDraftInput>(window, "SubtitleAuditionMillisecondsInput");
             var box = Assert.Single(input.GetVisualDescendants().OfType<TextBox>());
             Assert.True(box.Focus());
@@ -56,9 +56,11 @@ public sealed class PreviewSettingsUiTests
             Assert.True(context.Preferences.TimelineClassicTimingEnabled);
             Assert.Equal(0.375f, context.Preferences.Volume);
             Assert.Equal("en-US", context.Preferences.Language);
-            Assert.Equal(context.Preferences, context.PreferencesStore.Load());
+            var workspace = await DesktopGlobalWorkspaceState.Open(environment.DirectoryPath).ReadAsync();
+            Assert.NotNull(workspace?.Preferences);
+            Assert.Equal(context.Preferences, workspace.Preferences.Apply(context.PreferencesStore.Load()));
             coordinator.Close();
-            await coordinator.OpenAsync(owner, page: SettingsPage.PREVIEW);
+            await coordinator.OpenAsync(owner, page: SettingsPage.MEDIA);
             var reopened = Assert.IsType<SettingsWindow>(coordinator.Window);
             Assert.Equal("750", reopened.ViewModel.Preview.SubtitleAuditionMillisecondsText);
             Assert.False(reopened.ViewModel.HasError);
@@ -84,7 +86,7 @@ public sealed class PreviewSettingsUiTests
         try
         {
             window.Show();
-            window.SelectPage(SettingsPage.PREVIEW);
+            window.SelectPage(SettingsPage.MEDIA);
             var changes = 0;
             window.PreviewChanged += (_, _) => changes++;
             var input = UiTestActions.Find<NumericDraftInput>(window, "SubtitleAuditionMillisecondsInput");
@@ -94,15 +96,15 @@ public sealed class PreviewSettingsUiTests
             UiTestActions.Press(window, Key.Enter);
             Assert.True(window.ViewModel.HasError);
             Assert.True(Assert.IsType<ListBoxItem>(UiTestActions.Find<ListBox>(window, "Navigation").SelectedItem).Focus());
-            window.SelectPage(SettingsPage.MEDIA);
+            window.SelectPage(SettingsPage.APPEARANCE);
             Localization.SetLanguage("zh-CN");
             window.UpdatePreferences(preferences with { Theme = WorkbenchTheme.DARK });
-            window.SelectPage(SettingsPage.PREVIEW);
+            window.SelectPage(SettingsPage.MEDIA);
             Dispatcher.UIThread.RunJobs();
 
             Assert.Equal(text, input.RawText);
             Assert.Equal(text, box.Text);
-            Assert.Equal("预览", window.ViewModel.PageTitle);
+            Assert.Equal("播放与预览", window.ViewModel.PageTitle);
             Assert.True(window.ViewModel.HasError);
             Assert.Equal(500, window.ViewModel.Preview.SubtitleAuditionMilliseconds);
             Assert.Equal(0, changes);
@@ -126,7 +128,7 @@ public sealed class PreviewSettingsUiTests
         try
         {
             window.Show();
-            window.SelectPage(SettingsPage.PREVIEW);
+            window.SelectPage(SettingsPage.MEDIA);
             var changes = 0;
             window.PreviewChanged += (_, _) => changes++;
             var input = UiTestActions.Find<NumericDraftInput>(window, "SubtitleAuditionMillisecondsInput");

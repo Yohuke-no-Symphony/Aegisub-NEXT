@@ -55,6 +55,10 @@ public sealed class McpHarnessSkillUiTests
             window.Show();
             await statusStarted.Task.WaitAsync(timeout);
 
+            Assert.Single(model.VisibleClients);
+            Assert.True(model.HasUndetectedClients);
+            UiTestActions.Click(window, "McpShowUndetectedButton");
+            Assert.Equal(2, model.VisibleClients.Count);
             foreach (var (language, label) in new[]
                      {
                          ("zh-CN", "安装 Skill"), ("ja-JP", "Skill をインストール"), ("en-US", "Install Skill")
@@ -125,6 +129,65 @@ public sealed class McpHarnessSkillUiTests
             {
                 await operation.WaitAsync(timeout);
             }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task OnlyUnregisteredMissingClientsCollapseAndTranslatedActionsStayAligned()
+    {
+        using var environment = new UiTestEnvironment();
+        var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
+        var model = window.ViewModel.Mcp;
+        var preferences = new McpPreferences();
+        var directory = Path.Combine(environment.DirectoryPath, "skills");
+        var found = false;
+        try
+        {
+            model.ReadInstallations = () =>
+            [
+                new(McpHarnessKind.CODEX, "codex", "ChatGPT / Codex", "codex.yml", directory, true),
+                new(McpHarnessKind.DEEPSEEK_DESKTOP, "desktop", "DeepSeek Harness Desktop", "desktop.yml", directory, false),
+                new(McpHarnessKind.DEEPSEEK_WEB, "cli", "DeepSeek Harness CLI / Web", "cli.yml", directory, found)
+            ];
+            model.ReadStatusAsync = _ => Task.FromResult(new McpServiceStatus(preferences, true, null,
+                [new("desktop", preferences.Port, true)]));
+            window.SelectPage(SettingsPage.MCP);
+            window.Show();
+            await model.RefreshCommand.ExecuteAsync(null).WaitAsync(timeout);
+            Assert.Equal(2, model.VisibleClients.Count);
+            Assert.True(Assert.Single(model.VisibleClients, row => !row.CanRegister).CanRevoke);
+            Assert.False(model.ShowUndetectedClients);
+            foreach (var language in new[] { "ja-JP", "zh-CN", "en-US" })
+            {
+                Localization.SetLanguage(language);
+                var installed = FindInstall(window, McpHarnessKind.CODEX);
+                var registered = FindInstall(window, McpHarnessKind.DEEPSEEK_DESKTOP);
+                Assert.Equal(installed.TranslatePoint(default, window)!.Value.X, registered.TranslatePoint(default, window)!.Value.X, 1);
+                Assert.Equal(installed.Bounds.Height, registered.Bounds.Height);
+                var actions = Assert.Single(window.GetVisualDescendants().OfType<Button>(),
+                    button => button.Name == "McpClientActions" && button.IsEffectivelyVisible);
+                Assert.True(actions.TranslatePoint(new(actions.Bounds.Width, 0), window)!.Value.X < window.ClientSize.Width);
+                Assert.Equal(actions.Bounds.Width, actions.Bounds.Height);
+                Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(actions)));
+                var menu = Assert.IsType<MenuFlyout>(actions.Flyout);
+                UiTestActions.Click(window, actions);
+                var revoke = Assert.IsType<MenuItem>(Assert.Single(menu.Items));
+                Assert.Equal(Localization.Get("Settings.McpRevoke"), revoke.Header);
+                Assert.Same(model.RevokeCommand, revoke.Command);
+                Assert.Same(actions.DataContext, revoke.CommandParameter);
+                Assert.True(revoke.IsEffectivelyEnabled);
+                menu.Hide();
+            }
+
+            found = true;
+            await model.RefreshCommand.ExecuteAsync(null).WaitAsync(timeout);
+            Assert.False(model.HasUndetectedClients);
+            Assert.Equal(3, model.VisibleClients.Count);
+            Assert.False(UiTestActions.Find<Button>(window, "McpShowUndetectedButton").IsEffectivelyVisible);
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

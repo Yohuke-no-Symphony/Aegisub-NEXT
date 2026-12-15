@@ -76,13 +76,15 @@ Final muxing also verifies sample trimming at both ends and source chapters. Exp
 
 ## Manage encoding presets
 
-In **Settings → Encoding presets**, choose **Add**, enter a name and confirm to save and select a preset with the default parameters. Choose **Duplicate** to save and select a numbered copy of a preset. If the original has unsaved edits, first choose whether to save, discard, or cancel. Use **Save** to commit later edits to the selected preset.
+Open **Edit → Resource Library → Encoding Presets**, or use the management button beside the preset picker in the **Encoding** panel. Choose **Add** at the bottom of the list, enter a name and confirm to save and select a preset with default parameters. Choose **More actions → Duplicate** to save and select a copy.
 
-**Capture current settings** copies the active workbench configuration into a new, independent draft. When changing selection, leaving the page, or closing Settings, pending changes can be saved, restored, or kept by cancelling the transition.
+The Encoding panel and preset editor share three sections. Select **Video encoding**, **Quality and bitrate** or **Audio settings** to expand or collapse that section. In the library, choose **Save** to keep your preset changes. **Capture current settings** copies the current parameters from the Encoding panel. When switching entries or tabs or closing the library, choose whether to save, discard or cancel.
 
-The list supports multiple selection. **Export** writes selected saved presets into one `.aegiexports` file. **Import** accepts multiple exchange files, each of which may contain multiple presets. New files use version 2; version 1 presets migrate with their existing settings preserved. Older applications cannot read the new format. Invalid versions, parameters, or conflicting identities/names reject the whole import without partial changes. Exchange files contain no project, media, output, or tool paths.
+Choose **Import & Export → Export…** and check saved presets in the tree. **Individual files** writes one `.aegiexports` per selected preset. Choose a file for one item or a folder for several. To save several presets to one `.aegiexports` file, select them in the list and choose **Import & Export → Export encoding presets**. To share them with styles, scripts or characters, choose **Library package (.aegilibrary)**. Packages containing encoding presets use v4, which older clients cannot read.
 
-Select a preset in the **Encoding** panel to apply it directly. Library edits and imports refresh the list while keeping current parameters and unfinished inputs until you explicitly select a preset. Preset management does not commit project drafts or change Undo.
+**Import & Export** accepts individual files and packages together. AegiNext writes v3 preset files and can read v1 and v2, including files with multiple presets. The legacy local `export-presets.aegiexports` stays in place. Select it manually to import older local presets. New entries default to import. Duplicates and conflicts default to skip. Explicit replacement keeps the local ID and list position. Individual preset files contain reusable encoding parameters and exclude project and output paths. See [Import resources](workbench.md#import-resources).
+
+Select a preset in the **Encoding** panel to apply it. Searching, reordering, editing, importing, switching languages and refreshing the list preserve the current parameters and unfinished inputs. Managing presets leaves project drafts and Undo history intact.
 
 If a saved GPU preset uses a format with no GPU backend on this platform, loading it shows CPU encoding while retaining its bitrate mode and other parameters. Loading, refreshing, or leaving the editor keeps the saved preset unchanged; saving explicit edits stores the settings shown in the editor.
 

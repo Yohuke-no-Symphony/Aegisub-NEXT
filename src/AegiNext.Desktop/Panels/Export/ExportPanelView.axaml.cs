@@ -1,7 +1,5 @@
-using AegiNext.Desktop.Workspace;
 using AegiNext.Desktop.Controls;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 
@@ -9,21 +7,15 @@ namespace AegiNext.Desktop.Panels.Export;
 
 internal sealed partial class ExportPanelView : UserControl, IWorkbenchPanelView
 {
-    private readonly ExportPanelViewModel viewModel;
-    private readonly ComboBox[] choices;
-    private bool disposed;
+    private readonly VideoExportSettingsEditor videoEditor;
 
-    internal ExportPanelView(ExportPanelViewModel viewModel, WorkbenchSession session)
+    internal ExportPanelView(ExportPanelViewModel viewModel)
     {
-        this.viewModel = viewModel;
         AvaloniaXamlLoader.Load(this);
+        videoEditor = this.FindControl<VideoExportSettingsEditor>("VideoSettingsEditor")!;
         DataContext = viewModel;
-        choices = [this.FindControl<ComboBox>("CodecCombo")!, this.FindControl<ComboBox>("ContainerCombo")!, this.FindControl<ComboBox>("SpeedCombo")!,
-            this.FindControl<ComboBox>("AudioModeCombo")!, this.FindControl<ComboBox>("QualityModeCombo")!,
-            this.FindControl<ComboBox>("BitrateModeCombo")!];
-        viewModel.ChoicesRefreshing += OnChoicesRefreshing;
-        viewModel.ChoicesRefreshed += OnChoicesRefreshed;
     }
+
     public string PanelId => "export";
 
     /// <inheritdoc />
@@ -34,37 +26,24 @@ internal sealed partial class ExportPanelView : UserControl, IWorkbenchPanelView
             label.CancelDrag();
         }
     }
+
     /// <inheritdoc />
-    public void FocusInvalidField(string? fieldKey) => this.FindControl<Control>(fieldKey ?? "CodecCombo")?.Focus();
+    public void FocusInvalidField(string? fieldKey)
+    {
+        if (fieldKey is not null && this.FindControl<Control>(fieldKey) is { } field)
+        {
+            field.Focus();
+        }
+        else
+        {
+            videoEditor.FocusInvalidField(fieldKey ?? "CodecCombo");
+        }
+    }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (!disposed)
-        {
-            disposed = true;
-            viewModel.ChoicesRefreshing -= OnChoicesRefreshing;
-            viewModel.ChoicesRefreshed -= OnChoicesRefreshed;
-        }
-    }
-
-    private void OnChoicesRefreshing(object? sender, EventArgs e)
-    {
-        foreach (var choice in choices)
-        {
-            var selectedIndex = choice.SelectedIndex;
-            choice.BeginInit();
-            choice.SetCurrentValue(SelectingItemsControl.SelectedIndexProperty, selectedIndex);
-        }
-    }
-
-    private void OnChoicesRefreshed(object? sender, EventArgs e)
-    {
-        var selection = new[] { viewModel.Codec, viewModel.Container, viewModel.Speed, viewModel.AudioMode, viewModel.QualityMode, viewModel.BitrateMode };
-        for (var index = 0; index < choices.Length; index++)
-        {
-            choices[index].EndInit();
-            choices[index].SetCurrentValue(SelectingItemsControl.SelectedIndexProperty, selection[index]);
-        }
+        CancelGestures();
+        DataContext = null;
     }
 }

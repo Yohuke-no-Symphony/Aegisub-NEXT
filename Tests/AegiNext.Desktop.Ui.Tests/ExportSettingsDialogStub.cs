@@ -1,3 +1,5 @@
+using AegiNext.Application.Presets;
+using AegiNext.Desktop.EffectLibrary.Transfer;
 using AegiNext.Desktop.Workspace;
 
 namespace AegiNext.Desktop.Ui.Tests;
@@ -30,6 +32,14 @@ internal sealed class ExportSettingsDialogStub : IWorkbenchDialogService
     public Task<string?> OpenFolderAsync(string title)
     {
         return Inner.OpenFolderAsync(title);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> ShowEffectLibraryExportAsync(EffectLibrarySnapshot snapshot,
+        Func<EffectLibraryExportRequest, IWorkbenchDialogService, CancellationToken, Task<bool>> exportAsync,
+        CancellationToken cancellationToken = default)
+    {
+        return Inner.ShowEffectLibraryExportAsync(snapshot, exportAsync, cancellationToken);
     }
 
     /// <inheritdoc />

@@ -66,14 +66,14 @@ public sealed class SettingsStyleCaptureUiTests
         Localization.SetLanguage("zh-CN");
         UiTestActions.Find<NumericDraftInput>(window, "FontSizeInput").RawText = "36";
 
-        UiTestActions.Click(window, "DuplicateStyleButton");
+        window.ViewModel.Styles.DuplicateCommand.Execute(null);
         await ChooseDuplicateDecisionAsync("MessageBoxCancelButton");
         Assert.Equal(source, Assert.Single(context.Session.StyleLibrary.Snapshot.Presets));
         Assert.Equal(source.Id, model.SelectedStyle?.Id);
         Assert.Equal(36m, model.FontSize);
         Assert.True(model.IsDirty);
 
-        UiTestActions.Click(window, "DuplicateStyleButton");
+        window.ViewModel.Styles.DuplicateCommand.Execute(null);
         await ChooseDuplicateDecisionAsync("MessageBoxThirdButton");
         var firstCopy = Assert.IsType<SubtitleStylePreset>(model.SelectedStyle);
         Assert.NotEqual(source.Id, firstCopy.Id);
@@ -84,7 +84,7 @@ public sealed class SettingsStyleCaptureUiTests
 
         Assert.True(await model.SelectStylesAsync(source.Id, [source.Id]));
         UiTestActions.Find<NumericDraftInput>(window, "FontSizeInput").RawText = "42";
-        UiTestActions.Click(window, "DuplicateStyleButton");
+        window.ViewModel.Styles.DuplicateCommand.Execute(null);
         await ChooseDuplicateDecisionAsync("MessageBoxOkButton");
         var secondCopy = Assert.IsType<SubtitleStylePreset>(model.SelectedStyle);
         var updatedSource = source with { Style = source.Style with { FontSize = 42 } };
@@ -409,7 +409,7 @@ public sealed class SettingsStyleCaptureUiTests
         Assert.False(context.Session.Styles.IsBusy);
         Assert.False(settings.ViewModel.Styles.IsBusy);
         Assert.True(UiTestActions.Find<StackPanel>(settings, "StyleEditor").IsEffectivelyEnabled);
-        Assert.True(UiTestActions.Find<Button>(settings, "SaveStyleButton").IsEffectivelyEnabled);
+        Assert.False(UiTestActions.Find<Button>(settings, "SaveStyleButton").IsEffectivelyEnabled);
         var nameInput = UiTestActions.Find<TextBox>(settings, "StyleNameInput");
         Assert.True(nameInput.IsEffectivelyEnabled);
         nameInput.Focus();
@@ -426,7 +426,7 @@ public sealed class SettingsStyleCaptureUiTests
         Assert.Equal(captured.Id, saved.Id);
         Assert.Equal("Edited captured style", saved.Name);
         Assert.False(settings.ViewModel.Styles.IsBusy);
-        Assert.True(UiTestActions.Find<Button>(settings, "DuplicateStyleButton").IsEffectivelyEnabled);
+        Assert.True(settings.ViewModel.Styles.DuplicateCommand.CanExecute(null));
         Assert.Same(document, context.Session.DocumentSnapshot);
     }
 

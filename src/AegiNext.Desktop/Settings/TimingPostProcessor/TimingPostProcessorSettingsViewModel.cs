@@ -264,7 +264,7 @@ public sealed class TimingPostProcessorSettingsViewModel : ObservableObject
         try
         {
             Styles.Clear();
-            foreach (var preset in presets.OrderBy(preset => preset.Name, StringComparer.CurrentCulture))
+            foreach (var preset in presets)
             {
                 var choice = new TimingStyleChoice(preset.Id, preset.Name, preset.TimingPostProcessor,
                     existing.TryGetValue(preset.Id, out var isSelected) ? isSelected : preset.TimingPostProcessor is not null);

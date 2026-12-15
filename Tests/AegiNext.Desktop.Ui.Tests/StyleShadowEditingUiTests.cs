@@ -22,7 +22,7 @@ public sealed class StyleShadowEditingUiTests
     [AvaloniaTheory]
     [InlineData("en-US", false)]
     [InlineData("zh-CN", true)]
-    public void SettingsShadowFieldsStayOutsideCollapsedAdvancedAndFocusInvalidVectorAxis(string language, bool dark)
+    public void LibraryShadowFieldsStartExpandedTogetherAndFocusInvalidVectorAxis(string language, bool dark)
     {
         using var environment = new UiTestEnvironment();
         Localization.SetLanguage(language);
@@ -38,11 +38,11 @@ public sealed class StyleShadowEditingUiTests
             var offset = UiTestActions.Find<VectorDraftInput>(window, "ShadowOffsetInput");
             var shadow = UiTestActions.Find<ColorDraftInput>(window, "ShadowPicker");
             var blur = UiTestActions.Find<NumericDraftInput>(window, "ShadowBlurInput");
-            Assert.DoesNotContain(offset.GetVisualAncestors(), ancestor => ancestor is Expander);
-            Assert.DoesNotContain(shadow.GetVisualAncestors(), ancestor => ancestor is Expander);
-            Assert.DoesNotContain(blur.GetVisualAncestors(), ancestor => ancestor is Expander);
+            var section = Assert.Single(offset.GetVisualAncestors().OfType<Expander>());
+            Assert.True(section.IsExpanded);
+            Assert.Contains(section, shadow.GetVisualAncestors());
+            Assert.Contains(section, blur.GetVisualAncestors());
             var stylesView = UiTestActions.Find<StyleLibraryView>(window, "StylesView");
-            Assert.All(stylesView.GetVisualDescendants().OfType<Expander>(), expander => Assert.False(expander.IsExpanded));
             var invalid = UiTestActions.Find<NumericDraftInput>(offset, "ShadowXInput");
             var text = Assert.Single(invalid.GetVisualDescendants().OfType<TextBox>());
             var y = UiTestActions.Find<NumericDraftInput>(offset, "ShadowYInput");

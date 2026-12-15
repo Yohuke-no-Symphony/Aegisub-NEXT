@@ -22,7 +22,7 @@ public sealed class StyleLineHeightEditingUiTests
     [AvaloniaTheory]
     [InlineData("en-US", false)]
     [InlineData("zh-CN", true)]
-    public void SettingsLineHeightUsesTheSharedInputOutsideAdvancedAndSavesItsDraft(string language, bool dark)
+    public void LibraryLineHeightStartsExpandedWithFontSizeAndSavesItsDraft(string language, bool dark)
     {
         using var environment = new UiTestEnvironment();
         Localization.SetLanguage(language);
@@ -40,7 +40,9 @@ public sealed class StyleLineHeightEditingUiTests
             window.SelectPage(EffectLibraryPage.STYLES);
             var view = UiTestActions.Find<StyleLibraryView>(window, "StylesView");
             var input = UiTestActions.Find<NumericDraftInput>(view, "LineHeightInput");
-            Assert.DoesNotContain(input.GetVisualAncestors(), ancestor => ancestor is Expander);
+            var typography = Assert.Single(input.GetVisualAncestors().OfType<Expander>());
+            Assert.True(typography.IsExpanded);
+            Assert.Contains(typography, UiTestActions.Find<NumericDraftInput>(view, "FontSizeInput").GetVisualAncestors());
             Assert.Equal(0.1m, input.Minimum);
             Assert.Equal(10m, input.Maximum);
             Assert.Equal(0.1m, input.Increment);

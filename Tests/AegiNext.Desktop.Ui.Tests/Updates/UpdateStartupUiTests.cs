@@ -213,8 +213,8 @@ public sealed class UpdateStartupUiTests
 
         UiTestActions.Click(welcome, "WelcomeSettingsButton");
         var settings = Assert.Single(welcome.OwnedWindows.OfType<SettingsWindow>());
-        UiTestActions.SelectSettingsPage(settings, SettingsPage.UPDATES);
-        Assert.True(UiTestActions.Find<CheckBox>(settings, "AutoCheckUpdatesInput").IsChecked);
+        UiTestActions.SelectSettingsPage(settings, SettingsPage.APPEARANCE);
+        Assert.True(UiTestActions.Find<ToggleSwitch>(settings, "AutoCheckUpdatesInput").IsChecked);
         settings.Close();
         await welcome.ViewModel.SettingsCommand.ExecutionTask!;
 
@@ -231,8 +231,8 @@ public sealed class UpdateStartupUiTests
         result.TrySetResult(hasUpdate ? CreateRelease() : null);
         await coordinator.AutomaticUpdateCheck;
         Dispatcher.UIThread.RunJobs();
-        UiTestActions.SelectSettingsPage(settings, SettingsPage.UPDATES);
-        Assert.True(UiTestActions.Find<CheckBox>(settings, "AutoCheckUpdatesInput").IsChecked);
+        UiTestActions.SelectSettingsPage(settings, SettingsPage.APPEARANCE);
+        Assert.True(UiTestActions.Find<ToggleSwitch>(settings, "AutoCheckUpdatesInput").IsChecked);
         settings.Close();
         await welcome.ViewModel.SettingsCommand.ExecutionTask!;
         if (hasUpdate)

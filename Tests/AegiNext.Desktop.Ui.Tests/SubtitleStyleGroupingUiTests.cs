@@ -302,7 +302,14 @@ public sealed class SubtitleStyleGroupingUiTests
         {
             Assert.True(group.IsEffectivelyVisible);
             Assert.True(group.Bounds.Width > 0 && group.Bounds.Height > 0);
-            Assert.DoesNotContain(group.GetVisualAncestors(), ancestor => ancestor is Expander);
+            if (group.GetVisualAncestors().OfType<EffectLibraryWindow>().Any())
+            {
+                Assert.True(Assert.Single(group.GetVisualAncestors().OfType<Expander>()).IsExpanded);
+            }
+            else
+            {
+                Assert.DoesNotContain(group.GetVisualAncestors(), ancestor => ancestor is Expander);
+            }
         });
         for (var index = 1; index < groups.Length; index++)
         {
@@ -321,11 +328,17 @@ public sealed class SubtitleStyleGroupingUiTests
         };
         for (var index = 0; index < groups.Length; index++)
         {
-            var header = UiTestActions.Find<TextBlock>(groups[index], headers[index].Item1);
+            var section = groups[index].GetVisualAncestors().OfType<Expander>().FirstOrDefault();
+            var header = UiTestActions.Find<TextBlock>((Control?)section ?? groups[index], headers[index].Item1);
             var expected = Localization.Get(headers[index].Item2);
             Assert.NotEqual(headers[index].Item2, expected);
             Assert.Equal(expected, header.Text);
             Assert.True(header.DesiredSize.Width <= header.Bounds.Width + 1);
+            if (section is not null)
+            {
+                Assert.Same(header, section.Header);
+                continue;
+            }
             var container = Assert.IsType<Border>(groups[index].Children[0]);
             Assert.Same(header, container.Child);
             Assert.InRange(BoundsIn(container, groups[index]).Top, 0, 1);

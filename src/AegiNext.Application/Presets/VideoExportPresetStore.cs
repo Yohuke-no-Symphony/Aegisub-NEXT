@@ -3,6 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using AegiNext.Application;
+using AegiNext.Application.Presets;
 
 namespace AegiNext.Export.Presets;
 
@@ -13,72 +15,50 @@ public static class VideoExportPresetStore
 
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
     private static readonly JsonSerializerOptions options = CreateOptions();
+    private static readonly JsonTypeInfo<VideoExportPresetCollection> typeInfo =
+        (JsonTypeInfo<VideoExportPresetCollection>)options.GetTypeInfo(typeof(VideoExportPresetCollection));
 
-    /// <summary>Rendered video export the preset is fully verified; retain corresponding I/O exceptions if the file does not exist.</summary>
+    /// <summary>Read and validate a standalone preset collection, including supported earlier versions.</summary>
     public static async Task<VideoExportPresetCollection> LoadAsync(string path,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         cancellationToken.ThrowIfCancellationRequested();
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, true);
-        if (stream.Length > MAXIMUM_FILE_BYTES)
-        {
-            throw new InvalidDataException("The rendered video export preset file exceeds 4 MiB.");
-        }
-
-        using var buffer = new MemoryStream(checked((int)stream.Length));
-        var chunk = new byte[65536];
-        var read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
-        while (read > 0)
-        {
-            if (buffer.Length + read > MAXIMUM_FILE_BYTES)
-            {
-                throw new InvalidDataException("The rendered video export preset file exceeds 4 MiB.");
-            }
-
-            buffer.Write(chunk, 0, read);
-            read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return Deserialize(buffer.ToArray());
+        var bytes = await PresetFileReader.ReadAsync(path, MAXIMUM_FILE_BYTES, cancellationToken).ConfigureAwait(false);
+        return Deserialize(bytes);
     }
 
-    /// <summary>After verifying the complete set, perform atomic replacement on the target file. If the operation fails before committing, retain the old file and clear the temporary storage.</summary>
-    public static async Task SaveAsync(VideoExportPresetCollection collection, string path,
+    /// <summary>Validate the collection and publish it by atomic file replacement.</summary>
+    public static Task SaveAsync(VideoExportPresetCollection collection, string path,
         CancellationToken cancellationToken = default)
+    {
+        return SaveAsync(collection, path, null, cancellationToken);
+    }
+
+    internal static async Task SaveAsync(VideoExportPresetCollection collection, string path, Action? beforeCommit,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         cancellationToken.ThrowIfCancellationRequested();
-        var bytes = Serialize(collection);
-        var fullPath = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(fullPath)!;
-        Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                             65536, FileOptions.Asynchronous | FileOptions.WriteThrough))
-            {
-                await stream.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
-                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
-                stream.Flush(true);
-            }
+        await EffectLibraryTransferFiles.WriteAtomicAsync(path, Serialize(collection), beforeCommit, cancellationToken)
+            .ConfigureAwait(false);
+    }
 
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, fullPath, true);
-        }
-        finally
+    internal static VideoExportPreset DeserializeEntry(ReadOnlySpan<byte> bytes, Guid expectedId)
+    {
+        var items = Deserialize(bytes).Presets;
+        if (items.Length != 1 || items[0].Id != expectedId)
         {
-            File.Delete(temporary);
+            throw new InvalidDataException("A video export preset entry must contain one preset matching the file name.");
         }
+        return items[0];
     }
 
     /// <summary>After verifying the identity, name, and all parameters, a capacity-limited UTF-8 switch document is generated.</summary>
     public static byte[] Serialize(VideoExportPresetCollection collection)
     {
         VideoExportPresetValidator.Validate(collection);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(collection, options);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(collection, typeInfo);
         if (bytes.Length > MAXIMUM_FILE_BYTES)
         {
             throw new InvalidDataException("The rendered video export preset file exceeds 4 MiB.");
@@ -101,7 +81,7 @@ public static class VideoExportPresetStore
             using var document = JsonDocument.Parse(json.ToArray(), new() { MaxDepth = 8 });
             RejectDuplicateKeys(document.RootElement);
             var normalized = Migrate(document.RootElement);
-            var collection = normalized.Deserialize<VideoExportPresetCollection>(options) ??
+            var collection = normalized.Deserialize(typeInfo) ??
                              throw new JsonException("The rendered video export preset cannot be null.");
             VideoExportPresetValidator.Validate(collection);
             return collection;
@@ -157,12 +137,12 @@ public static class VideoExportPresetStore
 
             if (!settings.ContainsKey("container"))
             {
-                var codec = settings["codec"]!.Deserialize<VideoCodec>(options);
+                var codec = settings["codec"]!.Deserialize((JsonTypeInfo<VideoCodec>)options.GetTypeInfo(typeof(VideoCodec)));
                 settings["container"] = VideoExportCapabilities.GetDefaultContainer(codec).ToString();
             }
         }
 
-        return JsonSerializer.SerializeToElement(migrated);
+        return JsonSerializer.SerializeToElement(migrated, AegiNextPersistenceContext.Default.JsonObject);
     }
 
     private static bool LegacyChoice(JsonElement settings, string name, params string[] choices) =>
@@ -171,8 +151,7 @@ public static class VideoExportPresetStore
 
     private static JsonSerializerOptions CreateOptions()
     {
-        var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(info =>
+        var resolver = AegiNextPersistenceContext.Default.WithAddedModifier(info =>
         {
             if (info.Kind == JsonTypeInfoKind.Object &&
                 (info.Type == typeof(VideoExportPresetCollection) || info.Type == typeof(VideoExportPreset) ||
@@ -193,7 +172,11 @@ public static class VideoExportPresetStore
             RespectRequiredConstructorParameters = true,
             TypeInfoResolver = resolver
         };
-        result.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        result.Converters.Add(new JsonStringEnumConverter<VideoCodec>(allowIntegerValues: false));
+        result.Converters.Add(new JsonStringEnumConverter<VideoContainerFormat>(allowIntegerValues: false));
+        result.Converters.Add(new JsonStringEnumConverter<VideoEncodingMode>(allowIntegerValues: false));
+        result.Converters.Add(new JsonStringEnumConverter<VideoRateControlMode>(allowIntegerValues: false));
+        result.Converters.Add(new JsonStringEnumConverter<AudioExportMode>(allowIntegerValues: false));
         return result;
     }
 

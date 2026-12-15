@@ -5,7 +5,6 @@ using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings.Appearance;
 using AegiNext.Desktop.Settings.Colors;
 using AegiNext.Desktop.Settings.ColorTags;
-using AegiNext.Desktop.Settings.Export;
 using AegiNext.Desktop.Settings.Shortcuts;
 using AegiNext.Desktop.Settings.Media;
 using AegiNext.Desktop.Settings.Mcp;
@@ -27,7 +26,6 @@ public sealed class SettingsWindowViewModel : ObservableObject
     private bool navigating;
     internal Task NavigationCompletion { get; private set; } = Task.CompletedTask;
     public bool IsNavigationAvailable => !navigating;
-    public bool HasUnsavedTemplates => ExportPresets.IsDirty || ColorTags.IsDirty;
     private string? externalError;
     private string title = Localization.Get("Settings.Settings");
 
@@ -40,7 +38,6 @@ public sealed class SettingsWindowViewModel : ObservableObject
         Colors = new(preferences);
         ColorTags = new();
         Shortcuts = new(preferences.ShortcutBindings);
-        ExportPresets = new();
         Transfer = new();
         Media = new(preferences);
         Projects = new(preferences.Projects);
@@ -54,7 +51,6 @@ public sealed class SettingsWindowViewModel : ObservableObject
         Koumori.PropertyChanged += PageModelChanged;
         Updates = new(preferences);
         Shortcuts.PropertyChanged += PageModelChanged;
-        ExportPresets.PropertyChanged += PageModelChanged;
         Transfer.PropertyChanged += PageModelChanged;
         Projects.PropertyChanged += PageModelChanged;
         Preview.PropertyChanged += PageModelChanged;
@@ -68,7 +64,6 @@ public sealed class SettingsWindowViewModel : ObservableObject
     public ColorsSettingsViewModel Colors { get; }
     public SubtitleColorTagsSettingsViewModel ColorTags { get; }
     public ShortcutSettingsViewModel Shortcuts { get; }
-    public ExportSettingsViewModel ExportPresets { get; }
     public UserSettingsTransferViewModel Transfer { get; }
     public MediaSettingsViewModel Media { get; }
     public ProjectSettingsViewModel Projects { get; }
@@ -94,15 +89,12 @@ public sealed class SettingsWindowViewModel : ObservableObject
     public bool IsColorTagsVisible => CurrentPage == SettingsPage.SUBTITLE_COLOR_TAGS;
     public bool IsMediaVisible => CurrentPage == SettingsPage.MEDIA;
     public bool IsProjectsVisible => CurrentPage == SettingsPage.PROJECTS;
-    public bool IsPreviewVisible => CurrentPage == SettingsPage.PREVIEW;
+    public bool IsTimelineVisible => CurrentPage == SettingsPage.TIMELINE;
     public bool IsTimingPostProcessorVisible => CurrentPage == SettingsPage.TIMING_POST_PROCESSOR;
-    public bool IsExportPresetsVisible => CurrentPage == SettingsPage.EXPORT_PRESETS;
     public bool IsTransferVisible => CurrentPage == SettingsPage.TRANSFER;
-    public bool IsTasksVisible => CurrentPage == SettingsPage.TASKS;
     public bool IsAudioAnalysisVisible => CurrentPage == SettingsPage.AUDIO_ANALYSIS;
     public bool IsKoumoriVisible => CurrentPage == SettingsPage.KOUMORI;
     public bool IsMcpVisible => CurrentPage == SettingsPage.MCP;
-    public bool IsUpdatesVisible => CurrentPage == SettingsPage.UPDATES;
 
     public string PageTitle => Localization.Get("Settings." + (CurrentPage switch
     {
@@ -111,26 +103,22 @@ public sealed class SettingsWindowViewModel : ObservableObject
         SettingsPage.SUBTITLE_COLOR_TAGS => "SubtitleColorTags",
         SettingsPage.MEDIA => "Media",
         SettingsPage.PROJECTS => "Projects",
-        SettingsPage.PREVIEW => "Preview",
+        SettingsPage.TIMELINE => "Timeline",
         SettingsPage.TIMING_POST_PROCESSOR => "TimingPostProcessor",
-        SettingsPage.EXPORT_PRESETS => "ExportPresets",
         SettingsPage.TRANSFER => "Transfer",
-        SettingsPage.TASKS => "Tasks",
         SettingsPage.AUDIO_ANALYSIS => "AudioAnalysis",
-        SettingsPage.UPDATES => "Updates",
         SettingsPage.KOUMORI => "Koumori",
         SettingsPage.MCP => "Mcp",
-        _ => "Appearance"
+        _ => "General"
     }));
 
     public string? Error => externalError ?? (CurrentPage switch
     {
         SettingsPage.SHORTCUTS => Shortcuts.Error,
         SettingsPage.PROJECTS => Projects.Error,
-        SettingsPage.PREVIEW => Preview.Error,
+        SettingsPage.MEDIA => Preview.Error,
         SettingsPage.TIMING_POST_PROCESSOR => TimingPostProcessor.Error,
-        SettingsPage.EXPORT_PRESETS => ExportPresets.Error,
-        SettingsPage.TASKS => Tasks.Error,
+        SettingsPage.APPEARANCE => Tasks.Error,
         SettingsPage.AUDIO_ANALYSIS => AudioAnalysis.Error,
         SettingsPage.KOUMORI => Koumori.Error,
         SettingsPage.MCP => Mcp.Error,
@@ -171,28 +159,15 @@ public sealed class SettingsWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IsNavigationAvailable));
         try
         {
-            if (CurrentPage == SettingsPage.EXPORT_PRESETS)
-            {
-                await ExportPresets.SelectionCompletion;
-            }
-            else if (CurrentPage == SettingsPage.SUBTITLE_COLOR_TAGS)
+            if (CurrentPage == SettingsPage.SUBTITLE_COLOR_TAGS)
             {
                 await ColorTags.Completion;
-            }
-
-            var accepted = CurrentPage switch
-            {
-                SettingsPage.EXPORT_PRESETS when ExportPresets.SaveDraftAsync is not null => await ExportPresets
-                    .PrepareToLeaveAsync(),
-                SettingsPage.SUBTITLE_COLOR_TAGS when ColorTags.SaveDraftAsync is not null => await ColorTags
-                    .PrepareToLeaveAsync(),
-                _ => true
-            };
-            if (!accepted)
-            {
-                OnPropertyChanged(nameof(PageIndex));
-                OnPropertyChanged(nameof(CurrentPage));
-                return false;
+                if (ColorTags.SaveDraftAsync is not null && !await ColorTags.PrepareToLeaveAsync())
+                {
+                    OnPropertyChanged(nameof(PageIndex));
+                    OnPropertyChanged(nameof(CurrentPage));
+                    return false;
+                }
             }
 
             SetPageIndex((int)page);
@@ -217,13 +192,10 @@ public sealed class SettingsWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(IsColorTagsVisible));
             OnPropertyChanged(nameof(IsMediaVisible));
             OnPropertyChanged(nameof(IsProjectsVisible));
-            OnPropertyChanged(nameof(IsPreviewVisible));
+            OnPropertyChanged(nameof(IsTimelineVisible));
             OnPropertyChanged(nameof(IsTimingPostProcessorVisible));
-            OnPropertyChanged(nameof(IsExportPresetsVisible));
             OnPropertyChanged(nameof(IsTransferVisible));
-            OnPropertyChanged(nameof(IsTasksVisible));
             OnPropertyChanged(nameof(IsAudioAnalysisVisible));
-            OnPropertyChanged(nameof(IsUpdatesVisible));
             OnPropertyChanged(nameof(IsKoumoriVisible));
             OnPropertyChanged(nameof(IsMcpVisible));
             Mcp.SetActive(IsMcpVisible);
@@ -231,7 +203,6 @@ public sealed class SettingsWindowViewModel : ObservableObject
             RefreshError();
         }
     }
-
 
     /// <summary>Displays the results when an error occurs during the external storage or project workflow.</summary>
     public void ShowError(string? message)
@@ -247,7 +218,6 @@ public sealed class SettingsWindowViewModel : ObservableObject
         Colors.RefreshLanguage();
         ColorTags.RefreshLanguage();
         Shortcuts.RefreshLanguage();
-        ExportPresets.RefreshLanguage();
         Transfer.RefreshLanguage();
         Media.RefreshLanguage();
         Projects.RefreshLanguage();

@@ -1,9 +1,7 @@
 using System.Collections.Immutable;
-using AegiNext.Application.Speakers;
 using AegiNext.Application.Presets;
 using AegiNext.Application.Tasks;
 using AegiNext.Core.Effects;
-using AegiNext.Core.Presets;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
@@ -49,7 +47,7 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
             model.SetOperationBusy(true);
             await context.Initialization.WaitAsync(token);
             var paths = await dialogs.OpenFilesAsync("ImportEffectLibrary", "EffectLibraryFiles",
-                ["*.aegistyles", "*.ass", "*.aegieffect", "*.aegifx", "*.aegivoice", "*.aegilibrary"]).WaitAsync(token);
+                ["*.aegistyles", "*.ass", "*.aegieffect", "*.aegifx", "*.aegivoice", "*.aegiexports", "*.aegilibrary"]).WaitAsync(token);
             token.ThrowIfCancellationRequested();
             if (paths.Count == 0)
             {
@@ -118,16 +116,10 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
             }
             model.SetOperationBusy(true);
             await context.Initialization.WaitAsync(token);
-            var mode = effects.Length == 1 ? EffectLibraryExportMode.SCRIPT_SOURCE : EffectLibraryExportMode.SCRIPT_SOURCE_FILES;
-            var destination = await ChooseExportDestinationAsync([], effects, [], mode, dialogs, token);
-            token.ThrowIfCancellationRequested();
-            if (destination is null)
+            if (await ExportRequestAsync(new([], effects, EffectLibraryExportFormat.SOURCE), dialogs, token, null))
             {
-                return;
+                model.ShowStatus("EffectLibrary.Exported");
             }
-            await SubmitAsync(new EffectLibraryExportTask(context, [], effects, destination, mode), token);
-            token.ThrowIfCancellationRequested();
-            model.ShowStatus("EffectLibrary.Exported");
         }, reportError);
     }
 
@@ -187,31 +179,30 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
         CancellationToken token, SystemFontCatalog? frozenFonts)
     {
         token.ThrowIfCancellationRequested();
-        var count = request.Styles.Length + request.Effects.Length + request.Voices.Length;
+        var count = request.Count;
         var mode = request.Format switch
         {
-            EffectLibraryExportFormat.PACKAGE => EffectLibraryExportMode.PACKAGE,
+            EffectLibraryExportFormat.PACKAGE when count > 0 => EffectLibraryExportMode.PACKAGE,
             EffectLibraryExportFormat.INDEPENDENT when count > 0 => count == 1
                 ? EffectLibraryExportMode.SINGLE_FILE : EffectLibraryExportMode.INDEPENDENT_FILES,
-            EffectLibraryExportFormat.SOURCE when request.Styles.IsEmpty && request.Voices.IsEmpty && !request.Effects.IsEmpty => count == 1
+            EffectLibraryExportFormat.SOURCE when count > 0 && count == request.Effects.Length => count == 1
                 ? EffectLibraryExportMode.SCRIPT_SOURCE : EffectLibraryExportMode.SCRIPT_SOURCE_FILES,
             _ => throw new ArgumentException("The export format is incompatible with the selected assets.", nameof(request))
         };
-        var destination = await ChooseExportDestinationAsync(request.Styles, request.Effects, request.Voices, mode, scopedDialogs, token);
+        var destination = await ChooseExportDestinationAsync(request, mode, scopedDialogs, token);
         token.ThrowIfCancellationRequested();
         if (destination is null)
         {
             return false;
         }
         await SubmitAsync(new EffectLibraryExportTask(context, request.Styles, request.Effects, destination, mode, frozenFonts,
-            includeFonts: request.IncludeFonts, voices: request.Voices), token);
+            includeFonts: request.IncludeFonts, voices: request.Voices, exportPresets: request.ExportPresets), token);
         token.ThrowIfCancellationRequested();
         return true;
     }
 
-    private static async Task<string?> ChooseExportDestinationAsync(ImmutableArray<SubtitleStylePreset> styles,
-        ImmutableArray<EffectScriptPreset> effects, ImmutableArray<SpeakerVoiceProfile> voices, EffectLibraryExportMode mode, IWorkbenchDialogService service,
-        CancellationToken token)
+    private static async Task<string?> ChooseExportDestinationAsync(EffectLibraryExportRequest request,
+        EffectLibraryExportMode mode, IWorkbenchDialogService service, CancellationToken token)
     {
         if (mode is EffectLibraryExportMode.INDEPENDENT_FILES or EffectLibraryExportMode.SCRIPT_SOURCE_FILES)
         {
@@ -222,16 +213,21 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
             return await service.SaveFileAsync("ExportEffectLibrary", "EffectLibraryPackageFiles", ["*.aegilibrary"],
                 ".aegilibrary", "effects.aegilibrary").WaitAsync(token);
         }
-        if (styles.Length == 1)
+        if (request.Styles.Length == 1)
         {
             return await service.SaveFileAsync("ExportStyles", "StyleFiles", ["*.aegistyles"], ".aegistyles", "style.aegistyles").WaitAsync(token);
         }
-        if (voices.Length == 1)
+        if (request.Voices.Length == 1)
         {
             return await service.SaveFileAsync("ExportVoiceLibrary", "VoiceLibraryFiles", ["*.aegivoice"], ".aegivoice",
-                $"voice-{voices[0].Speaker.Id:N}.aegivoice").WaitAsync(token);
+                $"voice-{request.Voices[0].Speaker.Id:N}.aegivoice").WaitAsync(token);
         }
-        var effect = effects.Single();
+        if (request.ExportPresets.Length == 1)
+        {
+            return await service.SaveFileAsync("ExportExportPreset", "ExportPresetFiles", ["*.aegiexports"], ".aegiexports",
+                $"preset-{request.ExportPresets[0].Id:N}.aegiexports").WaitAsync(token);
+        }
+        var effect = request.Effects.Single();
         var script = EffectScriptParser.Parse(effect.Source);
         return mode == EffectLibraryExportMode.SCRIPT_SOURCE
             ? await service.SaveFileAsync("ExportEffectScripts", "EffectScriptFiles", ["*.aegifx"], ".aegifx", script.Id + ".aegifx").WaitAsync(token)

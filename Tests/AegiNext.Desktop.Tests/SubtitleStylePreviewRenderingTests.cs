@@ -45,15 +45,44 @@ public sealed class SubtitleStylePreviewRenderingTests
     }
 
     [Fact]
+    public void TextDetailMagnifiesTheSameGlyphsAndIgnoresCanvasPlacement()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "NotoSans.ttf"));
+        var font = new EmbeddedSubtitleFont("Sample.ttf", Convert.ToHexStringLower(SHA256.HashData(bytes)), [.. bytes]);
+        var catalog = new SystemFontCatalog([new FontFamilyBundle("Noto Sans", [font])], SystemFontCatalog.Empty);
+        var preset = new SubtitleStylePreset(Guid.NewGuid(), "Example", new() { FontFamily = "Noto Sans", FontSize = 64 });
+        var request = new SubtitleStylePreviewRequest(1, preset, "ABC", 1920, 1080, catalog);
+        var first = SubtitleStylePreviewRenderer.RenderPair(request, CancellationToken.None);
+        var moved = SubtitleStylePreviewRenderer.RenderPair(request with
+        {
+            Preset = preset with { Style = preset.Style with { Alignment = TextAlignment.TOP_LEFT, Margins = new(80, 60, 120) } }
+        }, CancellationToken.None);
+
+        Assert.NotNull(first.Frame);
+        Assert.NotNull(first.TextFrame);
+        Assert.NotNull(moved.Frame);
+        Assert.NotNull(moved.TextFrame);
+        Assert.False(first.Frame.Pixels.Span.SequenceEqual(moved.Frame.Pixels.Span));
+        Assert.True(first.TextFrame.Pixels.Span.SequenceEqual(moved.TextFrame.Pixels.Span));
+        Assert.True(first.TextFrame.Pixels.Span.Count((byte)255) - first.TextFrame.Width * first.TextFrame.Height >
+            first.Frame.Pixels.Span.Count((byte)255) - first.Frame.Width * first.Frame.Height);
+    }
+
+    [Fact]
     public void EmptySampleStaysEmptyAndCancelledRenderingProducesNoFrame()
     {
         var preset = new SubtitleStylePreset(Guid.NewGuid(), "Example", new());
         var request = new SubtitleStylePreviewRequest(1, preset, "", 1920, 1080, new());
-        var frame = SubtitleStylePreviewRenderer.Render(request, CancellationToken.None);
+        var result = SubtitleStylePreviewRenderer.RenderPair(request, CancellationToken.None);
 
-        Assert.Single(frame.Pixels.ToArray().Chunk(4).Select(pixel => Convert.ToHexString(pixel)).Distinct());
+        Assert.NotNull(result.Frame);
+        Assert.NotNull(result.TextFrame);
+        foreach (var frame in new[] { result.Frame, result.TextFrame })
+        {
+            Assert.Equal(3 * frame.Width * frame.Height, frame.Pixels.Span.Count((byte)64));
+        }
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
-        Assert.Throws<OperationCanceledException>(() => SubtitleStylePreviewRenderer.Render(request, cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() => SubtitleStylePreviewRenderer.RenderPair(request, cancellation.Token));
     }
 }

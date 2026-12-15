@@ -29,9 +29,9 @@ public sealed class SubtitleMuxUiTests
         var hint = view.FindControl<TextBlock>("SubtitleMuxHint")!;
         var choice = model.Methods.Single(value => value.Method == ExportMethod.SUBTITLE_MUX);
         var snapshot = context.Editor.Snapshot;
-        view.FindControl<NumericDraftInput>("QualityInput")!.RawText = "unfinished quality";
-        view.FindControl<NumericDraftInput>("VideoBitrateInput")!.RawText = "unfinished bitrate";
-        view.FindControl<NumericDraftInput>("AudioBitrateInput")!.RawText = "unfinished audio";
+        UiTestActions.Find<NumericDraftInput>(view, "QualityInput").RawText = "unfinished quality";
+        UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput").RawText = "unfinished bitrate";
+        UiTestActions.Find<NumericDraftInput>(view, "AudioBitrateInput").RawText = "unfinished audio";
         Assert.True(encoding.IsEffectivelyVisible);
         Assert.False(hint.IsEffectivelyVisible);
 

@@ -3,20 +3,20 @@ using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Export.Presets;
 
-namespace AegiNext.Desktop.Settings.Export;
+namespace AegiNext.Desktop.EffectLibrary.ExportPresets;
 
-internal sealed class SettingsExportPresetCoordinator : IDisposable
+internal sealed class LibraryExportPresetCoordinator : IDisposable
 {
     private readonly DesktopApplicationContext applicationContext;
-    private readonly SettingsWindow window;
+    private readonly EffectLibraryWindow window;
     private readonly IWorkbenchDialogService dialogs;
     private readonly WorkbenchSession? session;
     private readonly CancellationTokenSource cancellation = new();
     private bool activeOperation;
     private bool disposed;
 
-    internal SettingsExportPresetCoordinator(DesktopApplicationContext applicationContext,
-        SettingsWindow window, IWorkbenchDialogService dialogs, WorkbenchSession? session)
+    internal LibraryExportPresetCoordinator(DesktopApplicationContext applicationContext,
+        EffectLibraryWindow window, IWorkbenchDialogService dialogs, WorkbenchSession? session)
     {
         this.applicationContext = applicationContext;
         this.window = window;
@@ -29,7 +29,6 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         viewModel.SaveDraftAsync = SaveAsync;
         viewModel.ConfirmLeaveAsync = ConfirmLeaveAsync;
         viewModel.CaptureRequested += OnCaptureRequested;
-        viewModel.ImportRequested += OnImportRequested;
         viewModel.ExportRequested += OnExportRequested;
         viewModel.DeleteRequested += OnDeleteRequested;
         applicationContext.ExportPresetsChanged += OnPresetsChanged;
@@ -55,7 +54,6 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         viewModel.SaveDraftAsync = null;
         viewModel.ConfirmLeaveAsync = null;
         viewModel.CaptureRequested -= OnCaptureRequested;
-        viewModel.ImportRequested -= OnImportRequested;
         viewModel.ExportRequested -= OnExportRequested;
         viewModel.DeleteRequested -= OnDeleteRequested;
         applicationContext.ExportPresetsChanged -= OnPresetsChanged;
@@ -71,6 +69,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
                 applicationContext.ExportPresetLibrary.UpsertAsync(preset, CancellationToken.None), reportError: false);
             if (!disposed)
             {
+                window.ViewModel.ExportPresets.SearchText = string.Empty;
                 window.ViewModel.ExportPresets.UpdatePresets(applicationContext.ExportPresetLibrary.Snapshot.Presets, preset.Id);
             }
         });
@@ -95,7 +94,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
         {
             if (!disposed)
             {
-                await window.ShowOperationErrorAsync(error.Message, token);
+                await ShowErrorAsync(error.Message, token);
             }
         }
         return 2;
@@ -108,31 +107,30 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
             return;
         }
 
-        window.ShowError(null);
+        window.ViewModel.RecordOperationError(null);
         try
         {
             window.ViewModel.ExportPresets.CaptureFromSettings(active.ViewModel.Export.CaptureSettings(true));
         }
         catch (Exception error)
         {
-            await window.ShowOperationErrorAsync(error.Message, cancellation.Token);
+            await ShowErrorAsync(error.Message, cancellation.Token);
         }
     }
 
-    private void OnImportRequested(object? sender, EventArgs e)
+    private async Task ShowErrorAsync(string message, CancellationToken token)
     {
-        _ = RunAsync(async token =>
+        window.ViewModel.RecordOperationError(message);
+        try
         {
-            var paths = await dialogs.OpenFilesAsync("ImportExportPresets", "ExportPresetFiles", ["*.aegiexports"]).WaitAsync(token);
-            if (paths.Count > 0)
-            {
-                await applicationContext.RunExportPresetOperationAsync(() =>
-                    applicationContext.ExportPresetLibrary.ImportAsync(paths, CancellationToken.None), reportError: false);
-            }
-        });
+            await dialogs.ShowOperationErrorAsync("EffectLibrary.Title", message, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
     }
 
-    private void OnExportRequested(object? sender, SettingsExportPresetsEventArgs e)
+    private void OnExportRequested(object? sender, LibraryExportPresetsEventArgs e)
     {
         var presets = e.Presets;
         if (presets.IsEmpty)
@@ -146,12 +144,13 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
                 ".aegiexports", "export-presets.aegiexports").WaitAsync(token);
             if (path is not null)
             {
-                await applicationContext.Tasks.Submit(new SettingsExportPresetExportTask(applicationContext, presets, path)).Completion;
+                applicationContext.LibraryPaths.RequireExternalExportPath(path);
+                await applicationContext.Tasks.Submit(new LibraryExportPresetExportTask(applicationContext, presets, path)).Completion;
             }
         });
     }
 
-    private void OnDeleteRequested(object? sender, SettingsExportPresetDeleteEventArgs e)
+    private void OnDeleteRequested(object? sender, LibraryExportPresetDeleteEventArgs e)
     {
         _ = RunAsync(async token =>
         {
@@ -211,7 +210,7 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
 
         activeOperation = true;
         RefreshAvailability();
-        window.ShowError(null);
+        window.ViewModel.RecordOperationError(null);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Completion = completion.Task;
         return ExecuteAsync(operation, completion, cancellation.Token);
@@ -235,9 +234,9 @@ internal sealed class SettingsExportPresetCoordinator : IDisposable
             {
                 if (session is { IsClosing: false } active)
                 {
-                    active.LogError("Settings", error);
+                    active.LogError("EffectLibrary", error);
                 }
-                await window.ShowOperationErrorAsync(error.Message, token);
+                await ShowErrorAsync(error.Message, token);
             }
             return false;
         }

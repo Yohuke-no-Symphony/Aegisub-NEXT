@@ -6,6 +6,7 @@ using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.EffectLibrary.Transfer;
 using AegiNext.Desktop.EffectLibrary.Voices;
+using AegiNext.Desktop.EffectLibrary.ExportPresets;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Startup;
@@ -28,11 +29,14 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private bool deletionActive;
     private EffectLibraryTransferCoordinator? transfer;
     private VoiceLibraryController? voiceLibrary;
+    private LibraryExportPresetCoordinator? exportPresets;
+    private Task closedExportCompletion = Task.CompletedTask;
+    internal Task ExportCompletion => Task.WhenAll(closedExportCompletion, exportPresets?.Completion ?? Task.CompletedTask);
     private Task closedTransferCompletion = Task.CompletedTask;
     private Task closedDisposalCompletion = Task.CompletedTask;
     private Task closedVoiceLibraryCompletion = Task.CompletedTask;
     internal Task TransferCompletion => Task.WhenAll(closedTransferCompletion, transfer?.Completion ?? Task.CompletedTask);
-    internal Task DisposalCompletion => Task.WhenAll(closedDisposalCompletion, closedVoiceLibraryCompletion,
+    internal Task DisposalCompletion => Task.WhenAll(closedDisposalCompletion, closedVoiceLibraryCompletion, ExportCompletion,
         Window?.DisposalCompletion ?? Task.CompletedTask);
     internal Task DeletionCompletion { get; private set; } = Task.CompletedTask;
     internal event Action<WorkbenchLogEntry>? EffectScriptErrorReported;
@@ -71,6 +75,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             window.ViewModel.Styles.SetPositionMeasurement((preset, text) => session is null
                 ? MeasureDefaultPosition(preset, text) : session.MeasureStylePosition(preset, text));
             transfer = new(applicationContext, window.ViewModel.Transfer, dialogs, PrepareImportAsync);
+            exportPresets = new(applicationContext, window, dialogs, session);
             voiceLibrary = new(window.ViewModel.Voices, applicationContext, dialogs, session,
                 () => transfer!.ExportDialogAsync(window.ViewModel.Voices.ShowError));
             Subscribe(window);
@@ -96,13 +101,13 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         {
             CancelWindowOperations();
             DisposeTransfer();
-            DisposeVoiceLibrary();
+            DisposeEditors();
             Unsubscribe(window);
             Window = null;
             this.session = null;
             dialogs = null;
             window.CloseImmediately();
-            closedDisposalCompletion = Task.WhenAll(closedDisposalCompletion, window.DisposalCompletion);
+            closedDisposalCompletion = Task.WhenAll(closedDisposalCompletion, window.DisposalCompletion, window.ViewModel.OrderCompletion);
             chrome?.Dispose();
             chrome = null;
             throw;
@@ -121,7 +126,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         disposed = true;
         CancelWindowOperations();
         DisposeTransfer();
-        DisposeVoiceLibrary();
+        DisposeEditors();
         Window?.CloseImmediately();
         EffectScriptErrorReported = null;
     }
@@ -129,6 +134,10 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private void Subscribe(EffectLibraryWindow window)
     {
         window.ViewModel.PropertyChanged += OnPageChanged;
+        window.ViewModel.GetRevision = () => applicationContext.EffectLibrary.Snapshot.Revision;
+        window.ViewModel.SaveOrderAsync = (order, ids) => RunAsync(() =>
+            applicationContext.RunEffectLibraryOperationAsync(() =>
+                applicationContext.EffectLibrary.ReorderAsync(order.Revision, order.Kind, ids), reportError: false));
         var token = windowLifetime!.Token;
         window.ViewModel.Styles.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
             "Settings.NewStyle", "Settings.Name", suggestion, validate, token);
@@ -139,6 +148,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             await SaveStylePresetAsync(preset);
             if (!disposed && ReferenceEquals(Window, window))
             {
+                window.ViewModel.Styles.SearchText = string.Empty;
                 window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets, preset.Id);
             }
         });
@@ -147,6 +157,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             await applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(preset), reportError: false);
             if (!disposed && ReferenceEquals(Window, window))
             {
+                window.ViewModel.Effects.SearchText = string.Empty;
                 window.UpdateEffects(applicationContext.EffectScriptLibrary.Snapshot.Presets, preset.Id);
             }
         }, true);
@@ -164,6 +175,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ApplyStyleRequested += OnApplyStyleRequested;
         window.ImportStylesRequested += OnImportRequested;
         window.ImportEffectRequested += OnImportRequested;
+        window.ViewModel.ExportPresets.ImportRequested += OnImportRequested;
+        window.ViewModel.ExportPresets.OpenExportRequested += OnExportRequested;
         window.ExportStylesRequested += OnExportRequested;
         window.ExportEffectRequested += OnExportRequested;
         window.ExportEffectSourceRequested += OnExportSourceRequested;
@@ -184,6 +197,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private void Unsubscribe(EffectLibraryWindow window)
     {
         window.ViewModel.PropertyChanged -= OnPageChanged;
+        window.ViewModel.GetRevision = null;
+        window.ViewModel.SaveOrderAsync = null;
         window.ViewModel.Styles.PromptNameAsync = null;
         window.ViewModel.Effects.PromptNameAsync = null;
         window.ViewModel.Styles.SaveDraftAsync = null;
@@ -202,6 +217,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ApplyStyleRequested -= OnApplyStyleRequested;
         window.ImportStylesRequested -= OnImportRequested;
         window.ImportEffectRequested -= OnImportRequested;
+        window.ViewModel.ExportPresets.ImportRequested -= OnImportRequested;
+        window.ViewModel.ExportPresets.OpenExportRequested -= OnExportRequested;
         window.ExportStylesRequested -= OnExportRequested;
         window.ExportEffectRequested -= OnExportRequested;
         window.ExportEffectSourceRequested -= OnExportSourceRequested;
@@ -225,8 +242,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         {
             CancelWindowOperations();
             DisposeTransfer();
-            DisposeVoiceLibrary();
-            closedDisposalCompletion = Task.WhenAll(closedDisposalCompletion, window.DisposalCompletion);
+            DisposeEditors();
+            closedDisposalCompletion = Task.WhenAll(closedDisposalCompletion, window.DisposalCompletion, window.ViewModel.OrderCompletion);
             Unsubscribe(window);
             chrome?.Dispose();
             chrome = null;
@@ -254,8 +271,14 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         }
     }
 
-    private void DisposeVoiceLibrary()
+    private void DisposeEditors()
     {
+        if (exportPresets is { } presets)
+        {
+            presets.Dispose();
+            closedExportCompletion = Task.WhenAll(closedExportCompletion, presets.Completion);
+            exportPresets = null;
+        }
         if (voiceLibrary is { } current)
         {
             current.Dispose();
@@ -286,7 +309,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     private void OnBusyChanged(object? sender, EventArgs e) => RefreshAvailability();
     private void OnLibraryOperationFailed(PersonalLibraryKind kind, Exception error)
     {
-        if (kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY)
+        if (kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY or PersonalLibraryKind.EXPORT)
         {
             Window?.ViewModel.SetBackgroundError(error.Message);
         }
@@ -308,7 +331,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         if (Window is { } window)
         {
             window.ViewModel.SetLoadError(applicationContext.EffectLibraryLoadError?.Message);
-            window.ViewModel.Transfer.ExternalBusy = deletionActive || applicationContext.StylesBusy || applicationContext.EffectsBusy;
+            window.ViewModel.Transfer.ExternalBusy = deletionActive || applicationContext.StylesBusy || applicationContext.EffectsBusy || applicationContext.ExportPresetsBusy;
         }
     }
 
@@ -320,11 +343,13 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         }
         await window.ViewModel.Styles.SelectionCompletion;
         await window.ViewModel.Effects.SelectionCompletion;
+        await window.ViewModel.ExportPresets.SelectionCompletion;
         if (disposed || !ReferenceEquals(Window, window) || !await window.ViewModel.Styles.PrepareToLeaveAsync())
         {
             return false;
         }
         return !disposed && ReferenceEquals(Window, window) && await window.ViewModel.Effects.PrepareToLeaveAsync()
+            && !disposed && ReferenceEquals(Window, window) && await window.ViewModel.ExportPresets.PrepareToLeaveAsync()
             && !disposed && ReferenceEquals(Window, window);
     }
 

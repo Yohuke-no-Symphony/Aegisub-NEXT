@@ -28,14 +28,13 @@ internal sealed class WorkbenchApplicationMenu : IDisposable
         settings = new() { Command = catalog.GetCommand(WorkbenchCommand.OPEN_SETTINGS) };
         menu.Items.Insert(0, settings);
         var libraryMenu = new NativeMenu();
-        foreach (var command in new[] { WorkbenchCommand.OPEN_STYLE_LIBRARY,
-                     WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER })
+        effectLibraryDefinition = WorkbenchMenuCatalog.Groups.Single(group => group.Key == "Edit").Children.Single(group => group.Key == "EffectLibrary");
+        foreach (var command in effectLibraryDefinition.Commands.OfType<WorkbenchCommand>())
         {
             var item = new NativeMenuItem { Command = catalog.GetCommand(command) };
             libraryItems.Add(command, item);
             libraryMenu.Items.Add(item);
         }
-        effectLibraryDefinition = WorkbenchMenuCatalog.Groups.Single(group => group.Key == "Edit").Children.Single(group => group.Key == "EffectLibrary");
         effectLibrary = new() { Menu = libraryMenu, Icon = iconProvider(effectLibraryDefinition.IconKey!) };
         menu.Items.Insert(1, effectLibrary);
         catalog.Changed += OnCatalogChanged;

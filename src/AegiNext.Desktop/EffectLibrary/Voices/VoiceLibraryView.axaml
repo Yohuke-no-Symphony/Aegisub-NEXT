@@ -1,48 +1,46 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<UserControl xmlns:lib="using:AegiNext.Desktop.EffectLibrary"
+             xmlns:mi="using:Material.Icons.Avalonia"
+             xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:voice="using:AegiNext.Desktop.EffectLibrary.Voices"
              xmlns:models="using:AegiNext.Application.Speakers"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
              xmlns:icons="using:Material.Icons.Avalonia"
              x:Class="AegiNext.Desktop.EffectLibrary.Voices.VoiceLibraryView"
              x:DataType="voice:VoiceLibraryViewModel" Classes="business-surface">
-  <Grid ColumnDefinitions="0.36*,0.64*" ColumnSpacing="14">
-    <Grid RowDefinitions="Auto,*" RowSpacing="12">
-      <TextBox Name="VoiceSearch" Text="{Binding SearchText, Mode=TwoWay}"
-               PlaceholderText="{Loc Key=EffectLibrary.VoiceSearch}" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceSearch}">
-        <TextBox.InnerRightContent>
-          <Button Classes="icon-button" Width="32" Height="32" IsVisible="{Binding HasSearch}" Command="{Binding ClearSearchCommand}"
-                  ToolTip.Tip="{Loc Key=EffectLibrary.ExportClearSearch}" AutomationProperties.Name="{Loc Key=EffectLibrary.ExportClearSearch}">
-            <icons:MaterialIcon Kind="Close" Width="16" Height="16" />
-          </Button>
-        </TextBox.InnerRightContent>
-      </TextBox>
-      <Border Grid.Row="1" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource PreviewBorder}"
-              BorderThickness="1" CornerRadius="6" ClipToBounds="True">
-        <Panel>
-          <ListBox Name="VoiceRoles" ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole, Mode=TwoWay}"
-                   AutoScrollToSelectedItem="True"
-                   Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                   AutomationProperties.Name="{Loc Key=EffectLibrary.Voices}">
-            <ListBox.ItemTemplate>
-              <DataTemplate x:DataType="models:SpeakerVoiceProfile">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" MinHeight="28">
-                  <Ellipse Width="10" Height="10" Fill="{Binding Speaker.Color}" VerticalAlignment="Center"
-                           Stroke="{DynamicResource PreviewBorder}" StrokeThickness="1" />
-                  <TextBlock Grid.Column="1" Text="{Binding Speaker.Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                             ToolTip.Tip="{Binding Speaker.Name}" />
-                  <icons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="16" Height="16"
-                                      Foreground="{DynamicResource PreviewMuted}" />
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-          <TextBlock Margin="12" IsVisible="{Binding !HasRoles}" Classes="field" Text="{Binding EmptyLabel}" TextWrapping="Wrap" />
-        </Panel>
-      </Border>
-    </Grid>
-    <Border Grid.Column="1" Classes="card" IsVisible="{Binding HasSelection}">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220" MinWidth="164" MaxWidth="360" />
+      <ColumnDefinition Width="12" />
+      <ColumnDefinition Width="*" MinWidth="520" />
+    </Grid.ColumnDefinitions>
+    <lib:LibraryBrowser Name="Browser" SearchHint="{Loc Key=EffectLibrary.VoiceSearch}"
+                        SearchText="{Binding SearchText, Mode=TwoWay}" DeleteCommand="{Binding RemoveRoleCommand}" >
+      <ListBox Name="VoiceRoles" Grid.Row="1" Classes="library-list" Margin="4,4" AutoScrollToSelectedItem="True"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemsSource="{Binding Roles}" SelectedItem="{Binding SelectedRole, Mode=OneWay}"
+               SelectionChanged="OnRoleSelectionChanged">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="models:SpeakerVoiceProfile">
+            <Grid ColumnDefinitions="Auto,Auto,*">
+              <Border Classes="drag-handle" Background="Transparent" Cursor="SizeNorthSouth" Padding="2,6,6,6"
+                      ToolTip.Tip="{Loc Key=EffectLibrary.Reorder}" AutomationProperties.Name="{Loc Key=EffectLibrary.Reorder}">
+                <mi:MaterialIcon Kind="DragVertical" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
+              </Border>
+              <Ellipse Grid.Column="1" Width="10" Height="10" Fill="{Binding Speaker.Color}" Margin="0,0,8,0"
+                       Stroke="{DynamicResource PreviewBorder}" StrokeThickness="1" />
+              <TextBlock Grid.Column="2" Text="{Binding Speaker.Name}" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Speaker.Name}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Button Name="VoiceCreateRole" Grid.Row="2" Margin="8" HorizontalAlignment="Left" Command="{Binding CreateCommand}">
+        <common:IconText Text="{Loc Key=Settings.Add}" IconKey="Add" />
+      </Button>
+    </lib:LibraryBrowser>
+    <GridSplitter Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
+    <Border Grid.Column="2" Classes="card" BorderThickness="1" CornerRadius="8" Padding="12" IsVisible="{Binding HasSelection}">
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
           <Button Name="VoiceRoleColorButton" Classes="icon-button" Width="32" Height="32"
                   Command="{Binding EditRoleColorCommand}" ToolTip.Tip="{Loc Key=EffectLibrary.VoiceEditRoleColor}"
                   AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceEditRoleColor}">
@@ -64,20 +62,7 @@
               <icons:MaterialIcon Kind="Close" Width="16" Height="16" />
             </Button>
           </Grid>
-          <Button Name="VoiceAddSample" Grid.Column="2" Height="32" IsEnabled="{Binding CanEdit}">
-            <common:IconText IconKey="AddTrack" Text="{Loc Key=EffectLibrary.VoiceAddSample}" />
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollFile}"
-                          Command="{Binding AddSampleCommand}" CommandParameter="{x:Static voice:VoiceSampleSource.FILE}" />
-                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollRange}"
-                          Command="{Binding AddSampleCommand}" CommandParameter="{x:Static voice:VoiceSampleSource.RANGE}" />
-                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollTurn}"
-                          Command="{Binding AddSampleCommand}" CommandParameter="{x:Static voice:VoiceSampleSource.UTTERANCE}" />
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-          <Button Name="VoiceRoleActions" Grid.Column="3" Classes="icon-button" Width="32" Height="32"
+          <Button Name="VoiceRoleActions" Grid.Column="2" Classes="icon-button" Width="32" Height="32"
                   IsEnabled="{Binding CanEdit}" ToolTip.Tip="{Loc Key=EffectLibrary.VoiceActions}"
                   AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceActions}">
             <icons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" />
@@ -95,7 +80,7 @@
                      Text="{Loc Key=EffectLibrary.VoiceInvalidRoleName}" TextWrapping="Wrap" />
           <TextBlock Classes="field" Text="{Loc Key=EffectLibrary.VoiceSavedSamples}" />
         </StackPanel>
-        <Border Grid.Row="2" Background="{DynamicResource PreviewBackground}" BorderBrush="{DynamicResource PreviewBorder}"
+        <Border Grid.Row="2" Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}"
                 BorderThickness="1" CornerRadius="6" ClipToBounds="True">
           <Grid RowDefinitions="Auto,*">
             <Border IsVisible="{Binding HasSamples}" Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}"
@@ -108,7 +93,7 @@
                 </Grid>
               </Grid>
             </Border>
-            <ListBox Name="VoiceSamples" Grid.Row="1" IsVisible="{Binding HasSamples}" ItemsSource="{Binding Samples}" Background="Transparent"
+            <ListBox Name="VoiceSamples" Classes="library-list" Grid.Row="1" IsVisible="{Binding HasSamples}" ItemsSource="{Binding Samples}" Background="{DynamicResource PreviewSurface}"
                      BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceSavedSamples}">
               <ListBox.Styles>

@@ -2,9 +2,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
-using AegiNext.Desktop.Startup;
 
 namespace AegiNext.Desktop.Settings.Transfer;
 
@@ -17,7 +15,6 @@ internal sealed class UserSettingsRestoreService : IDisposable
     private readonly string journalPath;
     private readonly string backupsDirectory;
     private readonly string retentionPath;
-    private readonly string effectLibraryManifestPath;
     private readonly Action<int>? beforeReplace;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Lock lifetime = new();
@@ -37,7 +34,6 @@ internal sealed class UserSettingsRestoreService : IDisposable
         journalPath = Path.Combine(restoreDirectory, "journal.json");
         backupsDirectory = Path.Combine(restoreDirectory, "backups");
         retentionPath = Path.Combine(restoreDirectory, "last-backup");
-        effectLibraryManifestPath = new PersonalLibraryPaths(this.directory).EffectLibraryManifestFile;
         this.beforeReplace = beforeReplace;
         EnsureControlledDirectories();
         if (RegularFileExists(retentionPath))
@@ -138,10 +134,6 @@ internal sealed class UserSettingsRestoreService : IDisposable
             var pendingBytes = UserSettingsTransferFiles.Read(pendingPath, UserSettingsBundleStore.MAXIMUM_FILE_BYTES);
             var payload = UserSettingsBundleStore.DeserializeForRestore(pendingBytes);
             payload.Settings.Preferences.Validate();
-            if (payload.Settings.SourceVersion < 3 && Attributes(effectLibraryManifestPath) is not null)
-            {
-                throw new InvalidOperationException(Localization.Get("Settings.TransferLegacyPendingConflict"));
-            }
             var content = payload.Content.ToDictionary(StringComparer.Ordinal);
             var files = payload.Files;
             _ = RegularFileExists(Path.Combine(directory, "preferences.json"));
@@ -170,7 +162,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
                 content["layouts.json"] = WorkspaceLayoutStore.Serialize(
                     WorkspaceSettingsTransfer.MergeLayouts(local, payload.Settings.Layouts));
             }
-            var backup = CreateBackup(payload.Settings.SourceVersion);
+            var backup = CreateBackup();
             var journal = new UserSettingsRestoreJournal
             {
                 Version = backup.Version,
@@ -264,13 +256,13 @@ internal sealed class UserSettingsRestoreService : IDisposable
         }
     }
 
-    private UserSettingsRestoreBackup CreateBackup(int version)
+    private UserSettingsRestoreBackup CreateBackup()
     {
         var id = Guid.NewGuid();
         var path = BackupDirectory(id);
         Directory.CreateDirectory(path);
         var files = ImmutableArray.CreateBuilder<UserSettingsRestoreEntry>();
-        foreach (var file in UserSettingsBundleStore.GetFiles(version))
+        foreach (var file in UserSettingsBundleStore.Files)
         {
             var source = Path.Combine(directory, file.Name);
             if (RegularFileExists(source))
@@ -284,7 +276,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
                 files.Add(new(file.Name, false, 0, null));
             }
         }
-        var backup = new UserSettingsRestoreBackup { Version = version, Id = id, Files = files.ToImmutable() };
+        var backup = new UserSettingsRestoreBackup { Id = id, Files = files.ToImmutable() };
         UserSettingsTransferFiles.WriteAtomic(Path.Combine(path, "backup.json"),
             SettingsTransferJson.Serialize(backup, MAXIMUM_METADATA_BYTES));
         RetentionBackupPath = path;

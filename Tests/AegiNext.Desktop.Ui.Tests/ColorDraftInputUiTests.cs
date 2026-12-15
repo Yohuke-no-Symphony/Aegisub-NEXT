@@ -111,6 +111,8 @@ public sealed class ColorDraftInputUiTests
             window.UpsertStyleRequested += (_, args) => saved.Add(args.Preset);
             var input = UiTestActions.Find<ColorDraftInput>(window, "FillPicker");
             Assert.Equal(fill, input.Draft!.Value);
+            Assert.False(UiTestActions.Find<Button>(window, "SaveStyleButton").IsEffectivelyEnabled);
+            window.ViewModel.Styles.Name = "HDR copy";
             UiTestActions.Click(window, "SaveStyleButton");
             Assert.Equal(fill, Assert.Single(saved).Style.Fill);
             Assert.Equal(stroke, saved[0].Style.Stroke);
@@ -153,6 +155,7 @@ public sealed class ColorDraftInputUiTests
             window.UpsertStyleRequested += (_, args) => saved.Add(args.Preset);
             var input = UiTestActions.Find<ColorDraftInput>(window, "FillPicker");
             var hex = input.FindControl<TextBox>("ColorInput")!;
+            window.ViewModel.Styles.Name = "Edited";
             Type(window, hex, "#broken");
             UiTestActions.Click(window, "SaveStyleButton");
             Assert.Empty(saved);
@@ -166,7 +169,7 @@ public sealed class ColorDraftInputUiTests
             Assert.True(hex.Focus());
             UiTestActions.Press(window, Key.Escape);
             UiTestActions.Click(window, "SaveStyleButton");
-            Assert.Single(saved);
+            Assert.Equal("Edited", Assert.Single(saved).Name);
             Assert.Null(input.Draft!.Error);
             Assert.Null(window.ViewModel.Styles.Error);
         }

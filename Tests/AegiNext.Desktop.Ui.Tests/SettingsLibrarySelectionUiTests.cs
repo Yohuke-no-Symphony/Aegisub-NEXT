@@ -68,9 +68,10 @@ public sealed class SettingsLibrarySelectionUiTests
                 window.ViewModel.Styles.SelectStyles(ids[0], [ids[0], ids[2]]);
             }
             requestedIds.UnionWith([ids[0], ids[2]]);
-            UiTestActions.Click(window, effects ? "ExportEffectScriptButton" : "ExportStylesButton");
+            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
+            UiTestActions.Click(window, "ExportEffectLibraryButton");
             await coordinator.TransferCompletion;
-            Assert.Equal(effects ? EffectLibraryPage.EFFECTS : EffectLibraryPage.STYLES, window.CurrentPage);
+            Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
             Assert.Equal(1, dialogs.ExportDialogRequests);
             var files = Directory.GetFiles(output);
             Assert.Equal(2, files.Length);
@@ -95,7 +96,7 @@ public sealed class SettingsLibrarySelectionUiTests
                 await context.RunStyleOperationAsync(() => context.StyleLibrary.RemoveAsync(ids[2]));
             }
             dialogs.OpenPaths = files;
-            UiTestActions.Click(window, effects ? "ImportEffectScriptButton" : "ImportStylesButton");
+            UiTestActions.Click(window, "ImportEffectLibraryButton");
             await coordinator.TransferCompletion;
             Assert.Equal(1, effects ? context.EffectScriptLibrary.Snapshot.Presets.Length : context.StyleLibrary.Snapshot.Presets.Length);
             UiTestActions.Click(window, "CommitEffectLibraryImportButton");
@@ -441,13 +442,14 @@ public sealed class SettingsLibrarySelectionUiTests
             window.SelectPage(effects ? EffectLibraryPage.EFFECTS : EffectLibraryPage.STYLES);
             window.Show();
             var list = UiTestActions.Find<ListBox>(window, effects ? "EffectScriptList" : "StyleList");
-            var start = effects ? BuiltinEffectScripts.Templates.Length : 0;
-            ClickItem(window, list, start);
-            ClickItem(window, list, start + 2, RawInputModifiers.Control);
+            const int START = 0;
+            Assert.Equal(3, list.ItemCount);
+            ClickItem(window, list, START);
+            ClickItem(window, list, START + 2, RawInputModifiers.Control);
             Assert.Equal(2, list.Selection.SelectedItems.Count);
             Assert.Equal(new[] { ids[0], ids[2] }, (effects ? window.ViewModel.Effects.SelectedIds : window.ViewModel.Styles.SelectedIds).ToArray());
-            ClickItem(window, list, start);
-            ClickItem(window, list, start + 2, RawInputModifiers.Shift);
+            ClickItem(window, list, START);
+            ClickItem(window, list, START + 2, RawInputModifiers.Shift);
             Assert.Equal(3, list.Selection.SelectedItems.Count);
             Assert.Equal(ids, (effects ? window.ViewModel.Effects.SelectedIds : window.ViewModel.Styles.SelectedIds).ToArray());
             window.RefreshLanguage();

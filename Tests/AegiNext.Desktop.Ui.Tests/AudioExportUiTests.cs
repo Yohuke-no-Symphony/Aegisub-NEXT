@@ -29,9 +29,9 @@ public sealed class AudioExportUiTests
         var audioSettings = view.FindControl<Control>("AudioExportSettings")!;
         var formatSelector = view.FindControl<ComboBox>("AudioExportFormatCombo")!;
         var snapshot = context.Editor.Snapshot;
-        view.FindControl<NumericDraftInput>("QualityInput")!.RawText = "unfinished quality";
-        view.FindControl<NumericDraftInput>("VideoBitrateInput")!.RawText = "unfinished video bitrate";
-        view.FindControl<NumericDraftInput>("AudioBitrateInput")!.RawText = "unfinished video audio";
+        UiTestActions.Find<NumericDraftInput>(view, "QualityInput").RawText = "unfinished quality";
+        UiTestActions.Find<NumericDraftInput>(view, "VideoBitrateInput").RawText = "unfinished video bitrate";
+        UiTestActions.Find<NumericDraftInput>(view, "AudioBitrateInput").RawText = "unfinished video audio";
         Assert.True(encoding.IsEffectivelyVisible);
         Assert.False(audioSettings.IsEffectivelyVisible);
 

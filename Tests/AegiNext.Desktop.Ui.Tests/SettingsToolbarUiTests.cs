@@ -21,7 +21,6 @@ public sealed class SettingsToolbarUiTests
 
     private static readonly string[] styleButtonNames =
     [
-        "AddStyleButton", "DuplicateStyleButton", "DeleteStyleButton", "ImportStylesButton", "ExportStylesButton",
         "CaptureStyleButton", "SaveStyleButton"
     ];
 
@@ -80,7 +79,7 @@ public sealed class SettingsToolbarUiTests
     [InlineData(1200, 820, "en-US", true)]
     [InlineData(1200, 820, "zh-CN", false)]
     [InlineData(1200, 820, "zh-CN", true)]
-    public void StyleActionsStayInOneTopRowAndTheLastAccentSaveRemainsClickable(double width, double height,
+    public void StyleActionsStayInOneTopRowAndSaveEnablesOnEdit(double width, double height,
         string language, bool dark)
     {
         using var environment = new UiTestEnvironment();
@@ -101,6 +100,10 @@ public sealed class SettingsToolbarUiTests
             var buttons = toolbar.Children.OfType<Button>().ToArray();
             Assert.Equal(styleButtonNames, buttons.Select(button => button.Name));
             Assert.Contains("accent", buttons[^1].Classes);
+            Assert.False(buttons[^1].IsEffectivelyEnabled);
+            var browser = UiTestActions.Find<LibraryBrowser>(UiTestActions.Find<Grid>(window, "StylesPage"), "Browser");
+            Assert.True(BoundsIn(UiTestActions.Find<Button>(browser, "AddStyleButton"), window).Top >=
+                        BoundsIn(UiTestActions.Find<ListBox>(browser, "StyleList"), window).Bottom);
             var toolbarBounds = BoundsIn(toolbar, window);
             foreach (var button in buttons)
             {
@@ -110,7 +113,7 @@ public sealed class SettingsToolbarUiTests
             }
 
             Assert.True(toolbarBounds.Bottom < BoundsIn(UiTestActions.Find<ListBox>(window, "StyleList"), window).Top);
-            Assert.Equal(2, UiTestActions.Find<Grid>(window, "StylesPage").RowDefinitions.Count);
+            Assert.True(BoundsIn(window.TitleBar, window).Contains(toolbarBounds));
             Capture(window, $"styles-{width:0}x{height:0}-{language}-{(dark ? "dark" : "light")}.png");
             window.ViewModel.Styles.Name = "修改 Style 456";
 

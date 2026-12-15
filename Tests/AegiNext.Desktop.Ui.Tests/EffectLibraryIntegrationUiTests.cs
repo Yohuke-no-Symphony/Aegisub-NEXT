@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Projects;
@@ -130,6 +131,8 @@ public sealed class EffectLibraryIntegrationUiTests
         Assert.Equal(created, Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets));
         Assert.Same(original, context.Session.DocumentSnapshot);
         settings.ViewModel.Effects.Source = valid;
+        Assert.False(UiTestActions.Find<Button>(settings, "SaveEffectScriptButton").IsEffectivelyEnabled);
+        settings.ViewModel.Effects.Name = "Edited script";
         UiTestActions.Click(settings, "SaveEffectScriptButton");
         await settings.ViewModel.Effects.SaveCommand.ExecutionTask!;
         await context.Session.EffectScripts.Completion;

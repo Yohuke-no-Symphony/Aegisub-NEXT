@@ -1,4 +1,5 @@
-using AegiNext.Desktop.Settings.Export;
+using AegiNext.Application.Presets;
+using AegiNext.Desktop.EffectLibrary.ExportPresets;
 using AegiNext.Export;
 using AegiNext.Export.Presets;
 
@@ -13,8 +14,8 @@ public sealed class ExportSettingsTests
     public async Task SavingEditedPresetPreservesIdentityAndPersistsCompleteSettings()
     {
         using var directory = new TemporaryWorkbenchDirectory();
-        var path = Path.Combine(directory.Path, "export-presets.aegiexports");
-        using var library = new VideoExportPresetLibrary(path);
+        using var repository = new EffectLibraryRepository(Path.Combine(directory.Path, "effect-library"));
+        using var library = new VideoExportPresetLibrary(repository);
         var stored = new VideoExportPreset(Guid.NewGuid(), "Original", new());
         await library.UpsertAsync(stored);
         var model = new ExportSettingsViewModel();
@@ -31,7 +32,9 @@ public sealed class ExportSettingsTests
 
         Assert.True(await model.SavePendingAsync());
 
-        var saved = Assert.Single((await VideoExportPresetStore.LoadAsync(path)).Presets);
+        using var reloaded = new EffectLibraryRepository(repository.DirectoryPath);
+        await reloaded.LoadAsync();
+        var saved = Assert.Single(reloaded.Snapshot.ExportPresets.Presets);
         Assert.Equal(stored.Id, saved.Id);
         Assert.Equal("Renamed 字幕", saved.Name);
         Assert.Equal(VideoExportCapabilities.ProjectPresetToCurrentPlatform(settings), saved.Settings);
@@ -46,8 +49,8 @@ public sealed class ExportSettingsTests
     public async Task ChangingOnlyContainerNotifiesDirtyAndPersistsTheSelectedFormat()
     {
         using var directory = new TemporaryWorkbenchDirectory();
-        var path = Path.Combine(directory.Path, "export-presets.aegiexports");
-        using var library = new VideoExportPresetLibrary(path);
+        using var repository = new EffectLibraryRepository(Path.Combine(directory.Path, "effect-library"));
+        using var library = new VideoExportPresetLibrary(repository);
         var original = new VideoExportPreset(Guid.NewGuid(), "Container only", new()
         {
             Container = VideoContainerFormat.MP4
@@ -75,7 +78,9 @@ public sealed class ExportSettingsTests
         Assert.True(model.IsDirty);
         Assert.True(dirtyNotified);
         Assert.True(await model.SavePendingAsync());
-        var saved = Assert.Single((await VideoExportPresetStore.LoadAsync(path)).Presets);
+        using var reloaded = new EffectLibraryRepository(repository.DirectoryPath);
+        await reloaded.LoadAsync();
+        var saved = Assert.Single(reloaded.Snapshot.ExportPresets.Presets);
         Assert.Equal(original with { Settings = original.Settings with { Container = VideoContainerFormat.MKV } }, saved);
         Assert.Equal(saved.Id, model.SelectedPreset?.Id);
         Assert.False(model.IsDirty);

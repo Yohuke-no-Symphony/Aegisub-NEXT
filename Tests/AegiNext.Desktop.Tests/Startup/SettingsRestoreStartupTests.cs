@@ -73,8 +73,9 @@ public sealed class SettingsRestoreStartupTests
 
         Assert.Equal(original, await File.ReadAllBytesAsync(path));
         Assert.Equal(document.Tags[0], Assert.Single(context.ColorTagLibrary.Snapshot.Tags));
-        Assert.Equal("Legacy style", Assert.Single(context.StyleLibrary.Snapshot.Presets).Name);
-        Assert.Equal("Legacy effect", Assert.Single(context.EffectScriptLibrary.Snapshot.Presets).Name);
+        Assert.Empty(context.StyleLibrary.Snapshot.Presets);
+        Assert.Empty(context.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Empty(context.ExportPresetLibrary.Snapshot.Presets);
         Assert.False(context.SettingsRestore.HasPending);
     }
 
@@ -155,15 +156,20 @@ public sealed class SettingsRestoreStartupTests
     public async Task CorruptLibraryIsIsolatedFromSettingsUntilAValidLibraryIsPublished()
     {
         using var directory = new TemporaryWorkbenchDirectory();
-        var path = Path.Combine(directory.Path, "effect-scripts.json");
+        var paths = new PersonalLibraryPaths(directory.Path);
+        using var repository = new EffectLibraryRepository(paths.EffectLibraryDirectory, paths.FontsDirectory);
+        await repository.UpdateStylesAsync(styles => styles with { Presets = [new(Guid.NewGuid(), "Fixture", new())] });
+        var path = paths.EffectLibraryManifestFile;
+        var validManifest = await File.ReadAllBytesAsync(path);
         await File.WriteAllTextAsync(path, "{broken");
         await using var context = new DesktopApplicationContext(new(directory.Path));
         await context.Initialization;
         Assert.NotNull(context.EffectLibraryLoadError);
         Assert.Null(context.SettingsLoadError);
 
-        await EffectScriptPresetStore.SaveAsync(new(), path);
-        await context.RunEffectOperationAsync(() => context.EffectScriptLibrary.LoadAsync());
+        await File.WriteAllBytesAsync(path, validManifest);
+        await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.LoadAsync());
+        Assert.Equal("Fixture", Assert.Single(context.StyleLibrary.Snapshot.Presets).Name);
 
         Assert.Null(context.SettingsLoadError);
         Assert.Null(context.EffectLibraryLoadError);

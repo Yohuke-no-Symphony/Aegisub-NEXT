@@ -37,6 +37,7 @@ public sealed class EffectLibraryImportRowViewModel : ObservableObject
     {
         EffectLibraryItemKind.STYLE => "EffectLibrary.StyleKind",
         EffectLibraryItemKind.VOICE => "EffectLibrary.VoiceKind",
+        EffectLibraryItemKind.EXPORT_PRESET => "EffectLibrary.ExportPresets",
         _ => "EffectLibrary.EffectKind"
     });
     public string StatusText => Localization.Get("EffectLibrary." + (Row.Status switch

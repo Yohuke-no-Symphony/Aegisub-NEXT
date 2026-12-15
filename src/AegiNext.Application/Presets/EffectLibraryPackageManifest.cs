@@ -20,4 +20,6 @@ internal sealed record EffectLibraryPackageManifest
     public ImmutableArray<FontFamilyReference> FontFamilies { get; init; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public ImmutableArray<SpeakerVoiceProfileReference> Voices { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<EffectLibraryPackageFile> ExportPresets { get; init; }
 }

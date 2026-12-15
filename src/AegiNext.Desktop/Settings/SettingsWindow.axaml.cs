@@ -13,6 +13,7 @@ using AegiNext.Desktop.Settings.AudioAnalysis;
 using AegiNext.Desktop.Settings.TimingPostProcessor;
 using AegiNext.Desktop.Settings.Updates;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -45,6 +46,11 @@ public sealed partial class SettingsWindow : Window
         DataContext = viewModel;
         AvaloniaXamlLoader.Load(this);
         TitleBar = this.FindControl<WindowTitleBar>("SettingsTitleBar")!;
+        viewModel.Mcp.WriteClipboardAsync = async text =>
+        {
+            var clipboard = Clipboard ?? throw new InvalidOperationException("Clipboard is unavailable.");
+            await clipboard.SetTextAsync(text);
+        };
         viewModel.Appearance.Changed += OnAppearanceChanged;
         viewModel.Colors.Changed += OnColorsChanged;
         viewModel.Shortcuts.Changed += OnShortcutsChanged;
@@ -154,30 +160,29 @@ public sealed partial class SettingsWindow : Window
         }
 
         var preferencesCompletion = Task.WhenAll(ViewModel.Mcp.FlushPendingSettingsAsync(), ViewModel.SpeechAnalysis.CancelOperations());
-        var prepareTemplates = ViewModel.ExportPresets.SaveDraftAsync is not null || ViewModel.ColorTags.SaveDraftAsync is not null;
-        if (preferencesCompletion.IsCompleted && (!prepareTemplates || !ViewModel.HasUnsavedTemplates && ViewModel.NavigationCompletion.IsCompleted &&
-            ViewModel.ExportPresets.SelectionCompletion.IsCompleted && ViewModel.ColorTags.Completion.IsCompleted))
+        var prepareColorTags = ViewModel.ColorTags.SaveDraftAsync is not null;
+        if (preferencesCompletion.IsCompleted && (!prepareColorTags || !ViewModel.ColorTags.IsDirty && ViewModel.NavigationCompletion.IsCompleted &&
+            ViewModel.ColorTags.Completion.IsCompleted))
         {
             return;
         }
 
         e.Cancel = true;
         CloseCompletion = PrepareCloseAsync(e.CloseReason == WindowCloseReason.OwnerWindowClosing ? Owner as Window : null,
-            preferencesCompletion, prepareTemplates);
+            preferencesCompletion, prepareColorTags);
     }
 
-    private async Task PrepareCloseAsync(Window? closingOwner, Task preferencesCompletion, bool prepareTemplates)
+    private async Task PrepareCloseAsync(Window? closingOwner, Task preferencesCompletion, bool prepareColorTags)
     {
         preparingClose = true;
         try
         {
             await preferencesCompletion;
-            if (prepareTemplates)
+            if (prepareColorTags)
             {
                 await ViewModel.NavigationCompletion;
-                await ViewModel.ExportPresets.SelectionCompletion;
                 await ViewModel.ColorTags.Completion;
-                if (!allowClose && (!await ViewModel.ExportPresets.PrepareToLeaveAsync() || !await ViewModel.ColorTags.PrepareToLeaveAsync()))
+                if (!allowClose && !await ViewModel.ColorTags.PrepareToLeaveAsync())
                 {
                     return;
                 }

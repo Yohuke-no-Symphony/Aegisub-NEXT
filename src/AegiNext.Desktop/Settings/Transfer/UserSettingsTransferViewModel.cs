@@ -13,7 +13,6 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
     private bool hasPending;
     private bool canRequestExit;
     private string fileName = string.Empty;
-    private int exportPresetCount;
     private int layoutCount;
     private int? colorTagCount;
     private int sourceVersion = UserSettingsBundleStore.CURRENT_VERSION;
@@ -44,8 +43,8 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
     public bool HasPending => hasPending;
     public bool CanRequestExit => canRequestExit;
     public string FileName => fileName;
-    public string PreviewSummary => Localization.Format("Settings.TransferPreviewSummary", exportPresetCount, layoutCount);
-    public bool HasIgnoredLegacyMaterials => HasPreview && sourceVersion < 3;
+    public string PreviewSummary => Localization.Format("Settings.TransferPreviewSummary", layoutCount);
+    public bool HasIgnoredLegacyMaterials => HasPreview && sourceVersion < 6;
     /// <summary>Displays the number of tags that need to be imported. For older versions of packages, instructions for retaining local databases are also displayed.</summary>
     public string ColorTagSummary => colorTagCount is { } count
         ? Localization.Format("Settings.TransferColorTagSummary", count)
@@ -71,11 +70,10 @@ public sealed class UserSettingsTransferViewModel : ObservableObject
         set => SetProperty(ref keepWorkspaceRoot, value);
     }
 
-    internal void SetPreview(string name, int exportPresets, int layouts, int? colorTags = null,
+    internal void SetPreview(string name, int layouts, int? colorTags = null,
         int version = UserSettingsBundleStore.CURRENT_VERSION)
     {
         fileName = name;
-        exportPresetCount = exportPresets;
         layoutCount = layouts;
         colorTagCount = colorTags;
         sourceVersion = version;

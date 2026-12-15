@@ -23,7 +23,7 @@ public sealed class AudioAnalysisSettingsUiTests
             window.Show();
             window.SelectPage(SettingsPage.AUDIO_ANALYSIS);
             Assert.Equal("Audio analysis", window.ViewModel.PageTitle);
-            Assert.False(UiTestActions.Find<ComboBox>(window, "SegmentSamplesCombo").IsEffectivelyVisible);
+            Assert.False(UiTestActions.Find<Border>(window, "AudioRecipeGroup").IsEffectivelyVisible);
             var changes = new List<AudioAnalysisPreferences>();
             var rebuilds = 0;
             window.AudioAnalysisChanged += (_, args) => changes.Add(args.Preferences);
@@ -125,7 +125,7 @@ public sealed class AudioAnalysisSettingsUiTests
             Assert.Equal("8000", input.RawText);
             Edit(window, input, "4e-");
             UiTestActions.Press(window, Key.Enter);
-            var advanced = UiTestActions.Find<CheckBox>(window, "AudioAdvancedCheckBox");
+            var advanced = UiTestActions.Find<ToggleSwitch>(window, "AudioAdvancedSwitch");
             advanced.IsChecked = false;
             advanced.IsChecked = true;
             Assert.Equal("4e-", input.RawText);

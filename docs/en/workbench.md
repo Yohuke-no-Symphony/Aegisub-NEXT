@@ -22,7 +22,7 @@ Subtitle list selection centers the primary clip without changing zoom. Enter co
 
 Space plays/pauses outside text inputs. F8 creates a new timing segment; F9 finishes that valid segment. Seeking, selection changes, or other editing can invalidate it.
 
-Classic Aegisub audition keys target the primary selected subtitle: **Q** plays a short range before its start, **W** a short range after its end, **E** a short range from its start, and **R** the whole subtitle. A separate *Play subtitle ending* command plays the last short range before its end (same duration, stops at the end); it has no default key, assign one in **Settings → Shortcuts**. Timeline or a subtitle row must have focus; text inputs keep normal typing. Short ranges default to 500 ms, configurable in **Settings → Preview**. Ranges stay within media boundaries, and E also stops at the subtitle's end.
+Classic Aegisub audition keys target the primary selected subtitle: **Q** plays a short range before its start, **W** a short range after its end, **E** a short range from its start, and **R** the whole subtitle. A separate *Play subtitle ending* command plays the last short range before its end (same duration, stops at the end); it has no default key, assign one in **Settings → Shortcuts**. Timeline or a subtitle row must have focus; text inputs keep normal typing. Short ranges default to 500 ms, configurable in **Settings → Playback & preview**. Ranges stay within media boundaries, and E also stops at the subtitle's end.
 
 Right-click a subtitle in the list or timeline and open **Actions** to access all five audition commands. To audition one clip in a timeline selection, right-click that selected clip. The menu plays that subtitle and preserves the selection.
 
@@ -32,7 +32,7 @@ Right-clicking an effect keyframe or curve still opens its effect menu while cla
 
 Preview qualities are Low 320p, Smooth 540p (default), Standard 720p, and High 1080p. Scrubbing temporarily caps quality at 540p without exceeding the chosen level; release restores it. Small videos are not enlarged, and export is independent.
 
-Settings → Media selects Auto/CPU/GPU preview decoding and saves additional audio delay per output device. A positive delay means audible output arrives later. Device-clock loss temporarily disables timing until recovery.
+In **Settings → Playback & preview**, choose Auto, CPU or GPU decoding and check the active decoder and audio device. AegiNext saves extra audio delay per output device. A positive value means the sound arrives later. Timing pauses if the device clock is lost and resumes when it recovers.
 
 ## Styles, animation, and masks
 
@@ -44,9 +44,9 @@ Pick one of the 40 **Quick colors** or reuse a color from **Recently used** or *
 
 **Mask placement** in Masks and Effects shares anchor presets, a placement diagram, and Anchor/Pivot/Offset inputs. Anchor is relative to the project canvas; Pivot is relative to the mask's local reference frame captured at creation. Zero selects the left/top edge and one the right/bottom edge; pivots can also lie outside the frame. Node editing and morph animation do not recalculate it. Preset clicks preserve placement, Shift also sets Pivot, and Alt clears pixel Offset. Direct Pivot edits compensate Offset to preserve the current editing frame; frames with different rotation or scale can change. Static placement is separate from **Mask translation** animation, and placement edits retain existing tracks. Both panels share unfinished input; Esc restores only the current field.
 
-Assign a style preset from a track context menu. On a nonempty track, choose whether to update existing clips or only its default for new clips. The project stores a style-parameter snapshot, so later preset edits do not rewrite the project; fonts still come from the shared application library or the system. Manage reusable materials in **Edit → Effect Library → Style Library**; exported style packages include the required fonts by default.
+Assign a style preset from a track context menu. On a nonempty track, choose whether to update existing clips or only its default for new clips. The project stores a style-parameter snapshot, so later preset edits do not rewrite the project; fonts still come from the shared application library or the system. Manage reusable materials in **Edit → Resource Library → Style Library**; exported style packages include the required fonts by default.
 
-**Effect Library → Style Library** renders editable sample text. Cmd/Ctrl + wheel zooms around the pointer; left drag pans the preview. These gestures change only the preview view. Style, script, export, and layout libraries support selecting multiple personal presets and confirming their deletion.
+**Resource Library → Style Library** shows the same editable sample in two previews. The top preview shows subtitle placement in the frame. The lower preview centers and enlarges the text. In either preview, zoom with Cmd/Ctrl + wheel or drag to pan. Each view is independent. Style, script, export, and layout libraries support selecting multiple personal presets and confirming their deletion.
 
 Select a clip to edit Effects, or a keyframe to seek and edit its value/interpolation. Drag Preview text, motion-path nodes, or mask handles for visual editing. Motion-path curves and handles also remain visible and draggable in the preview letterbox. In motion-path and vector-mask editing, Shift + left-click a curve to insert a node, or Ctrl + left-click an anchor to delete it; motion paths retain at least two endpoints. Insertion preserves the curve shape, while motion-path playback continues to use its existing progress mapping across segments. Node morph animation locks mask topology until those tracks are cleared. See [Subtitle editing](subtitle-editing.md) and [Effect scripts](effect-dsl.md).
 
@@ -79,33 +79,47 @@ The tool uses the selected range's Normal geometry even when Active or Inactive 
 
 Anchor chooses the canvas position; Pivot chooses the local rotation center. Changing Pivot preserves the projected picture at the current editing frame through native compensation, retaining existing tracks. Other frames may change because they use different rotations or scales. ASS `\org` is converted into this native anchor/pivot model at import/export; it is not a separate absolute-origin setting. Use `.aeginext` to preserve adjustable perspective, compensation, and nested range transforms. ASS exchange reports the combinations it cannot represent.
 
-## Share styles and scripts
+## Manage and share resources
 
-Open **Edit → Effect Library** and choose **Style Library**, **Effect Scripts**, **Character Voice Library**, or **Import & Export**. The welcome screen also opens the library without a project. Switching pages or closing handles unsaved material drafts; workbench style application actions remain available.
+Open the **Resource Library** from the welcome screen or choose **Edit → Resource Library** in the workbench. The title bar contains tabs for **Style Library**, **Effect Scripts**, **Character Voice Library**, **Encoding Presets**, and **Import & Export**. Tabs are centered. When space is tight, they move to the left and show only icons. Hover for names. Actions for the current tab appear on the right of the title bar. You can keep this window open alongside a project or use it without one.
 
-In **Style Library** or **Effect Scripts**, choose **Add**, enter a name and confirm. The library saves the new entry with its initial content and selects it. Choose **Save** to commit later edits. To copy a style, select it and choose **Duplicate**. The library handles any unsaved edits to the original, then saves and selects a numbered copy.
+Choose **Add** at the bottom of the list, enter a name and confirm. The library saves the initial entry, scrolls to it and selects it. Choose **Save** for subsequent edits to styles, personal scripts and encoding presets. When switching entries or tabs or closing a draft, choose whether to save, discard or cancel. Cancelling keeps your selection and edits. The **More actions** menu and the context menu offer actions such as duplicate and delete where available.
+
+Search the current tab by name or drag the divider to resize the list. Clear the search to reorder entries. Drag a handle to the insertion line, or choose **Move up** or **Move down** in the context menu. Lists with multiple selection move the selected entries together in their original order. Press Esc to cancel a drag. Saving the order refreshes the corresponding workbench picker and leaves your project and Undo history intact. Built-in scripts have a fixed order. Voice samples stay in recording order.
 
 Select a subtitle clip and one saved library style to enable **Get from selected clip**. This updates the selected style’s appearance from the clip and keeps the style’s name and timing processor association. If the style has unsaved changes, choose whether to save, discard, or cancel first. System font names and variants are retained. Exports with fonts enabled check and package the complete font family. Project font assets retain their original files.
 
-**Effect Scripts** previews the current draft with adjustable text, duration, and personal styles using application fonts. Declared parameters can be tried without changing source defaults. The right preview column scrolls independently, keeping the style selector, 16:9 preview, playback controls, and parameters in order. Play/pause, loop, and scrubbing work without saving or opening a project. See [Preview a draft](effect-dsl.md#preview-a-draft).
+Use **Effect Scripts → My scripts** to edit, validate and save your scripts. The **Built-in** tab lets you read the source and preview the effect. Drag the divider to the right of the editor to resize the preview. Preview the current draft with different text, durations, styles and parameters, then play, loop or scrub through it. See [Preview a draft](effect-dsl.md#preview-a-draft).
 
-In **Character Voice Library**, choose **Add** next to **Export…**, enter a name and confirm. The library saves and selects the new character. Use **Rename character** in its actions menu to change the name. Use **Add sample** to add solo speech from a local file, the current playback range or a selected solo utterance. You can audition and delete individual samples. Deleting the last sample keeps the character. Recordings are stored in the local Effect Library for audition and export across projects.
+In **Character Voice Library**, select a character and use **Add sample** to add clear solo speech from a file, playback range or solo utterance. Audition or delete individual samples. Deleting the last sample keeps the character. You can reuse characters and samples across projects.
 
-Select a character and click the color dot next to its name, or choose **… → Change character color…**. In **Character color**, choose a color and select **Confirm** to update the library. Character colors are opaque. Existing projects keep their own speaker colors.
+Choose **Actions → Rename character** to edit the name. Click the color dot beside the name or choose **Actions → Change character color…** to edit the color. Character colors are opaque. Existing projects keep their own speaker colors.
 
-Click **Export…** on any library page to open **Export effect library**. Each export starts with an unchecked tree of saved styles, scripts, and characters. The dialog retains your current editor page and unsaved draft; save a draft before opening it if you want to share that version.
+Use **Encoding Presets** to save video encoding, quality, bitrate and audio settings or capture the current panel parameters. To apply a preset, select it in the **Encoding** panel. See [Manage encoding presets](export.md#manage-encoding-presets).
 
-Check the materials to share, or search by name or script ID. Tree rows show the name and count or script ID on one line. The category checkboxes affect only the matching visible entries; checked entries hidden by search stay selected. The toolbar's **Select all** and **Select none** actions apply to the entire personal library, including hidden entries. The search field's × clears the search without changing any checks.
+### Export resources
 
-Choose **Library package (.aegilibrary)**, the default, or **Individual files**: `.aegistyles` for styles, `.aegieffect` for scripts, and `.aegivoice` for one character. Selecting a character exports its profile and any recordings. A character with no recordings exports as a profile by itself. **Script source (.aegifx)** is available when every checked item is a script. Click **Export selected**. A package uses one output file. For independent files or script source, choose a file for one item or a destination folder for several. To export the entire personal library, use the toolbar's **Select all**, then **Export selected** with the chosen format.
+Choose **Export…** on **Import & Export**. The unchecked tree contains the personal styles, scripts, characters and encoding presets saved when the dialog opened. To share draft edits, save them before opening the dialog.
+
+Search by name or script ID, then check the resources to share. Category checkboxes affect only visible matches. Checked entries hidden by search stay selected. **Select all** and **Select none** affect the entire personal library, including hidden entries. The × in the search field clears only the query.
+
+The default **Library package (.aegilibrary)** stores the selected resources in library order. Packages with encoding presets use v4, which older clients cannot read. To share with an older client, clear the encoding presets checkbox. Packages with characters then use v3. Packages with just styles or scripts use v2.
+
+**Individual files** writes one file per resource. Each style uses `.aegistyles`, each script `.aegieffect`, each character and its samples `.aegivoice`, and each preset `.aegiexports`. A character with no recordings exports as a profile alone. **Script source (.aegifx)** is available when only scripts are checked. Choose **Export selected**. Select a file for a package or a single item, or a folder for several individual files.
 
 Style exports include the complete font family by default, including its weights and italics. Enable **Exclude fonts** to export only style parameters while retaining font names and variants; this also works when source fonts are unavailable. The option applies to individual style files and library packages, when you select a style. The destination computer must provide the required fonts; importing a package without fonts leaves its installed fonts unchanged.
 
 When fonts are included, import installs them for AegiNext only, and they remain available after restarting. Importing the same family again replaces its application version for every style using it. Deleting a style does not uninstall fonts. The new style format does not support legacy files.
 
-On **Effect Scripts**, you can also select one or more scripts and use **Export source…** to share `.aegifx` source directly. This exports saved personal scripts and read-only builtins; unsaved edits are excluded. Cancelling a destination picker retains the export dialog's search, selection, and format. Export failures appear in that dialog so you can retry; closing it cancels pending work and waits for cleanup.
+Select personal or built-in scripts under **Effect Scripts**, then choose **Import & Export → Export source…**. Cancelling the destination picker retains the search, selection and format. The export dialog lets you retry after an error.
 
-**Import** accepts multiple independent files and packages together. Review new, identical, and conflicting rows, choose **Import**, **Replace**, or **Skip** where offered, then confirm. Identical content is skipped automatically. Character voices match by ID, so different characters can share a name. Replacing a character updates its complete set of voice samples. Protected identities cannot be replaced; only one conflicting input version may be selected. A changed library requires another preview and confirmation. Settings packages are imported separately in Settings and never supply effect-library materials.
+### Import resources
+
+On **Import & Export**, choose **Choose files or packages** to combine individual files and packages. ASS files contribute only styles. Scroll through the preview to review each row. The count, **Cancel** and **Confirm import** stay at the bottom of the window.
+
+New entries default to **Import**. Identical and conflicting entries default to **Skip**. Choosing **Replace** keeps the local ID and list position. Characters match by ID and replacement updates all their samples. Choose at most one version from each conflict group. Replacement is unavailable if an ID and a name point to different local entries.
+
+After confirmation, the library appends new entries in source order. If the library changed during preview, review the updated results and confirm again. If validation or saving fails for any entry, the entire batch leaves the library unchanged.
 
 ## Save and recover
 
@@ -119,7 +133,9 @@ Videos inside the project directory use relative references; external videos sta
 
 ## Preferences and logs
 
-Settings manages language, theme, colors, shortcuts, media, projects, preview, and timing options. Shortcut recording captures a real chord; Esc cancels, and Clear disables it. macOS can choose system or window menus.
+**Settings → General** brings together appearance, language, menu position, background task limits and updates. **Timeline** controls the drag offset, timecode hints, when they appear and whether waveforms and spectrograms use separate tracks. Turning off timecodes preserves their timing preference. **Shortcuts** records a key combination. Esc cancels and clearing the binding disables it.
+
+In Settings, open **Import/export** and choose **Back up personal settings**. New `.aegisettings` v6 files store preferences, layouts, subtitle color tags and MCP settings. Restoring v1–v5 bundles recovers available settings and ignores embedded styles, scripts and encoding presets. Confirm the restore to apply it on next launch, or cancel it before restarting. [Export your resources](#export-resources) separately for a complete backup.
 
 In **Settings → Colors**, use the **Light** and **Dark** columns under **Interface colors** to set the background, panel, border, text, secondary text, and success, warning, and error colors for each theme. Enter a six-digit hex value or use the eyedropper. Changes apply immediately to windows using that theme. Both themes share the accent color. **Restore default colors** resets the accent color, both interface palettes, and the audio graph and timeline colors.
 
@@ -131,8 +147,8 @@ For debugging or bug reports, set the environment variable `AEGINEXT_DEBUG_LOG` 
 
 When opening a different project from an editor window, choose **Open in This Window**, **Open in a New Window**, or **Cancel**. Opening the same project file brings its existing window to the foreground.
 
-1. Open **Settings → MCP** to see the local address. The default is `http://127.0.0.1:17865/mcp`. Edit **Timing requirements** in Markdown. Changes save automatically. Clients call `get_timing_requirements` before timing subtitles and again after the requirements change. Other tools and job polls omit this text. Drag the handle below the editor to adjust its height.
-2. Select the magnifying-glass **Detect clients** button in **Local clients**. Select **Register** for ChatGPT / Codex, Claude Code, DeepSeek Harness, Google Antigravity, or WorkBuddy, then reload MCP in the local client. Registered clients can read and edit open projects. Select **Update** after changing the port or **Revoke** to remove access.
+1. In **Settings → MCP**, check the service status and copy the address. The default is `http://127.0.0.1:17865/mcp`. Edit **Timing requirements** in Markdown below the client list. Changes save automatically. Drag the bottom handle to resize the editor. Clients call `get_timing_requirements` before timing subtitles and again after the requirements change.
+2. Choose **Scan for clients** in **Local clients**. Expand the collapsed group to see undetected clients. Choose **Register** for ChatGPT / Codex, Claude Code, DeepSeek Harness, Google Antigravity or WorkBuddy, then reload MCP in that client. Registered clients can read and edit open projects. Choose **Update** after a port change. To revoke access, open the row’s additional actions menu.
 3. Select **Install Skill** on your client's row to install `aeginext-mcp` in that client's user skills directory. Codex defaults to `~/.codex/skills` and follows `CODEX_HOME` when set. The row shows **Skill installed** when the bundled version is present. If you see **Update Skill**, select it and review the path before choosing **Replace**. Start a new session in the client and ask your assistant to use `aeginext-mcp`.
 4. Ask your assistant to list open projects first, then specify the project and subtitle. It can extract audio or video, inspect timestamped frames, read ONNX timing boundaries, or edit timing, subtitles, tracks, styles, and effects. Changes appear in the selected window and can be undone in the workbench.
 5. For speech-to-text tasks, open **Settings → Speech analysis → Manage models… → Whisper transcription**. On **Available**, choose a model to **Download**, or **Import** a compatible whisper.cpp GGML model file. Enable **Show all models** to see additional variants. On **Installed**, select **Use model** to activate a model or choose its uninstall action.

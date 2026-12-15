@@ -37,7 +37,9 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         EffectRoot = new("EffectLibrary.EffectKind", [.. snapshot.Effects.Presets.Select(preset => new EffectLibraryExportNode(preset))]);
         var voiceRoot = new EffectLibraryExportNode("EffectLibrary.Voices",
             [.. snapshot.Voices.Select(voice => new EffectLibraryExportNode(voice))]);
-        Roots = [StyleRoot, EffectRoot, voiceRoot];
+        var exportPresetRoot = new EffectLibraryExportNode("EffectLibrary.ExportPresets",
+            [.. snapshot.ExportPresets.Presets.Select(preset => new EffectLibraryExportNode(preset))]);
+        Roots = [StyleRoot, EffectRoot, voiceRoot, exportPresetRoot];
         leaves = [.. Roots.SelectMany(root => root.AllChildren)];
         exportFormats = [package, independent];
         ExportSelectedCommand = new(ExportAsync, () => CanExportSelected);
@@ -253,7 +255,8 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             [.. leaves.Where(node => node.Effect is not null && node.IsChecked == true).Select(node => node.Effect!)], selectedFormat,
             IncludeFonts: !ExcludeFonts)
         {
-            Voices = [.. leaves.Where(node => node.Voice is not null && node.IsChecked == true).Select(node => node.Voice!)]
+            Voices = [.. leaves.Where(node => node.Voice is not null && node.IsChecked == true).Select(node => node.Voice!)],
+            ExportPresets = [.. leaves.Where(node => node.ExportPreset is not null && node.IsChecked == true).Select(node => node.ExportPreset!)]
         };
         var token = cancellation.Token;
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

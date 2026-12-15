@@ -164,6 +164,7 @@ public sealed class MainWorkspaceIntegrationUiTests
                      (WorkbenchCommand.OPEN_STYLE_LIBRARY, EffectLibraryPage.STYLES),
                      (WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY, EffectLibraryPage.EFFECTS),
                      (WorkbenchCommand.OPEN_VOICE_LIBRARY, EffectLibraryPage.VOICES),
+                     (WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY, EffectLibraryPage.EXPORT_PRESETS),
                      (WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER, EffectLibraryPage.TRANSFER)
                  })
         {
@@ -201,6 +202,13 @@ public sealed class MainWorkspaceIntegrationUiTests
         await library.ViewModel.NavigationCompletion.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Same(library, Assert.Single(main.OwnedWindows.OfType<EffectLibraryWindow>()));
         Assert.Equal(EffectLibraryPage.EFFECTS, library.CurrentPage);
+        main.Layouts.Show(WorkbenchPanelIds.EXPORT);
+        main.ViewModel.Export.Quality = 27;
+        UiTestActions.Click(main, "ManageExportPresetsButton");
+        await library.ViewModel.NavigationCompletion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Same(library, Assert.Single(main.OwnedWindows.OfType<EffectLibraryWindow>()));
+        Assert.Equal(EffectLibraryPage.EXPORT_PRESETS, library.CurrentPage);
+        Assert.Equal(27, main.ViewModel.Export.Quality);
         Assert.Single(main.OwnedWindows.OfType<SettingsWindow>());
         Assert.True(settings.IsVisible);
     }
@@ -442,8 +450,8 @@ public sealed class MainWorkspaceIntegrationUiTests
 
         Assert.Equal("Saved from actual library", Assert.Single(main.Session.StyleLibrary.Snapshot.Presets).Name);
         Assert.False(library.ViewModel.Styles.IsBusy);
-        Assert.True(UiTestActions.Find<Button>(library, "DuplicateStyleButton").IsEffectivelyEnabled);
-        UiTestActions.Click(library, "DuplicateStyleButton");
+        Assert.True(library.ViewModel.Styles.DuplicateCommand.CanExecute(null));
+        library.ViewModel.Styles.DuplicateCommand.Execute(null);
         await library.ViewModel.Styles.SelectionCompletion.WaitAsync(TimeSpan.FromSeconds(5));
         UiTestActions.SetText(UiTestActions.Find<TextBox>(library, "StyleNameInput"), "Second saved style");
         UiTestActions.Click(library, "SaveStyleButton");
@@ -452,7 +460,7 @@ public sealed class MainWorkspaceIntegrationUiTests
 
         Assert.Equal(2, main.Session.StyleLibrary.Snapshot.Presets.Length);
         Assert.False(library.ViewModel.Styles.IsBusy);
-        Assert.True(UiTestActions.Find<Button>(library, "SaveStyleButton").IsEffectivelyEnabled);
+        Assert.False(UiTestActions.Find<Button>(library, "SaveStyleButton").IsEffectivelyEnabled);
     }
 
     private static TextBox FindRowInput(Control panel, SubtitleRow row, int column)

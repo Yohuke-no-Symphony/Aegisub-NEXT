@@ -4,7 +4,6 @@ using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Rendering;
 using AegiNext.Desktop.Windowing;
 using Avalonia.Controls;
-using Avalonia.Controls.Selection;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 
@@ -14,7 +13,6 @@ namespace AegiNext.Desktop.EffectLibrary.Effects;
 public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, IAsyncDisposable, IWorkbenchLocalKeyboardTarget
 {
     private EffectScriptLibraryViewModel? model;
-    private ImmutableArray<EffectScriptLibraryItem> displayedItems;
     private bool synchronizingSelection;
 
     /// <summary>Isolate the parent context, and synchronize the selected items in the local list using a stable identifier.</summary>
@@ -27,6 +25,7 @@ public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, 
     {
         DataContext = null;
         AvaloniaXamlLoader.Load(this);
+        this.FindControl<LibraryBrowser>("Browser")!.SearchChanged += SynchronizeSelection;
         previewPresenter = this.FindControl<VideoFramePresenter>("EffectPreviewFrame")!;
         previewViewport = this.FindControl<PreviewViewportControl>("EffectPreviewViewport")!;
         previewSlider = this.FindControl<Slider>("EffectPreviewPositionSlider")!;
@@ -54,7 +53,6 @@ public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, 
         }
 
         model = DataContext as EffectScriptLibraryViewModel;
-        displayedItems = default;
         if (model is not null)
         {
             model.PropertyChanged += ModelChanged;
@@ -66,11 +64,19 @@ public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(EffectScriptLibraryViewModel.Effects) or nameof(EffectScriptLibraryViewModel.SelectedIds) or
-            nameof(EffectScriptLibraryViewModel.SelectedEffect))
+            nameof(EffectScriptLibraryViewModel.SelectedEffect) or nameof(EffectScriptLibraryViewModel.IsBuiltInPage))
         {
             SynchronizeSelection();
         }
         PreviewModelChanged(e);
+    }
+
+    private async void SelectSource(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+    {
+        if (model is not null)
+        {
+            await model.SelectBuiltInPageAsync(sender == this.FindControl<Button>("BuiltInScripts"));
+        }
     }
 
     private async void SelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -101,47 +107,17 @@ public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, 
 
     private void SynchronizeSelection()
     {
-        if (synchronizingSelection)
+        if (synchronizingSelection || model is null)
         {
             return;
         }
 
-        var list = this.FindControl<ListBox>("EffectScriptList")!;
-        var nextItems = model?.Effects ?? [];
-        var ids = model?.SelectedIds ?? [];
-        var selected = list.Selection.SelectedItems.OfType<EffectScriptLibraryItem>().Select(item => item.Id).ToHashSet();
-        if (displayedItems == nextItems && selected.SetEquals(ids))
-        {
-            return;
-        }
-
-        var previousItems = list.Items.OfType<EffectScriptLibraryItem>().ToArray();
-        var anchorId = list.Selection.AnchorIndex >= 0 && list.Selection.AnchorIndex < previousItems.Length
-            ? previousItems[list.Selection.AnchorIndex].Id : (Guid?)null;
         synchronizingSelection = true;
         try
         {
-            if (displayedItems != nextItems)
-            {
-                displayedItems = nextItems;
-                list.ItemsSource = nextItems;
-            }
-            using var update = list.Selection.BatchUpdate();
-            list.Selection.Clear();
-            var primary = Array.FindIndex(nextItems.ToArray(), item => item.Id == model?.SelectedEffect?.Id);
-            if (primary >= 0 && ids.Contains(nextItems[primary].Id))
-            {
-                list.Selection.Select(primary);
-            }
-            for (var index = 0; index < nextItems.Length; index++)
-            {
-                if (index != primary && ids.Contains(nextItems[index].Id))
-                {
-                    list.Selection.Select(index);
-                }
-            }
-            var anchor = Array.FindIndex(nextItems.ToArray(), item => item.Id == anchorId && ids.Contains(item.Id));
-            list.Selection.AnchorIndex = anchor >= 0 ? anchor : primary;
+            this.FindControl<LibraryBrowser>("Browser")!.Synchronize(
+                this.FindControl<ListBox>("EffectScriptList")!, model.Effects, model.SelectedIds, model.SelectedEffect?.Id,
+                item => item.Name, model.IsBuiltInPage);
         }
         finally
         {

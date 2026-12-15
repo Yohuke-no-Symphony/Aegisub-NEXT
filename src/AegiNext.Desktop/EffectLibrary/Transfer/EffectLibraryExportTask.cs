@@ -2,10 +2,11 @@ using System.Collections.Immutable;
 using AegiNext.Application.Presets;
 using AegiNext.Application.Speakers;
 using AegiNext.Application.Tasks;
-using AegiNext.Core.Presets;
 using AegiNext.Core.Fonts;
-using AegiNext.Rendering.Fonts;
+using AegiNext.Core.Presets;
 using AegiNext.Desktop.Startup;
+using AegiNext.Export.Presets;
+using AegiNext.Rendering.Fonts;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
@@ -15,6 +16,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
     private readonly ImmutableArray<SubtitleStylePreset> styles;
     private readonly ImmutableArray<EffectScriptPreset> effects;
     private readonly ImmutableArray<SpeakerVoiceProfile> voices;
+    private readonly ImmutableArray<VideoExportPreset> exportPresets;
     private readonly string destination;
     private readonly EffectLibraryExportMode mode;
     private readonly IReadOnlyList<string> paths;
@@ -24,7 +26,8 @@ internal sealed class EffectLibraryExportTask : AegiTask
 
     internal EffectLibraryExportTask(DesktopApplicationContext owner, ImmutableArray<SubtitleStylePreset> styles,
         ImmutableArray<EffectScriptPreset> effects, string destination, EffectLibraryExportMode mode,
-        SystemFontCatalog? fontCatalog = null, bool includeFonts = true, ImmutableArray<SpeakerVoiceProfile> voices = default)
+        SystemFontCatalog? fontCatalog = null, bool includeFonts = true, ImmutableArray<SpeakerVoiceProfile> voices = default,
+        ImmutableArray<VideoExportPreset> exportPresets = default)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentException.ThrowIfNullOrWhiteSpace(destination);
@@ -36,18 +39,22 @@ internal sealed class EffectLibraryExportTask : AegiTask
         this.styles = styles;
         this.effects = effects;
         this.voices = voices.IsDefault ? [] : voices;
+        this.exportPresets = exportPresets.IsDefault ? [] : exportPresets;
         this.destination = Path.GetFullPath(destination);
         this.mode = mode;
         this.includeFonts = includeFonts;
         this.fontCatalog = includeFonts && !styles.IsEmpty ? fontCatalog ?? owner.Fonts.Catalog : null;
         fontFamilies = includeFonts && !styles.IsEmpty ? this.fontCatalog?.ApplicationFonts ?? owner.EffectLibrary.Snapshot.FontFamilies : [];
+        var count = styles.Length + effects.Length + this.voices.Length + this.exportPresets.Length;
+        var onlyScripts = !effects.IsEmpty && count == effects.Length;
         paths = mode switch
         {
-            EffectLibraryExportMode.INDEPENDENT_FILES => owner.EffectLibraryTransfer.GetIndependentDestinations(styles, effects, this.destination, voices: this.voices),
-            EffectLibraryExportMode.SCRIPT_SOURCE_FILES when styles.IsEmpty && this.voices.IsEmpty => PresetBatchExporter.GetEffectDestinations(effects, this.destination),
+            EffectLibraryExportMode.INDEPENDENT_FILES => owner.EffectLibraryTransfer.GetIndependentDestinations(styles,
+                effects, this.destination, voices: this.voices, exportPresets: this.exportPresets),
+            EffectLibraryExportMode.SCRIPT_SOURCE_FILES when onlyScripts => PresetBatchExporter.GetEffectDestinations(effects, this.destination),
             EffectLibraryExportMode.PACKAGE => [this.destination],
-            EffectLibraryExportMode.SINGLE_FILE when styles.Length + effects.Length + this.voices.Length == 1 => [this.destination],
-            EffectLibraryExportMode.SCRIPT_SOURCE when styles.IsEmpty && this.voices.IsEmpty && effects.Length == 1 => [this.destination],
+            EffectLibraryExportMode.SINGLE_FILE when count == 1 => [this.destination],
+            EffectLibraryExportMode.SCRIPT_SOURCE when onlyScripts && count == 1 => [this.destination],
             _ => throw new ArgumentException("This export format is not applicable to the current selection.", nameof(mode))
         };
     }
@@ -65,7 +72,7 @@ internal sealed class EffectLibraryExportTask : AegiTask
         if (mode is not (EffectLibraryExportMode.SCRIPT_SOURCE or EffectLibraryExportMode.SCRIPT_SOURCE_FILES) &&
             owner.EffectLibraryLoadError is { } error)
         {
-            throw new InvalidOperationException("Load the entire effect library before exporting all assets.", error);
+            throw new InvalidOperationException("Load the entire library before exporting resources.", error);
         }
         context.ReportProgress(new(Name));
         var token = context.CancellationToken;
@@ -77,12 +84,15 @@ internal sealed class EffectLibraryExportTask : AegiTask
                 new FontFamilyValidator(), capturedFonts.ApplicationFonts);
             return mode switch
             {
-                EffectLibraryExportMode.PACKAGE => transfer.ExportPackageAsync(styles, effects, destination, beforeCommit, token, includeFonts: includeFonts, voices: voices),
-                EffectLibraryExportMode.INDEPENDENT_FILES => transfer.ExportIndependentAsync(styles, effects, destination, beforeCommit, token, includeFonts: includeFonts, voices: voices),
+                EffectLibraryExportMode.PACKAGE => transfer.ExportPackageAsync(styles, effects, destination, beforeCommit,
+                    token, includeFonts: includeFonts, voices: voices, exportPresets: exportPresets),
+                EffectLibraryExportMode.INDEPENDENT_FILES => transfer.ExportIndependentAsync(styles, effects, destination,
+                    beforeCommit, token, includeFonts: includeFonts, voices: voices, exportPresets: exportPresets),
                 EffectLibraryExportMode.SCRIPT_SOURCE_FILES => PresetBatchExporter.ExportEffectsAsync(effects, destination, beforeCommit, token),
                 EffectLibraryExportMode.SCRIPT_SOURCE => transfer.ExportEffectSourceAsync(effects.Single(), destination, beforeCommit, token),
                 EffectLibraryExportMode.SINGLE_FILE when !styles.IsEmpty => transfer.ExportStyleAsync(styles.Single(), destination, beforeCommit, token, includeFonts: includeFonts),
                 EffectLibraryExportMode.SINGLE_FILE when !voices.IsEmpty => transfer.ExportVoiceAsync(voices.Single(), destination, beforeCommit, token),
+                EffectLibraryExportMode.SINGLE_FILE when !exportPresets.IsEmpty => transfer.ExportPresetAsync(exportPresets.Single(), destination, beforeCommit, token),
                 EffectLibraryExportMode.SINGLE_FILE => transfer.ExportEffectAsync(effects.Single(), destination, beforeCommit, token),
                 _ => throw new InvalidOperationException("The export format is invalid.")
             };

@@ -53,7 +53,7 @@ internal static class ShortcutSettingsSections
         AddSection("Settings.ShortcutSectionApplication",
         [
             WorkbenchCommand.OPEN_SETTINGS, WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
-            WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER,
+            WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER,
             WorkbenchCommand.CHECK_UPDATES, WorkbenchCommand.OPEN_ABOUT, WorkbenchCommand.EXIT
         ]);
         if (remaining.Count != 0)

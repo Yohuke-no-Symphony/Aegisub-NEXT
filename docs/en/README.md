@@ -9,7 +9,7 @@ Start with [Quickstart](quick-start.md): create a project, time a subtitle, and 
 | Guide | What to do |
 |---|---|
 | [Quickstart](quick-start.md) | Your first project and subtitled video |
-| [Workbench](workbench.md) | Panels, playback, layouts, project backups, and effect-library sharing |
+| [Workbench](workbench.md) | Panels, playback, layouts, project backups, and resource library sharing |
 | [Subtitle editing](subtitle-editing.md) | Rich text, karaoke, audition, ASS, SRT, and LRC |
 | [ASS interoperability](ass-compatibility.md) | Correspondence, gaps, conversion limits, and priorities |
 | [ASS tag audit](ass-tag-audit.md) | Native capabilities, conversion in each direction, implementation status, and conversion boundaries |
@@ -25,7 +25,7 @@ Start with [Quickstart](quick-start.md): create a project, time a subtitle, and 
 | [Building](building.md) | Set up dependencies, run, debug, and test |
 | [Publishing](publishing.md) | Build and verify portable packages, Windows installers and DMGs |
 | [Architecture](architecture.md) | Find modules and storage contracts |
-| [Workspace integration](composable-workspace.md) | Panels, controls, layouts, localization, and effect-library storage |
+| [Workspace integration](composable-workspace.md) | Panels, controls, layouts, localization, and resource library storage |
 | [Media](media.md) | Work with probing, decoding, clocks, and preview |
 | [Rendering](rendering.md) | Use scene geometry and linear F16 composition |
 

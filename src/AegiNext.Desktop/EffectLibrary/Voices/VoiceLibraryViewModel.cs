@@ -26,7 +26,13 @@ public sealed class VoiceLibraryViewModel : ObservableObject
 
     public VoiceLibraryViewModel()
     {
-        CreateCommand = new AsyncRelayCommand(() => Create!(), () => CanEdit && Create is not null);
+        CreateCommand = new AsyncRelayCommand(async () =>
+        {
+            if (await PrepareToLeaveAsync() && Create is { } create)
+            {
+                await create();
+            }
+        }, () => CanEdit && Create is not null);
         StartRenameCommand = new RelayCommand(BeginRename, () => CanEdit && Rename is not null && HasSelection && !IsRenaming);
         SaveRoleNameCommand = new AsyncRelayCommand(SaveRoleNameAsync, () => CanEdit && Rename is not null &&
             IsRenaming && ValidRoleName);
@@ -44,6 +50,10 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         ExportCommand = new AsyncRelayCommand(() => Export!(), () => Export is not null && !IsBusy && !externalBusy);
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty);
     }
+
+    internal Func<Task<int>>? ConfirmLeaveAsync { get; set; }
+    internal Task SelectionCompletion { get; private set; } = Task.CompletedTask;
+    private Task<bool>? pendingDecision;
 
     internal Func<Task>? Create { get; set; }
     internal Func<Guid, string, Task>? Rename { get; set; }
@@ -93,6 +103,7 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     public bool HasRoles => Roles.Count > 0;
     public bool HasSamples => Samples.Count > 0;
     public bool IsRenaming => renamingId.HasValue;
+    public bool IsDirty => IsRenaming && RoleNameDraft.Trim() != CurrentRole?.Speaker.Name;
     public bool HasInvalidRoleName => IsRenaming && !ValidRoleName;
     public bool HasSearch => SearchText.Length > 0;
     public string SelectedName => CurrentRole?.Speaker.Name ?? string.Empty;
@@ -124,6 +135,7 @@ public sealed class VoiceLibraryViewModel : ObservableObject
             if (SetProperty(ref roleNameDraft, value ?? string.Empty))
             {
                 OnPropertyChanged(nameof(HasInvalidRoleName));
+                OnPropertyChanged(nameof(IsDirty));
                 SaveRoleNameCommand.NotifyCanExecuteChanged();
             }
         }
@@ -136,9 +148,65 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         {
             if (!updatingRoles && value is not null && selectedId != value.Speaker.Id)
             {
-                selectedId = value.Speaker.Id;
-                RefreshSelection();
+                if (SelectionCompletion.IsCompleted)
+                {
+                    SelectionCompletion = SelectRoleAsync(value.Speaker.Id);
+                }
+                else
+                {
+                    OnPropertyChanged(nameof(SelectedRole));
+                }
             }
+        }
+    }
+
+    private async Task SelectRoleAsync(Guid next)
+    {
+        if (await PrepareToLeaveAsync() && profiles.Any(role => role.Speaker.Id == next))
+        {
+            selectedId = next;
+            RefreshSelection();
+        }
+        else
+        {
+            OnPropertyChanged(nameof(SelectedRole));
+        }
+    }
+
+    internal Task<bool> PrepareToLeaveAsync()
+    {
+        if (pendingDecision is not { IsCompleted: false })
+        {
+            pendingDecision = ResolveRenameAsync();
+        }
+        return pendingDecision;
+    }
+
+    private async Task<bool> ResolveRenameAsync()
+    {
+        if (!IsDirty)
+        {
+            if (IsRenaming)
+            {
+                CancelRename();
+            }
+            return true;
+        }
+
+        if (ConfirmLeaveAsync is null)
+        {
+            return false;
+        }
+        switch (await ConfirmLeaveAsync())
+        {
+            case 0 when SaveRoleNameCommand.CanExecute(null):
+                await SaveRoleNameCommand.ExecuteAsync(null);
+                return !IsRenaming;
+            case 1:
+                CancelRename();
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -152,7 +220,7 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         selectedId = select ?? selectedId;
         if (CurrentRole is null)
         {
-            selectedId = OrderedRoles().FirstOrDefault()?.Speaker.Id;
+            selectedId = profiles.FirstOrDefault()?.Speaker.Id;
         }
         RefreshRoles();
         if (select.HasValue && SelectedRole is null)
@@ -250,15 +318,12 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         _ => false
     };
 
-    private IOrderedEnumerable<SpeakerVoiceProfile> OrderedRoles() => profiles
-        .OrderBy(role => role.Speaker.Name, StringComparer.OrdinalIgnoreCase).ThenBy(role => role.Speaker.Id);
-
     private void RefreshRoles()
     {
         updatingRoles = true;
         try
         {
-            Roles = OrderedRoles().Where(role => role.Speaker.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+            Roles = profiles.Where(role => role.Speaker.Name.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
             OnPropertyChanged(nameof(Roles));
             OnPropertyChanged(nameof(HasRoles));
             OnPropertyChanged(nameof(SelectedRole));

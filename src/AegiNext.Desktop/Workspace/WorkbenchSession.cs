@@ -294,6 +294,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
             EffectLibraryPage.STYLES => WorkbenchCommand.OPEN_STYLE_LIBRARY,
             EffectLibraryPage.EFFECTS => WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
             EffectLibraryPage.VOICES => WorkbenchCommand.OPEN_VOICE_LIBRARY,
+            EffectLibraryPage.EXPORT_PRESETS => WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY,
             EffectLibraryPage.TRANSFER => WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER,
             _ => throw new ArgumentOutOfRangeException(nameof(page))
         });

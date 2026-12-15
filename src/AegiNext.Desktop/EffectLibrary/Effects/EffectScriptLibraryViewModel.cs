@@ -14,6 +14,13 @@ namespace AegiNext.Desktop.EffectLibrary.Effects;
 /// <summary>The selection of the personal script library and the independent editing of drafts are handled by the compose module. Persistence is provided by the compose module.</summary>
 public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 {
+    private string searchText = string.Empty;
+    public string SearchText
+    {
+        get => searchText;
+        set => SetProperty(ref searchText, value ?? string.Empty);
+    }
+
     private ImmutableArray<EffectScriptPreset> presets = [];
     private ImmutableArray<EffectScriptLibraryItem> items = [];
     private ImmutableArray<Guid> selectedIds = [];
@@ -48,7 +55,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             var operation = SaveAsync();
             SelectionCompletion = operation;
             return operation;
-        }, () => CanEdit);
+        }, () => CanEdit && IsDirty);
         ExportCommand = new(() => ExportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !changingSelection);
         ExportSourceCommand = new(ExportSource, () => !SelectedIds.IsEmpty && !IsBusy && !changingSelection);
         ImportCommand = new(() => ImportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !changingSelection);
@@ -70,6 +77,41 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     public RelayCommand ImportCommand { get; }
     public RelayCommand ValidateCommand { get; }
     public ImmutableArray<EffectScriptLibraryItem> Effects => items;
+    public bool IsBuiltInPage { get; private set; }
+    public bool IsPersonalPage => !IsBuiltInPage;
+    private bool pageChosen;
+
+    /// <summary>Changes script source only after the current draft has been resolved.</summary>
+    public async Task<bool> SelectBuiltInPageAsync(bool builtIn)
+    {
+        if (IsBuiltInPage == builtIn)
+        {
+            pageChosen = true;
+            return true;
+        }
+
+        var first = items.FirstOrDefault(item => item.IsBuiltin == builtIn);
+        if (!await SelectEffectsAsync(first?.Id, first is null ? [] : [first.Id]))
+        {
+            OnPropertyChanged(nameof(IsBuiltInPage));
+            OnPropertyChanged(nameof(IsPersonalPage));
+            return false;
+        }
+        pageChosen = true;
+        ChangeSource(builtIn);
+        return true;
+    }
+
+    private void ChangeSource(bool builtIn)
+    {
+        if (IsBuiltInPage != builtIn)
+        {
+            IsBuiltInPage = builtIn;
+            OnPropertyChanged(nameof(IsBuiltInPage));
+            OnPropertyChanged(nameof(IsPersonalPage));
+        }
+    }
+
     public ImmutableArray<Guid> SelectedIds => selectedIds;
     public EffectScriptPreset? Draft => newDraft ?? (SelectedIds.Length == 1 && selectedEffect is { } selected
         ? drafts.GetValueOrDefault(selected.Id) ?? selected.Preset : null);
@@ -182,6 +224,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         newDraft = null;
         selectedIds = nextIds;
         selectedEffect = nextPrimary;
+        pageChosen = true;
         NotifySelection();
         LoadDraft();
     }
@@ -366,12 +409,22 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
                 return new EffectScriptLibraryItem(new(id, Localization.Get("Settings.Effect_" + template.Script.Id), template.Source), true);
             });
             items = builtins.Concat(presets.Select(preset => new EffectScriptLibraryItem(preset, false))).ToImmutableArray();
+            if (selectedId.HasValue)
+            {
+                pageChosen = true;
+            }
+            if (!pageChosen && !presets.IsEmpty)
+            {
+                selectedId = presets[0].Id;
+                pageChosen = true;
+            }
             selectedIds = newDraft is not null ? [] :
                 selectedId is { } id && items.Any(item => item.Id == id) ? [id] :
                 items.Where(item => SelectedIds.Contains(item.Id)).Select(item => item.Id).ToImmutableArray();
             if (newDraft is null && selectedIds.IsEmpty && (hadSelection || initialize))
             {
-                selectedIds = items.IsEmpty ? [] : [items[0].Id];
+                var first = initialize ? items.FirstOrDefault() : items.FirstOrDefault(item => item.IsBuiltin == IsBuiltInPage);
+                selectedIds = first is null ? [] : [first.Id];
             }
 
             selectedEffect = items.FirstOrDefault(item => item.Id == selectedId && selectedIds.Contains(item.Id)) ??
@@ -389,6 +442,10 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 
     private void NotifySelection()
     {
+        if (selectedEffect is not null || newDraft is not null)
+        {
+            ChangeSource(selectedEffect?.IsBuiltin == true);
+        }
         OnPropertyChanged(nameof(SelectedIds));
         OnPropertyChanged(nameof(SelectedEffect));
     }

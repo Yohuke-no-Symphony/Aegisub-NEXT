@@ -44,6 +44,11 @@ public sealed class SettingsStylePreviewUiTests
             await RenderAsync(window, view);
             var frame = UiTestActions.Find<VideoFramePresenter>(view, "StylePreviewFrame");
             Assert.Null(window.ViewModel.Styles.PreviewError);
+            var detail = UiTestActions.Find<VideoFramePresenter>(view, "StyleTextPreviewFrame");
+            var originalDetail = Pixels(detail);
+            Assert.True(detail.TranslatePoint(default, window)!.Value.Y >
+                frame.TranslatePoint(new Point(0, frame.Bounds.Height), window)!.Value.Y);
+            Assert.True(detail.TranslatePoint(new Point(0, detail.Bounds.Height), window)!.Value.Y <= window.ClientSize.Height);
             var originalPixels = Pixels(frame);
             var input = UiTestActions.Find<TextBox>(view, "StylePreviewTextInput");
             input.Focus();
@@ -54,6 +59,7 @@ public sealed class SettingsStylePreviewUiTests
             Assert.Equal("Preview ABC 123\nSecond line", window.ViewModel.Styles.PreviewText);
             Assert.Null(window.ViewModel.Styles.PreviewError);
             Assert.NotEqual(originalPixels, Pixels(frame));
+            Assert.NotEqual(originalDetail, Pixels(detail));
             Assert.Equal(preset, window.ViewModel.Styles.Draft);
             Assert.Same(preset, Assert.Single(window.ViewModel.Styles.Styles));
             Assert.False(window.ViewModel.Styles.IsDirty);
@@ -159,9 +165,12 @@ public sealed class SettingsStylePreviewUiTests
             var view = UiTestActions.Find<StyleLibraryView>(window, "StylesView");
             await RenderAsync(window, view);
             var frame = UiTestActions.Find<VideoFramePresenter>(view, "StylePreviewFrame");
+            var detail = UiTestActions.Find<VideoFramePresenter>(view, "StyleTextPreviewFrame");
+            Assert.NotNull(detail.Source);
             window.ViewModel.Styles.SelectStyles(first.Id, [first.Id, second.Id]);
             await RenderAsync(window, view);
             Assert.Null(frame.Source);
+            Assert.Null(detail.Source);
             Assert.False(window.ViewModel.Styles.HasPreview);
             window.ViewModel.Styles.SelectStyles(first.Id, [first.Id]);
             window.SelectPage(EffectLibraryPage.TRANSFER);
