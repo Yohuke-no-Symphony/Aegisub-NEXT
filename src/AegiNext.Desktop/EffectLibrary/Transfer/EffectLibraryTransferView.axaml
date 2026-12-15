@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
              xmlns:transfer="using:AegiNext.Desktop.EffectLibrary.Transfer"
-             xmlns:library="using:AegiNext.Desktop.EffectLibrary"
              x:Class="AegiNext.Desktop.EffectLibrary.Transfer.EffectLibraryTransferView"
              x:DataType="transfer:EffectLibraryTransferViewModel" Classes="business-surface">
   <Grid RowDefinitions="Auto,*" RowSpacing="12">
@@ -17,33 +16,6 @@
       <TextBlock Text="{Loc Key=EffectLibrary.ImportDescription}" Classes="field" TextWrapping="Wrap" IsVisible="{Binding !HasPreview}" />
       <TextBlock Name="EffectLibraryTransferStatus" Text="{Binding Status}" IsVisible="{Binding HasStatus}" Classes="field" TextWrapping="Wrap" />
     </StackPanel>
-    <Grid Grid.Row="1" IsVisible="{Binding !HasPreview}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Top">
-      <StackPanel DataContext="{Binding $parent[library:EffectLibraryWindow].ViewModel}"
-                  x:DataType="library:EffectLibraryWindowViewModel" Spacing="8">
-        <Border Classes="card" Padding="16,12" IsVisible="{Binding Effects.HasSelection}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel VerticalAlignment="Center" Spacing="4">
-              <TextBlock Text="{Loc Key=EffectLibrary.ExportSource}" />
-              <TextBlock Text="{Binding SelectedScriptsLabel}" Classes="field" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <Button Name="ExportEffectScriptSourceButton" Grid.Column="1" Command="{Binding Effects.ExportSourceCommand}">
-              <common:IconText IconKey="Export" Text="{Loc Key=EffectLibrary.ExportSourceAction}" />
-            </Button>
-          </Grid>
-        </Border>
-        <Border Classes="card" Padding="16,12" IsVisible="{Binding !!ExportPresets.SelectedPreset}">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-            <StackPanel VerticalAlignment="Center" Spacing="4">
-              <TextBlock Text="{Loc Key=EffectLibrary.PresetFile}" />
-              <TextBlock Text="{Binding SelectedPresetsLabel}" Classes="field" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <Button Name="ExportSelectedPresetsButton" Grid.Column="1" Command="{Binding ExportPresets.ExportCommand}">
-              <common:IconText IconKey="Export" Text="{Loc Key=Workbench.ExportExportPreset}" />
-            </Button>
-          </Grid>
-        </Border>
-      </StackPanel>
-    </Grid>
     <Grid Name="EffectLibraryImportPreview" Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="12" IsVisible="{Binding HasPreview}">
       <TextBlock Name="EffectLibraryImportSummary" Text="{Binding PreviewSummary}" TextWrapping="Wrap" />
       <ListBox Name="EffectLibraryImportRows" Grid.Row="1" Classes="library-list" ItemsSource="{Binding Rows}"

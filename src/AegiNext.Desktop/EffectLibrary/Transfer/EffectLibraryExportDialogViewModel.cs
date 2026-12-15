@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AegiNext.Application.Presets;
+using AegiNext.Core.Effects;
 using AegiNext.Desktop.I18n;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,7 +12,11 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
 {
     private readonly Func<EffectLibraryExportRequest, CancellationToken, Task<bool>> exportAsync;
     private readonly CancellationTokenSource cancellation;
-    private readonly ImmutableArray<EffectLibraryExportNode> leaves;
+    private readonly IReadOnlyList<EffectLibraryExportNode> personalRoots;
+    private readonly IReadOnlyList<EffectLibraryExportNode> sourceRoots;
+    private readonly EffectLibraryExportNode builtinRoot;
+    private readonly ImmutableArray<EffectLibraryExportNode> allNodes;
+    private ImmutableArray<EffectLibraryExportNode> leaves;
     private readonly EffectLibraryExportFormatChoice independent = new(EffectLibraryExportFormat.INDEPENDENT);
     private readonly EffectLibraryExportFormatChoice package = new(EffectLibraryExportFormat.PACKAGE);
     private readonly EffectLibraryExportFormatChoice source = new(EffectLibraryExportFormat.SOURCE);
@@ -39,14 +44,17 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             [.. snapshot.Voices.Select(voice => new EffectLibraryExportNode(voice))]);
         var exportPresetRoot = new EffectLibraryExportNode("EffectLibrary.ExportPresets",
             [.. snapshot.ExportPresets.Presets.Select(preset => new EffectLibraryExportNode(preset))]);
-        Roots = [StyleRoot, EffectRoot, voiceRoot, exportPresetRoot];
-        leaves = [.. Roots.SelectMany(root => root.AllChildren)];
-        exportFormats = [package, independent];
+        builtinRoot = new("EffectLibrary.BuiltIn", [.. BuiltinEffectScripts.Templates.Select(template => new EffectLibraryExportNode(template))]);
+        personalRoots = [StyleRoot, EffectRoot, voiceRoot, exportPresetRoot];
+        sourceRoots = [EffectRoot, builtinRoot];
+        leaves = [.. personalRoots.SelectMany(root => root.AllChildren)];
+        allNodes = [.. personalRoots, builtinRoot, .. leaves, .. builtinRoot.AllChildren];
+        exportFormats = [package, independent, source];
         ExportSelectedCommand = new(ExportAsync, () => CanExportSelected);
         SelectAllCommand = new(SelectAll, () => CanInteract && SelectedCount < TotalCount);
         ClearSelectionCommand = new(ClearSelection, () => CanInteract && SelectedCount > 0);
         ClearSearchCommand = new(() => SearchText = string.Empty, () => CanInteract && HasSearchText);
-        foreach (var node in Roots.Concat(leaves))
+        foreach (var node in allNodes)
         {
             node.SelectionRequested += OnSelectionRequested;
             node.SetEnabled(CanInteract);
@@ -59,7 +67,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
     internal Task Completion => operationCompletion?.Task ?? Task.CompletedTask;
     internal Task DisposalCompletion => disposalCompletion ?? Task.CompletedTask;
     internal Func<string, CancellationToken, Task>? PresentErrorAsync { get; set; }
-    public IReadOnlyList<EffectLibraryExportNode> Roots { get; }
+    public IReadOnlyList<EffectLibraryExportNode> Roots => IsSourceFormat ? sourceRoots : personalRoots;
     public EffectLibraryExportNode StyleRoot { get; }
     public EffectLibraryExportNode EffectRoot { get; }
     public AsyncRelayCommand ExportSelectedCommand { get; }
@@ -125,8 +133,8 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             {
                 throw new ArgumentException("This export format is incompatible with the selected assets.", nameof(value));
             }
-            selectedFormat = value;
-            NotifyFormat();
+            ChangeFormat(value);
+            NotifySelection();
         }
     }
 
@@ -140,6 +148,31 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
                 SelectedFormat = value.Format;
             }
         }
+    }
+
+    private void ChangeFormat(EffectLibraryExportFormat format)
+    {
+        var switchingTree = IsSourceFormat != (format == EffectLibraryExportFormat.SOURCE);
+        selectedFormat = format;
+        if (!switchingTree)
+        {
+            return;
+        }
+        if (!IsSourceFormat)
+        {
+            foreach (var node in builtinRoot.AllChildren)
+            {
+                node.SetSelected(false);
+            }
+        }
+        leaves = [.. Roots.SelectMany(root => root.AllChildren)];
+        foreach (var root in Roots)
+        {
+            root.ApplySearch(searchText.Trim());
+        }
+        OnPropertyChanged(nameof(Roots));
+        OnPropertyChanged(nameof(TotalCount));
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     private void OnSelectionRequested(EffectLibraryExportNode node, bool selected)
@@ -192,7 +225,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         {
             root.NotifySelection();
         }
-        var allowSource = SelectedCount > 0 && !leaves.Any(node => node.Effect is null && node.IsChecked == true);
+        var allowSource = !allNodes.Any(node => !node.IsGroup && node.Effect is null && node.IsChecked == true);
         var formatsChanged = ExportFormats.Contains(source) != allowSource;
         if (formatsChanged)
         {
@@ -200,7 +233,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         }
         if (!allowSource && selectedFormat == EffectLibraryExportFormat.SOURCE)
         {
-            selectedFormat = EffectLibraryExportFormat.PACKAGE;
+            ChangeFormat(EffectLibraryExportFormat.PACKAGE);
         }
         if (formatsChanged)
         {
@@ -237,7 +270,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         isBusy = value;
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(CanInteract));
-        foreach (var node in Roots.Concat(leaves))
+        foreach (var node in allNodes)
         {
             node.SetEnabled(CanInteract);
         }
@@ -318,13 +351,20 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
     /// <summary>Update the real-time display content to keep it up-to-date with search, selection, expansion, and formatting options.</summary>
     public void RefreshLanguage()
     {
-        foreach (var node in Roots.Concat(leaves))
+        foreach (var node in allNodes)
         {
             node.RefreshLanguage();
         }
         foreach (var format in new[] { package, independent, source })
         {
             format.RefreshLanguage();
+        }
+        if (IsSourceFormat && HasSearchText)
+        {
+            builtinRoot.ApplySearch(searchText.Trim());
+            OnPropertyChanged(nameof(VisibleCount));
+            OnPropertyChanged(nameof(HiddenSelectedCount));
+            OnPropertyChanged(nameof(HasNoMatches));
         }
         OnPropertyChanged(nameof(Error));
     }
@@ -338,7 +378,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         }
         disposed = true;
         Localization.LanguageChanged -= OnLanguageChanged;
-        foreach (var node in Roots.Concat(leaves))
+        foreach (var node in allNodes)
         {
             node.SelectionRequested -= OnSelectionRequested;
             node.SetEnabled(false);

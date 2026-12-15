@@ -1,7 +1,5 @@
 using AegiNext.Desktop.EffectLibrary;
 using System.Collections.Immutable;
-using System.Security.Cryptography;
-using System.Text;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.Editing;
@@ -57,7 +55,6 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             return operation;
         }, () => CanEdit && IsDirty);
         ExportCommand = new(() => ExportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !changingSelection);
-        ExportSourceCommand = new(ExportSource, () => !SelectedIds.IsEmpty && !IsBusy && !changingSelection);
         ImportCommand = new(() => ImportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !changingSelection);
         ValidateCommand = new(() => ValidateDraft(false), () => HasDraft && SelectedIds.Length <= 1 && !IsBusy && !changingSelection);
         UpdateEffects([]);
@@ -66,14 +63,12 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     public event EventHandler<LibraryEffectEventArgs>? SaveRequested;
     public event EventHandler<LibraryEffectDeleteEventArgs>? DeleteRequested;
     public event EventHandler? ExportRequested;
-    public event EventHandler<LibraryEffectsExportEventArgs>? ExportSourceRequested;
     public event EventHandler<EffectScriptValidationFailedEventArgs>? ValidationFailed;
     public event EventHandler? ImportRequested;
     public AsyncRelayCommand AddCommand { get; }
     public RelayCommand DeleteCommand { get; }
     public AsyncRelayCommand SaveCommand { get; }
     public RelayCommand ExportCommand { get; }
-    public RelayCommand ExportSourceCommand { get; }
     public RelayCommand ImportCommand { get; }
     public RelayCommand ValidateCommand { get; }
     public ImmutableArray<EffectScriptLibraryItem> Effects => items;
@@ -403,11 +398,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         loading = true;
         try
         {
-            var builtins = BuiltinEffectScripts.Templates.Select(template =>
-            {
-                var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(template.Script.Id)).AsSpan(0, 16));
-                return new EffectScriptLibraryItem(new(id, Localization.Get("Settings.Effect_" + template.Script.Id), template.Source), true);
-            });
+            var builtins = BuiltinEffectScripts.Templates.Select(EffectScriptLibraryItem.FromBuiltin);
             items = builtins.Concat(presets.Select(preset => new EffectScriptLibraryItem(preset, false))).ToImmutableArray();
             if (selectedId.HasValue)
             {
@@ -562,15 +553,6 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         }
     }
 
-    private void ExportSource()
-    {
-        if (!SelectedIds.IsEmpty)
-        {
-            ExportSourceRequested?.Invoke(this, new(items.Where(item => SelectedIds.Contains(item.Id))
-                .Select(item => item.Preset).ToImmutableArray()));
-        }
-    }
-
     private string UniqueName(string proposed)
     {
         var names = items.Select(item => drafts.GetValueOrDefault(item.Id)?.Name ?? item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -646,7 +628,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             OnPropertyChanged(property);
         }
 
-        foreach (var command in new IRelayCommand[] { AddCommand, DeleteCommand, SaveCommand, ExportCommand, ExportSourceCommand, ImportCommand, ValidateCommand })
+        foreach (var command in new IRelayCommand[] { AddCommand, DeleteCommand, SaveCommand, ExportCommand, ImportCommand, ValidateCommand })
         {
             command.NotifyCanExecuteChanged();
         }

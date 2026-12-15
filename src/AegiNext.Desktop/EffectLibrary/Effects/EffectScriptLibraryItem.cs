@@ -1,4 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
 using AegiNext.Application.Presets;
+using AegiNext.Core.Effects;
+using AegiNext.Desktop.I18n;
 
 namespace AegiNext.Desktop.EffectLibrary.Effects;
 
@@ -7,4 +11,10 @@ public sealed record EffectScriptLibraryItem(EffectScriptPreset Preset, bool IsB
 {
     public Guid Id => Preset.Id;
     public string Name => Preset.Name;
+
+    internal static EffectScriptLibraryItem FromBuiltin(EffectScriptTemplate template)
+    {
+        var id = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(template.Script.Id)).AsSpan(0, 16));
+        return new(new(id, Localization.Get("Settings.Effect_" + template.Script.Id), template.Source), true);
+    }
 }

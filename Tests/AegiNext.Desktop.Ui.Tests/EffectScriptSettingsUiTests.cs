@@ -1,5 +1,4 @@
 using AegiNext.Desktop.EffectLibrary;
-using System.Collections.Immutable;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.Controls;
@@ -330,14 +329,12 @@ public sealed class EffectScriptSettingsUiTests
     }
 
     [AvaloniaFact]
-    public void SaveAndSourceExportForwardValidatedSourcesWithoutDependingOnCurrentSubtitle()
+    public void SaveForwardsValidatedSourceWithoutDependingOnCurrentSubtitle()
     {
         using var environment = new UiTestEnvironment();
         var window = new EffectLibraryWindow(new WorkbenchPreferences());
         EffectScriptPreset? saved = null;
-        EffectScriptPreset? exported = null;
         window.UpsertEffectRequested += (_, args) => saved = args.Preset;
-        window.ExportEffectSourceRequested += (_, args) => exported = Assert.Single(args.Presets);
         try
         {
             window.Show();
@@ -349,11 +346,8 @@ public sealed class EffectScriptSettingsUiTests
             Assert.NotNull(saved);
             window.UpdateEffects([saved], saved.Id);
             Assert.False(window.ViewModel.Effects.IsDirty);
-            window.SelectPage(EffectLibraryPage.TRANSFER);
-            UiTestActions.Click(window, "ExportEffectScriptSourceButton");
-            window.SelectPage(EffectLibraryPage.EFFECTS);
-            Assert.Equal(saved, exported);
-            Assert.NotNull(EffectScriptParser.Parse(exported!.Source));
+            Assert.Equal(saved, window.ViewModel.Effects.SelectedEffect!.Preset);
+            Assert.NotNull(EffectScriptParser.Parse(saved.Source));
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), button => button.Name == "ApplyEffectScriptButton");
         }
         finally
@@ -365,15 +359,13 @@ public sealed class EffectScriptSettingsUiTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task PointerMultiSelectionSourceExportsOnlySavedSelectedScriptsAndSurvivesRefresh(bool range)
+    public async Task PointerMultiSelectionSurvivesRefreshAndTransferNavigation(bool range)
     {
         using var environment = new UiTestEnvironment();
         var window = new EffectLibraryWindow(new WorkbenchPreferences());
         var first = PersonalScript("multi-first");
         var second = PersonalScript("multi-second");
         var third = PersonalScript("multi-third");
-        ImmutableArray<EffectScriptPreset> exported = [];
-        window.ExportEffectSourceRequested += (_, args) => exported = args.Presets;
         try
         {
             window.UpdateEffects([first, second, third], first.Id);
@@ -394,10 +386,10 @@ public sealed class EffectScriptSettingsUiTests
             window.RefreshLanguage();
             window.UpdateEffects([first, second, third]);
             window.SelectPage(EffectLibraryPage.TRANSFER);
-            UiTestActions.Click(window, "ExportEffectScriptSourceButton");
+            Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
             window.SelectPage(EffectLibraryPage.EFFECTS);
 
-            Assert.Equal(expected, exported.Select(item => item.Id).ToArray());
+            Assert.Equal(expected, window.ViewModel.Effects.SelectedIds);
             var list = UiTestActions.Find<ListBox>(window, "EffectScriptList");
             Assert.Equal(expected, list.Selection.SelectedItems.OfType<EffectScriptLibraryItem>().Select(item => item.Id).OrderBy(id =>
                 Array.IndexOf(expected, id)).ToArray());

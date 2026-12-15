@@ -29,7 +29,6 @@ internal sealed class LibraryExportPresetCoordinator : IDisposable
         viewModel.SaveDraftAsync = SaveAsync;
         viewModel.ConfirmLeaveAsync = ConfirmLeaveAsync;
         viewModel.CaptureRequested += OnCaptureRequested;
-        viewModel.ExportRequested += OnExportRequested;
         viewModel.DeleteRequested += OnDeleteRequested;
         applicationContext.ExportPresetsChanged += OnPresetsChanged;
         applicationContext.BusyChanged += OnBusyChanged;
@@ -54,7 +53,6 @@ internal sealed class LibraryExportPresetCoordinator : IDisposable
         viewModel.SaveDraftAsync = null;
         viewModel.ConfirmLeaveAsync = null;
         viewModel.CaptureRequested -= OnCaptureRequested;
-        viewModel.ExportRequested -= OnExportRequested;
         viewModel.DeleteRequested -= OnDeleteRequested;
         applicationContext.ExportPresetsChanged -= OnPresetsChanged;
         applicationContext.BusyChanged -= OnBusyChanged;
@@ -128,26 +126,6 @@ internal sealed class LibraryExportPresetCoordinator : IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
-    }
-
-    private void OnExportRequested(object? sender, LibraryExportPresetsEventArgs e)
-    {
-        var presets = e.Presets;
-        if (presets.IsEmpty)
-        {
-            return;
-        }
-
-        _ = RunAsync(async token =>
-        {
-            var path = await dialogs.SaveFileAsync("ExportExportPreset", "ExportPresetFiles", ["*.aegiexports"],
-                ".aegiexports", "export-presets.aegiexports").WaitAsync(token);
-            if (path is not null)
-            {
-                applicationContext.LibraryPaths.RequireExternalExportPath(path);
-                await applicationContext.Tasks.Submit(new LibraryExportPresetExportTask(applicationContext, presets, path)).Completion;
-            }
-        });
     }
 
     private void OnDeleteRequested(object? sender, LibraryExportPresetDeleteEventArgs e)

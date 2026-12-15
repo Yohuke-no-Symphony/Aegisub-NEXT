@@ -45,9 +45,6 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         CaptureCommand = new(() => SelectionCompletion = CaptureAsync(), () => HasWorkspace && !IsBusy && !switching);
         OpenExportCommand = new(() => OpenExportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !switching);
         ImportCommand = new(() => ImportRequested?.Invoke(this, EventArgs.Empty), () => !IsBusy && !switching);
-        ExportCommand = new(() => ExportRequested?.Invoke(this,
-            new(exportPresets.Where(value => selectedIds.Contains(value.Id)).ToImmutableArray())),
-            () => !selectedIds.IsEmpty && !IsBusy && !switching);
         PropertyChanged += OnParameterChanged;
     }
 
@@ -56,14 +53,12 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
     internal event EventHandler? OpenExportRequested;
     public RelayCommand OpenExportCommand { get; }
     public event EventHandler<LibraryExportPresetDeleteEventArgs>? DeleteRequested;
-    public event EventHandler<LibraryExportPresetsEventArgs>? ExportRequested;
     public RelayCommand AddCommand { get; }
     public RelayCommand DuplicateCommand { get; }
     public RelayCommand SaveCommand { get; }
     public RelayCommand DeleteCommand { get; }
     public RelayCommand CaptureCommand { get; }
     public RelayCommand ImportCommand { get; }
-    public RelayCommand ExportCommand { get; }
     internal Func<string, Func<string, bool>, Task<string?>>? PromptNameAsync { get; set; }
     internal Func<VideoExportPreset, Task<bool>>? SaveDraftAsync { get; set; }
     internal Func<Task<int>>? ConfirmLeaveAsync { get; set; }
@@ -551,7 +546,7 @@ public sealed class ExportSettingsViewModel : VideoExportSettingsViewModel
         OnPropertyChanged(nameof(IsAvailable));
         OnPropertyChanged(nameof(CanEdit));
         OnPropertyChanged(nameof(CanDelete));
-        foreach (var command in new[] { AddCommand, DuplicateCommand, SaveCommand, DeleteCommand, CaptureCommand, ImportCommand, ExportCommand, OpenExportCommand })
+        foreach (var command in new[] { AddCommand, DuplicateCommand, SaveCommand, DeleteCommand, CaptureCommand, ImportCommand, OpenExportCommand })
         {
             command.NotifyCanExecuteChanged();
         }

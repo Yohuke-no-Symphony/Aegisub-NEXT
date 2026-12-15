@@ -106,23 +106,6 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
         }, reportError);
     }
 
-    internal Task ExportSourceAsync(ImmutableArray<EffectScriptPreset> effects, Action<string?>? reportError = null)
-    {
-        return RunAsync(async token =>
-        {
-            if (effects.IsDefaultOrEmpty)
-            {
-                return;
-            }
-            model.SetOperationBusy(true);
-            await context.Initialization.WaitAsync(token);
-            if (await ExportRequestAsync(new([], effects, EffectLibraryExportFormat.SOURCE), dialogs, token, null))
-            {
-                model.ShowStatus("EffectLibrary.Exported");
-            }
-        }, reportError);
-    }
-
     internal Task CommitImportAsync()
     {
         return RunAsync(async token =>

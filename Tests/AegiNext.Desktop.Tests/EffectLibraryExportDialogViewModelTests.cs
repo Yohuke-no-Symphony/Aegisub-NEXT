@@ -1,3 +1,4 @@
+using AegiNext.Core.Effects;
 using AegiNext.Desktop.EffectLibrary.Transfer;
 using AegiNext.Export.Presets;
 
@@ -61,7 +62,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.False(model.ClearSelectionCommand.CanExecute(null));
         Assert.False(model.ClearSearchCommand.CanExecute(null));
         Assert.Equal(EffectLibraryExportFormat.PACKAGE, model.SelectedFormat);
-        Assert.DoesNotContain(model.ExportFormats, choice => choice.Format == EffectLibraryExportFormat.SOURCE);
+        Assert.Contains(model.ExportFormats, choice => choice.Format == EffectLibraryExportFormat.SOURCE);
         Assert.All(model.Roots.SelectMany(root => root.Children), node => Assert.False(node.IsChecked));
         Assert.Equal(snapshot.Styles.Presets.Select(preset => preset.Id), model.StyleRoot.Children.Select(node => node.Style!.Id));
         Assert.Equal(snapshot.Effects.Presets.Select(preset => preset.Id), model.EffectRoot.Children.Select(node => node.Effect!.Id));
@@ -87,6 +88,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         model.EffectRoot.Children[0].IsChecked = true;
         model.SelectedFormat = EffectLibraryExportFormat.SOURCE;
         model.SearchText = "alpha";
+        model.SelectedFormat = EffectLibraryExportFormat.PACKAGE;
         var presets = model.Roots[^1];
         Assert.Same(second, Assert.Single(presets.Children).ExportPreset);
         presets.IsChecked = true;
@@ -204,7 +206,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.False(model.ExportSelectedCommand.CanExecute(null));
     }
 
-    /// <summary>The source code format only allows for total selections that are non-empty and entirely composed of scripts. Hidden styles also prevent the use of the source code format.</summary>
+    /// <summary>Script source is available before selection. A selected style prevents source export even when hidden by search.</summary>
     [Fact]
     public void SourceFormatDependsOnAllSelectionsIncludingHiddenStyles()
     {
@@ -220,7 +222,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.DoesNotContain(model.ExportFormats, choice => choice.Format == EffectLibraryExportFormat.SOURCE);
         Assert.Throws<ArgumentException>(() => model.SelectedFormat = EffectLibraryExportFormat.SOURCE);
         model.ClearSelectionCommand.Execute(null);
-        Assert.DoesNotContain(model.ExportFormats, choice => choice.Format == EffectLibraryExportFormat.SOURCE);
+        Assert.Contains(model.ExportFormats, choice => choice.Format == EffectLibraryExportFormat.SOURCE);
     }
 
     /// <summary>Select all the materials included in the search, and export them in the current format to fully preserve the snapshot.</summary>
@@ -237,14 +239,13 @@ public sealed class EffectLibraryExportDialogViewModelTests
             return Task.FromResult(false);
         });
         model.EffectRoot.Children[0].IsChecked = true;
-        model.SelectedFormat = EffectLibraryExportFormat.SOURCE;
+        model.SelectedFormat = format;
         model.SearchText = "does not match";
         model.SelectAllCommand.Execute(null);
         Assert.Equal(4, model.SelectedCount);
         Assert.Equal(4, model.HiddenSelectedCount);
         Assert.False(model.SelectAllCommand.CanExecute(null));
-        Assert.Equal(EffectLibraryExportFormat.PACKAGE, model.SelectedFormat);
-        model.SelectedFormat = format;
+        Assert.Equal(format, model.SelectedFormat);
         await model.ExportSelectedCommand.ExecuteAsync(null);
         Assert.Equal(snapshot.Styles.Presets.ToArray(), exported!.Styles.ToArray());
         Assert.Equal(snapshot.Effects.Presets.ToArray(), exported.Effects.ToArray());
@@ -255,6 +256,35 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.Equal(0, model.HiddenSelectedCount);
         Assert.False(model.ExportSelectedCommand.CanExecute(null));
         Assert.True(model.SelectAllCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(EffectLibraryExportFormat.PACKAGE)]
+    [InlineData(EffectLibraryExportFormat.INDEPENDENT)]
+    public async Task SwitchingFromSourceKeepsPersonalScriptsAndExcludesBuiltins(EffectLibraryExportFormat format)
+    {
+        var snapshot = EffectLibraryExportDialogTestData.Snapshot();
+        EffectLibraryExportRequest? exported = null;
+        await using var model = new EffectLibraryExportDialogViewModel(snapshot, (request, _) =>
+        {
+            exported = request;
+            return Task.FromResult(false);
+        });
+
+        model.SelectedFormat = EffectLibraryExportFormat.SOURCE;
+        model.SelectAllCommand.Execute(null);
+        await model.ExportSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(EffectLibraryExportFormat.SOURCE, exported!.Format);
+        Assert.Empty(exported.Styles);
+        Assert.Equal(snapshot.Effects.Presets.Length + BuiltinEffectScripts.Templates.Length, exported.Effects.Length);
+
+        model.SelectedFormat = format;
+        Assert.Equal(snapshot.Effects.Presets.Length, model.SelectedCount);
+        await model.ExportSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(format, exported.Format);
+        Assert.Equal(snapshot.Effects.Presets.ToArray(), exported.Effects.ToArray());
+        model.SelectedFormat = EffectLibraryExportFormat.SOURCE;
+        Assert.Equal(snapshot.Effects.Presets.Length, model.SelectedCount);
     }
 
     /// <summary>Clearing the search only restores the complete tree structure. The hidden scripts, source code formats, and expanded states are retained.</summary>
@@ -273,7 +303,7 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.Equal(string.Empty, model.SearchText);
         Assert.False(model.HasSearchText);
         Assert.False(model.ClearSearchCommand.CanExecute(null));
-        Assert.Equal(4, model.VisibleCount);
+        Assert.Equal(model.TotalCount, model.VisibleCount);
         Assert.True(effect.IsChecked);
         Assert.Equal(1, model.SelectedCount);
         Assert.Equal(0, model.HiddenSelectedCount);
@@ -372,6 +402,11 @@ public sealed class EffectLibraryExportDialogViewModelTests
         Assert.False(empty.ExportSelectedCommand.CanExecute(null));
         Assert.False(empty.SelectAllCommand.CanExecute(null));
         Assert.True(empty.IsEmpty);
+        empty.SelectedFormat = EffectLibraryExportFormat.SOURCE;
+        Assert.False(empty.IsEmpty);
+        Assert.Equal(BuiltinEffectScripts.Templates.Length, empty.TotalCount);
+        Assert.True(empty.SelectAllCommand.CanExecute(null));
+        Assert.False(empty.ExportSelectedCommand.CanExecute(null));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         using var inactive = new EffectLibraryExportDialogViewModel(EffectLibraryExportDialogTestData.Snapshot(), (_, _) => Task.FromResult(true), cancelled.Token);

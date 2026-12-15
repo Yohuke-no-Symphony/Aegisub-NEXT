@@ -3,6 +3,7 @@ using AegiNext.Application.Presets;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
+using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.I18n;
 using AegiNext.Export.Presets;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,6 +14,7 @@ namespace AegiNext.Desktop.EffectLibrary.Transfer;
 internal sealed class EffectLibraryExportNode : ObservableObject
 {
     private readonly string? titleKey;
+    private readonly EffectScriptTemplate? builtin;
     private readonly ImmutableArray<EffectLibraryExportNode> allChildren = [];
     private IReadOnlyList<EffectLibraryExportNode> children = [];
     private bool selected;
@@ -39,6 +41,13 @@ internal sealed class EffectLibraryExportNode : ObservableObject
         DslId = EffectScriptParser.Parse(effect.Source).Id;
     }
 
+    internal EffectLibraryExportNode(EffectScriptTemplate template)
+    {
+        builtin = template;
+        DslId = template.Script.Id;
+        Effect = EffectScriptLibraryItem.FromBuiltin(template).Preset;
+    }
+
     internal EffectLibraryExportNode(SpeakerVoiceProfile voice) => Voice = voice;
 
     internal EffectLibraryExportNode(VideoExportPreset exportPreset) => ExportPreset = exportPreset;
@@ -46,7 +55,7 @@ internal sealed class EffectLibraryExportNode : ObservableObject
     internal event Action<EffectLibraryExportNode, bool>? SelectionRequested;
     internal ImmutableArray<EffectLibraryExportNode> AllChildren => allChildren;
     public SubtitleStylePreset? Style { get; }
-    public EffectScriptPreset? Effect { get; }
+    public EffectScriptPreset? Effect { get; private set; }
     public SpeakerVoiceProfile? Voice { get; }
     public VideoExportPreset? ExportPreset { get; }
     public string? DslId { get; }
@@ -134,6 +143,10 @@ internal sealed class EffectLibraryExportNode : ObservableObject
 
     internal void RefreshLanguage()
     {
+        if (builtin is not null)
+        {
+            Effect = EffectScriptLibraryItem.FromBuiltin(builtin).Preset;
+        }
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Details));
     }

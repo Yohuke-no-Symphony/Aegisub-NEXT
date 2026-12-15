@@ -114,7 +114,6 @@ Use this entry inventory when checking that new business operations use the serv
 | `Startup` / `Editing` application services | `ApplicationInitializationTask`, `EnumerateSystemFontsTask`, `PreferencesWriteTask`, `RecentProjectsWriteTask`, `PersonalLibraryTask` |
 | `Layouts` persistence | `LayoutWriteTask`; the coordinator retains layout interaction orchestration |
 | `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`, `EffectLibraryImportCommitTask` and `EffectLibraryExportTask` exchange all four kinds. Library edits and reordering use `PersonalLibraryTask`. |
-| `EffectLibrary/ExportPresets` | `LibraryExportPresetExportTask` writes the selected presets to one `.aegiexports` file |
 | `Settings/Transfer` | `UserSettingsLayoutCaptureTask`, `UserSettingsExportTask`, `UserSettingsImportTask`, `UserSettingsRestoreStageTask`, `UserSettingsRestoreCancelTask` |
 
 Image import is available through File → Import images and the Project assets panel. Project backup recovery uses the manual file workflow described in [Workbench](workbench.md#save-and-recover); settings recovery follows the restoration tasks above. Playback loops, single-frame decoding, drag seeking, the audio clock, and live preview remain internal real-time pipelines whose owning business tasks manage cancellation and completion. Viewport requests and individual analysis blocks do not create separate task records.

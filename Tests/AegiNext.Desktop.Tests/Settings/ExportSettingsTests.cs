@@ -299,9 +299,9 @@ public sealed class ExportSettingsTests
         }
     }
 
-    /// <summary>Exporting in bulk only sends the saved, immutable configurations of the selected items. Batch selection is disabled for editing purposes.</summary>
+    /// <summary>Multiple selection keeps saved presets unchanged and disables single-item editing.</summary>
     [Fact]
-    public async Task BatchSelectionExportsSavedSnapshotsAndDisablesEditing()
+    public async Task BatchSelectionPreservesSavedPresetsAndDisablesEditing()
     {
         var values = Enumerable.Range(1, 3).Select(index =>
             new VideoExportPreset(Guid.NewGuid(), $"Preset {index}", CreateSettings() with { VideoBitrate = index * 4000000 }))
@@ -311,17 +311,13 @@ public sealed class ExportSettingsTests
         Assert.True(await model.SelectPresetsAsync(values[0].Id, [values[0].Id, values[2].Id]));
         model.Name = "Ignored editor text";
         model.VideoBitrateText = "invalid";
-        VideoExportPreset[]? exported = null;
-        model.ExportRequested += (_, args) => exported = args.Presets.ToArray();
 
-        model.ExportCommand.Execute(null);
-
-        Assert.Equal(new[] { values[0], values[2] }, exported);
+        Assert.Equal(values, model.ExportPresets);
+        Assert.Equal(new[] { values[0].Id, values[2].Id }, model.SelectedIds);
         Assert.False(model.CanEdit);
         Assert.False(model.SaveCommand.CanExecute(null));
         Assert.True(model.DeleteCommand.CanExecute(null));
         Assert.False(model.DuplicateCommand.CanExecute(null));
-        Assert.True(model.ExportCommand.CanExecute(null));
     }
 
     /// <summary>Copy the saved preset to generate a new identity. No data will be written to the list before saving, and all parameters will be retained.</summary>

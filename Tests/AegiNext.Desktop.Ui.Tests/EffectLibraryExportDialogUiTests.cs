@@ -309,6 +309,9 @@ public sealed class EffectLibraryExportDialogUiTests
             Search(dialog, "GLOW-SCRIPT");
             Assert.Same(selected, combo.SelectedItem);
             Search(dialog, string.Empty);
+            Assert.All(model.Roots.SelectMany(root => root.Children), node => Assert.NotNull(node.Effect));
+            combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.PACKAGE);
+            Pump(dialog);
             UiTestActions.Click(dialog, Checkbox(dialog, style));
             Assert.Equal(EffectLibraryExportFormat.PACKAGE, Assert.IsType<EffectLibraryExportFormatChoice>(combo.SelectedItem).Format);
             Assert.Equal(EffectLibraryExportFormat.PACKAGE, model.SelectedFormat);
@@ -686,7 +689,7 @@ public sealed class EffectLibraryExportDialogUiTests
 
     /// <summary>Empty snapshots cannot be exported or selected. When Escape is used, the value returns false, and all custom windows are closed.</summary>
     [AvaloniaFact]
-    public async Task EmptySnapshotDisablesExportAndSelectionAndEscapeClosesTheDialog()
+    public async Task EmptyPersonalLibraryOnlyOffersScriptsAfterSwitchingToSourceAndEscapeClosesTheDialog()
     {
         using var environment = new UiTestEnvironment();
         await using var model = new EffectLibraryExportDialogViewModel(new(), (_, _) => Task.FromResult(true));
@@ -702,6 +705,18 @@ public sealed class EffectLibraryExportDialogUiTests
             Assert.False(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelectNone").IsEffectivelyEnabled);
             Assert.False(Checkbox(dialog, model.StyleRoot).IsEffectivelyEnabled);
             Assert.False(Checkbox(dialog, model.EffectRoot).IsEffectivelyEnabled);
+
+            var combo = UiTestActions.Find<ComboBox>(dialog, "EffectLibraryExportDialogFormat");
+            combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.SOURCE);
+            Pump(dialog);
+            Search(dialog, "fade-in");
+            var builtin = Assert.Single(model.Roots.SelectMany(root => root.Children), node => node.DslId == "fade-in");
+            UiTestActions.Click(dialog, Checkbox(dialog, builtin));
+            Assert.True(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelected").IsEffectivelyEnabled);
+            combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.INDEPENDENT);
+            Pump(dialog);
+            Assert.False(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelected").IsEffectivelyEnabled);
+
             dialog.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
             Assert.False(await answer.WaitAsync(TimeSpan.FromSeconds(5)));
             await dialog.DisposalCompletion.WaitAsync(TimeSpan.FromSeconds(5));

@@ -22,7 +22,7 @@ Select one script to loop its current source, including unsaved edits. Adjust **
 
 Use play/pause, loop, and the position slider to inspect a frame. Space toggles playback in the preview area; text inputs retain normal space input. Cmd/Ctrl + wheel zooms and left drag pans. Leaving the page pauses playback. Source changes update after about 200 ms; errors stay local to preview. Correct invalid parameter input or press Esc to restore only that field.
 
-The export dialog reads saved resources when it opens. Save draft edits first to include them. Select personal or built-in scripts and choose **Import & Export → Export source…** to share their source. See [Export resources](workbench.md#export-resources).
+The export dialog reads saved resources when it opens. Save draft edits first to include them. Open **Import & Export → Export…**, choose **Script source (.aegifx)** and select personal or built-in scripts. See [Export resources](workbench.md#export-resources).
 
 ## Parameters and control flow
 

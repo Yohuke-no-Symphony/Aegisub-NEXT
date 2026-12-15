@@ -360,57 +360,67 @@ public sealed class EffectLibraryExportIntegrationUiTests
     }
 
     [AvaloniaFact]
-    public async Task RawExportKeepsBuiltinAndSavedPersonalSourcesAndReportsFailuresOnlyInTheLibraryWindow()
+    public async Task TransferHasOnlySharedActionsAndExportsSavedAndBuiltinSourcesThroughTheSameDialog()
     {
         using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
         await using var context = new DesktopApplicationContext(new(environment.DirectoryPath), new() { AutoCheckUpdates = false });
         await context.Initialization;
-        var personal = Effect("saved-raw");
+        var personal = Effect("saved-script");
         await context.RunEffectOperationAsync(() => context.EffectScriptLibrary.UpsertAsync(personal));
+        await context.RunExportPresetOperationAsync(() => context.ExportPresetLibrary.UpsertAsync(new(Guid.NewGuid(), "Daily", new())));
         var dialogs = new StartupTestDialogService { SavePath = context.EffectLibrary.ManifestPath };
         using var coordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
         var owner = new Window();
         owner.Show();
         try
         {
-            await coordinator.OpenAsync(owner, page: EffectLibraryPage.EFFECTS);
+            await coordinator.OpenAsync(owner, page: EffectLibraryPage.TRANSFER);
             var window = coordinator.Window!;
-            var model = window.ViewModel.Effects;
-            model.SelectEffects(personal.Id, [personal.Id]);
-            Assert.True(await window.ViewModel.SelectPageAsync(EffectLibraryPage.TRANSFER));
-            model.Source = "effect broken";
+            var view = UiTestActions.Find<EffectLibraryTransferView>(window, "TransferView");
+            window.ViewModel.Effects.Source = "effect broken";
+            window.UpdateLayout();
+            Assert.Equal(new[] { "ImportEffectLibraryButton", "ExportEffectLibraryButton" },
+                view.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible).Select(button => button.Name));
 
-            UiTestActions.Click(window, "ExportEffectScriptSourceButton");
+            var builtin = window.ViewModel.Effects.Effects.First(item => item.IsBuiltin).Preset;
+            var selected = personal;
+            dialogs.ExportDialogHandler = async (snapshot, export, token) =>
+            {
+                await using var picker = new EffectLibraryExportDialogViewModel(snapshot,
+                    (request, requestToken) => export(request, dialogs, requestToken), token);
+                Assert.Equal(personal, Assert.Single(picker.EffectRoot.Children).Effect);
+                picker.SelectedFormat = EffectLibraryExportFormat.SOURCE;
+                var script = Assert.Single(picker.Roots.SelectMany(root => root.Children), node => node.Effect == selected);
+                script.IsChecked = true;
+                Assert.Equal(1, picker.SelectedCount);
+                await picker.ExportSelectedCommand.ExecuteAsync(null);
+                Assert.Equal(dialogs.SavePath == context.EffectLibrary.ManifestPath, picker.HasError);
+                Assert.Equal(!picker.HasError, picker.WasExported);
+                return picker.WasExported;
+            };
+            var original = await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath);
+            UiTestActions.Click(window, "ExportEffectLibraryButton");
             await coordinator.TransferCompletion;
-            Assert.True(window.ViewModel.HasError);
+            Assert.Equal(original, await File.ReadAllBytesAsync(context.EffectLibrary.ManifestPath));
             Assert.Null(context.LastError);
-            Assert.Equal(0, dialogs.ExportDialogRequests);
-            var output = Path.Combine(environment.DirectoryPath, "personal.aegifx");
-            dialogs.SavePath = output;
-            UiTestActions.Click(window, "ExportEffectScriptSourceButton");
-            await coordinator.TransferCompletion;
 
-            Assert.Equal(personal.Source, await File.ReadAllTextAsync(output));
-            Assert.False(window.ViewModel.HasError);
-            Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
+            foreach (var preset in new[] { personal, builtin })
+            {
+                selected = preset;
+                var output = Path.Combine(environment.DirectoryPath, $"{preset.Id}.aegifx");
+                dialogs.SavePath = output;
+                UiTestActions.Click(window, "ExportEffectLibraryButton");
+                await coordinator.TransferCompletion;
+                Assert.Equal(".aegifx", dialogs.SaveExtension);
+                Assert.Equal(preset.Source, await File.ReadAllTextAsync(output));
+                Assert.False(window.ViewModel.HasError);
+            }
+            Assert.Equal(3, dialogs.ExportDialogRequests);
             Assert.Equal(0, dialogs.PresetConfirmationRequests);
+            Assert.Equal(EffectLibraryPage.TRANSFER, window.CurrentPage);
+            Assert.Equal("effect broken", window.ViewModel.Effects.Source);
+            Assert.True(window.ViewModel.Effects.IsDirty);
             Assert.Equal(personal, Assert.Single(context.EffectScriptLibrary.Snapshot.Presets));
-            await model.SelectBuiltInPageAsync(true);
-            Assert.False(model.IsBuiltInPage);
-            Assert.Equal("effect broken", model.Source);
-            Assert.True(model.IsDirty);
-
-            dialogs.PresetChoice = 1;
-            await model.SelectBuiltInPageAsync(true);
-            Assert.True(model.IsBuiltInPage);
-            var builtin = model.Effects.First(item => item.IsBuiltin);
-            model.SelectEffects(builtin.Id, [builtin.Id]);
-            var builtinPath = Path.Combine(environment.DirectoryPath, "builtin.aegifx");
-            dialogs.SavePath = builtinPath;
-            UiTestActions.Click(window, "ExportEffectScriptSourceButton");
-            await coordinator.TransferCompletion;
-            Assert.Equal(builtin.Preset.Source, await File.ReadAllTextAsync(builtinPath));
-            Assert.False(window.ViewModel.HasError);
         }
         finally
         {

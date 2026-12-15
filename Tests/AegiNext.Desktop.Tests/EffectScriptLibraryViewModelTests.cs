@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.EffectLibrary.Effects;
@@ -168,7 +167,7 @@ public sealed class EffectScriptLibraryViewModelTests
     }
 
     [Fact]
-    public void MultiSelectionExportsOnlyTheSavedSelectedSourcesAndDisablesEditingCommands()
+    public void MixedSelectionDisablesEditingAndSurvivesRefresh()
     {
         var first = Preset("first");
         var second = Preset("second");
@@ -177,45 +176,32 @@ public sealed class EffectScriptLibraryViewModelTests
         model.UpdateEffects([first, second, omitted]);
         var builtin = model.Effects.First(item => item.IsBuiltin);
         model.SelectEffects(second.Id, [builtin.Id, second.Id]);
-        ImmutableArray<EffectScriptPreset> exported = [];
-        model.ExportSourceRequested += (_, args) => exported = args.Presets;
-        Assert.True(model.ExportSourceCommand.CanExecute(null));
+        Assert.Equal(new[] { builtin.Id, second.Id }, model.SelectedIds);
         Assert.False(model.SaveCommand.CanExecute(null));
         Assert.False(model.DeleteCommand.CanExecute(null));
         Assert.False(model.ValidateCommand.CanExecute(null));
         Assert.True(model.IsReadOnly);
         Assert.Null(model.Draft);
 
-        model.ExportSourceCommand.Execute(null);
-
-        Assert.Equal(new[] { builtin.Preset, second }, exported);
         model.RefreshLanguage();
         model.UpdateEffects([first, second, omitted]);
         Assert.Equal(new[] { builtin.Id, second.Id }, model.SelectedIds);
         model.SelectEffects(null, []);
-        Assert.False(model.ExportSourceCommand.CanExecute(null));
-        Assert.True(model.ExportCommand.CanExecute(null));
+        Assert.Null(model.SelectedEffect);
+        Assert.Empty(model.SelectedIds);
     }
 
     [Fact]
-    public void ExportUsesTheSavedSnapshotEvenWhenItsEditorContainsAnInvalidDraft()
+    public void InvalidDraftDoesNotChangeTheSavedScript()
     {
         var saved = Preset("saved-export");
         var model = new EffectScriptLibraryViewModel();
         model.UpdateEffects([saved], saved.Id);
         model.Source = "effect broken";
         model.ValidateCommand.Execute(null);
-        var error = model.Error;
-        var failures = 0;
-        EffectScriptPreset? exported = null;
-        model.ValidationFailed += (_, _) => failures++;
-        model.ExportSourceRequested += (_, args) => exported = Assert.Single(args.Presets);
 
-        model.ExportSourceCommand.Execute(null);
-
-        Assert.Equal(saved, exported);
-        Assert.Equal(0, failures);
-        Assert.Equal(error, model.Error);
+        Assert.Equal(saved, model.SelectedEffect!.Preset);
+        Assert.NotNull(model.Error);
         Assert.Equal("effect broken", model.Source);
         Assert.True(model.IsDirty);
     }
@@ -241,19 +227,6 @@ public sealed class EffectScriptLibraryViewModelTests
         Assert.Equal("effect broken", model.Source);
         Assert.True(model.IsDirty);
         Assert.Empty(model.SelectedIds);
-    }
-
-    [Fact]
-    public async Task IndependentNewDraftCannotExportItsSourceBeforeItIsSaved()
-    {
-        var model = new EffectScriptLibraryViewModel();
-        await model.AddCommand.ExecuteAsync(null);
-        var exports = 0;
-        model.ExportSourceRequested += (_, _) => exports++;
-        model.ExportSourceCommand.Execute(null);
-        Assert.False(model.ExportSourceCommand.CanExecute(null));
-        Assert.True(model.ExportCommand.CanExecute(null));
-        Assert.Equal(0, exports);
     }
 
     [Fact]

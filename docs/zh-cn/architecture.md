@@ -114,7 +114,6 @@ MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节
 | `Startup`／`Editing` 应用服务 | `ApplicationInitializationTask`、`EnumerateSystemFontsTask`、`PreferencesWriteTask`、`RecentProjectsWriteTask`、`PersonalLibraryTask` |
 | `Layouts` 布局持久化 | `LayoutWriteTask`；保留协调器对布局交互的编排 |
 | `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`、`EffectLibraryImportCommitTask`、`EffectLibraryExportTask` 负责四类资源交换。库编辑和排序通过 `PersonalLibraryTask` 提交。 |
-| `EffectLibrary/ExportPresets` | `LibraryExportPresetExportTask` 将列表选中的预设写入一个 `.aegiexports` 文件 |
 | `Settings/Transfer` | `UserSettingsLayoutCaptureTask`、`UserSettingsExportTask`、`UserSettingsImportTask`、`UserSettingsRestoreStageTask`、`UserSettingsRestoreCancelTask` |
 
 图片可通过“文件 → 导入图片”或项目素材面板导入。工程备份按[工作台](workbench.md#保存与恢复)中的手动文件流程恢复，设置恢复遵守上述恢复任务边界。播放循环、单帧解码、拖动定位、音频时钟与实时预览继续走内部实时管线，其所属耗时业务任务负责取消和完成。分析视口请求及每个分析块不会各自产生任务记录。

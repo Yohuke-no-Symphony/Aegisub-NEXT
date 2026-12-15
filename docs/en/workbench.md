@@ -101,17 +101,17 @@ Use **Encoding Presets** to save video encoding, quality, bitrate and audio sett
 
 Choose **Export…** on **Import & Export**. The unchecked tree contains the personal styles, scripts, characters and encoding presets saved when the dialog opened. To share draft edits, save them before opening the dialog.
 
-Search by name or script ID, then check the resources to share. Category checkboxes affect only visible matches. Checked entries hidden by search stay selected. **Select all** and **Select none** affect the entire personal library, including hidden entries. The × in the search field clears only the query.
+Search by name or script ID, then check the resources to share. Category checkboxes affect only visible matches. Checked entries hidden by search stay selected. **Select all** and **Select none** affect all resources available in the current format, including hidden entries. The × in the search field clears only the query.
 
 The default **Library package (.aegilibrary)** stores the selected resources in library order. Packages with encoding presets use v4, which older clients cannot read. To share with an older client, clear the encoding presets checkbox. Packages with characters then use v3. Packages with just styles or scripts use v2.
 
-**Individual files** writes one file per resource. Each style uses `.aegistyles`, each script `.aegieffect`, each character and its samples `.aegivoice`, and each preset `.aegiexports`. A character with no recordings exports as a profile alone. **Script source (.aegifx)** is available when only scripts are checked. Choose **Export selected**. Select a file for a package or a single item, or a folder for several individual files.
+**Individual files** writes one file per resource. Each style uses `.aegistyles`, each script `.aegieffect`, each character and its samples `.aegivoice`, and each preset `.aegiexports`. A character with no recordings exports as a profile alone. Choose **Export selected**. Select a file for a package or a single item, or a folder for several individual files.
 
 Style exports include the complete font family by default, including its weights and italics. Enable **Exclude fonts** to export only style parameters while retaining font names and variants; this also works when source fonts are unavailable. The option applies to individual style files and library packages, when you select a style. The destination computer must provide the required fonts; importing a package without fonts leaves its installed fonts unchanged.
 
 When fonts are included, import installs them for AegiNext only, and they remain available after restarting. Importing the same family again replaces its application version for every style using it. Deleting a style does not uninstall fonts. The new style format does not support legacy files.
 
-Select personal or built-in scripts under **Effect Scripts**, then choose **Import & Export → Export source…**. Cancelling the destination picker retains the search, selection and format. The export dialog lets you retry after an error.
+To share source code, choose **Script source (.aegifx)** before checking any items or when only scripts are checked. You can then select personal and built-in scripts. Switching back to a package or individual files keeps only personal scripts checked. Cancelling the destination picker retains your search, selection and format. You can retry in the dialog after an error.
 
 ### Import resources
 

@@ -40,11 +40,6 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
     public bool IsExportPresetsVisible => CurrentPage == EffectLibraryPage.EXPORT_PRESETS;
     public string Title => title;
     public bool IsNavigationAvailable => !navigating;
-    public string? SelectedScriptsLabel => SelectionLabel(Effects.SelectedEffect?.Name, Effects.SelectedIds.Length);
-    public string? SelectedPresetsLabel => SelectionLabel(ExportPresets.SelectedPreset?.Name, ExportPresets.SelectedIds.Length);
-
-    private static string? SelectionLabel(string? name, int count) =>
-        count > 1 ? Localization.Format("EffectLibrary.SelectedItems", count) : name;
 
     public bool HasUnsavedTemplates => Styles.IsDirty || Effects.IsDirty || Voices.IsDirty || ExportPresets.IsDirty;
     public bool IsStylesVisible => CurrentPage == EffectLibraryPage.STYLES;
@@ -215,22 +210,12 @@ public sealed class EffectLibraryWindowViewModel : ObservableObject
         Transfer.RefreshLanguage();
         Voices.RefreshLanguage();
         SetProperty(ref title, Localization.Get("EffectLibrary.Title"), nameof(Title));
-        OnPropertyChanged(nameof(SelectedScriptsLabel));
-        OnPropertyChanged(nameof(SelectedPresetsLabel));
         OnPropertyChanged(nameof(PageTitle));
         RefreshError();
     }
 
     private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender == Effects && e.PropertyName is nameof(Effects.SelectedEffect) or nameof(Effects.SelectedIds))
-        {
-            OnPropertyChanged(nameof(SelectedScriptsLabel));
-        }
-        if (sender == ExportPresets && e.PropertyName is nameof(ExportPresets.SelectedPreset) or nameof(ExportPresets.SelectedIds))
-        {
-            OnPropertyChanged(nameof(SelectedPresetsLabel));
-        }
         if (e.PropertyName == nameof(Error))
         {
             operationError = null;

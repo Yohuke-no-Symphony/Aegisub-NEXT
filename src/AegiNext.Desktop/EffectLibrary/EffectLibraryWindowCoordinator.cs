@@ -179,7 +179,6 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ViewModel.ExportPresets.OpenExportRequested += OnExportRequested;
         window.ExportStylesRequested += OnExportRequested;
         window.ExportEffectRequested += OnExportRequested;
-        window.ExportEffectSourceRequested += OnExportSourceRequested;
         window.EffectValidationFailed += OnEffectValidationFailed;
         window.UpsertEffectRequested += OnUpsertEffectRequested;
         window.DeleteEffectRequested += OnDeleteEffectRequested;
@@ -221,7 +220,6 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ViewModel.ExportPresets.OpenExportRequested -= OnExportRequested;
         window.ExportStylesRequested -= OnExportRequested;
         window.ExportEffectRequested -= OnExportRequested;
-        window.ExportEffectSourceRequested -= OnExportSourceRequested;
         window.EffectValidationFailed -= OnEffectValidationFailed;
         window.UpsertEffectRequested -= OnUpsertEffectRequested;
         window.DeleteEffectRequested -= OnDeleteEffectRequested;
@@ -402,14 +400,6 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         if (transfer is { } current && Window is { } target)
         {
             _ = current.ExportDialogAsync(target.ViewModel.RecordOperationError);
-        }
-    }
-
-    private void OnExportSourceRequested(object? sender, LibraryEffectsExportEventArgs e)
-    {
-        if (transfer is { } current && Window is { } target)
-        {
-            _ = current.ExportSourceAsync(e.Presets, target.ViewModel.RecordOperationError);
         }
     }
 

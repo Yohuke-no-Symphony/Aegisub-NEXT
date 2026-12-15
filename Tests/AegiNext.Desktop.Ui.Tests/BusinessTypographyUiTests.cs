@@ -9,6 +9,7 @@ using AegiNext.Desktop.Views;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.EffectLibrary;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
@@ -32,7 +33,7 @@ public sealed class BusinessTypographyUiTests
     [InlineData("zh-CN", WorkbenchTheme.DARK)]
     [InlineData("ja-JP", WorkbenchTheme.LIGHT)]
     [InlineData("ja-JP", WorkbenchTheme.DARK)]
-    public async Task EffectLibraryPageHeadingsRetainTheirFullLineBoxAcrossPagesAndLanguages(string language, WorkbenchTheme theme)
+    public async Task EffectLibraryTabLabelsAndAccessibleNamesFollowTheSelectedPageAcrossLanguages(string language, WorkbenchTheme theme)
     {
         using var environment = new UiTestEnvironment();
         Localization.SetLanguage(language);
@@ -42,18 +43,30 @@ public sealed class BusinessTypographyUiTests
             window.Width = window.MinWidth;
             window.Height = window.MinHeight;
             window.Show();
-            foreach (var page in Enum.GetValues<EffectLibraryPage>())
+            foreach (var width in new[] { window.MinWidth, 1800 })
             {
-                window.SelectPage(page);
-                await window.ViewModel.NavigationCompletion;
-                var title = UiTestActions.Find<TextBlock>(window, "PageTitle");
-                Assert.Equal(28, title.LineHeight);
-                Assert.True(title.LineHeight >= title.FontSize);
-                Assert.True(title.Bounds.Height >= title.LineHeight);
-                Assert.Equal(window.ViewModel.PageTitle, title.Text);
-                using var layout = new TextLayout(title.Text!, new Typeface(title.FontFamily), title.FontSize,
-                    title.Foreground, lineHeight: title.LineHeight);
-                Assert.Equal(title.LineHeight, Assert.Single(layout.TextLines).Height);
+                window.Width = width;
+                foreach (var page in Enum.GetValues<EffectLibraryPage>())
+                {
+                    window.SelectPage(page);
+                    await window.ViewModel.NavigationCompletion;
+                    var navigation = UiTestActions.Find<TitleBarNavigation>(window, "Navigation");
+                    var tab = Assert.IsType<ListBoxItem>(navigation.SelectedItem);
+                    Assert.Equal(page, tab.DataContext);
+                    Assert.Equal(window.ViewModel.PageTitle, AutomationProperties.GetName(tab));
+                    var title = Assert.Single(tab.GetVisualDescendants().OfType<TextBlock>());
+                    Assert.Equal(window.ViewModel.PageTitle, title.Text);
+                    Assert.Equal(!navigation.IsCompact, title.IsEffectivelyVisible);
+                    if (width > window.MinWidth)
+                    {
+                        Assert.True(title.IsEffectivelyVisible);
+                        Assert.True(title.LineHeight >= title.FontSize);
+                        Assert.True(title.Bounds.Height >= title.LineHeight);
+                        using var layout = new TextLayout(title.Text!, new Typeface(title.FontFamily), title.FontSize,
+                            title.Foreground, lineHeight: title.LineHeight);
+                        Assert.Equal(title.LineHeight, Assert.Single(layout.TextLines).Height);
+                    }
+                }
             }
         }
         finally
