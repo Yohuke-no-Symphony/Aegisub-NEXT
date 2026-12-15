@@ -38,8 +38,14 @@ public sealed class McpSupportSettingsUiTests
             var toggle = UiTestActions.Find<ToggleSwitch>(window, "McpSupportSwitch");
             var port = UiTestActions.Find<NumericDraftInput>(window, "McpPortInput");
             var endpoint = UiTestActions.Find<SelectableTextBlock>(window, "McpEndpoint");
+            var timing = UiTestActions.Find<TextBox>(window, "McpTimingRequirementsInput");
+            var resize = UiTestActions.Find<Border>(window, "McpTimingRequirementsResize");
+            var clients = Assert.Single(window.GetVisualDescendants().OfType<Button>(), button => button.Command == model.RefreshCommand);
             Assert.Equal(preferences.Endpoint, endpoint.Text);
             Assert.True(endpoint.TranslatePoint(default, window)!.Value.Y < port.TranslatePoint(default, window)!.Value.Y);
+            Assert.True(port.TranslatePoint(new(0, port.Bounds.Height), window)!.Value.Y < timing.TranslatePoint(default, window)!.Value.Y);
+            Assert.True(resize.TranslatePoint(new(0, resize.Bounds.Height), window)!.Value.Y < clients.TranslatePoint(default, window)!.Value.Y);
+            Assert.Equal(preferences.TimingRequirements, timing.Text);
             var indicator = UiTestActions.Find<Avalonia.Controls.Shapes.Ellipse>(window, "ListeningIndicator");
             Assert.True(indicator.IsVisible);
             string? copied = null;

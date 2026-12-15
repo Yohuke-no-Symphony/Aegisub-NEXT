@@ -67,6 +67,26 @@
       </Border>
       <Border Classes="card settings-group">
         <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.McpTimingRequirements}" />
+          <StackPanel Margin="0,8,0,0">
+            <TextBox Name="McpTimingRequirementsInput" Text="{Binding TimingRequirements, Mode=TwoWay}"
+                     Classes="code-input" Theme="{StaticResource McpMarkdownTextBoxTheme}" TemplateApplied="OnTimingTemplateApplied"
+                     Height="640" MinHeight="96" MaxHeight="640"
+                     AcceptsReturn="True" TextWrapping="Wrap" Padding="8" FontFamily="{StaticResource WorkbenchBodyFontFamily}"
+                     LineHeight="{StaticResource WorkbenchInputLineHeight}" VerticalContentAlignment="Top"
+                     AutomationProperties.Name="{Loc Key=Settings.McpTimingRequirements}" />
+            <Border Name="McpTimingRequirementsResize" Height="12" Background="Transparent" Cursor="SizeNorthSouth" Focusable="True"
+                    PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved" PointerReleased="OnResizeReleased"
+                    PointerCaptureLost="OnResizeCaptureLost" KeyDown="OnResizeKeyDown"
+                    AutomationProperties.Name="{Loc Key=Settings.McpTimingResize}" ToolTip.Tip="{Loc Key=Settings.McpTimingResize}">
+              <Border Width="32" Height="3" CornerRadius="2" Background="{DynamicResource PreviewMuted}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <Border Classes="card settings-group">
+        <StackPanel>
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="44">
             <TextBlock Text="{Loc Key=Settings.McpClients}" FontWeight="SemiBold" VerticalAlignment="Center" />
             <Button Grid.Column="1" Command="{Binding RefreshCommand}" VerticalAlignment="Center"
@@ -124,26 +144,6 @@
             </StackPanel>
           </ToggleButton>
           <TextBlock Text="{Binding Feedback}" IsVisible="{Binding !!Feedback}" Classes="field settings-detail" />
-        </StackPanel>
-      </Border>
-      <Border Classes="card settings-group">
-        <StackPanel>
-          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.McpTimingRequirements}" />
-          <StackPanel Margin="0,8,0,0">
-            <TextBox Name="McpTimingRequirementsInput" Text="{Binding TimingRequirements, Mode=TwoWay}"
-                     Classes="code-input" Theme="{StaticResource McpMarkdownTextBoxTheme}" TemplateApplied="OnTimingTemplateApplied"
-                     Height="640" MinHeight="96" MaxHeight="640"
-                     AcceptsReturn="True" TextWrapping="Wrap" Padding="8" FontFamily="{StaticResource WorkbenchBodyFontFamily}"
-                     LineHeight="{StaticResource WorkbenchInputLineHeight}" VerticalContentAlignment="Top"
-                     AutomationProperties.Name="{Loc Key=Settings.McpTimingRequirements}" />
-            <Border Name="McpTimingRequirementsResize" Height="12" Background="Transparent" Cursor="SizeNorthSouth" Focusable="True"
-                    PointerPressed="OnResizePressed" PointerMoved="OnResizeMoved" PointerReleased="OnResizeReleased"
-                    PointerCaptureLost="OnResizeCaptureLost" KeyDown="OnResizeKeyDown"
-                    AutomationProperties.Name="{Loc Key=Settings.McpTimingResize}" ToolTip.Tip="{Loc Key=Settings.McpTimingResize}">
-              <Border Width="32" Height="3" CornerRadius="2" Background="{DynamicResource PreviewMuted}"
-                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
-            </Border>
-          </StackPanel>
         </StackPanel>
       </Border>
     </StackPanel>
