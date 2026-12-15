@@ -11,6 +11,7 @@
 /scripts/build/*.ps*1 text eol=crlf
 /scripts/publish/*.ps*1 text eol=crlf
 /scripts/publish/*.nsi text eol=crlf
+/scripts/publish/*.nsh text eol=crlf
 /scripts/publish/*.nsiw text eol=crlf
 /Tests/Build/*.ps1 text eol=crlf
 /Tests/Build/Fixtures/*.nsi text eol=crlf

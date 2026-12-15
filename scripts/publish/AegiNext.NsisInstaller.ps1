@@ -12,7 +12,7 @@ function ConvertTo-AegiNextNsisLiteral
 function Invoke-AegiNextNsisCompiler
 {
     param([string] $RepositoryRoot, [string] $Payload, [string] $OutputFile, [string] $ProductVersion,
-        [string] $FileVersion, [string] $ScriptPath, [string] $Icon, [string] $NsisCompiler)
+        [string] $FileVersion, [string] $ScriptPath, [string] $Icon, [string] $License, [string] $NsisCompiler)
     $staging = Split-Path -Path $OutputFile -Parent
     $entries = @(Get-ChildItem -LiteralPath $Payload -Recurse -Force)
     if (@($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -or
@@ -71,6 +71,7 @@ function Invoke-AegiNextNsisCompiler
         AEGINEXT_FILE_VERSION = $FileVersion
         AEGINEXT_OUTPUT_FILE = $OutputFile
         AEGINEXT_ICON_FILE = (Resolve-Path -LiteralPath $Icon).ProviderPath
+        AEGINEXT_LICENSE_FILE = (Resolve-Path -LiteralPath $License).ProviderPath
         AEGINEXT_PAYLOAD_INCLUDE = $include
         AEGINEXT_ESTIMATED_SIZE = [math]::Ceiling(($files | Measure-Object Length -Sum).Sum / 1024)
     }

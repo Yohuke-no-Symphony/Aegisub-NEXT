@@ -134,7 +134,16 @@ The selected FFmpeg SDK must provide H.264, HEVC, VP8, VP9, SVT-AV1, AAC/Opus, a
 
 Both Windows installers support current-user and all-users installations. The current-user default is `%LOCALAPPDATA%\Programs\AegiNext`. Nano Installer also shows a summary of the version, folder, scope, shortcuts and available disk space before installation. Close the app, worker and CLI before reinstalling or uninstalling. Reinstallation removes obsolete files owned by the installer. Uninstall preserves extra files in the installation folder.
 
-When built with `-Installer nano`, the interactive wizard displays the GPLv3 text from the repository's `LICENSE` after the welcome page and requires acceptance. Adding the installation folder to PATH and listing AegiNext under Open with for `.aeginext` files are both opt-in. The user's default application stays unchanged. For silent deployment, use `/AddToPath /Task=AssociateProject` to enable both options or `/NoAddToPath /NoTask=AssociateProject` to disable them. Upgrades keep previous selections when these switches are omitted. `/S` and `--upgrade` skip the license page.
+Both NSIS and Nano Installer display the full GNU GPLv3 text from the repository's [LICENSE](../../LICENSE) after the welcome page. Select the acceptance checkbox to continue. Silent installation with `/S` and Nano Installer's `--upgrade` skip this page.
+
+Both options are off on a fresh install. Select them independently on the NSIS components page or the Nano Installer options page.
+
+| Option | Enable | Disable |
+|---|---|---|
+| Add the installation folder to the user or system PATH so you can run `aegnc` in a new terminal | `/AddToPath` | `/NoAddToPath` |
+| List AegiNext under **Open with** for `.aeginext` projects and keep the current default app | `/Task=AssociateProject` | `/NoTask=AssociateProject` |
+
+To open projects in AegiNext by double-clicking, choose it as the default app for this file type in Windows. Upgrades with the same installer and scope keep the previous selection for each omitted switch. Disabling an option or uninstalling removes the corresponding entries added by the installer and preserves existing PATH entries and other apps' associations.
 
 Both uninstallers keep personal data by default. Only Nano Installer offers a cleanup option. To permanently delete **everything in the initiating user's `%APPDATA%\AegiNext` folder**, check the cleanup option and confirm the displayed path. Back up personal libraries, imported fonts, presets and any other files you want to keep first. Cleanup also removes settings and downloaded models. It runs only after a successful uninstall. Silent uninstall, recovery, an already elevated uninstaller and installations shared across both scopes leave the profile intact. The cleanup action never follows a custom profile or workspace path outside this folder.
 

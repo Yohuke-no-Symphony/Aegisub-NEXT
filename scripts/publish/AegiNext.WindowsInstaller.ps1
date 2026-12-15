@@ -17,19 +17,19 @@ function New-AegiNextWindowsInstaller
     $publish = (Resolve-Path -LiteralPath $PublishDirectory).ProviderPath
     $useNano = $PSCmdlet.ParameterSetName -eq 'Nano'
     $icon = Join-Path $RepositoryRoot 'src/AegiNext.Desktop/Assets/AppIcon.ico'
+    $license = Join-Path $RepositoryRoot 'LICENSE'
     if ($useNano)
     {
         $tool = 'Nano Installer'
         $scriptPath = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.nsiw'
         $logo = Join-Path $RepositoryRoot 'src/AegiNext.Desktop/Assets/AppIcon-256.png'
-        $license = Join-Path $RepositoryRoot 'LICENSE'
         $assets = @($scriptPath, $icon, $logo, $license)
     }
     else
     {
         $tool = 'NSIS'
         $scriptPath = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.WindowsInstaller.nsi'
-        $assets = @($scriptPath, $icon)
+        $assets = @($scriptPath, $icon, $license, (Join-Path $RepositoryRoot 'scripts/publish/AegiNext.EnvironmentPath.nsh'))
     }
     foreach ($path in $assets)
     {
@@ -67,7 +67,7 @@ function New-AegiNextWindowsInstaller
         else
         {
             Invoke-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot -Payload $payload -OutputFile $compiled `
-                -ProductVersion $ProductVersion -FileVersion $fileVersionText -ScriptPath $scriptPath -Icon $icon -NsisCompiler $NsisCompiler
+                -ProductVersion $ProductVersion -FileVersion $fileVersionText -ScriptPath $scriptPath -Icon $icon -License $license -NsisCompiler $NsisCompiler
         }
         if (!(Test-Path -LiteralPath $compiled -PathType Leaf) -or (Get-Item -LiteralPath $compiled).Length -eq 0)
         {

@@ -145,6 +145,21 @@ Describe 'NSIS compiler discovery' {
 }
 
 Describe 'NSIS package compilation' {
+    It 'requires the repository license before starting the NSIS compiler' {
+        InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive; Repository = $repository } {
+            param($Fixture, $Repository)
+            $license = Join-Path $Repository 'LICENSE'
+            $options = @{
+                RepositoryRoot = $Repository; PayloadDirectory = $Fixture; PublishDirectory = $Fixture
+                ProductVersion = '0.1.0'; FileVersion = '0.1.0.271'; RuntimeIdentifier = 'win-x64'; NsisCompiler = 'fixture'
+            }
+            Mock Test-Path { $false } -ParameterFilter { $LiteralPath -eq $license }
+            Mock Invoke-AegiNextPublishCommand { throw 'Compiler must not be invoked.' }
+            { New-AegiNextWindowsInstaller @options } | Should -Throw '*Missing Windows installer asset*LICENSE'
+            Should -Invoke Invoke-AegiNextPublishCommand -Times 0 -Exactly
+        }
+    }
+
     It 'compiles explicit file ownership lists and cleans staging (<Outcome>)' -TestCases @(
         @{ Outcome = 'Success' }
         @{ Outcome = 'CompilerFailure' }
@@ -175,6 +190,7 @@ Describe 'NSIS package compilation' {
                 $config = Get-Content -LiteralPath $configPath -Raw
                 $config | Should -Match 'AEGINEXT_PRODUCT_VERSION "0.1.0-beta.0"'
                 $config | Should -Match 'AEGINEXT_FILE_VERSION "0.1.0.271"'
+                $config | Should -Match ([regex]::Escape('!define AEGINEXT_LICENSE_FILE "' + (Join-Path $Repository 'LICENSE') + '"'))
                 $includePath = Join-Path $script:installerStaging 'payload.nsh'
                 $script:installerIncludes = Get-Content -LiteralPath $includePath -Raw
                 if ($Outcome -eq 'CompilerFailure') { throw 'Fixture compiler failure.' }

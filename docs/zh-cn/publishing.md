@@ -134,7 +134,16 @@ Koumori `2026.12.12.1` 是本轮训练的声学候选。选出的 Whisper-small 
 
 两种 Windows 安装器均支持当前用户和所有用户，当前用户默认安装到 `%LOCALAPPDATA%\Programs\AegiNext`。Nano Installer 还会在确认安装前显示摘要，供用户核对产品版本、安装目录、安装范围、快捷方式和可用磁盘空间。更新或卸载前请关闭应用、worker 和 CLI。重装会清理过期的自有文件，卸载会保留安装目录内的额外文件。
 
-用 `-Installer nano` 构建时，安装向导在欢迎页后显示仓库 `LICENSE` 中的 GPLv3 全文。交互安装需勾选同意。将安装目录添加到 PATH 和将 AegiNext 加入 `.aeginext` 文件的“打开方式”均默认关闭，后者会保留用户的默认应用。静默安装可用 `/AddToPath /Task=AssociateProject` 开启两项，用 `/NoAddToPath /NoTask=AssociateProject` 关闭。升级省略这些参数时保留原选择。`/S` 和 `--upgrade` 不显示许可页。
+NSIS 和 Nano Installer 的交互向导均在欢迎页后显示仓库 [LICENSE](../../LICENSE) 中的 GNU GPLv3 全文，勾选同意后才能继续。静默安装 `/S` 和 Nano Installer 的 `--upgrade` 会跳过许可页。
+
+首次安装时，以下两项默认关闭，可在 NSIS 的组件页或 Nano Installer 的安装选项页分别勾选。
+
+| 选项 | 开启参数 | 关闭参数 |
+|---|---|---|
+| 将安装目录加入对应用户或系统的 PATH，新开终端后可运行 `aegnc` | `/AddToPath` | `/NoAddToPath` |
+| 将 AegiNext 加入 `.aeginext` 工程的“打开方式”，保留原有默认应用 | `/Task=AssociateProject` | `/NoTask=AssociateProject` |
+
+要双击工程直接启动 AegiNext，请在 Windows 中将其选为该格式的默认应用。使用同一种安装器在同一范围升级时，未指定的选项沿用上次选择。关闭选项或卸载时会移除安装器添加的相应条目，保留原有 PATH 项和其他应用的关联。
 
 两种卸载程序均默认保留个人数据。仅 Nano Installer 提供清理选项。勾选并确认后，程序会在卸载成功后**永久删除发起卸载账户的 `%APPDATA%\AegiNext` 目录及其全部内容**，包括设置、个人库、导入的字体、预设和已下载的模型。请先核对界面显示的路径，备份需要保留的文件。静默卸载、恢复流程、以管理员身份直接启动卸载程序，或两个安装范围仍共用数据时，均保留个人数据。清理操作不会追踪该目录以外的自定义配置或工作区路径。
 
