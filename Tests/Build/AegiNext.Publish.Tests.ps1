@@ -113,13 +113,13 @@ Describe 'Platform publishing boundaries' {
         }
     }
 
-    It 'publishes one <Channel> identity through desktop, CLI, worker, MCP and installer (<ReleaseVersion>, SkipBuild=<SkipBuild>, AllowMissingTag=<AllowMissingTag>)' -TestCases @(
-        @{ CreateInstaller = $false; ReleaseVersion = $null; NumericVersion = '0.1.0.0'; Channel = 'beta'; SkipBuild = $true; AllowMissingTag = $false; ModelState = 'absent' }
-        @{ CreateInstaller = $true; ReleaseVersion = '2.7.3.1'; NumericVersion = '2.7.3.1'; Channel = 'stable'; SkipBuild = $true; AllowMissingTag = $false; ModelState = 'readme' }
-        @{ CreateInstaller = $false; ReleaseVersion = '2.7.3.2'; NumericVersion = '2.7.3.2'; Channel = 'stable'; SkipBuild = $false; AllowMissingTag = $false; ModelState = 'schema1' }
-        @{ CreateInstaller = $true; ReleaseVersion = '1.2.3.99'; NumericVersion = '1.2.3.99'; Channel = 'beta'; SkipBuild = $false; AllowMissingTag = $true; ModelState = 'schema3' }
+    It 'publishes one <Channel> identity through desktop, CLI, worker, MCP and <Package> package (<ReleaseVersion>, SkipBuild=<SkipBuild>, AllowMissingTag=<AllowMissingTag>)' -TestCases @(
+        @{ Package = 'Portable'; ReleaseVersion = $null; NumericVersion = '0.1.0.0'; Channel = 'beta'; SkipBuild = $true; AllowMissingTag = $false; ModelState = 'absent' }
+        @{ Package = 'NSIS'; ReleaseVersion = '2.7.3.1'; NumericVersion = '2.7.3.1'; Channel = 'stable'; SkipBuild = $true; AllowMissingTag = $false; ModelState = 'readme' }
+        @{ Package = 'Portable'; ReleaseVersion = '2.7.3.2'; NumericVersion = '2.7.3.2'; Channel = 'stable'; SkipBuild = $false; AllowMissingTag = $false; ModelState = 'schema1' }
+        @{ Package = 'Nano'; ReleaseVersion = '1.2.3.99'; NumericVersion = '1.2.3.99'; Channel = 'beta'; SkipBuild = $false; AllowMissingTag = $true; ModelState = 'schema3' }
     ) {
-        param($CreateInstaller, $ReleaseVersion, $NumericVersion, $Channel, $SkipBuild, $AllowMissingTag, $ModelState)
+        param($Package, $ReleaseVersion, $NumericVersion, $Channel, $SkipBuild, $AllowMissingTag, $ModelState)
         $fixture = Join-Path $TestDrive "windows publish $NumericVersion"
         $modelDirectory = Join-Path $fixture 'publish command repository/models/koumori'
         $modelFixture = $null
@@ -133,8 +133,8 @@ Describe 'Platform publishing boundaries' {
             $modelFixture = New-PublishTestModelPackage $modelDirectory ([int]$ModelState.Substring(6))
         }
         $snapshot = Get-PublishTestBuildVersion -Channel $Channel -NumericVersion $NumericVersion
-        InModuleScope AegiNext.Publish -Parameters @{ Fixture = $fixture; ModelDirectory = $modelDirectory; ModelFixture = $modelFixture; CreateInstaller = $CreateInstaller; ReleaseVersion = $ReleaseVersion; Snapshot = $snapshot; SkipBuild = $SkipBuild; AllowMissingTag = $AllowMissingTag; Repository = $repository } {
-            param($Fixture, $CreateInstaller, $ReleaseVersion, $Snapshot, $SkipBuild, $AllowMissingTag, $Repository, $ModelDirectory, $ModelFixture)
+        InModuleScope AegiNext.Publish -Parameters @{ Fixture = $fixture; ModelDirectory = $modelDirectory; ModelFixture = $modelFixture; Package = $Package; ReleaseVersion = $ReleaseVersion; Snapshot = $snapshot; SkipBuild = $SkipBuild; AllowMissingTag = $AllowMissingTag; Repository = $repository } {
+            param($Fixture, $Package, $ReleaseVersion, $Snapshot, $SkipBuild, $AllowMissingTag, $Repository, $ModelDirectory, $ModelFixture)
             $ExpectedVersion = $Snapshot.ProductVersion
             $ExpectedAssemblyVersion = $Snapshot.AssemblyVersion
             $script:publishBuildVersion = $Snapshot
@@ -245,11 +245,21 @@ Describe 'Platform publishing boundaries' {
                 throw 'Unexpected publish command.'
             }
             Mock Copy-AegiNextWindowsDependencyClosure { @([pscustomobject]@{ Source = (Join-Path $Fixture 'msvc/x64/Microsoft.VC145.CRT/vcruntime140.dll'); Path = 'vcruntime140.dll' }) }
+            Mock Get-AegiNextNsisCompiler { [pscustomobject]@{ Path = 'fixture-makensis'; Version = '3.13' } }
             Mock Get-AegiNextNanoInstallerCompiler { [pscustomobject]@{ Path = 'fixture-nano-installer'; Version = '1.0.0' } }
             Mock New-AegiNextWindowsInstaller {
-                param($PayloadDirectory, $PublishDirectory, $ProductVersion, $FileVersion, $RuntimeIdentifier, $NanoInstallerCompiler, $Tag)
-                $NanoInstallerCompiler | Should -Be 'fixture-nano-installer'
-                $Tag | Should -BeExactly $script:publishBuildVersion.ReleaseTag
+                param($PayloadDirectory, $PublishDirectory, $ProductVersion, $FileVersion, $RuntimeIdentifier, $NsisCompiler, $NanoInstallerCompiler, $Tag)
+                if ($Package -eq 'Nano')
+                {
+                    $NanoInstallerCompiler | Should -Be 'fixture-nano-installer'
+                    $Tag | Should -BeExactly $script:publishBuildVersion.ReleaseTag
+                    $NsisCompiler | Should -BeNullOrEmpty
+                }
+                else
+                {
+                    $NsisCompiler | Should -Be 'fixture-makensis'
+                    $NanoInstallerCompiler | Should -BeNullOrEmpty
+                }
                 $FileVersion.ToString() | Should -Be $script:publishBuildVersion.FileVersion
                 Test-Path -LiteralPath (Join-Path $PayloadDirectory 'media-runtime.json') | Should -BeTrue
                 Test-Path -LiteralPath (Join-Path $PayloadDirectory 'licenses') | Should -BeTrue
@@ -277,7 +287,10 @@ Describe 'Platform publishing boundaries' {
             }
             $assemblyVersionArgument = "-p:AssemblyVersion=$ExpectedAssemblyVersion"
             $fileVersionArgument = "-p:FileVersion=$($Snapshot.FileVersion)"
-            Invoke-AegiNextPublish -RepositoryRoot $root -RuntimeIdentifier win-x64 -SkipBuild:$SkipBuild -CreateInstaller:$CreateInstaller -OutputDirectory (Join-Path $Fixture 'published command fixture') @versionArguments @runtimeArguments
+            $installerArguments = @{}
+            if ($Package -ne 'Portable') { $installerArguments.CreateInstaller = $true }
+            if ($Package -eq 'Nano') { $installerArguments.Installer = 'nano' }
+            Invoke-AegiNextPublish -RepositoryRoot $root -RuntimeIdentifier win-x64 -SkipBuild:$SkipBuild -OutputDirectory (Join-Path $Fixture 'published command fixture') @versionArguments @runtimeArguments @installerArguments
             Should -Invoke Get-AegiNextBuildVersion -Times 1 -Exactly -ParameterFilter {
                 $RepositoryRoot -eq $root -and $RequireRelease
             }
@@ -401,10 +414,12 @@ Describe 'Platform publishing boundaries' {
             @($manifest.Licenses | Where-Object PackageRoot -eq $compilerPrefix).Count | Should -Be 1
             $manifest.OperatingSystemPolicy.ProductMinimumOSVerified | Should -BeFalse
             $manifest.OperatingSystemPolicy.RequiredRuntimePolicy.Source | Should -Be 'https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md'
-            if ($CreateInstaller)
+            $nanoCalls = [int]($Package -eq 'Nano')
+            Should -Invoke Get-AegiNextNsisCompiler -Times ([int]($Package -eq 'NSIS')) -Exactly
+            Should -Invoke Get-AegiNextNanoInstallerCompiler -Times $nanoCalls -Exactly
+            Should -Invoke Invoke-AegiNextPublishCommand -Times $nanoCalls -Exactly -ParameterFilter { $Arguments[0] -eq 'validate' }
+            if ($Package -ne 'Portable')
             {
-                Should -Invoke Get-AegiNextNanoInstallerCompiler -Times 1 -Exactly
-                Should -Invoke Invoke-AegiNextPublishCommand -Times 1 -Exactly -ParameterFilter { $Arguments[0] -eq 'validate' }
                 Should -Invoke New-AegiNextWindowsInstaller -Times 1 -Exactly
                 @($manifest.Files | Where-Object Path -eq "AegiNext-$ExpectedVersion-win-x64-setup.exe").Count | Should -Be 1
                 $installer = Join-Path $Fixture "published command fixture/AegiNext-$ExpectedVersion-win-x64-setup.exe"
@@ -419,8 +434,6 @@ Describe 'Platform publishing boundaries' {
             }
             else
             {
-                Should -Invoke Get-AegiNextNanoInstallerCompiler -Times 0 -Exactly
-                Should -Invoke Invoke-AegiNextPublishCommand -Times 0 -Exactly -ParameterFilter { $Arguments[0] -eq 'validate' }
                 Should -Invoke New-AegiNextWindowsInstaller -Times 0 -Exactly
                 @($manifest.Files | Where-Object Path -like '*-setup.exe').Count | Should -Be 0
             }

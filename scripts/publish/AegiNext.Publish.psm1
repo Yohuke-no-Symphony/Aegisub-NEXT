@@ -333,7 +333,7 @@ function Invoke-AegiNextPublish
     param([Parameter(Mandatory)][string] $RepositoryRoot, [string] $RuntimeIdentifier,
         [ValidateSet('Debug', 'Release')][string] $Configuration = 'Release', [string] $Tag, [version] $Version, [string] $FfmpegRoot, [string] $SdlRoot,
         [string] $OutputDirectory, [string] $LicenseDirectory, [string[]] $RuntimeDependencyDirectory = @(), [string] $SigningIdentity = '-', [switch] $SkipBuild, [switch] $CreateDmg,
-        [switch] $CreateInstaller, [string] $NanoInstallerPath, [switch] $AllowMissingTag,
+        [switch] $CreateInstaller, [ValidateSet('nsis', 'nano')][string] $Installer = 'nsis', [string] $NsisPath, [string] $NanoInstallerPath, [switch] $AllowMissingTag,
         [ValidateRange(1, 128)][int] $Jobs = 2)
     $versionArguments = @{ RepositoryRoot = $RepositoryRoot; RequireRelease = $true }
     if ($Tag) { $versionArguments.Tag = $Tag }
@@ -346,12 +346,24 @@ function Invoke-AegiNextPublish
     if ($rid -notin @('osx-arm64', 'osx-x64', 'win-x64')) { throw "Unsupported publish RID $rid." }
     if ($CreateDmg -and $hostInfo.Platform -ne 'MacOS') { throw 'CreateDmg is only supported on macOS.' }
     if ($CreateInstaller -and $hostInfo.Platform -ne 'Windows') { throw 'CreateInstaller is only supported on Windows.' }
-    if ($NanoInstallerPath -and !$CreateInstaller) { throw 'NanoInstallerPath requires -CreateInstaller.' }
+    if ($NsisPath -and !$CreateInstaller) { throw '-NsisPath requires -CreateInstaller.' }
+    if ($NanoInstallerPath -and !$CreateInstaller) { throw '-NanoInstallerPath requires -CreateInstaller.' }
+    if ($PSBoundParameters.ContainsKey('Installer') -and !$CreateInstaller) { throw '-Installer requires -CreateInstaller.' }
     if ($CreateInstaller)
     {
-        $nanoCompiler = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $RepositoryRoot -NanoInstallerPath $NanoInstallerPath
-        $installerProject = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.nsiw'
-        $null = Invoke-AegiNextPublishCommand $nanoCompiler.Path @('validate', $installerProject, '--syntax-only') $RepositoryRoot
+        Assert-AegiNextInstallerSelection -Installer $Installer -NsisPath $NsisPath -NanoInstallerPath $NanoInstallerPath
+        if ($Installer -eq 'nano')
+        {
+            $installerCompiler = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $RepositoryRoot -NanoInstallerPath $NanoInstallerPath
+            $installerProject = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.nsiw'
+            $null = Invoke-AegiNextPublishCommand $installerCompiler.Path @('validate', $installerProject, '--syntax-only') $RepositoryRoot
+            $installerArguments = @{ NanoInstallerCompiler = $installerCompiler.Path; Tag = $buildVersion.ReleaseTag }
+        }
+        else
+        {
+            $installerCompiler = Get-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot -NsisPath $NsisPath
+            $installerArguments = @{ NsisCompiler = $installerCompiler.Path }
+        }
     }
     $report = Get-AegiNextEnvironment -RepositoryRoot $RepositoryRoot -HostInfo $hostInfo -Target Workbench -FfmpegRoot $FfmpegRoot -SdlRoot $SdlRoot -RuntimeDependencyDirectory $RuntimeDependencyDirectory
     if (!$report.Ready) { throw "Publish environment is not ready: $($report.Checks | Where-Object Status -in @('Missing','Invalid','Unsupported') | ConvertTo-Json -Compress)" }
@@ -540,8 +552,8 @@ function Invoke-AegiNextPublish
     if ($CreateInstaller)
     {
         $null = Test-AegiNextPublishedLocalization -PayloadDirectory $payload
-        Write-Information -InformationAction Continue -MessageData '[publish] Building and verifying the Windows installer with Nano Installer...'
-        $null = New-AegiNextWindowsInstaller -RepositoryRoot $RepositoryRoot -PayloadDirectory $payload -PublishDirectory $publishRoot -ProductVersion $versionText -FileVersion $buildVersion.FileVersion -RuntimeIdentifier $rid -Tag $buildVersion.ReleaseTag -NanoInstallerCompiler $nanoCompiler.Path
+        $null = New-AegiNextWindowsInstaller -RepositoryRoot $RepositoryRoot -PayloadDirectory $payload -PublishDirectory $publishRoot `
+            -ProductVersion $versionText -FileVersion $buildVersion.FileVersion -RuntimeIdentifier $rid @installerArguments
     }
     Write-Information -InformationAction Continue -MessageData '[publish] Writing and verifying the SHA-256 package manifest...'
     foreach ($file in Get-ChildItem -LiteralPath $publishRoot -File -Recurse)

@@ -8,14 +8,14 @@ BeforeAll {
 
 Describe 'Automatic platform release' {
     It 'creates the native package for <Platform> <Architecture>' -ForEach @(
-        @{ Platform = 'Windows'; Architecture = 'X64'; Rid = 'win-x64'; Installer = $true; Dmg = $false }
-        @{ Platform = 'Windows'; Architecture = 'Arm64'; Rid = 'win-x64'; Installer = $true; Dmg = $false }
-        @{ Platform = 'MacOS'; Architecture = 'Arm64'; Rid = 'osx-arm64'; Installer = $false; Dmg = $true }
-        @{ Platform = 'MacOS'; Architecture = 'X64'; Rid = 'osx-x64'; Installer = $false; Dmg = $true }
+        @{ Platform = 'Windows'; Architecture = 'X64'; Rid = 'win-x64'; ExpectSetup = $true; Dmg = $false }
+        @{ Platform = 'Windows'; Architecture = 'Arm64'; Rid = 'win-x64'; ExpectSetup = $true; Dmg = $false }
+        @{ Platform = 'MacOS'; Architecture = 'Arm64'; Rid = 'osx-arm64'; ExpectSetup = $false; Dmg = $true }
+        @{ Platform = 'MacOS'; Architecture = 'X64'; Rid = 'osx-x64'; ExpectSetup = $false; Dmg = $true }
     ) {
         InModuleScope AegiNext.Release -Parameters @{
             Fixture = $TestDrive; Platform = $Platform; Architecture = $Architecture
-            Rid = $Rid; Installer = $Installer; Dmg = $Dmg
+            Rid = $Rid; ExpectSetup = $ExpectSetup; Dmg = $Dmg
         } {
             Mock Get-AegiNextHost { [pscustomobject]@{ Platform = $Platform; Architecture = $Architecture } }
             Mock Invoke-AegiNextPublish {}
@@ -24,8 +24,8 @@ Describe 'Automatic platform release' {
 
             Should -Invoke Invoke-AegiNextPublish -Times 1 -Exactly -ParameterFilter {
                 $RepositoryRoot -eq $Fixture -and $RuntimeIdentifier -eq $Rid -and
-                [bool]$CreateInstaller -eq $Installer -and [bool]$CreateDmg -eq $Dmg -and
-                $Configuration -eq 'Release'
+                [bool]$CreateInstaller -eq $ExpectSetup -and [bool]$CreateDmg -eq $Dmg -and
+                (!$ExpectSetup -or $Installer -eq 'nsis') -and $Configuration -eq 'Release'
             }
         }
     }
@@ -67,14 +67,14 @@ Describe 'Automatic platform release' {
             Invoke-AegiNextRelease -RepositoryRoot $Fixture -RuntimeIdentifier win-x64 -Configuration Debug `
                 -Tag 'rel/stable/1.2.3.1' -Version 1.2.3.1 -OutputDirectory $output -FfmpegRoot 'sdk/ffmpeg' -SdlRoot 'sdk/sdl' `
                 -LicenseDirectory 'notices' -RuntimeDependencyDirectory @('runtime/one', 'runtime/two') `
-                -SigningIdentity 'test identity' -SkipBuild -NanoInstallerPath 'tools/nano-installer.exe' -Jobs 4
+                -SigningIdentity 'test identity' -SkipBuild -Installer nano -NanoInstallerPath 'tools/nano-installer.exe' -Jobs 4
 
             Should -Invoke Invoke-AegiNextPublish -Times 1 -Exactly -ParameterFilter {
                 $Configuration -eq 'Debug' -and $Tag -eq 'rel/stable/1.2.3.1' -and $Version -eq [version]'1.2.3.1' -and
                 $OutputDirectory -eq $output -and $FfmpegRoot -eq 'sdk/ffmpeg' -and $SdlRoot -eq 'sdk/sdl' -and
                 $LicenseDirectory -eq 'notices' -and $RuntimeDependencyDirectory.Count -eq 2 -and
                 $RuntimeDependencyDirectory[0] -eq 'runtime/one' -and $RuntimeDependencyDirectory[1] -eq 'runtime/two' -and
-                $SigningIdentity -eq 'test identity' -and $SkipBuild -and $NanoInstallerPath -eq 'tools/nano-installer.exe' -and $Jobs -eq 4
+                $SigningIdentity -eq 'test identity' -and $SkipBuild -and $Installer -eq 'nano' -and $NanoInstallerPath -eq 'tools/nano-installer.exe' -and $Jobs -eq 4
             }
         }
     }
@@ -89,8 +89,9 @@ Describe 'Automatic platform release' {
             Mock Get-AegiNextHost { [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64' } }
             Mock Invoke-AegiNextPublish { $script:forwardedReleaseArguments = @{} + $PesterBoundParameters }
 
-            Invoke-AegiNextRelease -RepositoryRoot $Fixture -Tag 'rel/beta/1.2.3.99' -Force:$Force
+            Invoke-AegiNextRelease -RepositoryRoot $Fixture -Tag 'rel/beta/1.2.3.99' -Force:$Force -NsisPath 'tools/makensis.exe'
 
+            $script:forwardedReleaseArguments.NsisPath | Should -Be 'tools/makensis.exe'
             $script:forwardedReleaseArguments.Tag | Should -Be 'rel/beta/1.2.3.99'
             $script:forwardedReleaseArguments.ContainsKey('Force') | Should -BeFalse
             $script:forwardedReleaseArguments.ContainsKey('AllowMissingTag') | Should -Be $Force
@@ -109,6 +110,17 @@ Describe 'Automatic platform release' {
             { Invoke-AegiNextRelease -RepositoryRoot $Fixture } | Should -Throw '*Unsupported release host*'
             Should -Invoke Invoke-AegiNextPublish -Times 0 -Exactly
             Test-Path -LiteralPath (Join-Path $Fixture 'artifacts') | Should -BeFalse
+        }
+    }
+
+    It 'rejects Windows installer options for macOS releases before publishing' {
+        InModuleScope AegiNext.Release -Parameters @{ Fixture = $TestDrive } {
+            Mock Get-AegiNextHost { [pscustomobject]@{ Platform = 'MacOS'; Architecture = 'Arm64' } }
+            Mock Invoke-AegiNextPublish {}
+
+            { Invoke-AegiNextRelease -RepositoryRoot $Fixture -Installer nano } | Should -Throw '*Windows only*'
+            { Invoke-AegiNextRelease -RepositoryRoot $Fixture -NsisPath 'makensis.exe' } | Should -Throw '*Windows only*'
+            Should -Invoke Invoke-AegiNextPublish -Times 0 -Exactly
         }
     }
 
@@ -142,7 +154,7 @@ Describe 'Release command line entry point' {
         @'
 function Invoke-AegiNextRelease
 {
-    param($RepositoryRoot, [string] $Tag, [version] $Version, [switch] $Force, [switch] $SkipBuild, $NanoInstallerPath, $OutputDirectory)
+    param($RepositoryRoot, [string] $Tag, [version] $Version, [switch] $Force, [switch] $SkipBuild, [string] $Installer, $NsisPath, $NanoInstallerPath, $OutputDirectory)
     if ($NanoInstallerPath -eq 'fail') { throw 'release fixture failure' }
     $record = @{} + $PSBoundParameters
     if ($PSBoundParameters.ContainsKey('Version')) { $record.Version = $Version.ToString() }
@@ -156,33 +168,79 @@ Export-ModuleMember -Function Invoke-AegiNextRelease
     }
 
     It 'runs from another directory and forwards the root, version and switches' {
-        $null = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -Tag 'rel/beta/2.3.4.0' -Version 2.3.4.0 -SkipBuild
+        $null = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -Tag 'rel/beta/2.3.4.0' -Version 2.3.4.0 -SkipBuild -NsisPath 'tools/makensis.exe'
         $LASTEXITCODE | Should -Be 0
         $arguments = Get-Content -LiteralPath (Join-Path $entryRoot 'arguments.json') -Raw | ConvertFrom-Json
         $arguments.RepositoryRoot | Should -Be $entryRoot
         $arguments.Tag | Should -Be 'rel/beta/2.3.4.0'
         $arguments.Version | Should -Be '2.3.4.0'
+        $arguments.NsisPath | Should -Be 'tools/makensis.exe'
+        $arguments.PSObject.Properties.Name | Should -Not -Contain 'Installer'
         $arguments.SkipBuild | Should -BeTrue
         $arguments.PSObject.Properties.Name | Should -Not -Contain 'Force'
     }
 
-    It 'accepts native <ForceArgument> for a test package with an explicit tag' -TestCases @(
-        @{ ForceArgument = '--force' }
-        @{ ForceArgument = '-Force' }
+    It 'forwards -Installer <Choice> together with -Force and an explicit tag' -TestCases @(
+        @{ Choice = 'nsis' }
+        @{ Choice = 'nano' }
     ) {
-        param($ForceArgument)
-        $output = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') $ForceArgument -Tag 'rel/beta/1.2.3.99' -SkipBuild 2>&1
+        param($Choice)
+        $output = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -Force -Installer $Choice -Tag 'rel/beta/1.2.3.99' -SkipBuild 2>&1
         $LASTEXITCODE | Should -Be 0 -Because ($output | Out-String)
         $arguments = Get-Content -LiteralPath (Join-Path $entryRoot 'arguments.json') -Raw | ConvertFrom-Json
         $arguments.Force | Should -BeTrue
+        $arguments.Installer | Should -BeExactly $Choice
         $arguments.Tag | Should -Be 'rel/beta/1.2.3.99'
         $arguments.SkipBuild | Should -BeTrue
     }
 
+    It 'rejects invalid installer names before starting the release' {
+        $PSNativeCommandUseErrorActionPreference = $false
+        $output = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -Installer invalid 2>&1
+        $LASTEXITCODE | Should -Not -Be 0
+        ($output | Out-String) | Should -Match 'Installer'
+        Test-Path -LiteralPath (Join-Path $entryRoot 'arguments.json') | Should -BeFalse
+    }
+
     It 'returns a nonzero exit code and reports the packaging error' {
         $PSNativeCommandUseErrorActionPreference = $false
-        $output = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -NanoInstallerPath fail 2>&1
+        $output = & $script:releasePwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -Installer nano -NanoInstallerPath fail 2>&1
         $LASTEXITCODE | Should -Be 1
         ($output | Out-String) | Should -Match 'release fixture failure'
+    }
+}
+
+Describe 'Windows release installer selection' {
+    BeforeAll {
+        $entryRoot = Join-Path $TestDrive 'release with installer'
+        $build = [IO.Directory]::CreateDirectory((Join-Path $entryRoot 'scripts/build')).FullName
+        $publish = [IO.Directory]::CreateDirectory((Join-Path $entryRoot 'scripts/publish')).FullName
+        Copy-Item -LiteralPath (Join-Path $repository 'release.ps1') -Destination $entryRoot
+        Copy-Item -Path (Join-Path $repository 'scripts/publish/*.ps*1') -Destination $publish
+        Copy-Item -Path (Join-Path $repository 'scripts/build/*.ps1') -Destination $build
+        @'
+function Get-AegiNextHost { [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64' } }
+function Get-AegiNextRuntimeIdentifier { 'win-x64' }
+function Get-AegiNextBuildVersion
+{
+    param([switch] $AllowMissingTag)
+    if (!$AllowMissingTag) { throw 'Expected -Force to enable test packaging.' }
+    [pscustomobject]@{ ProductVersion = '1.2.3-beta.1' }
+}
+function Find-AegiNextCommand { param($Name) throw "Installer lookup: $Name" }
+'@ | Set-Content -LiteralPath (Join-Path $build 'AegiNext.Build.psm1') -Encoding utf8NoBOM
+    }
+
+    It 'passes the release choice through to <Compiler> discovery' -TestCases @(
+        @{ Flags = @(); Compiler = 'makensis' }
+        @{ Flags = @('-Installer', 'nsis'); Compiler = 'makensis' }
+        @{ Flags = @('-Installer', 'nano'); Compiler = 'nano-installer' }
+    ) {
+        param($Flags, $Compiler)
+        $PSNativeCommandUseErrorActionPreference = $false
+        $pwsh = (Get-Process -Id $PID).Path
+        $output = & $pwsh -NoProfile -File (Join-Path $entryRoot 'release.ps1') -Tag rel/beta/1.2.3.1 -Force @Flags 2>&1
+        $LASTEXITCODE | Should -Be 1
+        ($output | Out-String).Trim() | Should -BeExactly "Installer lookup: $Compiler"
     }
 }

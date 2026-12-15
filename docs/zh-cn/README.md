@@ -23,7 +23,7 @@
 | 指南 | 内容 |
 |---|---|
 | [构建](building.md) | 配置依赖、运行、调试与测试 |
-| [发布](publishing.md) | 构建便携包、Nano Installer 安装包和 DMG，并校验产物 |
+| [发布](publishing.md) | 构建便携包、Windows 安装包和 DMG，并校验产物 |
 | [架构](architecture.md) | 查找模块与工程存储约定 |
 | [工作区集成](composable-workspace.md) | 面板、控件、布局、本地化与效果库存储 |
 | [媒体](media.md) | 媒体探测、解码、时钟与预览 |

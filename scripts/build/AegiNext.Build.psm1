@@ -8,7 +8,7 @@ Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot 'AegiNext.Decoder.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Audio.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Export.ps1')
-. (Join-Path $PSScriptRoot 'AegiNext.NanoInstaller.ps1')
+. (Join-Path $PSScriptRoot 'AegiNext.InstallerTools.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Setup.ps1')
 . (Join-Path $PSScriptRoot 'AegiNext.Version.ps1')
 . (Join-Path $PSScriptRoot '../publish/AegiNext.Whisper.ps1')

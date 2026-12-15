@@ -14,6 +14,8 @@ param(
     [switch] $SkipBuild,
     [switch] $CreateDmg,
     [switch] $CreateInstaller,
+    [ValidateSet('nsis', 'nano')][string] $Installer = 'nsis',
+    [string] $NsisPath,
     [string] $NanoInstallerPath,
     [ValidateRange(1, 128)][int] $Jobs = 2
 )

@@ -1,6 +1,7 @@
 #Requires -Version 7.2
 
-. (Join-Path $PSScriptRoot '../build/AegiNext.NanoInstaller.ps1')
+. (Join-Path $PSScriptRoot '../build/AegiNext.InstallerTools.ps1')
+. (Join-Path $PSScriptRoot 'AegiNext.NsisInstaller.ps1')
 
 function New-AegiNextWindowsInstaller
 {
@@ -8,14 +9,29 @@ function New-AegiNextWindowsInstaller
     param([Parameter(Mandatory)][string] $RepositoryRoot, [Parameter(Mandatory)][string] $PayloadDirectory,
         [Parameter(Mandatory)][string] $PublishDirectory, [Parameter(Mandatory)][string] $ProductVersion,
         [Parameter(Mandatory)][version] $FileVersion,
-        [Parameter(Mandatory)][ValidateSet('win-x64')][string] $RuntimeIdentifier, [Parameter(Mandatory)][string] $Tag,
-        [Parameter(Mandatory)][string] $NanoInstallerCompiler)
+        [Parameter(Mandatory)][ValidateSet('win-x64')][string] $RuntimeIdentifier,
+        [Parameter(Mandatory, ParameterSetName = 'NSIS')][string] $NsisCompiler,
+        [Parameter(Mandatory, ParameterSetName = 'Nano')][string] $Tag,
+        [Parameter(Mandatory, ParameterSetName = 'Nano')][string] $NanoInstallerCompiler)
     $payload = (Resolve-Path -LiteralPath $PayloadDirectory).ProviderPath
     $publish = (Resolve-Path -LiteralPath $PublishDirectory).ProviderPath
-    $scriptPath = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.nsiw'
+    $useNano = $PSCmdlet.ParameterSetName -eq 'Nano'
     $icon = Join-Path $RepositoryRoot 'src/AegiNext.Desktop/Assets/AppIcon.ico'
-    $logo = Join-Path $RepositoryRoot 'src/AegiNext.Desktop/Assets/AppIcon-256.png'
-    foreach ($path in @($scriptPath, $icon, $logo))
+    if ($useNano)
+    {
+        $tool = 'Nano Installer'
+        $scriptPath = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.nsiw'
+        $logo = Join-Path $RepositoryRoot 'src/AegiNext.Desktop/Assets/AppIcon-256.png'
+        $license = Join-Path $RepositoryRoot 'LICENSE'
+        $assets = @($scriptPath, $icon, $logo, $license)
+    }
+    else
+    {
+        $tool = 'NSIS'
+        $scriptPath = Join-Path $RepositoryRoot 'scripts/publish/AegiNext.WindowsInstaller.nsi'
+        $assets = @($scriptPath, $icon)
+    }
+    foreach ($path in $assets)
     {
         if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing Windows installer asset: $path" }
     }
@@ -35,24 +51,37 @@ function New-AegiNextWindowsInstaller
     {
         throw "Installer destination already exists: $installer"
     }
-    if (!$PSCmdlet.ShouldProcess($installer, 'Build and verify the Windows installer with Nano Installer')) { return }
-    $staging = Join-Path $publish ('.nano-stage-' + [guid]::NewGuid().ToString('N'))
+    if (!$PSCmdlet.ShouldProcess($installer, "Build the Windows installer with $tool")) { return }
+    Write-Information -InformationAction Continue -MessageData "[publish] Building the Windows installer with $tool..."
+    $staging = Join-Path $publish ('.installer-stage-' + [guid]::NewGuid().ToString('N'))
     [IO.Directory]::CreateDirectory($staging) | Out-Null
     try
     {
-        $buildArguments = @('build', $scriptPath, '--define', "Payload=$payload", '--define', "ProductVersion=$ProductVersion",
-            '--define', "FileVersion=$fileVersionText", '--define', "Tag=$Tag", '--output', $staging)
-        $null = Invoke-AegiNextPublishCommand $NanoInstallerCompiler $buildArguments $RepositoryRoot -StreamOutput
         $compiled = Join-Path $staging ([IO.Path]::GetFileName($installer))
+        if ($useNano)
+        {
+            $buildArguments = @('build', $scriptPath, '--define', "Payload=$payload", '--define', "ProductVersion=$ProductVersion",
+                '--define', "FileVersion=$fileVersionText", '--define', "Tag=$Tag", '--output', $staging)
+            $null = Invoke-AegiNextPublishCommand $NanoInstallerCompiler $buildArguments $RepositoryRoot -StreamOutput
+        }
+        else
+        {
+            Invoke-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot -Payload $payload -OutputFile $compiled `
+                -ProductVersion $ProductVersion -FileVersion $fileVersionText -ScriptPath $scriptPath -Icon $icon -NsisCompiler $NsisCompiler
+        }
         if (!(Test-Path -LiteralPath $compiled -PathType Leaf) -or (Get-Item -LiteralPath $compiled).Length -eq 0)
         {
-            throw 'Nano Installer did not create the expected nonempty Windows installer.'
+            throw "$tool did not create the expected nonempty Windows installer."
         }
-        $null = Invoke-AegiNextPublishCommand $NanoInstallerCompiler @('verify', $compiled) $RepositoryRoot -StreamOutput
-        $signed = Test-Path -LiteralPath "$compiled.sig.json" -PathType Leaf
-        if (($env:NANO_SIGN_KEY -and !$signed) -or ($signed -and (Get-Item -LiteralPath "$compiled.sig.json").Length -eq 0))
+        $signed = $false
+        if ($useNano)
         {
-            throw 'Nano Installer did not create the expected detached signature.'
+            $null = Invoke-AegiNextPublishCommand $NanoInstallerCompiler @('verify', $compiled) $RepositoryRoot -StreamOutput
+            $signed = Test-Path -LiteralPath "$compiled.sig.json" -PathType Leaf
+            if (($env:NANO_SIGN_KEY -and !$signed) -or ($signed -and (Get-Item -LiteralPath "$compiled.sig.json").Length -eq 0))
+            {
+                throw 'Nano Installer did not create the expected detached signature.'
+            }
         }
         if ($signed) { [IO.File]::Move("$compiled.sig.json", "$installer.sig.json") }
         try

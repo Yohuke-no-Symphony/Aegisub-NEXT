@@ -15,22 +15,28 @@ git tag rel/beta/1.2.3.1
 pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1
 ```
 
-脚本构建 Release，macOS 生成宿主架构的 DMG，Windows 生成 x64 Nano Installer 安装包。输出使用全新的 `artifacts/releases/<RID>/<timestamp>-<ID>/` 目录，成功后打印完整路径。Windows ARM64 宿主仍以 x64 为目标。
+脚本构建 Release，macOS 生成宿主架构的 DMG，Windows 默认使用 NSIS 生成 x64 安装包。输出使用全新的 `artifacts/releases/<RID>/<timestamp>-<ID>/` 目录，成功后打印完整路径。Windows ARM64 宿主仍以 x64 为目标。
 
 ```powershell
 pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1 -Version 1.2.3.1 -SkipBuild
 ```
 
+在 Windows 上，`release.ps1` 会自动生成安装包。可用 `-Installer nsis` 显式选择默认的 NSIS，或用 `-Installer nano` 试用 Nano Installer。无需另行调用 `publish.ps1`。
+
+```powershell
+pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1 -Installer nano
+```
+
 普通发布的 `-Tag` 必须指向 HEAD；省略时自动读取 HEAD 上的合法发布标签。存在不同发布身份时必须显式选择，缺少合法标签、Git 不可用或浅克隆均不能普通发布。可选 `-Version` 必须为四段数字，并与所选标签的版本一致；它只校验版本，不覆盖标签。
 
-`-SkipBuild` 复用匹配原生产物，仍发布桌面应用、导出 worker、CLI 和 MCP 服务。必要时指定 `-FfmpegRoot`、`-SdlRoot` 或 `-NanoInstallerPath`；输出目录必须尚不存在，发布不会安装依赖。脚本只在本地构建和打包，提交、创建/推送标签及上传 GitHub Release 由发布者完成。
+`-SkipBuild` 复用匹配原生产物，仍发布桌面应用、导出 worker、CLI 和 MCP 服务。自定义 SDK 路径时可指定 `-FfmpegRoot` 或 `-SdlRoot`。输出目录必须尚不存在，发布不会安装依赖。脚本只在本地构建和打包，提交、创建/推送标签及上传 GitHub Release 由发布者完成。
 
 ## 未创建标签的测试包
 
-验证打包流程时，可以显式提供尚未创建的合法标签名称并使用 `--force`，也支持 PowerShell 写法 `-Force`：
+要在创建发布标签前验证打包流程，请用 `-Tag` 指定合法标签名称并加上 `-Force`。
 
 ```powershell
-pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.99 --force
+pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.99 -Force
 ```
 
 此模式要求明确指定 `-Tag`，按当前 HEAD 打包，不创建或移动 Git 标签。如果该标签已经存在且指向其他提交，仍会拒绝。标签格式、各数字段 `0–65534` 的范围、可选 `-Version` 的四段匹配校验，以及完整 Git 历史要求均继续生效。
@@ -83,9 +89,21 @@ macOS 添加 `-CreateDmg`，Windows 添加 `-CreateInstaller`。打包须在对�
 
 ### Windows 安装包
 
-请在打包机上安装同一套 Nano Installer 1.x 离线包内的 CLI 和 Windows x64 模板，确保两者支持布局版本 2、协议 2、计算表达式和卸载动作。`install-dependency.ps1` 仅检查工具。`release.ps1` 和 `publish.ps1 -CreateInstaller` 优先使用 `-NanoInstallerPath` 指定的可执行文件，再检查 PATH。构建应用前，脚本先用 `nano-installer --version --json` 检查版本、协议、`layoutVersions` 和 `templateReady`，再执行 `nano-installer validate scripts/publish/AegiNext.nsiw --syntax-only`，提前发现版本号相同但不支持新语法的编译器。
+在 Windows 上，`release.ps1` 和 `publish.ps1 -CreateInstaller` 默认使用 **NSIS 3.11 或更高版本**。可用 `-NsisPath` 指定 `makensis.exe` 的路径。两种打包工具生成的文件名均为 `AegiNext-{ProductVersion}-win-x64-setup.exe`。
 
-脚本使用 [AegiNext.nsiw](../../scripts/publish/AegiNext.nsiw) 和已校验的完整应用目录生成 `AegiNext-{ProductVersion}-win-x64-setup.exe`，随后执行 `nano-installer verify`。如需项目签名，在打包机上将 `NANO_SIGN_KEY` 指向发布目录外的 P-256 私钥 PEM，保留生成的 `.exe.sig.json`。Windows 代码签名需同时配置 `NANO_SIGN_THUMBPRINT` 和 `NANO_TIMESTAMP_URL`。正式发布前在断网的 Windows x64 环境验收旧版 NSIS 迁移、新版升级和卸载。
+#### 试用 Nano Installer
+
+发布时使用 `release.ps1 -Installer nano`。直接调用 `publish.ps1` 时，需同时传入 `-CreateInstaller` 和 `-Installer nano`。
+
+```powershell
+pwsh -NoProfile -File ./publish.ps1 -Tag rel/beta/1.2.3.1 -CreateInstaller -Installer nano
+```
+
+请在打包机上安装同一套 Nano Installer 1.x 离线包内的 CLI 和 Windows x64 模板，确保两者支持布局版本 2、协议 2、计算表达式和卸载动作。脚本默认从 PATH 查找 `nano-installer`。要指定编译器路径，须同时传入 `-Installer nano` 和 `-NanoInstallerPath`，此时不能使用 `-NsisPath`。
+
+构建应用前，脚本先用 `nano-installer --version --json` 检查版本、协议、`layoutVersions` 和 `templateReady`，再执行 `nano-installer validate scripts/publish/AegiNext.nsiw --syntax-only`，提前发现版本号相同但不支持新语法的编译器。检查失败时打包中止，不会自动切换到 NSIS。
+
+脚本使用 [AegiNext.nsiw](../../scripts/publish/AegiNext.nsiw) 和已校验的完整应用目录生成安装包，随后执行 `nano-installer verify`。如需项目签名，在打包机上将 `NANO_SIGN_KEY` 指向发布目录外的 P-256 私钥 PEM，保留生成的 `.exe.sig.json`。Windows 代码签名需同时配置 `NANO_SIGN_THUMBPRINT` 和 `NANO_TIMESTAMP_URL`。正式发布前在断网的 Windows x64 环境验收旧版 NSIS 迁移、新版升级和卸载。
 
 ## 应用包内容
 
@@ -97,7 +115,7 @@ Spectre 的固定版本上游许可证和包声明保存在 `scripts/publish/lic
 
 `publish.ps1` 和 `release.ps1` 自动检查仓库根目录的 `models/koumori/`。目录不存在或仅含 README 时跳过；存在 `manifest.json` 时，按 schema 1/2/3 校验运行文件及 SHA-256，并只复制清单、其引用的 ONNX 文件、前端/解码配置，以及 schema 2/3 的编码器原始许可证。checkpoint、README 和训练资料不进入发布包。目录已有 ONNX 或前端配置却缺少清单，或清单无效、引用文件缺失、摘要不符时，发布失败。
 
-Windows 将模型放入 `AegiNext/models/koumori/`，macOS 放入 `AegiNext.app/Contents/MacOS/models/koumori/`；复制发生在应用签名及 Nano Installer/DMG 生成前。包含模型时，`package-manifest.json` 添加 `Koumori` 元数据，模型文件纳入完整文件哈希清单，编码器许可证随其他第三方许可收集。发布脚本不接受额外的模型来源参数。
+Windows 将模型放入 `AegiNext/models/koumori/`，macOS 放入 `AegiNext.app/Contents/MacOS/models/koumori/`。模型复制完成后再签名并生成安装包或 DMG。包含模型时，`package-manifest.json` 添加 `Koumori` 元数据，模型文件纳入完整文件哈希清单，编码器许可证随其他第三方许可收集。发布脚本不接受额外的模型来源参数。
 
 构建和 clean 仍不处理模型。开发运行需手动将模型放到桌面程序输出目录下的 `models/koumori/`，也可以在自动打轴设置中选择“手动指定”，直接使用已有模型目录。未包含模型的发布包同样支持手动目录；若在发布完成后自行把模型加入 macOS `.app`，需重新签名并验证应用。
 
@@ -114,9 +132,11 @@ Koumori `2026.12.12.1` 是本轮训练的声学候选。选出的 Whisper-small 
 
 ## 安装器与图标
 
-Windows 向导支持当前用户和所有用户，当前用户默认安装到 `%LOCALAPPDATA%\Programs\AegiNext`。确认安装前可核对产品版本、安装目录、安装范围、快捷方式和可获取的磁盘空间信息。更新或卸载前请关闭应用、worker 和 CLI。重装会清理过期的自有文件，卸载会保留安装目录内的额外文件。
+两种 Windows 安装器均支持当前用户和所有用户，当前用户默认安装到 `%LOCALAPPDATA%\Programs\AegiNext`。Nano Installer 还会在确认安装前显示摘要，供用户核对产品版本、安装目录、安装范围、快捷方式和可用磁盘空间。更新或卸载前请关闭应用、worker 和 CLI。重装会清理过期的自有文件，卸载会保留安装目录内的额外文件。
 
-卸载默认保留个人数据。勾选清理选项并确认后，程序会在卸载成功后**永久删除发起卸载账户的 `%APPDATA%\AegiNext` 目录及其全部内容**，包括设置、个人库、导入的字体、预设和已下载的模型。请先核对界面显示的路径，备份需要保留的文件。静默卸载、恢复流程、以管理员身份直接启动卸载程序，或两个安装范围仍共用数据时，均保留个人数据。清理操作不会追踪该目录以外的自定义配置或工作区路径。
+用 `-Installer nano` 构建时，安装向导在欢迎页后显示仓库 `LICENSE` 中的 GPLv3 全文。交互安装需勾选同意。将安装目录添加到 PATH 和将 AegiNext 加入 `.aeginext` 文件的“打开方式”均默认关闭，后者会保留用户的默认应用。静默安装可用 `/AddToPath /Task=AssociateProject` 开启两项，用 `/NoAddToPath /NoTask=AssociateProject` 关闭。升级省略这些参数时保留原选择。`/S` 和 `--upgrade` 不显示许可页。
+
+两种卸载程序均默认保留个人数据。仅 Nano Installer 提供清理选项。勾选并确认后，程序会在卸载成功后**永久删除发起卸载账户的 `%APPDATA%\AegiNext` 目录及其全部内容**，包括设置、个人库、导入的字体、预设和已下载的模型。请先核对界面显示的路径，备份需要保留的文件。静默卸载、恢复流程、以管理员身份直接启动卸载程序，或两个安装范围仍共用数据时，均保留个人数据。清理操作不会追踪该目录以外的自定义配置或工作区路径。
 
 静默安装接受 `/S /CurrentUser` 或 `/S /AllUsers`，需要快捷方式时加 `/DesktopShortcut`，不带引号的 `/D=...` 放最后。自动同步卸载使用对应范围，且 `_?=...` 放最后。
 

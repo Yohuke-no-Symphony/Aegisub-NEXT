@@ -10,12 +10,14 @@ Native builds need CMake, Ninja, a compiler, the shared FFmpeg SDK, and SDL3. ma
 
 Run the installer on first use or after dependency locks change. It prepares SDKs under `.dependencies/<RID>/<name>/<version>/`, installs missing tools, and caches pinned Whisper sources. On macOS it prepares FFmpeg, SDL3, and the HDR SDKs. On Windows it prepares the Gyan FFmpeg shared SDK, SDL3 MinGW SDK, MSVC x64 CRT, and the LunarG SDK and Visual Studio 2022 x64 C++ Build Tools used to publish Vulkan Whisper. Ordinary builds use the prepared project SDKs and system tools.
 
-To create a Windows installer, install the Nano Installer 1.x CLI and matching Windows x64 templates from the same offline suite. They must support layout 2, protocol 2, computed expressions and uninstall actions. The dependency script warns if the tool is missing from PATH and fails on an invalid explicit `-NanoInstallerPath`. See [Publishing](publishing.md).
+On Windows, `install-dependency.ps1` defaults to `-Installer nsis` and checks for NSIS 3.11 or later. If needed, it installs `extras/nsis` through Scoop. To use an existing compiler, pass the path to `makensis.exe` with `-NsisPath`.
 
 ```powershell
 pwsh -NoProfile -File ./install-dependency.ps1
 pwsh -NoProfile -File ./build-native.ps1
 ```
+
+To try Nano Installer, run `pwsh -NoProfile -File ./install-dependency.ps1 -Installer nano`. This skips NSIS setup and checks for Nano Installer without installing it. A missing compiler on PATH produces a warning. An invalid explicit `-NanoInstallerPath` causes an error. Pass `-Installer nano` again when [publishing](publishing.md#windows-installer).
 
 The native build produces Release decoder, audio, and export libraries by default. On macOS it also builds HDR. The output in `artifacts/native/<RID>/Release/` can be reused by `release.ps1 -SkipBuild`. Use `-Configuration Debug` for the debug libraries and CPU Whisper, and `-RunTests` to run the corresponding native tests.
 

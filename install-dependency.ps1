@@ -7,6 +7,8 @@ Prepares the SDKs and tools required to build and package AegiNext on this host.
 param(
     [string] $FfmpegRoot,
     [string] $SdlRoot,
+    [ValidateSet('nsis', 'nano')][string] $Installer = 'nsis',
+    [string] $NsisPath,
     [string] $NanoInstallerPath,
     [ValidateRange(1, 128)][int] $Jobs = 2
 )

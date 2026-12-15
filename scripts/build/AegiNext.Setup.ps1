@@ -99,24 +99,41 @@ function Test-AegiNextWindowsReleaseCompiler
 
 function Install-AegiNextWindowsReleaseToolchain
 {
-    param([string] $RepositoryRoot, [string] $CMake, [string] $NanoInstallerPath)
-    $null = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $RepositoryRoot -NanoInstallerPath $NanoInstallerPath -AllowMissing
+    param([string] $RepositoryRoot, [string] $CMake, [ValidateSet('nsis', 'nano')][string] $Installer = 'nsis', [string] $NsisPath, [string] $NanoInstallerPath)
+    if ($Installer -eq 'nano')
+    {
+        $null = Get-AegiNextNanoInstallerCompiler -RepositoryRoot $RepositoryRoot -NanoInstallerPath $NanoInstallerPath -AllowMissing
+    }
+    elseif (!(Get-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot -NsisPath $NsisPath -AllowMissing))
+    {
+        $scoop = Find-AegiNextCommand 'scoop'
+        if (!$scoop) { throw 'Scoop is required to install NSIS. Install Scoop, then retry.' }
+        $buckets = Invoke-AegiNextCommand $scoop @('bucket', 'list') $RepositoryRoot
+        if ($buckets.ExitCode -ne 0) { throw "Could not list Scoop buckets: $($buckets.Output)" }
+        if ($buckets.Output -notmatch '(?mi)^\s*extras(?:\s|$)')
+        {
+            Invoke-AegiNextSdkCommand $scoop @('bucket', 'add', 'extras') $RepositoryRoot
+        }
+        Invoke-AegiNextSdkCommand $scoop @('install', 'extras/nsis') $RepositoryRoot
+        $null = Get-AegiNextNsisCompiler -RepositoryRoot $RepositoryRoot
+    }
+
     $probe = Test-AegiNextWindowsReleaseCompiler $CMake
     if ($probe.ExitCode -eq 0) { return }
 
     $components = @('--add', 'Microsoft.VisualStudio.Workload.VCTools',
         '--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
         '--add', 'Microsoft.VisualStudio.Component.Windows11SDK.26100')
-    $installer = if (${env:ProgramFiles(x86)}) { Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer' }
-    $existing = if ($installer -and (Test-Path -LiteralPath (Join-Path $installer 'vswhere.exe') -PathType Leaf))
+    $vsInstallerDirectory = if (${env:ProgramFiles(x86)}) { Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer' }
+    $existing = if ($vsInstallerDirectory -and (Test-Path -LiteralPath (Join-Path $vsInstallerDirectory 'vswhere.exe') -PathType Leaf))
     {
-        Invoke-AegiNextCommand (Join-Path $installer 'vswhere.exe') @('-latest', '-products', 'Microsoft.VisualStudio.Product.BuildTools',
+        Invoke-AegiNextCommand (Join-Path $vsInstallerDirectory 'vswhere.exe') @('-latest', '-products', 'Microsoft.VisualStudio.Product.BuildTools',
             '-version', '[17.0,18.0)', '-property', 'installationPath') $RepositoryRoot
     }
     Write-Information -InformationAction Continue -MessageData 'Preparing Visual Studio 2022 x64 C++ Build Tools for Whisper Vulkan...'
     if ($existing -and $existing.ExitCode -eq 0 -and $existing.Output.Trim())
     {
-        $setup = Join-Path $installer 'setup.exe'
+        $setup = Join-Path $vsInstallerDirectory 'setup.exe'
         $installationPath = '"' + $existing.Output.Trim() + '"'
         $options = @('modify', '--installPath', $installationPath, '--passive', '--norestart') + $components
         $process = Start-Process -FilePath $setup -ArgumentList $options -Verb RunAs -WorkingDirectory $RepositoryRoot -Wait -PassThru -ErrorAction Stop
@@ -142,6 +159,8 @@ function Invoke-AegiNextDependencyInstall
         [Parameter(Mandatory)][string] $RepositoryRoot,
         [string] $FfmpegRoot,
         [string] $SdlRoot,
+        [ValidateSet('nsis', 'nano')][string] $Installer = 'nsis',
+        [string] $NsisPath,
         [string] $NanoInstallerPath,
         [ValidateRange(1, 128)][int] $Jobs = 2
     )
@@ -151,10 +170,11 @@ function Invoke-AegiNextDependencyInstall
     {
         throw "AegiNext dependency setup requires macOS or Windows. Current host: $($hostInfo.Platform)."
     }
-    if ($NanoInstallerPath -and $hostInfo.Platform -ne 'Windows')
+    if (($PSBoundParameters.ContainsKey('Installer') -or $NsisPath -or $NanoInstallerPath) -and $hostInfo.Platform -ne 'Windows')
     {
-        throw '-NanoInstallerPath applies to Windows only.'
+        throw '-Installer, -NsisPath and -NanoInstallerPath apply to Windows only.'
     }
+    Assert-AegiNextInstallerSelection -Installer $Installer -NsisPath $NsisPath -NanoInstallerPath $NanoInstallerPath
 
     $rid = Get-AegiNextRuntimeIdentifier -HostInfo $hostInfo
     $parameters = @{ RepositoryRoot = $RepositoryRoot; HostInfo = $hostInfo; FfmpegRoot = $FfmpegRoot; SdlRoot = $SdlRoot }
@@ -192,7 +212,8 @@ function Invoke-AegiNextDependencyInstall
     if ($hostInfo.Platform -eq 'Windows')
     {
         $null = Get-AegiNextWhisperVulkanSdk $RepositoryRoot -HostInfo $hostInfo
-        Install-AegiNextWindowsReleaseToolchain $RepositoryRoot $reports[0].NativePrefixes['cmake'] $NanoInstallerPath
+        Install-AegiNextWindowsReleaseToolchain $RepositoryRoot $reports[0].NativePrefixes['cmake'] `
+            -Installer $Installer -NsisPath $NsisPath -NanoInstallerPath $NanoInstallerPath
         $null = Get-AegiNextWhisperSpirvSource $RepositoryRoot
     }
     $null = Get-AegiNextWhisperSource $RepositoryRoot

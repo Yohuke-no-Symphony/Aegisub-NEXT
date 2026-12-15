@@ -10,12 +10,14 @@
 
 首次使用或锁定版本更新后，运行一键安装。它在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备 SDK，补齐缺失的工具，并缓存 Whisper 的锁定源码。macOS 会准备 FFmpeg、SDL3 和 HDR SDK。Windows 会准备 Gyan FFmpeg 共享开发包、SDL3 MinGW 开发包、MSVC x64 CRT，以及发布 Vulkan 版 Whisper 所需的 LunarG SDK 和 Visual Studio 2022 x64 C++ Build Tools。普通构建使用现有的系统工具和项目 SDK。
 
-仅制作 Windows 安装包时需要 Nano Installer 1.x。请在打包机上安装同一套离线包内的 CLI 和 Windows x64 模板，确保两者支持布局版本 2、协议 2、计算表达式和卸载动作。依赖脚本检查 PATH，缺少工具时会提示。显式传入的 `-NanoInstallerPath` 无效时会报错。详见[发布说明](publishing.md)。
+在 Windows 上，`install-dependency.ps1` 默认使用 `-Installer nsis`，检查 NSIS 版本是否达到 3.11。缺少工具时，脚本会通过 Scoop 安装 `extras/nsis`。已有编译器时，可用 `-NsisPath` 指定 `makensis.exe` 的路径。
 
 ```powershell
 pwsh -NoProfile -File ./install-dependency.ps1
 pwsh -NoProfile -File ./build-native.ps1
 ```
+
+要试用 Nano Installer，请运行 `pwsh -NoProfile -File ./install-dependency.ps1 -Installer nano`。脚本会跳过 NSIS，检查 Nano Installer 是否可用。Nano Installer 需自行安装。PATH 中找不到编译器时会提示，显式传入的 `-NanoInstallerPath` 无效时会报错。[打包](publishing.md#windows-安装包)时也要传入 `-Installer nano`。
 
 原生构建默认生成 Release 版解码、音频和导出库。macOS 同时构建 HDR 模块。产物位于 `artifacts/native/<RID>/Release/`，可通过 `release.ps1 -SkipBuild` 直接复用。使用 `-Configuration Debug` 构建调试用原生库和 CPU 版 Whisper，用 `-RunTests` 运行相应的原生测试。
 

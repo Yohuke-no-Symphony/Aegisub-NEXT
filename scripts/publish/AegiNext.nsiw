@@ -6,6 +6,7 @@ FileVersion=build:string:1.0.0.0
 Tag=build:string:
 Icon=build:path:../../src/AegiNext.Desktop/Assets/AppIcon.ico
 Logo=build:path:../../src/AegiNext.Desktop/Assets/AppIcon-256.png
+License=build:path:../../LICENSE
 
 [Computed]
 AllUsers=Scope == 'AllUsers'
@@ -36,6 +37,7 @@ Accent=#4558CB
 Logo=${Logo}
 
 [Window]
+Icon=${Logo}
 Width=848
 Height=568
 MinWidth=720
@@ -235,6 +237,49 @@ Type=Button
 Scope=Shared
 Parent=Footer
 OnPage=Welcome
+Row=1
+Column=3
+State=Ready
+Action=Next
+Order=200
+Style=Primary
+HorizontalAlignment=Right
+
+[Pages.License]
+Type=License
+Order=15
+Title=GNU General Public License v3
+Title.zh-CN=GNU 通用公共许可证 v3
+Title.ja-JP=GNU 一般公衆利用許諾書 v3
+StepTitle=License
+StepTitle.zh-CN=许可协议
+StepTitle.ja-JP=使用許諾契約
+LicenseFile=${License}
+
+[Controls.LicenseBody]
+Type=Grid
+Page=License
+Rows=Auto,*
+Spacing=14
+
+[Controls.LicenseTitle]
+Type=Text
+Page=License
+Parent=LicenseBody
+Style=Heading
+Binding=PageTitle
+
+[Controls.Agreement]
+Type=LicenseViewer
+Page=License
+Parent=LicenseBody
+Row=1
+
+[Controls.LicenseProceed]
+Type=Button
+Scope=Shared
+Parent=Footer
+OnPage=License
 Row=1
 Column=3
 State=Ready
@@ -449,6 +494,31 @@ Text={{if(Computed.BothShortcuts, 'Desktop · Start menu', if(Task.DesktopShortc
 Text.zh-CN={{if(Computed.BothShortcuts, '桌面 · 开始菜单', if(Task.DesktopShortcut, '仅桌面', if(Task.StartMenuShortcut, '仅开始菜单', '不创建')))}}
 Text.ja-JP={{if(Computed.BothShortcuts, 'デスクトップ・スタートメニュー', if(Task.DesktopShortcut, 'デスクトップのみ', if(Task.StartMenuShortcut, 'スタートメニューのみ', '作成しない')))}}
 
+[Controls.SummaryTasksRow]
+Type=Grid
+Page=Summary
+Parent=SummaryArea
+Order=70
+Columns=136,*
+Condition=Selection.Tasks != ''
+
+[Controls.SummaryTasksLabel]
+Type=Text
+Page=Summary
+Parent=SummaryTasksRow
+Style=SummaryLabel
+Text=Additional tasks
+Text.zh-CN=附加任务
+Text.ja-JP=追加タスク
+
+[Controls.SummaryTasks]
+Type=Text
+Page=Summary
+Parent=SummaryTasksRow
+Column=1
+Style=SummaryValue
+Text={{Selection.Tasks}}
+
 [Controls.SummaryRequiredSpaceRow]
 Type=Grid
 Page=Summary
@@ -589,6 +659,7 @@ Parent=FinishArea
 Order=1
 Style=Heading
 Binding=PageTitle
+HorizontalAlignment=Center
 
 [Controls.Success]
 Type=Icon
@@ -620,20 +691,50 @@ Include=**/*
 Required=aegi-next.exe,aegn-exporter.exe,aegnc.exe,aegn-mcp.exe
 KeepEmptyDirectories=true
 
+[Tasks.AddToPath]
+Name=Add AegiNext command-line tools to PATH
+Name.zh-CN=将 AegiNext 命令行工具添加到 PATH
+Name.ja-JP=AegiNext のコマンドラインツールを PATH に追加
+Selected=false
+
+[Environment.Cli]
+Type=AddToPath
+Target=.
+Condition=Task.AddToPath
+
+[Tasks.AssociateProject]
+Name=Show AegiNext in Open with for .aeginext files
+Name.zh-CN=将 AegiNext 添加到 .aeginext 文件的“打开方式”
+Name.ja-JP=.aeginext ファイルの「プログラムから開く」に AegiNext を追加
+Selected=false
+
+[FileAssociations.Project]
+Name=AegiNext Project
+Extension=.aeginext
+Target=aegi-next.exe
+Icon=aegi-next.exe
+Condition=Task.AssociateProject
+
 [Shortcuts.Desktop]
 Location=Desktop
 Name=AegiNEXT
 Target=aegi-next.exe
+Icon=aegi-next.exe
+WorkingDirectory=.
 
 [Shortcuts.Start]
 Location=StartMenu
 Name=AegiNext/AegiNext
 Target=aegi-next.exe
+Icon=aegi-next.exe
+WorkingDirectory=.
 
 [Shortcuts.Uninstall]
 Location=StartMenu
 Name=AegiNext/Uninstall
 Target=Uninstall.exe
+Icon=Uninstall.exe
+WorkingDirectory=.
 
 [Uninstall]
 CleanupText=Permanently delete settings, personal libraries, presets and downloaded models

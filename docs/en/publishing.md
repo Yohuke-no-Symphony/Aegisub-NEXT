@@ -15,22 +15,28 @@ git tag rel/beta/1.2.3.1
 pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1
 ```
 
-This builds Release and creates a macOS DMG for the host architecture or a Windows x64 Nano Installer installer. Output goes to a fresh `artifacts/releases/<RID>/<timestamp>-<ID>/` directory and is printed on success. Windows ARM64 hosts target x64.
+This builds Release and creates a DMG for the host architecture on macOS or an x64 installer on Windows. Windows uses NSIS by default. Output goes to a fresh `artifacts/releases/<RID>/<timestamp>-<ID>/` directory and is printed on success. Windows ARM64 hosts target x64.
 
 ```powershell
 pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1 -Version 1.2.3.1 -SkipBuild
 ```
 
+On Windows, `release.ps1` builds the installer automatically. Use `-Installer nsis` to select NSIS explicitly or `-Installer nano` to try Nano Installer. No separate `publish.ps1` command is needed.
+
+```powershell
+pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.1 -Installer nano
+```
+
 For ordinary publishing, `-Tag` must point to HEAD. When omitted, a valid release tag is selected from HEAD; distinct release identities require explicit selection. Ordinary publishing fails without a valid tag, usable Git, or complete history. Optional `-Version` must have four numeric components and match the selected tag; it validates the version instead of overriding the tag.
 
-`-SkipBuild` reuses matching native output and still publishes the desktop app, export worker, CLI and MCP server. Use explicit `-FfmpegRoot`, `-SdlRoot`, or `-NanoInstallerPath` when needed; output must be a new directory. Publishing does not install dependencies. Scripts build and package locally; the publisher creates commits, creates/pushes tags, and uploads GitHub Releases.
+`-SkipBuild` reuses matching native output and still publishes the desktop app, export worker, CLI and MCP server. Use `-FfmpegRoot` or `-SdlRoot` for custom SDK paths. Output must be a new directory. Publishing does not install dependencies. The scripts build and package locally. The publisher creates commits, creates and pushes tags, and uploads GitHub Releases.
 
 ## Test packages without a tag
 
-To test packaging before creating a release tag, provide the intended valid tag name explicitly and use `--force`. The PowerShell spelling `-Force` is also supported:
+To test packaging before creating a release tag, pass a valid tag name to `-Tag` and add `-Force`.
 
 ```powershell
-pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.99 --force
+pwsh -NoProfile -File ./release.ps1 -Tag rel/beta/1.2.3.99 -Force
 ```
 
 This mode requires an explicit `-Tag` and packages the current HEAD without creating or moving Git tags. It still rejects an existing tag that points to another commit. Tag format, the `0–65534` range of each numeric component, optional four-component `-Version` matching, and complete Git history remain required.
@@ -83,9 +89,21 @@ Add `-CreateDmg` on macOS or `-CreateInstaller` on Windows. Run on the target OS
 
 ### Windows installer
 
-Install the Nano Installer 1.x CLI and matching Windows x64 templates from the same offline suite. They must support layout 2, protocol 2, computed expressions and uninstall actions. The dependency script checks tool availability. Both `release.ps1` and `publish.ps1 -CreateInstaller` prefer the executable specified by `-NanoInstallerPath`, then search PATH. Before building the app, they check the version, protocol, `layoutVersions` and `templateReady` through `nano-installer --version --json`. They then run `nano-installer validate scripts/publish/AegiNext.nsiw --syntax-only` to catch incompatible compilers even when version numbers match.
+On Windows, `release.ps1` and `publish.ps1 -CreateInstaller` use **NSIS 3.11 or later** by default. Use `-NsisPath` to specify a custom `makensis.exe`. Both packaging tools produce `AegiNext-{ProductVersion}-win-x64-setup.exe`.
 
-The scripts use [AegiNext.nsiw](../../scripts/publish/AegiNext.nsiw) and the validated application tree to produce `AegiNext-{ProductVersion}-win-x64-setup.exe`, then run `nano-installer verify`. For project signing, set `NANO_SIGN_KEY` to a P-256 private key PEM outside the release tree and retain the generated `.exe.sig.json`. Windows code signing requires both `NANO_SIGN_THUMBPRINT` and `NANO_TIMESTAMP_URL`. Before release, test migration from NSIS, subsequent upgrades and removal on an offline Windows x64 machine.
+#### Try Nano Installer
+
+Use `release.ps1 -Installer nano` for a release. When calling `publish.ps1` directly, include both `-CreateInstaller` and `-Installer nano`.
+
+```powershell
+pwsh -NoProfile -File ./publish.ps1 -Tag rel/beta/1.2.3.1 -CreateInstaller -Installer nano
+```
+
+Install the Nano Installer 1.x CLI and matching Windows x64 templates from the same offline suite. They must support layout 2, protocol 2, computed expressions and uninstall actions. The scripts look for `nano-installer` on PATH unless you specify `-NanoInstallerPath`. This path requires `-Installer nano`, which cannot be combined with `-NsisPath`.
+
+Before building the app, the scripts check the version, protocol, `layoutVersions` and `templateReady` through `nano-installer --version --json`. They then run `nano-installer validate scripts/publish/AegiNext.nsiw --syntax-only` to catch incompatible compilers even when version numbers match. If a check fails, packaging stops without switching to NSIS.
+
+The scripts build the installer from [AegiNext.nsiw](../../scripts/publish/AegiNext.nsiw) and the validated application tree, then run `nano-installer verify`. For project signing, set `NANO_SIGN_KEY` to a P-256 private key PEM outside the release tree and retain the generated `.exe.sig.json`. Windows code signing requires both `NANO_SIGN_THUMBPRINT` and `NANO_TIMESTAMP_URL`. Before release, test migration from NSIS, subsequent upgrades and removal on an offline Windows x64 machine.
 
 ## Package contents
 
@@ -97,7 +115,7 @@ The package also includes the self-contained `aegn-mcp` process with the ASP.NET
 
 `publish.ps1` and `release.ps1` automatically inspect `models/koumori/` at the repository root. A missing directory or one containing only a README is skipped. When `manifest.json` is present, publishing validates the schema 1/2/3 runtime files and SHA-256 digests, then copies only the manifest, its referenced ONNX files, frontend/decoder configuration, and the original encoder license for schema 2/3. Checkpoints, READMEs, and training material are excluded. Publishing fails if ONNX or frontend files are present without a manifest, or if the manifest is invalid, a referenced file is missing, or a digest does not match.
 
-Models are placed in `AegiNext/models/koumori/` on Windows and `AegiNext.app/Contents/MacOS/models/koumori/` on macOS, before application signing and Nano Installer/DMG creation. When models are included, `package-manifest.json` adds `Koumori` metadata, model files enter the complete file-hash inventory, and the encoder license is collected with other third-party notices. Publishing scripts do not accept an additional model source parameter.
+Models are placed in `AegiNext/models/koumori/` on Windows and `AegiNext.app/Contents/MacOS/models/koumori/` on macOS, before signing the app and creating the installer or DMG. When models are included, `package-manifest.json` adds `Koumori` metadata, model files enter the complete file-hash inventory, and the encoder license is collected with other third-party notices. Publishing scripts do not accept an additional model source parameter.
 
 Build and clean still leave models alone. For development, copy models manually to `models/koumori/` under the desktop output directory, or select **Specify manually** in automatic timing settings to use an existing model directory. Published packages without bundled models also support a manual directory. Adding models to a macOS `.app` after publishing requires signing and verifying the application again.
 
@@ -114,9 +132,11 @@ The selected FFmpeg SDK must provide H.264, HEVC, VP8, VP9, SVT-AV1, AAC/Opus, a
 
 ## Installers and icons
 
-The Windows wizard supports current-user and all-users installations. The current-user default is `%LOCALAPPDATA%\Programs\AegiNext`. Review the product version, installation folder, scope, shortcuts and available disk information before installing. Close the app, worker and CLI before reinstalling or uninstalling. Reinstallation removes obsolete files owned by the installer. Uninstall preserves extra files in the installation folder.
+Both Windows installers support current-user and all-users installations. The current-user default is `%LOCALAPPDATA%\Programs\AegiNext`. Nano Installer also shows a summary of the version, folder, scope, shortcuts and available disk space before installation. Close the app, worker and CLI before reinstalling or uninstalling. Reinstallation removes obsolete files owned by the installer. Uninstall preserves extra files in the installation folder.
 
-Uninstall keeps personal data by default. To permanently delete **everything in the initiating user's `%APPDATA%\AegiNext` folder**, check the cleanup option and confirm the displayed path. Back up personal libraries, imported fonts, presets and any other files you want to keep first. Cleanup also removes settings and downloaded models. It runs only after a successful uninstall. Silent uninstall, recovery, an already elevated uninstaller and installations shared across both scopes leave the profile intact. The cleanup action never follows a custom profile or workspace path outside this folder.
+When built with `-Installer nano`, the interactive wizard displays the GPLv3 text from the repository's `LICENSE` after the welcome page and requires acceptance. Adding the installation folder to PATH and listing AegiNext under Open with for `.aeginext` files are both opt-in. The user's default application stays unchanged. For silent deployment, use `/AddToPath /Task=AssociateProject` to enable both options or `/NoAddToPath /NoTask=AssociateProject` to disable them. Upgrades keep previous selections when these switches are omitted. `/S` and `--upgrade` skip the license page.
+
+Both uninstallers keep personal data by default. Only Nano Installer offers a cleanup option. To permanently delete **everything in the initiating user's `%APPDATA%\AegiNext` folder**, check the cleanup option and confirm the displayed path. Back up personal libraries, imported fonts, presets and any other files you want to keep first. Cleanup also removes settings and downloaded models. It runs only after a successful uninstall. Silent uninstall, recovery, an already elevated uninstaller and installations shared across both scopes leave the profile intact. The cleanup action never follows a custom profile or workspace path outside this folder.
 
 Silent install accepts `/S /CurrentUser` or `/S /AllUsers`; add `/DesktopShortcut` if desired and place an unquoted `/D=...` last. Synchronous automated uninstall uses the matching scope and `_?=...` last.
 

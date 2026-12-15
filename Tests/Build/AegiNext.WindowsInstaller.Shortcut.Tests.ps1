@@ -18,6 +18,29 @@ BeforeDiscovery {
     $installScope = if ($admin) { 'AllUsers' } else { 'CurrentUser' }
 }
 
+Describe 'AegiNext Nano Installer project' {
+    It 'uses the product artwork and repository agreement, with two opt-in tasks' {
+        $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
+        $source = Get-Content -LiteralPath (Join-Path $repository 'scripts/publish/AegiNext.nsiw') -Raw
+        $lines = $source -split '\r?\n'
+        foreach ($line in @('Icon=build:path:../../src/AegiNext.Desktop/Assets/AppIcon.ico',
+            'Logo=build:path:../../src/AegiNext.Desktop/Assets/AppIcon-256.png',
+            'License=build:path:../../LICENSE', 'LicenseFile=${License}', 'Type=LicenseViewer',
+            'Extension=.aeginext', 'Condition=Task.AssociateProject', 'Condition=Task.AddToPath'))
+        {
+            $lines -ccontains $line | Should -BeTrue
+        }
+        foreach ($name in @('AddToPath', 'AssociateProject'))
+        {
+            $section = ($source -split '(?m)(?=^\[)') | Where-Object { $_.StartsWith("[Tasks.$name]") }
+            $section | Should -Match '(?m)^Selected=false\r?$'
+            $section | Should -Match '(?m)^Name\.zh-CN=\S'
+            $section | Should -Match '(?m)^Name\.ja-JP=\S'
+        }
+        Get-Content -LiteralPath (Join-Path $repository 'LICENSE') -Raw | Should -Match 'GNU GENERAL PUBLIC LICENSE\s+Version 3,'
+    }
+}
+
 Describe 'Native Nano Installer lifecycle for <Mode>' -Tag InstallerIntegration -Skip:(!$ready) -ForEach @(
     @{ Mode = $installScope }
 ) {
@@ -37,6 +60,8 @@ Describe 'Native Nano Installer lifecycle for <Mode>' -Tag InstallerIntegration 
             [IO.Directory]::CreateDirectory($directory) | Out-Null
         }
         $source = Get-Content -LiteralPath (Join-Path $repository 'scripts/publish/AegiNext.nsiw') -Raw
+        Copy-Item -LiteralPath (Join-Path $repository 'LICENSE') -Destination $fixture
+        $source = $source.Replace('Extension=.aeginext', "Extension=.$id")
         $source = $source.Replace('Id=AegiNext', "Id=$id").Replace('Name=AegiNEXT', "Name=$id")
         $source = $source.Replace('Name=AegiNext/', "Name=$id/").Replace('DirectoryName=AegiNext', "DirectoryName=$id")
         if ($source -cnotmatch "(?m)^Id=$id\s*$" -or $source -cnotmatch "(?m)^RegistryId=$id\s*$" -or
@@ -115,6 +140,9 @@ Describe 'Native Nano Installer lifecycle for <Mode>' -Tag InstallerIntegration 
         $menu = Join-Path ([Environment]::GetFolderPath($programs)) $id
         $hive = if ($machine) { [Microsoft.Win32.RegistryHive]::LocalMachine } else { [Microsoft.Win32.RegistryHive]::CurrentUser }
         $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Registry64)
+        $environmentKey = if ($machine) { 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment' } else { 'Environment' }
+        $handler = "Software\Classes\$id.Project"
+        $extension = "Software\Classes\.$id"
         $uninstaller = Join-Path $installation 'Uninstall.exe'
         $receipt = Join-Path $installation '.nano-install.json'
         $profileFixture = New-Item -Path (Join-Path ([Environment]::GetFolderPath('ApplicationData')) $id) -ItemType Directory -ErrorAction Stop
@@ -130,6 +158,23 @@ Describe 'Native Nano Installer lifecycle for <Mode>' -Tag InstallerIntegration 
                 $null = Invoke-InstallerFixture $uninstaller "/S /$Mode _?=$installation"
             }
             $root.DeleteSubKeyTree($registryKey, $false)
+            $root.DeleteSubKeyTree($handler, $false)
+            $root.DeleteSubKeyTree($extension, $false)
+            $environment = $root.OpenSubKey($environmentKey, $true)
+            if ($environment)
+            {
+                try
+                {
+                    $raw = $environment.GetValue('Path', $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                    if ($raw -and ($raw -split ';') -contains $installation)
+                    {
+                        $remaining = @($raw -split ';' | Where-Object { $_ -ne $installation })
+                        if ($remaining.Count) { $environment.SetValue('Path', ($remaining -join ';'), $environment.GetValueKind('Path')) }
+                        else { $environment.DeleteValue('Path') }
+                    }
+                }
+                finally { $environment.Dispose() }
+            }
             foreach ($path in @($shortcut, $menu, $installation))
             {
                 if ($path.Contains($id) -and (Test-Path -LiteralPath $path))
@@ -147,6 +192,35 @@ Describe 'Native Nano Installer lifecycle for <Mode>' -Tag InstallerIntegration 
                 $profileFixture.Delete()
             }
         }
+    }
+
+    It 'retains PATH and Open with choices on upgrade and removes them when disabled or uninstalled' {
+        foreach ($switches in @('/AddToPath /Task=AssociateProject', ''))
+        {
+            Invoke-InstallerFixture $installer "/S /$Mode $switches /D=$installation" | Should -Be 0
+            $environment = $root.OpenSubKey($environmentKey)
+            try { @($environment.GetValue('Path') -split ';' | Where-Object { $_ -eq $installation }).Count | Should -Be 1 }
+            finally { $environment.Dispose() }
+            $candidates = $root.OpenSubKey("$extension\OpenWithProgids")
+            try { $candidates.GetValueNames() | Should -Contain "$id.Project" }
+            finally { $candidates.Dispose() }
+            $command = $root.OpenSubKey("$handler\shell\open\command")
+            try { $command.GetValue('') | Should -BeExactly ('"' + (Join-Path $installation 'aegi-next.exe') + '" "%1"') }
+            finally { $command.Dispose() }
+        }
+        Invoke-InstallerFixture $installer "/S /$Mode /NoAddToPath /NoTask=AssociateProject /D=$installation" | Should -Be 0
+        $root.OpenSubKey($handler) | Should -BeNullOrEmpty
+        $root.OpenSubKey($extension) | Should -BeNullOrEmpty
+        $environment = $root.OpenSubKey($environmentKey)
+        try { ($environment.GetValue('Path') -split ';') | Should -Not -Contain $installation }
+        finally { $environment.Dispose() }
+        Invoke-InstallerFixture $installer "/S /$Mode /AddToPath /Task=AssociateProject /D=$installation" | Should -Be 0
+        Invoke-InstallerFixture $uninstaller "/S /$Mode _?=$installation" | Should -Be 0
+        $root.OpenSubKey($handler) | Should -BeNullOrEmpty
+        $root.OpenSubKey($extension) | Should -BeNullOrEmpty
+        $environment = $root.OpenSubKey($environmentKey)
+        try { ($environment.GetValue('Path') -split ';') | Should -Not -Contain $installation }
+        finally { $environment.Dispose() }
     }
 
     It 'handles optional desktop shortcuts, enabled=<Enabled>' -ForEach @(
@@ -176,6 +250,7 @@ Describe 'Native Nano Installer lifecycle for <Mode>' -Tag InstallerIntegration 
                 {
                     $link.TargetPath | Should -Be (Join-Path $installation 'aegi-next.exe')
                     $link.WorkingDirectory | Should -Be $installation
+                    ($link.IconLocation -split ',\s*0$')[0].Trim('"') | Should -Be (Join-Path $installation 'aegi-next.exe')
                 }
                 finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) | Out-Null }
             }

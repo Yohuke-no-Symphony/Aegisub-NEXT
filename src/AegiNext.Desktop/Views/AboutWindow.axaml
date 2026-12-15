@@ -9,7 +9,7 @@
   <Grid RowDefinitions="Auto,Auto">
     <common:WindowTitleBar Name="AboutTitleBar" Title="{Loc Key=About.Title}" />
     <StackPanel Grid.Row="1" Margin="32,24,32,24" Spacing="16">
-      <Image Name="AboutApplicationIcon" Source="avares://aegi-next/Assets/AppIcon-256.png"
+      <Image Name="AboutApplicationIcon" Source="avares://aegi-next/Assets/AppIcon.ico"
              Width="96" Height="96" HorizontalAlignment="Center"
              AutomationProperties.Name="{Binding ProductName}" />
       <StackPanel Spacing="6">

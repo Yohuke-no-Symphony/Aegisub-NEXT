@@ -138,7 +138,7 @@ pwsh -NoProfile -File ./build-native.ps1
 pwsh -NoProfile -File ./release.ps1 -SkipBuild
 ```
 
-On a tagged release commit, `-SkipBuild` reuses the Release native libraries from the previous step. Run on the target OS to create a macOS DMG or Windows Nano Installer installer under `artifacts/releases/`.
+On a tagged release commit, `-SkipBuild` reuses the Release native libraries from the previous step. Run on the target OS to create a macOS DMG or a Windows installer under `artifacts/releases/`. Windows uses NSIS by default (`-Installer nsis`). To try Nano Installer, add `-Installer nano` to the release command.
 
 See [Building](docs/en/building.md) for setup, launching, and debugging, or [Publishing](docs/en/publishing.md) for packaging.
 
