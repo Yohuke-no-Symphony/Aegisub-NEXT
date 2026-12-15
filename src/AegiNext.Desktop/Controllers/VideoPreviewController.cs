@@ -624,6 +624,11 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             {
                 ThrowIfCommandObsoleteUnderLock(run, operationRevision);
                 run.SeekPreviewState = null;
+                if (run.PauseGeneration is not null)
+                {
+                    run.PauseGeneration = null;
+                    ClearPreparedFramesUnderLock(run, preservePauseHandoff: run.PauseHandoff?.IsHolding == true);
+                }
                 playback = session.PlayAsync();
             }
 
@@ -636,10 +641,6 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
     /// </summary>
     public Task PauseAsync()
     {
-        lock (gate)
-        {
-            CancelPlaybackRangeUnderLock();
-        }
         return ExecuteAsync(async (run, session, operationRevision) =>
         {
             Task pause;
@@ -647,9 +648,10 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             {
                 ThrowIfCommandObsoleteUnderLock(run, operationRevision);
                 pause = Task.WhenAll(SubmitAudioCommandAsync(run, operationRevision, audio => audio.PauseAsync()), session.PauseAsync());
+                run.PauseGeneration = session.Snapshot.Generation;
             }
             await pause.ConfigureAwait(false);
-        }, true);
+        }, invalidate: true, pausing: true);
     }
 
     /// <summary>
@@ -725,7 +727,8 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
         }
     }
 
-    private async Task ExecuteAsync(Func<VideoPreviewRun, VideoPlaybackSession, long, Task> command, bool invalidate)
+    private async Task ExecuteAsync(Func<VideoPreviewRun, VideoPlaybackSession, long, Task> command, bool invalidate,
+        bool pausing = false)
     {
         VideoPreviewRun run;
         Task result;
@@ -740,11 +743,19 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
                 throw new InvalidOperationException("视频尚未就绪。");
             }
 
+            if (pausing)
+            {
+                if (session.Snapshot.State == VideoPlaybackState.PLAYING)
+                {
+                    run.PauseHandoff?.Begin();
+                }
+                CancelPlaybackRangeUnderLock();
+            }
             if (invalidate)
             {
                 revision++;
                 run.ConversionCancellation?.Cancel();
-                ClearPresentationMeasurementUnderLock(run);
+                ClearPresentationMeasurementUnderLock(run, pausing);
             }
 
             presentationRevision = revision;
@@ -759,6 +770,17 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
         {
             await result.ConfigureAwait(false);
             await DispatchAsync(run, null, null, false, run.Token, presentationRevision).ConfigureAwait(false);
+        }
+        catch (Exception) when (pausing)
+        {
+            lock (gate)
+            {
+                if (operationRevision == commandSequence && presentationRevision == revision)
+                {
+                    run.EndPauseHandoff();
+                }
+            }
+            throw;
         }
         finally
         {
@@ -822,6 +844,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
                 }
 
                 run.Error = error;
+                run.EndPauseHandoff();
                 run.FirstPresentation.TrySetException(error);
                 PulsePresentationUnderLock(run);
             }
@@ -895,6 +918,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             var dispatched = dispatch(() =>
             {
                 VideoPreviewSnapshot snapshot;
+                PlaybackPauseHandoff? handoff = null;
                 lock (gate)
                 {
                     snapshot = GetSnapshotUnderLock();
@@ -927,6 +951,14 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
                     }
                     if (identity is { } delivery && frame is not null)
                     {
+                        if (snapshot.State == VideoPlaybackState.PLAYING)
+                        {
+                            if (run.PauseHandoff is null or { IsHolding: true })
+                            {
+                                run.PauseHandoff = new(run.PauseHandoff);
+                            }
+                            handoff = run.PauseHandoff;
+                        }
                         snapshot = snapshot with
                         {
                             PresentedFrameTime = delivery.Time,
@@ -939,6 +971,7 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
 
                 present(new(snapshot, frame, clear)
                 {
+                    PauseHandoff = handoff,
                     PlaybackPresentationLifetime = snapshot.State == VideoPlaybackState.PLAYING && frame is not null && identity is { } accepted
                         ? accepted.PreparationToken : default
                 });
@@ -1035,14 +1068,14 @@ public sealed partial class VideoPreviewController : IAsyncDisposable
             ReferenceEquals(run.Session, delivery.Session) && delivery.Session.Snapshot.Generation == delivery.Generation && revision == delivery.Revision;
     }
 
-    private static void ClearPresentationMeasurementUnderLock(VideoPreviewRun? run)
+    private static void ClearPresentationMeasurementUnderLock(VideoPreviewRun? run, bool pausing = false)
     {
         if (run is null)
         {
             return;
         }
 
-        ClearPreparedFramesUnderLock(run);
+        ClearPreparedFramesUnderLock(run, pausing);
         run.PresentedFrameTime = null;
         run.PresentedFrameEnd = null;
         run.PresentedAtPosition = null;

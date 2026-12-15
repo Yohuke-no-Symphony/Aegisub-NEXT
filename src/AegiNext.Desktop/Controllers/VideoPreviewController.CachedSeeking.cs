@@ -10,14 +10,19 @@ public sealed partial class VideoPreviewController
 
     private void CaptureSeekPreviewStateUnderLock(VideoPreviewRun run, VideoPlaybackSession session, MediaTime target)
     {
+        run.SeekPreviewState = CaptureTargetPreviewStateUnderLock(run, target);
+        run.SeekPreviewGeneration = session.Snapshot.Generation;
+        run.SeekPreviewRevision = revision;
+    }
+
+    private static ProjectPreviewState? CaptureTargetPreviewStateUnderLock(VideoPreviewRun run, MediaTime target)
+    {
         var state = run.CachedConverter?.CaptureState();
-        run.SeekPreviewState = state is null ? null : state with
+        return state is null ? null : state with
         {
             TargetTime = target - (state.Document.Media?.MediaOrigin ?? MediaTime.Zero),
             EvaluateAtTarget = true
         };
-        run.SeekPreviewGeneration = session.Snapshot.Generation;
-        run.SeekPreviewRevision = revision;
     }
 
     private Task StartCachedPreviewUnderLock(VideoPreviewRun run, VideoPlaybackSession session, MediaTime target,

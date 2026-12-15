@@ -1,6 +1,7 @@
 using AegiNext.Media.Preview;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.Rendering;
 
 namespace AegiNext.Desktop.Controllers;
 
@@ -15,6 +16,7 @@ public sealed record VideoPreviewUpdate(VideoPreviewSnapshot Snapshot, SdrVideoF
     public bool IsInteractiveComposition { get; init; }
     internal bool ComposeOnCanvas { get; init; }
     internal CancellationToken PlaybackPresentationLifetime { get; init; }
+    internal PlaybackPauseHandoff? PauseHandoff { get; init; }
     public bool IsTransientPreview { get; init; }
     public MediaTime? SourceFrameTime { get; init; }
     public MediaTime? SourceFrameEnd { get; init; }

@@ -291,7 +291,8 @@ internal sealed partial class PreviewPanelView : UserControl, IWorkbenchPanelVie
             var start = sourceTime is { } time ? time - origin : (MediaTime?)null;
             var end = sourceEnd is { } next ? next - origin : (MediaTime?)null;
             canvas.PresentComposite(frame, update.BackgroundFrame ?? frame, update.CompositionTime ?? start,
-                update.CompositionDocument, update.IsInteractiveComposition, start, end, update.ComposeOnCanvas, update.PlaybackPresentationLifetime);
+                update.CompositionDocument, update.IsInteractiveComposition, start, end, update.ComposeOnCanvas,
+                update.PlaybackPresentationLifetime, update.PauseHandoff);
         }
         canvas.PlaybackActive = update.Snapshot.State == AegiNext.Media.Playback.VideoPlaybackState.PLAYING;
     }

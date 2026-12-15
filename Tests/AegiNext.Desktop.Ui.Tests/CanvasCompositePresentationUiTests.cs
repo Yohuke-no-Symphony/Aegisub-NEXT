@@ -1,6 +1,7 @@
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Rendering;
 using AegiNext.Media.Preview;
 using AegiNext.Rendering.Projects;
 using Avalonia;
@@ -16,6 +17,102 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class CanvasCompositePresentationUiTests
 {
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PauseKeepsTheLastCompleteSceneUntilTheExactFrameIsDrawable(bool composeOnCanvas)
+    {
+        using var canvas = new EffectCanvasControl { PlaybackActive = true };
+        using var generation = new CancellationTokenSource();
+        var handoff = new PlaybackPauseHandoff();
+        var start = new MediaTime(100, 1000);
+        var paused = new MediaTime(125, 1000);
+        var end = new MediaTime(140, 1000);
+        var layer = new ProjectLayer
+        {
+            Kind = LayerKind.SHAPE, Shape = new(ShapeKind.RECTANGLE, 40, 40),
+            Transform = new(20, 20), Fill = new(0, 0, 1), Start = start, End = new(115, 1000)
+        };
+        var document = new ProjectDocument { Width = 100, Height = 100, Layers = [layer] };
+        var initial = Frame(0, 255, 0);
+        canvas.SetScene(document, null, MediaTime.Zero);
+        canvas.PresentComposite(initial, initial, MediaTime.Zero, document, false, MediaTime.Zero, start);
+        using (var green = Render(canvas))
+        {
+            Assert.Equal(SKColors.Lime, green.GetPixel(35, 35));
+        }
+
+        var background = Frame(255, 0, 0);
+        var playing = composeOnCanvas ? background : Frame(0, 0, 255);
+        canvas.SetScene(document, null, start);
+        canvas.PresentComposite(playing, background, start, document, false, start, end, composeOnCanvas, generation.Token, handoff);
+        using (var submitted = Render(canvas))
+        {
+            await DrainAsync(canvas);
+        }
+        AssertPlaybackPixels();
+
+        handoff.Begin();
+        generation.Cancel();
+        canvas.SetScene(document, null, paused);
+        AssertPlaybackPixels();
+        canvas.PlaybackActive = false;
+        AssertPlaybackPixels();
+        await DrainAsync(canvas);
+        AssertPlaybackPixels();
+        Assert.True(handoff.IsHolding);
+
+        var exact = Frame(255, 255, 0);
+        canvas.PresentComposite(exact, exact, paused, document, false, start, end);
+        using var result = Render(canvas);
+        Assert.False(handoff.IsHolding);
+        Assert.Equal(SKColors.Yellow, result.GetPixel(35, 35));
+        Assert.Equal(SKColors.Yellow, result.GetPixel(85, 85));
+
+        void AssertPlaybackPixels()
+        {
+            using var displayed = Render(canvas);
+            Assert.Equal(SKColors.Blue, displayed.GetPixel(35, 35));
+            Assert.Equal(composeOnCanvas ? SKColors.Red : SKColors.Blue, displayed.GetPixel(85, 85));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task PauseWaitsForRecompositionAndDiscardsAnObsoleteSelectionRevision()
+    {
+        using var canvas = new EffectCanvasControl { PlaybackActive = true };
+        using var generation = new CancellationTokenSource();
+        var handoff = new PlaybackPauseHandoff();
+        var start = new MediaTime(1);
+        var paused = new MediaTime(1015, 1000);
+        var layer = new ProjectLayer
+        {
+            Kind = LayerKind.SHAPE, Shape = new(ShapeKind.RECTANGLE, 20, 20),
+            Fill = new(0, 0, 1), End = new(2)
+        };
+        var document = new ProjectDocument { Width = 100, Height = 100, Layers = [layer] };
+        var playing = Frame(255, 0, 0);
+        canvas.SetScene(document, layer, start);
+        canvas.PresentComposite(playing, playing, start, document, false, start, new(2), false, generation.Token, handoff);
+        using var first = Render(canvas);
+        handoff.Begin();
+        generation.Cancel();
+        canvas.PlaybackActive = false;
+        canvas.SetScene(document, layer, paused);
+        var precise = Frame(255, 255, 0);
+        canvas.PresentComposite(precise, precise, start, document, false, start, new(2));
+        using var pending = Render(canvas);
+        Assert.Equal(SKColors.Red, pending.GetPixel(85, 85));
+        Assert.True(handoff.IsHolding);
+        canvas.SetScene(document, layer with { }, paused);
+        using var second = Render(canvas);
+        await DrainAsync(canvas);
+        using var final = Render(canvas);
+        Assert.Equal(SKColors.Yellow, final.GetPixel(85, 85));
+        Assert.False(handoff.IsHolding);
+        Assert.Equal(canvas.PreviewSequence, canvas.PresentedPreviewSequence);
+    }
+
     [AvaloniaFact]
     public async Task AcceptedPlaybackKeepsVideoAndOverlayAtSourceTimeWhenTheUiClockHasAdvanced()
     {

@@ -31,6 +31,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
     private long previewSequence;
     private long presentedPreviewSequence;
     private long sceneRevision;
+    private long scheduledSceneRevision;
     private MediaTime? compositeTime;
     private MediaTime? compositePresentationTime;
     private MediaTime? compositePresentationEnd;
@@ -661,7 +662,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
 
     internal void PresentComposite(SdrVideoFrame frame, SdrVideoFrame background, MediaTime? evaluationTime,
         ProjectDocument? evaluationDocument, bool interactive, MediaTime? presentationTime, MediaTime? presentationEnd,
-        bool composeOnCanvas, CancellationToken playbackPresentationLifetime = default)
+        bool composeOnCanvas, CancellationToken playbackPresentationLifetime = default, PlaybackPauseHandoff? pauseHandoff = null)
     {
         compositeTime = videoTime = evaluationTime ?? position;
         compositePresentationTime = presentationTime;
@@ -671,6 +672,10 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         compositeInteractive = interactive;
         compositeOnCanvas = composeOnCanvas;
         this.playbackPresentationLifetime = playbackPresentationLifetime;
+        if (pauseHandoff is not null || playbackHandoff?.IsHolding != true)
+        {
+            playbackHandoff = pauseHandoff;
+        }
         PresentVideo(background);
     }
 
@@ -744,7 +749,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         ObjectDisposedException.ThrowIf(disposed, this);
         sceneRevision++;
         video = frame;
-        if (sceneSurface.Bitmap is null && !compositeOnCanvas)
+        if (sceneSurface.Bitmap is null && !compositeOnCanvas && playbackHandoff?.IsHolding != true)
         {
             PresentSceneSurface(frame, frame);
         }
@@ -929,7 +934,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
     {
         if (!compositeOnCanvas && CanReuseComposite(sceneDocument) && compositeFrame is { } presentedFrame)
         {
-            if (!ReferenceEquals(renderedVideo, presentedFrame))
+            if (!ReferenceEquals(renderedVideo, presentedFrame) || playbackHandoff?.IsHolding == true)
             {
                 previewSequence++;
                 PresentSceneSurface(presentedFrame, presentedFrame);
@@ -947,7 +952,8 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         var editingLayerId = editingPose ? selected?.Id : null;
         if (ReferenceEquals(renderedDocument, document) && ReferenceEquals(scheduledDraft, draft) && ReferenceEquals(scheduledMaskDraft, maskDraft) && renderedPosition == target &&
             ReferenceEquals(renderedVideo, video) && renderedSize == size && scheduledEditingPose == editingPose &&
-            scheduledEditingLayerId == editingLayerId && scheduledInteractive == interactive)
+            scheduledEditingLayerId == editingLayerId && scheduledInteractive == interactive &&
+            (scheduledSceneRevision == sceneRevision || presentedPreviewSequence == previewSequence))
         {
             return;
         }
@@ -960,9 +966,10 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
         scheduledEditingPose = editingPose;
         scheduledEditingLayerId = editingLayerId;
         scheduledInteractive = interactive;
+        scheduledSceneRevision = sceneRevision;
         previewScheduler ??= new(result => Dispatcher.UIThread.Post(() =>
         {
-            if (disposed || result.Request.Sequence != previewSequence || result.Request.SceneRevision != sceneRevision)
+            if (disposed || result.Request.Sequence != previewSequence || result.Request.SceneRevision != sceneRevision || WaitingForPauseFrame)
             {
                 return;
             }

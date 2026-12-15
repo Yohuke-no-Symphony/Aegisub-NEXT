@@ -62,16 +62,21 @@ public sealed partial class VideoPreviewController
                 bool continuousPlayback;
                 lock (gate)
                 {
-                    seekState = run.SeekPreviewGeneration == presentation.Generation && session.Snapshot.State != VideoPlaybackState.PLAYING
+                    var playback = session.Snapshot;
+                    seekState = run.SeekPreviewGeneration == presentation.Generation && playback.State != VideoPlaybackState.PLAYING
                         ? run.SeekPreviewState : null;
                     if (seekState is not null && run.SeekPreviewRevision != revision)
                     {
                         continue;
                     }
+                    if (playback.State == VideoPlaybackState.PAUSED && run.PauseGeneration == presentation.Generation &&
+                        playback.Generation == presentation.Generation)
+                    {
+                        seekState = CaptureTargetPreviewStateUnderLock(run, playback.Position);
+                    }
                     identity = new(session, presentation.Generation, revision,
                         presentation.PositionedFrame.Time, presentation.PositionedFrame.NextFrameTime,
                         run.PreparationCancellation.Token);
-                    var playback = session.Snapshot;
                     continuousPlayback = playback.State == VideoPlaybackState.PLAYING && !presentation.PositionedFrame.ReachedEnd;
                     run.Diagnostics.Candidates++;
                     RefreshPreparationLeadUnderLock(run, session);
@@ -322,11 +327,15 @@ public sealed partial class VideoPreviewController
         previous.TrySetResult();
     }
 
-    private static void ClearPreparedFramesUnderLock(VideoPreviewRun? run)
+    private static void ClearPreparedFramesUnderLock(VideoPreviewRun? run, bool preservePauseHandoff = false)
     {
         if (run is null)
         {
             return;
+        }
+        if (!preservePauseHandoff)
+        {
+            run.EndPauseHandoff();
         }
         run.PreparationCancellation.Cancel();
         run.PreparationCancellation.Dispose();

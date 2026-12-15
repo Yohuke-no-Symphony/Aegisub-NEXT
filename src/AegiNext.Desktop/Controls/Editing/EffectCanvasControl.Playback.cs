@@ -15,6 +15,9 @@ public sealed partial class EffectCanvasControl
     private SdrVideoFrame? displayedSourceFrame;
     private bool compositeOnCanvas;
     private CancellationToken playbackPresentationLifetime;
+    private PlaybackPauseHandoff? playbackHandoff;
+    private PlaybackPauseHandoff? retiringHandoff;
+    private bool WaitingForPauseFrame => playbackHandoff?.IsHolding == true && playbackPresentationLifetime.CanBeCanceled;
     private long lastPlaybackProbe;
 
     internal bool CanComposePlaybackOnCanvas { get; private set; }
@@ -23,10 +26,15 @@ public sealed partial class EffectCanvasControl
 
     private void DrawScenePresentation(DrawingContext context, Rect board, ProjectDocument sceneDocument)
     {
+        if (playbackHandoff is { IsHolding: true } active && (!MatchesCompositeScene(sceneDocument) || HasActiveDrag))
+        {
+            active.End();
+            playbackPresenter?.ReleasePresentation(active);
+            playbackHandoff = null;
+        }
         if (CanComposePlaybackOnCanvas && compositeFrame is { } frame && TryGetCanvasPlaybackTime(sceneDocument, out var evaluated))
         {
-            context.Custom(new PlaybackCanvasDrawOperation(playbackPresenter!, board, sceneDocument,
-                evaluated, frame, directory, fontCatalog, FrameDrawn, playbackPresentationLifetime));
+            DrawPlayback(context, board, sceneDocument, frame, evaluated);
             if (!ReferenceEquals(renderedVideo, frame))
             {
                 renderedVideo = frame;
@@ -35,13 +43,21 @@ public sealed partial class EffectCanvasControl
             return;
         }
 
-        PresentScene(sceneDocument);
+        if (!WaitingForPauseFrame)
+        {
+            PresentScene(sceneDocument);
+        }
+        if (playbackHandoff is { IsHolding: true } && CanComposePlaybackOnCanvas)
+        {
+            DrawPlayback(context, board, sceneDocument, null, default);
+            return;
+        }
         if (sceneSurface.Bitmap is { } bitmap)
         {
             context.DrawImage(bitmap, new Rect(bitmap.Size), board);
-            if (FrameDrawn is { } drawn && displayedSourceFrame is { } presented)
+            if ((FrameDrawn is not null || retiringHandoff?.IsHolding == true) && displayedSourceFrame is { } presented)
             {
-                context.Custom(new PlaybackFrameDrawMarker(board, presented, drawn));
+                context.Custom(new PlaybackFrameDrawMarker(board, presented, FrameDrawn, retiringHandoff, playbackPresenter));
             }
         }
         if (!CanComposePlaybackOnCanvas && video is not null &&
@@ -49,8 +65,19 @@ public sealed partial class EffectCanvasControl
         {
             lastPlaybackProbe = Stopwatch.GetTimestamp();
             playbackPresenter ??= new(OnPlaybackAvailabilityChanged);
-            context.Custom(new PlaybackCanvasDrawOperation(playbackPresenter, board, sceneDocument, default, null, directory, null, null));
+            context.Custom(new PlaybackCanvasDrawOperation(playbackPresenter, board, new(sceneDocument, default, null, directory, null, null)));
         }
+    }
+
+    private void DrawPlayback(DrawingContext context, Rect board, ProjectDocument sceneDocument, SdrVideoFrame? frame, MediaTime time)
+    {
+        var presenter = playbackPresenter!;
+        var input = new PlaybackCanvasFrame(sceneDocument, time, frame, directory, fontCatalog, playbackHandoff);
+        if (playbackHandoff is not null && presenter.FindPresentation(input) is null && sceneSurface.Bitmap is { } bitmap)
+        {
+            context.DrawImage(bitmap, new Rect(bitmap.Size), board);
+        }
+        context.Custom(new PlaybackCanvasDrawOperation(presenter, board, input, FrameDrawn, playbackPresentationLifetime));
     }
 
     internal bool TryGetCanvasPlaybackTime(ProjectDocument sceneDocument, out MediaTime evaluationTime)
@@ -68,6 +95,11 @@ public sealed partial class EffectCanvasControl
     {
         sceneSurface.Present(pixels);
         displayedSourceFrame = source;
+        if (playbackHandoff is { IsHolding: true } handoff && !playbackPresentationLifetime.CanBeCanceled)
+        {
+            retiringHandoff = handoff;
+            playbackHandoff = null;
+        }
     }
 
     private void OnPlaybackAvailabilityChanged(PlaybackCanvasPresenter sender, bool available)
@@ -87,6 +119,10 @@ public sealed partial class EffectCanvasControl
 
     private void ResetPlaybackPresenter()
     {
+        playbackHandoff?.End();
+        playbackHandoff = null;
+        retiringHandoff?.End();
+        retiringHandoff = null;
         playbackPresenter?.Dispose();
         playbackPresenter = null;
         lastPlaybackProbe = 0;

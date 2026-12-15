@@ -34,6 +34,8 @@ internal sealed class VideoPreviewRun : IDisposable
     internal MediaTime? PresentedAtPosition { get; set; }
     internal long? PresentedGeneration { get; set; }
     internal long? PresentedRevision { get; set; }
+    internal PlaybackPauseHandoff? PauseHandoff { get; set; }
+    internal long? PauseGeneration { get; set; }
     internal ICachedVideoPreviewConverter? CachedConverter { get; set; }
     internal SynchronousMediaWorker? ConversionWorker { get; set; }
     internal Task CachedPreviewOperation { get; set; } = Task.CompletedTask;
@@ -58,6 +60,13 @@ internal sealed class VideoPreviewRun : IDisposable
     internal MediaTime? PresentedFrameEnd { get; set; }
     internal Task Pump { get; set; } = Task.CompletedTask;
     internal TaskCompletionSource<bool> Resume { get; set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal void EndPauseHandoff()
+    {
+        PauseHandoff?.End();
+        PauseHandoff = null;
+        PauseGeneration = null;
+    }
 
     internal VideoPlaybackSession? Session
     {
