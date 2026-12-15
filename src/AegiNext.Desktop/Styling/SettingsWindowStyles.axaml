@@ -1,4 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:inputs="using:AegiNext.Desktop.Controls"
         xmlns:common="using:AegiNext.Desktop.Controls.Common">
   <Style Selector="Border.card.settings-group">
     <Setter Property="Padding" Value="16,6" />
@@ -28,11 +29,10 @@
     <Setter Property="Foreground" Value="{DynamicResource PreviewForeground}" />
     <Setter Property="Margin" Value="0,0,12,0" />
   </Style>
-  <Style Selector="common|PropertyRowControl.setting-row ComboBox">
+  <Style Selector="common|PropertyRowControl.setting-row > ComboBox,
+                   common|PropertyRowControl.setting-row > NumericUpDown,
+                   common|PropertyRowControl.setting-row > inputs|ColorDraftInput">
     <Setter Property="Width" Value="240" />
-  </Style>
-  <Style Selector="common|PropertyRowControl.setting-row NumericUpDown">
-    <Setter Property="Width" Value="160" />
   </Style>
   <Style Selector="ToggleSwitch.settings-switch">
     <Setter Property="OnContent" Value="" />

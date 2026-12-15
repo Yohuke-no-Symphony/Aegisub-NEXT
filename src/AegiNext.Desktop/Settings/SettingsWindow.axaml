@@ -154,7 +154,24 @@
         </ListBox>
       </Border>
       <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Margin="24,20">
-        <TextBlock Name="PageTitle" Margin="0,0,0,16" Classes="heading" Text="{Binding PageTitle}" FontSize="22" FontWeight="SemiBold" />
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Height="{StaticResource WorkbenchControlHeight}" Margin="0,0,0,16">
+          <TextBlock Name="PageTitle" Classes="heading" Text="{Binding PageTitle}" FontSize="22"
+                     FontWeight="SemiBold" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Name="ResetColorsButton" HorizontalAlignment="Right" VerticalAlignment="Center"
+                  IsVisible="{Binding IsColorsVisible}" Command="{Binding Colors.ResetColorsCommand}">
+            <controls:IconText Text="{Loc Key=Settings.ResetColors}" IconKey="ResetColors" />
+          </Button>
+          <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsAudioAnalysisVisible}">
+            <Button Name="ApplyAudioRecipeButton" VerticalAlignment="Center"
+                    IsVisible="{Binding AudioAnalysis.AdvancedMode}" Command="{Binding AudioAnalysis.ApplyCommand}">
+              <controls:IconText Text="{Loc Key=Settings.AudioApplyRecipe}" IconKey="Refresh" />
+            </Button>
+            <Button Grid.Column="1" Name="ResetAudioAnalysisButton" VerticalAlignment="Center"
+                    Command="{Binding AudioAnalysis.ResetCommand}">
+              <controls:IconText Text="{Loc Key=Settings.AudioReset}" IconKey="Reset" />
+            </Button>
+          </Grid>
+        </Grid>
         <ScrollViewer Grid.Row="1" Name="AppearancePage" IsVisible="{Binding IsAppearanceVisible}"
                       HorizontalScrollBarVisibility="Disabled">
           <StackPanel Spacing="16">

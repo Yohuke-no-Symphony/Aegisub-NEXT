@@ -160,10 +160,8 @@
           </common:PropertyRowControl>
           <TextBlock Text="{Binding RecipeDescription}" Classes="field settings-detail" />
           <TextBlock Text="{Loc Key=Settings.AudioRecipeRangeHelp}" Classes="field settings-detail" />
-          <Button Name="ApplyAudioRecipeButton" Margin="0,4,0,6" Content="{Loc Key=Settings.AudioApplyRecipe}" Command="{Binding ApplyCommand}" HorizontalAlignment="Right" />
         </StackPanel>
       </Border>
-      <Button Name="ResetAudioAnalysisButton" Content="{Loc Key=Settings.AudioReset}" Command="{Binding ResetCommand}" HorizontalAlignment="Right" />
     </StackPanel>
   </ScrollViewer>
 </UserControl>

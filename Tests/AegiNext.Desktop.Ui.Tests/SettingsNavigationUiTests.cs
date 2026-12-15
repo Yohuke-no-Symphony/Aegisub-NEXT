@@ -86,7 +86,7 @@ public sealed class SettingsNavigationUiTests
                 var tasks = UiTestActions.Find<AegiNext.Desktop.Controls.NumericDraftInput>(window, "MaximumConcurrentTasksInput");
                 var updates = UiTestActions.Find<ToggleSwitch>(window, "AutoCheckUpdatesInput");
                 Assert.Equal(240, theme.Bounds.Width);
-                Assert.Equal(160, tasks.Bounds.Width);
+                Assert.Equal(theme.Bounds.Width, tasks.Bounds.Width);
                 Assert.Equal(40, updates.Bounds.Width);
                 var rightEdge = Right(theme);
                 Assert.Equal(rightEdge, Right(tasks), 1);
@@ -103,6 +103,8 @@ public sealed class SettingsNavigationUiTests
                 var decoder = UiTestActions.Find<ComboBox>(window, "PreviewDecodeModeCombo");
                 var delay = UiTestActions.Find<AegiNext.Desktop.Controls.NumericDraftInput>(window, "AudioExtraDelayInput");
                 var audition = UiTestActions.Find<AegiNext.Desktop.Controls.NumericDraftInput>(window, "SubtitleAuditionMillisecondsInput");
+                Assert.Equal(decoder.Bounds.Width, delay.Bounds.Width);
+                Assert.Equal(decoder.Bounds.Width, audition.Bounds.Width);
                 Assert.Equal(Right(decoder), Right(delay), 1);
                 Assert.Equal(Right(decoder), Right(audition), 1);
                 Assert.True(audition.IsEffectivelyVisible);
