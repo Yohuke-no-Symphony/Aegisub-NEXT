@@ -10,6 +10,7 @@ using AegiNext.Desktop.EffectLibrary.Styles;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -337,6 +338,9 @@ public sealed class SubtitleStyleGroupingUiTests
             if (section is not null)
             {
                 Assert.Same(header, section.Header);
+                var headerSite = Assert.Single(header.GetVisualAncestors().OfType<ToggleButton>(), button => button.Name == "PART_HeaderSite");
+                var gap = BoundsIn(groups[index], section).Top - BoundsIn(headerSite, section).Bottom;
+                Assert.Equal((double)section.FindResource("WorkbenchGapSmall")!, gap, 3);
                 continue;
             }
             var container = Assert.IsType<Border>(groups[index].Children[0]);

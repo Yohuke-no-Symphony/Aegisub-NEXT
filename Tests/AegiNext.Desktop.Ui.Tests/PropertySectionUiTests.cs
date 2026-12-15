@@ -49,6 +49,16 @@ public sealed class PropertySectionUiTests
             Assert.Equal(!initiallyExpanded, section.IsExpanded);
             Assert.Equal("unfinished", input.RawText);
             window.UpdateLayout();
+            if (section.IsExpanded)
+            {
+                var headerBottom = header.TranslatePoint(new(0, header.Bounds.Height), section)!.Value.Y;
+                var inputTop = input.TranslatePoint(default, section)!.Value.Y;
+                Assert.Equal((double)section.FindResource("WorkbenchGapSmall")!, inputTop - headerBottom, 3);
+            }
+            else
+            {
+                Assert.Equal(header.Bounds.Height, section.Bounds.Height, 3);
+            }
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             using var foldedFrame = window.CaptureRenderedFrame();
             window.MouseDown(point, MouseButton.Left);
