@@ -39,7 +39,9 @@ public sealed class WindowTitleBarLayout : Panel
         var title = Children[2];
         var right = Children[3];
         right.Measure(availableSize);
-        var rightWidth = right.DesiredSize.Width;
+        var rightWidth = right is ContentControl { Content: TitleBarActions { IsVisible: true } actions }
+            ? actions.MeasureWidestGroup(availableSize)
+            : right.DesiredSize.Width;
         var rightSpacing = rightWidth > 0 ? CONTENT_SPACING : 0;
         var contentWidth = Math.Max(0, availableSize.Width - rightWidth - rightSpacing);
         if (center is ContentControl { Content: TitleBarNavigation navigation } && menu is ContentControl { Content: null })
@@ -50,7 +52,7 @@ public sealed class WindowTitleBarLayout : Panel
             var start = title.DesiredSize.Width + CONTENT_SPACING * 2;
             var midpoint = WindowMidpoint(availableSize.Width);
             var room = Math.Min(midpoint - start, contentWidth - midpoint);
-            navigation.Fit(Math.Max(0, room * 2), availableSize.Height);
+            navigation.Fit(center, Math.Max(0, room * 2), availableSize.Height);
             center.Measure(new(Math.Max(0, contentWidth - start), availableSize.Height));
             return new(start + center.DesiredSize.Width + rightSpacing + rightWidth,
                 Math.Max(title.DesiredSize.Height, Math.Max(center.DesiredSize.Height, right.DesiredSize.Height)));

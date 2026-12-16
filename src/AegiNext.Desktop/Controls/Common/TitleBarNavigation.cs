@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 
 namespace AegiNext.Desktop.Controls.Common;
@@ -19,7 +18,7 @@ public sealed class TitleBarNavigation : ListBox
         InvalidateMeasure();
     }
 
-    internal void Fit(double centeredWidth, double height)
+    internal void Fit(Control presenter, double centeredWidth, double height)
     {
         if (IsCompact && centeredWidth < expandedWidth)
         {
@@ -27,8 +26,8 @@ public sealed class TitleBarNavigation : ListBox
         }
 
         Classes.Remove("compact");
-        Measure(new(double.PositiveInfinity, height));
-        expandedWidth = DesiredSize.Width;
+        presenter.Measure(new(double.PositiveInfinity, height));
+        expandedWidth = presenter.DesiredSize.Width;
         Classes.Set("compact", expandedWidth > centeredWidth);
     }
 }

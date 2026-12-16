@@ -7,6 +7,7 @@ using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Styling;
+using AegiNext.Desktop.Windowing;
 using AegiNext.Export.Presets;
 using Avalonia;
 using Avalonia.Controls.Presenters;
@@ -159,6 +160,70 @@ public sealed class LibraryBrowserUiTests
                 }
             }
             Assert.True(UiTestActions.Find<ScrollViewer>(window, "EffectPreviewScrollViewer").AllowAutoHide);
+        }
+        finally
+        {
+            window.CloseImmediately();
+            await window.DisposalCompletion;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("zh-CN", 1100, EffectLibraryPage.STYLES)]
+    [InlineData("en-US", 1280, EffectLibraryPage.STYLES)]
+    [InlineData("ja-JP", 1280, EffectLibraryPage.TRANSFER)]
+    public async Task WindowsTitleBarTabsKeepTheirPositionAndLabelsWhenSwitchingPages(
+        string language, int width, EffectLibraryPage initialPage)
+    {
+        using var environment = new UiTestEnvironment();
+        Localization.SetLanguage(language);
+        var window = new EffectLibraryWindow { Width = width };
+        using var chrome = new WindowsWindowChrome(window, window.TitleBar);
+        try
+        {
+            window.SelectPage(initialPage);
+            window.Show();
+            var navigation = UiTestActions.Find<ListBox>(window, "Navigation");
+            var labels = navigation.GetVisualDescendants().OfType<TextBlock>().ToArray();
+            Assert.Equal(5, labels.Length);
+            EffectLibraryPage[] pages =
+            [
+                EffectLibraryPage.EFFECTS, EffectLibraryPage.STYLES, EffectLibraryPage.VOICES,
+                EffectLibraryPage.EXPORT_PRESETS, EffectLibraryPage.TRANSFER, EffectLibraryPage.STYLES
+            ];
+            foreach (var (targetLanguage, targetWidth, expanded) in new[]
+                     {
+                         (language, width, false), (language, 1800, true), (language, width, false), ("zh-CN", 1280, true)
+                     })
+            {
+                Localization.SetLanguage(targetLanguage);
+                window.Width = targetWidth;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var bounds = new Rect(navigation.TranslatePoint(default, window)!.Value, navigation.Bounds.Size);
+                var targets = navigation.Items.Cast<ListBoxItem>().ToDictionary(
+                    item => Assert.IsType<EffectLibraryPage>(item.DataContext),
+                    item => item.TranslatePoint(new Rect(item.Bounds.Size).Center, window)!.Value);
+                Assert.All(labels, label => Assert.Equal(expanded, label.IsEffectivelyVisible));
+                foreach (var page in pages)
+                {
+                    var point = targets[page];
+                    window.MouseMove(point);
+                    window.MouseDown(point, MouseButton.Left);
+                    window.MouseUp(point, MouseButton.Left);
+                    Dispatcher.UIThread.RunJobs();
+                    await window.ViewModel.NavigationCompletion;
+                    window.UpdateLayout();
+                    Assert.Equal(page, window.CurrentPage);
+                    Assert.Equal(bounds, new Rect(navigation.TranslatePoint(default, window)!.Value, navigation.Bounds.Size));
+                    Assert.All(labels, label => Assert.Equal(expanded, label.IsEffectivelyVisible));
+                    if (page == EffectLibraryPage.TRANSFER)
+                    {
+                        var right = window.ClientSize.Width - window.TitleBar.CaptionInsets.Right;
+                        Assert.True(window.TitleBar.IsDragRegion(new(right - 20, window.TitleBar.Bounds.Height / 2)));
+                    }
+                }
+            }
         }
         finally
         {

@@ -7,6 +7,7 @@ using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -90,6 +91,7 @@ public sealed partial class EffectLibraryWindow : Window
     {
         ViewModel.RefreshLanguage();
         this.FindControl<TitleBarNavigation>("Navigation")!.RefreshLabels();
+        LayoutHelper.InvalidateSelfAndChildrenMeasure(TitleBar);
     }
 
     private void SaveStyle(object? sender, Avalonia.Interactivity.RoutedEventArgs e)

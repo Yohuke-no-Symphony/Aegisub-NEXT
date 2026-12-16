@@ -24,7 +24,7 @@
       <Setter Property="Width" Value="36" />
       <Setter Property="Padding" Value="0" />
     </Style>
-    <Style Selector="Grid.title-actions Button">
+    <Style Selector=".title-actions Button">
       <Setter Property="Height" Value="32" />
       <Setter Property="Padding" Value="9,4" />
     </Style>
@@ -77,49 +77,62 @@
         </controls:TitleBarNavigation>
       </controls:WindowTitleBar.CenterContent>
       <controls:WindowTitleBar.RightContent>
-        <Grid Classes="title-actions" IsEnabled="{Binding IsNavigationAvailable}">
-          <StackPanel Name="StyleLibraryToolbar" Orientation="Horizontal" Spacing="6"
-                      IsVisible="{Binding IsStylesVisible}" IsEnabled="{Binding Styles.IsAvailable}">
-            <Button Name="CaptureStyleButton" Command="{Binding Styles.CaptureCommand}">
-              <controls:IconText Text="{Loc Key=Settings.CaptureFromSelectedClip}" IconKey="Subtitles" />
+        <controls:TitleBarActions Classes="title-actions" IsEnabled="{Binding IsNavigationAvailable}">
+          <Decorator IsVisible="{Binding IsStylesVisible}">
+            <StackPanel Name="StyleLibraryToolbar" Orientation="Horizontal" Spacing="6"
+                        IsEnabled="{Binding Styles.IsAvailable}">
+              <Button Name="CaptureStyleButton" Command="{Binding Styles.CaptureCommand}">
+                <controls:IconText Text="{Loc Key=Settings.CaptureFromSelectedClip}" IconKey="Subtitles" />
+              </Button>
+              <Button Name="SaveStyleButton" Click="SaveStyle" IsEnabled="{Binding Styles.IsDirty}" Classes="accent">
+                <controls:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
+              </Button>
+            </StackPanel>
+          </Decorator>
+          <Decorator>
+            <Decorator.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="IsEffectsVisible" />
+                <Binding Path="Effects.IsPersonalPage" />
+              </MultiBinding>
+            </Decorator.IsVisible>
+            <StackPanel Name="EffectLibraryToolbar" Orientation="Horizontal" Spacing="6">
+              <Button Name="ValidateEffectScriptButton" Command="{Binding Effects.ValidateCommand}"
+                      ToolTip.Tip="{Binding Effects.ValidationStatus}">
+                <controls:IconText Text="{Loc Key=Settings.ValidateScript}" IconKey="ValidateScript" />
+              </Button>
+              <Button Name="SaveEffectScriptButton" Command="{Binding Effects.SaveCommand}" Classes="accent">
+                <controls:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
+              </Button>
+            </StackPanel>
+          </Decorator>
+          <Decorator IsVisible="{Binding IsVoicesVisible}">
+            <Button Name="VoiceAddSample" Height="32" IsEnabled="{Binding Voices.CanEdit}">
+              <controls:IconText IconKey="AddTrack" Text="{Loc Key=EffectLibrary.VoiceAddSample}" />
+              <Button.Flyout>
+                <MenuFlyout>
+                  <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollFile}"
+                            Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.FILE}" />
+                  <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollRange}"
+                            Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.RANGE}" />
+                  <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollTurn}"
+                            Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.UTTERANCE}" />
+                </MenuFlyout>
+              </Button.Flyout>
             </Button>
-            <Button Name="SaveStyleButton" Click="SaveStyle" IsEnabled="{Binding Styles.IsDirty}" Classes="accent">
-              <controls:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
-            </Button>
-          </StackPanel>
-          <StackPanel Name="EffectLibraryToolbar" Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsEffectsVisible}">
-            <Button Name="ValidateEffectScriptButton" IsVisible="{Binding Effects.IsPersonalPage}"
-                    Command="{Binding Effects.ValidateCommand}" ToolTip.Tip="{Binding Effects.ValidationStatus}">
-              <controls:IconText Text="{Loc Key=Settings.ValidateScript}" IconKey="ValidateScript" />
-            </Button>
-            <Button Name="SaveEffectScriptButton" IsVisible="{Binding Effects.IsPersonalPage}"
-                    Command="{Binding Effects.SaveCommand}" Classes="accent">
-              <controls:IconText Text="{Loc Key=Settings.Save}" IconKey="Save" />
-            </Button>
-          </StackPanel>
-          <Button Name="VoiceAddSample" IsVisible="{Binding IsVoicesVisible}" Height="32" IsEnabled="{Binding Voices.CanEdit}">
-            <controls:IconText IconKey="AddTrack" Text="{Loc Key=EffectLibrary.VoiceAddSample}" />
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollFile}"
-                          Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.FILE}" />
-                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollRange}"
-                          Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.RANGE}" />
-                <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollTurn}"
-                          Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.UTTERANCE}" />
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-          <StackPanel Name="ExportPresetLibraryToolbar" Orientation="Horizontal" Spacing="6"
-                      IsVisible="{Binding IsExportPresetsVisible}" IsEnabled="{Binding ExportPresets.IsAvailable}">
-            <Button Name="CaptureExportSettingsButton" Command="{Binding ExportPresets.CaptureCommand}">
-              <controls:IconText IconKey="Export" Text="{Loc Key=Settings.CaptureExportSettings}" />
-            </Button>
-            <Button Name="SaveExportPresetButton" Command="{Binding ExportPresets.SaveCommand}" Classes="accent">
-              <controls:IconText IconKey="Save" Text="{Loc Key=Settings.Save}" />
-            </Button>
-          </StackPanel>
-        </Grid>
+          </Decorator>
+          <Decorator IsVisible="{Binding IsExportPresetsVisible}">
+            <StackPanel Name="ExportPresetLibraryToolbar" Orientation="Horizontal" Spacing="6"
+                        IsEnabled="{Binding ExportPresets.IsAvailable}">
+              <Button Name="CaptureExportSettingsButton" Command="{Binding ExportPresets.CaptureCommand}">
+                <controls:IconText IconKey="Export" Text="{Loc Key=Settings.CaptureExportSettings}" />
+              </Button>
+              <Button Name="SaveExportPresetButton" Command="{Binding ExportPresets.SaveCommand}" Classes="accent">
+                <controls:IconText IconKey="Save" Text="{Loc Key=Settings.Save}" />
+              </Button>
+            </StackPanel>
+          </Decorator>
+        </controls:TitleBarActions>
       </controls:WindowTitleBar.RightContent>
     </controls:WindowTitleBar>
     <Grid Grid.Row="1" RowDefinitions="*,Auto" Margin="16,12,16,16" RowSpacing="6">
