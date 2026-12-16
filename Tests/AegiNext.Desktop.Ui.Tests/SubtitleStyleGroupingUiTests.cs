@@ -128,6 +128,60 @@ public sealed class SubtitleStyleGroupingUiTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task PanelHeadersCollapseIndependentlyAndValidationReopensOnlyTheInvalidGroup()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var cueId = context.Session.Editor.AddSubtitle(new(0), new(4), "Grouped inputs");
+        context.Session.SelectCue(cueId);
+        var original = context.Session.Editor.Snapshot;
+        context.Session.Editor.Reset(original);
+        using var panel = new StylesPanelView(context.ViewModel.Styles, context.Session);
+        var window = new Window { Width = 320, Height = 900, Content = panel };
+        try
+        {
+            window.Show();
+            Flush(window);
+            var scaling = UiTestActions.Find<StackPanel>(panel, "StyleScalingGroup");
+            var section = Assert.Single(scaling.GetVisualAncestors().OfType<PropertySection>());
+            Assert.Same(UiTestActions.Find<TextBlock>(panel, "StyleScalingHeader"), section.Header);
+            var header = UiTestActions.Find<ToggleButton>(section, "PART_HeaderSite");
+            var shadow = UiTestActions.Find<NumericDraftInput>(panel, "ShadowXInput");
+            var shadowSection = Assert.Single(shadow.GetVisualAncestors().OfType<PropertySection>());
+            Assert.True(section.IsExpanded);
+
+            UiTestActions.Click(window, header);
+            Flush(window);
+            Assert.False(scaling.IsEffectivelyVisible);
+            Assert.True(shadow.IsEffectivelyVisible);
+            Assert.True(UiTestActions.Find<Grid>(panel, "StylePresetActions").IsEffectivelyVisible);
+
+            var input = Assert.Single(shadow.GetVisualDescendants().OfType<TextBox>());
+            Assert.True(shadow.FocusInput());
+            input.SelectAll();
+            window.KeyTextInput("7e-");
+            Flush(window);
+            UiTestActions.Click(window, UiTestActions.Find<ToggleButton>(shadowSection, "PART_HeaderSite"));
+            Flush(window);
+            Assert.False(shadow.IsEffectivelyVisible);
+            Assert.Equal("7e-", shadow.RawText);
+            Assert.False(context.Session.TryCommitDrafts(false));
+            panel.FocusInvalidField(context.ViewModel.InvalidFieldKey);
+            Flush(window);
+            Assert.True(shadowSection.IsExpanded);
+            Assert.True(input.IsFocused);
+            Assert.Equal("7e-", shadow.RawText);
+            Assert.False(section.IsExpanded);
+            Assert.Same(original, context.Session.Editor.Snapshot);
+            Assert.False(context.Session.Editor.CanUndo);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -303,14 +357,6 @@ public sealed class SubtitleStyleGroupingUiTests
         {
             Assert.True(group.IsEffectivelyVisible);
             Assert.True(group.Bounds.Width > 0 && group.Bounds.Height > 0);
-            if (group.GetVisualAncestors().OfType<EffectLibraryWindow>().Any())
-            {
-                Assert.True(Assert.Single(group.GetVisualAncestors().OfType<Expander>()).IsExpanded);
-            }
-            else
-            {
-                Assert.DoesNotContain(group.GetVisualAncestors(), ancestor => ancestor is Expander);
-            }
         });
         for (var index = 1; index < groups.Length; index++)
         {
@@ -329,30 +375,23 @@ public sealed class SubtitleStyleGroupingUiTests
         };
         for (var index = 0; index < groups.Length; index++)
         {
-            var section = groups[index].GetVisualAncestors().OfType<Expander>().FirstOrDefault();
-            var header = UiTestActions.Find<TextBlock>((Control?)section ?? groups[index], headers[index].Item1);
+            var section = Assert.Single(groups[index].GetVisualAncestors().OfType<PropertySection>());
+            Assert.True(section.IsExpanded);
+            var header = UiTestActions.Find<TextBlock>(section, headers[index].Item1);
             var expected = Localization.Get(headers[index].Item2);
             Assert.NotEqual(headers[index].Item2, expected);
             Assert.Equal(expected, header.Text);
             Assert.True(header.DesiredSize.Width <= header.Bounds.Width + 1);
-            if (section is not null)
-            {
-                Assert.Same(header, section.Header);
-                var headerSite = Assert.Single(header.GetVisualAncestors().OfType<ToggleButton>(), button => button.Name == "PART_HeaderSite");
-                var gap = BoundsIn(groups[index], section).Top - BoundsIn(headerSite, section).Bottom;
-                Assert.Equal((double)section.FindResource("WorkbenchGapSmall")!, gap, 3);
-                continue;
-            }
-            var container = Assert.IsType<Border>(groups[index].Children[0]);
-            Assert.Same(header, container.Child);
-            Assert.InRange(BoundsIn(container, groups[index]).Top, 0, 1);
-            Assert.InRange(Math.Abs(BoundsIn(header, container).Top - container.Padding.Top), 0, 1);
+            Assert.Same(header, section.Header);
+            var headerSite = Assert.Single(header.GetVisualAncestors().OfType<ToggleButton>(), button => button.Name == "PART_HeaderSite");
+            var gap = BoundsIn(groups[index], section).Top - BoundsIn(headerSite, section).Bottom;
+            Assert.Equal((double)section.FindResource("WorkbenchGapSmall")!, gap, 3);
         }
     }
 
     private static void AssertTypography(StackPanel group, string fontName, bool? boldState, bool? italicState)
     {
-        AssertFieldOrder(group, [fontName, "BoldCheck", "ItalicCheck", "FontSizeInput", "LineHeightInput"]);
+        AssertFieldOrder(group, [fontName, "BoldCheck", "ItalicCheck", "FontSizeInput", "LineHeightInput", "LetterSpacingInput", "WrapModeInput"]);
         var font = UiTestActions.Find<FontFamilyPicker>(group, fontName);
         var size = UiTestActions.Find<NumericDraftInput>(group, "FontSizeInput");
         var lineHeight = UiTestActions.Find<NumericDraftInput>(group, "LineHeightInput");
@@ -397,7 +436,7 @@ public sealed class SubtitleStyleGroupingUiTests
 
     private static void AssertPaint(StackPanel group)
     {
-        AssertFieldOrder(group, ["FillPicker", "StrokePicker", "StrokeWidthInput"]);
+        AssertFieldOrder(group, ["FillPicker", "StrokePicker", "StrokeWidthInput", "FillBlurInput", "StrokeBlurInput"]);
         var fill = UiTestActions.Find<ColorDraftInput>(group, "FillPicker");
         var stroke = UiTestActions.Find<ColorDraftInput>(group, "StrokePicker");
         var width = UiTestActions.Find<NumericDraftInput>(group, "StrokeWidthInput");

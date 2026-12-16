@@ -83,7 +83,7 @@
 <Border Background="{DynamicResource PreviewSurface}" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0" CornerRadius="{DynamicResource WorkbenchPanelCornerRadius}" ClipToBounds="True">
         <controlsCommon:OverflowScrollViewer Name="PreviewPanelScrollViewer">
         <vm:PreviewViewportLayout RowDefinitions="*,Auto">
-          <Grid Name="VideoSurface" Background="#080A0E" ClipToBounds="True" ToolTip.Tip="{Binding FileTitle}" DragDrop.AllowDrop="True">
+          <Grid Name="VideoSurface" Background="{DynamicResource PreviewSurface}" ClipToBounds="True" ToolTip.Tip="{Binding FileTitle}" DragDrop.AllowDrop="True">
             <controls:EffectCanvasControl Name="EffectCanvas" />
             <StackPanel Name="EmptyPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" IsVisible="{Binding ShowEmptyHint, Mode=OneWay}" IsHitTestVisible="False">
               <TextBlock Classes="ui-icon" Text="▷" FontSize="42" Foreground="#7C8AA6" HorizontalAlignment="Center" />

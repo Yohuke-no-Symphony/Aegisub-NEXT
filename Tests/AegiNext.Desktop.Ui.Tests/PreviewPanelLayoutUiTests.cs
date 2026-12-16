@@ -33,9 +33,11 @@ public sealed class PreviewPanelLayoutUiTests
         context.Window.Layouts.Float(WorkbenchPanelIds.PREVIEW);
         Dispatcher.UIThread.RunJobs();
         var floating = Assert.Single(context.Window.Layouts.FloatingWindows);
-        var panel = context.Window.Panels[WorkbenchPanelIds.PREVIEW];
+        var panel = Assert.IsType<UserControl>(context.Window.Panels[WorkbenchPanelIds.PREVIEW], exactMatch: false);
+        var panelSurface = Assert.IsType<Border>(panel.Content);
         var surface = panel.FindControl<Grid>("VideoSurface")!;
         var canvas = panel.FindControl<EffectCanvasControl>("EffectCanvas")!;
+        var card = panel.FindControl<Border>("TransportCard")!;
         var quality = panel.FindControl<ComboBox>("QualityCombo")!;
         var position = panel.FindControl<Slider>("PositionSlider")!;
         var transport = panel.FindControl<Grid>("TransportRow")!;
@@ -95,9 +97,18 @@ public sealed class PreviewPanelLayoutUiTests
                     Assert.Equal(originalPicture, picture);
                 }
 
-                AssertFooterBackground(floating, panel.FindControl<Border>("TransportCard")!,
-                    Assert.IsType<Border>(Assert.IsAssignableFrom<UserControl>(panel).Content));
+                AssertPreviewBackgrounds(floating, canvas, card, panelSurface);
             }
+
+            var previousTheme = canvas.ActualThemeVariant;
+            context.Session.UpdatePreferences(context.Session.Preferences with
+            {
+                Theme = theme == WorkbenchTheme.LIGHT ? WorkbenchTheme.DARK : WorkbenchTheme.LIGHT
+            });
+            Dispatcher.UIThread.RunJobs();
+            floating.UpdateLayout();
+            Assert.NotEqual(previousTheme, canvas.ActualThemeVariant);
+            AssertPreviewBackgrounds(floating, canvas, card, panelSurface);
 
             floating.Height = 180;
             floating.UpdateLayout();
@@ -144,7 +155,7 @@ public sealed class PreviewPanelLayoutUiTests
         Assert.InRange(origin.Y, 0, container.Bounds.Height - control.Bounds.Height + 0.001);
     }
 
-    private static void AssertFooterBackground(Window window, Border card, Border panelSurface)
+    private static void AssertPreviewBackgrounds(Window window, EffectCanvasControl canvas, Border card, Border panelSurface)
     {
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using var frame = window.CaptureRenderedFrame();
@@ -153,9 +164,21 @@ public sealed class PreviewPanelLayoutUiTests
         frame.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         using var pixels = SKBitmap.Decode(stream);
-        var point = card.TranslatePoint(new(3, card.Bounds.Height / 2), window)!.Value;
-        var actual = pixels.GetPixel((int)(point.X * window.RenderScaling), (int)(point.Y * window.RenderScaling));
-        var expected = Assert.IsAssignableFrom<ISolidColorBrush>(panelSurface.Background).Color;
-        Assert.Equal(new SKColor(expected.R, expected.G, expected.B, expected.A), actual);
+        var picture = canvas.ProjectRectangle;
+        var margin = picture.X > picture.Y
+            ? new Point(picture.X / 2, picture.Center.Y)
+            : new Point(picture.Center.X, picture.Bottom + picture.Y / 2);
+        Assert.False(picture.Contains(margin));
+        var expected = Assert.IsType<ISolidColorBrush>(panelSurface.Background, exactMatch: false).Color;
+        var points = new[]
+        {
+            canvas.TranslatePoint(margin, window)!.Value,
+            card.TranslatePoint(new Point(3, card.Bounds.Height / 2), window)!.Value
+        };
+        foreach (var point in points)
+        {
+            var actual = pixels.GetPixel((int)(point.X * window.RenderScaling), (int)(point.Y * window.RenderScaling));
+            Assert.Equal(new SKColor(expected.R, expected.G, expected.B, expected.A), actual);
+        }
     }
 }

@@ -224,7 +224,7 @@ public sealed partial class EffectCanvasControl : Control, IDisposable, IWorkben
 
     private void RenderScene(DrawingContext context)
     {
-        context.DrawRectangle(new SolidColorBrush(Color.Parse("#11151C")), null, new Rect(Bounds.Size));
+        context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
         var board = ProjectRectangle;
         context.DrawRectangle(Brushes.Black, new Pen(new SolidColorBrush(Color.Parse("#66758A"))), board);
         if (board.Width <= 0 || board.Height <= 0)

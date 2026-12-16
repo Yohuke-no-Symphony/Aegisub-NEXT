@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using SkiaSharp;
 
@@ -15,11 +16,12 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class MotionPathOverlayUiTests
 {
     [AvaloniaTheory]
-    [InlineData(700, 400, -80, 0)]
-    [InlineData(700, 400, 480, 0)]
-    [InlineData(400, 700, 200, -280)]
-    [InlineData(400, 700, 200, 280)]
-    public async Task ControlHandleInPreviewLetterboxIsVisibleAndDraggable(int width, int height, double controlX, double controlY)
+    [InlineData(700, 400, -80, 0, false)]
+    [InlineData(700, 400, 480, 0, true)]
+    [InlineData(400, 700, 200, -280, true)]
+    [InlineData(400, 700, 200, 280, false)]
+    public async Task ControlHandleInPreviewLetterboxIsVisibleAndDraggable(
+        int width, int height, double controlX, double controlY, bool dark)
     {
         var path = new PathGeometry(new(0, 0), [new(new(controlX, controlY), new(90, 0), new(180, 0))]);
         var layer = new ProjectLayer
@@ -33,8 +35,7 @@ public sealed class MotionPathOverlayUiTests
         canvas.SetScene(document, layer, MediaTime.Zero);
         var edits = new List<CanvasLayerEditEventArgs>();
         canvas.LayerEdited += (_, e) => edits.Add(e);
-        var window = new Window { Width = width, Height = height, Content = canvas };
-        window.Show();
+        var window = OpenCanvas(canvas, width, height, dark);
         try
         {
             using var pixels = await CaptureAsync(window, canvas);
@@ -52,9 +53,10 @@ public sealed class MotionPathOverlayUiTests
             Assert.True(new Rect(canvas.Bounds.Size).Contains(point));
             Assert.Same(canvas, window.InputHitTest(point));
             var marker = pixels.GetPixel((int)point.X, (int)point.Y);
-            Assert.True(marker.Red > 200 && marker.Green > 200 && marker.Blue > 200,
-                $"White path handle must remain visible in preview letterbox, got {marker} at {point}.");
-            Assert.Equal(new SKColor(17, 21, 28), pixels.GetPixel(20, 20));
+            Assert.Equal(SKColors.White, marker);
+            var background = Assert.IsType<Avalonia.Media.ISolidColorBrush>(window.Background, exactMatch: false).Color;
+            Assert.Equal(new SKColor(background.R, background.G, background.B, background.A), pixels.GetPixel(20, 20));
+            Assert.Same(canvas, window.InputHitTest(new Point(20, 20)));
 
             window.MouseDown(point, MouseButton.Left);
             Assert.True(canvas.HasActiveDrag);
@@ -72,8 +74,10 @@ public sealed class MotionPathOverlayUiTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task ShiftClickInLetterboxSplitsTheVisibleCurveOnRelease()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ShiftClickInLetterboxSplitsTheVisibleCurveOnRelease(bool dark)
     {
         var path = new PathGeometry(new(0, 0), [new(new(30, 260), new(90, 260), new(120, 0))]);
         var layer = new ProjectLayer
@@ -86,8 +90,7 @@ public sealed class MotionPathOverlayUiTests
         canvas.SetScene(document, layer, MediaTime.Zero);
         var edits = new List<CanvasLayerEditEventArgs>();
         canvas.LayerEdited += (_, e) => edits.Add(e);
-        var window = new Window { Width = 400, Height = 700, Content = canvas };
-        window.Show();
+        var window = OpenCanvas(canvas, 400, 700, dark);
         try
         {
             using var pixels = await CaptureAsync(window, canvas);
@@ -95,7 +98,8 @@ public sealed class MotionPathOverlayUiTests
             Assert.False(canvas.ProjectRectangle.Contains(point));
             Assert.Same(canvas, window.InputHitTest(point));
             var curve = pixels.GetPixel((int)point.X, (int)point.Y);
-            Assert.True(curve.Red < 40 && curve.Green > 80 && curve.Blue > 140, $"Curve must be visible in preview letterbox, got {curve}.");
+            Assert.True(curve.Blue > curve.Red + 140 && curve.Green > curve.Red + 80,
+                $"Curve must be visible in preview letterbox, got {curve}.");
             window.MouseDown(point, MouseButton.Left, RawInputModifiers.Shift);
             Assert.True(canvas.HasActiveDrag);
             Assert.Empty(edits);
@@ -110,6 +114,17 @@ public sealed class MotionPathOverlayUiTests
         {
             window.Close();
         }
+    }
+
+    private static Window OpenCanvas(EffectCanvasControl canvas, int width, int height, bool dark)
+    {
+        var window = new Window
+        {
+            Width = width, Height = height, Content = canvas,
+            RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light
+        };
+        window.Show();
+        return window;
     }
 
     private static async Task<SKBitmap> CaptureAsync(Window window, EffectCanvasControl canvas)

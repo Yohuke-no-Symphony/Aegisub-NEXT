@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -190,6 +191,14 @@ internal sealed partial class SubtitleStyleView : UserControl, IWorkbenchPanelVi
     }
     public void FocusInvalidField(string? fieldKey)
     {
+        var control = fieldKey is null ? fonts : this.FindControl<Control>(fieldKey) ??
+            this.GetLogicalDescendants().OfType<Control>().FirstOrDefault(candidate => candidate.Name == fieldKey) ?? fonts;
+        if (control.GetLogicalAncestors().OfType<PropertySection>().FirstOrDefault() is { IsExpanded: false } section)
+        {
+            section.IsExpanded = true;
+            UpdateLayout();
+        }
+
         if (fieldKey is not null && this.FindControl<SubtitleMarginsEditor>("MarginsEditor")!.FocusInvalidField(fieldKey))
         {
             return;
@@ -203,7 +212,6 @@ internal sealed partial class SubtitleStyleView : UserControl, IWorkbenchPanelVi
             return;
         }
 
-        var control = fieldKey is null ? fonts : this.FindControl<Control>(fieldKey) ?? fonts;
         if (control is ColorDraftInput color && color.TryFocusInvalidField())
         {
             return;
