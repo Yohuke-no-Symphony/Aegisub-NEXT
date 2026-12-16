@@ -8,7 +8,6 @@ using AegiNext.Desktop.I18n;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -77,7 +76,7 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>The names and details of the trees have been merged together. The primary and secondary text colors as well as font sizes remain unchanged. The bottom section containing the selection statistics has been removed.</summary>
+    /// <summary>Category headers and material rows keep names and muted details on a single line.</summary>
     [AvaloniaTheory]
     [InlineData("en-US", false)]
     [InlineData("zh-CN", false)]
@@ -85,7 +84,7 @@ public sealed class EffectLibraryExportDialogUiTests
     [InlineData("en-US", true)]
     [InlineData("zh-CN", true)]
     [InlineData("ja-JP", true)]
-    public void TreeRowsKeepNamesAndDetailsOnOneLineWithTheirExistingColors(string language, bool dark)
+    public void CategoryRowsKeepNamesAndDetailsOnOneLineWithTheirExistingColors(string language, bool dark)
     {
         using var environment = new UiTestEnvironment();
         Localization.SetLanguage(language);
@@ -103,38 +102,51 @@ public sealed class EffectLibraryExportDialogUiTests
             owner.Show();
             _ = dialog.ShowDialog<bool>(owner);
             Pump(dialog);
-            foreach (var node in model.Roots.Concat(model.Roots.SelectMany(root => root.AllChildren)))
+            var items = UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportItems");
+            foreach (var root in model.Roots)
             {
-                var checkbox = Checkbox(dialog, node);
-                checkbox.BringIntoView();
-                Pump(dialog);
-                var label = Assert.Single(checkbox.GetVisualDescendants().OfType<TextBlock>());
-                Assert.Single(label.TextLayout.TextLines);
-                Assert.InRange(checkbox.Bounds.Height, 1, 36);
-                var runs = label.Inlines!.OfType<Run>().ToArray();
-                Assert.Equal(node.Name, runs[0].Text);
-                Assert.Equal(node.Details, runs[^1].Text);
-                Assert.Equal(label.Foreground, runs[0].Foreground);
-                Assert.Equal(11, runs[^1].FontSize);
-                var muted = Assert.IsAssignableFrom<ISolidColorBrush>(label.FindResource(label.ActualThemeVariant, "PreviewMuted"));
-                Assert.Equal(muted.Color, Assert.IsAssignableFrom<ISolidColorBrush>(runs[^1].Foreground).Color);
-                if (node.HasDetails)
+                SelectCategory(dialog, root);
+                Assert.Equal(root.Children, items.Items.Cast<EffectLibraryExportNode>());
+                foreach (var node in root.Children.Prepend(root))
                 {
+                    var checkbox = Checkbox(dialog, node);
+                    var label = UiTestActions.Find<TextBlock>(checkbox, "EffectLibraryExportName");
+                    var details = UiTestActions.Find<TextBlock>(checkbox, "EffectLibraryExportDetails");
+                    Assert.Single(label.TextLayout.TextLines);
+                    Assert.InRange(checkbox.Bounds.Height, 1, 36);
+                    Assert.Equal(node.Name, label.Text);
+                    Assert.Equal(node.Details, details.Text);
+                    var primary = Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground);
                     Assert.Contains(label.TextLayout.TextLines.SelectMany(line => line.TextRuns),
-                        run => run.Properties?.ForegroundBrush is ISolidColorBrush brush && brush.Color == muted.Color);
+                        run => run.Properties?.ForegroundBrush is ISolidColorBrush brush && brush.Color == primary.Color);
+                    Assert.Equal(11, details.FontSize);
+                    var muted = Assert.IsAssignableFrom<ISolidColorBrush>(label.FindResource(label.ActualThemeVariant, "PreviewMuted"));
+                    Assert.Equal(muted.Color, Assert.IsAssignableFrom<ISolidColorBrush>(details.Foreground).Color);
+                    if (node.HasDetails)
+                    {
+                        Assert.Single(details.TextLayout.TextLines);
+                        var nameBounds = BoundsIn(label, dialog);
+                        var detailBounds = BoundsIn(details, dialog);
+                        Assert.True(nameBounds.Right <= detailBounds.Left);
+                        Assert.InRange(Math.Abs(nameBounds.Center.Y - detailBounds.Center.Y), 0, 1);
+                        Assert.Contains(details.TextLayout.TextLines.SelectMany(line => line.TextRuns),
+                            run => run.Properties?.ForegroundBrush is ISolidColorBrush brush && brush.Color == muted.Color);
+                    }
                 }
             }
+            SelectCategory(dialog, model.StyleRoot);
             UiTestActions.Click(dialog, "EffectLibraryExportSelectAll");
-            var rootLabel = Assert.Single(Checkbox(dialog, model.StyleRoot).GetVisualDescendants().OfType<TextBlock>());
-            Assert.Equal(model.StyleRoot.Details, rootLabel.Inlines!.OfType<Run>().Last().Text);
+            var rootDetails = UiTestActions.Find<TextBlock>(Checkbox(dialog, model.StyleRoot), "EffectLibraryExportDetails");
+            Assert.Equal(model.StyleRoot.Details, rootDetails.Text);
             Assert.True(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelected").IsEffectivelyEnabled);
             Assert.Null(dialog.FindControl<TextBlock>("EffectLibraryExportSelectionSummary"));
+            SelectCategory(dialog, model.EffectRoot);
             Search(dialog, "missing");
             var emptyRoot = Checkbox(dialog, model.EffectRoot);
             Assert.False(emptyRoot.IsEffectivelyEnabled);
-            var emptyLabel = Assert.Single(emptyRoot.GetVisualDescendants().OfType<TextBlock>());
-            Assert.Single(emptyLabel.TextLayout.TextLines);
-            Assert.Equal(model.EffectRoot.Details, emptyLabel.Inlines!.OfType<Run>().Last().Text);
+            var emptyDetails = UiTestActions.Find<TextBlock>(emptyRoot, "EffectLibraryExportDetails");
+            Assert.Single(emptyDetails.TextLayout.TextLines);
+            Assert.Equal(model.EffectRoot.Details, emptyDetails.Text);
             UiTestActions.Click(dialog, "EffectLibraryExportClearSearch");
             Assert.Equal(4, model.SelectedCount);
             Assert.Equal(4, model.VisibleCount);
@@ -253,13 +265,26 @@ public sealed class EffectLibraryExportDialogUiTests
             owner.Show();
             _ = dialog.ShowDialog<bool>(owner);
             Pump(dialog);
-            Assert.True(model.StyleRoot.IsExpanded);
-            Assert.True(model.EffectRoot.IsExpanded);
+            Assert.Same(model.StyleRoot, model.CurrentRoot);
+            Assert.Same(model.StyleRoot, UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportCategories").SelectedItem);
+            var items = UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportItems");
+            Assert.Equal(model.StyleRoot.Children, items.Items.Cast<EffectLibraryExportNode>());
             Assert.False(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelected").IsEffectivelyEnabled);
             var bright = model.StyleRoot.Children[0];
             var compact = model.StyleRoot.Children[1];
             UiTestActions.Click(dialog, Checkbox(dialog, bright));
             Assert.True(bright.IsChecked);
+            Assert.Null(Checkbox(dialog, model.StyleRoot).IsChecked);
+            SelectCategory(dialog, model.EffectRoot);
+            Assert.Equal(model.EffectRoot.Children, items.Items.Cast<EffectLibraryExportNode>());
+            Assert.False(Checkbox(dialog, model.EffectRoot).IsChecked);
+            Search(dialog, "COMPACT");
+            Assert.Same(model.StyleRoot, model.CurrentRoot);
+            Assert.Same(compact, Assert.Single(items.Items));
+            Assert.False(Checkbox(dialog, compact).IsChecked);
+            Assert.Equal(1, model.HiddenSelectedCount);
+            UiTestActions.Click(dialog, "EffectLibraryExportClearSearch");
+            Assert.True(Checkbox(dialog, bright).IsChecked);
             Assert.Null(Checkbox(dialog, model.StyleRoot).IsChecked);
             UiTestActions.Click(dialog, Checkbox(dialog, model.StyleRoot));
             Assert.True(Checkbox(dialog, model.StyleRoot).IsChecked);
@@ -302,6 +327,7 @@ public sealed class EffectLibraryExportDialogUiTests
             Pump(dialog);
             var effect = model.EffectRoot.Children[0];
             var style = model.StyleRoot.Children[0];
+            SelectCategory(dialog, model.EffectRoot);
             UiTestActions.Click(dialog, Checkbox(dialog, effect));
             var combo = UiTestActions.Find<ComboBox>(dialog, "EffectLibraryExportDialogFormat");
             combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.SOURCE);
@@ -314,6 +340,7 @@ public sealed class EffectLibraryExportDialogUiTests
             Assert.All(model.Roots.SelectMany(root => root.Children), node => Assert.NotNull(node.Effect));
             combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.PACKAGE);
             Pump(dialog);
+            SelectCategory(dialog, model.StyleRoot);
             UiTestActions.Click(dialog, Checkbox(dialog, style));
             Assert.Equal(EffectLibraryExportFormat.PACKAGE, Assert.IsType<EffectLibraryExportFormatChoice>(combo.SelectedItem).Format);
             Assert.Equal(EffectLibraryExportFormat.PACKAGE, model.SelectedFormat);
@@ -493,10 +520,13 @@ public sealed class EffectLibraryExportDialogUiTests
             owner.Show();
             var answer = dialog.ShowDialog<bool>(owner);
             Pump(dialog);
+            SelectCategory(dialog, model.EffectRoot);
             UiTestActions.Click(dialog, Checkbox(dialog, model.EffectRoot.Children[0]));
             UiTestActions.Click(dialog, "EffectLibraryExportSelected");
             Assert.True(model.IsBusy);
             Assert.False(UiTestActions.Find<TextBox>(dialog, "EffectLibraryExportSearch").IsEffectivelyEnabled);
+            Assert.False(UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportCategories").IsEffectivelyEnabled);
+            Assert.False(UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportItems").IsEffectivelyEnabled);
             UiTestActions.Click(dialog, "EffectLibraryExportCancel");
             Assert.False(await answer.WaitAsync(TimeSpan.FromSeconds(5)));
             Assert.True(observed.IsCancellationRequested);
@@ -531,6 +561,7 @@ public sealed class EffectLibraryExportDialogUiTests
             owner.Show();
             _ = dialog.ShowDialog<bool>(owner);
             Pump(dialog);
+            SelectCategory(dialog, model.EffectRoot);
             UiTestActions.Click(dialog, Checkbox(dialog, model.EffectRoot.Children[0]));
             var combo = UiTestActions.Find<ComboBox>(dialog, "EffectLibraryExportDialogFormat");
             combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.SOURCE);
@@ -543,8 +574,8 @@ public sealed class EffectLibraryExportDialogUiTests
             Assert.Equal(Localization.Get("EffectLibrary.ExportSearch"), UiTestActions.Find<TextBox>(dialog, "EffectLibraryExportSearch").PlaceholderText);
             foreach (var (name, key) in new[]
             {
-                ("EffectLibraryExportSelectAll", "EffectLibrary.ExportSelectAll"),
-                ("EffectLibraryExportSelectNone", "EffectLibrary.ExportSelectNone"),
+                ("EffectLibraryExportSelectAll", "EffectLibrary.ExportSelectAllCategories"),
+                ("EffectLibraryExportSelectNone", "EffectLibrary.ExportClearAllCategories"),
                 ("EffectLibraryExportClearSearch", "EffectLibrary.ExportClearSearch")
             })
             {
@@ -556,10 +587,11 @@ public sealed class EffectLibraryExportDialogUiTests
             Assert.Equal(Localization.Get("EffectLibrary.ExportSource"), Assert.IsType<EffectLibraryExportFormatChoice>(combo.SelectedItem).Text);
             Assert.Equal("glow-script", model.SearchText);
             Assert.Equal(1, model.SelectedCount);
-            Assert.True(Checkbox(dialog, model.EffectRoot).IsChecked);
-            var label = Assert.Single(Checkbox(dialog, model.EffectRoot).GetVisualDescendants().OfType<TextBlock>());
-            Assert.Equal(model.EffectRoot.Name, label.Inlines!.OfType<Run>().First().Text);
-            Assert.Equal(model.EffectRoot.Details, label.Inlines!.OfType<Run>().Last().Text);
+            Assert.Same(model.EffectRoot, UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportCategories").SelectedItem);
+            var header = Checkbox(dialog, model.EffectRoot);
+            Assert.True(header.IsChecked);
+            Assert.Equal(model.EffectRoot.Name, UiTestActions.Find<TextBlock>(header, "EffectLibraryExportName").Text);
+            Assert.Equal(model.EffectRoot.Details, UiTestActions.Find<TextBlock>(header, "EffectLibraryExportDetails").Text);
             Assert.Null(dialog.FindControl<TextBlock>("EffectLibraryExportSelectionSummary"));
             dialog.CloseImmediately();
             var changed = 0;
@@ -595,6 +627,7 @@ public sealed class EffectLibraryExportDialogUiTests
             Pump(dialog);
             Assert.True(dialog.CanResize);
             Assert.Equal(WindowStartupLocation.CenterOwner, dialog.WindowStartupLocation);
+            SelectCategory(dialog, model.EffectRoot);
             UiTestActions.Click(dialog, Checkbox(dialog, model.EffectRoot.Children[0]));
             var combo = UiTestActions.Find<ComboBox>(dialog, "EffectLibraryExportDialogFormat");
             combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.SOURCE);
@@ -613,7 +646,8 @@ public sealed class EffectLibraryExportDialogUiTests
             Control[] controls =
             [
                 UiTestActions.Find<TextBox>(dialog, "EffectLibraryExportSearch"),
-                UiTestActions.Find<TreeView>(dialog, "EffectLibraryExportTree"),
+                UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportCategories"),
+                UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportItems"),
                 UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelectAll"),
                 UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelectNone"),
                 combo,
@@ -642,9 +676,9 @@ public sealed class EffectLibraryExportDialogUiTests
         }
     }
 
-    /// <summary>The names of the mix of Chinese, English, and other languages should be arranged in a tree-like structure within the visible range. The full names can still be read through prompts and supplementary information.</summary>
+    /// <summary>Long multilingual names fit in the materials pane and remain available in tooltips and automation labels.</summary>
     [AvaloniaFact]
-    public void LongMaterialNamesFitTheTreeAtMinimumWidthAndRetainTheirFullLabels()
+    public void LongMaterialNamesFitTheCurrentCategoryAtMinimumWidthAndRetainTheirFullLabels()
     {
         using var environment = new UiTestEnvironment();
         var snapshot = Snapshot();
@@ -663,21 +697,24 @@ public sealed class EffectLibraryExportDialogUiTests
             owner.Show();
             _ = dialog.ShowDialog<bool>(owner);
             Pump(dialog);
-            var tree = UiTestActions.Find<TreeView>(dialog, "EffectLibraryExportTree");
-            foreach (var node in new[] { model.StyleRoot.Children[0], model.EffectRoot.Children[0] })
+            var items = UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportItems");
+            foreach (var root in new[] { model.StyleRoot, model.EffectRoot })
             {
+                SelectCategory(dialog, root);
+                var node = root.Children[0];
                 var checkbox = Checkbox(dialog, node);
                 checkbox.BringIntoView();
                 Pump(dialog);
-                var bounds = BoundsIn(checkbox, tree);
+                var bounds = BoundsIn(checkbox, items);
                 Assert.True(bounds.Width > 0 && bounds.Height > 0);
                 Assert.InRange(bounds.Height, 1, 60);
-                Assert.True(new Rect(tree.Bounds.Size).Contains(bounds), $"Long-name checkbox escaped tree bounds: {bounds} / {tree.Bounds}.");
+                Assert.True(new Rect(items.Bounds.Size).Contains(bounds), $"Long-name checkbox escaped list bounds: {bounds} / {items.Bounds}.");
                 Assert.Equal(node.Name, ToolTip.GetTip(checkbox));
                 Assert.Equal(node.Name, Avalonia.Automation.AutomationProperties.GetName(checkbox));
-                var label = Assert.Single(checkbox.GetVisualDescendants().OfType<TextBlock>());
-                Assert.Equal(node.Name, label.Inlines!.OfType<Run>().First().Text);
+                var label = UiTestActions.Find<TextBlock>(checkbox, "EffectLibraryExportName");
+                Assert.Equal(node.Name, label.Text);
                 Assert.Single(label.TextLayout.TextLines);
+                Assert.True(label.Bounds.Width > 0);
                 Assert.True(label.TextLayout.Width <= label.Bounds.Width + 1);
                 Assert.True(BoundsIn(checkbox, dialog).Right <= dialog.ClientSize.Width);
             }
@@ -706,6 +743,7 @@ public sealed class EffectLibraryExportDialogUiTests
             Assert.False(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelectAll").IsEffectivelyEnabled);
             Assert.False(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelectNone").IsEffectivelyEnabled);
             Assert.False(Checkbox(dialog, model.StyleRoot).IsEffectivelyEnabled);
+            SelectCategory(dialog, model.EffectRoot);
             Assert.False(Checkbox(dialog, model.EffectRoot).IsEffectivelyEnabled);
 
             var combo = UiTestActions.Find<ComboBox>(dialog, "EffectLibraryExportDialogFormat");
@@ -713,6 +751,7 @@ public sealed class EffectLibraryExportDialogUiTests
             Pump(dialog);
             Search(dialog, "fade-in");
             var builtin = Assert.Single(model.Roots.SelectMany(root => root.Children), node => node.DslId == "fade-in");
+            Assert.Same(model.Roots[1], model.CurrentRoot);
             UiTestActions.Click(dialog, Checkbox(dialog, builtin));
             Assert.True(UiTestActions.Find<Button>(dialog, "EffectLibraryExportSelected").IsEffectivelyEnabled);
             combo.SelectedItem = combo.Items.OfType<EffectLibraryExportFormatChoice>().Single(choice => choice.Format == EffectLibraryExportFormat.INDEPENDENT);
@@ -760,6 +799,9 @@ public sealed class EffectLibraryExportDialogUiTests
             var character = Assert.Single(voices.Children);
             var samples = character.Children[0];
             var versions = character.Children[1];
+            Assert.Same(voices, model.CurrentRoot);
+            Assert.True(character.IsExpanded);
+            Assert.True(versions.IsExpanded);
             Assert.Null(Checkbox(dialog, character).IsChecked);
             Assert.Null(Checkbox(dialog, versions).IsChecked);
             Assert.True(Checkbox(dialog, versions.Children.Single(item => item.Model == second)).IsChecked);
@@ -806,10 +848,23 @@ public sealed class EffectLibraryExportDialogUiTests
         };
     }
 
+    private static void SelectCategory(EffectLibraryExportDialog dialog, EffectLibraryExportNode root)
+    {
+        var categories = UiTestActions.Find<ListBox>(dialog, "EffectLibraryExportCategories");
+        var item = Assert.IsAssignableFrom<ListBoxItem>(categories.ContainerFromItem(root));
+        var point = BoundsIn(item, dialog).Center;
+        dialog.MouseDown(point, MouseButton.Left);
+        dialog.MouseUp(point, MouseButton.Left);
+        Pump(dialog);
+        Assert.Same(root, categories.SelectedItem);
+        Assert.Same(root, Assert.IsType<EffectLibraryExportDialogViewModel>(dialog.DataContext).CurrentRoot);
+    }
+
     private static CheckBox Checkbox(EffectLibraryExportDialog dialog, EffectLibraryExportNode node)
     {
         Pump(dialog);
-        return Assert.Single(dialog.GetVisualDescendants().OfType<CheckBox>(), control => ReferenceEquals(control.DataContext, node));
+        return Assert.Single(dialog.GetVisualDescendants().OfType<CheckBox>(),
+            control => control.IsEffectivelyVisible && ReferenceEquals(control.DataContext, node));
     }
 
     private static void Search(EffectLibraryExportDialog dialog, string text)

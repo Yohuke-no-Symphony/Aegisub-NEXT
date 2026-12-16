@@ -111,11 +111,17 @@ Use **Encoding Presets** to save video encoding, quality, bitrate and audio sett
 
 ### Export resources
 
-Choose **Export…** on **Import & Export**. The unchecked tree contains the personal styles, scripts, characters and encoding presets saved when the dialog opened. To share draft edits, save them before opening the dialog.
+Choose **Export…** on **Import & Export**. The dialog lists your personal resources as saved when it opened, with nothing selected. To share draft edits, save them before opening the dialog. Choose a category on the left to browse styles, effect scripts, characters or encoding presets. The right pane shows only that category. Switching categories keeps your selections.
 
-Search by name or script ID, then check the resources to share. Category checkboxes affect only visible matches. Checked entries hidden by search stay selected. **Select all** and **Select none** affect all resources available in the current format, including hidden entries. The × in the search field clears only the query.
+In **Voices**, expand a character to select individual samples and model versions. Characters without samples or models are marked **Profile only**. Selecting one exports the character profile as a single item. Use the start and end times to distinguish samples with the same filename. When the ranges are identical or missing, use the sample numbers. Exporting directly from a sample or model’s actions menu brings that item into view and selects it.
 
-Expand a character and check individual samples and model versions. Opening the export dialog from a sample or model selects that item for you. Model-only exports contain the character profile and voiceprints used for recognition. They omit recordings, recording sources, extractor weights, caches and the local version selection. Share voiceprints only with people you trust.
+Use the search field at the top to find names or script IDs across categories. If the current category has no matches, the dialog switches to one with results. A match on a character’s name keeps that character expanded or collapsed as before. A match on a sample or model version temporarily expands the character and the relevant group.
+
+During a search, the counts beside each category show selected matches / total matches. The checkboxes for a category, character, **Voice samples** or **Models** affect only matches in that group. The toolbar buttons **Select all categories** and **Clear all categories** still affect all resources available in the current format, including items hidden by the search. The × in the search field clears only the query.
+
+Choose **Selected items** on the left to temporarily clear the search and review everything you checked. Clear an item’s checkbox to remove it from this export. Choose **Selected items** again or select a category on the left to restore your original search.
+
+Model-only exports contain the character profile and voiceprints used for recognition. They omit recordings, recording sources, extractor weights, caches and the local version selection. Share voiceprints only with people you trust.
 
 The default **Library package (.aegilibrary)** stores the selected resources in library order. Packages with models or partial character selections use v6, and the equivalent individual voice files use v3. Full sample-only exports with recording sources use v5 and v2 respectively. Other packages use v4 if they include encoding presets, v3 if they include characters, or v2 for styles and scripts alone.
 

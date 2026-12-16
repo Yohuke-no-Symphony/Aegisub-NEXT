@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.I18n;
+using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -16,6 +17,9 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
     private readonly IReadOnlyList<EffectLibraryExportNode> sourceRoots;
     private readonly EffectLibraryExportNode builtinRoot;
     private readonly ImmutableArray<EffectLibraryExportNode> allNodes;
+    private readonly ImmutableArray<EffectLibraryExportNode> groups;
+    private EffectLibraryExportNode currentRoot;
+    private string? searchBeforeReview;
     private ImmutableArray<EffectLibraryExportNode> leaves;
     private readonly EffectLibraryExportFormatChoice independent = new(EffectLibraryExportFormat.INDEPENDENT);
     private readonly EffectLibraryExportFormatChoice package = new(EffectLibraryExportFormat.PACKAGE);
@@ -49,24 +53,40 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         sourceRoots = [EffectRoot, builtinRoot];
         leaves = [.. personalRoots.SelectMany(root => root.Leaves)];
         allNodes = [.. personalRoots.Append(builtinRoot).SelectMany(root => root.Subtree)];
+        groups = [.. allNodes.Where(node => node.IsGroup).Reverse()];
+        currentRoot = FirstAvailableRoot();
         exportFormats = [package, independent, source];
         ExportSelectedCommand = new(ExportAsync, () => CanExportSelected);
         SelectAllCommand = new(SelectAll, () => CanInteract && SelectedCount < TotalCount);
         ClearSelectionCommand = new(ClearSelection, () => CanInteract && SelectedCount > 0);
         ClearSearchCommand = new(() => SearchText = string.Empty, () => CanInteract && HasSearchText);
+        ReviewCommand = new(ToggleReview, () => CanInteract);
+        if (selection is not null &&
+            voiceRoot.Children.FirstOrDefault(node => node.Voice!.Speaker.Id == selection.VoiceId) is { } character &&
+            character.Leaves.FirstOrDefault(selection.Matches) is { } target)
+        {
+            currentRoot = voiceRoot;
+            character.IsExpanded = true;
+            InitialTarget = selection.SampleSha256 is null && selection.ModelId is null ? character : target;
+            foreach (var section in character.Children)
+            {
+                section.IsExpanded = section.Children.Any(selection.Matches);
+            }
+            foreach (var node in character.Leaves.Where(selection.Matches))
+            {
+                node.SetSelected(true);
+            }
+        }
         foreach (var node in allNodes)
         {
             node.SelectionRequested += OnSelectionRequested;
             node.SetEnabled(CanInteract);
         }
-        if (selection is not null)
+        foreach (var group in groups)
         {
-            foreach (var node in leaves.Where(selection.Matches))
-            {
-                node.SetSelected(true);
-            }
+            group.ExpansionChanged += RefreshRows;
         }
-        NotifySelection();
+        NotifySelection(refreshRows: true);
         Localization.LanguageChanged += OnLanguageChanged;
     }
 
@@ -76,17 +96,48 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
     internal Task DisposalCompletion => disposalCompletion ?? Task.CompletedTask;
     internal Func<string, CancellationToken, Task>? PresentErrorAsync { get; set; }
     public IReadOnlyList<EffectLibraryExportNode> Roots => IsSourceFormat ? sourceRoots : personalRoots;
+    internal EffectLibraryExportNode? InitialTarget { get; }
+    public AvaloniaList<EffectLibraryExportNode> Rows { get; } = new();
+    public bool IsReviewing => searchBeforeReview is not null;
+    public bool HasRows => Rows.Count != 0;
+    public string EmptyMessage => Localization.Get(IsReviewing && SelectedCount == 0 ? "EffectLibrary.ExportEmptyReview"
+        : IsEmpty ? "EffectLibrary.ExportEmptyLibrary" : HasSearchText ? "EffectLibrary.ExportNoMatches"
+        : "EffectLibrary.ExportEmptyCategory");
+    public bool HasHiddenSelection => HiddenSelectedCount > 0;
+    public string HiddenSelection => Localization.Format("EffectLibrary.ExportHiddenSelection", HiddenSelectedCount);
+
+    public EffectLibraryExportNode? CurrentRoot
+    {
+        get => IsReviewing ? null : currentRoot;
+        set
+        {
+            if (!CanInteract || value is null || value == CurrentRoot || !Roots.Contains(value))
+            {
+                return;
+            }
+            currentRoot = value;
+            if (IsReviewing)
+            {
+                ToggleReview();
+                return;
+            }
+            RefreshRows();
+            OnPropertyChanged();
+        }
+    }
+
     public EffectLibraryExportNode StyleRoot { get; }
     public EffectLibraryExportNode EffectRoot { get; }
     public AsyncRelayCommand ExportSelectedCommand { get; }
     public RelayCommand SelectAllCommand { get; }
     public RelayCommand ClearSelectionCommand { get; }
     public RelayCommand ClearSearchCommand { get; }
+    public RelayCommand ReviewCommand { get; }
     public IReadOnlyList<EffectLibraryExportFormatChoice> ExportFormats => exportFormats;
     public int TotalCount => leaves.Length;
-    public int VisibleCount => leaves.Count(node => node.MatchesSearch);
-    public int SelectedCount => leaves.Count(node => node.IsChecked == true);
-    public int HiddenSelectedCount => leaves.Count(node => node.IsChecked == true && !node.MatchesSearch);
+    public int VisibleCount { get; private set; }
+    public int SelectedCount { get; private set; }
+    public int HiddenSelectedCount { get; private set; }
     public bool IsEmpty => TotalCount == 0;
     public bool HasNoMatches => !IsEmpty && VisibleCount == 0;
     public bool IsBusy => isBusy;
@@ -118,14 +169,99 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         {
             if (CanInteract && SetProperty(ref searchText, value ?? string.Empty))
             {
-                foreach (var root in Roots)
-                {
-                    root.ApplySearch(searchText.Trim());
-                }
-                OnPropertyChanged(nameof(HasSearchText));
-                NotifySelection();
+                FilterRows();
             }
         }
+    }
+
+    private EffectLibraryExportNode FirstAvailableRoot() => Roots.FirstOrDefault(root => root.Children.Count > 0) ?? Roots[0];
+
+    private void ToggleReview()
+    {
+        if (!CanInteract)
+        {
+            return;
+        }
+        if (searchBeforeReview is { } previousSearch)
+        {
+            searchText = previousSearch;
+            searchBeforeReview = null;
+        }
+        else
+        {
+            searchBeforeReview = searchText;
+            searchText = string.Empty;
+        }
+        OnPropertyChanged(nameof(IsReviewing));
+        OnPropertyChanged(nameof(SearchText));
+        FilterRows(followMatches: false);
+    }
+
+    private void FilterRows(bool followMatches = true)
+    {
+        var query = searchText.Trim();
+        foreach (var root in Roots)
+        {
+            root.ApplySearch(query);
+        }
+        if (!Roots.Contains(currentRoot))
+        {
+            currentRoot = FirstAvailableRoot();
+        }
+        else if (followMatches && !IsReviewing && query.Length > 0 && currentRoot.Children.Count == 0)
+        {
+            currentRoot = Roots.FirstOrDefault(root => root.Children.Count > 0) ?? currentRoot;
+        }
+        OnPropertyChanged(nameof(HasSearchText));
+        NotifySelection(refreshRows: true);
+        OnPropertyChanged(nameof(CurrentRoot));
+    }
+
+    private IEnumerable<EffectLibraryExportNode> EnumerateRows(IReadOnlyList<EffectLibraryExportNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            if (IsReviewing && node.VisibleSelected == 0)
+            {
+                continue;
+            }
+            if (!IsReviewing || !node.IsCharacter || !node.IsGroup)
+            {
+                yield return node;
+            }
+            if (node.IsGroup && (IsReviewing || node.IsExpanded))
+            {
+                foreach (var child in EnumerateRows(node.Children))
+                {
+                    yield return child;
+                }
+            }
+        }
+    }
+
+    private void RefreshRows()
+    {
+        var next = EnumerateRows(IsReviewing ? Roots : currentRoot.Children).ToArray();
+        var start = 0;
+        while (start < Rows.Count && start < next.Length && Rows[start] == next[start])
+        {
+            start++;
+        }
+        var tail = 0;
+        while (tail < Rows.Count - start && tail < next.Length - start && Rows[^(tail + 1)] == next[^(tail + 1)])
+        {
+            tail++;
+        }
+        if (Rows.Count > start + tail)
+        {
+            Rows.RemoveRange(start, Rows.Count - start - tail);
+        }
+        if (next.Length > start + tail)
+        {
+            Rows.InsertRange(start, next[start..^tail]);
+        }
+        OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(EmptyMessage));
     }
 
     public EffectLibraryExportFormat SelectedFormat
@@ -142,7 +278,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
                 throw new ArgumentException("This export format is incompatible with the selected assets.", nameof(value));
             }
             ChangeFormat(value);
-            NotifySelection();
+            FilterRows();
         }
     }
 
@@ -174,10 +310,6 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             }
         }
         leaves = [.. Roots.SelectMany(root => root.Leaves)];
-        foreach (var root in Roots)
-        {
-            root.ApplySearch(searchText.Trim());
-        }
         OnPropertyChanged(nameof(Roots));
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(IsEmpty));
@@ -227,31 +359,53 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         }
     }
 
-    private void NotifySelection()
+    private void NotifySelection(bool refreshRows = false)
     {
-        foreach (var group in allNodes.Reverse().Where(node => node.IsGroup))
+        if (IsSourceFormat && allNodes.Any(node => !node.IsGroup && node.Effect is null && node.IsChecked == true))
+        {
+            SelectedFormat = EffectLibraryExportFormat.PACKAGE;
+            return;
+        }
+        foreach (var group in groups)
         {
             group.NotifySelection();
         }
-        var allowSource = !allNodes.Any(node => !node.IsGroup && node.Effect is null && node.IsChecked == true);
-        var formatsChanged = ExportFormats.Contains(source) != allowSource;
-        if (formatsChanged)
+        SelectedCount = 0;
+        HiddenSelectedCount = 0;
+        VisibleCount = 0;
+        var allowSource = true;
+        foreach (var node in leaves)
+        {
+            if (node.MatchesSearch)
+            {
+                VisibleCount++;
+            }
+            if (node.IsChecked == true)
+            {
+                SelectedCount++;
+                allowSource &= node.Effect is not null;
+                if (!node.MatchesSearch)
+                {
+                    HiddenSelectedCount++;
+                }
+            }
+        }
+        if (ExportFormats.Contains(source) != allowSource)
         {
             exportFormats = allowSource ? [package, independent, source] : [package, independent];
-        }
-        if (!allowSource && selectedFormat == EffectLibraryExportFormat.SOURCE)
-        {
-            ChangeFormat(EffectLibraryExportFormat.PACKAGE);
-        }
-        if (formatsChanged)
-        {
             OnPropertyChanged(nameof(ExportFormats));
         }
         NotifyFormat();
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HiddenSelectedCount));
+        OnPropertyChanged(nameof(HasHiddenSelection));
+        OnPropertyChanged(nameof(HiddenSelection));
         OnPropertyChanged(nameof(VisibleCount));
         OnPropertyChanged(nameof(HasNoMatches));
+        if (refreshRows || IsReviewing)
+        {
+            RefreshRows();
+        }
         RefreshCommands();
     }
 
@@ -260,7 +414,6 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         OnPropertyChanged(nameof(SelectedFormat));
         OnPropertyChanged(nameof(SelectedFormatChoice));
         OnPropertyChanged(nameof(IsSourceFormat));
-        OnPropertyChanged(nameof(CanChangeFontExport));
     }
 
     private void RefreshCommands()
@@ -271,6 +424,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         SelectAllCommand.NotifyCanExecuteChanged();
         ClearSelectionCommand.NotifyCanExecuteChanged();
         ClearSearchCommand.NotifyCanExecuteChanged();
+        ReviewCommand.NotifyCanExecuteChanged();
     }
 
     private void SetBusy(bool value)
@@ -368,16 +522,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         {
             format.RefreshLanguage();
         }
-        if (HasSearchText)
-        {
-            foreach (var root in Roots)
-            {
-                root.ApplySearch(searchText.Trim());
-            }
-            OnPropertyChanged(nameof(VisibleCount));
-            OnPropertyChanged(nameof(HiddenSelectedCount));
-            OnPropertyChanged(nameof(HasNoMatches));
-        }
+        FilterRows();
         OnPropertyChanged(nameof(Error));
     }
 
@@ -390,6 +535,10 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         }
         disposed = true;
         Localization.LanguageChanged -= OnLanguageChanged;
+        foreach (var group in groups)
+        {
+            group.ExpansionChanged -= RefreshRows;
+        }
         foreach (var node in allNodes)
         {
             node.SelectionRequested -= OnSelectionRequested;

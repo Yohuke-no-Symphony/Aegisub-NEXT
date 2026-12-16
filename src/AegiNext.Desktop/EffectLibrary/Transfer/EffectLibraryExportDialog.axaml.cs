@@ -12,12 +12,13 @@ using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
 
-/// <summary>Present a searchable tree of saved personal materials, and end the modal operation after successful export.</summary>
+/// <summary>Browse saved materials by category and review the selection before export.</summary>
 public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarHost
 {
     private readonly EffectLibraryExportDialogViewModel? model;
     private readonly WindowTitleBar titleBar;
     private readonly ComboBox formatControl;
+    private readonly ListBox items;
     private readonly HashSet<Key> pressedKeys = [];
     private IWindowChrome? chrome;
     private bool closed;
@@ -35,6 +36,7 @@ public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarH
         AvaloniaXamlLoader.Load(this);
         titleBar = this.FindControl<WindowTitleBar>("EffectLibraryExportTitleBar")!;
         formatControl = this.FindControl<ComboBox>("EffectLibraryExportDialogFormat")!;
+        items = this.FindControl<ListBox>("EffectLibraryExportItems")!;
         formatControl.SelectionChanged += OnFormatSelectionChanged;
         chrome = WindowChrome.Attach(this, titleBar);
         if (model is not null)
@@ -78,7 +80,22 @@ public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarH
         }
     }
 
-    private void OnOpened(object? sender, EventArgs e) => this.FindControl<TextBox>("EffectLibraryExportSearch")!.Focus();
+    private void OnOpened(object? sender, EventArgs e)
+    {
+        this.FindControl<TextBox>("EffectLibraryExportSearch")!.Focus();
+        if (model?.InitialTarget is { } target)
+        {
+            items.ScrollIntoView(target);
+        }
+    }
+
+    private void OnToggleGroup(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: EffectLibraryExportNode node } && model?.CanInteract == true)
+        {
+            node.IsExpanded = !node.IsExpanded;
+        }
+    }
 
     private void OnExported(object? sender, EventArgs e)
     {
@@ -92,6 +109,10 @@ public sealed partial class EffectLibraryExportDialog : Window, IWindowTitleBarH
 
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(EffectLibraryExportDialogViewModel.CurrentRoot) && items.ItemCount > 0)
+        {
+            items.ScrollIntoView(0);
+        }
         if (e.PropertyName is nameof(EffectLibraryExportDialogViewModel.ExportFormats) or nameof(EffectLibraryExportDialogViewModel.SelectedFormat))
         {
             UpdateFormatControl();

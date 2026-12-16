@@ -1,11 +1,97 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:icons="using:Material.Icons.Avalonia"
         xmlns:common="using:AegiNext.Desktop.Controls.Common"
         xmlns:transfer="using:AegiNext.Desktop.EffectLibrary.Transfer"
         x:Class="AegiNext.Desktop.EffectLibrary.Transfer.EffectLibraryExportDialog"
         x:DataType="transfer:EffectLibraryExportDialogViewModel"
         Classes="business-surface" Title="{Loc Key=EffectLibrary.ExportDialogTitle}"
-        Width="760" Height="720" MinWidth="600" MinHeight="680" CanResize="True"
+        Width="860" Height="680" MinWidth="600" MinHeight="490" CanResize="True"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource PreviewBackground}">
+  <Window.Styles>
+    <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <Style Selector="ListBox.library-list ListBoxItem">
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="MinHeight" Value="34" />
+    </Style>
+    <Style Selector="ListBox.categories ListBoxItem">
+      <Setter Property="Padding" Value="8,7" />
+      <Setter Property="MinHeight" Value="40" />
+    </Style>
+    <Style Selector="Button.review">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.review.active">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
+    </Style>
+    <Style Selector="Grid.section">
+      <Setter Property="Margin" Value="18,0,0,0" />
+    </Style>
+    <Style Selector="Grid.voice-item">
+      <Setter Property="Margin" Value="62,0,0,0" />
+    </Style>
+    <Style Selector="Grid.group TextBlock#EffectLibraryExportName, Grid.character TextBlock#EffectLibraryExportName">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="ListBox.review Grid.voice-item">
+      <Setter Property="Margin" Value="18,0,0,0" />
+    </Style>
+    <Style Selector="Grid.expansion-column">
+      <Setter Property="Width" Value="26" />
+    </Style>
+    <Style Selector="ListBox.review Grid.expansion-column">
+      <Setter Property="Width" Value="18" />
+    </Style>
+    <Style Selector="TextBlock.review-heading">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.review Grid.group > Grid.selection-row">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="ListBox.review Grid.group > TextBlock.review-heading">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+  </Window.Styles>
+  <Window.Resources>
+    <DataTemplate x:Key="ExportRow" x:DataType="transfer:EffectLibraryExportNode">
+      <Grid Classes.group="{Binding IsGroup}" Classes.character="{Binding IsCharacter}"
+            Classes.section="{Binding IsVoiceSection}" Classes.voice-item="{Binding IsVoiceItem}">
+        <TextBlock Classes="review-heading" Text="{Binding ReviewHeading}" FontWeight="SemiBold" VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ReviewHeading}" />
+        <Grid Classes="selection-row" ColumnDefinitions="Auto,*">
+          <Grid Classes="expansion-column" IsVisible="{Binding HasExpansionColumn}">
+            <Button Name="EffectLibraryExportExpand" IsVisible="{Binding CanExpand}" Click="OnToggleGroup"
+                    Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" Height="28" MinHeight="0"
+                    VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    ToolTip.Tip="{Binding ExpansionAction}" AutomationProperties.Name="{Binding ExpansionAction}">
+              <Grid>
+                <icons:MaterialIcon Kind="ChevronDown" Width="16" Height="16" IsVisible="{Binding IsExpanded}" />
+                <icons:MaterialIcon Kind="ChevronRight" Width="16" Height="16" IsVisible="{Binding !IsExpanded}" />
+              </Grid>
+            </Button>
+          </Grid>
+          <CheckBox Name="EffectLibraryExportNodeCheckBox" Grid.Column="1" IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                    IsEnabled="{Binding CanSelect}" IsThreeState="False" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"
+                    AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Ellipse IsVisible="{Binding IsCharacter}" Width="10" Height="10" Fill="{Binding CharacterColor}"
+                       Stroke="{DynamicResource PreviewBorder}" StrokeThickness="1" Margin="0,0,7,0" />
+              <Grid Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+                <TextBlock Name="EffectLibraryExportName" Text="{Binding Name}" VerticalAlignment="Center"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" IsVisible="{Binding IsProfileOnly}" Text="{Loc Key=EffectLibrary.ExportProfileOnly}"
+                           Foreground="{DynamicResource PreviewMuted}" Margin="8,0,0,0" FontSize="11" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Name="EffectLibraryExportDetails" Grid.Column="2" Text="{Binding Details}"
+                         IsVisible="{Binding HasDetails}" Margin="8,0,0,0" VerticalAlignment="Center" MaxWidth="220"
+                         TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{DynamicResource PreviewMuted}"
+                         ToolTip.Tip="{Binding Details}" />
+            </Grid>
+          </CheckBox>
+        </Grid>
+      </Grid>
+    </DataTemplate>
+  </Window.Resources>
   <Grid RowDefinitions="Auto,*">
     <common:WindowTitleBar Name="EffectLibraryExportTitleBar" Title="{Loc Key=EffectLibrary.ExportDialogTitle}" />
     <Grid Grid.Row="1" Margin="16" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto" RowSpacing="8">
@@ -13,6 +99,9 @@
         <TextBox Name="EffectLibraryExportSearch" Text="{Binding SearchText, Mode=TwoWay}"
                  PlaceholderText="{Loc Key=EffectLibrary.ExportSearch}" AutomationProperties.Name="{Loc Key=EffectLibrary.ExportSearch}"
                  IsEnabled="{Binding CanInteract}">
+          <TextBox.InnerLeftContent>
+            <icons:MaterialIcon Kind="Magnify" Margin="8,0,0,0" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
+          </TextBox.InnerLeftContent>
           <TextBox.InnerRightContent>
             <Button Name="EffectLibraryExportClearSearch" Classes="icon-button" Command="{Binding ClearSearchCommand}"
                     IsVisible="{Binding HasSearchText}" Focusable="False" Background="Transparent" BorderThickness="0"
@@ -22,68 +111,93 @@
           </TextBox.InnerRightContent>
         </TextBox>
         <Button Name="EffectLibraryExportSelectAll" Grid.Column="1" Classes="icon-button" VerticalAlignment="Center"
-                Command="{Binding SelectAllCommand}" ToolTip.Tip="{Loc Key=EffectLibrary.ExportSelectAll}"
-                AutomationProperties.Name="{Loc Key=EffectLibrary.ExportSelectAll}">
+                Command="{Binding SelectAllCommand}" ToolTip.Tip="{Loc Key=EffectLibrary.ExportSelectAllCategories}"
+                AutomationProperties.Name="{Loc Key=EffectLibrary.ExportSelectAllCategories}">
           <common:IconText IconKey="SelectAll" />
         </Button>
         <Button Name="EffectLibraryExportSelectNone" Grid.Column="2" Classes="icon-button" VerticalAlignment="Center"
-                Command="{Binding ClearSelectionCommand}" ToolTip.Tip="{Loc Key=EffectLibrary.ExportSelectNone}"
-                AutomationProperties.Name="{Loc Key=EffectLibrary.ExportSelectNone}">
+                Command="{Binding ClearSelectionCommand}" ToolTip.Tip="{Loc Key=EffectLibrary.ExportClearAllCategories}"
+                AutomationProperties.Name="{Loc Key=EffectLibrary.ExportClearAllCategories}">
           <common:IconText IconKey="SelectNone" />
         </Button>
       </Grid>
-      <Border Grid.Row="1" Classes="card" Padding="8">
-        <Grid RowDefinitions="*,Auto">
-          <TreeView Name="EffectLibraryExportTree" ItemsSource="{Binding Roots}" Background="Transparent"
-                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" IsEnabled="{Binding CanInteract}">
-            <TreeView.Styles>
-              <Style Selector="TreeViewItem" x:DataType="transfer:EffectLibraryExportNode">
-                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-              </Style>
-            </TreeView.Styles>
-            <TreeView.ItemTemplate>
-              <TreeDataTemplate x:DataType="transfer:EffectLibraryExportNode" ItemsSource="{Binding Children}">
-                <CheckBox Name="EffectLibraryExportNodeCheckBox" IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                          IsEnabled="{Binding CanSelect}" IsThreeState="False" HorizontalContentAlignment="Stretch"
-                          AutomationProperties.Name="{Binding Name}" ToolTip.Tip="{Binding Name}">
-                  <TextBlock TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                    <TextBlock.Inlines>
-                      <Run Text="{Binding Name}" />
-                      <Run Text="  " />
-                      <Run Text="{Binding Details}" FontSize="11" Foreground="{DynamicResource PreviewMuted}" />
-                    </TextBlock.Inlines>
-                  </TextBlock>
-                </CheckBox>
-              </TreeDataTemplate>
-            </TreeView.ItemTemplate>
-          </TreeView>
-          <TextBlock Grid.Row="1" Text="{Loc Key=EffectLibrary.ExportNoMatches}" IsVisible="{Binding HasNoMatches}" Classes="field" TextWrapping="Wrap" Margin="8" />
-          <TextBlock Grid.Row="1" Text="{Loc Key=EffectLibrary.ExportEmptyLibrary}" IsVisible="{Binding IsEmpty}" Classes="field" TextWrapping="Wrap" Margin="8" />
-        </Grid>
-      </Border>
-      <StackPanel Grid.Row="2" Spacing="4">
-        <common:PropertyRowControl Header="{Loc Key=EffectLibrary.ExportFormat}" SeparatorThickness="0">
-          <ComboBox Name="EffectLibraryExportDialogFormat" IsEnabled="{Binding CanInteract}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="transfer:EffectLibraryExportFormatChoice">
-                <TextBlock Text="{Binding Text}" />
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-        </common:PropertyRowControl>
-        <common:PropertyRowControl Header="{Loc Key=EffectLibrary.ExportWithoutFonts}" SeparatorThickness="0">
-          <ToggleSwitch Name="EffectLibraryExportWithoutFonts" IsChecked="{Binding ExcludeFonts, Mode=TwoWay}"
-                        IsEnabled="{Binding CanChangeFontExport}" OnContent="" OffContent=""
-                        HorizontalAlignment="Left" VerticalAlignment="Center"
-                        ToolTip.Tip="{Loc Key=EffectLibrary.ExportWithoutFontsHint}"
-                        AutomationProperties.Name="{Loc Key=EffectLibrary.ExportWithoutFonts}" />
-        </common:PropertyRowControl>
-      </StackPanel>
+      <Grid Grid.Row="1" ColumnSpacing="10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="0.32*" MinWidth="166" MaxWidth="214" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Border Classes="card" Padding="4">
+          <Grid RowDefinitions="*,Auto">
+            <ListBox Name="EffectLibraryExportCategories" Classes="library-list categories" ItemsSource="{Binding Roots}"
+                     SelectedItem="{Binding CurrentRoot, Mode=TwoWay}" IsEnabled="{Binding CanInteract}">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="transfer:EffectLibraryExportNode">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" ToolTip.Tip="{Binding Details}">
+                    <common:IconText IconKey="{Binding CategoryIcon}" ShowText="False" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding CategoryName}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="2" Text="{Binding CategoryCount}" FontSize="11"
+                               Foreground="{DynamicResource PreviewMuted}" VerticalAlignment="Center" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Border Grid.Row="1" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,1,0,0" Padding="0,4,0,0">
+              <Button Name="EffectLibraryExportReview" Classes="review" Classes.active="{Binding IsReviewing}"
+                      Command="{Binding ReviewCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      MinHeight="40" Padding="8,6" BorderThickness="0" AutomationProperties.Name="{Loc Key=EffectLibrary.ExportReview}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <icons:MaterialIcon Kind="PlaylistCheck" Width="16" Height="16" />
+                  <TextBlock Grid.Column="1" Text="{Loc Key=EffectLibrary.ExportReview}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="2" Text="{Binding SelectedCount}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                </Grid>
+              </Button>
+            </Border>
+          </Grid>
+        </Border>
+        <Border Grid.Column="1" Classes="card" Padding="0">
+          <Grid RowDefinitions="Auto,*">
+            <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1" Padding="12,5">
+              <Grid MinHeight="32">
+                <ContentControl Content="{Binding CurrentRoot}" ContentTemplate="{StaticResource ExportRow}"
+                                IsVisible="{Binding !IsReviewing}" HorizontalContentAlignment="Stretch" />
+                <TextBlock IsVisible="{Binding IsReviewing}" Text="{Loc Key=EffectLibrary.ExportReview}"
+                           FontWeight="SemiBold" VerticalAlignment="Center" />
+              </Grid>
+            </Border>
+            <ListBox Grid.Row="1" Name="EffectLibraryExportItems" Classes="library-list" Classes.review="{Binding IsReviewing}"
+                     Margin="5,4" IsEnabled="{Binding CanInteract}" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource ExportRow}"
+                     AutoScrollToSelectedItem="False">
+              <ListBox.ItemsPanel>
+                <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
+              </ListBox.ItemsPanel>
+            </ListBox>
+            <TextBlock Grid.Row="1" Text="{Binding EmptyMessage}" IsVisible="{Binding !HasRows}" Classes="field"
+                       Margin="12" TextAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
+          </Grid>
+        </Border>
+      </Grid>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+        <TextBlock Text="{Loc Key=EffectLibrary.ExportFormat}" Classes="field" VerticalAlignment="Center" />
+        <ComboBox Name="EffectLibraryExportDialogFormat" Grid.Column="1" IsEnabled="{Binding CanInteract}" HorizontalAlignment="Left">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="transfer:EffectLibraryExportFormatChoice">
+              <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Grid.Column="2" Text="{Loc Key=EffectLibrary.ExportWithoutFonts}" Classes="field" VerticalAlignment="Center" />
+        <ToggleSwitch Name="EffectLibraryExportWithoutFonts" Grid.Column="3" IsChecked="{Binding ExcludeFonts, Mode=TwoWay}"
+                      IsEnabled="{Binding CanChangeFontExport}" OnContent="" OffContent="" VerticalAlignment="Center"
+                      ToolTip.Tip="{Loc Key=EffectLibrary.ExportWithoutFontsHint}"
+                      AutomationProperties.Name="{Loc Key=EffectLibrary.ExportWithoutFonts}" />
+      </Grid>
       <TextBlock Grid.Row="3" Text="{Loc Key=EffectLibrary.SourceExportHint}" IsVisible="{Binding IsSourceFormat}" Classes="field" TextWrapping="Wrap" />
       <TextBlock Grid.Row="4" Text="{Loc Key=EffectLibrary.ExportInProgress}" IsVisible="{Binding IsBusy}" Classes="field" />
-      <Grid Grid.Row="5" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" HorizontalAlignment="Right">
-        <Button Name="EffectLibraryExportCancel" Content="{Loc Key=Workbench.Cancel}" Click="OnCancel" VerticalAlignment="Stretch" />
-        <Button Name="EffectLibraryExportSelected" Grid.Column="1" Command="{Binding ExportSelectedCommand}"
+      <Grid Grid.Row="5" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Classes="field" IsVisible="{Binding HasHiddenSelection}" Text="{Binding HiddenSelection}"
+                   VerticalAlignment="Center" TextWrapping="Wrap" />
+        <Button Name="EffectLibraryExportCancel" Grid.Column="1" Content="{Loc Key=Workbench.Cancel}" Click="OnCancel" VerticalAlignment="Stretch" />
+        <Button Name="EffectLibraryExportSelected" Grid.Column="2" Command="{Binding ExportSelectedCommand}"
                 Content="{Loc Key=EffectLibrary.ExportSelected}" Classes="accent" VerticalAlignment="Stretch" />
       </Grid>
     </Grid>
