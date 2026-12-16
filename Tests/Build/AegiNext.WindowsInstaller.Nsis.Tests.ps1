@@ -9,9 +9,15 @@ BeforeDiscovery {
 }
 
 Describe 'NSIS installation wizard' {
+    BeforeAll {
+        $lines = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../scripts/publish/AegiNext.WindowsInstaller.nsi')
+    }
+
+    It 'includes the PATH helper with a Windows directory separator' {
+        $lines | Should -Contain '!include "${__FILEDIR__}\AegiNext.EnvironmentPath.nsh"'
+    }
+
     It 'requires license acceptance after welcome and leaves both shell options unchecked' {
-        $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../scripts/publish/AegiNext.WindowsInstaller.nsi') -Raw
-        $lines = $source -split '\r?\n'
         $previous = -1
         foreach ($directive in @('!insertmacro MUI_PAGE_WELCOME', '!define MUI_LICENSEPAGE_CHECKBOX',
             '!insertmacro MUI_PAGE_LICENSE "${AEGINEXT_LICENSE_FILE}"', '!insertmacro MUI_PAGE_COMPONENTS', '!insertmacro MUI_PAGE_INSTFILES'))

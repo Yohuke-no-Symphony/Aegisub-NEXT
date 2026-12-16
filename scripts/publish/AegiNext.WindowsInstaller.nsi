@@ -144,7 +144,7 @@ LangString DesktopShortcutFailed ${LANG_JAPANESE} "ショートカットを作�
 !macroend
 
 !include "${AEGINEXT_PAYLOAD_INCLUDE}"
-!include "${__FILEDIR__}/AegiNext.EnvironmentPath.nsh"
+!include "${__FILEDIR__}\AegiNext.EnvironmentPath.nsh"
 
 Function RestoreRequestedDirectory
     ${If} $requestedDirectory != ""
