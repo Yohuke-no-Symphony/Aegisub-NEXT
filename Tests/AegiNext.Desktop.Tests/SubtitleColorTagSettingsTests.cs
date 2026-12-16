@@ -117,7 +117,7 @@ public sealed class SubtitleColorTagSettingsTests
     }
 
     [Fact]
-    public void ThemeLanguageAndResetColorsNeverOverwriteThePersonalLabelDraft()
+    public async Task ThemeLanguageAndResetColorsNeverOverwriteThePersonalLabelDraft()
     {
         var settings = new SettingsWindowViewModel(new());
         var colors = settings.Colors;
@@ -129,7 +129,8 @@ public sealed class SubtitleColorTagSettingsTests
 
         colors.UpdatePreferences(new() { Theme = WorkbenchTheme.DARK, AccentColor = "#112233" });
         settings.RefreshLanguage();
-        colors.ResetColorsCommand.Execute(null);
+        colors.ConfirmResetAsync = _ => Task.FromResult(true);
+        await colors.ResetColorsCommand.ExecuteAsync(null);
 
         Assert.Same(selected, model.SelectedTag);
         Assert.Equal("Unsaved", selected.Name);

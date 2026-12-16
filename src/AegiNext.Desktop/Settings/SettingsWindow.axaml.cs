@@ -52,6 +52,8 @@ public sealed partial class SettingsWindow : Window
             await clipboard.SetTextAsync(text);
         };
         viewModel.Appearance.Changed += OnAppearanceChanged;
+        viewModel.LightColors.ConfirmResetAsync = ConfirmResetColorsAsync;
+        viewModel.DarkColors.ConfirmResetAsync = ConfirmResetColorsAsync;
         viewModel.LightColors.Changed += OnColorsChanged;
         viewModel.DarkColors.Changed += OnColorsChanged;
         ActualThemeVariantChanged += OnActualThemeChanged;
@@ -220,6 +222,8 @@ public sealed partial class SettingsWindow : Window
         ViewModel.SpeechAnalysis.Dispose();
         Localization.LanguageChanged -= OnLanguageChanged;
         ViewModel.Appearance.Changed -= OnAppearanceChanged;
+        ViewModel.LightColors.ConfirmResetAsync = null;
+        ViewModel.DarkColors.ConfirmResetAsync = null;
         ViewModel.LightColors.Changed -= OnColorsChanged;
         ViewModel.DarkColors.Changed -= OnColorsChanged;
         ActualThemeVariantChanged -= OnActualThemeChanged;
@@ -333,6 +337,23 @@ public sealed partial class SettingsWindow : Window
     public void ShowError(string? message)
     {
         ViewModel.ShowError(message);
+    }
+
+    private async Task<bool> ConfirmResetColorsAsync(bool isLight)
+    {
+        var result = await ShowMessageBox.Common(new()
+        {
+            Owner = this,
+            RegisterWindow = RegisterOperationDialog,
+            TitleProvider = () => Localization.Get("Settings.ResetColors"),
+            MessageProvider = () => Localization.Format("Settings.ResetColorsPrompt",
+                Localization.Get(isLight ? "Settings.Light" : "Settings.Dark")),
+            OkButtonTextProvider = () => Localization.Get("Settings.Reset"),
+            IconKind = MessageBoxIcon.WARN,
+            ShowCancel = true,
+            DefaultAction = MessageBoxAction.CANCEL
+        });
+        return result.IsConfirmed && IsVisible;
     }
 
     internal async Task ShowOperationErrorAsync(string message, CancellationToken cancellationToken = default)

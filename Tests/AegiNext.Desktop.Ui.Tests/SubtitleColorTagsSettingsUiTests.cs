@@ -260,7 +260,10 @@ public sealed class SubtitleColorTagsSettingsUiTests
             window.KeyTextInput("#bad");
             window.UpdatePreferences(new() { Theme = WorkbenchTheme.DARK });
             window.RefreshLanguage();
-            window.ViewModel.Colors.ResetColorsCommand.Execute(null);
+            var reset = window.ViewModel.Colors.ResetColorsCommand.ExecuteAsync(null);
+            var confirmation = await UiTestActions.WaitForMessageBoxAsync(window, reset);
+            UiTestActions.Click(confirmation, "MessageBoxOkButton");
+            await reset.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
             Assert.Equal("#bad", input.Text);
             Assert.True(model.IsDirty);
             Assert.False(await model.SavePendingAsync());

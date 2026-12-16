@@ -163,7 +163,7 @@ public sealed class TimelineClipPaletteTests
     }
 
     [Fact]
-    public void RestoringDefaultsClearsEveryInvalidClipDraftAndCommitsAllColorsOnce()
+    public async Task RestoringDefaultsClearsEveryInvalidClipDraftAndCommitsAllColorsOnce()
     {
         var original = new WorkbenchPreferences
         {
@@ -178,7 +178,8 @@ public sealed class TimelineClipPaletteTests
         }
         var changes = new List<SettingsColorsChangedEventArgs>();
         model.Changed += (_, args) => changes.Add(args);
-        model.ResetColorsCommand.Execute(null);
+        model.ConfirmResetAsync = _ => Task.FromResult(true);
+        await model.ResetColorsCommand.ExecuteAsync(null);
 
         var change = Assert.Single(changes);
         var defaults = new WorkbenchPreferences();

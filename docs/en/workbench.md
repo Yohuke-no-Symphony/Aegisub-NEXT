@@ -151,7 +151,9 @@ In Settings, open **Import/export** and choose **Back up personal settings**. Ne
 
 **Settings → Colors** opens with the current theme selected. Use the **Light** and **Dark** tabs to set the accent, interface, audio graph, and timeline colors independently. Switching tabs updates the audio graph preview and leaves the application theme unchanged.
 
-Enter a hex value or use the eyedropper. Changes apply immediately to windows using that theme. **Restore default colors** resets only the selected tab. When you upgrade, the active theme keeps previously shared custom colors and the other theme uses its defaults for those colors. Both themes keep their existing interface colors.
+Enter a hex value or use the eyedropper. Changes apply immediately to windows using that theme. Click **Restore default colors**, check the theme in the dialog, then choose **Restore defaults** to reset only the selected tab. Choose **Cancel** or close the dialog to keep your custom colors and unfinished edits.
+
+When you upgrade, the active theme keeps previously shared custom colors and the other theme uses its defaults for those colors. Both themes keep their existing interface colors.
 
 Log supports filtering, copying, and clearing up to 2,000 session records. Errors mark View without stealing focus; records are not retained after restart.
 

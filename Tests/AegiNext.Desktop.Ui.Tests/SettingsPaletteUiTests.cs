@@ -2,6 +2,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
@@ -110,7 +111,17 @@ public sealed class SettingsPaletteUiTests
         Assert.True(high.Draft!.HasError);
         var changes = new List<SettingsColorsChangedEventArgs>();
         settings.ColorsChanged += (_, value) => changes.Add(value);
-        UiTestActions.Click(settings, "ResetColorsButton");
+        await RespondToResetAsync(settings, "Settings.Dark", dialog =>
+        {
+            Assert.Empty(changes);
+            UiTestActions.Click(dialog, "MessageBoxCancelButton");
+        });
+        Assert.Equal(original, context.Session.Preferences);
+        Assert.Equal("#bad", accent.Draft.HexText);
+        Assert.Equal("#wrong", high.Draft.HexText);
+        Assert.Empty(changes);
+
+        await RespondToResetAsync(settings, "Settings.Dark", dialog => UiTestActions.Click(dialog, "MessageBoxOkButton"));
         var defaults = new WorkbenchPreferences();
         var expected = original with { AccentColor = defaults.AccentColor, AudioGraph = defaults.AudioGraph };
         Assert.Equal(expected, context.Session.Preferences);
@@ -281,12 +292,15 @@ public sealed class SettingsPaletteUiTests
         UiTestActions.Click(settings, "LightColorsTab");
         Assert.Equal(1, combo.SelectedIndex);
         Assert.Equal(5, changes.Count);
+        await RespondToResetAsync(settings, "Settings.Light", dialog => dialog.Close());
+        Assert.Equal(expected, context.Session.Preferences);
+        Assert.Equal(5, changes.Count);
         context.Session.UpdatePreferences(expected with { Theme = WorkbenchTheme.LIGHT });
         Assert.True(folders.TryFindResource("TreeViewItemBackgroundSelected", out var lightSelection));
         Assert.Equal(Color.Parse(expected.LightAccentColor), Assert.IsAssignableFrom<ISolidColorBrush>(lightSelection).Color);
         Assert.Equal(Color.Parse(expected.LightAccentColor), Assert.IsAssignableFrom<ISolidColorBrush>(selectedTab.Foreground).Color);
         Assert.Equal(Color.Parse(expected.LightPalette.Background), Assert.IsAssignableFrom<ISolidColorBrush>(settings.Background).Color);
-        UiTestActions.Click(settings, "ResetColorsButton");
+        await RespondToResetAsync(settings, "Settings.Light", dialog => UiTestActions.Click(dialog, "MessageBoxOkButton"));
         Assert.Equal(original with { Theme = WorkbenchTheme.LIGHT }, context.Session.Preferences);
         Assert.Equal(6, changes.Count);
         Assert.All(changes, change => Assert.True(change.IsLight));
@@ -331,6 +345,26 @@ public sealed class SettingsPaletteUiTests
         finally
         {
             window.Close();
+        }
+    }
+
+    private static async Task RespondToResetAsync(SettingsWindow settings, string themeKey, Action<CommonMessageBox> respond)
+    {
+        UiTestActions.Click(settings, "ResetColorsButton");
+        var reset = settings.ViewModel.Colors.ResetColorsCommand.ExecutionTask!;
+        var dialog = await UiTestActions.WaitForMessageBoxAsync(settings, reset);
+        try
+        {
+            Assert.True(UiTestActions.Find<Button>(dialog, "MessageBoxCancelButton").IsFocused);
+            Assert.Equal(Localization.Get("Settings.ResetColors"), dialog.Title);
+            Assert.Contains(Localization.Get(themeKey), UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage").Text);
+            Assert.Equal(Localization.Get("Settings.Reset"), UiTestActions.Find<Button>(dialog, "MessageBoxOkButton").Content);
+            respond(dialog);
+            await reset.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            dialog.CloseIfOpen();
         }
     }
 

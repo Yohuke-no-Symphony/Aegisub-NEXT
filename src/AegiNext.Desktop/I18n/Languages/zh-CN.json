@@ -570,6 +570,7 @@
     "Settings.Appearance": "外观与语言",
     "Settings.Colors": "配色",
     "Settings.ResetColors": "恢复默认配色",
+    "Settings.ResetColorsPrompt": "要将「{0}」配色恢复为默认值吗？此方案的自定义颜色将被清除，另一套配色不受影响。",
     "Settings.AudioPalette": "音频图配色方案",
     "Settings.AudioLow": "低强度",
     "Settings.AudioMid": "中强度",

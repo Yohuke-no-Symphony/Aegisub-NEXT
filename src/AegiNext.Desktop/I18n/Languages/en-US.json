@@ -570,6 +570,7 @@
     "Settings.Appearance": "Appearance & language",
     "Settings.Colors": "Colors",
     "Settings.ResetColors": "Restore default colors",
+    "Settings.ResetColorsPrompt": "Restore the default colors for the {0} theme? This will remove your custom colors for this theme only.",
     "Settings.AudioPalette": "Audio graph palette",
     "Settings.AudioLow": "Low energy",
     "Settings.AudioMid": "Medium energy",

@@ -40,7 +40,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
             CreateRow("Settings.Interface.Warning", p => p.Warning, (p, color) => p with { Warning = color }),
             CreateRow("Settings.Interface.Error", p => p.Error, (p, color) => p with { Error = color })
         ];
-        ResetColorsCommand = new(ResetColors);
+        ResetColorsCommand = new(ResetColorsAsync);
         AccentDraft.Committed += (_, args) =>
         {
             accentColor = ColorHexCodec.Format(args.Value, false);
@@ -67,7 +67,8 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     }
 
     public event EventHandler<SettingsColorsChangedEventArgs>? Changed;
-    public RelayCommand ResetColorsCommand { get; }
+    internal Func<bool, Task<bool>>? ConfirmResetAsync { get; set; }
+    public AsyncRelayCommand ResetColorsCommand { get; }
     public IReadOnlyList<InterfaceColorRow> InterfaceColors { get; }
     public ColorDraft AccentDraft { get; } = new() { IsAlphaEnabled = false };
     public ColorDraft LowDraft { get; } = new() { IsAlphaEnabled = false };
@@ -224,8 +225,13 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         NotifyChanged();
     }
 
-    private void ResetColors()
+    private async Task ResetColorsAsync()
     {
+        if (ConfirmResetAsync is null || !await ConfirmResetAsync(isLight))
+        {
+            return;
+        }
+
         LoadColors(new(), true);
         NotifyChanged();
     }

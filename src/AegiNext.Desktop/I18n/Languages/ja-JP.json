@@ -565,6 +565,7 @@
     "Settings.Appearance": "外観と言語",
     "Settings.Colors": "配色",
     "Settings.ResetColors": "既定の配色に戻す",
+    "Settings.ResetColorsPrompt": "「{0}」の配色を既定値に戻しますか？このテーマのカスタムカラーのみが削除されます。",
     "Settings.AudioPalette": "音声グラフの配色",
     "Settings.AudioLow": "低エネルギー",
     "Settings.AudioMid": "中エネルギー",

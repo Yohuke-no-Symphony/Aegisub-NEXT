@@ -12,7 +12,7 @@ namespace AegiNext.Desktop.Tests;
 public sealed class SettingsPaletteTests
 {
     [Fact]
-    public void RestoringDefaultColorsCommitsOnlyTheSelectedThemeOnceAndClearsInvalidDrafts()
+    public async Task RestoringDefaultColorsCommitsOnlyTheSelectedThemeOnceAndClearsInvalidDrafts()
     {
         var original = new WorkbenchPreferences
         {
@@ -28,7 +28,11 @@ public sealed class SettingsPaletteTests
         Assert.False(model.HighDraft.TryCommit());
         var changes = new List<SettingsColorsChangedEventArgs>();
         model.Changed += (_, args) => changes.Add(args);
-        model.ResetColorsCommand.Execute(null);
+        await model.ResetColorsCommand.ExecuteAsync(null);
+        Assert.Empty(changes);
+        Assert.Equal("#bad", model.AccentDraft.HexText);
+        model.ConfirmResetAsync = _ => Task.FromResult(true);
+        await model.ResetColorsCommand.ExecuteAsync(null);
         var value = Assert.Single(changes);
         var defaults = new WorkbenchPreferences();
         Assert.Equal(defaults.AccentColor, value.AccentColor);
