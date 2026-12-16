@@ -33,7 +33,7 @@ Function ${PREFIX}UpdateEnvironmentPath
     StrCmp $1 0 path_close_failed
 
     ; $0 key, $1 buffer, $2 registry type, $3 byte count including the terminator.
-    System::Call 'advapi32::RegGetValueW(p r0, p 0, w "Path", i ${PATH_VALUE_FLAGS}, *i .r2, p r1, *i ${PATH_BUFFER_BYTES} .r3) i .r8'
+    System::Call 'advapi32::RegGetValueW(p r0, p 0, w "Path", i ${PATH_VALUE_FLAGS}, *i .r2, p r1, *i ${PATH_BUFFER_BYTES} r3) i .r8'
     ${If} $8 == ${ERROR_FILE_NOT_FOUND}
         !if "${PREFIX}" == ""
             StrCpy $pathOwnership "Created"
@@ -71,7 +71,7 @@ Function ${PREFIX}UpdateEnvironmentPath
             System::Call 'kernel32::lstrcpynW(w .r7, p r4, i r6)'
             !if "${PREFIX}" == ""
                 StrCpy $6 ' "$\t'
-                System::Call 'shlwapi::StrTrimW(w r7.r7, w r6)'
+                System::Call 'shlwapi::StrTrimW(w r7 r7, w r6)'
                 ${StrRep} $7 "$7" "/" "\"
                 ${Do}
                     StrCpy $6 $7 1 -1
