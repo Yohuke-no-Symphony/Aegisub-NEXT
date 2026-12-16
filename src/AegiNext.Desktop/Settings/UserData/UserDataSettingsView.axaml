@@ -39,7 +39,18 @@
     <Style Selector="Border.track">
       <Setter Property="Margin" Value="0,12" />
     </Style>
+    <Style Selector="ItemsControl#UserDataCacheRows > ContentPresenter, TextBlock#UserDataStatus">
+      <Setter Property="Margin" Value="0,8,0,0" />
+    </Style>
+    <ContainerQuery Name="UserDataViewport" Query="max-height: 600">
+      <Style Selector="ItemsControl#UserDataCacheRows > ContentPresenter, TextBlock#UserDataStatus">
+        <Setter Property="Margin" Value="0,4,0,0" />
+      </Style>
+    </ContainerQuery>
     <ContainerQuery Name="UserDataViewport" Query="max-height: 540">
+      <Style Selector="ItemsControl#UserDataCacheRows > ContentPresenter, TextBlock#UserDataStatus">
+        <Setter Property="Margin" Value="0,2,0,0" />
+      </Style>
       <Style Selector="StackPanel.data-sections">
         <Setter Property="Spacing" Value="8" />
       </Style>
