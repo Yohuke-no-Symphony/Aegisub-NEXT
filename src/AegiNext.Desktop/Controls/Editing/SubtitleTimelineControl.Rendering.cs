@@ -29,7 +29,8 @@ public sealed partial class SubtitleTimelineControl
     private readonly TimelineDrawingCache trackHeaderDrawing = new();
     private readonly TimelineDrawingCache markerDrawing = new();
     private readonly TimelineDrawingCache previewDrawing = new();
-    private TimelineGridPalette gridPalette = new();
+    private (TimelineGridPalette Dark, TimelineGridPalette Light) gridPalettes = (new(), new());
+    private TimelineGridPalette GridPalette => ActualThemeVariant == ThemeVariant.Dark ? gridPalettes.Dark : gridPalettes.Light;
     private (Pen TimeGrid, Pen TrackSeparator) gridPens;
     private Dictionary<Guid, TimelineVisibleClipIndex> rowClipIndexes = [];
     private Dictionary<Guid, ProjectLayer> subtitleLayersByCue = [];
@@ -58,23 +59,28 @@ public sealed partial class SubtitleTimelineControl
     private Guid? PreviewLayerId => timingPreview is { } preview
         ? subtitleLayersByCue.GetValueOrDefault(preview.CueId)?.Id : null;
 
-    internal void SetGridPalette(TimelineGridPalette value)
+    internal void SetGridPalette(TimelineGridPalette dark, TimelineGridPalette light)
     {
-        ArgumentNullException.ThrowIfNull(value);
-        if (gridPalette == value)
+        if (gridPalettes == (dark, light))
+        {
+            return;
+        }
+        dark.Validate();
+        light.Validate();
+        var previous = GridPalette;
+        gridPalettes = (dark, light);
+        if (previous == GridPalette)
         {
             return;
         }
 
-        value.Validate();
-        gridPens = CreateGridPens(value);
-        if (gridPalette.TrackSeparator != value.TrackSeparator)
+        gridPens = CreateGridPens(GridPalette);
+        if (previous.TrackSeparator != GridPalette.TrackSeparator)
         {
             audioDrawing.Dispose();
             clipDrawing.Dispose();
             trackHeaderDrawing.Dispose();
         }
-        gridPalette = value;
         InvalidateVisual();
     }
 

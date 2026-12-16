@@ -164,10 +164,18 @@
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Height="{StaticResource WorkbenchControlHeight}" Margin="0,0,0,16">
           <TextBlock Name="PageTitle" Classes="heading" Text="{Binding PageTitle}" FontSize="22"
                      FontWeight="SemiBold" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Name="ResetColorsButton" HorizontalAlignment="Right" VerticalAlignment="Center"
-                  IsVisible="{Binding IsColorsVisible}" Command="{Binding Colors.ResetColorsCommand}">
-            <controls:IconText Text="{Loc Key=Settings.ResetColors}" IconKey="ResetColors" />
-          </Button>
+          <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" ColumnSpacing="12" IsVisible="{Binding IsColorsVisible}">
+            <Grid ColumnDefinitions="*,*" XYFocus.NavigationModes="Enabled" VerticalAlignment="Center">
+              <controls:SegmentedRadioButton Name="LightColorsTab" MinWidth="72" CornerRadius="6,0,0,6"
+                                             Content="{Loc Key=Settings.Light}" IsChecked="{Binding EditingLightColors, Mode=TwoWay}" />
+              <controls:SegmentedRadioButton Name="DarkColorsTab" Grid.Column="1" MinWidth="72" CornerRadius="0,6,6,0"
+                                             Content="{Loc Key=Settings.Dark}" IsChecked="{Binding !EditingLightColors, Mode=TwoWay}" />
+            </Grid>
+            <Button Grid.Column="1" Name="ResetColorsButton" VerticalAlignment="Center"
+                    Height="{StaticResource WorkbenchControlHeight}" Command="{Binding Colors.ResetColorsCommand}">
+              <controls:IconText Text="{Loc Key=Settings.ResetColors}" IconKey="ResetColors" />
+            </Button>
+          </Grid>
           <Button Grid.Column="1" Name="RefreshUserDataButton" HorizontalAlignment="Right" VerticalAlignment="Center"
                   IsVisible="{Binding IsUserDataVisible}" Command="{Binding UserData.RefreshCommand}"
                   AutomationProperties.Name="{Loc Key=Settings.UserDataRefresh}">

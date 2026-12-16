@@ -341,11 +341,12 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
 
     internal async Task InitializeAsync(AegiTaskExecutionContext context)
     {
+        var systemIsLight = WorkbenchThemeColors.IsSystemLight;
         await context.RunStageAsync("Tasks.SettingsRestore", async _ =>
         {
-            await Task.Run(() => SettingsRestoreStartup.ApplyOnce(PreferencesStore.DirectoryPath));
+            await Task.Run(() => SettingsRestoreStartup.ApplyOnce(PreferencesStore.DirectoryPath, systemIsLight));
         });
-        var loaded = initialPreferences ?? await Task.Run(PreferencesStore.Load);
+        var loaded = initialPreferences ?? await Task.Run(() => PreferencesStore.Load(systemIsLight));
         loaded.Validate();
         loaded = await InitializeGlobalWorkspaceAsync(loaded);
         lock (lifetime)
@@ -540,6 +541,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                 var effective = stored.Apply(loaded);
                 effective.Validate();
                 savedWorkspacePreferences = stored;
+                if (PreferencesStore.MigratedColors && initialPreferences is null)
+                {
+                    await PreferencesStore.SaveFormalPreferencesAsync(loaded);
+                }
                 return effective;
             }
 
@@ -664,10 +669,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             WorkbenchTheme.DARK => ThemeVariant.Dark,
             _ => ThemeVariant.Default
         };
-        if (previous is null || previous.AccentColor != value.AccentColor ||
+        if (previous is null || previous.AccentColor != value.AccentColor || previous.LightAccentColor != value.LightAccentColor ||
             previous.LightPalette != value.LightPalette || previous.DarkPalette != value.DarkPalette)
         {
-            WorkbenchThemeColors.Apply(application, value.AccentColor, value.LightPalette, value.DarkPalette);
+            WorkbenchThemeColors.Apply(application, value.LightAccentColor, value.LightPalette, value.AccentColor, value.DarkPalette);
         }
     }
 

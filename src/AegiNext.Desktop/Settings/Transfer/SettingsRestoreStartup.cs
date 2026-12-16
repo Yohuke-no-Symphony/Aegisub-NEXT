@@ -8,7 +8,7 @@ internal static class SettingsRestoreStartup
     private static readonly Dictionary<string, Exception> errors = new(
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
-    internal static void ApplyOnce(string directory)
+    internal static void ApplyOnce(string directory, bool systemIsLight = false)
     {
         var fullPath = UserSettingsTransferFiles.ResolvePhysicalPath(directory);
         lock (gate)
@@ -21,7 +21,7 @@ internal static class SettingsRestoreStartup
             using var restore = new UserSettingsRestoreService(fullPath);
             try
             {
-                restore.ApplyPending();
+                restore.ApplyPending(systemIsLight);
             }
             catch (Exception error) when (!restore.HasRecoveryJournal)
             {

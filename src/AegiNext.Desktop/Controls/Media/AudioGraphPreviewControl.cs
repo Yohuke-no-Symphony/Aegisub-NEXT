@@ -2,7 +2,6 @@ using AegiNext.Desktop.Settings;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Styling;
 
 namespace AegiNext.Desktop.Controls;
 
@@ -13,13 +12,6 @@ public sealed class AudioGraphPreviewControl : Control
         AvaloniaProperty.Register<AudioGraphPreviewControl, AudioGraphPalette>(nameof(Palette), new());
     private Color[] ramp = AudioGraphColorRamp.Create(new());
     private Pen waveform = new(new SolidColorBrush(AudioGraphColorRamp.Parse(new AudioGraphPalette().Waveform)), 2);
-
-    /// <summary>The presentation of the built-in color schemes is updated according to the current theme. Customized color values can still be used as desired.</summary>
-    public AudioGraphPreviewControl()
-    {
-        ActualThemeVariantChanged += (_, _) => RefreshColors();
-        RefreshColors();
-    }
 
     public AudioGraphPalette Palette
     {
@@ -59,9 +51,8 @@ public sealed class AudioGraphPreviewControl : Control
 
     private void RefreshColors()
     {
-        var colors = AudioGraphPalettes.Resolve(Palette, ActualThemeVariant != ThemeVariant.Dark);
-        ramp = AudioGraphColorRamp.Create(colors);
-        waveform = new(new SolidColorBrush(AudioGraphColorRamp.Parse(colors.Waveform)), 2);
+        ramp = AudioGraphColorRamp.Create(Palette);
+        waveform = new(new SolidColorBrush(AudioGraphColorRamp.Parse(Palette.Waveform)), 2);
         InvalidateVisual();
     }
 }

@@ -1,6 +1,7 @@
 using AegiNext.Desktop.Settings;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -8,21 +9,25 @@ namespace AegiNext.Desktop.Styling;
 
 internal static class WorkbenchThemeColors
 {
-    internal static void Apply(Avalonia.Application application, string accentColor, InterfacePalette light, InterfacePalette dark)
-    {
-        var accent = Color.Parse(accentColor);
-        if (!application.Resources.TryGetValue("SystemAccentColor", out var current) || !accent.Equals(current))
-        {
-            application.Resources["SystemAccentColor"] = accent;
-        }
+    public const double SELECTED_BACKGROUND_OPACITY = 0.14;
+    public const double HOVER_BACKGROUND_OPACITY = 0.06;
 
+    internal static bool IsSystemLight =>
+        Avalonia.Application.Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light;
+
+    internal static void Apply(Avalonia.Application application, string accentColor, InterfacePalette light, InterfacePalette dark) =>
+        Apply(application, accentColor, light, accentColor, dark);
+
+    internal static void Apply(Avalonia.Application application, string lightAccent, InterfacePalette light,
+        string darkAccent, InterfacePalette dark)
+    {
         var fluent = application.Styles.OfType<FluentTheme>().FirstOrDefault();
-        ApplyVariant(application.Resources, fluent, ThemeVariant.Light, accent, light);
-        ApplyVariant(application.Resources, fluent, ThemeVariant.Dark, accent, dark);
+        ApplyVariant(application.Resources, fluent, ThemeVariant.Light, lightAccent, light);
+        ApplyVariant(application.Resources, fluent, ThemeVariant.Dark, darkAccent, dark);
     }
 
     private static void ApplyVariant(IResourceDictionary resources, FluentTheme? fluent, ThemeVariant variant,
-        Color accent, InterfacePalette colors)
+        string accentColor, InterfacePalette colors)
     {
         if (!resources.ThemeDictionaries.TryGetValue(variant, out var existing) || existing is not ResourceDictionary brushes)
         {
@@ -30,6 +35,15 @@ internal static class WorkbenchThemeColors
             resources.ThemeDictionaries[variant] = brushes;
         }
 
+        var accent = Color.Parse(accentColor);
+        if (!brushes.TryGetValue("SystemAccentColor", out var current) || !accent.Equals(current))
+        {
+            brushes["SystemAccentColor"] = accent;
+        }
+        SetBrush(brushes, "WorkbenchDockActiveForeground", accentColor);
+        SetBrush(brushes, "WorkbenchDockTabSelectedBackground", accentColor, SELECTED_BACKGROUND_OPACITY);
+        SetBrush(brushes, "WorkbenchMenuPressed", accentColor, 0.24);
+        SetBrush(brushes, "WorkbenchSectionHover", accentColor, HOVER_BACKGROUND_OPACITY);
         SetBrush(brushes, "PreviewBackground", colors.Background);
         SetBrush(brushes, "PreviewSurface", colors.Surface);
         SetBrush(brushes, "PreviewBorder", colors.Border);
@@ -59,7 +73,7 @@ internal static class WorkbenchThemeColors
         }
     }
 
-    private static void SetBrush(ResourceDictionary resources, string key, string hex)
+    private static void SetBrush(ResourceDictionary resources, string key, string hex, double opacity = 1)
     {
         var color = Color.Parse(hex);
         if (resources.TryGetValue(key, out var value) && value is SolidColorBrush brush)
@@ -68,7 +82,7 @@ internal static class WorkbenchThemeColors
         }
         else
         {
-            resources[key] = new SolidColorBrush(color);
+            resources[key] = new SolidColorBrush(color, opacity);
         }
     }
 }

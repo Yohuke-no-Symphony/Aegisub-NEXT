@@ -9,6 +9,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using SkiaSharp;
 
@@ -54,6 +55,40 @@ public sealed class TimelineClipPaletteUiTests
             frame.Save(Path.Combine(directory, $"settings-timeline-clips-{language}-{(dark ? "dark" : "light")}.png"),
                 PngBitmapEncoderOptions.Default);
         }
+    }
+
+    [AvaloniaFact]
+    public async Task SwitchingThemeRedrawsTheSavedMediaRangeAndGridWithoutChangingTheViewport()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var original = context.Session.Preferences with
+        {
+            Theme = WorkbenchTheme.DARK,
+            TimelineClips = new() { AdaptToTheme = false, MediaRangeFill = "#336699FF" },
+            LightTimelineClips = new() { AdaptToTheme = false, MediaRangeFill = "#FFCC77FF" },
+            TimelineGrid = new() { TimeGridLine = "#00000000" },
+            LightTimelineGrid = new() { TimeGridLine = "#FF0000FF" }
+        };
+        context.Session.UpdatePreferences(original);
+        await context.OpenMediaAsync();
+        var timeline = UiTestActions.Find<SubtitleTimelineControl>(context.Window, "Timeline");
+        context.ViewModel.Timeline.Viewport = timeline.Viewport with { StartSeconds = 0.5 / 60, PixelsPerSecond = 60 };
+        var viewport = timeline.Viewport;
+        var gridX = (int)(timeline.HeaderWidth + (2 - viewport.StartSeconds) * viewport.PixelsPerSecond);
+        var y = (int)timeline.Bounds.Height - 15;
+        using var dark = Capture(timeline);
+        Assert.Equal(new SKColor(51, 102, 153), dark.GetPixel(gridX, y));
+
+        context.Session.UpdatePreferences(original with { Theme = WorkbenchTheme.LIGHT });
+        using var light = Capture(timeline);
+        Assert.Equal(new SKColor(255, 204, 119), light.GetPixel(gridX + 3, y));
+        Assert.Equal(new SKColor(255, 0, 0), light.GetPixel(gridX, y));
+
+        context.Session.UpdatePreferences(original);
+        using var restored = Capture(timeline);
+        Assert.Equal(dark.GetPixel(gridX, y), restored.GetPixel(gridX, y));
+        Assert.Equal(viewport, timeline.Viewport);
     }
 
     [AvaloniaFact]
@@ -136,8 +171,10 @@ public sealed class TimelineClipPaletteUiTests
 
         UiTestActions.Press(settings, Key.Enter);
 
-        var expected = WithColor(original.TimelineClips, field, "#11223380") with { AdaptToTheme = false };
-        Assert.Equal(expected, context.Session.Preferences.TimelineClips);
+        var light = settings.ActualThemeVariant == ThemeVariant.Light;
+        var expected = WithColor(light ? original.LightTimelineClips : original.TimelineClips, field, "#11223380") with { AdaptToTheme = false };
+        Assert.Equal(light ? original with { LightTimelineClips = expected } : original with { TimelineClips = expected },
+            context.Session.Preferences);
         Assert.Equal(expected, Assert.Single(changes).TimelineClips);
         Assert.Equal(128 / 255d, picker.Draft!.Value.Alpha);
         Assert.False(picker.Draft.IsDirty);
@@ -161,6 +198,7 @@ public sealed class TimelineClipPaletteUiTests
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
+        context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.DARK });
         var document = context.Session.DocumentSnapshot;
         var original = context.Session.Preferences.TimelineClips;
         var settings = OpenColors(context);
@@ -172,9 +210,12 @@ public sealed class TimelineClipPaletteUiTests
         Assert.Equal(original, context.Session.Preferences.TimelineClips);
 
         settings.SelectPage(SettingsPage.APPEARANCE);
-        UiTestActions.Find<ComboBox>(settings, "ThemeCombo").SelectedIndex = 2;
+        UiTestActions.Find<ComboBox>(settings, "ThemeCombo").SelectedIndex = 1;
         UiTestActions.SelectLanguage(settings, "zh-CN");
         settings.SelectPage(SettingsPage.COLORS);
+        Assert.Equal("#168653FF", start.Draft!.HexText);
+        Assert.False(start.Draft.HasError);
+        UiTestActions.Click(settings, "DarkColorsTab");
         Assert.Equal("#bad", start.FindControl<TextBox>("ColorInput")!.Text);
         Assert.True(start.Draft.HasError);
         Type(settings, end, "#11223380");
@@ -282,14 +323,12 @@ public sealed class TimelineClipPaletteUiTests
 
     private static async Task WaitForPersistence(MainWindowTestContext context)
     {
-        using var store = new WorkbenchPreferencesStore(context.Session.PreferencesStore.DirectoryPath);
-        var expected = context.Session.Preferences;
-        var deadline = DateTime.UtcNow.AddSeconds(3);
-        while (store.Load() != expected)
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Timeline colors were not persisted.");
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
+        await context.Session.ApplicationContext.Completion;
+        var store = context.Session.PreferencesStore;
+        var workspace = await DesktopGlobalWorkspaceState.Open(store.DirectoryPath).ReadAsync();
+        Assert.NotNull(workspace?.Preferences);
+        Assert.Equal(context.Session.Preferences, workspace.Preferences.Apply(store.Load()));
+        Assert.Null(store.LoadError);
     }
 
     private static TimelineClipPalette WithColor(TimelineClipPalette palette, int field, string value)

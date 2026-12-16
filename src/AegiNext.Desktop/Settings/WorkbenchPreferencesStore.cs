@@ -28,6 +28,7 @@ public sealed class WorkbenchPreferencesStore : IDisposable
 
     public Exception? LoadError { get; private set; }
     public string DirectoryPath { get; }
+    internal bool MigratedColors { get; private set; }
 
     /// <inheritdoc />
     public void Dispose()
@@ -36,9 +37,12 @@ public sealed class WorkbenchPreferencesStore : IDisposable
     }
 
     /// <summary>Reading settings; defaults are used if there are no values available. Damaged or unreadable files are reserved for diagnostic purposes and displayed on the interface.</summary>
-    public WorkbenchPreferences Load()
+    public WorkbenchPreferences Load() => Load(systemIsLight: false);
+
+    internal WorkbenchPreferences Load(bool systemIsLight)
     {
         LoadError = null;
+        MigratedColors = false;
         try
         {
             if (!File.Exists(path))
@@ -54,8 +58,9 @@ public sealed class WorkbenchPreferencesStore : IDisposable
             var bytes = File.ReadAllBytes(path);
             var value = JsonSerializer.Deserialize<WorkbenchPreferences>(bytes)
                         ?? throw new InvalidDataException("The preference file is empty.");
-            value = WorkbenchPreferencesMigration.Upgrade(value, bytes);
+            value = WorkbenchPreferencesMigration.Upgrade(value, bytes, systemIsLight, out var migratedColors);
             value.Validate();
+            MigratedColors = migratedColors;
             return value;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
@@ -72,10 +77,11 @@ public sealed class WorkbenchPreferencesStore : IDisposable
         return SettingsTransferJson.Serialize(value, MAXIMUM_FILE_BYTES);
     }
 
-    internal static WorkbenchPreferences Deserialize(ReadOnlySpan<byte> bytes, bool allowForeignWorkspace = false)
+    internal static WorkbenchPreferences Deserialize(ReadOnlySpan<byte> bytes, bool allowForeignWorkspace = false,
+        bool systemIsLight = false)
     {
         var value = SettingsTransferJson.Deserialize<WorkbenchPreferences>(bytes, MAXIMUM_FILE_BYTES);
-        value = WorkbenchPreferencesMigration.Upgrade(value, bytes);
+        value = WorkbenchPreferencesMigration.Upgrade(value, bytes, systemIsLight, out _);
         ValidateTransfer(value, allowForeignWorkspace);
         return value;
     }

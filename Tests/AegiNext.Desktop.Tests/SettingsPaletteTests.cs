@@ -1,15 +1,18 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Settings.Colors;
+using AegiNext.Desktop.Settings.Transfer;
+using AegiNext.Desktop.Tests.Settings.Transfer;
 
 namespace AegiNext.Desktop.Tests;
 
 public sealed class SettingsPaletteTests
 {
     [Fact]
-    public void RestoringDefaultColorsCommitsAllPalettesOnceAndClearsInvalidDrafts()
+    public void RestoringDefaultColorsCommitsOnlyTheSelectedThemeOnceAndClearsInvalidDrafts()
     {
         var original = new WorkbenchPreferences
         {
@@ -29,14 +32,104 @@ public sealed class SettingsPaletteTests
         var value = Assert.Single(changes);
         var defaults = new WorkbenchPreferences();
         Assert.Equal(defaults.AccentColor, value.AccentColor);
-        Assert.Equal(defaults.LightPalette, value.LightPalette);
-        Assert.Equal(defaults.DarkPalette, value.DarkPalette);
+        Assert.Equal(original.LightPalette, value.ApplyTo(original).LightPalette);
+        Assert.Equal(defaults.DarkPalette, value.ApplyTo(original).DarkPalette);
         Assert.Equal(defaults.AudioGraph, value.AudioGraph);
         Assert.False(model.AccentDraft.HasError);
         Assert.False(model.HighDraft.HasError);
         Assert.False(model.AccentDraft.IsDirty);
         Assert.False(model.HighDraft.IsDirty);
         Assert.Equal(0, model.SchemeIndex);
+    }
+
+    [Theory]
+    [InlineData(WorkbenchTheme.LIGHT, false, true)]
+    [InlineData(WorkbenchTheme.DARK, true, false)]
+    [InlineData(WorkbenchTheme.SYSTEM, true, true)]
+    [InlineData(WorkbenchTheme.SYSTEM, false, false)]
+    public void LegacySharedColorsMigrateOnlyToTheEffectiveTheme(WorkbenchTheme theme, bool systemIsLight, bool light)
+    {
+        var old = new WorkbenchPreferences
+        {
+            Theme = theme,
+            AccentColor = "#443322",
+            LightPalette = InterfacePalette.Light with { Surface = "#FAF4EE" },
+            DarkPalette = InterfacePalette.Dark with { Surface = "#223344" },
+            AudioGraph = new() { AdaptToTheme = false, Waveform = "#11223380" },
+            TimelineClips = new() { AdaptToTheme = false, StartLine = "#55229980" },
+            TimelineGrid = new() { TrackSeparator = "#AABBCC44" }
+        };
+        var bytes = LegacyColors(old);
+        using var directory = new TemporaryWorkbenchDirectory();
+        using var store = new WorkbenchPreferencesStore(directory.Path);
+        var path = Path.Combine(directory.Path, "preferences.json");
+        File.WriteAllBytes(path, bytes);
+        var loaded = store.Load(systemIsLight);
+        Assert.Null(store.LoadError);
+        Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Equal(loaded, WorkbenchPreferencesStore.Deserialize(bytes, systemIsLight: systemIsLight));
+        var defaults = new WorkbenchPreferences();
+        Assert.Equal(old.LightPalette, loaded.LightPalette);
+        Assert.Equal(old.DarkPalette, loaded.DarkPalette);
+        Assert.Equal(light ? old.AccentColor : defaults.LightAccentColor, loaded.LightAccentColor);
+        Assert.Equal(light ? old.AudioGraph : defaults.LightAudioGraph, loaded.LightAudioGraph);
+        Assert.Equal(light ? old.TimelineClips : defaults.LightTimelineClips, loaded.LightTimelineClips);
+        Assert.Equal(light ? old.TimelineGrid : defaults.LightTimelineGrid, loaded.LightTimelineGrid);
+        Assert.Equal(light ? defaults.AccentColor : old.AccentColor, loaded.AccentColor);
+        Assert.Equal(light ? defaults.AudioGraph : old.AudioGraph, loaded.AudioGraph);
+        Assert.Equal(light ? defaults.TimelineClips : old.TimelineClips, loaded.TimelineClips);
+        Assert.Equal(light ? defaults.TimelineGrid : old.TimelineGrid, loaded.TimelineGrid);
+        var saved = WorkbenchPreferencesStore.Serialize(loaded);
+        Assert.Equal(loaded, WorkbenchPreferencesStore.Deserialize(saved, systemIsLight: !systemIsLight));
+    }
+
+    [Fact]
+    public void RestoringLegacySystemColorsKeepsTheThemeChosenAtImport()
+    {
+        var archive = UserSettingsTransferTestData.ReadArchive(UserSettingsBundleStore.Serialize(new()));
+        archive["preferences.json"] = WorkspaceSettingsTransfer.ExportPreferences(
+            LegacyColors(new() { Theme = WorkbenchTheme.SYSTEM, AccentColor = "#123456" }));
+        var legacy = UserSettingsTransferTestData.WriteArchive(archive);
+        var imported = UserSettingsBundleStore.Deserialize(legacy, systemIsLight: true);
+        Assert.Equal("#123456", imported.Preferences.LightAccentColor);
+        Assert.Equal(WorkbenchPreferences.DEFAULT_ACCENT_COLOR, imported.Preferences.AccentColor);
+        var pending = UserSettingsBundleStore.Serialize(imported);
+        Assert.Equal(imported.Preferences, UserSettingsBundleStore.DeserializeForRestore(pending, systemIsLight: false).Settings.Preferences);
+        Assert.Equal(imported.Preferences, UserSettingsBundleStore.DeserializeForRestore(legacy, systemIsLight: true).Settings.Preferences);
+    }
+
+    [Fact]
+    public void LegacyLightPresetKeepsItsLightStopsAndTheDarkSchemeStartsWithDefaults()
+    {
+        var bytes = LegacyColors(new() { Theme = WorkbenchTheme.LIGHT, AudioGraph = AudioGraphPalettes.Get(2) });
+        var loaded = WorkbenchPreferencesStore.Deserialize(bytes);
+        Assert.Equal(AudioGraphPalettes.Resolve(AudioGraphPalettes.Get(2), true), loaded.LightAudioGraph);
+        Assert.Equal(new AudioGraphPalette(), loaded.AudioGraph);
+        Assert.Equal(2, new ColorsSettingsViewModel(loaded).SchemeIndex);
+    }
+
+    [Fact]
+    public void LightColorPreferencesParticipateInValidationAndEquality()
+    {
+        var original = new WorkbenchPreferences();
+        Assert.NotEqual(original, original with { LightAccentColor = "#123456" });
+        Assert.NotEqual(original, original with { LightAudioGraph = new() });
+        Assert.NotEqual(original, original with { LightTimelineClips = new() });
+        Assert.NotEqual(original, original with { LightTimelineGrid = new() { TimeGridLine = "#123456" } });
+        Assert.Throws<InvalidDataException>(() => (original with { LightAccentColor = "#bad" }).Validate());
+        Assert.Throws<InvalidDataException>(() => (original with { LightAudioGraph = new() { High = "#bad" } }).Validate());
+        Assert.Throws<InvalidDataException>(() => (original with { LightTimelineClips = new() { StartLine = "#bad" } }).Validate());
+        Assert.Throws<InvalidDataException>(() => (original with { LightTimelineGrid = new() { TimeGridLine = "#bad" } }).Validate());
+    }
+
+    private static byte[] LegacyColors(WorkbenchPreferences preferences)
+    {
+        var json = JsonNode.Parse(WorkbenchPreferencesStore.Serialize(preferences))!.AsObject();
+        Assert.True(json.Remove(nameof(WorkbenchPreferences.LightAccentColor)));
+        Assert.True(json.Remove(nameof(WorkbenchPreferences.LightAudioGraph)));
+        Assert.True(json.Remove(nameof(WorkbenchPreferences.LightTimelineClips)));
+        Assert.True(json.Remove(nameof(WorkbenchPreferences.LightTimelineGrid)));
+        return JsonSerializer.SerializeToUtf8Bytes(json);
     }
 
     [Fact]

@@ -57,7 +57,7 @@ public sealed class SettingsWindowUiTests
             window.ColorsChanged += (_, change) =>
             {
                 colorUpdates.Add(change);
-                preferences = preferences with { AccentColor = change.AccentColor, AudioGraph = change.AudioGraph };
+                preferences = change.ApplyTo(preferences);
                 window.UpdatePreferences(preferences);
             };
             window.SelectPage(SettingsPage.COLORS);

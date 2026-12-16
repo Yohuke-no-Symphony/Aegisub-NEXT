@@ -2,6 +2,7 @@ using AegiNext.Application.Tasks;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Startup;
+using AegiNext.Desktop.Styling;
 using AegiNext.Desktop.Workspace;
 using Avalonia.Threading;
 
@@ -120,7 +121,7 @@ internal sealed class SettingsTransferCoordinator : IDisposable
                 return;
             }
 
-            var imported = await SubmitAsync(new UserSettingsImportTask(path), token);
+            var imported = await SubmitAsync(new UserSettingsImportTask(path, WorkbenchThemeColors.IsSystemLight), token);
             if (!disposed)
             {
                 preview = imported;

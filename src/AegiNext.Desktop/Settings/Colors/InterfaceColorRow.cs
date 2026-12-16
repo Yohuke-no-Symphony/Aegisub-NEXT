@@ -4,19 +4,17 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings.Colors;
 
-/// <summary>The color of the same interface is independently set in both light and dark themes. Draft.</summary>
+/// <summary>A localized interface color and its draft for one theme.</summary>
 public sealed class InterfaceColorRow(string labelKey, Func<InterfacePalette, string> read) : ObservableObject
 {
     public string Label => Localization.Get(labelKey);
-    public ColorDraft Light { get; } = new() { IsAlphaEnabled = false };
-    public ColorDraft Dark { get; } = new() { IsAlphaEnabled = false };
+    public ColorDraft Draft { get; } = new() { IsAlphaEnabled = false };
 
     internal string Read(InterfacePalette palette) => read(palette);
 
     internal void RefreshLanguage()
     {
         OnPropertyChanged(nameof(Label));
-        Light.RefreshLanguage();
-        Dark.RefreshLanguage();
+        Draft.RefreshLanguage();
     }
 }

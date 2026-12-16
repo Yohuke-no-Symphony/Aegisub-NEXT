@@ -52,12 +52,10 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         DataContext = viewModel;
         timeline = this.FindControl<SubtitleTimelineControl>("Timeline")!;
         InitializeAssetDrop();
-        timeline.SetAudioGraphPalette(session.Preferences.AudioGraph);
+        ApplyTimelineColors();
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
         timeline.SetAudioTrackHeights(session.ApplicationContext.AudioTrackHeights.Current);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
-        timeline.SetClipPalette(session.Preferences.TimelineClips);
-        timeline.SetGridPalette(session.Preferences.TimelineGrid);
         timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
         timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
         timeline.ShowTimestampOnClick = session.Preferences.TimelineDragTimestampTooltipOnClick;
@@ -634,14 +632,20 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             RefreshTrackMenu();
         }
     }
+    private void ApplyTimelineColors()
+    {
+        var preferences = session.Preferences;
+        timeline.SetAudioGraphPalette(preferences.AudioGraph, preferences.LightAudioGraph);
+        timeline.SetClipPalette(preferences.TimelineClips, preferences.LightTimelineClips);
+        timeline.SetGridPalette(preferences.TimelineGrid, preferences.LightTimelineGrid);
+    }
+
     private void OnPreferencesChanged(object? sender, EventArgs e)
     {
         viewModel.SpeakerReview.RefreshAvailability();
-        timeline.SetAudioGraphPalette(session.Preferences.AudioGraph);
+        ApplyTimelineColors();
         timeline.SetAudioAnalysisDisplay(session.Preferences.AudioAnalysis.Display);
         timeline.ShowAudioOnSeparateTracks = session.Preferences.AudioAnalysis.ShowAudioOnSeparateTracks;
-        timeline.SetClipPalette(session.Preferences.TimelineClips);
-        timeline.SetGridPalette(session.Preferences.TimelineGrid);
         timeline.ShowDragOffsetTooltip = session.Preferences.TimelineDragOffsetTooltipEnabled;
         timeline.ShowDragTimestampTooltip = session.Preferences.TimelineDragTimestampTooltipEnabled;
         timeline.ShowTimestampOnClick = session.Preferences.TimelineDragTimestampTooltipOnClick;

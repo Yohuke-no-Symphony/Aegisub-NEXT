@@ -331,11 +331,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
 
     private void OnColorsChanged(object? sender, SettingsColorsChangedEventArgs e)
     {
-        UpdatePreferences(value => value with
-        {
-            AccentColor = e.AccentColor, LightPalette = e.LightPalette, DarkPalette = e.DarkPalette,
-            AudioGraph = e.AudioGraph, TimelineClips = e.TimelineClips, TimelineGrid = e.TimelineGrid
-        });
+        UpdatePreferences(e.ApplyTo);
     }
 
     private void OnProjectsChanged(object? sender, ProjectPreferencesChangedEventArgs e)

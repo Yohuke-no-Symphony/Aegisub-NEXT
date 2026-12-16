@@ -36,7 +36,9 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     private Dictionary<TimelineEffectClipId, TimelineEffectClip> effectClipsByTarget = [];
     private readonly Dictionary<Guid, Dictionary<AnimationTrackTarget, AnimationTrack>> trackIndexes = [];
     private readonly Dictionary<(Guid LayerId, AnimationTrackTarget Target), (double Minimum, double Maximum)> valueRanges = [];
-    private AudioGraphPalette audioGraphPalette = new();
+    private (AudioGraphPalette Dark, AudioGraphPalette Light) audioPalettes =
+        (AudioGraphPalettes.Get(0), AudioGraphPalettes.Get(0, isLight: true));
+    private AudioGraphPalette AudioPalette => ActualThemeVariant == ThemeVariant.Dark ? audioPalettes.Dark : audioPalettes.Light;
     private AudioAnalysisDisplayOptions audioAnalysisDisplay = new();
     private TimelineDrawingPalette drawingPalette = new(false);
     private IBrush waveformBrush = new SolidColorBrush(AudioGraphColorRamp.Parse(new AudioGraphPalette().Waveform));
@@ -91,7 +93,6 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
     {
         playheadOverlay = new(DrawPlayhead);
         interactionOverlay = new(DrawInteractionOverlay);
-        gridPens = CreateGridPens(gridPalette);
         VisualChildren.Add(playheadOverlay);
         VisualChildren.Add(interactionOverlay);
         InitializeTrackReorder();
@@ -303,18 +304,24 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         InvalidateVisual();
     }
 
-    /// <summary>Replacing the independent color mapping mechanism. No re-analysis of media data is required, and the timeline viewport remains unchanged.</summary>
-    public void SetAudioGraphPalette(AudioGraphPalette value)
+    /// <summary>Apply dark and light audio colors without reanalyzing media or moving the viewport. A single preset retains its automatic light variant.</summary>
+    public void SetAudioGraphPalette(AudioGraphPalette value, AudioGraphPalette? light = null)
     {
         ArgumentNullException.ThrowIfNull(value);
-        value.Validate();
-        if (audioGraphPalette == value)
+        light ??= AudioGraphPalettes.Resolve(value, true);
+        if (audioPalettes == (value, light))
         {
             return;
         }
 
-        audioGraphPalette = value;
-        RefreshAudioGraph();
+        value.Validate();
+        light.Validate();
+        var previous = AudioPalette;
+        audioPalettes = (value, light);
+        if (AudioPalette != previous)
+        {
+            RefreshAudioGraph();
+        }
     }
 
     /// <summary>Update the display gains and energy maps for cached data, while retaining the timeline and analysis data.</summary>
@@ -345,6 +352,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         ReleaseTextLayouts();
         trackHeaderDrawing.Dispose();
         drawingPalette = new(ActualThemeVariant == ThemeVariant.Dark);
+        gridPens = CreateGridPens(GridPalette);
         RefreshClipAppearance();
         RefreshAudioGraph();
         playheadOverlay.InvalidateVisual();
@@ -353,9 +361,8 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void RefreshAudioGraph()
     {
-        var effective = AudioGraphPalettes.Resolve(audioGraphPalette, ActualThemeVariant != ThemeVariant.Dark);
         RefreshSpectrumColors();
-        waveformBrush = new SolidColorBrush(AudioGraphColorRamp.Parse(effective.Waveform));
+        waveformBrush = new SolidColorBrush(AudioGraphColorRamp.Parse(AudioPalette.Waveform));
         UpdateSpectrumBitmaps();
         InvalidateSceneDrawing();
         InvalidateVisual();
@@ -363,8 +370,7 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
 
     private void RefreshSpectrumColors()
     {
-        var effective = AudioGraphPalettes.Resolve(audioGraphPalette, ActualThemeVariant != ThemeVariant.Dark);
-        var ramp = AudioGraphColorRamp.Create(effective);
+        var ramp = AudioGraphColorRamp.Create(AudioPalette);
         var colors = new uint[ramp.Length];
         for (var index = 0; index < ramp.Length; index++)
         {

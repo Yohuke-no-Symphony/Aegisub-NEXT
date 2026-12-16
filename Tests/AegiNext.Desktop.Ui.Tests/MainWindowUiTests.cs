@@ -62,7 +62,7 @@ public sealed class MainWindowUiTests
         var application = Assert.IsType<App>(Avalonia.Application.Current);
         var theme = Assert.Single(application.Styles.OfType<FluentTheme>());
         Assert.Equal(accent, theme.Palettes[ThemeVariant.Dark].Accent);
-        Assert.Equal(accent, theme.Palettes[ThemeVariant.Light].Accent);
+        Assert.Equal(Color.Parse(WorkbenchPreferences.DEFAULT_ACCENT_COLOR), theme.Palettes[ThemeVariant.Light].Accent);
         Assert.True(application.TryGetResource("SystemAccentColor", ThemeVariant.Dark, out var resource));
         Assert.Equal(accent, Assert.IsType<Color>(resource));
     }

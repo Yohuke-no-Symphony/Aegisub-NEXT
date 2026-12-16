@@ -24,6 +24,7 @@ namespace AegiNext.Desktop.Settings;
 public sealed class SettingsWindowViewModel : ObservableObject
 {
     private int pageIndex;
+    private bool editingLightColors;
     private bool navigating;
     internal Task NavigationCompletion { get; private set; } = Task.CompletedTask;
     public bool IsNavigationAvailable => !navigating;
@@ -36,7 +37,10 @@ public sealed class SettingsWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(preferences);
         preferences.Validate();
         Appearance = new(preferences);
-        Colors = new(preferences);
+        LightColors = new(preferences, isLight: true);
+        DarkColors = new(preferences, isLight: false);
+        IsLightTheme = preferences.Theme == WorkbenchTheme.LIGHT;
+        editingLightColors = IsLightTheme;
         ColorTags = new();
         Shortcuts = new(preferences.ShortcutBindings);
         Transfer = new();
@@ -64,7 +68,21 @@ public sealed class SettingsWindowViewModel : ObservableObject
     }
 
     public AppearanceSettingsViewModel Appearance { get; }
-    public ColorsSettingsViewModel Colors { get; }
+    internal ColorsSettingsViewModel LightColors { get; }
+    internal ColorsSettingsViewModel DarkColors { get; }
+    internal bool IsLightTheme { get; set; }
+    public ColorsSettingsViewModel Colors => editingLightColors ? LightColors : DarkColors;
+    public bool EditingLightColors
+    {
+        get => editingLightColors;
+        set
+        {
+            if (SetProperty(ref editingLightColors, value))
+            {
+                OnPropertyChanged(nameof(Colors));
+            }
+        }
+    }
     public SubtitleColorTagsSettingsViewModel ColorTags { get; }
     public ShortcutSettingsViewModel Shortcuts { get; }
     public UserSettingsTransferViewModel Transfer { get; }
@@ -191,6 +209,10 @@ public sealed class SettingsWindowViewModel : ObservableObject
     {
         if (SetProperty(ref pageIndex, value, nameof(PageIndex)))
         {
+            if (IsColorsVisible)
+            {
+                EditingLightColors = IsLightTheme;
+            }
             Shortcuts.IsRecording = false;
             OnPropertyChanged(nameof(CurrentPage));
             OnPropertyChanged(nameof(IsAppearanceVisible));
@@ -224,7 +246,8 @@ public sealed class SettingsWindowViewModel : ObservableObject
     public void RefreshLanguage()
     {
         Appearance.RefreshLanguage();
-        Colors.RefreshLanguage();
+        LightColors.RefreshLanguage();
+        DarkColors.RefreshLanguage();
         ColorTags.RefreshLanguage();
         Shortcuts.RefreshLanguage();
         Transfer.RefreshLanguage();

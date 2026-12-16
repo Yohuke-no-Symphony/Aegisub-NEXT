@@ -18,7 +18,7 @@ internal static class AudioGraphPalettes
         new() { UseClassicSpectrum = false, Low = "#FAFAFA", Mid = "#B3B3B3", High = "#333333", Waveform = "#11111125" }
     ];
 
-    internal static AudioGraphPalette Get(int index) => palettes[index];
+    internal static AudioGraphPalette Get(int index, bool isLight = false) => (isLight ? lightPalettes : palettes)[index];
 
     internal static AudioGraphPalette Resolve(AudioGraphPalette value, bool isLightTheme)
     {
@@ -26,9 +26,9 @@ internal static class AudioGraphPalettes
         return isLightTheme && value.AdaptToTheme && index != CUSTOM_INDEX ? lightPalettes[index] : value;
     }
 
-    internal static int IndexOf(AudioGraphPalette value)
+    internal static int IndexOf(AudioGraphPalette value, bool isLight = false)
     {
-        var index = Array.IndexOf(palettes, value);
+        var index = Array.IndexOf(isLight ? lightPalettes : palettes, value);
         return index < 0 ? CUSTOM_INDEX : index;
     }
 }

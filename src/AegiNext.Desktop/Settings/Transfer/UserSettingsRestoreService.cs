@@ -112,7 +112,9 @@ internal sealed class UserSettingsRestoreService : IDisposable
         }
     }
 
-    internal void ApplyPending()
+    internal void ApplyPending() => ApplyPending(systemIsLight: false);
+
+    internal void ApplyPending(bool systemIsLight)
     {
         Enter();
         var changed = false;
@@ -132,7 +134,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
                 return;
             }
             var pendingBytes = UserSettingsTransferFiles.Read(pendingPath, UserSettingsBundleStore.MAXIMUM_FILE_BYTES);
-            var payload = UserSettingsBundleStore.DeserializeForRestore(pendingBytes);
+            var payload = UserSettingsBundleStore.DeserializeForRestore(pendingBytes, systemIsLight: systemIsLight);
             payload.Settings.Preferences.Validate();
             var content = payload.Content.ToDictionary(StringComparer.Ordinal);
             var files = payload.Files;
@@ -140,7 +142,7 @@ internal sealed class UserSettingsRestoreService : IDisposable
             using (var localPreferences = new WorkbenchPreferencesStore(directory))
             {
                 content["preferences.json"] = WorkspaceSettingsTransfer.RestorePreferences(content["preferences.json"],
-                    localPreferences.Load());
+                    localPreferences.Load(systemIsLight));
             }
             if (payload.Settings.Layouts.Presets.Count == 0)
             {

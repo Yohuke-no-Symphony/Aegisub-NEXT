@@ -149,7 +149,9 @@ Choose **Clear cache**, review the estimated space savings and confirm. AegiNext
 
 In Settings, open **Import/export** and choose **Back up personal settings**. New `.aegisettings` v6 files store preferences, layouts, subtitle color tags and MCP settings. Restoring v1–v5 bundles recovers available settings and ignores embedded styles, scripts and encoding presets. Confirm the restore to apply it on next launch, or cancel it before restarting. [Export your resources](#export-resources) separately for a complete backup.
 
-In **Settings → Colors**, use the **Light** and **Dark** columns under **Interface colors** to set the background, panel, border, text, secondary text, and success, warning, and error colors for each theme. Enter a six-digit hex value or use the eyedropper. Changes apply immediately to windows using that theme. Both themes share the accent color. **Restore default colors** resets the accent color, both interface palettes, and the audio graph and timeline colors.
+**Settings → Colors** opens with the current theme selected. Use the **Light** and **Dark** tabs to set the accent, interface, audio graph, and timeline colors independently. Switching tabs updates the audio graph preview and leaves the application theme unchanged.
+
+Enter a hex value or use the eyedropper. Changes apply immediately to windows using that theme. **Restore default colors** resets only the selected tab. When you upgrade, the active theme keeps previously shared custom colors and the other theme uses its defaults for those colors. Both themes keep their existing interface colors.
 
 Log supports filtering, copying, and clearing up to 2,000 session records. Errors mark View without stealing focus; records are not retained after restart.
 

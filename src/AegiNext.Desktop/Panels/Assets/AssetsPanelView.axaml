@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:icons="using:Material.Icons.Avalonia" xmlns:vm="using:AegiNext.Desktop.Panels.Assets"
              xmlns:converters="using:Avalonia.Data.Converters"
+             xmlns:styling="using:AegiNext.Desktop.Styling"
              xmlns:controls="using:AegiNext.Desktop.Controls" xmlns:common="using:AegiNext.Desktop.Controls.Common"
              x:Class="AegiNext.Desktop.Panels.Assets.AssetsPanelView" x:DataType="vm:AssetsPanelViewModel" Classes="business-surface">
   <UserControl.Resources>
@@ -134,9 +135,11 @@
                 AutomationProperties.Name="{Loc Key=Workbench.AssetFolders}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <TreeView.Resources>
           <Thickness x:Key="TreeViewItemExpandCollapseChevronMargin">4,0</Thickness>
-          <StaticResource x:Key="TreeViewItemBackgroundSelected" ResourceKey="WorkbenchDockTabSelectedBackground" />
-          <StaticResource x:Key="TreeViewItemBackgroundSelectedPointerOver" ResourceKey="WorkbenchDockTabSelectedBackground" />
-          <StaticResource x:Key="TreeViewItemBackgroundPointerOver" ResourceKey="WorkbenchSectionHover" />
+          <SolidColorBrush x:Key="TreeViewItemBackgroundSelected" Color="{DynamicResource SystemAccentColor}"
+                           Opacity="{x:Static styling:WorkbenchThemeColors.SELECTED_BACKGROUND_OPACITY}" />
+          <StaticResource x:Key="TreeViewItemBackgroundSelectedPointerOver" ResourceKey="TreeViewItemBackgroundSelected" />
+          <SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver" Color="{DynamicResource SystemAccentColor}"
+                           Opacity="{x:Static styling:WorkbenchThemeColors.HOVER_BACKGROUND_OPACITY}" />
         </TreeView.Resources>
         <TreeView.Styles>
           <Style Selector="TreeViewItem">

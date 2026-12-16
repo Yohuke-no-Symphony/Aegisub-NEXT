@@ -32,10 +32,6 @@
     <Thickness x:Key="WorkbenchInset">12</Thickness>
     <Thickness x:Key="WorkbenchButtonPadding">12,6</Thickness>
     <CornerRadius x:Key="WorkbenchPanelCornerRadius">10</CornerRadius>
-    <SolidColorBrush x:Key="WorkbenchDockActiveForeground" Color="{DynamicResource SystemAccentColor}"/>
-    <SolidColorBrush x:Key="WorkbenchDockTabSelectedBackground" Color="{DynamicResource SystemAccentColor}" Opacity="0.14"/>
-    <SolidColorBrush x:Key="WorkbenchMenuPressed" Color="{DynamicResource SystemAccentColor}" Opacity="0.24"/>
-    <SolidColorBrush x:Key="WorkbenchSectionHover" Color="{DynamicResource SystemAccentColor}" Opacity="0.06"/>
     <Thickness x:Key="WorkbenchMenuItemPadding">8,3</Thickness>
     <CornerRadius x:Key="WorkbenchMenuItemRadius">4</CornerRadius>
     <sys:Double x:Key="WorkbenchMenuItemMinHeight">28</sys:Double>

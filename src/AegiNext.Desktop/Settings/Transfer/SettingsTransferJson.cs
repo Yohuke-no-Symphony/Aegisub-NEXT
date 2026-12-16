@@ -58,6 +58,8 @@ internal static class SettingsTransferJson
                         (WorkspaceSettingsTransfer.IsLocalPreference(property.Name) ||
                             property.Name is nameof(WorkbenchPreferences.AutoCheckUpdates) or nameof(WorkbenchPreferences.UpdateChannel) or
                                 nameof(WorkbenchPreferences.LightPalette) or nameof(WorkbenchPreferences.DarkPalette) or
+                                nameof(WorkbenchPreferences.LightAccentColor) or nameof(WorkbenchPreferences.LightAudioGraph) or
+                                nameof(WorkbenchPreferences.LightTimelineClips) or nameof(WorkbenchPreferences.LightTimelineGrid) or
                                 nameof(WorkbenchPreferences.TimelineDragOffsetTooltipEnabled) or
                                 nameof(WorkbenchPreferences.TimelineDragTimestampTooltipEnabled) or
                                 nameof(WorkbenchPreferences.TimelineDragTimestampTooltipOnClick)) ||

@@ -21,14 +21,19 @@ public sealed record WorkbenchPreferences
     public int Version { get; init; } = 1;
     public string Language { get; init; } = "system";
     public WorkbenchTheme Theme { get; init; }
+    /// <summary>The original unprefixed color keys store the dark scheme for compatibility with existing settings files.</summary>
     public string AccentColor { get; init; } = DEFAULT_ACCENT_COLOR;
+    public string LightAccentColor { get; init; } = DEFAULT_ACCENT_COLOR;
     public InterfacePalette LightPalette { get; init; } = InterfacePalette.Light;
     public InterfacePalette DarkPalette { get; init; } = InterfacePalette.Dark;
     public AudioGraphPalette AudioGraph { get; init; } = new();
+    public AudioGraphPalette LightAudioGraph { get; init; } = AudioGraphPalettes.Get(0, isLight: true);
     public AudioAnalysisPreferences AudioAnalysis { get; init; } = new();
     public KoumoriPreferences Koumori { get; init; } = new();
     public TimelineClipPalette TimelineClips { get; init; } = new();
     public TimelineGridPalette TimelineGrid { get; init; } = new();
+    public TimelineClipPalette LightTimelineClips { get; init; } = TimelineClipPalettes.Light;
+    public TimelineGridPalette LightTimelineGrid { get; init; } = new();
     public ImmutableArray<ShortcutBinding> ShortcutBindings { get; init; } = ShortcutDefaults.CreateBindings();
     public float Volume { get; init; } = 1;
     public bool WindowMenuOnMac { get; init; }
@@ -64,7 +69,8 @@ public sealed record WorkbenchPreferences
             !double.IsFinite(TimelineHeaderWidth) || TimelineHeaderWidth < MINIMUM_TIMELINE_HEADER_WIDTH ||
             !Enum.IsDefined(Theme) || !Enum.IsDefined(PreviewQuality) || !Enum.IsDefined(PreviewDecodeMode) || !Enum.IsDefined(UpdateChannel) || !float.IsFinite(Volume) || Volume is < 0 or > 1 ||
             SubtitleAuditionMilliseconds < 1 || MaximumConcurrentTasks is < 1 or > 32 || !InterfacePalette.IsValidColor(AccentColor) ||
-            LightPalette is null || DarkPalette is null || ShortcutBindings.IsDefault ||
+            !InterfacePalette.IsValidColor(LightAccentColor) || LightPalette is null || DarkPalette is null || ShortcutBindings.IsDefault ||
+            LightAudioGraph is null || LightTimelineClips is null || LightTimelineGrid is null ||
             AudioGraph is null || AudioAnalysis is null || Koumori is null || TimelineClips is null || TimelineGrid is null ||
             Projects is null || AssetBrowser is null || TimingPostProcessor is null)
         {
@@ -79,10 +85,13 @@ public sealed record WorkbenchPreferences
         LightPalette.Validate();
         DarkPalette.Validate();
         AudioGraph.Validate();
+        LightAudioGraph.Validate();
         AudioAnalysis.Validate();
         Koumori.Validate();
         TimelineClips.Validate();
         TimelineGrid.Validate();
+        LightTimelineClips.Validate();
+        LightTimelineGrid.Validate();
         Projects.Validate();
         AssetBrowser.Validate();
         TimingPostProcessor.Validate();
@@ -129,6 +138,8 @@ public sealed record WorkbenchPreferences
     {
         return other is not null && Version == other.Version && Language == other.Language && Theme == other.Theme &&
                AccentColor == other.AccentColor && LightPalette == other.LightPalette && DarkPalette == other.DarkPalette &&
+               LightAccentColor == other.LightAccentColor && LightAudioGraph == other.LightAudioGraph &&
+               LightTimelineClips == other.LightTimelineClips && LightTimelineGrid == other.LightTimelineGrid &&
                AudioGraph == other.AudioGraph && AudioAnalysis == other.AudioAnalysis &&
                Koumori == other.Koumori && TimelineClips == other.TimelineClips && TimelineGrid == other.TimelineGrid &&
                Volume.Equals(other.Volume) && WindowMenuOnMac == other.WindowMenuOnMac && PreviewQuality == other.PreviewQuality && PreviewDecodeMode == other.PreviewDecodeMode &&
@@ -157,6 +168,10 @@ public sealed record WorkbenchPreferences
         hash.Add(Language);
         hash.Add(Theme);
         hash.Add(AccentColor);
+        hash.Add(LightAccentColor);
+        hash.Add(LightAudioGraph);
+        hash.Add(LightTimelineClips);
+        hash.Add(LightTimelineGrid);
         hash.Add(LightPalette);
         hash.Add(DarkPalette);
         hash.Add(AudioGraph);

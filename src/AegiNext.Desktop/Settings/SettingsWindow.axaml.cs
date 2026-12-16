@@ -52,7 +52,9 @@ public sealed partial class SettingsWindow : Window
             await clipboard.SetTextAsync(text);
         };
         viewModel.Appearance.Changed += OnAppearanceChanged;
-        viewModel.Colors.Changed += OnColorsChanged;
+        viewModel.LightColors.Changed += OnColorsChanged;
+        viewModel.DarkColors.Changed += OnColorsChanged;
+        ActualThemeVariantChanged += OnActualThemeChanged;
         viewModel.Shortcuts.Changed += OnShortcutsChanged;
         viewModel.Media.DecodeModeChanged += OnPreviewDecodeModeChanged;
         viewModel.Projects.Changed += OnProjectsChanged;
@@ -114,7 +116,9 @@ public sealed partial class SettingsWindow : Window
             _ => ThemeVariant.Default
         };
         ViewModel.Appearance.UpdatePreferences(value);
-        ViewModel.Colors.UpdatePreferences(value);
+        ViewModel.IsLightTheme = ActualThemeVariant == ThemeVariant.Light;
+        ViewModel.LightColors.UpdatePreferences(value);
+        ViewModel.DarkColors.UpdatePreferences(value);
         ViewModel.Media.UpdatePreferences(value);
         ViewModel.Projects.UpdatePreferences(value.Projects);
         ViewModel.Preview.UpdatePreferences(value);
@@ -135,6 +139,11 @@ public sealed partial class SettingsWindow : Window
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
         RefreshLanguage();
+    }
+
+    private void OnActualThemeChanged(object? sender, EventArgs e)
+    {
+        ViewModel.IsLightTheme = ActualThemeVariant == ThemeVariant.Light;
     }
 
     internal void CloseImmediately()
@@ -211,7 +220,9 @@ public sealed partial class SettingsWindow : Window
         ViewModel.SpeechAnalysis.Dispose();
         Localization.LanguageChanged -= OnLanguageChanged;
         ViewModel.Appearance.Changed -= OnAppearanceChanged;
-        ViewModel.Colors.Changed -= OnColorsChanged;
+        ViewModel.LightColors.Changed -= OnColorsChanged;
+        ViewModel.DarkColors.Changed -= OnColorsChanged;
+        ActualThemeVariantChanged -= OnActualThemeChanged;
         ViewModel.Shortcuts.Changed -= OnShortcutsChanged;
         ViewModel.Media.DecodeModeChanged -= OnPreviewDecodeModeChanged;
         ViewModel.Projects.Changed -= OnProjectsChanged;

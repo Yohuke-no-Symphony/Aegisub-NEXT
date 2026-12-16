@@ -3,7 +3,7 @@ namespace AegiNext.Desktop.Settings;
 internal static class TimelineClipPalettes
 {
     private static readonly TimelineClipPalette darkPalette = new();
-    private static readonly TimelineClipPalette lightPalette = new()
+    internal static TimelineClipPalette Light { get; } = new()
     {
         SelectedClip = "#BCD2FAE4",
         InactiveClip = "#ADB7C233",
@@ -16,6 +16,6 @@ internal static class TimelineClipPalettes
 
     internal static TimelineClipPalette Resolve(TimelineClipPalette value, bool isLightTheme)
     {
-        return isLightTheme && value.AdaptToTheme && value == darkPalette ? lightPalette : value;
+        return isLightTheme && value.AdaptToTheme && value == darkPalette ? Light : value;
     }
 }

@@ -10,7 +10,8 @@ namespace AegiNext.Desktop.Controls;
 public sealed partial class SubtitleTimelineControl
 {
     private const double CLIP_BOUNDARY_WIDTH = 1.5;
-    private TimelineClipPalette clipPalette = new();
+    private (TimelineClipPalette Dark, TimelineClipPalette Light) clipPalettes = (new(), TimelineClipPalettes.Light);
+    private TimelineClipPalette ClipPalette => ActualThemeVariant == ThemeVariant.Dark ? clipPalettes.Dark : clipPalettes.Light;
     private SolidColorBrush selectedClipBrush = new();
     private SolidColorBrush inactiveClipBrush = new();
     private SolidColorBrush selectedRangeBrush = new();
@@ -37,17 +38,25 @@ public sealed partial class SubtitleTimelineControl
     internal long RangeProjectionBuildCount { get; private set; }
     private (MediaTime Time, bool IsStart, bool IsSelected, bool IsInvalid)[] projectedBoundaries = [];
 
-    /// <summary>Apply the custom color scheme for the individual clip. Only the rendering is updated; the project, audio analysis, or viewport remains unchanged.</summary>
-    public void SetClipPalette(TimelineClipPalette value)
+    /// <summary>Apply dark and light clip colors. Refresh cached drawings only when the visible colors change.</summary>
+    public void SetClipPalette(TimelineClipPalette value, TimelineClipPalette? light = null)
     {
         ArgumentNullException.ThrowIfNull(value);
-        value.Validate();
-        if (clipPalette == value)
+        light ??= TimelineClipPalettes.Resolve(value, true);
+        if (clipPalettes == (value, light))
         {
             return;
         }
 
-        clipPalette = value;
+        value.Validate();
+        light.Validate();
+        var previous = ClipPalette;
+        clipPalettes = (value, light);
+        if (ClipPalette == previous)
+        {
+            return;
+        }
+
         RefreshClipAppearance();
         InvalidateSceneDrawing();
         InvalidateVisual();
@@ -55,7 +64,7 @@ public sealed partial class SubtitleTimelineControl
 
     private void RefreshClipAppearance()
     {
-        var palette = TimelineClipPalettes.Resolve(clipPalette, ActualThemeVariant != ThemeVariant.Dark);
+        var palette = ClipPalette;
         selectedClipBrush = new(AudioGraphColorRamp.Parse(palette.SelectedClip));
         inactiveClipBrush = new(AudioGraphColorRamp.Parse(palette.InactiveClip));
         selectedRangeBrush = new(AudioGraphColorRamp.Parse(palette.SelectedRangeFill));

@@ -253,7 +253,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         await context.Session.ApplicationContext.Initialization;
         context.Session.UpdatePreferences(context.Session.Preferences with
         {
-            Theme = WorkbenchTheme.LIGHT, TimelineClips = Palette("#336699FF")
+            Theme = WorkbenchTheme.LIGHT, LightTimelineClips = Palette("#336699FF")
         });
         var model = context.ViewModel.Timeline;
         model.IsSpectrumVisible = false;
@@ -285,7 +285,7 @@ public sealed class TimelineMediaRangeRenderingUiTests
         await context.Session.ApplicationContext.Initialization;
         context.Session.UpdatePreferences(context.Session.Preferences with
         {
-            Theme = WorkbenchTheme.LIGHT, TimelineClips = Palette("#336699FF")
+            Theme = WorkbenchTheme.LIGHT, LightTimelineClips = Palette("#336699FF")
         });
         var model = context.ViewModel.Timeline;
         model.IsSpectrumVisible = false;

@@ -109,7 +109,7 @@ public sealed class WorkbenchMenuThemeUiTests
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
-        context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.LIGHT, AccentColor = "#C54885" });
+        context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.LIGHT, LightAccentColor = "#C54885", AccentColor = "#AF94E0" });
         var choice = new ComboBox
         {
             ItemsSource = Enumerable.Range(1, 40).Select(index => $"Choice {index}").ToArray(),
@@ -147,7 +147,7 @@ public sealed class WorkbenchMenuThemeUiTests
             var popupRoot = TopLevel.GetTopLevel(next)!;
             var point = next.TranslatePoint(new Point(next.Bounds.Width / 2, next.Bounds.Height / 2), popupRoot)!.Value;
             popupRoot.MouseMove(point);
-            Assert.Equal(Color.Parse("#C54885"), Assert.IsAssignableFrom<ISolidColorBrush>(
+            Assert.Equal(Color.Parse("#AF94E0"), Assert.IsAssignableFrom<ISolidColorBrush>(
                 UiTestActions.Find<ContentPresenter>(next, "PART_ContentPresenter").Background).Color);
             popupRoot.MouseDown(point, MouseButton.Left);
             popupRoot.MouseUp(point, MouseButton.Left);

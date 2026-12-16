@@ -75,26 +75,28 @@ internal static class UserSettingsBundleStore
         return buffer.ToArray();
     }
 
-    internal static UserSettingsBundle Deserialize(ReadOnlySpan<byte> bytes, CancellationToken cancellationToken = default)
+    internal static UserSettingsBundle Deserialize(ReadOnlySpan<byte> bytes, CancellationToken cancellationToken = default,
+        bool systemIsLight = false)
     {
         var content = ReadArchive(bytes, out var version, cancellationToken);
-        return DeserializeSettings(content, version, cancellationToken);
+        return DeserializeSettings(content, version, cancellationToken, systemIsLight);
     }
 
     internal static UserSettingsRestorePayload DeserializeForRestore(ReadOnlySpan<byte> bytes,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool systemIsLight = false)
     {
         var content = ReadArchive(bytes, out var version, cancellationToken);
-        var settings = DeserializeSettings(content, version, cancellationToken);
+        var settings = DeserializeSettings(content, version, cancellationToken, systemIsLight);
         var restored = SerializeFiles(settings, cancellationToken);
         return new(settings, Files.Where(file => restored.ContainsKey(file.Name)).ToImmutableArray(), restored);
     }
 
     private static UserSettingsBundle DeserializeSettings(Dictionary<string, byte[]> content, int version,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool systemIsLight)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var preferences = WorkbenchPreferencesStore.Deserialize(content["preferences.json"], allowForeignWorkspace: true);
+        var preferences = WorkbenchPreferencesStore.Deserialize(content["preferences.json"], allowForeignWorkspace: true,
+            systemIsLight: systemIsLight);
         cancellationToken.ThrowIfCancellationRequested();
         var tags = content.TryGetValue("subtitle-color-tags.json", out var bytes) ? SubtitleColorTagStore.Deserialize(bytes) : null;
         cancellationToken.ThrowIfCancellationRequested();

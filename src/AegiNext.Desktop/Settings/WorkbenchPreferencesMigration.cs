@@ -7,7 +7,11 @@ namespace AegiNext.Desktop.Settings;
 
 internal static class WorkbenchPreferencesMigration
 {
-    internal static WorkbenchPreferences Upgrade(WorkbenchPreferences value, ReadOnlySpan<byte> source)
+    internal static WorkbenchPreferences Upgrade(WorkbenchPreferences value, ReadOnlySpan<byte> source) =>
+        Upgrade(value, source, false, out _);
+
+    internal static WorkbenchPreferences Upgrade(WorkbenchPreferences value, ReadOnlySpan<byte> source,
+        bool systemIsLight, out bool migratedColors)
     {
         using var document = JsonDocument.Parse(source.ToArray());
         var root = document.RootElement;
@@ -16,6 +20,34 @@ internal static class WorkbenchPreferencesMigration
             SubtitleListHideTimes = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideTimes), out _) && value.SubtitleListHideTimes,
             SubtitleListHideDuration = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideDuration), out _) && value.SubtitleListHideDuration
         };
+        var hasLightScheme = root.TryGetProperty(nameof(WorkbenchPreferences.LightAccentColor), out _);
+        if (hasLightScheme != root.TryGetProperty(nameof(WorkbenchPreferences.LightAudioGraph), out _) ||
+            hasLightScheme != root.TryGetProperty(nameof(WorkbenchPreferences.LightTimelineClips), out _) ||
+            hasLightScheme != root.TryGetProperty(nameof(WorkbenchPreferences.LightTimelineGrid), out _))
+        {
+            throw new InvalidDataException("The light color scheme is incomplete.");
+        }
+
+        migratedColors = !hasLightScheme && (root.TryGetProperty(nameof(WorkbenchPreferences.AccentColor), out _) ||
+            root.TryGetProperty(nameof(WorkbenchPreferences.AudioGraph), out _) ||
+            root.TryGetProperty(nameof(WorkbenchPreferences.TimelineClips), out _) ||
+            root.TryGetProperty(nameof(WorkbenchPreferences.TimelineGrid), out _));
+        if (migratedColors && (value.Theme == WorkbenchTheme.LIGHT || value.Theme == WorkbenchTheme.SYSTEM && systemIsLight) &&
+            value.AudioGraph is not null && value.TimelineClips is not null)
+        {
+            value = value with
+            {
+                LightAccentColor = value.AccentColor,
+                LightAudioGraph = AudioGraphPalettes.Resolve(value.AudioGraph, true),
+                LightTimelineClips = TimelineClipPalettes.Resolve(value.TimelineClips, true),
+                LightTimelineGrid = value.TimelineGrid,
+                AccentColor = WorkbenchPreferences.DEFAULT_ACCENT_COLOR,
+                AudioGraph = new(),
+                TimelineClips = new(),
+                TimelineGrid = new()
+            };
+        }
+
         if (document.RootElement.TryGetProperty(nameof(WorkbenchPreferences.Koumori), out var koumori) &&
             koumori.ValueKind == JsonValueKind.Object &&
             !koumori.TryGetProperty(nameof(KoumoriPreferences.ModelSource), out _) &&

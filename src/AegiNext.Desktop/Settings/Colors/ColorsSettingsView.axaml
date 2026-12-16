@@ -11,23 +11,17 @@
         </common:PropertyRowControl>
       </Border>
       <Border Classes="card settings-group">
-        <StackPanel Spacing="4" Margin="0,6">
-          <Grid ColumnDefinitions="*,1.65*,1.65*" ColumnSpacing="12">
-            <TextBlock Text="{Loc Key=Settings.InterfaceColors}" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Light}" Foreground="{DynamicResource PreviewMuted}" />
-            <TextBlock Grid.Column="2" Text="{Loc Key=Settings.Dark}" Foreground="{DynamicResource PreviewMuted}" />
-          </Grid>
+        <StackPanel>
+          <TextBlock Classes="settings-title" Text="{Loc Key=Settings.InterfaceColors}" />
           <ItemsControl Name="InterfaceColorRows" ItemsSource="{Binding InterfaceColors}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:InterfaceColorRow">
-                <Grid ColumnDefinitions="*,1.65*,1.65*" ColumnSpacing="12" MinHeight="44">
-                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                  <controls:ColorDraftInput Grid.Column="1" Draft="{Binding Light}" VerticalAlignment="Center" />
-                  <controls:ColorDraftInput Grid.Column="2" Draft="{Binding Dark}" VerticalAlignment="Center" />
-                </Grid>
+                <common:PropertyRowControl Classes="setting-row" Header="{Binding Label}">
+                  <controls:ColorDraftInput Draft="{Binding Draft}" />
+                </common:PropertyRowControl>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>

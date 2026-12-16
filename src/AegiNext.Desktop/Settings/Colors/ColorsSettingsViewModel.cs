@@ -6,13 +6,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Settings.Colors;
 
-/// <summary>The interface, audio diagram, and timeline personal color scheme in the draft have been submitted. The workbench will save and apply these settings after submission.</summary>
+/// <summary>Edits one theme's colors and keeps its uncommitted inputs independent of the other theme.</summary>
 public sealed class ColorsSettingsViewModel : ObservableObject
 {
+    private readonly bool isLight;
     private bool updating;
     private string accentColor = WorkbenchPreferences.DEFAULT_ACCENT_COLOR;
-    private InterfacePalette lightPalette = InterfacePalette.Light;
-    private InterfacePalette darkPalette = InterfacePalette.Dark;
+    private InterfacePalette palette;
     private AudioGraphPalette audioGraph = new();
     private TimelineClipPalette timelineClips = new();
     private TimelineGridPalette timelineGrid = new();
@@ -20,8 +20,15 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         .Select(index => new AudioGraphPaletteChoice(index)).ToArray();
 
     /// <summary>Construct color inputs based on verified personal preferences, without holding any controls or projects.</summary>
-    public ColorsSettingsViewModel(WorkbenchPreferences preferences)
+    public ColorsSettingsViewModel(WorkbenchPreferences preferences) : this(preferences, preferences?.Theme == WorkbenchTheme.LIGHT)
     {
+    }
+
+    internal ColorsSettingsViewModel(WorkbenchPreferences preferences, bool isLight)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        this.isLight = isLight;
+        palette = isLight ? preferences.LightPalette : preferences.DarkPalette;
         InterfaceColors =
         [
             CreateRow("Settings.Interface.Background", p => p.Background, (p, color) => p with { Background = color }),
@@ -94,7 +101,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
 
     public int SchemeIndex
     {
-        get => AudioGraphPalettes.IndexOf(audioGraph);
+        get => AudioGraphPalettes.IndexOf(audioGraph, isLight);
         set
         {
             if (updating || value == SchemeIndex || value < 0 || value > AudioGraphPalettes.CUSTOM_INDEX)
@@ -111,7 +118,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
 
             audioGraph = value == AudioGraphPalettes.CUSTOM_INDEX
                 ? audioGraph with { UseClassicSpectrum = false, AdaptToTheme = false }
-                : AudioGraphPalettes.Get(value);
+                : AudioGraphPalettes.Get(value, isLight);
             LoadPalette(true);
             OnPropertyChanged(nameof(AudioGraph));
             OnPropertyChanged();
@@ -125,22 +132,33 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(value);
         value.Validate();
+        LoadColors(value, false);
+        RefreshLanguage();
+    }
+
+    private void LoadColors(WorkbenchPreferences value, bool discardDrafts)
+    {
         updating = true;
         try
         {
-            LoadInterfaceColors(value, false);
-            audioGraph = value.AudioGraph;
-            timelineClips = value.TimelineClips;
-            timelineGrid = value.TimelineGrid;
-            LoadPalette(false);
-            LoadTimelinePalette(false);
-            LoadGridPalette(false);
+            accentColor = isLight ? value.LightAccentColor : value.AccentColor;
+            palette = isLight ? value.LightPalette : value.DarkPalette;
+            audioGraph = isLight ? value.LightAudioGraph : value.AudioGraph;
+            timelineClips = isLight ? value.LightTimelineClips : value.TimelineClips;
+            timelineGrid = isLight ? value.LightTimelineGrid : value.TimelineGrid;
+            AccentDraft.Load(Parse(accentColor), discardDrafts);
+            foreach (var row in InterfaceColors)
+            {
+                row.Draft.Load(Parse(row.Read(palette)), discardDrafts);
+            }
+            LoadPalette(discardDrafts);
+            LoadTimelinePalette(discardDrafts);
+            LoadGridPalette(discardDrafts);
             OnPropertyChanged(nameof(AccentColor));
             OnPropertyChanged(nameof(AudioGraph));
             OnPropertyChanged(nameof(TimelineClips));
             OnPropertyChanged(nameof(SchemeIndex));
             OnPropertyChanged(nameof(SelectedScheme));
-            RefreshLanguage();
         }
         finally
         {
@@ -186,32 +204,13 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         Func<InterfacePalette, string, InterfacePalette> write)
     {
         var row = new InterfaceColorRow(labelKey, read);
-        row.Light.Committed += (_, args) =>
+        row.Draft.Committed += (_, args) =>
         {
-            lightPalette = write(lightPalette, ColorHexCodec.Format(args.Value, false));
-            row.Light.Load(args.Value);
-            NotifyChanged();
-        };
-        row.Dark.Committed += (_, args) =>
-        {
-            darkPalette = write(darkPalette, ColorHexCodec.Format(args.Value, false));
-            row.Dark.Load(args.Value);
+            palette = write(palette, ColorHexCodec.Format(args.Value, false));
+            row.Draft.Load(args.Value);
             NotifyChanged();
         };
         return row;
-    }
-
-    private void LoadInterfaceColors(WorkbenchPreferences preferences, bool discardDrafts)
-    {
-        accentColor = preferences.AccentColor;
-        lightPalette = preferences.LightPalette;
-        darkPalette = preferences.DarkPalette;
-        AccentDraft.Load(Parse(accentColor), discardDrafts);
-        foreach (var row in InterfaceColors)
-        {
-            row.Light.Load(Parse(row.Read(lightPalette)), discardDrafts);
-            row.Dark.Load(Parse(row.Read(darkPalette)), discardDrafts);
-        }
     }
 
     private void CommitPalette(AudioGraphPalette value, ColorDraft committed)
@@ -227,28 +226,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
 
     private void ResetColors()
     {
-        var defaults = new WorkbenchPreferences();
-        updating = true;
-        try
-        {
-            LoadInterfaceColors(defaults, true);
-            audioGraph = defaults.AudioGraph;
-            timelineClips = defaults.TimelineClips;
-            timelineGrid = defaults.TimelineGrid;
-            LoadPalette(true);
-            LoadTimelinePalette(true);
-            LoadGridPalette(true);
-            OnPropertyChanged(nameof(AccentColor));
-            OnPropertyChanged(nameof(AudioGraph));
-            OnPropertyChanged(nameof(TimelineClips));
-            OnPropertyChanged(nameof(SchemeIndex));
-            OnPropertyChanged(nameof(SelectedScheme));
-        }
-        finally
-        {
-            updating = false;
-        }
-
+        LoadColors(new(), true);
         NotifyChanged();
     }
 
@@ -297,12 +275,11 @@ public sealed class ColorsSettingsViewModel : ObservableObject
     {
         if (!updating)
         {
-            lightPalette.Validate();
-            darkPalette.Validate();
+            palette.Validate();
             audioGraph.Validate();
             timelineClips.Validate();
             timelineGrid.Validate();
-            Changed?.Invoke(this, new(accentColor, lightPalette, darkPalette, audioGraph, timelineClips, timelineGrid));
+            Changed?.Invoke(this, new(isLight, accentColor, palette, audioGraph, timelineClips, timelineGrid));
         }
     }
 

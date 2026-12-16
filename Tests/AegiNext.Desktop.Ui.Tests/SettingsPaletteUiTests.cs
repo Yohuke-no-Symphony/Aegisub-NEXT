@@ -1,6 +1,8 @@
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controls;
+using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.Settings;
 using AegiNext.Desktop.Shortcuts;
@@ -10,15 +12,80 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using SkiaSharp;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class SettingsPaletteUiTests
 {
+    [AvaloniaTheory]
+    [InlineData(WorkbenchTheme.SYSTEM, "ja-JP")]
+    [InlineData(WorkbenchTheme.LIGHT, "en-US")]
+    [InlineData(WorkbenchTheme.DARK, "zh-CN")]
+    public void ColorTabsStartOnTheActualThemeAndSwitchDraftsWithoutChangingAppearance(WorkbenchTheme theme, string language)
+    {
+        using var environment = new UiTestEnvironment();
+        Localization.SetLanguage(language);
+        var preferences = new WorkbenchPreferences { Theme = theme };
+        var window = new SettingsWindow(preferences);
+        try
+        {
+            window.Width = window.MinWidth;
+            window.Show();
+            window.SelectPage(SettingsPage.COLORS);
+            var actual = window.ActualThemeVariant;
+            var light = UiTestActions.Find<SegmentedRadioButton>(window, "LightColorsTab");
+            var dark = UiTestActions.Find<SegmentedRadioButton>(window, "DarkColorsTab");
+            var reset = UiTestActions.Find<Button>(window, "ResetColorsButton");
+            Assert.Equal(actual == ThemeVariant.Light, light.IsChecked);
+            Assert.Equal(actual == ThemeVariant.Dark, dark.IsChecked);
+            Assert.Equal(Localization.Get("Settings.Light"), light.Content);
+            Assert.Equal(Localization.Get("Settings.Dark"), dark.Content);
+            foreach (var tab in new[] { light, dark })
+            {
+                var position = tab.TranslatePoint(default, reset)!.Value;
+                Assert.True(position.X + tab.Bounds.Width < 0);
+                Assert.Equal(0, position.Y, 1);
+                Assert.Equal(reset.Bounds.Height, tab.Bounds.Height);
+            }
+
+            var changes = new List<SettingsColorsChangedEventArgs>();
+            window.ColorsChanged += (_, change) => changes.Add(change);
+            var low = UiTestActions.Find<ColorDraftInput>(window, "AudioLowPicker");
+            var preview = UiTestActions.Find<AudioGraphPreviewControl>(window, "AudioPalettePreview");
+            var start = UiTestActions.Find<ColorDraftInput>(window, "TimelineStartLinePicker");
+            UiTestActions.Click(window, dark);
+            Assert.Equal("#121C16", low.Draft!.HexText);
+            Assert.Equal("#75D4A4FF", start.Draft!.HexText);
+            Type(window, low.FindControl<TextBox>("ColorInput")!, "#bad");
+            UiTestActions.Press(window, Key.Enter);
+            UiTestActions.Click(window, light);
+            Assert.True(light.IsChecked);
+            Assert.False(dark.IsChecked);
+            Assert.Equal("#F2F5F8", low.Draft!.HexText);
+            Assert.Equal(low.Draft.HexText, preview.Palette.Low);
+            Assert.Equal("#168653FF", start.Draft!.HexText);
+            Assert.False(low.Draft.HasError);
+            window.UpdatePreferences(preferences);
+            window.RefreshLanguage();
+            Assert.True(light.IsChecked);
+            UiTestActions.Click(window, dark);
+            Assert.True(low.Draft!.HasError);
+            Assert.Equal("#bad", low.Draft.HexText);
+            Assert.Equal(actual, window.ActualThemeVariant);
+            Assert.Empty(changes);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task RestoreDefaultColorsDiscardsInvalidDraftsAndPersistsOnlyColors()
     {
@@ -54,13 +121,12 @@ public sealed class SettingsPaletteUiTests
         Assert.False(high.Draft.IsDirty);
         Assert.Equal(0, UiTestActions.Find<ComboBox>(settings, "AudioPaletteCombo").SelectedIndex);
         Assert.Same(document, context.Session.DocumentSnapshot);
-        using var store = new WorkbenchPreferencesStore(context.Session.PreferencesStore.DirectoryPath);
-        var deadline = DateTime.UtcNow.AddSeconds(3);
-        while (store.Load() != expected)
-        {
-            Assert.True(DateTime.UtcNow < deadline);
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
+        await context.Session.ApplicationContext.Completion;
+        var store = context.Session.PreferencesStore;
+        var workspace = await DesktopGlobalWorkspaceState.Open(store.DirectoryPath).ReadAsync();
+        Assert.NotNull(workspace?.Preferences);
+        Assert.Equal(expected, workspace.Preferences.Apply(store.Load()));
+        Assert.Null(store.LoadError);
 
         settings.Close();
         context.Window.GetCommand(WorkbenchCommand.OPEN_SETTINGS).Execute(null);
@@ -70,10 +136,15 @@ public sealed class SettingsPaletteUiTests
         Assert.Equal(defaults.AudioGraph, settings.ViewModel.Colors.AudioGraph);
     }
 
-    [AvaloniaFact]
-    public async Task ActualPaletteKeyboardSelectionReturnsDirectlyToClassicAcrossRefreshAndReopen()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ActualPaletteKeyboardSelectionReturnsDirectlyToClassicAcrossRefreshAndReopen(bool light)
     {
         await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var original = context.Session.Preferences with { Theme = light ? WorkbenchTheme.LIGHT : WorkbenchTheme.DARK };
+        context.Session.UpdatePreferences(original);
         context.Window.GetCommand(WorkbenchCommand.OPEN_SETTINGS).Execute(null);
         var settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
         settings.SelectPage(SettingsPage.COLORS);
@@ -82,7 +153,9 @@ public sealed class SettingsPaletteUiTests
         {
             SelectPalette(settings, combo, index);
             Assert.Equal(index, combo.SelectedIndex);
-            Assert.Equal(AudioGraphPalettes.Get(index), context.Session.Preferences.AudioGraph);
+            var expected = AudioGraphPalettes.Get(index, light);
+            Assert.Equal(light ? original with { LightAudioGraph = expected } : original with { AudioGraph = expected },
+                context.Session.Preferences);
             settings.RefreshLanguage();
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(index, combo.SelectedIndex);
@@ -97,7 +170,7 @@ public sealed class SettingsPaletteUiTests
         combo = UiTestActions.Find<ComboBox>(settings, "AudioPaletteCombo");
         Assert.Equal(2, combo.SelectedIndex);
         SelectPalette(settings, combo, 0);
-        Assert.Equal(new AudioGraphPalette(), context.Session.Preferences.AudioGraph);
+        Assert.Equal(original, context.Session.Preferences);
     }
 
     [AvaloniaFact]
@@ -105,6 +178,7 @@ public sealed class SettingsPaletteUiTests
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
+        context.Session.UpdatePreferences(context.Session.Preferences with { Theme = WorkbenchTheme.DARK });
         var document = context.Session.DocumentSnapshot;
         context.Window.GetCommand(WorkbenchCommand.OPEN_SETTINGS).Execute(null);
         var settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
@@ -116,8 +190,11 @@ public sealed class SettingsPaletteUiTests
         Assert.True(high.Draft!.HasError);
         Assert.True(context.Session.Preferences.AudioGraph.UseClassicSpectrum);
         settings.SelectPage(SettingsPage.APPEARANCE);
-        UiTestActions.Find<ComboBox>(settings, "ThemeCombo").SelectedIndex = 2;
+        UiTestActions.Find<ComboBox>(settings, "ThemeCombo").SelectedIndex = 1;
         settings.SelectPage(SettingsPage.COLORS);
+        Assert.Equal("#132F59", input.Text);
+        Assert.False(high.Draft!.HasError);
+        UiTestActions.Click(settings, "DarkColorsTab");
         Assert.Equal("#bad", input.Text);
         Assert.True(high.Draft.HasError);
         settings.UpdateLayout();
@@ -134,22 +211,92 @@ public sealed class SettingsPaletteUiTests
         Assert.Equal(AudioGraphPalettes.CUSTOM_INDEX, settings.ViewModel.Colors.SchemeIndex);
         Assert.False(high.Draft.IsDirty);
         Assert.Same(document, context.Session.DocumentSnapshot);
-        using var store = new WorkbenchPreferencesStore(context.Session.PreferencesStore.DirectoryPath);
-        var deadline = DateTime.UtcNow.AddSeconds(3);
-        while (store.Load().AudioGraph != context.Session.Preferences.AudioGraph)
-        {
-            Assert.True(DateTime.UtcNow < deadline);
-            await Task.Delay(10, TestContext.Current.CancellationToken);
-        }
+        await context.Session.ApplicationContext.Completion;
+        var saved = context.Session.PreferencesStore.Load();
+        Assert.Equal(context.Session.Preferences.AudioGraph, saved.AudioGraph);
+        Assert.Equal(context.Session.Preferences.LightAudioGraph, saved.LightAudioGraph);
 
         Capture(settings, "settings-colors.png");
         settings.Close();
         context.Window.GetCommand(WorkbenchCommand.OPEN_SETTINGS).Execute(null);
         settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
         settings.SelectPage(SettingsPage.COLORS);
+        Assert.True(settings.ViewModel.EditingLightColors);
+        UiTestActions.Click(settings, "DarkColorsTab");
         Assert.Equal("#F0A020", UiTestActions.Find<ColorDraftInput>(settings, "AudioHighPicker").Draft!.HexText);
         Assert.Equal(AudioGraphPalettes.CUSTOM_INDEX, UiTestActions.Find<ComboBox>(settings, "AudioPaletteCombo").SelectedIndex);
         Assert.Same(document, context.Session.DocumentSnapshot);
+    }
+
+    [AvaloniaFact]
+    public async Task EditingAndResettingTheOtherSchemePreservesTheCurrentThemeAndItsColors()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var original = context.Session.Preferences with
+        {
+            Theme = WorkbenchTheme.DARK,
+            AccentColor = "#98B7FE",
+            DarkPalette = InterfacePalette.Dark with { Background = "#282828" },
+            AudioGraph = AudioGraphPalettes.Get(2),
+            TimelineClips = new() { AdaptToTheme = false, SelectedClip = "#AABBCC55" },
+            TimelineGrid = new() { TrackSeparator = "#AABBCC33" }
+        };
+        context.Session.UpdatePreferences(original);
+        var document = context.Session.DocumentSnapshot;
+        var folders = UiTestActions.Find<TreeView>(context.Window, "FolderTree");
+        Assert.True(folders.TryFindResource("TreeViewItemBackgroundSelected", out var darkSelection));
+        Assert.Equal(Color.Parse(original.AccentColor), Assert.IsAssignableFrom<ISolidColorBrush>(darkSelection).Color);
+        context.Window.GetCommand(WorkbenchCommand.OPEN_SETTINGS).Execute(null);
+        var settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
+        settings.SelectPage(SettingsPage.COLORS);
+        var changes = new List<SettingsColorsChangedEventArgs>();
+        settings.ColorsChanged += (_, change) => changes.Add(change);
+        UiTestActions.Click(settings, "LightColorsTab");
+        var combo = UiTestActions.Find<ComboBox>(settings, "AudioPaletteCombo");
+        Assert.Equal(0, combo.SelectedIndex);
+        var rows = UiTestActions.Find<ItemsControl>(settings, "InterfaceColorRows");
+        var interfaceInputs = rows.GetVisualDescendants().OfType<ColorDraftInput>().ToArray();
+        Assert.Equal(8, interfaceInputs.Length);
+        Commit(interfaceInputs[0], "#FAFAEB");
+        Commit(UiTestActions.Find<ColorDraftInput>(settings, "AccentPicker"), "#207A51");
+        SelectPalette(settings, combo, 1);
+        Commit(UiTestActions.Find<ColorDraftInput>(settings, "TimelineSelectedClipPicker"), "#BBAAFF80");
+        Commit(UiTestActions.Find<ColorDraftInput>(settings, "TimelineTrackSeparatorPicker"), "#99886655");
+        var expected = original with
+        {
+            LightAccentColor = "#207A51",
+            LightPalette = InterfacePalette.Light with { Background = "#FAFAEB" },
+            LightAudioGraph = AudioGraphPalettes.Get(1, isLight: true),
+            LightTimelineClips = original.LightTimelineClips with { AdaptToTheme = false, SelectedClip = "#BBAAFF80" },
+            LightTimelineGrid = original.LightTimelineGrid with { TrackSeparator = "#99886655" }
+        };
+        Assert.Equal(expected, context.Session.Preferences);
+        Assert.Equal(ThemeVariant.Dark, settings.ActualThemeVariant);
+        var selectedTab = UiTestActions.Find<SegmentedRadioButton>(settings, "LightColorsTab");
+        Assert.Equal(Color.Parse(original.AccentColor), Assert.IsAssignableFrom<ISolidColorBrush>(selectedTab.Foreground).Color);
+        Assert.Equal(Color.Parse(original.DarkPalette.Background), Assert.IsAssignableFrom<ISolidColorBrush>(settings.Background).Color);
+        UiTestActions.Click(settings, "DarkColorsTab");
+        Assert.Equal(2, combo.SelectedIndex);
+        UiTestActions.Click(settings, "LightColorsTab");
+        Assert.Equal(1, combo.SelectedIndex);
+        Assert.Equal(5, changes.Count);
+        context.Session.UpdatePreferences(expected with { Theme = WorkbenchTheme.LIGHT });
+        Assert.True(folders.TryFindResource("TreeViewItemBackgroundSelected", out var lightSelection));
+        Assert.Equal(Color.Parse(expected.LightAccentColor), Assert.IsAssignableFrom<ISolidColorBrush>(lightSelection).Color);
+        Assert.Equal(Color.Parse(expected.LightAccentColor), Assert.IsAssignableFrom<ISolidColorBrush>(selectedTab.Foreground).Color);
+        Assert.Equal(Color.Parse(expected.LightPalette.Background), Assert.IsAssignableFrom<ISolidColorBrush>(settings.Background).Color);
+        UiTestActions.Click(settings, "ResetColorsButton");
+        Assert.Equal(original with { Theme = WorkbenchTheme.LIGHT }, context.Session.Preferences);
+        Assert.Equal(6, changes.Count);
+        Assert.All(changes, change => Assert.True(change.IsLight));
+        Assert.Same(document, context.Session.DocumentSnapshot);
+
+        void Commit(ColorDraftInput picker, string text)
+        {
+            Type(settings, picker.FindControl<TextBox>("ColorInput")!, text);
+            UiTestActions.Press(settings, Key.Enter);
+        }
     }
 
     [AvaloniaFact]
@@ -170,6 +317,13 @@ public sealed class SettingsPaletteUiTests
             timeline.SetAudioGraphPalette(AudioGraphPalettes.Get(1));
             Assert.Equal(new SKColor(217, 247, 255), Pixel(timeline));
             Assert.NotEqual(original, Pixel(timeline));
+            Assert.Equal(viewport, timeline.Viewport);
+            timeline.SetAudioGraphPalette(AudioGraphPalettes.Get(1), new() { UseClassicSpectrum = false, High = "#336699" });
+            Assert.Equal(new SKColor(217, 247, 255), Pixel(timeline));
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Assert.Equal(new SKColor(51, 102, 153), Pixel(timeline));
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            Assert.Equal(new SKColor(217, 247, 255), Pixel(timeline));
             Assert.Equal(viewport, timeline.Viewport);
             timeline.SetAudioGraphPalette(new());
             Assert.Equal(original, Pixel(timeline));
