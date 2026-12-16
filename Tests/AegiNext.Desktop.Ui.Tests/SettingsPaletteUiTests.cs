@@ -10,6 +10,7 @@ using AegiNext.Desktop.Shortcuts;
 using AegiNext.Media.Analysis;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -24,6 +25,74 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class SettingsPaletteUiTests
 {
+    [AvaloniaTheory]
+    [InlineData(WorkbenchTheme.DARK, "#232A36", "#283546")]
+    [InlineData(WorkbenchTheme.LIGHT, "#F2F5F9", "#E5EFEA")]
+    public async Task SectionColorCoversHeaderAndContentAndPersistsForOnlyTheEditedTheme(
+        WorkbenchTheme theme, string initial, string custom)
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        var original = context.Session.Preferences with { Theme = theme };
+        context.Session.UpdatePreferences(original);
+        var document = context.Session.DocumentSnapshot;
+        var section = new PropertySection { Header = "Typography", Content = new Border { Height = 48 }, IsExpanded = true };
+        var host = new Window
+        {
+            Width = 280, Height = 140, Content = new StackPanel { Children = { section } },
+            RequestedThemeVariant = context.Window.ActualThemeVariant
+        };
+        try
+        {
+            host.Show();
+            context.Window.GetCommand(WorkbenchCommand.OPEN_SETTINGS).Execute(null);
+            var settings = Assert.Single(context.Window.OwnedWindows.OfType<SettingsWindow>());
+            settings.SelectPage(SettingsPage.COLORS);
+            var rows = UiTestActions.Find<ItemsControl>(settings, "InterfaceColorRows");
+            var row = Assert.Single(rows.GetVisualDescendants().OfType<PropertyRowControl>(),
+                item => Equals(item.Header, Localization.Get("Settings.Interface.SectionBackground")));
+            var picker = Assert.IsType<ColorDraftInput>(row.Content);
+            Assert.Equal(initial, picker.Draft!.HexText);
+            var header = UiTestActions.Find<ToggleButton>(section, "PART_HeaderSite");
+            AssertSectionColor(initial);
+            Type(settings, picker.FindControl<TextBox>("ColorInput")!, custom);
+            UiTestActions.Press(settings, Key.Enter);
+            AssertSectionColor(custom);
+            section.IsExpanded = false;
+            AssertSectionColor(custom);
+            Assert.Equal(header.Bounds.Height, section.Bounds.Height);
+            await context.Session.ApplicationContext.Completion;
+            var saved = context.Session.PreferencesStore.Load();
+            Assert.Equal(original.LightPalette.Surface, saved.LightPalette.Surface);
+            Assert.Equal(original.DarkPalette.Surface, saved.DarkPalette.Surface);
+            Assert.Equal(theme == WorkbenchTheme.LIGHT ? custom : "#F2F5F9", saved.LightPalette.SectionBackground);
+            Assert.Equal(theme == WorkbenchTheme.DARK ? custom : "#232A36", saved.DarkPalette.SectionBackground);
+            await RespondToResetAsync(settings, theme == WorkbenchTheme.LIGHT ? "Settings.Light" : "Settings.Dark",
+                dialog => UiTestActions.Click(dialog, "MessageBoxOkButton"));
+            Assert.False(section.IsExpanded);
+            AssertSectionColor(initial);
+            Assert.Same(document, context.Session.DocumentSnapshot);
+
+            void AssertSectionColor(string hex)
+            {
+                host.UpdateLayout();
+                using var pixels = RenderPixels(section);
+                var expected = SKColor.Parse(hex);
+                var x = pixels.Width - 16;
+                Assert.Equal(expected, pixels.GetPixel(x, (int)header.Bounds.Height / 2));
+                if (section.IsExpanded)
+                {
+                    Assert.Equal(expected, pixels.GetPixel(x, (int)header.Bounds.Height + 4));
+                    Assert.Equal(expected, pixels.GetPixel(x, pixels.Height - 20));
+                }
+            }
+        }
+        finally
+        {
+            host.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(WorkbenchTheme.SYSTEM, "ja-JP")]
     [InlineData(WorkbenchTheme.LIGHT, "en-US")]
@@ -268,7 +337,7 @@ public sealed class SettingsPaletteUiTests
         Assert.Equal(0, combo.SelectedIndex);
         var rows = UiTestActions.Find<ItemsControl>(settings, "InterfaceColorRows");
         var interfaceInputs = rows.GetVisualDescendants().OfType<ColorDraftInput>().ToArray();
-        Assert.Equal(8, interfaceInputs.Length);
+        Assert.Equal(9, interfaceInputs.Length);
         Commit(interfaceInputs[0], "#FAFAEB");
         Commit(UiTestActions.Find<ColorDraftInput>(settings, "AccentPicker"), "#207A51");
         SelectPalette(settings, combo, 1);
@@ -370,15 +439,20 @@ public sealed class SettingsPaletteUiTests
 
     private static SKColor Pixel(SubtitleTimelineControl timeline)
     {
-        using var target = new RenderTargetBitmap(new((int)timeline.Bounds.Width, (int)timeline.Bounds.Height), new(96, 96));
-        target.Render(timeline);
-        using var stream = new MemoryStream();
-        target.Save(stream, PngBitmapEncoderOptions.Default);
-        stream.Position = 0;
-        using var pixels = SKBitmap.Decode(stream);
+        using var pixels = RenderPixels(timeline);
         var x = (int)(timeline.HeaderWidth + (timeline.Bounds.Width - timeline.HeaderWidth) * 0.75);
         var y = (int)(timeline.RulerHeight + (timeline.Bounds.Height - timeline.RulerHeight) * 0.75);
         return pixels.GetPixel(x, y);
+    }
+
+    private static SKBitmap RenderPixels(Control control)
+    {
+        using var target = new RenderTargetBitmap(new((int)control.Bounds.Width, (int)control.Bounds.Height), new(96, 96));
+        target.Render(control);
+        using var stream = new MemoryStream();
+        target.Save(stream, PngBitmapEncoderOptions.Default);
+        stream.Position = 0;
+        return SKBitmap.Decode(stream);
     }
 
     private static void Type(Window window, TextBox input, string text)

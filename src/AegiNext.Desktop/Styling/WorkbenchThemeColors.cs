@@ -43,6 +43,7 @@ internal static class WorkbenchThemeColors
         SetBrush(brushes, "WorkbenchDockActiveForeground", accentColor);
         SetBrush(brushes, "WorkbenchDockTabSelectedBackground", accentColor, SELECTED_BACKGROUND_OPACITY);
         SetBrush(brushes, "WorkbenchMenuPressed", accentColor, 0.24);
+        SetBrush(brushes, "WorkbenchSectionBackground", colors.SectionBackground);
         SetBrush(brushes, "WorkbenchSectionHover", accentColor, HOVER_BACKGROUND_OPACITY);
         SetBrush(brushes, "PreviewBackground", colors.Background);
         SetBrush(brushes, "PreviewSurface", colors.Surface);

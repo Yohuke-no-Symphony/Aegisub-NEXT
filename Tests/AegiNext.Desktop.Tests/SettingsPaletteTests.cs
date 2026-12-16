@@ -12,6 +12,34 @@ namespace AegiNext.Desktop.Tests;
 public sealed class SettingsPaletteTests
 {
     [Fact]
+    public void OlderInterfacePalettesGainOnlyTheMissingSectionBackground()
+    {
+        var expected = new WorkbenchPreferences
+        {
+            LightPalette = InterfacePalette.Light with { Surface = "#FAF4EE" },
+            DarkPalette = InterfacePalette.Dark with { Muted = "#90A0B0" }
+        };
+        var json = JsonNode.Parse(WorkbenchPreferencesStore.Serialize(expected))!.AsObject();
+        foreach (var name in new[] { nameof(WorkbenchPreferences.LightPalette), nameof(WorkbenchPreferences.DarkPalette) })
+        {
+            Assert.True(json[name]!.AsObject().Remove(nameof(InterfacePalette.SectionBackground)));
+        }
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(json);
+        using var directory = new TemporaryWorkbenchDirectory();
+        using var store = new WorkbenchPreferencesStore(directory.Path);
+        File.WriteAllBytes(Path.Combine(directory.Path, "preferences.json"), bytes);
+        Assert.Equal(expected, store.Load());
+        Assert.Null(store.LoadError);
+        Assert.Equal(expected, WorkbenchPreferencesStore.Deserialize(bytes));
+
+        json[nameof(WorkbenchPreferences.LightPalette)]![nameof(InterfacePalette.SectionBackground)] = "#112233";
+        var partial = WorkbenchPreferencesStore.Deserialize(JsonSerializer.SerializeToUtf8Bytes(json));
+        Assert.Equal(expected with { LightPalette = expected.LightPalette with { SectionBackground = "#112233" } }, partial);
+        json[nameof(WorkbenchPreferences.DarkPalette)]![nameof(InterfacePalette.SectionBackground)] = "#11223380";
+        Assert.Throws<InvalidDataException>(() => WorkbenchPreferencesStore.Deserialize(JsonSerializer.SerializeToUtf8Bytes(json)));
+    }
+
+    [Fact]
     public async Task RestoringDefaultColorsCommitsOnlyTheSelectedThemeOnceAndClearsInvalidDrafts()
     {
         var original = new WorkbenchPreferences

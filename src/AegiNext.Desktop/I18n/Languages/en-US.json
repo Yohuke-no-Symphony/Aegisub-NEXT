@@ -644,6 +644,7 @@
     "Settings.InterfaceColors": "Interface colors",
     "Settings.Interface.Background": "Background",
     "Settings.Interface.Surface": "Panel",
+    "Settings.Interface.SectionBackground": "Collapsible group background",
     "Settings.Interface.Border": "Border",
     "Settings.Interface.Foreground": "Text",
     "Settings.Interface.Muted": "Secondary text",

@@ -17,6 +17,8 @@ internal static class WorkbenchPreferencesMigration
         var root = document.RootElement;
         value = value with
         {
+            LightPalette = UpgradePalette(root, nameof(WorkbenchPreferences.LightPalette), value.LightPalette, InterfacePalette.Light),
+            DarkPalette = UpgradePalette(root, nameof(WorkbenchPreferences.DarkPalette), value.DarkPalette, InterfacePalette.Dark),
             SubtitleListHideTimes = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideTimes), out _) && value.SubtitleListHideTimes,
             SubtitleListHideDuration = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideDuration), out _) && value.SubtitleListHideDuration
         };
@@ -58,6 +60,14 @@ internal static class WorkbenchPreferencesMigration
         }
 
         return Upgrade(value);
+    }
+
+    private static InterfacePalette UpgradePalette(JsonElement root, string key, InterfacePalette palette, InterfacePalette defaults)
+    {
+        return root.TryGetProperty(key, out var saved) && saved.ValueKind == JsonValueKind.Object &&
+               !saved.TryGetProperty(nameof(InterfacePalette.SectionBackground), out _)
+            ? palette with { SectionBackground = defaults.SectionBackground }
+            : palette;
     }
 
     internal static WorkbenchPreferences Upgrade(WorkbenchPreferences value)

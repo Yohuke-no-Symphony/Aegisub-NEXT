@@ -33,6 +33,7 @@ public sealed class ColorsSettingsViewModel : ObservableObject
         [
             CreateRow("Settings.Interface.Background", p => p.Background, (p, color) => p with { Background = color }),
             CreateRow("Settings.Interface.Surface", p => p.Surface, (p, color) => p with { Surface = color }),
+            CreateRow("Settings.Interface.SectionBackground", p => p.SectionBackground, (p, color) => p with { SectionBackground = color }),
             CreateRow("Settings.Interface.Border", p => p.Border, (p, color) => p with { Border = color }),
             CreateRow("Settings.Interface.Foreground", p => p.Foreground, (p, color) => p with { Foreground = color }),
             CreateRow("Settings.Interface.Muted", p => p.Muted, (p, color) => p with { Muted = color }),

@@ -5,7 +5,7 @@
              xmlns:vm="using:AegiNext.Desktop.Panels.Styles" x:DataType="vm:SubtitleStyleViewModel"
              x:Class="AegiNext.Desktop.Panels.Styles.SubtitleStyleView" Classes="business-surface">
   <ScrollViewer>
-    <StackPanel Name="StylePanel" Margin="4" Spacing="12">
+    <StackPanel Name="StylePanel" Margin="4" Spacing="{StaticResource WorkbenchGapSmall}">
       <TextBlock Classes="field" Text="{Loc Key=Workbench.StylePreset}" />
       <Grid Name="StylePresetActions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
         <controls:SubtitleStylePresetPicker Name="SubtitleStylePresetCombo" HorizontalAlignment="Stretch" VerticalAlignment="Center"

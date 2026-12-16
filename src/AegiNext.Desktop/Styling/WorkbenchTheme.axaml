@@ -44,11 +44,11 @@
       <Setter Property="BorderBrush" Value="Transparent"/>
     </ControlTheme>
     <ControlTheme x:Key="WorkbenchPropertySectionHeaderTheme" TargetType="ToggleButton">
-      <Setter Property="MinHeight" Value="28"/>
-      <Setter Property="Padding" Value="4,3"/>
+      <Setter Property="MinHeight" Value="31"/>
+      <Setter Property="Padding" Value="8,5"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}"/>
-      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}"/>
       <Setter Property="FontFamily" Value="{StaticResource WorkbenchBodyFontFamily}"/>
       <Setter Property="FontSize" Value="{StaticResource WorkbenchBodyFontSize}"/>
@@ -70,6 +70,9 @@
       <Style Selector="^:pointerover">
         <Setter Property="Background" Value="{DynamicResource WorkbenchSectionHover}"/>
       </Style>
+      <Style Selector="^:checked">
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      </Style>
       <Style Selector="^:checked /template/ PathIcon#SectionChevron">
         <Setter Property="RenderTransform"><RotateTransform Angle="90"/></Setter>
       </Style>
@@ -78,17 +81,21 @@
     <ControlTheme x:Key="{x:Type common:PropertySection}" TargetType="common:PropertySection">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Padding" Value="0,8,0,0"/>
+      <Setter Property="Background" Value="{DynamicResource WorkbenchSectionBackground}"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="10,8,10,11"/>
       <Setter Property="Template">
         <ControlTemplate>
-          <Grid RowDefinitions="Auto,Auto">
-            <ToggleButton Name="PART_HeaderSite" Theme="{StaticResource WorkbenchPropertySectionHeaderTheme}"
-                          Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
-                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
-            <ContentPresenter Name="PART_ContentPresenter" Grid.Row="1" IsVisible="{TemplateBinding IsExpanded}"
-                              Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                              Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-          </Grid>
+          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,Auto">
+              <ToggleButton Name="PART_HeaderSite" Theme="{StaticResource WorkbenchPropertySectionHeaderTheme}"
+                            Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                            IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+              <ContentPresenter Name="PART_ContentPresenter" Grid.Row="1" IsVisible="{TemplateBinding IsExpanded}"
+                                Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                Padding="{TemplateBinding Padding}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+            </Grid>
+          </Border>
         </ControlTemplate>
       </Setter>
     </ControlTheme>

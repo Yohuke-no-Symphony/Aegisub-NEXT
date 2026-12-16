@@ -36,8 +36,9 @@
     </lib:LibraryBrowser>
     <GridSplitter Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
     <Grid Grid.Column="2" ColumnDefinitions="*,12,0.82*">
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
-        <StackPanel Name="StyleEditor" Margin="0,0,16,0" IsEnabled="{Binding CanEdit}" Spacing="8">
+      <Border Classes="card" />
+      <ScrollViewer Grid.Column="0" Margin="1,9" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
+        <StackPanel Name="StyleEditor" Margin="8,0" IsEnabled="{Binding CanEdit}" Spacing="{StaticResource WorkbenchGapSmall}">
           <StackPanel Spacing="8">
             <TextBlock Text="{Loc Key=Settings.Name}" Classes="field" />
             <TextBox Name="StyleNameInput" Text="{Binding Name, Mode=TwoWay}" MaxLength="128" />

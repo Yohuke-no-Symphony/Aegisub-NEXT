@@ -34,7 +34,7 @@
           <Button Name="RemoveEffectInstanceButton" Content="{Loc Key=Workbench.EffectInstanceRemove}" Command="{Binding RemoveInstanceCommand}" />
         </WrapPanel>
       </StackPanel>
-      <StackPanel Name="ManualEffectProperties" IsVisible="{Binding !HasSelectedEffectInstance}" Spacing="6">
+      <StackPanel Name="ManualEffectProperties" IsVisible="{Binding !HasSelectedEffectInstance}" Spacing="{StaticResource WorkbenchGapSmall}">
       <controlsCommon:PropertyRowControl Name="EffectScopeRow" Header="{Loc Key=Workbench.EffectScope}">
         <ComboBox Name="EffectScopeCombo" ItemsSource="{Binding Scopes}"
             SelectedItem="{Binding SelectedScope, Mode=TwoWay}" IsEnabled="{Binding CanEditTextScope}" HorizontalAlignment="Stretch" />

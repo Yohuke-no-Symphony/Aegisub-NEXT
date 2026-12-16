@@ -14,7 +14,7 @@
         <ItemsControl ItemsSource="{Binding Sections}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="info:VideoInfoSection">
-              <common:PropertySection Header="{Binding Title}" IsExpanded="True" Margin="0,0,0,6">
+              <common:PropertySection Header="{Binding Title}" IsExpanded="True" Margin="0,0,0,8">
                 <ItemsControl ItemsSource="{Binding Fields}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="info:VideoInfoField">

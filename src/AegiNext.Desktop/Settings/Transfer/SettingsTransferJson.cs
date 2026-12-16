@@ -63,6 +63,7 @@ internal static class SettingsTransferJson
                                 nameof(WorkbenchPreferences.TimelineDragOffsetTooltipEnabled) or
                                 nameof(WorkbenchPreferences.TimelineDragTimestampTooltipEnabled) or
                                 nameof(WorkbenchPreferences.TimelineDragTimestampTooltipOnClick)) ||
+                        info.Type == typeof(InterfacePalette) && property.Name == nameof(InterfacePalette.SectionBackground) ||
                         info.Type == typeof(ProjectPreferences) && property.Name == nameof(ProjectPreferences.CopyImportedAssetsToSources) ||
                         info.Type == typeof(KoumoriPreferences) &&
                             property.Name is nameof(KoumoriPreferences.ModelSource) or nameof(KoumoriPreferences.SnapEnabled) ||
