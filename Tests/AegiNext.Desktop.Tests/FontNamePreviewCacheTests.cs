@@ -10,6 +10,158 @@ namespace AegiNext.Desktop.Tests;
 /// <summary>Verify the real disk reuse, concurrency, and lifecycle boundaries of the font name cache.</summary>
 public sealed class FontNamePreviewCacheTests
 {
+    /// <summary>Clearing only removes generated files. Existing memory previews survive and a cold cache regenerates them.</summary>
+    [Fact]
+    public async Task ClearDiskPreservesUnknownFilesAndMemoryPreviews()
+    {
+        using var root = new TemporaryWorkbenchDirectory();
+        var path = FontNamePreviewCache.GetDirectoryPath(root.Path);
+        var renderer = new FontNamePreviewTestRenderer();
+        await using (var cache = new FontNamePreviewCache(path, renderer))
+        {
+            var preview = await cache.GetPreviewAsync(Request(), CancellationToken.None);
+            var file = Assert.Single(Directory.GetFiles(path));
+            var size = new FileInfo(file).Length;
+            var nested = Directory.CreateDirectory(Path.Combine(path, "nested"));
+            string[] preserved =
+            [
+                Path.Combine(path, "user.afnp"),
+                Path.Combine(path, new string('x', 64) + ".afnp"),
+                Path.ChangeExtension(file, ".tmp"),
+                Path.Combine(nested.FullName, Path.GetFileName(file))
+            ];
+            foreach (var other in preserved)
+            {
+                await File.WriteAllTextAsync(other, "keep");
+            }
+            File.WriteAllBytes(Path.Combine(path, new string('a', 64) + ".afnp"), [1, 2]);
+
+            var commits = 0;
+            using var cancellation = new CancellationTokenSource();
+            var result = await cache.ClearDiskAsync(root.Path, () =>
+            {
+                commits++;
+                cancellation.Cancel();
+            }, cancellation.Token);
+
+            Assert.Equal((size + 2, 0), result);
+            Assert.Equal(1, commits);
+            Assert.Equal((0L, 0), await cache.ClearDiskAsync(root.Path, () => Assert.Fail(), CancellationToken.None));
+            foreach (var other in preserved)
+            {
+                Assert.Equal("keep", await File.ReadAllTextAsync(other, CancellationToken.None));
+            }
+            Assert.Same(preview, await cache.GetPreviewAsync(Request(), CancellationToken.None));
+            Assert.False(File.Exists(file));
+        }
+
+        await using var reopened = new FontNamePreviewCache(path, renderer);
+        await reopened.GetPreviewAsync(Request(), CancellationToken.None);
+        Assert.Equal(2, renderer.RenderCount);
+    }
+
+    /// <summary>A missing disk cache is never created by cleanup. A wrong root or rejected commit cannot delete files.</summary>
+    [Fact]
+    public async Task ClearDiskChecksOwnershipAndRespectsCancellationBeforeCommit()
+    {
+        using var root = new TemporaryWorkbenchDirectory();
+        var path = FontNamePreviewCache.GetDirectoryPath(root.Path);
+        await using var cache = new FontNamePreviewCache(path, new FontNamePreviewTestRenderer(), diskBudgetBytes: 1);
+        Assert.Equal((0L, 0), await cache.ClearDiskAsync(root.Path, () => Assert.Fail(), CancellationToken.None));
+        Assert.False(Directory.Exists(path));
+        Directory.CreateDirectory(path);
+        var file = Path.Combine(path, new string('a', 64) + ".afnp");
+        await File.WriteAllTextAsync(file, "keep");
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            cache.ClearDiskAsync(path, () => Assert.Fail(), CancellationToken.None));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            cache.ClearDiskAsync(root.Path, () => throw new OperationCanceledException(), CancellationToken.None));
+        Assert.Equal("keep", await File.ReadAllTextAsync(file));
+    }
+
+    /// <summary>Links cannot redirect cleanup to an external directory or file.</summary>
+    [Fact]
+    public async Task ClearDiskSkipsFileLinksAndRejectsDirectoryLinks()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        using var root = new TemporaryWorkbenchDirectory();
+        using var outside = new TemporaryWorkbenchDirectory();
+        var path = FontNamePreviewCache.GetDirectoryPath(root.Path);
+        Directory.CreateDirectory(path);
+        var external = Path.Combine(outside.Path, new string('A', 64) + ".afnp");
+        await File.WriteAllTextAsync(external, "keep");
+        var link = Path.Combine(path, Path.GetFileName(external));
+        File.CreateSymbolicLink(link, external);
+        await using var cache = new FontNamePreviewCache(path, new FontNamePreviewTestRenderer());
+        Assert.Equal((0L, 0), await cache.ClearDiskAsync(root.Path, () => Assert.Fail(), CancellationToken.None));
+        Assert.NotNull(new FileInfo(link).LinkTarget);
+        File.Delete(link);
+        Directory.Delete(path);
+        Directory.CreateSymbolicLink(path, outside.Path);
+        await Assert.ThrowsAsync<IOException>(() => cache.ClearDiskAsync(root.Path, () => Assert.Fail(), CancellationToken.None));
+        Assert.Equal("keep", await File.ReadAllTextAsync(external));
+    }
+
+    /// <summary>Changes to an entry between scan and commit report a partial failure without preventing other deletions.</summary>
+    [Fact]
+    public async Task ClearDiskRechecksEachCandidateAndReportsPartialFailure()
+    {
+        using var root = new TemporaryWorkbenchDirectory();
+        var path = FontNamePreviewCache.GetDirectoryPath(root.Path);
+        Directory.CreateDirectory(path);
+        var file = Path.Combine(path, new string('a', 64) + ".afnp");
+        var changed = Path.Combine(path, new string('b', 64) + ".afnp");
+        File.WriteAllBytes(file, [1, 2, 3]);
+        File.WriteAllBytes(changed, [4, 5]);
+        await using var cache = new FontNamePreviewCache(path, new FontNamePreviewTestRenderer());
+        var result = await cache.ClearDiskAsync(root.Path, () =>
+        {
+            File.Delete(changed);
+            Directory.CreateDirectory(changed);
+        }, CancellationToken.None);
+        Assert.Equal((3L, 1), result);
+        Assert.False(File.Exists(file));
+        Assert.True(Directory.Exists(changed));
+    }
+
+    /// <summary>Disposal cancels queued cleanup, then waits for the cleanup that has already entered commit.</summary>
+    [Fact]
+    public async Task DisposeWaitsForCommittedCleanupAndCancelsQueuedCleanup()
+    {
+        using var root = new TemporaryWorkbenchDirectory();
+        var path = FontNamePreviewCache.GetDirectoryPath(root.Path);
+        var cache = new FontNamePreviewCache(path, new FontNamePreviewTestRenderer());
+        using var release = new ManualResetEventSlim();
+        var released = release.WaitHandle;
+        Task? disposal = null;
+        try
+        {
+            await cache.GetPreviewAsync(Request(), CancellationToken.None);
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var clearing = cache.ClearDiskAsync(root.Path, () =>
+            {
+                entered.SetResult();
+                Assert.True(released.WaitOne(TimeSpan.FromSeconds(5)));
+            }, CancellationToken.None);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var queued = cache.ClearDiskAsync(root.Path, () => Assert.Fail(), CancellationToken.None);
+            disposal = cache.DisposeAsync().AsTask();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.False(disposal.IsCompleted);
+            release.Set();
+            Assert.True((await clearing).DeletedBytes > 0);
+        }
+        finally
+        {
+            release.Set();
+            await (disposal ?? cache.DisposeAsync().AsTask()).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        Assert.Empty(Directory.GetFiles(path));
+    }
+
     /// <summary>The cache reuses masks across application instances. Only the font identity is parsed when it is hit.</summary>
     [Fact]
     public async Task ASecondInstanceLoadsTheVerifiedDiskPreviewWithoutRendering()

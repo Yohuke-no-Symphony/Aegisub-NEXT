@@ -59,8 +59,8 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     public string CloseLabel => Localization.Get(IsBusy ? "Workbench.Cancel" : "Settings.McpSpeechCloseDialog");
     public string? OperationStatus => operationKey is null ? null : progress.TotalBytes == 0
         ? Localization.Get(operationKey)
-        : Localization.Format("Settings.McpSpeechTransferStatus", Progress, SpeechModelEntry.FormatSize(progress.BytesTransferred),
-            SpeechModelEntry.FormatSize(progress.TotalBytes), progress.BytesPerSecond >= 1_000_000d
+        : Localization.Format("Settings.McpSpeechTransferStatus", Progress, FileSizeFormatter.Format(progress.BytesTransferred),
+            FileSizeFormatter.Format(progress.TotalBytes), progress.BytesPerSecond >= 1_000_000d
                 ? Localization.Format("Settings.McpSpeechSpeedMb", progress.BytesPerSecond / 1_000_000d)
                 : Localization.Format("Settings.McpSpeechSpeedKb", progress.BytesPerSecond / 1_000d));
 

@@ -13,6 +13,7 @@ using AegiNext.Desktop.Settings.AudioAnalysis;
 using AegiNext.Desktop.Settings.Updates;
 using AegiNext.Desktop.Settings.TimingPostProcessor;
 using AegiNext.Desktop.Settings.Transfer;
+using AegiNext.Desktop.Settings.UserData;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
 using AegiNext.Desktop.Workspace.Diagnostics;
@@ -67,6 +68,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         try
         {
             Subscribe(window);
+            UserDataSettingsCoordinator.Attach(applicationContext, window);
             transfer = new(applicationContext, window, dialogs, captureLayout, requestApplicationExit);
             window.UpdateShortcuts(applicationContext.Preferences.ShortcutBindings);
             window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets);
@@ -218,7 +220,8 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
     {
         if (sender is SettingsWindow window && ReferenceEquals(Window, window))
         {
-            DisposalCompletion = Task.WhenAll(DisposalCompletion, window.ViewModel.SpeechAnalysis.Completion);
+            DisposalCompletion = Task.WhenAll(DisposalCompletion, window.ViewModel.SpeechAnalysis.Completion,
+                window.ViewModel.UserData.Completion);
             DisposeTransfer();
             Unsubscribe(window);
             chrome?.Dispose();

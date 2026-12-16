@@ -29,7 +29,6 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
 {
     private readonly Lock lifetime = new();
     private readonly SubtitleFontSelectionService fonts;
-    private readonly FontNamePreviewCache fontNamePreviews;
     private readonly WorkbenchPreferences? initialPreferences;
     private readonly WorkspaceStateStore<DesktopGlobalWorkspaceState> globalWorkspace;
     private DesktopWorkspacePreferences? savedWorkspacePreferences;
@@ -61,9 +60,9 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         Updates = new(Tasks, updateReleaseSource ?? new GitHubReleaseSource(updateHttpClient),
             ApplicationVersion.Current, ApplicationVersion.CurrentIdentity);
         fonts = fontSelectionService ?? new(Tasks);
-        fontNamePreviews = new(Path.Combine(PreferencesStore.DirectoryPath, "caches", "fonts", "v1"),
+        FontNamePreviews = new(FontNamePreviewCache.GetDirectoryPath(PreferencesStore.DirectoryPath),
             new SystemFontNamePreviewRenderer(() => fonts.Catalog));
-        fonts.PreviewProvider = fontNamePreviews;
+        fonts.PreviewProvider = FontNamePreviews;
         preferences.Validate();
         AudioAnalysisBudget = new(preferences.AudioAnalysis.Execution.MaximumWorkers);
         preferencesLoadError = PreferencesStore.LoadError;
@@ -116,6 +115,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal UpdateCheckService Updates { get; }
     internal AudioAnalysisWorkerBudget AudioAnalysisBudget { get; }
     internal SubtitleFontSelectionService Fonts => fonts;
+    internal FontNamePreviewCache FontNamePreviews { get; }
     internal IReadOnlyCollection<AegiTaskResource> SettingsResources =>
     [
         AegiTaskResource.DeferredStoragePath(Path.Combine(PreferencesStore.DirectoryPath, "preferences.json")),
@@ -689,12 +689,12 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     {
         await Updates.DisposeAsync();
         updateHttpClient.Dispose();
-        await fontNamePreviews.DisposeAsync();
         foreach (var task in Tasks.GetSnapshots().Where(value => !value.IsFinished && value.CanCancel))
         {
             Tasks.RequestCancel(task.Id);
         }
         await Tasks.DisposeAsync();
+        await FontNamePreviews.DisposeAsync();
         AudioAnalysisBudget.Dispose();
         RecentProjects.ErrorChanged -= OnRecentProjectsError;
         await RecentProjects.DisposeAsync();

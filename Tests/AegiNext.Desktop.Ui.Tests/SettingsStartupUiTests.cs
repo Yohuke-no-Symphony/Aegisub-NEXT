@@ -10,6 +10,7 @@ using AegiNext.Desktop.Settings.Colors;
 using AegiNext.Desktop.Settings.Mcp;
 using AegiNext.Desktop.Settings.Shortcuts;
 using AegiNext.Desktop.Settings.SpeechAnalysis;
+using AegiNext.Desktop.Settings.UserData;
 using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.EffectLibrary.Effects;
@@ -157,6 +158,8 @@ public sealed class SettingsStartupUiTests
                         UiTestActions.Find<ColorsSettingsView>(window, "ColorsView").DataContext);
                     Assert.Same(window.ViewModel.Shortcuts,
                         UiTestActions.Find<ShortcutSettingsView>(window, "ShortcutsView").DataContext);
+                    Assert.Same(window.ViewModel.UserData,
+                        UiTestActions.Find<UserDataSettingsView>(window, "UserDataView").DataContext);
                     Assert.Null(window.FindControl<StyleLibraryView>("StylesView"));
                     if (page == SettingsPage.MCP)
                     {

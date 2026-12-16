@@ -15,6 +15,7 @@ using AegiNext.Desktop.Settings.Transfer;
 using AegiNext.Desktop.Settings.Tasks;
 using AegiNext.Desktop.Settings.AudioAnalysis;
 using AegiNext.Desktop.Settings.Updates;
+using AegiNext.Desktop.Settings.UserData;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.Settings;
@@ -39,6 +40,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         ColorTags = new();
         Shortcuts = new(preferences.ShortcutBindings);
         Transfer = new();
+        UserData = new();
         Media = new(preferences);
         Projects = new(preferences.Projects);
         Preview = new(preferences);
@@ -52,6 +54,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         Updates = new(preferences);
         Shortcuts.PropertyChanged += PageModelChanged;
         Transfer.PropertyChanged += PageModelChanged;
+        UserData.PropertyChanged += PageModelChanged;
         Projects.PropertyChanged += PageModelChanged;
         Preview.PropertyChanged += PageModelChanged;
         TimingPostProcessor.PropertyChanged += PageModelChanged;
@@ -65,6 +68,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
     public SubtitleColorTagsSettingsViewModel ColorTags { get; }
     public ShortcutSettingsViewModel Shortcuts { get; }
     public UserSettingsTransferViewModel Transfer { get; }
+    public UserDataSettingsViewModel UserData { get; }
     public MediaSettingsViewModel Media { get; }
     public ProjectSettingsViewModel Projects { get; }
     public PreviewSettingsViewModel Preview { get; }
@@ -92,6 +96,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
     public bool IsTimelineVisible => CurrentPage == SettingsPage.TIMELINE;
     public bool IsTimingPostProcessorVisible => CurrentPage == SettingsPage.TIMING_POST_PROCESSOR;
     public bool IsTransferVisible => CurrentPage == SettingsPage.TRANSFER;
+    public bool IsUserDataVisible => CurrentPage == SettingsPage.USER_DATA;
     public bool IsAudioAnalysisVisible => CurrentPage == SettingsPage.AUDIO_ANALYSIS;
     public bool IsKoumoriVisible => CurrentPage == SettingsPage.KOUMORI;
     public bool IsMcpVisible => CurrentPage == SettingsPage.MCP;
@@ -106,6 +111,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         SettingsPage.TIMELINE => "Timeline",
         SettingsPage.TIMING_POST_PROCESSOR => "TimingPostProcessor",
         SettingsPage.TRANSFER => "Transfer",
+        SettingsPage.USER_DATA => "UserData",
         SettingsPage.AUDIO_ANALYSIS => "AudioAnalysis",
         SettingsPage.KOUMORI => "Koumori",
         SettingsPage.MCP => "Mcp",
@@ -116,6 +122,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
     {
         SettingsPage.SHORTCUTS => Shortcuts.Error,
         SettingsPage.PROJECTS => Projects.Error,
+        SettingsPage.USER_DATA => UserData.Error,
         SettingsPage.MEDIA => Preview.Error,
         SettingsPage.TIMING_POST_PROCESSOR => TimingPostProcessor.Error,
         SettingsPage.APPEARANCE => Tasks.Error,
@@ -195,6 +202,8 @@ public sealed class SettingsWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(IsTimelineVisible));
             OnPropertyChanged(nameof(IsTimingPostProcessorVisible));
             OnPropertyChanged(nameof(IsTransferVisible));
+            OnPropertyChanged(nameof(IsUserDataVisible));
+            UserData.SetActive(IsUserDataVisible);
             OnPropertyChanged(nameof(IsAudioAnalysisVisible));
             OnPropertyChanged(nameof(IsKoumoriVisible));
             OnPropertyChanged(nameof(IsMcpVisible));
@@ -219,6 +228,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         ColorTags.RefreshLanguage();
         Shortcuts.RefreshLanguage();
         Transfer.RefreshLanguage();
+        UserData.RefreshLanguage();
         Media.RefreshLanguage();
         Projects.RefreshLanguage();
         Preview.RefreshLanguage();

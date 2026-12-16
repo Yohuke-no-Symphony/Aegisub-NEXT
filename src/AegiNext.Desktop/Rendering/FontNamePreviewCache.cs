@@ -12,6 +12,7 @@ internal sealed class FontNamePreviewCache : IFontNamePreviewProvider, IAsyncDis
     private const int FORMAT_VERSION = 1;
     private const int HEADER_BYTES = 36;
     private const int HASH_BYTES = 32;
+    private const string CACHE_EXTENSION = ".afnp";
     private const int MAX_PIXEL_DIMENSION = 16384;
     private const int MAX_ALPHA_BYTES = 64 * 1024 * 1024;
     private const int MEMORY_ENTRY_OVERHEAD_BYTES = 256;
@@ -26,6 +27,7 @@ internal sealed class FontNamePreviewCache : IFontNamePreviewProvider, IAsyncDis
     private readonly SemaphoreSlim diskGate = new(1, 1);
     private readonly Dictionary<FontNamePreviewRequest, FontNamePreviewGeneration> pending = [];
     private readonly HashSet<FontNamePreviewGeneration> generations = [];
+    private readonly HashSet<Task> cleanups = [];
     private readonly Dictionary<string, (FontNamePreview Preview, LinkedListNode<string> Node, long Size)> memory = new(StringComparer.Ordinal);
     private readonly LinkedList<string> memoryOrder = new();
     private readonly Dictionary<string, (long Size, DateTime Used)> disk = new(StringComparer.Ordinal);
@@ -52,6 +54,139 @@ internal sealed class FontNamePreviewCache : IFontNamePreviewProvider, IAsyncDis
         this.diskBudgetBytes = diskBudgetBytes;
         lifetimeToken = lifetime.Token;
         concurrency = new(maxConcurrentGenerations, maxConcurrentGenerations);
+    }
+
+    internal static string GetDirectoryPath(string userDataRoot) => CacheDirectories(userDataRoot)[^1];
+
+    private static string[] CacheDirectories(string root)
+    {
+        var caches = Path.Combine(root, "caches");
+        var fonts = Path.Combine(caches, "fonts");
+        return [root, caches, fonts, Path.Combine(fonts, "v1")];
+    }
+
+    internal static bool IsCacheFileName(string name) =>
+        name.Length == HASH_BYTES * 2 + CACHE_EXTENSION.Length &&
+        name.EndsWith(CACHE_EXTENSION, StringComparison.Ordinal) &&
+        !name.AsSpan(0, HASH_BYTES * 2).ContainsAnyExcept("0123456789abcdefABCDEF");
+
+    internal async Task<(long DeletedBytes, int FailedCount)> ClearDiskAsync(string userDataRoot, Action enterCommit,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userDataRoot);
+        ArgumentNullException.ThrowIfNull(enterCommit);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (gate)
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            cleanups.Add(finished.Task);
+        }
+        try
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, cancellationToken);
+            var token = linked.Token;
+            await diskGate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                return await Task.Run(() => ClearDisk(userDataRoot, enterCommit, token), token).ConfigureAwait(false);
+            }
+            finally
+            {
+                diskGate.Release();
+            }
+        }
+        finally
+        {
+            lock (gate)
+            {
+                cleanups.Remove(finished.Task);
+                finished.SetResult();
+            }
+        }
+    }
+
+    private (long DeletedBytes, int FailedCount) ClearDisk(string root, Action enterCommit, CancellationToken token)
+    {
+        var directories = CacheDirectories(Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)));
+        if (!string.Equals(directories[^1], Path.TrimEndingDirectorySeparator(Path.GetFullPath(directoryPath)),
+                StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("The font preview cache belongs to another user directory.");
+        }
+
+        List<FileInfo> candidates = [];
+        try
+        {
+            RequireCacheDirectories(directories);
+            foreach (var file in new DirectoryInfo(directories[^1]).EnumerateFiles())
+            {
+                token.ThrowIfCancellationRequested();
+                if (IsCacheFileName(file.Name) && !file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    candidates.Add(file);
+                }
+            }
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            candidates.Clear();
+        }
+
+        token.ThrowIfCancellationRequested();
+        if (candidates.Count > 0)
+        {
+            enterCommit();
+        }
+        var deleted = 0L;
+        var failed = 0;
+        foreach (var file in candidates)
+        {
+            var key = Path.GetFileNameWithoutExtension(file.Name);
+            try
+            {
+                RequireCacheDirectories(directories);
+                var attributes = File.GetAttributes(file.FullName);
+                if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                {
+                    RemoveDiskEntry(key);
+                    failed++;
+                    continue;
+                }
+                file.Refresh();
+                var length = file.Length;
+                file.Delete();
+                deleted += length;
+                RemoveDiskEntry(key);
+            }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                RemoveDiskEntry(key);
+            }
+            catch (Exception error) when (IsDiskFailure(error))
+            {
+                failed++;
+            }
+        }
+        if (failed == 0)
+        {
+            disk.Clear();
+            diskBytes = 0;
+            latestDiskUse = default;
+            diskInitialized = false;
+            diskAvailable = false;
+        }
+        return (deleted, failed);
+    }
+
+    private static void RequireCacheDirectories(string[] directories)
+    {
+        foreach (var path in directories)
+        {
+            if ((File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+            {
+                throw new IOException("The font preview cache path must contain only regular directories.");
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -82,7 +217,7 @@ internal sealed class FontNamePreviewCache : IFontNamePreviewProvider, IAsyncDis
             if (disposal is null)
             {
                 disposed = true;
-                var workers = generations.Select(generation => generation.Worker).ToArray();
+                var workers = generations.Select(generation => generation.Worker).Concat(cleanups).ToArray();
                 disposal = Task.Run(() => DisposeCoreAsync(workers));
             }
             return new(disposal);
@@ -346,14 +481,13 @@ internal sealed class FontNamePreviewCache : IFontNamePreviewProvider, IAsyncDis
         }
         diskInitialized = true;
         Directory.CreateDirectory(directoryPath);
-        foreach (var path in Directory.EnumerateFiles(directoryPath, "*.afnp"))
+        foreach (var file in new DirectoryInfo(directoryPath).EnumerateFiles("*" + CACHE_EXTENSION))
         {
-            var key = Path.GetFileNameWithoutExtension(path);
-            if (key.Length != 64 || !key.All(char.IsAsciiHexDigit))
+            if (!IsCacheFileName(file.Name) || file.Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
                 continue;
             }
-            var file = new FileInfo(path);
+            var key = Path.GetFileNameWithoutExtension(file.Name);
             disk.Add(key, (file.Length, file.LastWriteTimeUtc));
             diskBytes += file.Length;
             latestDiskUse = file.LastWriteTimeUtc > latestDiskUse ? file.LastWriteTimeUtc : latestDiskUse;
@@ -399,7 +533,7 @@ internal sealed class FontNamePreviewCache : IFontNamePreviewProvider, IAsyncDis
         }
     }
 
-    private string CachePath(string key) => Path.Combine(directoryPath, key + ".afnp");
+    private string CachePath(string key) => Path.Combine(directoryPath, key + CACHE_EXTENSION);
 
     private static string GetCacheKey(FontNamePreviewRequest request, string fingerprint)
     {

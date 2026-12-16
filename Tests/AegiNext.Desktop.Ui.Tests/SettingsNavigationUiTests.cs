@@ -39,7 +39,7 @@ public sealed class SettingsNavigationUiTests
             {
                 SettingsPage.APPEARANCE, SettingsPage.COLORS, SettingsPage.SHORTCUTS, SettingsPage.MCP,
                 SettingsPage.TIMELINE, SettingsPage.SUBTITLE_COLOR_TAGS, SettingsPage.KOUMORI, SettingsPage.TIMING_POST_PROCESSOR,
-                SettingsPage.MEDIA, SettingsPage.AUDIO_ANALYSIS, SettingsPage.PROJECTS, SettingsPage.TRANSFER
+                SettingsPage.MEDIA, SettingsPage.AUDIO_ANALYSIS, SettingsPage.PROJECTS, SettingsPage.USER_DATA, SettingsPage.TRANSFER
             }, pages.Select(item => Assert.IsType<SettingsPage>(item.DataContext)));
             Assert.Equal(pages.Length, pages.Select(item => item.DataContext).Distinct().Count());
             Assert.True(pages[0].Focus());

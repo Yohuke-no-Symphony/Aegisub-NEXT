@@ -139,6 +139,10 @@ Videos inside the project directory use relative references; external videos sta
 
 **Settings → General** brings together appearance, language, menu position, background task limits and updates. **Timeline** controls the drag offset, timecode hints, when they appear and whether waveforms and spectrograms use separate tracks. Turning off timecodes preserves their timing preference. **Shortcuts** records a key combination. Esc cancels and clearing the binding disables it.
 
+Open **Settings → User data** to see the total size of the current user data folder. The colored bar and the list below it show each category’s size and share of the total. Choose **Open folder** to browse the files in your file manager or **Refresh** to recalculate the sizes.
+
+Choose **Clear cache**, review the estimated space savings and confirm. AegiNext clears only the font name preview cache, updates the totals and regenerates previews as needed. Your fonts, resource library, speech models, backups and each project's audio analysis cache stay intact.
+
 In Settings, open **Import/export** and choose **Back up personal settings**. New `.aegisettings` v6 files store preferences, layouts, subtitle color tags and MCP settings. Restoring v1–v5 bundles recovers available settings and ignores embedded styles, scripts and encoding presets. Confirm the restore to apply it on next launch, or cancel it before restarting. [Export your resources](#export-resources) separately for a complete backup.
 
 In **Settings → Colors**, use the **Light** and **Dark** columns under **Interface colors** to set the background, panel, border, text, secondary text, and success, warning, and error colors for each theme. Enter a six-digit hex value or use the eyedropper. Changes apply immediately to windows using that theme. Both themes share the accent color. **Restore default colors** resets the accent color, both interface palettes, and the audio graph and timeline colors.

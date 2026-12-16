@@ -207,6 +207,7 @@ public sealed partial class SettingsWindow : Window
     {
         RegisterOperationDialog = null;
         ViewModel.Mcp.Dispose();
+        ViewModel.UserData.Dispose();
         ViewModel.SpeechAnalysis.Dispose();
         Localization.LanguageChanged -= OnLanguageChanged;
         ViewModel.Appearance.Changed -= OnAppearanceChanged;

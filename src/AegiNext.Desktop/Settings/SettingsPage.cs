@@ -14,5 +14,6 @@ public enum SettingsPage
     SUBTITLE_COLOR_TAGS = 11,
     KOUMORI = 13,
     MCP = 14,
-    TIMELINE = 15
+    TIMELINE = 15,
+    USER_DATA = 16
 }

@@ -7,6 +7,7 @@
         xmlns:appearance="using:AegiNext.Desktop.Settings.Appearance"
         xmlns:shortcutPages="using:AegiNext.Desktop.Settings.Shortcuts"
         xmlns:transferPages="using:AegiNext.Desktop.Settings.Transfer"
+        xmlns:userDataPages="using:AegiNext.Desktop.Settings.UserData"
         xmlns:colorPages="using:AegiNext.Desktop.Settings.Colors"
         xmlns:colorTagPages="using:AegiNext.Desktop.Settings.ColorTags"
         xmlns:mediaPages="using:AegiNext.Desktop.Settings.Media"
@@ -40,14 +41,14 @@
           </ListBox.ItemsPanel>
           <ListBox.Styles>
             <Style Selector="ListBoxItem">
-              <Setter Property="Padding" Value="10,6" />
-              <Setter Property="MinHeight" Value="32" />
+              <Setter Property="Padding" Value="10,5" />
+              <Setter Property="MinHeight" Value="30" />
               <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             </Style>
             <Style Selector="ListBoxItem.navigation-section">
               <Setter Property="Padding" Value="10,0" />
               <Setter Property="MinHeight" Value="26" />
-              <Setter Property="Margin" Value="0,8,0,0" />
+              <Setter Property="Margin" Value="0,6,0,0" />
               <Setter Property="IsEnabled" Value="False" />
               <Setter Property="Focusable" Value="False" />
               <Setter Property="IsHitTestVisible" Value="False" />
@@ -144,6 +145,12 @@
               <TextBlock Grid.Column="1" Text="{Loc Key=Settings.Projects}" VerticalAlignment="Center" />
             </Grid>
           </ListBoxItem>
+          <ListBoxItem DataContext="{x:Static settings:SettingsPage.USER_DATA}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+              <materialIcons:MaterialIcon Width="18" Height="18" Kind="Harddisk" />
+              <TextBlock Grid.Column="1" Text="{Loc Key=Settings.UserData}" VerticalAlignment="Center" />
+            </Grid>
+          </ListBoxItem>
           <ListBoxItem DataContext="{x:Static settings:SettingsPage.TRANSFER}">
             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
               <materialIcons:MaterialIcon Width="18" Height="18" Kind="Import" />
@@ -160,6 +167,11 @@
           <Button Grid.Column="1" Name="ResetColorsButton" HorizontalAlignment="Right" VerticalAlignment="Center"
                   IsVisible="{Binding IsColorsVisible}" Command="{Binding Colors.ResetColorsCommand}">
             <controls:IconText Text="{Loc Key=Settings.ResetColors}" IconKey="ResetColors" />
+          </Button>
+          <Button Grid.Column="1" Name="RefreshUserDataButton" HorizontalAlignment="Right" VerticalAlignment="Center"
+                  IsVisible="{Binding IsUserDataVisible}" Command="{Binding UserData.RefreshCommand}"
+                  AutomationProperties.Name="{Loc Key=Settings.UserDataRefresh}">
+            <controls:IconText Text="{Loc Key=Settings.UserDataRefresh}" IconKey="Refresh" />
           </Button>
           <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto" ColumnSpacing="8" IsVisible="{Binding IsAudioAnalysisVisible}">
             <Button Name="ApplyAudioRecipeButton" VerticalAlignment="Center"
@@ -213,6 +225,10 @@
         <Grid Grid.Row="1" IsVisible="{Binding IsTimingPostProcessorVisible}">
           <timingPages:TimingPostProcessorSettingsView Name="TimingPostProcessorView" DataContext="{Binding TimingPostProcessor}"
                                                      IsVisible="{Binding $parent[Grid].IsVisible}" />
+        </Grid>
+        <Grid Grid.Row="1" IsVisible="{Binding IsUserDataVisible}">
+          <userDataPages:UserDataSettingsView Name="UserDataView" DataContext="{Binding UserData}"
+                                              IsVisible="{Binding $parent[Grid].IsVisible}" />
         </Grid>
         <Grid Grid.Row="1" IsVisible="{Binding IsTransferVisible}">
           <transferPages:UserSettingsTransferView Name="TransferView" DataContext="{Binding Transfer}"

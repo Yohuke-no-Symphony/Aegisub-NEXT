@@ -1,0 +1,146 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common" xmlns:icons="using:Material.Icons.Avalonia"
+             xmlns:data="using:AegiNext.Desktop.Settings.UserData"
+             x:Class="AegiNext.Desktop.Settings.UserData.UserDataSettingsView"
+             x:DataType="data:UserDataSettingsViewModel" Classes="business-surface">
+  <UserControl.Styles>
+    <Style Selector="StackPanel.data-sections">
+      <Setter Property="Spacing" Value="12" />
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Padding" Value="16,12" />
+    </Style>
+    <Style Selector="TextBlock.data-title">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.usage-row">
+      <Setter Property="MinHeight" Value="30" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.usage-row.highlighted">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
+    </Style>
+    <Style Selector="Border.skeleton">
+      <Setter Property="Background" Value="{DynamicResource PreviewBorder}" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="StackPanel.loading Border.skeleton">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="StackPanel.loading TextBlock.measure">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Border.track">
+      <Setter Property="Margin" Value="0,12" />
+    </Style>
+    <ContainerQuery Name="UserDataViewport" Query="max-height: 540">
+      <Style Selector="StackPanel.data-sections">
+        <Setter Property="Spacing" Value="8" />
+      </Style>
+      <Style Selector="Border.card">
+        <Setter Property="Padding" Value="16,6" />
+      </Style>
+      <Style Selector="Border.usage-row">
+        <Setter Property="MinHeight" Value="24" />
+      </Style>
+      <Style Selector="Border.track">
+        <Setter Property="Margin" Value="0,8" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <ScrollViewer Name="UserDataPage" HorizontalScrollBarVisibility="Disabled"
+                Container.Name="UserDataViewport" Container.Sizing="Height">
+    <StackPanel Classes="data-sections" Classes.loading="{Binding IsLoading}">
+      <Border Classes="card">
+        <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0" Padding="0">
+          <common:PropertyRowControl.Header>
+            <StackPanel Spacing="3">
+              <TextBlock Classes="data-title" Text="{Loc Key=Settings.UserDataDirectory}" />
+              <SelectableTextBlock Name="UserDataDirectoryPath" Text="{Binding DirectoryPath}"
+                                   ToolTip.Tip="{Binding DirectoryPath}" TextTrimming="CharacterEllipsis"
+                                   FontSize="12" Foreground="{DynamicResource PreviewMuted}"
+                                   LineHeight="{StaticResource WorkbenchInputLineHeight}" />
+            </StackPanel>
+          </common:PropertyRowControl.Header>
+          <Button Name="OpenUserDataDirectoryButton" Command="{Binding OpenDirectoryCommand}"
+                  AutomationProperties.Name="{Loc Key=Settings.UserDataOpen}">
+            <common:IconText IconKey="Open" Text="{Loc Key=Settings.UserDataOpen}" />
+          </Button>
+        </common:PropertyRowControl>
+      </Border>
+      <Border Classes="card">
+        <StackPanel>
+          <Grid ColumnDefinitions="*,Auto" MinHeight="{StaticResource WorkbenchHeadingLineHeight}">
+            <TextBlock Classes="data-title" Text="{Loc Key=Settings.UserDataStorage}" />
+            <TextBlock Grid.Column="1" Name="UserDataTotalSize" Classes="heading measure" Text="{Binding TotalSize}"
+                       FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Border Grid.Column="1" Classes="skeleton" Width="88" Height="18" />
+          </Grid>
+          <Border Classes="track" Height="18" CornerRadius="5" ClipToBounds="True" Background="{DynamicResource PreviewBorder}">
+            <common:SegmentedProgressBar Name="UserDataBar" AutomationProperties.AccessibilityView="Raw"
+                                         Segments="{Binding Rows, Converter={x:Static data:UserDataSettingsView.SegmentsConverter}}" />
+          </Border>
+          <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1" Padding="0,0,0,5" Margin="0,0,0,4">
+            <Grid ColumnDefinitions="*,108,84">
+              <TextBlock Classes="field" Text="{Loc Key=Settings.UserDataCategory}" />
+              <TextBlock Grid.Column="1" Classes="field" Text="{Loc Key=Settings.UserDataSize}" TextAlignment="Right" />
+              <TextBlock Grid.Column="2" Classes="field" Text="{Loc Key=Settings.UserDataPercentage}" TextAlignment="Right" />
+            </Grid>
+          </Border>
+          <ItemsControl Name="UserDataRows" ItemsSource="{Binding Rows}" Margin="-8,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="data:UserDataUsageRow">
+                <Border Classes="usage-row" CornerRadius="5" Padding="8,0"
+                        PointerEntered="OnRowEntered" PointerExited="OnRowExited">
+                  <Grid ColumnDefinitions="*,108,84" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                      <Border Width="10" Height="10" CornerRadius="3" VerticalAlignment="Center"
+                              Background="{Binding Category, Converter={x:Static data:UserDataSettingsView.CategoryBrushConverter}}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="Wrap" />
+                    </Grid>
+                    <TextBlock Grid.Column="1" Classes="measure" Text="{Binding Size}" TextAlignment="Right" />
+                    <Border Grid.Column="1" Classes="skeleton" Width="66" />
+                    <TextBlock Grid.Column="2" Classes="measure" Text="{Binding Percentage}" TextAlignment="Right"
+                               Foreground="{DynamicResource PreviewMuted}" />
+                    <Border Grid.Column="2" Classes="skeleton" Width="46" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0" Padding="0">
+          <common:PropertyRowControl.Header>
+            <StackPanel Spacing="3">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="data-title" Text="{Loc Key=Settings.UserDataCache}" />
+                <TextBlock Name="UserDataCacheSize" Classes="measure" Text="{Binding CacheSize}" FontWeight="Medium"
+                           FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource WorkbenchDockActiveForeground}" />
+                <Border Classes="skeleton" Width="60" />
+              </StackPanel>
+              <TextBlock Classes="field" Text="{Loc Key=Settings.UserDataFontPreviews}"
+                         TextWrapping="Wrap" IsVisible="{Binding !HasStatus}" />
+              <TextBlock Name="UserDataStatus" Classes="field" Text="{Binding Status}"
+                         TextWrapping="Wrap" IsVisible="{Binding HasStatus}" />
+            </StackPanel>
+          </common:PropertyRowControl.Header>
+          <Button Name="ClearUserDataCacheButton" Classes="accent" Command="{Binding ClearCacheCommand}"
+                  AutomationProperties.Name="{Loc Key=Settings.UserDataClear}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <icons:MaterialIcon Kind="Broom" Width="16" Height="16" VerticalAlignment="Center" />
+              <TextBlock Text="{Loc Key=Settings.UserDataClear}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </common:PropertyRowControl>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
