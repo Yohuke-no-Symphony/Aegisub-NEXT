@@ -1673,7 +1673,6 @@
     "EffectLibrary.VoiceSourceUnavailable": "声样来源已失效，请重新选择片段。",
     "EffectLibrary.VoiceOperationFailed": "声库操作未完成。{0}",
     "EffectLibrary.VoiceMigrationFailed": "旧声库导入失败。重启后将重试。{0}",
-    "EffectLibrary.VoiceBusy": "正在处理声库",
     "Workbench.ExportVoiceLibrary": "导出角色声库",
     "Workbench.VoiceLibraryFiles": "角色声库文件",
     "Workbench.VoiceAudioFiles": "音频文件",

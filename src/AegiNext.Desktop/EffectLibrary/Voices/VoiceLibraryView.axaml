@@ -57,7 +57,7 @@
     </lib:LibraryBrowser>
     <GridSplitter Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
     <Border Grid.Column="2" Classes="card" BorderThickness="1" CornerRadius="8" Padding="12" IsVisible="{Binding HasSelection}">
-      <Grid RowDefinitions="Auto,Auto,*,Auto">
+      <Grid RowDefinitions="Auto,Auto,*">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
           <Button Name="VoiceRoleColorButton" Classes="icon-button" Width="32" Height="32"
                   Command="{Binding EditRoleColorCommand}" ToolTip.Tip="{Loc Key=EffectLibrary.VoiceEditRoleColor}"
@@ -185,8 +185,6 @@
                        Text="{Loc Key=EffectLibrary.VoiceNoSamples}" TextWrapping="Wrap" />
           </Grid>
         </Border>
-        <ProgressBar Grid.Row="3" Height="3" IsVisible="{Binding IsBusy}" IsIndeterminate="True"
-                     AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceBusy}" />
       </Grid>
     </Border>
   </Grid>

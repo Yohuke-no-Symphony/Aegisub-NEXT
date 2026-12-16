@@ -1673,7 +1673,6 @@
     "EffectLibrary.VoiceSourceUnavailable": "The source changed. Select the audio segment again.",
     "EffectLibrary.VoiceOperationFailed": "Could not complete the voice library operation. {0}",
     "EffectLibrary.VoiceMigrationFailed": "Could not migrate the previous voice library. AegiNext will retry on restart. {0}",
-    "EffectLibrary.VoiceBusy": "Updating voice library",
     "Workbench.ExportVoiceLibrary": "Export character voice",
     "Workbench.VoiceLibraryFiles": "Character voice files",
     "Workbench.VoiceAudioFiles": "Audio files",

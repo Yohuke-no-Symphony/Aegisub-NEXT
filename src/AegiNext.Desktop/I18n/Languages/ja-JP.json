@@ -1494,7 +1494,6 @@
     "EffectLibrary.VoiceSourceUnavailable": "音声の参照先が変わりました。区間を選び直してください。",
     "EffectLibrary.VoiceOperationFailed": "音声ライブラリの操作を完了できませんでした。{0}",
     "EffectLibrary.VoiceMigrationFailed": "旧音声ライブラリを移行できませんでした。再起動時に再試行します。{0}",
-    "EffectLibrary.VoiceBusy": "音声ライブラリを処理中",
     "Workbench.ExportVoiceLibrary": "キャラクター音声を書き出し",
     "Workbench.VoiceLibraryFiles": "キャラクター音声ファイル",
     "Workbench.VoiceAudioFiles": "音声ファイル",
