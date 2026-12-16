@@ -3,7 +3,7 @@
              xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis"
              xmlns:koumori="using:AegiNext.Desktop.Koumori"
              x:Class="AegiNext.Desktop.Panels.SpeechAnalysis.AutoTimingView" x:DataType="koumori:AutoTimingViewModel">
-  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Margin="0,12,0,0">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
     <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" Height="{StaticResource WorkbenchControlHeight}">
       <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Scope}" VerticalAlignment="Center" />
       <TextBlock Grid.Column="1" Text="{Loc Key=SpeechAnalysis.WholeAudio}" FontWeight="SemiBold" VerticalAlignment="Center" />

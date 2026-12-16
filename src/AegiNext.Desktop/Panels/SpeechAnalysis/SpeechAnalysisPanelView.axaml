@@ -10,8 +10,17 @@
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </UserControl.Resources>
-  <Grid>
-    <TabControl Name="SpeechAnalysisTabs" SelectedIndex="0" Margin="12,8,12,12" Padding="0">
+  <Grid Margin="12,8,12,12">
+    <TabControl Name="SpeechAnalysisTabs" SelectedIndex="0" Padding="0">
+      <TabControl.Styles>
+        <Style Selector="TabItem">
+          <Setter Property="MinHeight" Value="{StaticResource WorkbenchControlHeight}" />
+          <Setter Property="Padding" Value="8,0" />
+        </Style>
+        <Style Selector="TabControl[TabStripPlacement=Top] /template/ ItemsPresenter#PART_ItemsPresenter">
+          <Setter Property="Margin" Value="0,0,40,8" />
+        </Style>
+      </TabControl.Styles>
       <TabItem Header="{Loc Key=Koumori.Title}">
         <speech:AutoTimingView DataContext="{Binding Timing}" />
       </TabItem>
@@ -20,7 +29,7 @@
       </TabItem>
     </TabControl>
     <Button Name="SpeechAnalysisSettings" Classes="icon-button" HorizontalAlignment="Right" VerticalAlignment="Top"
-            Margin="0,8,12,0" Command="{Binding OpenSettingsCommand}"
+            Command="{Binding OpenSettingsCommand}"
             AutomationProperties.Name="{Loc Key=Settings.Koumori}" ToolTip.Tip="{Loc Key=Settings.Koumori}">
       <common:IconText IconKey="Settings" />
     </Button>
