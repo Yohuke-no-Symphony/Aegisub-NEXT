@@ -17,7 +17,7 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
     private readonly Func<DirectoryInfo, Task<bool>> openDirectory;
     private IWindowChrome? chrome;
     private bool pickingImport;
-    private bool confirmingUninstall;
+    private bool confirmingChange;
     private bool revealingDirectory;
     private bool preparingClose;
     private bool closed;
@@ -114,23 +114,51 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
 
     private async void OnActivate(object? sender, RoutedEventArgs e)
     {
-        if (!closed && !confirmingUninstall && model is not null && sender is Button { CommandParameter: SpeechModelEntry item })
+        if (!closed && !confirmingChange && model is not null && sender is Button { CommandParameter: SpeechModelEntry item })
         {
-            await model.ActivateAsync(item);
+            confirmingChange = true;
+            try
+            {
+                var affected = model.AffectedRoles(item, removing: false);
+                if (affected.Length > 0)
+                {
+                    var result = await ShowMessageBox.Common(new()
+                    {
+                        Owner = this,
+                        TitleProvider = () => Localization.Get("Settings.SpeakerModelsActivate"),
+                        MessageProvider = () => Localization.Format("Settings.VoiceSwitchWarning", item.Name),
+                        DetailProvider = () => string.Join(Environment.NewLine, affected),
+                        OkButtonTextProvider = () => Localization.Get("Settings.SpeakerModelsActivate"),
+                        IconKind = MessageBoxIcon.WARN,
+                        DefaultAction = MessageBoxAction.CANCEL,
+                        ShowCancel = true
+                    });
+                    if (!result.IsConfirmed || closed)
+                    {
+                        return;
+                    }
+                }
+                await model.ActivateAsync(item);
+            }
+            finally
+            {
+                confirmingChange = false;
+            }
         }
     }
 
     private async void OnUninstall(object? sender, RoutedEventArgs e)
     {
-        if (closed || confirmingUninstall || model is null ||
+        if (closed || confirmingChange || model is null ||
             sender is not Button { CommandParameter: SpeechModelEntry item } || !model.CanRemove(item))
         {
             return;
         }
 
-        confirmingUninstall = true;
+        confirmingChange = true;
         try
         {
+            var affected = model.AffectedRoles(item, removing: true);
             var (titleKey, promptKey) = item.Speaker is null
                 ? ("Settings.McpSpeechUninstallTitle", "Settings.McpSpeechUninstallPrompt")
                 : ("Settings.SpeakerModelsRemoveTitle", "Settings.SpeakerModelsRemovePrompt");
@@ -138,7 +166,9 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
             {
                 Owner = this,
                 TitleProvider = () => Localization.Get(titleKey),
-                MessageProvider = () => Localization.Format(promptKey, item.Name),
+                MessageProvider = () => Localization.Format(promptKey, item.Name) + (affected.Length == 0
+                    ? string.Empty : Environment.NewLine + Localization.Get("Settings.VoiceRemoveWarning")),
+                DetailProvider = () => string.Join(Environment.NewLine, affected),
                 OkButtonTextProvider = () => Localization.Get("Settings.McpSpeechUninstall"),
                 IconKind = MessageBoxIcon.WARN,
                 DefaultAction = MessageBoxAction.CANCEL,
@@ -151,7 +181,7 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
         }
         finally
         {
-            confirmingUninstall = false;
+            confirmingChange = false;
         }
     }
 

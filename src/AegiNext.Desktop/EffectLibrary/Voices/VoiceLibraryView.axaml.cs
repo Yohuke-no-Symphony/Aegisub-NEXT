@@ -22,16 +22,6 @@ public sealed partial class VoiceLibraryView : UserControl
         roleNameInput.PropertyChanged += OnRoleNameVisibilityChanged;
     }
 
-    private async void OnWaveformTapped(object? sender, TappedEventArgs args)
-    {
-        if (sender is Border { DataContext: VoiceSampleRow row, Bounds.Width: > 0 } wave &&
-            DataContext is VoiceLibraryViewModel model)
-        {
-            args.Handled = true;
-            await model.AuditionAtAsync(row, args.GetPosition(wave).X / wave.Bounds.Width);
-        }
-    }
-
     private async void OnRoleSelectionChanged(object? sender, SelectionChangedEventArgs args)
     {
         if (sender is not ListBox { SelectedItem: SpeakerVoiceProfile role } list ||

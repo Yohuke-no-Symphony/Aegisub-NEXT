@@ -57,6 +57,39 @@ public sealed class UserDataUsageScannerTests
     }
 
     [Fact]
+    public void BothManagedCachesHaveCountsAndSizesWithoutDoubleCountingModelsOrRecordings()
+    {
+        using var root = new TemporaryWorkbenchDirectory();
+        var key = new string('a', 64);
+        void Add(string name, int length)
+        {
+            var path = Path.Combine(root.Path, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, new byte[length]);
+        }
+
+        Add($"caches/fonts/v1/{key}.afnp", 27);
+        Add($"caches/speaker-embeddings/v1/{key}.aemb", 31);
+        Add($"caches/speaker-embeddings/v1/{new string('b', 64)}.aemb", 39);
+        Add("caches/speaker-embeddings/v1/unknown.aemb", 4);
+        Add($"caches/speaker-embeddings/v1/{key}.aemb.tmp", 5);
+        Add($"caches/speaker-embeddings/v2/{key}.aemb", 6);
+        Add($"caches/speaker-embeddings/v1/nested/{key}.aemb", 7);
+        Add($"effect-library/voice-models/{key}.aevm", 100);
+        Add($"effect-library/voices/{key}.wav", 200);
+        Add("models/sherpa-onnx/active/embedding.onnx", 300);
+
+        var snapshot = UserDataUsageScanner.Scan(root.Path, default);
+        Assert.Equal((27L, 1), snapshot.FontPreviews);
+        Assert.Equal((70L, 2), snapshot.SpeakerEmbeddings);
+        Assert.Equal(97, snapshot.CacheBytes);
+        Assert.Equal(300, snapshot.Bytes[UserDataCategory.LIBRARY]);
+        Assert.Equal(300, snapshot.Bytes[UserDataCategory.SPEECH_MODELS]);
+        Assert.Equal(22, snapshot.Bytes[UserDataCategory.OTHER]);
+        Assert.Equal(719, snapshot.TotalBytes);
+    }
+
+    [Fact]
     public void MissingRootDoesNotGetCreatedAndCancellationIsHonored()
     {
         using var root = new TemporaryWorkbenchDirectory();

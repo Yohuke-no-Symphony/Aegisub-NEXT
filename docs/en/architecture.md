@@ -75,6 +75,24 @@ Loading validates fields, references, overlaps, geometry, and budgets. Saving us
 
 Autosave captures committed content and view state through a serialized persistence coordinator. It does not commit drafts, steal focus, or change Undo. Saving a captured snapshot keeps newer edits dirty.
 
+## Multi-speaker analysis and character models
+
+`SpeakerAnalysisTask` uses a snapshot of the character library and leases verified segmentation, embedding and optional VoxLock weights through `SpeakerModelStore`. `SpeakerVoiceSnapshot` prepares references for the selected extractor. A compatible applied version supplies the character centroid, individual embeddings and sample consistency scores. Characters without an applied model use their current recordings. Analysis skips characters with incompatible applied versions and records the reason.
+
+`SpeakerInferenceWorker` segments and clusters the input audio. For speaker identification, `SpeakerVectorSearch` compares the query with character centroids and keeps up to two leading candidates. `SpeakerVoiceMatcher` checks individual embeddings for those candidates to find the best sample similarity and count supporting samples. General identification can use a character model without the original audio. VoxLock extraction still requires a suitable recording. For a character with an applied version, the recording must also pass a similarity check against that model's centroid.
+
+`SpeakerVoiceTrainingTask` builds a separate character model version from selected recordings using the chosen extractor. The base weights stay unchanged. Training and analysis share the main process's `SpeakerEmbeddingCache`. The main process passes cached reference embeddings to the worker in the internal request. The worker extracts missing embeddings once per recording digest and returns the new vectors. The main process owns all persistent cache I/O.
+
+| Path under the user data folder | Ownership and lifecycle |
+|---|---|
+| `models/sherpa-onnx/` | Speech models. The model manager maintains the base weights. |
+| `effect-library/voices/{sha256}.wav` | Resource library. Multiple characters can share a normalized recording. |
+| `effect-library/voice-models/{sha256}.aevm` | Resource library. Each version retains its training results independently of recordings and rebuildable caches. |
+| `caches/speaker-embeddings/v1/{sha256}.aemb` | Speaker embedding cache. The key covers the normalized WAV digest, extractor ID, weights digest, vector dimension and processing algorithm versions. |
+| `caches/fonts/v1/{sha256}.afnp` | Font name preview cache. `FontNamePreviewCache` maintains the disk index. |
+
+The embedding cache checks digests, dimensions and vector normalization. Corrupt entries count as misses. Analysis and training can use newly computed vectors even when a write fails. A short cross-process lease coordinates atomic writes and cleanup. Cleanup advances the cache generation to prevent older jobs from repopulating it. Removing the last library reference to a recording schedules cleanup of its cached embeddings across extractors.
+
 ## Application task service
 
 `DesktopApplicationContext` owns one `AegiTaskService`. Its kernel lives in `Application/Tasks` without Avalonia, Media, or Rendering references. Concrete business tasks declare their scope, execution mode, cancellation, editing restriction, and complete resource set independently.
@@ -110,12 +128,13 @@ Use this entry inventory when checking that new business operations use the serv
 | `Workspace` image assets | `AssetLibraryTask`; the coordinator prepares imports, placement, refresh, relocation, and collection before committing project changes |
 | `Workspace` personal resource exchange | `ImportStylePresetsTask`, `ExportStylePresetsTask`, `ImportEffectScriptsTask`, `ExportEffectScriptTask` |
 | `Workspace` audio analysis / devices | `AudioAnalysisBatchTask`, `AudioCacheMigrationTask`, `ApplyAudioCalibrationTask`, `RebuildAudioOutputTask` |
+| `Workspace` speaker analysis and `Speech` training | `SpeakerAnalysisTask` runs diarization and identification. `SpeakerVoiceTrainingTask` serializes training per character. The library rechecks selected recordings and version identity at commit. |
 | `Workspace` automatic persistence | `AutomaticProjectPersistenceTask`; backup pruning uses `ProjectPersistenceTask` or a parent stage |
 | `Startup` / `Editing` application services | `ApplicationInitializationTask`, `EnumerateSystemFontsTask`, `PreferencesWriteTask`, `RecentProjectsWriteTask`, `PersonalLibraryTask` |
 | `Layouts` persistence | `LayoutWriteTask`; the coordinator retains layout interaction orchestration |
-| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`, `EffectLibraryImportCommitTask` and `EffectLibraryExportTask` exchange all four kinds. Library edits and reordering use `PersonalLibraryTask`. |
+| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`, `EffectLibraryImportCommitTask` and `EffectLibraryExportTask` support separate selection of character recordings and models during resource exchange. Library edits and reordering use `PersonalLibraryTask`. |
 | `Settings/Transfer` | `UserSettingsLayoutCaptureTask`, `UserSettingsExportTask`, `UserSettingsImportTask`, `UserSettingsRestoreStageTask`, `UserSettingsRestoreCancelTask` |
-| `Settings/UserData` | `UserDataScanTask` sums file sizes in the current user data folder. `UserDataCacheCleanupTask` delegates deletion and index updates to `FontNamePreviewCache` under its disk lock. Cleanup enters commit before the first deletion. |
+| `Settings/UserData` | `UserDataScanTask` reports font preview and speaker embedding usage separately using the same file rules as cleanup. `UserDataCacheCleanupTask` enters commit before the first change, clears one or both caches and returns actual bytes freed and failures. The settings page then rescans. |
 
 Image import is available through File → Import images and the Project assets panel. Project backup recovery uses the manual file workflow described in [Workbench](workbench.md#save-and-recover); settings recovery follows the restoration tasks above. Playback loops, single-frame decoding, drag seeking, the audio clock, and live preview remain internal real-time pipelines whose owning business tasks manage cancellation and completion. Viewport requests and individual analysis blocks do not create separate task records.
 

@@ -3,6 +3,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Probing;
@@ -190,7 +191,10 @@ internal sealed partial class WorkbenchSession
     {
         var roles = applicationContext.EffectLibrary.Snapshot.Voices.ToArray();
         var current = roles.Select(voice => voice.Speaker).ToArray();
-        var available = roles.Where(voice => voice.Samples.Any(sample => sample.Duration >= SpeakerVoxLock.MinimumReferenceDuration))
+        var package = roles.Any(role => role.ActiveModelId.HasValue)
+            ? new SpeakerModelStore(PreferencesStore.DirectoryPath).ReadActive(SpeakerModelKind.EMBEDDING) : null;
+        var available = roles.Where(voice => (voice.ActiveModel is not { } model || SpeakerModelCatalog.IsCompatible(model, package))
+                && voice.Samples.Any(sample => sample.Duration >= SpeakerVoxLock.MinimumReferenceDuration))
             .Select(voice => voice.Speaker).ToArray();
         if (!SpeakerProfiles.SequenceEqual(current) || !SpeakerAnalysisProfiles.SequenceEqual(available))
         {

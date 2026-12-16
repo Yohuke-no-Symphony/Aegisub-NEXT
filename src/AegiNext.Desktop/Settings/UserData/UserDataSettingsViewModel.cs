@@ -8,7 +8,9 @@ namespace AegiNext.Desktop.Settings.UserData;
 public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
 {
     private Func<CancellationToken, Task<UserDataUsageSnapshot>>? scan;
-    private Func<CancellationToken, Task<(long DeletedBytes, int FailedCount)?>>? clear;
+    private Func<UserDataCacheKind, UserDataUsageSnapshot, CancellationToken, Task<(long DeletedBytes, int FailedCount)?>>? clear;
+    private readonly RelayCommand clearFonts;
+    private readonly RelayCommand clearSpeakers;
     private CancellationTokenSource? operation;
     private UserDataUsageSnapshot? snapshot;
     private (long DeletedBytes, int FailedCount)? cleanup;
@@ -20,9 +22,11 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
     {
         RefreshCommand = new(() => Start(UserDataOperation.SCAN), CanRun);
         OpenDirectoryCommand = new(() => Start(UserDataOperation.OPEN_DIRECTORY), CanRun);
-        ClearCacheCommand = new(() => Start(UserDataOperation.CLEAR_CACHE),
-            () => CanRun() && snapshot?.CacheBytes > 0);
+        ClearCacheCommand = CreateClearCommand(UserDataCacheKind.ALL);
+        clearFonts = CreateClearCommand(UserDataCacheKind.FONT_PREVIEWS);
+        clearSpeakers = CreateClearCommand(UserDataCacheKind.SPEAKER_EMBEDDINGS);
         Rows = CreateRows(UserDataUsageSnapshot.Empty);
+        CacheRows = CreateCacheRows(UserDataUsageSnapshot.Empty);
     }
 
     internal Func<DirectoryInfo, Task<bool>>? LaunchDirectoryAsync { get; set; }
@@ -35,6 +39,7 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
     public bool IsLoading => snapshot is null && IsBusy;
     public string TotalSize => snapshot is null ? "—" : FileSizeFormatter.Format(snapshot.TotalBytes);
     public string CacheSize => snapshot is null ? "—" : FileSizeFormatter.Format(snapshot.CacheBytes);
+    public IReadOnlyList<UserDataCacheRow> CacheRows { get; private set; }
     public IReadOnlyList<UserDataUsageRow> Rows { get; private set; }
     public string? Error => errorKey is not null ? Localization.Get(errorKey)
         : snapshot?.IsIncomplete == true ? Localization.Get("Settings.UserDataIncomplete") : null;
@@ -47,7 +52,7 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
     };
 
     internal void Attach(string directory, Func<CancellationToken, Task<UserDataUsageSnapshot>> scanUsage,
-        Func<CancellationToken, Task<(long DeletedBytes, int FailedCount)?>> confirmAndClear)
+        Func<UserDataCacheKind, UserDataUsageSnapshot, CancellationToken, Task<(long DeletedBytes, int FailedCount)?>> confirmAndClear)
     {
         DirectoryPath = directory;
         scan = scanUsage;
@@ -79,7 +84,9 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
     internal void RefreshLanguage()
     {
         Rows = CreateRows(snapshot ?? UserDataUsageSnapshot.Empty);
+        CacheRows = CreateCacheRows(snapshot ?? UserDataUsageSnapshot.Empty);
         OnPropertyChanged(nameof(Rows));
+        OnPropertyChanged(nameof(CacheRows));
         OnPropertyChanged(nameof(TotalSize));
         OnPropertyChanged(nameof(CacheSize));
         OnPropertyChanged(nameof(Status));
@@ -89,9 +96,14 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
 
     private bool CanRun() => active && !disposed && scan is not null && !IsBusy;
 
-    private void Start(UserDataOperation action)
+    private RelayCommand CreateClearCommand(UserDataCacheKind kind) =>
+        new(() => Start(UserDataOperation.CLEAR_CACHE, kind), () => CanRun() && CanClear(kind));
+
+    private bool CanClear(UserDataCacheKind kind) => snapshot?.Cache(kind) is { Count: > 0 } or { Bytes: > 0 };
+
+    private void Start(UserDataOperation action, UserDataCacheKind kind = UserDataCacheKind.ALL)
     {
-        if (!CanRun() || action == UserDataOperation.CLEAR_CACHE && snapshot?.CacheBytes is not > 0)
+        if (!CanRun() || action == UserDataOperation.CLEAR_CACHE && !CanClear(kind))
         {
             return;
         }
@@ -100,11 +112,11 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
         errorKey = null;
         OnPropertyChanged(nameof(Error));
         RefreshAvailability();
-        var current = RunAsync(request, action);
+        var current = RunAsync(request, action, kind);
         Completion = Completion.IsCompleted ? current : Task.WhenAll(Completion, current);
     }
 
-    private async Task RunAsync(CancellationTokenSource request, UserDataOperation action)
+    private async Task RunAsync(CancellationTokenSource request, UserDataOperation action, UserDataCacheKind kind)
     {
         var token = request.Token;
         try
@@ -118,7 +130,7 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
 
             if (action == UserDataOperation.CLEAR_CACHE)
             {
-                var result = await clear!(token);
+                var result = await clear!(kind, snapshot!, token);
                 token.ThrowIfCancellationRequested();
                 if (!result.HasValue)
                 {
@@ -186,6 +198,8 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsLoading));
         RefreshCommand.NotifyCanExecuteChanged();
         ClearCacheCommand.NotifyCanExecuteChanged();
+        clearFonts.NotifyCanExecuteChanged();
+        clearSpeakers.NotifyCanExecuteChanged();
         OpenDirectoryCommand.NotifyCanExecuteChanged();
     }
 
@@ -194,6 +208,19 @@ public sealed class UserDataSettingsViewModel : ObservableObject, IDisposable
         var current = operation;
         operation = null;
         current?.Cancel();
+    }
+
+    private UserDataCacheRow[] CreateCacheRows(UserDataUsageSnapshot usage) =>
+    [
+        CacheRow(usage.FontPreviews, "Settings.UserDataFontPreviews", "Settings.UserDataClearFonts", clearFonts),
+        CacheRow(usage.SpeakerEmbeddings, "Settings.UserDataSpeakerEmbeddings", "Settings.UserDataClearSpeakers", clearSpeakers)
+    ];
+
+    private static UserDataCacheRow CacheRow((long Bytes, int Count) usage, string label, string action, RelayCommand command)
+    {
+        var count = usage.Count == 1 ? Localization.Get("Settings.UserDataOneEntry")
+            : Localization.Format("Settings.UserDataEntries", usage.Count);
+        return new(Localization.Get(label), FileSizeFormatter.Format(usage.Bytes), count, Localization.Get(action), command);
     }
 
     private static UserDataUsageRow[] CreateRows(UserDataUsageSnapshot usage)

@@ -2,90 +2,71 @@ namespace AegiNext.Desktop.Speech;
 
 internal sealed class SpeakerVoiceIndex
 {
-    private readonly Dictionary<Guid, SpeakerEnrollment[]> samples;
-    private readonly Dictionary<Guid, float[]?> centroids;
+    private readonly Dictionary<Guid, SpeakerVoiceMatcher> matchers = [];
+    private readonly Dictionary<Guid, SpeakerEnrollment> references = [];
 
-    internal SpeakerVoiceIndex(IEnumerable<SpeakerEnrollment> library, SpeakerRecognitionPolicy policy)
+    internal SpeakerVoiceIndex(IEnumerable<SpeakerEnrollment> library, SpeakerRecognitionPolicy policy,
+        IReadOnlyList<SpeakerVoiceTemplate>? models = null)
     {
         Policy = policy;
-        samples = library.GroupBy(item => item.Reference.RoleId).ToDictionary(group => group.Key, group => group.ToArray());
-        centroids = samples.ToDictionary(pair => pair.Key, pair =>
+        foreach (var model in models ?? [])
         {
-            var profile = new SpeakerAcousticProfile(0);
-            foreach (var sample in pair.Value)
-            {
-                profile.Observe(sample.Embedding, sample.Samples.Length);
-            }
-            return profile.Embedding;
-        });
-    }
-
-    internal SpeakerSampleEvidence[] SampleEvidence(float[]? vector, IEnumerable<SpeakerMatchCandidate> candidates)
-    {
-        if (vector is null)
-        {
-            return [];
+            matchers.Add(model.RoleId, new(model.Name, model.Embeddings, model));
         }
-
-        var result = new List<SpeakerSampleEvidence>();
-        foreach (var candidate in candidates)
+        foreach (var group in library.GroupBy(item => item.Reference.RoleId))
         {
-            var recordings = samples[candidate.RoleId];
-            var sum = new float[vector.Length];
-            foreach (var sample in recordings)
+            var applied = matchers.TryGetValue(group.Key, out var matcher);
+            if (!applied)
             {
-                for (var i = 0; i < sum.Length; i++)
+                matcher = new(group.First().Reference.Name, group.Select(item => item.Embedding).ToArray());
+                matchers.Add(group.Key, matcher);
+            }
+            var best = double.NegativeInfinity;
+            foreach (var sample in group)
+            {
+                if (!sample.CanUseVoxLock)
                 {
-                    sum[i] += sample.Embedding[i];
+                    continue;
+                }
+                var score = SpeakerAcousticProfile.Similarity(matcher!.Centroid, sample.Embedding);
+                if (score > best && (!applied || score >= policy.Suggestion))
+                {
+                    references[group.Key] = sample;
+                    best = score;
                 }
             }
-
-            var peers = new float[sum.Length];
-            for (var index = 0; index < recordings.Length; index++)
-            {
-                var clip = recordings[index].Embedding;
-                for (var i = 0; i < peers.Length; i++)
-                {
-                    peers[i] = sum[i] - clip[i];
-                }
-                var score = SpeakerAcousticProfile.Similarity(vector, clip);
-                result.Add(new(candidate.RoleId, index, score,
-                    SpeakerAcousticProfile.Normalize(peers) ? SpeakerAcousticProfile.Similarity(clip, peers) : null));
-            }
         }
-        return result.ToArray();
+        Search = new(matchers.ToDictionary(pair => pair.Key, pair => pair.Value.Centroid));
     }
 
     internal SpeakerRecognitionPolicy Policy { get; }
-    internal int Count => samples.Count;
+    internal SpeakerVectorSearch Search { get; }
+    internal int Count => matchers.Count;
+    internal SpeakerEnrollment? Reference(Guid roleId) => references.GetValueOrDefault(roleId);
 
-    internal SpeakerEnrollment? Reference(Guid roleId) =>
-        samples.GetValueOrDefault(roleId)?.Where(item => item.CanUseVoxLock)
-            .MaxBy(item => SpeakerAcousticProfile.Similarity(centroids[roleId], item.Embedding));
+    internal SpeakerMatchCandidate[] Rank(float[]? vector) => Verify(vector, Search.TopTwo(vector), null);
 
-    internal SpeakerMatchCandidate[] Rank(float[]? vector)
+    internal SpeakerMatchCandidate[] Rank(float[]? vector, out SpeakerSampleEvidence[] evidence)
+    {
+        var details = new List<SpeakerSampleEvidence>();
+        var candidates = Verify(vector, Search.TopTwo(vector), details);
+        evidence = details.ToArray();
+        return candidates;
+    }
+
+    internal SpeakerMatchCandidate[] Verify(float[]? vector, (Guid RoleId, double Score)[] finalists,
+        List<SpeakerSampleEvidence>? evidence = null)
     {
         if (vector is null)
         {
             return [];
         }
-
-        return samples.Select(pair =>
+        var result = new SpeakerMatchCandidate[finalists.Length];
+        for (var i = 0; i < finalists.Length; i++)
         {
-            var score = SpeakerAcousticProfile.Similarity(vector, centroids[pair.Key]);
-            var best = -1d;
-            var supporting = 0;
-            foreach (var sample in pair.Value)
-            {
-                var similarity = SpeakerAcousticProfile.Similarity(vector, sample.Embedding);
-                best = Math.Max(best, similarity);
-                if (similarity >= Policy.Suggestion)
-                {
-                    supporting++;
-                }
-            }
-
-            return new SpeakerMatchCandidate(pair.Key, pair.Value[0].Reference.Name, score, best, supporting, pair.Value.Length);
-        }).OrderByDescending(item => item.Score).ThenBy(item => item.RoleId).ToArray();
+            var (id, score) = finalists[i];
+            result[i] = matchers[id].Verify(id, score, vector, Policy.Suggestion, evidence);
+        }
+        return result;
     }
 }

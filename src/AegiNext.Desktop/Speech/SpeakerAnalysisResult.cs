@@ -20,6 +20,7 @@ internal sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, lon
     internal IReadOnlyList<KoumoriAnalysisRange> TimingCandidates { get; init; } = [];
     internal int CandidateCount => TimingCandidates.Count;
     internal string TimingMode { get; init; } = "activity_only";
+    internal IReadOnlyList<SpeakerIncompatibleModel> IncompatibleModels { get; init; } = [];
     internal string? TimingFallbackReason { get; init; }
 
     internal async Task WriteExcerptAsync(int turnIndex, bool isolated, string destination, CancellationToken cancellationToken)

@@ -37,9 +37,9 @@ internal sealed class ExportSettingsDialogStub : IWorkbenchDialogService
     /// <inheritdoc />
     public Task<bool> ShowEffectLibraryExportAsync(EffectLibrarySnapshot snapshot,
         Func<EffectLibraryExportRequest, IWorkbenchDialogService, CancellationToken, Task<bool>> exportAsync,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, VoiceExportSelection? selection = null)
     {
-        return Inner.ShowEffectLibraryExportAsync(snapshot, exportAsync, cancellationToken);
+        return Inner.ShowEffectLibraryExportAsync(snapshot, exportAsync, cancellationToken, selection);
     }
 
     /// <inheritdoc />

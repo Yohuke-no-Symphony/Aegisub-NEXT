@@ -29,7 +29,7 @@ internal interface IWorkbenchDialogService
         => Task.FromResult(false);
     Task<bool> ShowEffectLibraryExportAsync(EffectLibrarySnapshot snapshot,
         Func<EffectLibraryExportRequest, IWorkbenchDialogService, CancellationToken, Task<bool>> exportAsync,
-        CancellationToken cancellationToken = default) => Task.FromResult(false);
+        CancellationToken cancellationToken = default, VoiceExportSelection? selection = null) => Task.FromResult(false);
     Task<string?> SaveFileAsync(string title, string typeName, string[] patterns, string extension, string suggestedName,
         string? suggestedDirectory = null);
     Task ShowErrorAsync(string titleKey, string message, CancellationToken cancellationToken = default);

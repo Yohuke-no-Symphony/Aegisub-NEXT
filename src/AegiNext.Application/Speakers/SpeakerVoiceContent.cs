@@ -18,9 +18,36 @@ internal static class SpeakerVoiceContent
         return sha256 + WAV_EXTENSION;
     }
 
-    internal static ImmutableArray<SpeakerVoiceProfileReference> References(ImmutableArray<SpeakerVoiceProfile> voices) =>
-        voices.Select(voice => new SpeakerVoiceProfileReference(voice.Speaker.Id, voice.Speaker.Name, voice.Speaker.Color,
-            voice.Samples.Select(sample => new SpeakerVoiceClipReference(sample.Sha256, sample.AddedAtUtc, sample.Origin)).ToImmutableArray())).ToImmutableArray();
+    internal static ImmutableArray<SpeakerVoiceProfileReference> References(ImmutableArray<SpeakerVoiceProfile> voices,
+        bool extended = false, bool exchange = false)
+    {
+        var result = ImmutableArray.CreateBuilder<SpeakerVoiceProfileReference>(voices.Length);
+        foreach (var voice in voices)
+        {
+            if (voice.Models.IsDefault || voice.Models.Any(model => model is null || model.SpeakerId != voice.Speaker.Id))
+            {
+                throw new InvalidDataException("A voice model does not belong to its character.");
+            }
+            result.Add(new(voice.Speaker.Id, voice.Speaker.Name, voice.Speaker.Color,
+                [.. voice.Samples.Select(sample => new SpeakerVoiceClipReference(sample.Sha256, sample.AddedAtUtc, sample.Origin))])
+            {
+                Models = extended ? [.. voice.Models.Select(model => new SpeakerVoiceModelReference(
+                    model.Id, model.Version, model.Sha256, model.CreatedAtUtc, !exchange && model.IsImported))] : default,
+                ActiveModelId = exchange ? null : voice.ActiveModelId,
+                LastModelVersion = exchange ? 0 : voice.LastModelVersion,
+                Scope = extended && exchange ? Scope(voice.Samples.Length, voice.Models.Length) : null
+            });
+        }
+        return result.MoveToImmutable();
+    }
+
+    private static string Scope(int samples, int models) => (samples > 0, models > 0) switch
+    {
+        (true, true) => "samples+models",
+        (true, false) => "samples",
+        (false, true) => "models",
+        _ => "profile"
+    };
 
     internal static bool HasOrigins(ImmutableArray<SpeakerVoiceProfile> voices) =>
         voices.Any(voice => voice.Samples.Any(sample => sample.Origin is not null));
@@ -29,16 +56,21 @@ internal static class SpeakerVoiceContent
     {
         return left.IsDefault == right.IsDefault && (left.IsDefault || left.Length == right.Length &&
             left.Zip(right).All(pair => pair.First.Id == pair.Second.Id && pair.First.Name == pair.Second.Name &&
-                pair.First.Color == pair.Second.Color && pair.First.Samples.SequenceEqual(pair.Second.Samples)));
+                pair.First.Color == pair.Second.Color && pair.First.Samples.SequenceEqual(pair.Second.Samples) &&
+                pair.First.ActiveModelId == pair.Second.ActiveModelId && pair.First.LastModelVersion == pair.Second.LastModelVersion &&
+                pair.First.Models.IsDefault == pair.Second.Models.IsDefault &&
+                (pair.First.Models.IsDefault || pair.First.Models.SequenceEqual(pair.Second.Models))));
     }
 
-    internal static void ValidateReferences(ImmutableArray<SpeakerVoiceProfileReference> voices, bool expectOrigins)
+    internal static void ValidateReferences(ImmutableArray<SpeakerVoiceProfileReference> voices, bool expectOrigins,
+        bool extended = false, bool exchange = false)
     {
         var identities = new HashSet<Guid>();
         var hasOrigins = false;
         foreach (var voice in voices)
         {
             ValidateRole(voice?.Speaker, voice is null || voice.Samples.IsDefault, identities);
+            ValidateModels(voice!, extended, exchange);
             var samples = new HashSet<string>(StringComparer.Ordinal);
             foreach (var sample in voice!.Samples)
             {
@@ -53,9 +85,37 @@ internal static class SpeakerVoiceContent
                 }
             }
         }
-        if (hasOrigins != expectOrigins)
+        if (!extended && hasOrigins != expectOrigins)
         {
             throw new InvalidDataException("The voice sample origins do not match the manifest version.");
+        }
+    }
+
+    private static void ValidateModels(SpeakerVoiceProfileReference voice, bool extended, bool exchange)
+    {
+        if (extended == voice.Models.IsDefault || (!extended || exchange) && (voice.LastModelVersion != 0 || voice.ActiveModelId.HasValue) ||
+            voice.LastModelVersion < 0 || voice.Scope != (extended && exchange ? Scope(voice.Samples.Length, voice.Models.Length) : null))
+        {
+            throw new InvalidDataException("The voice model fields do not match the manifest format.");
+        }
+        if (!extended)
+        {
+            return;
+        }
+        var ids = new HashSet<Guid>();
+        var versions = new HashSet<int>();
+        foreach (var model in voice.Models)
+        {
+            if (model is null || !ids.Add(model.Id) || !versions.Add(model.Version) ||
+                (!exchange && model.Version > voice.LastModelVersion) || (exchange && model.IsImported))
+            {
+                throw new InvalidDataException("A voice model identity or version number is invalid.");
+            }
+            model.Validate();
+        }
+        if (voice.ActiveModelId is { } active && !ids.Contains(active))
+        {
+            throw new InvalidDataException("The active voice model does not exist.");
         }
     }
 
@@ -119,7 +179,7 @@ internal static class SpeakerVoiceContent
     {
         if (bytes > EffectLibraryPackageStore.MAXIMUM_FILE_BYTES)
         {
-            throw new InvalidDataException("The sound library WAV contains more content than 1 GiB.");
+            throw new InvalidDataException("Voice library content exceeds 1 GiB.");
         }
     }
 

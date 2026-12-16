@@ -56,7 +56,7 @@ public static class EffectLibraryPackageStore
         return SaveCoreAsync(package, path, EffectLibraryArchiveKind.LIBRARY, beforeCommit, cancellationToken);
     }
 
-    /// <summary>Encodes the effect library exchange package and deduplicates font and WAV files by SHA-256.</summary>
+    /// <summary>Encodes the effect library exchange package and deduplicates font, WAV and voice model files by SHA-256.</summary>
     public static byte[] Serialize(EffectLibraryPackage package, CancellationToken cancellationToken = default)
     {
         return SerializeCore(package, EffectLibraryArchiveKind.LIBRARY, cancellationToken);
@@ -194,10 +194,23 @@ public static class EffectLibraryPackageStore
             files.Add(VoicePath(sha256), sample.WavData.AsMemory());
         }
         var hasOrigins = SpeakerVoiceContent.HasOrigins(package.Voices);
+        var extended = package.Voices.Any(voice => voice.IsPartial || !voice.Models.IsDefaultOrEmpty);
+        var references = package.Voices.IsEmpty ? default : SpeakerVoiceContent.References(package.Voices, extended, exchange: true);
+        if (!references.IsDefault)
+        {
+            SpeakerVoiceContent.ValidateReferences(references, hasOrigins, extended, exchange: true);
+        }
+        foreach (var model in package.Voices.SelectMany(voice => voice.Models))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            files.TryAdd(ModelPath(model.Sha256), model.Bytes.AsMemory());
+        }
         var manifest = new EffectLibraryPackageManifest
         {
             Version = kind switch
             {
+                EffectLibraryArchiveKind.VOICE when extended => 3,
+                EffectLibraryArchiveKind.LIBRARY when extended => 6,
                 EffectLibraryArchiveKind.VOICE when hasOrigins => 2,
                 EffectLibraryArchiveKind.LIBRARY when hasOrigins => 5,
                 EffectLibraryArchiveKind.LIBRARY when exports.Count > 0 => 4,
@@ -209,7 +222,7 @@ public static class EffectLibraryPackageStore
             ExportPresets = exports.Count == 0 ? default : exports.ToImmutable(),
             IncludesFonts = package.IncludesFonts,
             FontFamilies = package.IncludesFonts ? PrivateFontFiles.References(package.FontFamilies) : [],
-            Voices = package.Voices.IsEmpty ? default : SpeakerVoiceContent.References(package.Voices)
+            Voices = references
         };
         var manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, typeInfo);
         if (manifestBytes.Length > MAXIMUM_MANIFEST_BYTES || files.Count >= MAXIMUM_ENTRY_COUNT ||
@@ -344,7 +357,8 @@ public static class EffectLibraryPackageStore
                 families.Add(new(family.FamilyName, files.ToImmutable()));
             }
             var expectOrigins = kind == EffectLibraryArchiveKind.VOICE ? manifest.Version == 2 : manifest.Version == 5;
-            var voices = ReadVoices(manifest.Voices, expectOrigins, entries, referenced, cancellationToken);
+            var extended = kind == EffectLibraryArchiveKind.VOICE ? manifest.Version == 3 : manifest.Version == 6;
+            var voices = ReadVoices(manifest.Voices, expectOrigins, extended, entries, referenced, cancellationToken);
             if (entries.Count != referenced.Count)
             {
                 throw new InvalidDataException("The exchange package contains entries omitted from the manifest.");
@@ -374,14 +388,14 @@ public static class EffectLibraryPackageStore
     {
         _ when manifest.Version < 4 && !manifest.ExportPresets.IsDefault => false,
         EffectLibraryArchiveKind.STYLES => manifest.Version == 1 && manifest.Effects.IsEmpty && manifest.Voices.IsDefault,
-        EffectLibraryArchiveKind.VOICE => manifest.Version is 1 or 2 && !manifest.Voices.IsDefault && manifest.Voices.Length == 1 &&
+        EffectLibraryArchiveKind.VOICE => manifest.Version is 1 or 2 or 3 && !manifest.Voices.IsDefault && manifest.Voices.Length == 1 &&
             manifest.Styles.IsEmpty && manifest.Effects.IsEmpty && !manifest.IncludesFonts,
         _ => manifest.Version switch
         {
             2 => manifest.Voices.IsDefault,
             3 => !manifest.Voices.IsDefaultOrEmpty,
             4 => !manifest.ExportPresets.IsDefaultOrEmpty,
-            5 => !manifest.Voices.IsDefaultOrEmpty && (manifest.ExportPresets.IsDefault || !manifest.ExportPresets.IsEmpty),
+            5 or 6 => !manifest.Voices.IsDefaultOrEmpty && (manifest.ExportPresets.IsDefault || !manifest.ExportPresets.IsEmpty),
             _ => false
         }
     };
@@ -395,14 +409,17 @@ public static class EffectLibraryPackageStore
 
     private static string VoicePath(string sha256) => SpeakerVoiceContent.AUDIO_DIRECTORY + "/" + SpeakerVoiceContent.FileName(sha256);
 
+    private static string ModelPath(string sha256) => SpeakerVoiceModelStore.DIRECTORY + "/" + SpeakerVoiceModelStore.FileName(sha256);
+
     private static ImmutableArray<SpeakerVoiceProfile> ReadVoices(ImmutableArray<SpeakerVoiceProfileReference> references, bool expectOrigins,
-        Dictionary<string, ZipArchiveEntry> entries, HashSet<string> referenced, CancellationToken cancellationToken)
+        bool extended, Dictionary<string, ZipArchiveEntry> entries, HashSet<string> referenced, CancellationToken cancellationToken)
     {
         if (references.IsDefault)
         {
             return [];
         }
-        SpeakerVoiceContent.ValidateReferences(references, expectOrigins);
+        SpeakerVoiceContent.ValidateReferences(references, expectOrigins, extended, exchange: true);
+        var models = new Dictionary<string, SpeakerVoiceModel>(StringComparer.Ordinal);
         var audio = new Dictionary<string, SpeakerVoiceClip>(StringComparer.Ordinal);
         var voices = ImmutableArray.CreateBuilder<SpeakerVoiceProfile>(references.Length);
         foreach (var reference in references)
@@ -429,7 +446,33 @@ public static class EffectLibraryPackageStore
                 }
                 samples.Add(clip.WithMetadata(sample.AddedAtUtc, sample.Origin));
             }
-            voices.Add(new(reference.Speaker, samples.MoveToImmutable()));
+            var versions = ImmutableArray.CreateBuilder<SpeakerVoiceModel>();
+            if (extended)
+            {
+                foreach (var version in reference.Models)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!models.TryGetValue(version.Sha256, out var model))
+                    {
+                        var path = ModelPath(version.Sha256);
+                        if (!entries.TryGetValue(path, out var entry))
+                        {
+                            throw new InvalidDataException("A referenced voice model is missing from the package.");
+                        }
+                        var bytes = ReadEntry(entry, MAXIMUM_FILE_BYTES, cancellationToken);
+                        model = SpeakerVoiceModelStore.Deserialize(reference.Id, version, bytes, cancellationToken);
+                        models.Add(version.Sha256, model);
+                        referenced.Add(path);
+                    }
+                    versions.Add(model.WithReference(reference.Id, version));
+                }
+            }
+            voices.Add(new(reference.Speaker, samples.MoveToImmutable())
+            {
+                Models = versions.ToImmutable(),
+                LastModelVersion = versions.Count == 0 ? 0 : versions.Max(version => version.Version),
+                IsPartial = extended
+            });
         }
         return voices.MoveToImmutable();
     }
@@ -475,6 +518,13 @@ public static class EffectLibraryPackageStore
         {
             _ = PrivateFontFiles.Name(name[6..70]);
             return FontFamilyBundleValidator.MAXIMUM_FONT_BYTES;
+        }
+        const string MODEL_PREFIX = SpeakerVoiceModelStore.DIRECTORY + "/";
+        if (name.StartsWith(MODEL_PREFIX, StringComparison.Ordinal) && name.Length == MODEL_PREFIX.Length + 64 + SpeakerVoiceModelStore.EXTENSION.Length &&
+            name.EndsWith(SpeakerVoiceModelStore.EXTENSION, StringComparison.Ordinal))
+        {
+            _ = SpeakerVoiceModelStore.FileName(name.Substring(MODEL_PREFIX.Length, 64));
+            return MAXIMUM_FILE_BYTES;
         }
         const string VOICE_PREFIX = SpeakerVoiceContent.AUDIO_DIRECTORY + "/";
         if (name.StartsWith(VOICE_PREFIX, StringComparison.Ordinal) && name.Length == VOICE_PREFIX.Length + 64 + SpeakerVoiceContent.WAV_EXTENSION.Length &&

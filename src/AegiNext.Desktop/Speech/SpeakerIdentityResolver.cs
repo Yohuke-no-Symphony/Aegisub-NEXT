@@ -189,13 +189,13 @@ internal static class SpeakerIdentityResolver
 
     private static AnalyzedSpeaker Identify(SpeakerAcousticProfile group, SpeakerVoiceIndex library)
     {
-        var ranked = library.Rank(group.Embedding);
+        var ranked = library.Rank(group.Embedding, out var samples);
         var votes = new Dictionary<Guid, int>();
         if (ranked.Length > 0)
         {
             foreach (var clip in group.Observations)
             {
-                var choice = library.Rank(clip);
+                var choice = library.Search.TopTwo(clip);
                 if (choice[0].Score >= library.Policy.Suggestion &&
                     (choice.Length == 1 || choice[0].Score - choice[1].Score >= SpeakerRecognitionPolicy.ROLE_MARGIN))
                 {
@@ -214,10 +214,10 @@ internal static class SpeakerIdentityResolver
         {
             IdentitySource = strong ? "library" : suggested ? "suggestion" : "anonymous",
             SuggestedSpeakerId = !strong && suggested ? best!.RoleId : null,
-            SampleEvidence = library.SampleEvidence(group.Embedding, ranked.Take(2)),
+            SampleEvidence = samples,
             EvidenceCount = group.Observations.Count,
             EvidenceSamples = group.EvidenceSamples,
-            Candidates = ranked.Take(2).Select(candidate => candidate with
+            Candidates = ranked.Select(candidate => candidate with
             {
                 SupportingClips = votes.GetValueOrDefault(candidate.RoleId)
             }).ToArray()

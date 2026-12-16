@@ -9,7 +9,7 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
     private const int BLOCK_SAMPLES = 180 * RATE;
     private readonly OfflineSpeakerDiarization diarizer = Create(segmentation, embedding);
-    private readonly SpeakerEmbeddingExtractor extractor = new(new() { Model = embedding, NumThreads = 2 });
+    private readonly SpeakerVoiceEncoder extractor = new(embedding);
     internal List<SpeakerAcousticProfile> Profiles { get; } = [];
 
     internal List<SpeakerInferenceTurn> Analyze(SpeakerWaveFile wave, Action<long, long> reportProgress)
@@ -129,25 +129,9 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
         return ids;
     }
 
-    internal float[]? Embed(float[] samples)
-    {
-        if (samples.Length < RATE / 2 || !HasSignal(samples))
-        {
-            return null;
-        }
-        using var stream = extractor.CreateStream();
-        stream.AcceptWaveform(RATE, samples);
-        stream.InputFinished();
-        if (!extractor.IsReady(stream))
-        {
-            return null;
-        }
-        var value = extractor.Compute(stream);
-        return SpeakerAcousticProfile.Normalize(value) ? value : null;
-    }
+    internal float[]? Embed(float[] samples) => extractor.Embed(samples);
 
-    internal static bool HasSignal(float[] samples) => samples.Length > 0 &&
-        samples.Sum(sample => (double)sample * sample) / samples.Length > 1e-6;
+    internal static bool HasSignal(float[] samples) => SpeakerVoiceEncoder.HasSignal(samples);
 
     internal IEnumerable<(int Start, int End)> DetectSpeech(float[] samples)
     {

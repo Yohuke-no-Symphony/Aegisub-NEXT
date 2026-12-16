@@ -10,5 +10,6 @@ public enum EffectLibraryImportConflictReason
     DIFFERENT_CONTENT,
     MULTIPLE_TARGETS,
     MULTIPLE_INPUT_VERSIONS,
-    BUILTIN_READ_ONLY
+    BUILTIN_READ_ONLY,
+    VOICE_MODEL_ID
 }

@@ -7,7 +7,6 @@
         xmlns:effects="using:AegiNext.Desktop.EffectLibrary.Effects"
         xmlns:transfer="using:AegiNext.Desktop.EffectLibrary.Transfer"
         xmlns:export="using:AegiNext.Desktop.EffectLibrary.ExportPresets"
-        xmlns:speakers="using:AegiNext.Application.Speakers"
         xmlns:voices="using:AegiNext.Desktop.EffectLibrary.Voices"
         xmlns:icons="using:Material.Icons.Avalonia"
         x:Class="AegiNext.Desktop.EffectLibrary.EffectLibraryWindow"
@@ -106,21 +105,6 @@
               </Button>
             </StackPanel>
           </Decorator>
-          <Decorator IsVisible="{Binding IsVoicesVisible}">
-            <Button Name="VoiceAddSample" Height="32" IsEnabled="{Binding Voices.CanEdit}">
-              <controls:IconText IconKey="AddTrack" Text="{Loc Key=EffectLibrary.VoiceAddSample}" />
-              <Button.Flyout>
-                <MenuFlyout>
-                  <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollFile}"
-                            Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.FILE}" />
-                  <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollRange}"
-                            Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.RANGE}" />
-                  <MenuItem Header="{Loc Key=Workbench.SpeakerEnrollTurn}"
-                            Command="{Binding Voices.AddSampleCommand}" CommandParameter="{x:Static speakers:SpeakerVoiceOriginKind.UTTERANCE}" />
-                </MenuFlyout>
-              </Button.Flyout>
-            </Button>
-          </Decorator>
           <Decorator IsVisible="{Binding IsExportPresetsVisible}">
             <StackPanel Name="ExportPresetLibraryToolbar" Orientation="Horizontal" Spacing="6"
                         IsEnabled="{Binding ExportPresets.IsAvailable}">
@@ -151,7 +135,7 @@
         <transfer:EffectLibraryTransferView Name="TransferView" DataContext="{Binding Transfer}"
                                            IsVisible="{Binding $parent[Grid].IsVisible}" />
       </Grid>
-      <Grid IsVisible="{Binding IsVoicesVisible}">
+      <Grid IsVisible="{Binding IsVoicesVisible}" IsEnabled="{Binding IsNavigationAvailable}">
         <voices:VoiceLibraryView Name="VoicesView" DataContext="{Binding Voices}" />
       </Grid>
       <TextBlock Name="EffectLibraryError" Grid.Row="1" Text="{Binding InlineError}" IsVisible="{Binding HasInlineError}"

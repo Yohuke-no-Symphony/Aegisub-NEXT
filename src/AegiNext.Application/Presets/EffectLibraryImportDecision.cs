@@ -5,5 +5,7 @@ public enum EffectLibraryImportDecision
 {
     IMPORT,
     REPLACE,
-    SKIP
+    SKIP,
+    MERGE_PROFILE,
+    AS_NEW_VERSION
 }

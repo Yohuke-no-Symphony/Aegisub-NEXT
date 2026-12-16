@@ -2,6 +2,8 @@ using AegiNext.Application.Tasks;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Settings.UserData;
+using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
 using Avalonia;
 using Avalonia.Controls;
@@ -84,7 +86,8 @@ public sealed class UserDataSettingsUiTests
                 var scroll = UiTestActions.Find<ScrollViewer>(window, "UserDataPage");
                 Assert.True(scroll.IsEffectivelyVisible);
                 Assert.True(scroll.Extent.Width <= scroll.Viewport.Width);
-                Assert.True(scroll.Extent.Height <= scroll.Viewport.Height);
+                Assert.True(scroll.Extent.Height <= scroll.Viewport.Height,
+                    $"{language} content {scroll.Extent} exceeds the available area {scroll.Viewport}.");
                 Assert.Equal(Localization.Get("Settings.UserData"), UiTestActions.Find<TextBlock>(window, "PageTitle").Text);
                 Assert.Equal(bytes, model.Rows.Select(row => row.Bytes));
                 var labels = scroll.GetVisualDescendants().OfType<TextBlock>()
@@ -96,6 +99,17 @@ public sealed class UserDataSettingsUiTests
                     Assert.Contains(row.Name, labels);
                     Assert.Contains(row.Size, labels);
                     Assert.Contains(row.Percentage, labels);
+                });
+                Assert.Equal(new[]
+                {
+                    Localization.Get("Settings.UserDataFontPreviews"),
+                    Localization.Get("Settings.UserDataSpeakerEmbeddings")
+                }, model.CacheRows.Select(row => row.Name));
+                Assert.All(model.CacheRows, row =>
+                {
+                    Assert.Contains(row.Name, labels);
+                    Assert.Contains(row.Size, labels);
+                    Assert.Contains(row.Count, labels);
                 });
                 foreach (var name in new[] { "OpenUserDataDirectoryButton", "ClearUserDataCacheButton", "RefreshUserDataButton", "UserDataBar" })
                 {
@@ -117,13 +131,14 @@ public sealed class UserDataSettingsUiTests
         {
             var profile = context.PreferencesStore.DirectoryPath;
             var cache = WritePreview(profile);
+            var embedding = await WriteEmbeddingAsync(profile);
             var unknown = Path.Combine(Path.GetDirectoryName(cache)!, "notes.afnp");
             File.WriteAllText(unknown, "keep");
             window.SelectPage(SettingsPage.USER_DATA);
             var model = window.ViewModel.UserData;
             await model.Completion.WaitAsync(timeout);
             var initial = model.Rows.Sum(row => row.Bytes);
-            var cacheBytes = new FileInfo(cache).Length;
+            var cacheBytes = new FileInfo(cache).Length + new FileInfo(embedding).Length;
             var cacheSize = model.CacheSize;
             var clear = UiTestActions.Find<Button>(window, "ClearUserDataCacheButton");
             UiTestActions.Click(window, clear);
@@ -134,6 +149,7 @@ public sealed class UserDataSettingsUiTests
             UiTestActions.Click(dialog, "MessageBoxCancelButton");
             await model.Completion.WaitAsync(timeout);
             Assert.True(File.Exists(cache));
+            Assert.True(File.Exists(embedding));
             Assert.DoesNotContain(context.Tasks.GetSnapshots(), task => task.Name == "Tasks.UserDataCacheCleanup");
 
             UiTestActions.Click(window, clear);
@@ -145,12 +161,51 @@ public sealed class UserDataSettingsUiTests
             Dispatcher.UIThread.RunJobs();
             Assert.Empty(window.OwnedWindows);
             Assert.False(File.Exists(cache));
+            Assert.False(File.Exists(embedding));
             Assert.Equal("keep", File.ReadAllText(unknown));
             Assert.Equal(initial - cacheBytes, model.Rows.Sum(row => row.Bytes));
             Assert.Contains(cacheSize, UiTestActions.Find<TextBlock>(window, "UserDataStatus").Text);
             Assert.False(clear.IsEffectivelyEnabled);
             Assert.Single(context.Tasks.GetSnapshots(), task =>
                 task.Name == "Tasks.UserDataCacheCleanup" && task.State == AegiTaskState.Succeeded);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ClearingEachCacheIndividuallyConfirmsItsOwnSizeAndLeavesTheOtherAvailable()
+    {
+        await WithSettingsAsync(async (context, window) =>
+        {
+            var profile = context.PreferencesStore.DirectoryPath;
+            var files = new[] { WritePreview(profile), await WriteEmbeddingAsync(profile) };
+            var titles = new[] { "Settings.UserDataConfirmFonts", "Settings.UserDataConfirmSpeakers" };
+            var model = window.ViewModel.UserData;
+            window.SelectPage(SettingsPage.USER_DATA);
+            await model.Completion.WaitAsync(timeout);
+
+            Button ButtonFor(UserDataCacheRow row) => UiTestActions.Find<ItemsControl>(window, "UserDataCacheRows")
+                .GetVisualDescendants().OfType<Button>().Single(button => ReferenceEquals(button.DataContext, row));
+
+            Assert.All(model.CacheRows, row => Assert.Equal(Localization.Get("Settings.UserDataOneEntry"), row.Count));
+            for (var index = 0; index < files.Length; index++)
+            {
+                var size = FileSizeFormatter.Format(new FileInfo(files[index]).Length);
+                var row = model.CacheRows[index];
+                Assert.Equal(size, row.Size);
+                UiTestActions.Click(window, ButtonFor(row));
+                var dialog = await UiTestActions.WaitForMessageBoxAsync(window, model.Completion);
+                Assert.Equal(Localization.Get(titles[index]), dialog.Title);
+                Assert.Contains(size, UiTestActions.Find<SelectableTextBlock>(dialog, "MessageBoxMessage").Text);
+                UiTestActions.Click(dialog, "MessageBoxOkButton");
+                await model.Completion.WaitAsync(timeout);
+                Assert.False(File.Exists(files[index]));
+                Assert.False(ButtonFor(model.CacheRows[index]).IsEffectivelyEnabled);
+                Assert.Equal(Localization.Format("Settings.UserDataEntries", 0), model.CacheRows[index].Count);
+                Assert.Contains(size, model.Status);
+                Assert.Equal(index == 0, model.ClearCacheCommand.CanExecute(null));
+            }
+            Assert.Equal(2, context.Tasks.GetSnapshots().Count(task =>
+                task.Name == "Tasks.UserDataCacheCleanup" && task.State == AegiTaskState.Succeeded));
         });
     }
 
@@ -206,6 +261,15 @@ public sealed class UserDataSettingsUiTests
         window.MouseMove(bar.TranslatePoint(new(10, bar.Bounds.Height / 2), window)!.Value);
         Assert.Equal(0, bar.HighlightedIndex);
         Assert.Same(borders[0], Assert.Single(borders, row => row.Classes.Contains("highlighted")));
+    }
+
+    private static async Task<string> WriteEmbeddingAsync(string profile)
+    {
+        await using var cache = new SpeakerEmbeddingCache(profile);
+        var sample = new string('a', 64);
+        var batch = await cache.ReadAsync("test-extractor", new string('b', 64), [sample], default);
+        await cache.WriteAsync(batch, new Dictionary<string, float[]> { [sample] = [1, 0] }, default);
+        return Assert.Single(Directory.EnumerateFiles(SpeakerEmbeddingCache.GetDirectoryPath(profile), "*.aemb"));
     }
 
     private static string WritePreview(string profile)

@@ -49,30 +49,22 @@ internal static class SpeakerInferenceWorker
     private static SpeakerInferenceOutput Analyze(SpeakerInferenceRequest request, Action<string, long, long> report)
     {
         var models = request.Models;
-        using var diarizer = new SpeakerDiarizer(ModelPath(models.SegmentationPath, "segmentation.onnx"),
-            ModelPath(models.EmbeddingPath, "embedding.onnx"));
+        var computed = new Dictionary<string, float[]>(StringComparer.Ordinal);
+        var embeddingPath = ModelPath(models.EmbeddingPath, "embedding.onnx");
+        if (request.Training)
+        {
+            using var encoder = new SpeakerVoiceEncoder(embeddingPath);
+            Enroll(request, encoder.Embed, computed, report);
+            return new([], []) { Computed = computed };
+        }
+        using var diarizer = new SpeakerDiarizer(ModelPath(models.SegmentationPath, "segmentation.onnx"), embeddingPath);
         var wave = new SpeakerWaveFile(INPUT);
         var turns = diarizer.Analyze(wave, (completed, total) => report(SpeakerInferenceProgress.DIARIZE, completed, total))
             .SelectMany(SplitLongTurn).ToList();
-        var library = new List<SpeakerEnrollment>();
         var referenceCount = request.References.Count;
-        for (var i = 0; i < referenceCount; i++)
-        {
-            report(SpeakerInferenceProgress.REFERENCES, i, referenceCount);
-            var reference = request.References[i];
-            var sample = new SpeakerWaveFile(reference.AudioPath);
-            var pcm = sample.Read(0, (int)Math.Min(30 * RATE, sample.SampleCount));
-            if (diarizer.Embed(pcm) is { } embedding)
-            {
-                library.Add(new(reference, embedding, pcm));
-            }
-        }
-        if (referenceCount > 0)
-        {
-            report(SpeakerInferenceProgress.REFERENCES, referenceCount, referenceCount);
-        }
-
-        var index = new SpeakerVoiceIndex(library, SpeakerRecognitionPolicy.ForModel(models.EmbeddingModelId));
+        var library = Enroll(request, diarizer.Embed, computed, report);
+        var index = new SpeakerVoiceIndex(library, SpeakerRecognitionPolicy.ForModel(models.EmbeddingModelId), request.Templates);
+        library.Clear();
         var targeted = request.TargetRoleIds is { Count: > 0 };
         var extraction = targeted || turns.Any(turn => turn.IsOverlap) || index.Count > 1;
         using var voxLock = extraction && models.VoxLockEnrollPath is not null && models.VoxLockChunkPath is not null
@@ -84,7 +76,8 @@ internal static class SpeakerInferenceWorker
             {
                 throw new InvalidOperationException("Target speaker analysis requires both VoxLock models.");
             }
-            return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, index, turns, wave, diarizer, voxLock, ReportExtraction);
+            return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, index, turns, wave, diarizer, voxLock, ReportExtraction)
+                with { Computed = computed };
         }
 
         var sentences = request.Sentences is { Count: > 0 } ranges
@@ -94,7 +87,51 @@ internal static class SpeakerInferenceWorker
         var speakers = SpeakerIdentityResolver.Resolve(diarizer.Profiles, turns, index).ToList();
         var extractionPass = new SpeakerMixtureAnalysis(wave, diarizer, index, voxLock);
         extractionPass.Verify(turns, speakers, ReportExtraction);
-        return new(speakers, turns, sentences);
+        return new(speakers, turns, sentences) { Computed = computed };
+    }
+
+    internal static List<SpeakerEnrollment> Enroll(SpeakerInferenceRequest request, Func<float[], float[]?> encode,
+        Dictionary<string, float[]> computed, Action<string, long, long> report)
+    {
+        var library = new List<SpeakerEnrollment>();
+        var attempted = new HashSet<string>(StringComparer.Ordinal);
+        var known = request.Cached ?? new Dictionary<string, float[]>();
+        var models = new Dictionary<(Guid, string), float[]>();
+        foreach (var model in request.Templates ?? [])
+        {
+            for (var index = 0; index < model.SampleHashes.Length; index++)
+            {
+                models.Add((model.RoleId, model.SampleHashes[index]), model.Embeddings[index]);
+            }
+        }
+        var count = request.References.Count;
+        for (var i = 0; i < count; i++)
+        {
+            report(SpeakerInferenceProgress.REFERENCES, i, count);
+            var reference = request.References[i];
+            var hash = reference.Sha256;
+            float[]? audio = null;
+            var vector = hash is null ? null : models.GetValueOrDefault((reference.RoleId, hash))
+                ?? known.GetValueOrDefault(hash) ?? computed.GetValueOrDefault(hash);
+            if (vector is null && (hash is null || attempted.Add(hash)))
+            {
+                audio = reference.ReadAudio();
+                vector = encode(audio);
+                if (hash is not null && vector is not null)
+                {
+                    computed.Add(hash, vector);
+                }
+            }
+            if (!request.Training && vector is not null)
+            {
+                library.Add(new(reference, vector, hash is null && request.Models.VoxLockEnrollPath is not null ? audio : null));
+            }
+        }
+        if (count > 0)
+        {
+            report(SpeakerInferenceProgress.REFERENCES, count, count);
+        }
+        return library;
     }
 
     internal static string SpeakerId(int cluster) => $"speaker-{cluster + 1}";

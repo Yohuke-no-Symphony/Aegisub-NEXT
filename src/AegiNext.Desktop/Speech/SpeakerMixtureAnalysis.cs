@@ -41,7 +41,7 @@ internal sealed class SpeakerMixtureAnalysis(SpeakerWaveFile wave, SpeakerDiariz
         var length = (int)Math.Min(8 * RATE, turn.EndSample - turn.StartSample);
         var excerpt = wave.Read(turn.StartSample + (turn.EndSample - turn.StartSample - length) / 2, length);
         var ranked = library.Rank(diarizer.Embed(excerpt));
-        result = result with { LocalCandidates = ranked.Take(2).ToArray() };
+        result = result with { LocalCandidates = ranked };
         if (ranked.Length == 0 || ranked[0].Score < library.Policy.Suggestion)
         {
             return result;
@@ -138,10 +138,11 @@ internal sealed class SpeakerMixtureAnalysis(SpeakerWaveFile wave, SpeakerDiariz
         {
             return [];
         }
-        var candidates = library.Rank(diarizer.Embed(stem));
+        var vector = diarizer.Embed(stem);
+        var candidates = library.Search.TopTwo(vector);
         return candidates.Length != 0 && candidates[0].RoleId == target &&
             SpeakerStemVerifier.Verified(candidates[0].Score, candidates.Length > 1 ? candidates[1].Score : -1)
-            ? candidates.Take(2).ToArray() : [];
+            ? library.Verify(vector, candidates) : [];
     }
 
     private float[]? Isolate(SpeakerInferenceTurn turn, float[] reference)

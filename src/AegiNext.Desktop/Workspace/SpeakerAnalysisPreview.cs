@@ -11,6 +11,7 @@ internal sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Me
     IReadOnlyList<ProjectSpeaker> Speakers, IReadOnlyList<SpeakerTurnPreview> Turns)
 {
     internal string TimingMode { get; init; } = "activity_only";
+    internal IReadOnlyList<SpeakerIncompatibleModel> IncompatibleModels { get; init; } = [];
     internal string? TimingFallbackReason { get; init; }
     internal Guid? TimingResultId { get; init; }
     internal bool TimingReused { get; init; }
@@ -74,6 +75,7 @@ internal sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Me
         return new(result.ResultId, range.Start, range.End,
             identities.Values.Select(identity => identity.Role).DistinctBy(role => role.Id).ToArray(), turns)
         {
+            IncompatibleModels = result.IncompatibleModels,
             TimingMode = result.TimingMode,
             TimingFallbackReason = result.TimingFallbackReason,
             TimingResultId = result.TimingResultId,

@@ -6,6 +6,7 @@ using AegiNext.Core.Presets;
 using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.I18n;
 using AegiNext.Export.Presets;
+using AegiNext.Desktop.Settings.Speakers;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectLibrary.Transfer;
@@ -21,6 +22,8 @@ internal sealed class EffectLibraryExportNode : ObservableObject
     private bool enabled = true;
     private bool matchesSearch = true;
     private bool expanded;
+    private int visibleCount;
+    private int visibleSelected;
 
     internal EffectLibraryExportNode(string titleKey, ImmutableArray<EffectLibraryExportNode> children)
     {
@@ -48,7 +51,50 @@ internal sealed class EffectLibraryExportNode : ObservableObject
         Effect = EffectScriptLibraryItem.FromBuiltin(template).Preset;
     }
 
-    internal EffectLibraryExportNode(SpeakerVoiceProfile voice) => Voice = voice;
+    internal EffectLibraryExportNode(SpeakerVoiceProfile voice)
+    {
+        Voice = voice;
+        var groups = ImmutableArray.CreateBuilder<EffectLibraryExportNode>();
+        if (!voice.Samples.IsEmpty)
+        {
+            groups.Add(new("EffectLibrary.VoiceSamplesTab", [.. voice.Samples.Select(item => new EffectLibraryExportNode(voice, item, null))]));
+        }
+        if (!voice.Models.IsEmpty)
+        {
+            groups.Add(new("EffectLibrary.VoiceModelsTab", [.. voice.Models.OrderByDescending(item => item.CreatedAtUtc)
+                .Select(item => new EffectLibraryExportNode(voice, null, item))]));
+        }
+        allChildren = groups.ToImmutable();
+        children = allChildren;
+        expanded = true;
+    }
+
+    private EffectLibraryExportNode(SpeakerVoiceProfile voice, SpeakerVoiceClip? clip, SpeakerVoiceModel? model)
+    {
+        Voice = voice;
+        Clip = clip;
+        Model = model;
+    }
+
+    internal SpeakerVoiceClip? Clip { get; }
+    internal SpeakerVoiceModel? Model { get; }
+    internal IEnumerable<EffectLibraryExportNode> Subtree => allChildren.SelectMany(child => child.Subtree).Prepend(this);
+    internal IEnumerable<EffectLibraryExportNode> Leaves => Subtree.Where(node => !node.IsGroup);
+
+    internal static SpeakerVoiceProfile SelectedVoice(IGrouping<Guid, EffectLibraryExportNode> selection)
+    {
+        var voice = selection.First().Voice!;
+        var hashes = selection.Select(node => node.Clip?.Sha256).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var ids = selection.Select(node => node.Model?.Id).OfType<Guid>().ToHashSet();
+        return voice with
+        {
+            Samples = [.. voice.Samples.Where(clip => hashes.Contains(clip.Sha256))],
+            Models = [.. voice.Models.Where(model => ids.Contains(model.Id))],
+            ActiveModelId = null,
+            LastModelVersion = 0,
+            IsPartial = hashes.Count != voice.Samples.Length || ids.Count != voice.Models.Length
+        };
+    }
 
     internal EffectLibraryExportNode(VideoExportPreset exportPreset) => ExportPreset = exportPreset;
 
@@ -59,15 +105,19 @@ internal sealed class EffectLibraryExportNode : ObservableObject
     public SpeakerVoiceProfile? Voice { get; }
     public VideoExportPreset? ExportPreset { get; }
     public string? DslId { get; }
-    public bool IsGroup => titleKey is not null;
+    public bool IsGroup => titleKey is not null || !allChildren.IsEmpty;
     public string Name => titleKey is not null ? Localization.Get(titleKey) :
+        Clip is { } clip ? clip.Origin?.FileName ?? clip.Sha256[..12] :
+        Model is { } model ? $"v{model.Version} · {SpeakerModelCatalog.Packages.FirstOrDefault(package => package.Id == model.Compatibility.ModelId)?.Name ?? model.Compatibility.ModelId}" :
         Style?.Name ?? Effect?.Name ?? Voice?.Speaker.Name ?? ExportPreset!.Name;
     public IReadOnlyList<EffectLibraryExportNode> Children => children;
     public bool MatchesSearch => matchesSearch;
     public bool CanSelect => enabled && (!IsGroup || Children.Count > 0);
     public bool HasDetails => IsGroup || DslId is not null || Voice is not null;
     public string Details => IsGroup
-        ? Localization.Format("EffectLibrary.ExportVisibleGroupSummary", Children.Count(child => child.selected), Children.Count)
+        ? Localization.Format("EffectLibrary.ExportVisibleGroupSummary", visibleSelected, visibleCount)
+        : Clip is { } clip ? Localization.Format("EffectLibrary.VoiceSampleDuration", (double)clip.Duration.Numerator / clip.Duration.Denominator)
+        : Model is { } model ? Localization.Format("EffectLibrary.VoiceSampleCount", model.SampleCount)
         : Voice is { } voice ? Localization.Format("EffectLibrary.VoiceSampleCount", voice.Samples.Length)
         : DslId is not null ? Localization.Format("EffectLibrary.ExportDslId", DslId) : string.Empty;
 
@@ -85,8 +135,7 @@ internal sealed class EffectLibraryExportNode : ObservableObject
             {
                 return selected;
             }
-            var count = Children.Count(child => child.selected);
-            return count == 0 ? false : count == Children.Count ? true : null;
+            return visibleSelected == 0 ? false : visibleSelected == visibleCount ? true : null;
         }
         set
         {
@@ -121,22 +170,32 @@ internal sealed class EffectLibraryExportNode : ObservableObject
         }
     }
 
-    internal void ApplySearch(string query)
+    internal void ApplySearch(string query, bool root = true)
     {
+        var matches = query.Length == 0 || !root && (Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            DslId?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
         foreach (var child in allChildren)
         {
-            child.matchesSearch = child.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                child.DslId?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
-            child.OnPropertyChanged(nameof(MatchesSearch));
+            child.ApplySearch(matches ? string.Empty : query, false);
         }
-        children = allChildren.Where(child => child.matchesSearch).ToArray();
-        OnPropertyChanged(nameof(Children));
-        OnPropertyChanged(nameof(CanSelect));
+        if (IsGroup)
+        {
+            children = allChildren.Where(child => child.matchesSearch).ToArray();
+            OnPropertyChanged(nameof(Children));
+            OnPropertyChanged(nameof(CanSelect));
+        }
+        matchesSearch = matches || children.Count > 0;
+        OnPropertyChanged(nameof(MatchesSearch));
         NotifySelection();
     }
 
     internal void NotifySelection()
     {
+        if (IsGroup)
+        {
+            visibleCount = Children.Sum(child => child.IsGroup ? child.visibleCount : 1);
+            visibleSelected = Children.Sum(child => child.IsGroup ? child.visibleSelected : child.selected ? 1 : 0);
+        }
         OnPropertyChanged(nameof(IsChecked));
         OnPropertyChanged(nameof(Details));
     }

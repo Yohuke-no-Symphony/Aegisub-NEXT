@@ -1,0 +1,206 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:voice="using:AegiNext.Desktop.EffectLibrary.Voices"
+             xmlns:icons="using:Material.Icons.Avalonia"
+             x:Class="AegiNext.Desktop.EffectLibrary.Voices.VoiceModelsView"
+             x:DataType="voice:VoiceModelsViewModel" Classes="business-surface">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.extractor-state">
+      <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.extractor-state.ready">
+      <Setter Property="Foreground" Value="{DynamicResource WorkbenchAppearanceActive}" />
+    </Style>
+    <Style Selector="Grid.model-fields TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="Grid.model-header TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource PreviewMuted}" />
+    </Style>
+    <Style Selector="Border.model-badge">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
+    </Style>
+    <Style Selector="Border.model-badge.incompatible">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchSectionHover}" />
+    </Style>
+    <Style Selector="Border.model-badge.incompatible TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource WorkbenchAppearanceInactive}" />
+    </Style>
+    <Style Selector="Button.model-action">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="9,4" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}" />
+    </Style>
+    <Style Selector="Grid.compact, TextBlock.compact">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <ContainerQuery Name="VoiceVersions" Query="max-width: 719">
+      <Style Selector="Grid.wide, TextBlock.wide, Border.wide">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="Grid.compact, TextBlock.compact">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+      <Style Selector="StackPanel.version-actions">
+        <Setter Property="Grid.RowSpan" Value="2" />
+      </Style>
+      <Style Selector="Button.version">
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+    </ContainerQuery>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,*" Container.Name="VoiceVersions" Container.Sizing="Width">
+    <StackPanel Spacing="8" Margin="4,2,4,8">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Button Name="VoiceManageExtractor" Command="{Binding Extractor.ManageCommand}"
+                Height="32" Padding="8,4" Background="Transparent" BorderBrush="{DynamicResource PreviewBorder}"
+                ToolTip.Tip="{Loc Key=Settings.SpeechModelsManage}" AutomationProperties.Name="{Loc Key=Settings.SpeechModelsManage}">
+          <Grid ColumnDefinitions="16,*,Auto,Auto,14" ColumnSpacing="7">
+            <icons:MaterialIcon Kind="Chip" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
+            <TextBlock Name="VoiceExtractorName" Grid.Column="1" Text="{Binding Extractor.Name}" FontWeight="SemiBold"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Extractor.Name}" />
+            <TextBlock Grid.Column="2" Classes="field wide" Text="{Binding Extractor.Size}" VerticalAlignment="Center" />
+            <TextBlock Name="VoiceExtractorStatus" Grid.Column="3" Classes="extractor-state" Classes.ready="{Binding Extractor.IsReady}"
+                       Text="{Binding Extractor.Status}" VerticalAlignment="Center" IsVisible="{Binding !Extractor.IsTransferring}" />
+            <icons:MaterialIcon Grid.Column="4" Kind="ChevronDown" Width="14" Height="14" Foreground="{DynamicResource PreviewMuted}" />
+          </Grid>
+        </Button>
+        <Button Grid.Column="1" Name="VoiceTrainModel" Height="32" Classes="accent"
+                Command="{Binding OpenTrainingCommand}" AutomationProperties.Name="{Binding TrainLabel}">
+          <Button.IsVisible>
+            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+              <Binding Path="Extractor.IsReady" />
+              <Binding Path="Training.IsRunning" />
+              <Binding Path="Training.HasError" />
+            </MultiBinding>
+          </Button.IsVisible>
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <icons:MaterialIcon Kind="Plus" Width="16" Height="16" IsVisible="{Binding !Training.IsRunning}" />
+            <TextBlock Text="{Binding TrainLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Extractor.CanInstall}">
+        <TextBlock Classes="field compact" Text="{Binding Extractor.Size}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+          <Button Name="VoiceImportExtractor" Command="{Binding Extractor.ImportCommand}" Content="{Loc Key=Settings.McpSpeechImport}" />
+          <Button Name="VoiceDownloadExtractor" Classes="accent" Content="{Binding Extractor.DownloadLabel}"
+                  Command="{Binding Extractor.DownloadCommand}" />
+        </StackPanel>
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Extractor.IsTransferring}">
+        <TextBlock Text="{Binding Extractor.Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        <Button Name="VoiceCancelDownload" Grid.Column="1" Command="{Binding Extractor.CancelCommand}" Content="{Loc Key=Workbench.Cancel}" />
+      </Grid>
+      <ProgressBar Height="4" IsVisible="{Binding Extractor.IsBusy}" Value="{Binding Extractor.Progress}"
+                   IsIndeterminate="{Binding Extractor.IsIndeterminate}" Maximum="100" />
+      <TextBlock IsVisible="{Binding Extractor.HasError}" Text="{Binding Extractor.Error}" TextWrapping="Wrap"
+                 Foreground="{DynamicResource PreviewError}" />
+      <TextBlock IsVisible="{Binding HasPausedModel}" Text="{Loc Key=EffectLibrary.VoicePausedHint}"
+                 TextWrapping="Wrap" Foreground="{DynamicResource WorkbenchAppearanceInactive}" />
+      <StackPanel Spacing="4" IsVisible="{Binding Training.IsRunning}">
+        <TextBlock Text="{Binding Training.Status}" TextWrapping="Wrap" />
+        <ProgressBar Height="4" Maximum="1" Value="{Binding Training.Progress}" IsIndeterminate="{Binding Training.IsIndeterminate}" />
+      </StackPanel>
+    </StackPanel>
+    <Border Grid.Row="1" Classes="wide" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1"
+            IsHitTestVisible="False">
+      <Grid Name="VoiceModelsHeader" ColumnDefinitions="1.55*,4.45*,144" Classes="model-header" Margin="4,6" IsVisible="{Binding HasModels}">
+        <TextBlock Text="{Loc Key=EffectLibrary.VoiceVersionColumn}" />
+        <Grid Grid.Column="1" ColumnDefinitions="*,0.75*,1.05*,1.65*">
+          <TextBlock Text="{Loc Key=EffectLibrary.VoiceExtractorColumn}" />
+          <TextBlock Grid.Column="1" Text="{Loc Key=EffectLibrary.VoiceSamplesColumn}" />
+          <TextBlock Grid.Column="2" Text="{Loc Key=EffectLibrary.VoiceScoreColumn}" />
+          <TextBlock Grid.Column="3" Text="{Loc Key=EffectLibrary.VoiceCreatedColumn}" />
+        </Grid>
+        <TextBlock Grid.Column="2" Text="{Loc Key=EffectLibrary.VoiceActions}" HorizontalAlignment="Right" Margin="0,0,8,0" />
+      </Grid>
+    </Border>
+    <TextBlock Grid.Row="2" IsVisible="{Binding !HasModels}" Text="{Loc Key=EffectLibrary.VoiceNoModels}"
+               VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource PreviewMuted}" />
+    <ListBox Name="VoiceModels" Grid.Row="2" Classes="library-list" ItemsSource="{Binding Rows}" IsVisible="{Binding HasModels}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceModelsTab}"
+             Background="Transparent" BorderThickness="0" Padding="0">
+      <ListBox.Styles>
+        <Style Selector="ListBox.library-list ListBoxItem">
+          <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+          <Setter Property="Padding" Value="0" />
+          <Setter Property="Margin" Value="0" />
+          <Setter Property="BorderThickness" Value="0" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="voice:VoiceModelRow">
+          <Border Padding="4,9" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1">
+            <Grid ColumnDefinitions="1.55*,4.45*,144" RowDefinitions="Auto,Auto,Auto">
+              <Button Name="VoiceVersionDetails" Classes="version" AutomationProperties.Name="{Binding Version}"
+                      Background="Transparent" BorderThickness="0" Padding="0"
+                      MinHeight="24" VerticalAlignment="Center" Click="OnDetails" ToolTip.Tip="{Loc Key=EffectLibrary.VoiceDetails}">
+                <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                  <TextBlock Text="{Binding Version}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Classes="model-badge" Classes.incompatible="{Binding !IsCompatible}"
+                          IsVisible="{Binding ShowBadge}" ToolTip.Tip="{Binding Status}" CornerRadius="4" Padding="5,1">
+                    <StackPanel Orientation="Horizontal" Spacing="3">
+                      <icons:MaterialIcon Kind="Check" Width="13" Height="13" IsVisible="{Binding IsCompatible}"
+                                          Foreground="{DynamicResource WorkbenchDockActiveForeground}" />
+                      <TextBlock Name="VoiceVersionStatus" Text="{Binding Badge}" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Grid.Column="2" Classes="field compact" Text="{Binding Created}" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Created}" />
+                </Grid>
+              </Button>
+              <Grid Grid.Column="1" Name="VoiceModelWide" Classes="model-fields wide" VerticalAlignment="Center" ColumnDefinitions="*,0.75*,1.05*,1.65*">
+                <TextBlock Text="{Binding ShortExtractorName}" ToolTip.Tip="{Binding ExtractorName}" />
+                <TextBlock Grid.Column="1" Text="{Binding SampleTotal}" />
+                <TextBlock Grid.Column="2" Text="{Binding Score}" ToolTip.Tip="{Binding Consistency}" />
+                <TextBlock Grid.Column="3" Text="{Binding Created}" ToolTip.Tip="{Binding Created}" Foreground="{DynamicResource PreviewMuted}" />
+              </Grid>
+              <Grid Grid.Row="1" Grid.ColumnSpan="2" Name="VoiceModelCompact" Classes="compact"
+                    ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="0,2,4,0">
+                <TextBlock Classes="field" Text="{Binding ShortExtractorName}" TextTrimming="CharacterEllipsis" MaxWidth="110"
+                           ToolTip.Tip="{Binding ExtractorName}" />
+                <TextBlock Grid.Column="1" Classes="field" Text="{Binding SampleCount}" />
+                <TextBlock Grid.Column="2" Classes="field" Text="{Binding CompactConsistency}" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding Consistency}" />
+              </Grid>
+              <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="field" IsVisible="{Binding SamplesChanged}"
+                         Text="{Loc Key=EffectLibrary.VoiceSamplesChanged}" TextWrapping="Wrap" />
+              <StackPanel Grid.Column="2" Classes="version-actions" Orientation="Horizontal" Spacing="6"
+                          VerticalAlignment="Center" HorizontalAlignment="Right">
+                <Button Name="VoiceApplyModel" Classes="model-action" Content="{Binding ApplyLabel}" IsVisible="{Binding !ShowSwitch}"
+                        Command="{Binding ApplyCommand}" CommandParameter="{Binding}" />
+                <Button Name="VoiceSwitchExtractor" Classes="model-action" Content="{Loc Key=EffectLibrary.VoiceSwitchExtractor}"
+                        IsVisible="{Binding ShowSwitch}" Command="{Binding ManageExtractorCommand}"
+                        ToolTip.Tip="{Loc Key=EffectLibrary.VoiceIncompatibleHint}" />
+                <Button Name="VoiceModelActions" Classes="icon-button" Width="32" Height="32"
+                        Background="Transparent" Foreground="{DynamicResource PreviewMuted}" VerticalAlignment="Center"
+                        ToolTip.Tip="{Loc Key=EffectLibrary.VoiceModelActions}" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceModelActions}">
+                  <icons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" />
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="{Loc Key=EffectLibrary.VoiceDetails}" Click="OnDetails">
+                        <MenuItem.Icon><icons:MaterialIcon Kind="InformationOutline" Width="16" Height="16" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="{Loc Key=EffectLibrary.VoiceExportModel}" Command="{Binding ExportCommand}" CommandParameter="{Binding}">
+                        <MenuItem.Icon><icons:MaterialIcon Kind="Export" Width="16" Height="16" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="{Loc Key=Workbench.Delete}" Command="{Binding RemoveCommand}" CommandParameter="{Binding}"
+                                Foreground="{DynamicResource PreviewError}">
+                        <MenuItem.Icon><icons:MaterialIcon Kind="DeleteOutline" Width="16" Height="16" Foreground="{DynamicResource PreviewError}" /></MenuItem.Icon>
+                      </MenuItem>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </Grid>
+</UserControl>

@@ -4,8 +4,11 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings.Speakers;
+using AegiNext.Desktop.Settings.SpeechAnalysis;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
+using Avalonia.Controls;
 using Avalonia.Threading;
 
 namespace AegiNext.Desktop.EffectLibrary.Voices;
@@ -13,6 +16,9 @@ namespace AegiNext.Desktop.EffectLibrary.Voices;
 internal sealed class VoiceLibraryController : IDisposable
 {
     private readonly VoiceLibraryViewModel model;
+    private readonly EffectLibraryWindow owner;
+    private readonly Action<Window>? registerWindow;
+    private readonly SpeakerModelStore speakerModels;
     private readonly DesktopApplicationContext context;
     private readonly IWorkbenchDialogService dialogs;
     private readonly WorkbenchSession? session;
@@ -23,10 +29,14 @@ internal sealed class VoiceLibraryController : IDisposable
     private Task audition = Task.CompletedTask;
     private bool disposed;
 
-    internal VoiceLibraryController(VoiceLibraryViewModel model, DesktopApplicationContext context,
-        IWorkbenchDialogService dialogs, WorkbenchSession? session, Func<Task> export)
+    internal VoiceLibraryController(EffectLibraryWindow owner, DesktopApplicationContext context,
+        IWorkbenchDialogService dialogs, WorkbenchSession? session, Action<Window>? registerWindow,
+        Func<Guid, string?, Guid?, Task> export)
     {
-        this.model = model;
+        this.owner = owner;
+        this.registerWindow = registerWindow;
+        model = owner.ViewModel.Voices;
+        speakerModels = new(context.PreferencesStore.DirectoryPath);
         this.context = context;
         this.dialogs = dialogs;
         this.session = session;
@@ -37,9 +47,19 @@ internal sealed class VoiceLibraryController : IDisposable
         model.Enroll = (source, role) => RunAsync(token => EnrollAsync(source, role, token));
         model.Remove = (role, sample) => RunAsync(token => RemoveAsync(role, sample, token));
         model.Audition = ToggleAuditionAsync;
-        model.Export = () => RunAsync(_ => export());
+        model.Export = (roleId, sampleHash, modelId) => RunAsync(_ => export(roleId, sampleHash, modelId));
+        model.Models.Apply = row => RunAsync(token => ApplyModelAsync(row, token));
+        model.Models.Remove = row => RunAsync(token => RemoveModelAsync(row, token));
+        model.Models.Training.Service = context.VoiceTraining;
+        model.Models.OpenTraining = ShowTrainingAsync;
+        model.Models.Extractor.ChooseFile = () => dialogs.OpenFileAsync("VoiceExtractorFile", "VoiceExtractorOnnx", ["*.onnx"]);
+        model.Models.Extractor.Manage = ShowManagerAsync;
+        model.Models.Extractor.Installed = context.NotifySpeakerModelChanged;
+        model.Models.Extractor.Attach(speakerModels);
+        context.Tasks.Changed += OnTasksChanged;
         model.PropertyChanged += OnRoleSelectionChanged;
         context.SpeakerLibraryChanged += OnLibraryChanged;
+        context.SpeakerModelChanged += OnSpeakerModelChanged;
         context.BusyChanged += OnAvailabilityChanged;
         if (session is { } active)
         {
@@ -52,7 +72,75 @@ internal sealed class VoiceLibraryController : IDisposable
         RefreshAvailability();
     }
 
-    internal Task Completion => Task.WhenAll(operation, audition);
+    internal Task Completion => Task.WhenAll(operation, audition, model.Models.Extractor.Completion,
+        model.Models.Extractor.ManageCommand.ExecutionTask ?? Task.CompletedTask,
+        model.Models.OpenTrainingCommand.ExecutionTask ?? Task.CompletedTask);
+
+    private void OnTasksChanged(object? sender, EventArgs args)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!disposed)
+            {
+                model.Models.RefreshStatus();
+            }
+        });
+    }
+
+    private async Task ShowTrainingAsync()
+    {
+        StopAudition();
+        model.Models.RefreshStatus();
+        var dialog = new VoiceTrainingWindow(model.Models.Training) { RequestedThemeVariant = owner.ActualThemeVariant };
+        registerWindow?.Invoke(dialog);
+        try
+        {
+            await dialog.ShowDialog(owner);
+        }
+        finally
+        {
+            StopAudition();
+        }
+    }
+
+    private async Task ShowManagerAsync()
+    {
+        using var manager = new SpeechModelManagerViewModel(new(context.PreferencesStore.DirectoryPath), speakerModels,
+            () => context.EffectLibrary.Snapshot.Voices, context.NotifySpeakerModelChanged);
+        if (!manager.TryOpenDialog())
+        {
+            return;
+        }
+        try
+        {
+            manager.SelectedCategory = manager.Categories.First(item => item.SpeakerKind == SpeakerModelKind.EMBEDDING);
+            var dialog = new SpeechModelManagerWindow(manager) { RequestedThemeVariant = owner.ActualThemeVariant };
+            registerWindow?.Invoke(dialog);
+            await dialog.ShowDialog(owner);
+        }
+        finally
+        {
+            manager.CloseDialog();
+            await manager.Completion;
+        }
+    }
+
+    private Task ApplyModelAsync(VoiceModelRow row, CancellationToken token)
+    {
+        return context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.ApplyVoiceModelAsync(
+            row.Model.SpeakerId, row.IsActive ? null : row.Model.Id, token), reportError: false);
+    }
+
+    private async Task RemoveModelAsync(VoiceModelRow row, CancellationToken token)
+    {
+        var key = row.IsActive ? "EffectLibrary.VoiceRemoveAppliedModelConfirm" : "EffectLibrary.VoiceRemoveModelConfirm";
+        if (await dialogs.ConfirmVoiceDeletionAsync(key, $"{model.SelectedName} · {row.Version}", token))
+        {
+            token.ThrowIfCancellationRequested();
+            await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RemoveVoiceModelAsync(
+                row.Model.SpeakerId, row.Model.Id, token), reportError: false);
+        }
+    }
 
     private void RefreshAvailability()
     {
@@ -95,9 +183,22 @@ internal sealed class VoiceLibraryController : IDisposable
         }
     }
 
+    private void OnSpeakerModelChanged(object? sender, EventArgs args)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnSpeakerModelChanged(sender, args));
+        }
+        else if (!disposed && !model.IsSamplesTab)
+        {
+            model.Models.RefreshExtractor();
+        }
+    }
+
     private void OnRoleSelectionChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(model.Samples) && auditionRole.HasValue &&
+        if (args.PropertyName == nameof(model.IsSamplesTab) ||
+            args.PropertyName == nameof(model.Samples) && auditionRole.HasValue &&
             (auditionRole != model.CurrentRole?.Speaker.Id || model.PlayingSample is null))
         {
             StopAudition();
@@ -366,7 +467,9 @@ internal sealed class VoiceLibraryController : IDisposable
         StopAudition();
         lifetime.Cancel();
         lifetime.Dispose();
+        context.Tasks.Changed -= OnTasksChanged;
         context.SpeakerLibraryChanged -= OnLibraryChanged;
+        context.SpeakerModelChanged -= OnSpeakerModelChanged;
         context.BusyChanged -= OnAvailabilityChanged;
         if (session is { } active)
         {
@@ -384,5 +487,10 @@ internal sealed class VoiceLibraryController : IDisposable
         model.Remove = null;
         model.Audition = null;
         model.Export = null;
+        model.Models.Extractor.Dispose();
+        model.Models.OpenTraining = null;
+        model.Models.Apply = null;
+        model.Models.Remove = null;
+        model.Models.Training.Service = null;
     }
 }

@@ -25,11 +25,13 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     private Exception? migrationError;
     private bool isBusy;
     private bool externalBusy;
+    private int selectedTab;
     private bool canUseRange;
     private bool canUseUtterance;
 
     public VoiceLibraryViewModel()
     {
+        Models = new(this);
         CreateCommand = new AsyncRelayCommand(async () =>
         {
             if (await PrepareToLeaveAsync() && Create is { } create)
@@ -51,7 +53,9 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         AuditionCommand = new AsyncRelayCommand<VoiceSampleRow>(sample => Audition!(sample!, null),
             sample => Audition is not null && !IsBusy && sample is not null && Samples.Contains(sample),
             AsyncRelayCommandOptions.AllowConcurrentExecutions);
-        ExportCommand = new AsyncRelayCommand(() => Export!(), () => Export is not null && !IsBusy && !externalBusy);
+        ExportCommand = new AsyncRelayCommand(() => Export!(CurrentRole!.Speaker.Id, null, null), () => CanExport);
+        ExportSampleCommand = new AsyncRelayCommand<VoiceSampleRow>(sample => Export!(CurrentRole!.Speaker.Id, sample!.Clip.Sha256, null),
+            sample => CanExport && sample is not null && Samples.Contains(sample));
         ClearSearchCommand = new RelayCommand(() => SearchText = string.Empty);
     }
 
@@ -65,7 +69,8 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     internal Func<SpeakerVoiceOriginKind, SpeakerVoiceProfile, Task>? Enroll { get; set; }
     internal Func<SpeakerVoiceProfile, VoiceSampleRow?, Task>? Remove { get; set; }
     internal Func<VoiceSampleRow, MediaTime?, Task>? Audition { get; set; }
-    internal Func<Task>? Export { get; set; }
+    internal Func<Guid, string?, Guid?, Task>? Export { get; set; }
+    internal bool CanExport => HasSelection && Export is not null && !IsBusy && !externalBusy;
     internal SpeakerVoiceProfile? CurrentRole => profiles.FirstOrDefault(role => role.Speaker.Id == selectedId);
     internal string? PlayingSample => playingSample?.Clip.Sha256;
     private bool ValidRoleName
@@ -98,6 +103,24 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     public IAsyncRelayCommand RemoveSampleCommand { get; }
     public IAsyncRelayCommand AuditionCommand { get; }
     public IAsyncRelayCommand ExportCommand { get; }
+    public IAsyncRelayCommand ExportSampleCommand { get; }
+    public VoiceModelsViewModel Models { get; }
+    public bool IsSamplesTab => selectedTab == 0;
+    public int SelectedTab
+    {
+        get => selectedTab;
+        set
+        {
+            if (value is 0 or 1 && SetProperty(ref selectedTab, value))
+            {
+                OnPropertyChanged(nameof(IsSamplesTab));
+                if (!IsSamplesTab)
+                {
+                    Models.RefreshExtractor();
+                }
+            }
+        }
+    }
     public IRelayCommand ClearSearchCommand { get; }
     public IReadOnlyList<SpeakerVoiceProfile> Roles { get; private set; } = [];
     public IReadOnlyList<VoiceSampleRow> Samples { get; private set; } = [];
@@ -304,6 +327,7 @@ public sealed class VoiceLibraryViewModel : ObservableObject
 
     internal void RefreshLanguage()
     {
+        Models.RefreshLanguage();
         OnPropertyChanged(nameof(EmptyLabel));
         OnPropertyChanged(nameof(Error));
         foreach (var sample in Samples)
@@ -377,6 +401,7 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         Samples = role?.Samples.OrderBy(clip => clip.AddedAtUtc).ThenBy(clip => clip.Sha256, StringComparer.Ordinal)
             .Select(clip => new VoiceSampleRow(clip, this)).ToArray() ?? [];
         SetPlaying(PlayingSample);
+        Models.UpdateRole(role);
         OnPropertyChanged(nameof(SelectedRole));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(HasSamples));
@@ -399,5 +424,7 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         RemoveSampleCommand.NotifyCanExecuteChanged();
         AuditionCommand.NotifyCanExecuteChanged();
         ExportCommand.NotifyCanExecuteChanged();
+        ExportSampleCommand.NotifyCanExecuteChanged();
+        Models.RefreshCommands();
     }
 }

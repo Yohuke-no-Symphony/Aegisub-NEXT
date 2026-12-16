@@ -9,14 +9,14 @@ internal sealed partial class WindowWorkbenchDialogService
     /// <summary>Use the saved snapshot to select the material to be exported. The file selection is part of the export dialog box. Return to the previous state to cancel the current export process.</summary>
     public async Task<bool> ShowEffectLibraryExportAsync(EffectLibrarySnapshot snapshot,
         Func<EffectLibraryExportRequest, IWorkbenchDialogService, CancellationToken, Task<bool>> exportAsync,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, VoiceExportSelection? selection = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(exportAsync);
         cancellationToken.ThrowIfCancellationRequested();
         IWorkbenchDialogService? scopedDialogs = null;
         await using var model = new EffectLibraryExportDialogViewModel(snapshot,
-            (request, token) => exportAsync(request, scopedDialogs!, token), cancellationToken);
+            (request, token) => exportAsync(request, scopedDialogs!, token), cancellationToken, selection);
         var dialog = new EffectLibraryExportDialog(model, registerWindow);
         scopedDialogs = new WindowWorkbenchDialogService(dialog, storageProvider, registerWindow);
         try

@@ -37,7 +37,7 @@
     <GridSplitter Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
     <Border Grid.Column="2" Classes="card" IsVisible="{Binding HasDraft}" />
     <ScrollViewer Grid.Column="2" Margin="1,9" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
-      <StackPanel Name="ExportPresetEditor" Margin="8,0" IsVisible="{Binding HasDraft}" IsEnabled="{Binding CanEdit}" Spacing="{StaticResource WorkbenchGapSmall}">
+      <StackPanel Name="ExportPresetEditor" Margin="8,0,16,0" IsVisible="{Binding HasDraft}" IsEnabled="{Binding CanEdit}" Spacing="{StaticResource WorkbenchGapSmall}">
         <TextBlock Text="{Loc Key=Settings.Name}" Classes="field" />
         <TextBox Name="ExportPresetNameInput" Text="{Binding Name, Mode=TwoWay}" MaxLength="128" />
         <controls:VideoExportSettingsEditor Name="VideoSettingsEditor" />

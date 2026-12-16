@@ -32,7 +32,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
 
     internal EffectLibraryExportDialogViewModel(EffectLibrarySnapshot snapshot,
         Func<EffectLibraryExportRequest, CancellationToken, Task<bool>> exportAsync,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, VoiceExportSelection? selection = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(exportAsync);
@@ -47,8 +47,8 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         builtinRoot = new("EffectLibrary.BuiltIn", [.. BuiltinEffectScripts.Templates.Select(template => new EffectLibraryExportNode(template))]);
         personalRoots = [StyleRoot, EffectRoot, voiceRoot, exportPresetRoot];
         sourceRoots = [EffectRoot, builtinRoot];
-        leaves = [.. personalRoots.SelectMany(root => root.AllChildren)];
-        allNodes = [.. personalRoots, builtinRoot, .. leaves, .. builtinRoot.AllChildren];
+        leaves = [.. personalRoots.SelectMany(root => root.Leaves)];
+        allNodes = [.. personalRoots.Append(builtinRoot).SelectMany(root => root.Subtree)];
         exportFormats = [package, independent, source];
         ExportSelectedCommand = new(ExportAsync, () => CanExportSelected);
         SelectAllCommand = new(SelectAll, () => CanInteract && SelectedCount < TotalCount);
@@ -59,6 +59,14 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             node.SelectionRequested += OnSelectionRequested;
             node.SetEnabled(CanInteract);
         }
+        if (selection is not null)
+        {
+            foreach (var node in leaves.Where(selection.Matches))
+            {
+                node.SetSelected(true);
+            }
+        }
+        NotifySelection();
         Localization.LanguageChanged += OnLanguageChanged;
     }
 
@@ -165,7 +173,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
                 node.SetSelected(false);
             }
         }
-        leaves = [.. Roots.SelectMany(root => root.AllChildren)];
+        leaves = [.. Roots.SelectMany(root => root.Leaves)];
         foreach (var root in Roots)
         {
             root.ApplySearch(searchText.Trim());
@@ -183,7 +191,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         }
         if (node.IsGroup)
         {
-            foreach (var child in node.Children)
+            foreach (var child in node.Leaves.Where(child => child.MatchesSearch))
             {
                 child.SetSelected(selected);
             }
@@ -221,9 +229,9 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
 
     private void NotifySelection()
     {
-        foreach (var root in Roots)
+        foreach (var group in allNodes.Reverse().Where(node => node.IsGroup))
         {
-            root.NotifySelection();
+            group.NotifySelection();
         }
         var allowSource = !allNodes.Any(node => !node.IsGroup && node.Effect is null && node.IsChecked == true);
         var formatsChanged = ExportFormats.Contains(source) != allowSource;
@@ -288,7 +296,8 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
             [.. leaves.Where(node => node.Effect is not null && node.IsChecked == true).Select(node => node.Effect!)], selectedFormat,
             IncludeFonts: !ExcludeFonts)
         {
-            Voices = [.. leaves.Where(node => node.Voice is not null && node.IsChecked == true).Select(node => node.Voice!)],
+            Voices = [.. leaves.Where(node => node.Voice is not null && node.IsChecked == true).GroupBy(node => node.Voice!.Speaker.Id)
+                .Select(EffectLibraryExportNode.SelectedVoice)],
             ExportPresets = [.. leaves.Where(node => node.ExportPreset is not null && node.IsChecked == true).Select(node => node.ExportPreset!)]
         };
         var token = cancellation.Token;
@@ -359,9 +368,12 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         {
             format.RefreshLanguage();
         }
-        if (IsSourceFormat && HasSearchText)
+        if (HasSearchText)
         {
-            builtinRoot.ApplySearch(searchText.Trim());
+            foreach (var root in Roots)
+            {
+                root.ApplySearch(searchText.Trim());
+            }
             OnPropertyChanged(nameof(VisibleCount));
             OnPropertyChanged(nameof(HiddenSelectedCount));
             OnPropertyChanged(nameof(HasNoMatches));

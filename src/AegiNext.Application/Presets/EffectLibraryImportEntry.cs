@@ -16,6 +16,7 @@ internal sealed record EffectLibraryImportEntry
     internal EffectScriptPreset? Effect { get; init; }
     internal SpeakerVoiceProfile? Voice { get; init; }
     internal VideoExportPreset? ExportPreset { get; init; }
+    internal bool HasVoiceModelConflict { get; init; }
     internal bool HasEffectName { get; init; }
     internal Guid? ExternalId { get; init; }
     internal string? DslId { get; init; }

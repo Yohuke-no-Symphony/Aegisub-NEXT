@@ -56,7 +56,7 @@ internal static class TargetSpeakerExtraction
                     {
                         continue;
                     }
-                    var candidates = library.Rank(embedding);
+                    var candidates = library.Search.TopTwo(embedding);
                     var score = candidates[0].Score;
                     var rival = candidates.Length > 1 ? candidates[1].Score : -1;
                     if (score < SpeakerRecognitionPolicy.STEM_MINIMUM || candidates[0].RoleId != roleId)
@@ -77,13 +77,13 @@ internal static class TargetSpeakerExtraction
                     evidence.Observe(embedding, to - from);
                 }
             }
-            var ranked = library.Rank(evidence.Embedding);
+            var ranked = library.Rank(evidence.Embedding, out var samples);
             speakers.Add(new(SpeakerInferenceWorker.SpeakerId(index), roleId, reference.Reference.Name,
-                ranked.FirstOrDefault(candidate => candidate.RoleId == roleId)?.Score)
+                ranked.FirstOrDefault(candidate => candidate.RoleId == roleId)?.Score ?? library.Search.Score(evidence.Embedding, roleId))
             {
                 IdentitySource = "target",
-                Candidates = ranked.Take(2).ToArray(),
-                SampleEvidence = library.SampleEvidence(evidence.Embedding, ranked.Take(2)),
+                Candidates = ranked,
+                SampleEvidence = samples,
                 EvidenceCount = evidence.Observations.Count,
                 EvidenceSamples = evidence.EvidenceSamples
             });

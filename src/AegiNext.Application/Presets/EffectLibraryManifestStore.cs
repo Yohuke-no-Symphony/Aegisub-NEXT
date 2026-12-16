@@ -52,7 +52,7 @@ internal static class EffectLibraryManifestStore
                 throw new JsonException("The effect library manifest must be a JSON object.");
             }
             RejectDuplicateKeys(document.RootElement);
-            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is < 1 or > 5)
+            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is < 1 or > 6)
             {
                 throw new InvalidDataException("The effect library manifest version is invalid.");
             }
@@ -86,7 +86,7 @@ internal static class EffectLibraryManifestStore
 
     private static void Validate(EffectLibraryManifest manifest)
     {
-        if (manifest.Version is < 2 or > 5 || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
+        if (manifest.Version is < 2 or > 6 || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
             (manifest.Version == 2 ? !manifest.Voices.IsDefault || manifest.LegacyVoicesMigrated : manifest.Voices.IsDefault) ||
             (manifest.Version >= 4 ? manifest.ExportPresets.IsDefault : !manifest.ExportPresets.IsDefault) ||
             manifest.Styles.Length > 256 || manifest.Effects.Length > 512)
@@ -128,7 +128,7 @@ internal static class EffectLibraryManifestStore
         }
         if (!manifest.Voices.IsDefault)
         {
-            SpeakerVoiceContent.ValidateReferences(manifest.Voices, expectOrigins: manifest.Version == 5);
+            SpeakerVoiceContent.ValidateReferences(manifest.Voices, expectOrigins: manifest.Version == 5, extended: manifest.Version == 6);
         }
         if (!manifest.ExportPresets.IsDefault)
         {

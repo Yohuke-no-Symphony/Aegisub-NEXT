@@ -42,7 +42,7 @@ public sealed class EffectLibraryTransferService
         long inputBytes = 0;
         var inputFonts = new Dictionary<string, FontFamilyBundle>(StringComparer.OrdinalIgnoreCase);
         var inputFontData = new Dictionary<string, ImmutableArray<byte>>(StringComparer.Ordinal);
-        var inputVoiceData = new Dictionary<string, SpeakerVoiceClip>(StringComparer.Ordinal);
+        var voiceImport = new EffectLibraryVoiceImport(captured.Voices);
         foreach (var path in inputs)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -102,8 +102,10 @@ public sealed class EffectLibraryTransferService
                     }
                     foreach (var voice in package.Voices)
                     {
-                        var entry = VoiceEntry(voice, sourceName, inputVoiceData, ref inputBytes);
-                        AddInput(entries, entry, ref inputBytes);
+                        foreach (var entry in voiceImport.Capture(voice, sourceName, ref inputBytes))
+                        {
+                            AddInput(entries, entry, ref inputBytes);
+                        }
                     }
                     foreach (var preset in package.ExportPresets.Presets)
                     {
@@ -142,7 +144,9 @@ public sealed class EffectLibraryTransferService
         {
             var decision = choices[row.Index];
             if (decision == EffectLibraryImportDecision.IMPORT && !row.CanImport ||
-                decision == EffectLibraryImportDecision.REPLACE && !row.CanReplace)
+                decision == EffectLibraryImportDecision.REPLACE && !row.CanReplace ||
+                decision == EffectLibraryImportDecision.MERGE_PROFILE && !row.CanMergeProfile ||
+                decision == EffectLibraryImportDecision.AS_NEW_VERSION && !row.CanImportAsNewVersion)
             {
                 throw new InvalidDataException("The selected operation is not allowed for this import operation.");
             }
@@ -182,7 +186,7 @@ public sealed class EffectLibraryTransferService
         return EffectScriptPresetStore.WritePresetAsync(preset, path, beforeCommit, cancellationToken);
     }
 
-    /// <summary>Export an independent .aegivoice file containing the characters and all voice samples.</summary>
+    /// <summary>Export an independent .aegivoice file containing a role and its selected voice samples and model versions.</summary>
     public Task ExportVoiceAsync(SpeakerVoiceProfile voice, string path, Action? beforeCommit = null,
         CancellationToken cancellationToken = default)
     {
@@ -424,7 +428,7 @@ public sealed class EffectLibraryTransferService
         };
         if (entry.Voice is { } voice)
         {
-            return AnalyzeVoiceRow(row, voice, snapshot.Voices);
+            return AnalyzeVoiceRow(row, voice, snapshot.Voices, entry.HasVoiceModelConflict);
         }
         if (entry.Kind == EffectLibraryItemKind.EFFECT && BuiltinEffectScripts.Templates.FirstOrDefault(template =>
                 template.Script.Id == entry.DslId) is { } builtin)
@@ -498,9 +502,14 @@ public sealed class EffectLibraryTransferService
     }
 
     private static EffectLibraryImportRow AnalyzeVoiceRow(EffectLibraryImportRow row, SpeakerVoiceProfile incoming,
-        ImmutableArray<SpeakerVoiceProfile> existing)
+        ImmutableArray<SpeakerVoiceProfile> existing, bool hasModelConflict)
     {
+        row = row with { VoiceSampleCount = incoming.Samples.Length, VoiceModelCount = incoming.Models.Length };
         var target = existing.FirstOrDefault(voice => voice.Speaker.Id == incoming.Speaker.Id);
+        if (incoming.IsPartial)
+        {
+            return EffectLibraryVoiceImport.AnalyzePartial(row, incoming, target, hasModelConflict);
+        }
         if (target is null)
         {
             return row with { Status = EffectLibraryImportStatus.NEW, CanImport = true };
@@ -522,7 +531,8 @@ public sealed class EffectLibraryTransferService
         var keys = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var index = 0; index < rows.Length; index++)
         {
-            if (rows[index].ConflictReason is EffectLibraryImportConflictReason.MULTIPLE_TARGETS or EffectLibraryImportConflictReason.BUILTIN_READ_ONLY ||
+            if (entries[index].Voice is { IsPartial: true } ||
+                rows[index].ConflictReason is EffectLibraryImportConflictReason.MULTIPLE_TARGETS or EffectLibraryImportConflictReason.BUILTIN_READ_ONLY ||
                 rows[index].TargetId is null && rows[index].Status == EffectLibraryImportStatus.IDENTICAL)
             {
                 continue;
@@ -625,12 +635,12 @@ public sealed class EffectLibraryTransferService
         var styles = current.Styles.Presets;
         var effects = current.Effects.Presets;
         var fonts = current.FontFamilies;
-        var voices = current.Voices;
+        var voices = EffectLibraryVoiceImport.Merge(current.Voices, plan, choices);
         var exports = current.ExportPresets.Presets;
         foreach (var row in plan.Rows)
         {
             var decision = choices[row.Index];
-            if (decision == EffectLibraryImportDecision.SKIP)
+            if (decision == EffectLibraryImportDecision.SKIP || row.Kind == EffectLibraryItemKind.VOICE)
             {
                 continue;
             }
@@ -651,12 +661,6 @@ public sealed class EffectLibraryTransferService
                     var target = styles.Single(item => item.Id == row.TargetId);
                     styles = styles.SetItem(styles.IndexOf(target), preset with { Id = target.Id });
                 }
-            }
-            else if (entry.Voice is { } voice)
-            {
-                voices = decision == EffectLibraryImportDecision.IMPORT
-                    ? voices.Add(voice)
-                    : voices.Replace(voices.Single(item => item.Speaker.Id == row.TargetId), voice);
             }
             else if (entry.ExportPreset is { } export)
             {
@@ -760,38 +764,13 @@ public sealed class EffectLibraryTransferService
         SourceName = sourceName
     };
 
-    private static EffectLibraryImportEntry VoiceEntry(SpeakerVoiceProfile voice, string sourceName,
-        Dictionary<string, SpeakerVoiceClip> audio, ref long inputBytes)
-    {
-        var samples = ImmutableArray.CreateBuilder<SpeakerVoiceClip>(voice.Samples.Length);
-        foreach (var sample in voice.Samples)
-        {
-            if (audio.TryGetValue(sample.Sha256, out var shared))
-            {
-                samples.Add(shared.WithMetadata(sample.AddedAtUtc, sample.Origin));
-                continue;
-            }
-            inputBytes += sample.WavData.Length;
-            SpeakerVoiceContent.RequireBudget(inputBytes);
-            audio.Add(sample.Sha256, sample);
-            samples.Add(sample);
-        }
-        return new()
-        {
-            Kind = EffectLibraryItemKind.VOICE,
-            Voice = voice with { Samples = samples.MoveToImmutable() },
-            ExternalId = voice.Speaker.Id,
-            SourceName = sourceName
-        };
-    }
-
     private static void AddInput(List<EffectLibraryImportEntry> entries, EffectLibraryImportEntry entry, ref long bytes)
     {
         bytes = checked(bytes + (entry.Kind switch
         {
             EffectLibraryItemKind.STYLE => SubtitleStylePresetMetadataStore.Serialize(new() { Presets = [entry.Style!] }).Length,
             EffectLibraryItemKind.VOICE => entry.Voice!.Samples.Sum(sample =>
-                sample.Origin is { } origin ? 384L + origin.FileName.Length * 4L : 128L) + entry.Voice.Speaker.Name.Length * 4L + 128,
+                sample.Origin is { } origin ? 384L + origin.FileName.Length * 4L : 128L) + entry.Voice.Speaker.Name.Length * 4L + entry.Voice.Models.Length * 256L + 128,
             EffectLibraryItemKind.EXPORT_PRESET => VideoExportPresetStore.Serialize(new() { Presets = [entry.ExportPreset!] }).Length,
             _ => entry.HasEffectName ? EffectScriptPresetStore.SerializePreset(entry.Effect!).Length
                 : System.Text.Encoding.UTF8.GetByteCount(entry.Effect!.Source)

@@ -152,31 +152,33 @@ internal sealed partial class WorkbenchSession
             var koumori = preferences.Koumori.Enabled ? KoumoriModelDirectory : null;
             var snapLimit = preferences.Koumori.MaximumSnapMilliseconds;
             var lifetimeToken = lifetime.Token;
+            await applicationContext.Initialization.WaitAsync(lifetimeToken);
+            var voices = applicationContext.EffectLibrary.Snapshot.Voices;
             var work = new SpeakerAnalysisTask(this, async context =>
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, context.CancellationToken);
                 var token = linked.Token;
-                context.ReportProgress(new("SpeechAnalysis.ProgressReferences"));
-                using var references = new McpMediaArtifactBatch(ScratchDirectory);
-                var samples = await applicationContext.EffectLibrary.CaptureVoiceSamplesAsync(references.Stage("voices"), token);
-                if (targets is not null && !targets.IsSubsetOf(samples
-                        .Where(sample => targets.Contains(sample.Speaker.Id) &&
-                            new SpeakerWaveFile(sample.AudioPath).SampleCount >= SpeakerVoxLock.MINIMUM_REFERENCE_SAMPLES)
-                        .Select(sample => sample.Speaker.Id)))
-                {
-                    throw new McpOperationException("speaker_reference_unavailable", Localization.Get("Speaker.ReferenceRequired"));
-                }
                 context.ReportProgress(new("SpeechAnalysis.ProgressLoadModels"));
                 var store = new SpeakerModelStore(PreferencesStore.DirectoryPath);
                 var useVoxLock = extractOverlaps || targets is not null;
                 using var models = await Task.Run(() => store.AcquireActive(requireExtraction: targets is not null, includeExtraction: useVoxLock), token);
                 var paths = new SpeakerAnalysisModels(models.SegmentationPath, models.EmbeddingPath, models.EnrollmentPath,
                     models.ExtractionPath, models.EmbeddingModelId);
-                var request = new SpeakerAnalysisRequest(source.SourcePath, source.Binding.AudioStreamIndex!.Value,
-                    source.Binding.MediaOrigin, range, paths, samples.Select(sample =>
-                        new SpeakerVoiceReference(sample.Speaker.Id, sample.Speaker.Name, sample.AudioPath)).ToArray(),
-                    koumori, ScratchDirectory, context.ReportProgress)
+                var package = store.Catalog.Single(item => item.Id == models.EmbeddingModelId);
+                context.ReportProgress(new("SpeechAnalysis.ProgressReferences"));
+                using var references = new McpMediaArtifactBatch(ScratchDirectory);
+                var snapshot = await SpeakerVoiceSnapshot.PrepareAsync(voices, package, paths.VoxLockEnrollPath is not null,
+                    applicationContext.SpeakerEmbeddings, references.Stage("voices"), token, targets);
+                if (targets is not null && !targets.IsSubsetOf(snapshot.References
+                        .Where(sample => sample.CanUseVoxLock)
+                        .Select(sample => sample.RoleId)))
                 {
+                    throw new McpOperationException("speaker_reference_unavailable", Localization.Get("Speaker.ReferenceRequired"));
+                }
+                var request = new SpeakerAnalysisRequest(source.SourcePath, source.Binding.AudioStreamIndex!.Value,
+                    source.Binding.MediaOrigin, range, paths, snapshot.References, koumori, ScratchDirectory, context.ReportProgress)
+                {
+                    VoiceSnapshot = snapshot,
                     TargetRoleIds = targets?.ToArray(),
                     MaximumSnapMilliseconds = snapLimit,
                     MediaDuration = source.Duration
@@ -215,7 +217,7 @@ internal sealed partial class WorkbenchSession
                     speakerTimingPreview = timingPreview;
                 }
             }
-            var profiles = DocumentSnapshot.Speakers.Concat(SpeakerProfiles).DistinctBy(speaker => speaker.Id).ToDictionary(speaker => speaker.Id);
+            var profiles = DocumentSnapshot.Speakers.Concat(voices.Select(item => item.Speaker)).DistinctBy(speaker => speaker.Id).ToDictionary(speaker => speaker.Id);
             var preview = SpeakerAnalysisPreview.Create(result, range, profiles);
             var previous = speakerAudio;
             speakerAudio = result;

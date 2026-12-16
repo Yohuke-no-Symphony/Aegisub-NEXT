@@ -1,0 +1,96 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:voice="using:AegiNext.Desktop.EffectLibrary.Voices"
+        xmlns:controls="using:AegiNext.Desktop.Controls.Common"
+        xmlns:icons="using:Material.Icons.Avalonia"
+        x:Class="AegiNext.Desktop.EffectLibrary.Voices.VoiceTrainingWindow"
+        x:DataType="voice:VoiceTrainingViewModel"
+        Title="{Loc Key=VoiceTraining.Task}" Classes="business-surface"
+        Width="610" Height="438" MinWidth="500" MinHeight="338" ShowInTaskbar="False"
+        Background="{DynamicResource PreviewBackground}" WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <Style Selector="CheckBox.training-choice /template/ Grid">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ListBox.training-samples ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <controls:WindowTitleBar Name="VoiceTrainingTitleBar" Title="{Loc Key=VoiceTraining.Task}" />
+    <Grid Grid.Row="1" Margin="17,15" RowDefinitions="Auto,*,Auto">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,12">
+        <StackPanel Spacing="3" VerticalAlignment="Center">
+          <TextBlock Name="VoiceTrainingRole" Text="{Binding Name}" FontWeight="SemiBold" FontSize="16"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+          <TextBlock Name="VoiceTrainingBase" Text="{Binding BaseModel}" TextWrapping="Wrap" Classes="field" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Name="VoiceSelectAll" Command="{Binding SelectAllCommand}" Content="{Loc Key=EffectLibrary.ExportSelectAll}" />
+          <Button Name="VoiceSelectNone" Command="{Binding ClearCommand}" Content="{Loc Key=EffectLibrary.ExportSelectNone}" />
+        </StackPanel>
+      </Grid>
+      <ListBox Grid.Row="1" Name="VoiceTrainingSamples" Classes="training-samples" ItemsSource="{Binding Samples}"
+               BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="6" Padding="0" Background="Transparent"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceSamplesTab}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="voice:VoiceTrainingSample">
+            <Border Name="VoiceTrainingRow" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1"
+                    MinHeight="46" Padding="10,6">
+              <Grid ColumnDefinitions="*,Auto,32" ColumnSpacing="10">
+                <CheckBox Name="VoiceSelectSample" Classes="training-choice" IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"
+                          VerticalContentAlignment="Center" AutomationProperties.Name="{Binding Sample.SourceName}">
+                  <StackPanel Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Name="VoiceTrainingSource" Text="{Binding Sample.SourceName}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Sample.SourceName}" />
+                    <TextBlock Name="VoiceTrainingSourceDetails" Text="{Binding Sample.SourceDetails}" Classes="field"
+                               IsVisible="{Binding Sample.HasSourceDetails}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Sample.SourceDetails}" />
+                    <TextBlock IsVisible="{Binding !IsEligible}" Classes="field" Text="{Loc Key=Speaker.SampleLength}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </CheckBox>
+                <TextBlock Grid.Column="1" Name="VoiceTrainingDuration" FontSize="12.5" Text="{Binding Sample.Duration}" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Name="VoiceTrainingAudition" Classes="icon-button" Classes.accent="{Binding Sample.IsPlaying}"
+                        Width="32" Height="32" VerticalAlignment="Center" Command="{Binding Sample.AuditionCommand}"
+                        CommandParameter="{Binding Sample}" ToolTip.Tip="{Binding Sample.AuditionLabel}"
+                        AutomationProperties.Name="{Binding Sample.AuditionLabel}">
+                  <Panel>
+                    <icons:MaterialIcon Kind="Play" Width="16" Height="16" IsVisible="{Binding !Sample.IsPlaying}" />
+                    <icons:MaterialIcon Kind="Stop" Width="16" Height="16" IsVisible="{Binding Sample.IsPlaying}" />
+                  </Panel>
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Row="2" Margin="0,14,0,0">
+        <TextBlock IsVisible="{Binding IsSingleSample}" Classes="field" Margin="0,0,0,6"
+                   Text="{Loc Key=EffectLibrary.VoiceSingleSample}" TextWrapping="Wrap" />
+        <TextBlock IsVisible="{Binding !HasEligibleSamples}" Classes="field" Margin="0,0,0,6"
+                   Text="{Loc Key=Speaker.SampleLength}" TextWrapping="Wrap" />
+        <TextBlock Name="VoiceTrainingStage" IsVisible="{Binding HasStatus}" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,6" />
+        <ProgressBar Height="5" IsVisible="{Binding IsRunning}" Maximum="1" Value="{Binding Progress}"
+                     IsIndeterminate="{Binding IsIndeterminate}" Margin="0,0,0,10" />
+        <ScrollViewer IsVisible="{Binding HasError}" MaxHeight="64" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,8">
+          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" />
+        </ScrollViewer>
+        <Grid Name="VoiceTrainingFooter" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Name="VoiceTrainingSummary" Text="{Binding FooterSummary}" Classes="field" VerticalAlignment="Center"
+                     TextWrapping="Wrap" ToolTip.Tip="{Binding Summary}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Button Name="VoiceCloseTraining" Content="{Loc Key=Settings.McpSpeechCloseDialog}" Click="OnClose" />
+            <Button Name="VoiceCancelTraining" IsVisible="{Binding IsRunning}" Content="{Loc Key=Tasks.Cancel}" Command="{Binding CancelCommand}" />
+            <Button Name="VoiceStartTraining" Classes="accent" IsVisible="{Binding !IsRunning}" Content="{Loc Key=EffectLibrary.VoiceStartTraining}"
+                    Command="{Binding StartCommand}" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

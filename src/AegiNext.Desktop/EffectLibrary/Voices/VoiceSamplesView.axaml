@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:voice="using:AegiNext.Desktop.EffectLibrary.Voices"
+             xmlns:media="using:AegiNext.Desktop.Controls"
+             xmlns:icons="using:Material.Icons.Avalonia"
+             x:Class="AegiNext.Desktop.EffectLibrary.Voices.VoiceSamplesView"
+             x:DataType="voice:VoiceLibraryViewModel" Classes="business-surface">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.voice-compact-source">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="TextBlock.voice-duration">
+      <Setter Property="Grid.RowSpan" Value="2" />
+    </Style>
+    <ContainerQuery Name="VoiceSampleList" Query="max-width: 555">
+      <Style Selector="TextBlock.voice-duration">
+        <Setter Property="Grid.RowSpan" Value="1" />
+      </Style>
+      <Style Selector="Border.voice-wave">
+        <Setter Property="Grid.ColumnSpan" Value="2" />
+      </Style>
+      <Style Selector="TextBlock.voice-source-details">
+        <Setter Property="IsVisible" Value="False" />
+      </Style>
+      <Style Selector="TextBlock.voice-compact-source">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </ContainerQuery>
+    <Style Selector="Border.voice-playing">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockTabSelectedBackground}" />
+    </Style>
+  </UserControl.Styles>
+  <Border ClipToBounds="True" Container.Name="VoiceSampleList" Container.Sizing="Width">
+    <Grid>
+      <ListBox Name="VoiceSamples" Classes="library-list" IsVisible="{Binding HasSamples}" ItemsSource="{Binding Samples}"
+               Background="Transparent" BorderThickness="0" Padding="0"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceSavedSamples}">
+        <ListBox.Styles>
+          <Style Selector="ListBox.library-list ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="voice:VoiceSampleRow">
+            <Border Classes.voice-playing="{Binding IsPlaying}" Padding="2,10" BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource PreviewBorder}">
+              <Grid ColumnDefinitions="32,*,Auto,32" RowDefinitions="Auto,29" ColumnSpacing="12" RowSpacing="3">
+                <Button Name="VoicePlaySample" Grid.RowSpan="2" Classes="icon-button" Classes.accent="{Binding IsPlaying}"
+                        Width="32" Height="32" VerticalAlignment="Center" Command="{Binding AuditionCommand}"
+                        CommandParameter="{Binding}" ToolTip.Tip="{Binding AuditionLabel}" AutomationProperties.Name="{Binding AuditionLabel}">
+                  <Panel>
+                    <icons:MaterialIcon Kind="Play" Width="16" Height="16" IsVisible="{Binding !IsPlaying}" />
+                    <icons:MaterialIcon Kind="Stop" Width="16" Height="16" IsVisible="{Binding IsPlaying}" />
+                  </Panel>
+                </Button>
+                <Grid Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left">
+                  <TextBlock Name="VoiceSourceName" Text="{Binding SourceName}" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SourceName}" />
+                  <Panel Grid.Column="1" Margin="8,0,0,0" IsVisible="{Binding HasSourceDetails}">
+                    <TextBlock Name="VoiceSourceDetails" Classes="field voice-source-details"
+                               Text="{Binding SourceDetails}" VerticalAlignment="Center" />
+                    <TextBlock Name="VoiceCompactSource" Classes="field voice-compact-source"
+                               Text="{Binding CompactSource}" ToolTip.Tip="{Binding SourceDetails}" VerticalAlignment="Center" />
+                  </Panel>
+                </Grid>
+                <Border Grid.Row="1" Grid.Column="1" Classes="voice-wave" Background="Transparent" Cursor="Hand"
+                        Tapped="OnWaveformTapped" ToolTip.Tip="{Loc Key=EffectLibrary.VoicePlayFromHere}">
+                  <media:WaveformPreview Name="VoiceWaveform" Peaks="{Binding Waveform^}" Progress="{Binding Progress}"
+                                         WaveBrush="{Binding WaveColor}" PlayedBrush="{DynamicResource WorkbenchDockActiveForeground}"
+                                         CursorBrush="{DynamicResource PreviewForeground}" IsHitTestVisible="False" />
+                </Border>
+                <TextBlock Name="VoiceSampleDuration" Grid.Column="2" Classes="voice-duration" FontSize="12.5"
+                           Text="{Binding Duration}" VerticalAlignment="Center" />
+                <Button Name="VoiceSampleActions" Grid.Column="3" Grid.RowSpan="2" Classes="icon-button" Width="32" Height="32"
+                        Background="Transparent" Foreground="{DynamicResource PreviewMuted}" VerticalAlignment="Center"
+                        ToolTip.Tip="{Loc Key=EffectLibrary.VoiceSampleActions}" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceSampleActions}">
+                  <icons:MaterialIcon Kind="DotsHorizontal" Width="16" Height="16" />
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem IsEnabled="False" Opacity="1">
+                        <MenuItem.Header>
+                          <StackPanel Spacing="2" MaxWidth="340">
+                            <TextBlock Text="{Binding SourceName}" TextWrapping="Wrap" Foreground="{DynamicResource PreviewForeground}" />
+                            <TextBlock Text="{Binding SourceDetails}" IsVisible="{Binding HasSourceDetails}"
+                                       Foreground="{DynamicResource PreviewMuted}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Text="{Loc Key=EffectLibrary.VoiceAddedAt}" Foreground="{DynamicResource PreviewMuted}" />
+                              <TextBlock Name="VoiceAddedAt" Text="{Binding AddedAt}" Foreground="{DynamicResource PreviewMuted}" />
+                            </StackPanel>
+                          </StackPanel>
+                        </MenuItem.Header>
+                      </MenuItem>
+                      <Separator />
+                      <MenuItem Header="{Loc Key=EffectLibrary.VoiceExportSample}" Command="{Binding ExportCommand}" CommandParameter="{Binding}">
+                        <MenuItem.Icon><icons:MaterialIcon Kind="Export" Width="16" Height="16" /></MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem Header="{Loc Key=EffectLibrary.VoiceRemoveSample}" Command="{Binding RemoveCommand}"
+                                CommandParameter="{Binding}" Foreground="{DynamicResource PreviewError}">
+                        <MenuItem.Icon>
+                          <icons:MaterialIcon Kind="DeleteOutline" Width="16" Height="16" Foreground="{DynamicResource PreviewError}" />
+                        </MenuItem.Icon>
+                      </MenuItem>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Name="VoiceNoSamples" Margin="12" IsVisible="{Binding !HasSamples}" Classes="field"
+                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                 Text="{Loc Key=EffectLibrary.VoiceNoSamples}" TextWrapping="Wrap" />
+    </Grid>
+  </Border>
+</UserControl>

@@ -1,6 +1,8 @@
+using System.Security.Cryptography;
 using Avalonia;
 using AegiNext.Application.Presets;
 using AegiNext.Application.Speakers;
+using AegiNext.Application.Tasks;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
@@ -10,6 +12,8 @@ using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.EffectLibrary.Transfer;
 using AegiNext.Desktop.EffectLibrary.Voices;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings.Speakers;
+using AegiNext.Desktop.Settings.SpeechAnalysis;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
 using AegiNext.Media.Audio;
@@ -19,6 +23,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
@@ -46,10 +51,14 @@ public sealed class VoiceLibraryUiTests
             var window = coordinator.Window!;
             var model = window.ViewModel.Voices;
             Assert.Equal(EffectLibraryPage.VOICES, window.CurrentPage);
-            Assert.True(UiTestActions.Find<VoiceLibraryView>(window, "VoicesView").IsEffectivelyVisible);
-            var createButton = UiTestActions.Find<Button>(window, "VoiceCreateRole");
-            var sampleButton = UiTestActions.Find<Button>(window.TitleBar, "VoiceAddSample");
-            var browser = UiTestActions.Find<LibraryBrowser>(UiTestActions.Find<VoiceLibraryView>(window, "VoicesView"), "Browser");
+            var voicesView = UiTestActions.Find<VoiceLibraryView>(window, "VoicesView");
+            Assert.True(voicesView.IsEffectivelyVisible);
+            var createButton = UiTestActions.Find<Button>(voicesView, "VoiceCreateRole");
+            var sampleButton = UiTestActions.Find<Button>(voicesView, "VoiceAddSample");
+            var browser = UiTestActions.Find<LibraryBrowser>(voicesView, "Browser");
+            var sampleCount = UiTestActions.Find<TextBlock>(voicesView, "VoiceSampleCount");
+            Assert.Equal("2", sampleCount.Text);
+            Assert.Equal("0", UiTestActions.Find<TextBlock>(voicesView, "VoiceModelCount").Text);
             Assert.True(createButton.IsEffectivelyVisible && sampleButton.IsEffectivelyVisible);
             Assert.True(createButton.TranslatePoint(default, window)!.Value.Y > sampleButton.TranslatePoint(default, window)!.Value.Y);
             Assert.True(UiTestActions.Find<ListBox>(window, "VoiceRoles").AutoScrollToSelectedItem);
@@ -72,6 +81,7 @@ public sealed class VoiceLibraryUiTests
             dialogs.ConfirmVoiceDeletion = true;
             await model.RemoveSampleCommand.ExecuteAsync(model.Samples[0]);
             var last = Assert.Single(model.Samples);
+            Assert.Equal("1", sampleCount.Text);
             Assert.Equal("EffectLibrary.VoiceRemoveSampleConfirm", dialogs.VoiceDeletionMessageKey);
             dialogs.ConfirmVoiceDeletion = false;
             await model.RemoveSampleCommand.ExecuteAsync(last);
@@ -81,6 +91,7 @@ public sealed class VoiceLibraryUiTests
             await model.RemoveSampleCommand.ExecuteAsync(last);
             Assert.Equal(role, Assert.Single(context.EffectLibrary.Snapshot.Voices).Speaker);
             Assert.Empty(model.Samples);
+            Assert.Equal("0", sampleCount.Text);
             Assert.True(model.HasSelection);
             Assert.True(UiTestActions.Find<TextBlock>(window, "VoiceNoSamples").IsEffectivelyVisible);
             await model.RemoveRoleCommand.ExecuteAsync(null);
@@ -261,7 +272,9 @@ public sealed class VoiceLibraryUiTests
             Assert.True(menu.IsOpen);
             var metadata = Assert.IsType<StackPanel>(Assert.IsType<MenuItem>(menu.Items[0]).Header);
             Assert.Equal(sample.AddedAt, UiTestActions.Find<TextBlock>(metadata, "VoiceAddedAt").Text);
-            var remove = Assert.Single(menu.Items.OfType<MenuItem>(), item => item.Command is not null);
+            var export = Assert.Single(menu.Items.OfType<MenuItem>(), item => item.Command == model.ExportSampleCommand);
+            Assert.Same(sample, export.CommandParameter);
+            var remove = Assert.Single(menu.Items.OfType<MenuItem>(), item => item.Command == model.RemoveSampleCommand);
             Assert.Same(model.RemoveSampleCommand, remove.Command);
             Assert.Same(sample, remove.CommandParameter);
             Assert.True(remove.IsEffectivelyEnabled);
@@ -444,6 +457,477 @@ public sealed class VoiceLibraryUiTests
             owner.Close();
         }
     }
+
+    [AvaloniaFact]
+    public async Task TrainingSelectionSurvivesReorderingAndRoleChangesAndUsesTheSampleAuditionCommand()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        SpeakerVoiceClip Clip(string name, float peak, int duration) =>
+            new([.. File.ReadAllBytes(CreateWave(environment.DirectoryPath, name, peak, duration))],
+                DateTimeOffset.UtcNow, new(SpeakerVoiceOriginKind.FILE, name));
+
+        var first = Clip("first.wav", 0.21f, 4);
+        var second = Clip("second.wav", 0.33f, 5);
+        var shortClip = Clip("short.wav", 0.47f, 3);
+        var alpha = new SpeakerVoiceProfile(new() { Name = "Alpha" }, [first, second, shortClip]) { LastModelVersion = 2 };
+        var beta = new SpeakerVoiceProfile(new() { Name = "Beta" }, [first]);
+        VoiceSampleRow? played = null;
+        var model = new VoiceLibraryViewModel
+        {
+            Enroll = (_, _) => Task.CompletedTask,
+            Audition = (row, _) =>
+            {
+                played = row;
+                return Task.CompletedTask;
+            }
+        };
+        model.UpdateSnapshot([alpha, beta]);
+        Assert.True(model.IsSamplesTab);
+        model.SelectedTab = 1;
+        var training = model.Models.Training;
+        var window = new VoiceTrainingWindow(training);
+        try
+        {
+            window.Show();
+            var list = UiTestActions.Find<ListBox>(window, "VoiceTrainingSamples");
+            Assert.Equal(3, list.ItemCount);
+            Assert.Equal(2, training.SelectedCount);
+            Assert.Contains("v3", training.BaseModel);
+            Assert.False(training.Samples.Single(item => item.Sample.Clip == shortClip).CanSelect);
+            UiTestActions.Click(window, "VoiceTrainingAudition");
+            Assert.Same(model.Samples[0], played);
+            UiTestActions.Click(window, "VoiceSelectNone");
+            Assert.False(training.StartCommand.CanExecute(null));
+            Assert.Equal(0, training.SelectedCount);
+            UiTestActions.Click(window, "VoiceSelectAll");
+            Assert.Equal(2, training.SelectedCount);
+            training.Samples.Single(item => item.Sample.Clip == first).IsSelected = false;
+            Assert.True(training.IsSingleSample);
+            Assert.Contains("00:00:05", training.Summary);
+            model.SelectedRole = beta;
+            await model.SelectionCompletion;
+            Assert.Equal("Beta", training.Name);
+            Assert.True(Assert.Single(training.Samples).IsSelected);
+            var replacement = new SpeakerVoiceClip(first.WavData, first.AddedAtUtc.AddMinutes(2), first.Origin);
+            model.UpdateSnapshot([alpha with { Samples = [second, replacement, shortClip] }, beta], alpha.Speaker.Id);
+            Assert.Equal(1, model.SelectedTab);
+            Assert.False(training.Samples.Single(item => item.Sample.Clip == replacement).IsSelected);
+            Assert.Equal(second, Assert.Single(training.Samples, item => item.IsSelected).Sample.Clip);
+            var height = list.Bounds.Height;
+            window.Height += 160;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(list.Bounds.Height > height);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ModelsTabImportsAndRepairsExtractorAndConfirmsDeletionOfAppliedVersion()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
+        await context.Initialization;
+        var token = TestContext.Current.CancellationToken;
+        var role = new ProjectSpeaker { Name = "Speaker" };
+        var wav = CreateWave(environment.DirectoryPath, "registered.wav", 0.25f, durationSeconds: 4);
+        await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RegisterVoiceSampleAsync(role, wav, cancellationToken: token));
+        var samples = Assert.Single(context.EffectLibrary.Snapshot.Voices).Samples;
+        var bytes = new byte[] { 1, 3, 5, 7 };
+        var package = TestExtractor("campplus-zh-en", bytes);
+        var store = new SpeakerModelStore(environment.DirectoryPath, catalog: [package]);
+        var file = Path.Combine(environment.DirectoryPath, "first.onnx");
+        await File.WriteAllBytesAsync(file, bytes, token);
+        var vector = new float[192];
+        vector[0] = 1;
+        var compatibility = new SpeakerVoiceModelCompatibility(package.Id, package.Files[0].Sha256, vector.Length);
+        var version = SpeakerVoiceModel.Create(role.Id, 1, compatibility, samples, [vector]);
+        await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.AddVoiceModelAsync(version, token));
+        var dialogs = new StartupTestDialogService();
+        using var coordinator = new EffectLibraryWindowCoordinator(context, _ => dialogs);
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            await coordinator.OpenAsync(owner, page: EffectLibraryPage.VOICES);
+            var window = coordinator.Window!;
+            var library = window.ViewModel.Voices;
+            var models = library.Models;
+            var extractor = models.Extractor;
+            extractor.Attach(store);
+            extractor.ChooseFile = () => Task.FromResult<string?>(file);
+            var tabs = UiTestActions.Find<TabControl>(window, "VoiceDetailTabs");
+            Assert.Equal(0, tabs.SelectedIndex);
+            tabs.SelectedIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            await extractor.Completion.WaitAsync(token);
+            Assert.Equal(1, UiTestActions.Find<ListBox>(window, "VoiceModels").ItemCount);
+            Assert.True(UiTestActions.Find<Button>(window, "VoiceDownloadExtractor").IsEffectivelyVisible);
+            Assert.False(Directory.Exists(store.DirectoryPath));
+            Assert.True(models.HasIncompatible);
+            var incompatible = Assert.Single(models.Rows);
+            Assert.False(incompatible.ApplyCommand.CanExecute(incompatible));
+            Assert.False(UiTestActions.Find<Button>(window, "VoiceApplyModel").IsEffectivelyVisible);
+            var switchExtractor = UiTestActions.Find<Button>(window, "VoiceSwitchExtractor");
+            Assert.True(switchExtractor.IsEffectivelyVisible && switchExtractor.IsEffectivelyEnabled);
+            Assert.Same(extractor.ManageCommand, switchExtractor.Command);
+            await extractor.ImportCommand.ExecuteAsync(null);
+            Assert.Same(package, extractor.VerifiedPackage);
+            Assert.True(models.OpenTrainingCommand.CanExecute(null));
+            var voicesView = UiTestActions.Find<VoiceLibraryView>(window, "VoicesView");
+            Assert.False(UiTestActions.Find<Button>(voicesView, "VoiceAddSample").IsEffectivelyVisible);
+            var train = UiTestActions.Find<Button>(voicesView, "VoiceTrainModel");
+            Assert.True(train.IsEffectivelyVisible);
+            Assert.Same(models.OpenTrainingCommand, train.Command);
+            UiTestActions.Click(window, train);
+            var dialogTask = models.OpenTrainingCommand.ExecutionTask!;
+            var training = Assert.Single(window.OwnedWindows.OfType<VoiceTrainingWindow>());
+            Assert.True(UiTestActions.Find<Button>(training, "VoiceStartTraining").IsEffectivelyEnabled);
+            training.Close();
+            await dialogTask.WaitAsync(token);
+            await File.WriteAllBytesAsync(Path.Combine(store.DirectoryPath, package.Id, package.Files[0].Name), [0, 0, 0, 0], token);
+            await extractor.RefreshAsync();
+            Assert.True(extractor.HasError);
+            Assert.True(extractor.CanInstall);
+            Assert.Null(extractor.VerifiedPackage);
+            await extractor.ImportCommand.ExecuteAsync(null);
+            Assert.False(extractor.HasError);
+            var row = Assert.Single(models.Rows);
+            Assert.True(row.IsCompatible);
+            Assert.False(row.SamplesChanged);
+            Assert.Contains(package.Files[0].Sha256, row.Details);
+            Assert.Contains(Localization.Get("EffectLibrary.VoiceSingleSample"), row.Details);
+            Assert.False(UiTestActions.Find<Button>(window, "VoiceSwitchExtractor").IsEffectivelyVisible);
+            var apply = UiTestActions.Find<Button>(window, "VoiceApplyModel");
+            Assert.True(apply.IsEffectivelyVisible);
+            Assert.Equal(Localization.Get("EffectLibrary.VoiceApply"), apply.Content);
+            Assert.Same(row, apply.CommandParameter);
+            UiTestActions.Click(window, apply);
+            await row.ApplyCommand.ExecutionTask!.WaitAsync(token);
+            await extractor.Completion;
+            Assert.Equal(version.Id, Assert.Single(context.EffectLibrary.Snapshot.Voices).ActiveModelId);
+            row = Assert.Single(models.Rows);
+            Assert.True(row.IsActive);
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            Localization.SetLanguage("zh-CN");
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            row = Assert.Single(models.Rows);
+            var viewDetails = UiTestActions.Find<Button>(window, "VoiceVersionDetails");
+            UiTestActions.Click(window, viewDetails);
+            var details = Assert.Single(window.OwnedWindows.OfType<VoiceModelDetailsWindow>());
+            Assert.Same(row, details.DataContext);
+            details.Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(Localization.Get("EffectLibrary.VoiceUnapply"), UiTestActions.Find<Button>(window, "VoiceApplyModel").Content);
+            await row.RemoveCommand.ExecuteAsync(row);
+            Assert.Equal("EffectLibrary.VoiceRemoveAppliedModelConfirm", dialogs.VoiceDeletionMessageKey);
+            Assert.True(models.HasModels);
+            dialogs.ConfirmVoiceDeletion = true;
+            await row.RemoveCommand.ExecuteAsync(row);
+            Assert.False(models.HasModels);
+            Assert.Equal("0", UiTestActions.Find<TextBlock>(window, "VoiceModelCount").Text);
+            Assert.Equal("1", UiTestActions.Find<TextBlock>(window, "VoiceSampleCount").Text);
+            var saved = Assert.Single(context.EffectLibrary.Snapshot.Voices);
+            Assert.Null(saved.ActiveModelId);
+            Assert.Single(saved.Samples);
+        }
+        finally
+        {
+            coordinator.Dispose();
+            await coordinator.DisposalCompletion;
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SwitchingExtractorsWarnsOnlyAboutAppliedModelsWhichLoseCompatibility()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        var token = TestContext.Current.CancellationToken;
+        var bytes = new byte[] { 10, 20 };
+        var first = TestExtractor("campplus-zh-en", bytes);
+        var other = TestExtractor("eres2net-base", bytes);
+        var path = Path.Combine(environment.DirectoryPath, "fixture.onnx");
+        await File.WriteAllBytesAsync(path, bytes, token);
+        var store = new SpeakerModelStore(environment.DirectoryPath, catalog: [first, other]);
+        await store.ImportAsync(first, [path], null, token);
+        await store.ImportAsync(other, [path], null, token);
+        var file = CreateWave(environment.DirectoryPath, "audio.wav", 0.25f, durationSeconds: 4);
+        var clip = new SpeakerVoiceClip([.. File.ReadAllBytes(file)], DateTimeOffset.UtcNow);
+        var role = new ProjectSpeaker { Name = "Affected" };
+        var vector = new float[192];
+        vector[0] = 1;
+        var version = SpeakerVoiceModel.Create(role.Id, 1, new(first.Id, first.Files[0].Sha256, 192), [clip], [vector]);
+        var profile = new SpeakerVoiceProfile(role, [clip]) { Models = [version], ActiveModelId = version.Id };
+        var changes = 0;
+        using var manager = new SpeechModelManagerViewModel(new(environment.DirectoryPath), store,
+            () => [profile, new(new() { Name = "Untrained" }, [clip])], () => changes++);
+        Assert.True(manager.TryOpenDialog());
+        manager.SelectedCategory = manager.Categories.Single(category => category.SpeakerKind == SpeakerModelKind.EMBEDDING);
+        var inactive = Assert.Single(manager.VisibleModels, model => !model.IsActive);
+        Assert.Empty(manager.AffectedRoles(inactive, removing: true));
+        Assert.Equal(role.Name, Assert.Single(manager.AffectedRoles(inactive, removing: false)));
+        Assert.Equal(role.Name, Assert.Single(manager.AffectedRoles(manager.VisibleModels.Single(item => item.IsActive), removing: true)));
+        Assert.True(await manager.ActivateAsync(inactive));
+        Assert.Equal(1, changes);
+        Assert.Same(other, store.ReadActive(SpeakerModelKind.EMBEDDING));
+        Assert.Empty(manager.AffectedRoles(manager.VisibleModels.Single(item => !item.IsActive), removing: false));
+        manager.CloseDialog();
+    }
+
+    [AvaloniaFact]
+    public void ModelDetailsShowTheLowestConsistencyFirstAndRetainOriginalVectorNumbersWithoutRecordings()
+    {
+        using var environment = new UiTestEnvironment();
+        var speaker = new ProjectSpeaker { Name = "Character" };
+        SpeakerVoiceClip Clip(string name, float peak) =>
+            new([.. File.ReadAllBytes(CreateWave(environment.DirectoryPath, name, peak, 4))],
+                DateTimeOffset.UtcNow, new(SpeakerVoiceOriginKind.FILE, name));
+
+        var first = Clip("first.wav", 0.1f);
+        var second = Clip("second.wav", 0.4f);
+        var third = Clip("different.wav", 0.8f);
+        var compatibility = new SpeakerVoiceModelCompatibility("fixture", new string('1', 64), 2);
+        var older = SpeakerVoiceModel.Create(speaker.Id, 1, compatibility, [first], [[1f, 0f]]);
+        var trained = SpeakerVoiceModel.Create(speaker.Id, 2, compatibility, [first, second, third],
+            [[1f, 0f], [1f, 0f], [0f, 1f]]);
+        var role = new SpeakerVoiceProfile(speaker, [first, third]) { Models = [older, trained], LastModelVersion = 2 };
+        var library = new VoiceLibraryViewModel();
+        library.UpdateSnapshot([role]);
+        Assert.Equal(["v2", "v1"], library.Models.Rows.Select(row => row.Version));
+        var row = library.Models.Rows[0];
+        Assert.True(row.SamplesChanged);
+        var dialog = new VoiceModelDetailsWindow(row);
+        try
+        {
+            dialog.Show();
+            var list = UiTestActions.Find<ListBox>(dialog, "VoiceValidationSamples");
+            var evidence = list.Items.Cast<VoiceModelEvidence>().ToArray();
+            Assert.Equal(3, evidence.Length);
+            Assert.Equal(3, evidence[0].Position);
+            Assert.Equal("different.wav", evidence[0].Source);
+            Assert.Equal(0d, evidence[0].Score);
+            Assert.Equal(evidence[0].ScoreText, UiTestActions.Find<TextBlock>(dialog, "VoiceValidationScore").Text);
+            Assert.Equal(second.Sha256, Assert.Single(evidence, item => item.Recording is null).Sha256);
+            Assert.Contains(row.Consistency, UiTestActions.Find<SelectableTextBlock>(dialog, "VoiceModelSummary").Text);
+        }
+        finally
+        {
+            dialog.Close();
+        }
+        library.UpdateSnapshot([role with { Samples = [] }]);
+        Assert.All(library.Models.Rows[0].Evidence, item =>
+        {
+            Assert.Null(item.Recording);
+            Assert.Equal(trained.Content.PeerScores[item.Position - 1], item.Score);
+            Assert.Equal(trained.Content.SampleHashes[item.Position - 1], item.Sha256);
+        });
+    }
+
+    [AvaloniaFact]
+    public async Task ReopeningTrainingRecoversTheQueuedJobAndCancelsWithoutCreatingAModel()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
+        await context.Initialization;
+        var token = TestContext.Current.CancellationToken;
+        var speaker = new ProjectSpeaker { Name = "Background" };
+        foreach (var peak in new[] { 0.2f, 0.4f })
+        {
+            var wav = CreateWave(environment.DirectoryPath, $"registered-{peak}.wav", peak, 4);
+            await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RegisterVoiceSampleAsync(speaker, wav, cancellationToken: token));
+        }
+        var role = Assert.Single(context.EffectLibrary.Snapshot.Voices);
+        var selected = role.Samples[1];
+        context.Tasks.MaximumConcurrentTasks = 1;
+        var gate = new TaskCenterTestTask("Tasks.OpenProject");
+        var gateHandle = context.Tasks.Submit(gate);
+        using var coordinator = new EffectLibraryWindowCoordinator(context, _ => new StartupTestDialogService());
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            await gate.Started.Task.WaitAsync(token);
+            var package = SpeakerModelCatalog.Packages.First(item => item.Kind == SpeakerModelKind.EMBEDDING);
+            context.VoiceTraining.Start(role, [selected], package);
+            Assert.Equal(AegiTaskState.Queued, context.VoiceTraining.Status(speaker.Id)!.State);
+            await coordinator.OpenAsync(owner, page: EffectLibraryPage.VOICES);
+            var window = coordinator.Window!;
+            var library = window.ViewModel.Voices;
+            library.SelectedTab = 1;
+            var models = library.Models;
+            Assert.True(models.OpenTrainingCommand.CanExecute(null));
+            var opening = models.OpenTrainingCommand.ExecuteAsync(null);
+            var first = Assert.Single(window.OwnedWindows.OfType<VoiceTrainingWindow>());
+            Assert.Equal(Localization.Get("Tasks.Queued"), UiTestActions.Find<TextBlock>(first, "VoiceTrainingStage").Text);
+            Assert.All(models.Training.Samples, item => Assert.False(item.CanSelect));
+            Assert.Equal(selected.Sha256, Assert.Single(models.Training.Samples, item => item.IsSelected).Sample.Clip.Sha256);
+            first.Close();
+            await opening.WaitAsync(token);
+            Assert.False(context.VoiceTraining.Status(speaker.Id)!.IsFinished);
+            var reopening = models.OpenTrainingCommand.ExecuteAsync(null);
+            var second = Assert.Single(window.OwnedWindows.OfType<VoiceTrainingWindow>());
+            UiTestActions.Click(second, "VoiceCancelTraining");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(AegiTaskState.Cancelled, context.VoiceTraining.Status(speaker.Id)!.State);
+            Assert.False(models.Training.IsRunning);
+            Assert.Empty(Assert.Single(context.EffectLibrary.Snapshot.Voices).Models);
+            second.Close();
+            await reopening.WaitAsync(token);
+        }
+        finally
+        {
+            context.VoiceTraining.Cancel(speaker.Id);
+            gate.Finish.TrySetResult();
+            gate.Cleanup.TrySetResult();
+            await gateHandle.Completion.WaitAsync(token);
+            coordinator.Dispose();
+            await coordinator.DisposalCompletion;
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ModelsReflowWhenResizedAndTabCountsFollowTheSelectedRole()
+    {
+        using var environment = new UiTestEnvironment();
+        var speaker = new ProjectSpeaker { Name = "Model only" };
+        var file = CreateWave(environment.DirectoryPath, "sample.wav", 0.3f, 4);
+        var clip = new SpeakerVoiceClip([.. File.ReadAllBytes(file)], DateTimeOffset.UtcNow);
+        var compatibility = new SpeakerVoiceModelCompatibility("fixture", new string('1', 64), 2);
+        var version = SpeakerVoiceModel.Create(speaker.Id, 1, compatibility, [clip], [[1f, 0f]]);
+        var modelOnly = new SpeakerVoiceProfile(speaker, [])
+        {
+            Models = [version],
+            ActiveModelId = version.Id,
+            LastModelVersion = 1
+        };
+        var samplesOnly = new SpeakerVoiceProfile(new() { Name = "Samples only" }, [clip]);
+        var library = new VoiceLibraryViewModel();
+        library.UpdateSnapshot([modelOnly, samplesOnly]);
+        var window = new Window { Width = 1200, Height = 620, Content = new VoiceLibraryView { DataContext = library } };
+        window.Show();
+        try
+        {
+            var tabs = UiTestActions.Find<TabControl>(window, "VoiceDetailTabs");
+            tabs.SelectedIndex = 1;
+            var roles = UiTestActions.Find<ListBox>(window, "VoiceRoles");
+            var sampleCount = UiTestActions.Find<TextBlock>(window, "VoiceSampleCount");
+            var modelCount = UiTestActions.Find<TextBlock>(window, "VoiceModelCount");
+            Assert.Equal("0", sampleCount.Text);
+            Assert.Equal("1", modelCount.Text);
+            Assert.True(library.Models.HasPausedModel);
+            AssertModelLayout(window, wide: true);
+
+            window.Width = 820;
+            AssertModelLayout(window, wide: false);
+            Localization.SetLanguage("ja-JP");
+            library.RefreshLanguage();
+            AssertModelLayout(window, wide: false);
+            roles.SelectedItem = samplesOnly;
+            await library.SelectionCompletion;
+            Assert.Equal(1, tabs.SelectedIndex);
+            Assert.Equal("1", sampleCount.Text);
+            Assert.Equal("0", modelCount.Text);
+            Assert.False(UiTestActions.Find<ListBox>(window, "VoiceModels").IsEffectivelyVisible);
+            Assert.False(library.Models.HasPausedModel);
+            roles.SelectedItem = modelOnly;
+            await library.SelectionCompletion;
+            Assert.Equal(1, tabs.SelectedIndex);
+            Assert.Equal("0", sampleCount.Text);
+            Assert.Equal("1", modelCount.Text);
+            AssertModelLayout(window, wide: false);
+
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            Localization.SetLanguage("zh-CN");
+            library.RefreshLanguage();
+            window.Width = 1200;
+            AssertModelLayout(window, wide: true);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static void AssertModelLayout(Window window, bool wide)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var list = UiTestActions.Find<ListBox>(window, "VoiceModels");
+        Assert.True(list.IsEffectivelyVisible);
+        Assert.Equal(wide, UiTestActions.Find<Control>(window, "VoiceModelsHeader").IsEffectivelyVisible);
+        var row = Assert.Single(list.GetRealizedContainers());
+        Assert.Equal(Localization.Get("EffectLibrary.VoicePaused"), UiTestActions.Find<TextBlock>(row, "VoiceVersionStatus").Text);
+        Assert.Equal(wide, UiTestActions.Find<Control>(row, "VoiceModelWide").IsEffectivelyVisible);
+        Assert.Equal(!wide, UiTestActions.Find<Control>(row, "VoiceModelCompact").IsEffectivelyVisible);
+        var apply = UiTestActions.Find<Button>(row, "VoiceApplyModel");
+        var actions = UiTestActions.Find<Button>(row, "VoiceModelActions");
+        Assert.True(apply.IsEffectivelyVisible && actions.IsEffectivelyVisible);
+        Assert.Equal(Localization.Get("EffectLibrary.VoiceUnapply"), apply.Content);
+        var applyLeft = apply.TranslatePoint(new(0, apply.Bounds.Height / 2), list)!.Value;
+        var actionsLeft = actions.TranslatePoint(new(0, actions.Bounds.Height / 2), list)!.Value;
+        Assert.InRange(applyLeft.X, 0, actionsLeft.X - apply.Bounds.Width);
+        Assert.True(actionsLeft.X + actions.Bounds.Width <= list.Bounds.Width);
+        Assert.InRange(Math.Abs(applyLeft.Y - actionsLeft.Y), 0, 1);
+        if (wide)
+        {
+            var version = UiTestActions.Find<Button>(row, "VoiceVersionDetails");
+            var fields = UiTestActions.Find<Grid>(row, "VoiceModelWide");
+            Assert.InRange(Math.Abs(version.TranslatePoint(new(0, version.Bounds.Height / 2), list)!.Value.Y - applyLeft.Y), 0, 1);
+            Assert.InRange(Math.Abs(fields.TranslatePoint(new(0, fields.Bounds.Height / 2), list)!.Value.Y - applyLeft.Y), 0, 1);
+        }
+    }
+
+    [AvaloniaFact]
+    public void LongVersionListsVirtualizeAndUseAvailableHeight()
+    {
+        using var environment = new UiTestEnvironment();
+        var speaker = new ProjectSpeaker { Name = "Character" };
+        var file = CreateWave(environment.DirectoryPath, "sample.wav", 0.3f, 4);
+        var clip = new SpeakerVoiceClip([.. File.ReadAllBytes(file)], DateTimeOffset.UtcNow);
+        var compatibility = new SpeakerVoiceModelCompatibility("fixture", new string('1', 64), 2);
+        var role = new SpeakerVoiceProfile(speaker, [clip])
+        {
+            Models = [.. Enumerable.Range(1, 120).Select(index =>
+                SpeakerVoiceModel.Create(speaker.Id, index, compatibility, [clip], [[1f, 0f]]))],
+            LastModelVersion = 120
+        };
+        var library = new VoiceLibraryViewModel();
+        library.UpdateSnapshot([role]);
+        library.SelectedTab = 1;
+        var window = new Window { Width = 900, Height = 500, Content = new VoiceLibraryView { DataContext = library } };
+        window.Show();
+        try
+        {
+            var list = UiTestActions.Find<ListBox>(window, "VoiceModels");
+            Assert.Equal(120, list.ItemCount);
+            Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
+            Assert.InRange(list.GetRealizedContainers().Count(), 1, 119);
+            var height = list.Bounds.Height;
+            window.Height += 200;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(list.Bounds.Height > height);
+            window.Height -= 200;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(height, list.Bounds.Height, 1);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static SpeakerModelPackage TestExtractor(string id, byte[] bytes) =>
+        new(SpeakerModelKind.EMBEDDING, id, id,
+            new SpeakerModelFile("embedding.onnx", "https://example.test/embedding.onnx", bytes.Length,
+                Convert.ToHexStringLower(SHA256.HashData(bytes))));
 
     private static InputStringMessageBox OpenRoleCreation(EffectLibraryWindow window)
     {

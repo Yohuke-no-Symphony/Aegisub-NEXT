@@ -1,3 +1,4 @@
+using AegiNext.Application.Speakers;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.Settings.Koumori;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,11 +19,12 @@ public sealed class SpeechAnalysisSettingsViewModel : ObservableObject, IDisposa
     public WhisperComputeSettingsViewModel? WhisperCompute { get; private set; }
     internal Task Completion => Task.WhenAll(WhisperCompute?.Completion ?? Task.CompletedTask, Models?.Completion ?? Task.CompletedTask);
 
-    internal void Attach(string preferencesDirectory)
+    internal void Attach(string preferencesDirectory, Func<IReadOnlyList<SpeakerVoiceProfile>>? voices = null,
+        Action? embeddingChanged = null)
     {
         var whisper = new McpSpeechModelStore(preferencesDirectory);
         WhisperCompute = new(whisper);
-        Models = new(whisper, new(preferencesDirectory));
+        Models = new(whisper, new(preferencesDirectory), voices, embeddingChanged);
         OnPropertyChanged(nameof(WhisperCompute));
         OnPropertyChanged(nameof(Models));
         OnPropertyChanged(nameof(HasModelManagement));

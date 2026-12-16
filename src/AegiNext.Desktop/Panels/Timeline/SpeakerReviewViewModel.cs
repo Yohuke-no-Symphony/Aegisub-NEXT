@@ -71,7 +71,21 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     public bool HasNoResults => Results.Count == 0;
     public bool ShowEmptyState => HasNoResults && !IsRunning;
     public string GenerationSummary => Localization.Format("SpeechAnalysis.GeneratedCount", generatableCount);
-    public string? TimingFallbackText => snapshot.Analysis?.TimingFallbackReason switch
+    public string? TimingFallbackText
+    {
+        get
+        {
+            if (snapshot.Analysis?.IncompatibleModels is not { Count: > 0 } skipped)
+            {
+                return TimingWarning;
+            }
+            var roles = string.Join(", ", skipped.Select(item => $"{item.Name} ({item.RequiredModelId})"));
+            var warning = Localization.Format("SpeechAnalysis.IncompatibleModels", roles);
+            return TimingWarning is { } timing ? timing + Environment.NewLine + warning : warning;
+        }
+    }
+
+    private string? TimingWarning => snapshot.Analysis?.TimingFallbackReason switch
     {
         "koumori_unavailable" => Localization.Get("SpeechAnalysis.TimingFallbackUnavailable"),
         "koumori_failed" => Localization.Get("SpeechAnalysis.TimingFallbackFailed"),

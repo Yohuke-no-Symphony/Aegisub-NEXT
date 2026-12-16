@@ -12,6 +12,12 @@ public sealed record EffectLibraryImportRow
     public string SourceName { get; init; } = string.Empty;
     public EffectLibraryImportStatus Status { get; init; }
     public bool CanImport { get; init; }
+    public bool CanMergeProfile { get; init; }
+    public bool CanImportAsNewVersion { get; init; }
+    public bool IsVoiceMerge { get; init; }
+    public int VoiceSampleCount { get; init; }
+    public int VoiceModelCount { get; init; }
+    public int? ConflictingModelVersion { get; init; }
     public bool CanReplace { get; init; }
     public bool IncludesFonts { get; init; }
     public Guid? TargetId { get; init; }

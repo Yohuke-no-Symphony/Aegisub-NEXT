@@ -60,7 +60,8 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.RegisterOperationDialog = registerAuxiliaryWindow;
         window.ViewModel.AudioAnalysis.UpdateAudioTrackHeights(applicationContext.AudioTrackHeights.Current);
         window.ViewModel.Mcp.Attach(applicationContext.McpAutomation, applicationContext.PreferencesStore.DirectoryPath);
-        window.ViewModel.SpeechAnalysis.Attach(applicationContext.PreferencesStore.DirectoryPath);
+        window.ViewModel.SpeechAnalysis.Attach(applicationContext.PreferencesStore.DirectoryPath,
+            () => applicationContext.EffectLibrary.Snapshot.Voices, applicationContext.NotifySpeakerModelChanged);
         Window = window;
         this.session = session;
         presentedPreferences = applicationContext.Preferences;

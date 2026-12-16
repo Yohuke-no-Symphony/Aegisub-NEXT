@@ -1,4 +1,6 @@
 using AegiNext.Application.Presets;
+using AegiNext.Application.Speakers;
+using AegiNext.Desktop.Speech;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.EffectLibrary.Transfer;
@@ -721,6 +723,64 @@ public sealed class EffectLibraryExportDialogUiTests
             Assert.False(await answer.WaitAsync(TimeSpan.FromSeconds(5)));
             await dialog.DisposalCompletion.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Empty(owner.OwnedWindows);
+        }
+        finally
+        {
+            dialog.CloseImmediately();
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task VoiceExportSelectsOneVersionAndKeepsHiddenSamplesDuringSearchAndLanguageChanges()
+    {
+        using var environment = new UiTestEnvironment();
+        var path = Path.Combine(environment.DirectoryPath, "solo.wav");
+        SpeakerWaveFile.Write(path, new float[SpeakerWaveFile.SAMPLE_RATE * 4]);
+        var clip = new SpeakerVoiceClip([.. File.ReadAllBytes(path)], DateTimeOffset.UtcNow, new(SpeakerVoiceOriginKind.FILE, "solo.wav"));
+        var role = SpeakerVoiceLibraryService.CreateRole("Alpha");
+        var compatibility = new SpeakerVoiceModelCompatibility("sample", new string('b', 64), 2);
+        var first = SpeakerVoiceModel.Create(role.Id, 1, compatibility, [clip], [[1, 0]]);
+        var second = SpeakerVoiceModel.Create(role.Id, 2, compatibility, [clip], [[0, 1]]);
+        var voice = new SpeakerVoiceProfile(role, [clip]) { Models = [first, second], ActiveModelId = first.Id, LastModelVersion = 2 };
+        EffectLibraryExportRequest? captured = null;
+        await using var model = new EffectLibraryExportDialogViewModel(new() { Voices = [voice] }, (request, _) =>
+        {
+            captured = request;
+            return Task.FromResult(false);
+        }, selection: new(role.Id, null, second.Id));
+        var owner = new Window();
+        var dialog = new EffectLibraryExportDialog(model) { Width = 600, Height = 680 };
+        try
+        {
+            owner.Show();
+            _ = dialog.ShowDialog<bool>(owner);
+            Pump(dialog);
+            var voices = model.Roots[2];
+            var character = Assert.Single(voices.Children);
+            var samples = character.Children[0];
+            var versions = character.Children[1];
+            Assert.Null(Checkbox(dialog, character).IsChecked);
+            Assert.Null(Checkbox(dialog, versions).IsChecked);
+            Assert.True(Checkbox(dialog, versions.Children.Single(item => item.Model == second)).IsChecked);
+            UiTestActions.Click(dialog, Checkbox(dialog, samples));
+            Search(dialog, "v2");
+            Assert.True(Checkbox(dialog, voices).IsChecked);
+            Assert.Equal(1, model.HiddenSelectedCount);
+            foreach (var language in new[] { "ja-JP", "en-US", "zh-CN" })
+            {
+                Localization.SetLanguage(language);
+                dialog.RequestedThemeVariant = language == "en-US" ? ThemeVariant.Dark : ThemeVariant.Light;
+                Pump(dialog);
+                Assert.True(Checkbox(dialog, versions).IsChecked);
+                Assert.Equal(Localization.Get("EffectLibrary.VoiceModelsTab"), versions.Name);
+            }
+            UiTestActions.Click(dialog, "EffectLibraryExportSelected");
+            await model.Completion;
+            var exported = Assert.Single(captured!.Voices);
+            Assert.Equal(second.Id, Assert.Single(exported.Models).Id);
+            Assert.Equal(clip.Sha256, Assert.Single(exported.Samples).Sha256);
+            Assert.Null(exported.ActiveModelId);
         }
         finally
         {

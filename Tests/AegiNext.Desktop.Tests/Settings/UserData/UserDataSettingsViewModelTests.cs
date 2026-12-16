@@ -16,7 +16,7 @@ public sealed class UserDataSettingsViewModelTests
             var bytes = ++scans == 1 ? 500 : 100;
             return Task.FromResult(new UserDataUsageSnapshot(
                 ImmutableDictionary<UserDataCategory, long>.Empty.Add(UserDataCategory.CACHE, bytes), scans == 1));
-        }, _ => Task.FromResult<(long, int)?>((400, 1)));
+        }, (_, _, _) => Task.FromResult<(long, int)?>((400, 1)));
 
         model.SetActive(true);
         await model.Completion;
@@ -40,7 +40,7 @@ public sealed class UserDataSettingsViewModelTests
                 ImmutableDictionary<UserDataCategory, long>.Empty.Add(UserDataCategory.CACHE, 500), false)),
             2 => throw new IOException(),
             _ => Task.FromResult(UserDataUsageSnapshot.Empty)
-        }, _ => Task.FromResult<(long, int)?>((500, 0)));
+        }, (_, _, _) => Task.FromResult<(long, int)?>((500, 0)));
         model.SetActive(true);
         await model.Completion;
         model.ClearCacheCommand.Execute(null);
@@ -66,7 +66,7 @@ public sealed class UserDataSettingsViewModelTests
         {
             scans++;
             return snapshot.Task;
-        }, _ => throw new InvalidOperationException());
+        }, (_, _, _) => throw new InvalidOperationException());
         Assert.Equal(0, scans);
         model.SetActive(true);
         Assert.True(model.IsLoading);
@@ -108,7 +108,7 @@ public sealed class UserDataSettingsViewModelTests
                 return first.Task;
             }
             return Task.FromResult(UserDataUsageSnapshot.Empty);
-        }, _ => throw new InvalidOperationException());
+        }, (_, _, _) => throw new InvalidOperationException());
 
         model.SetActive(true);
         model.SetActive(false);

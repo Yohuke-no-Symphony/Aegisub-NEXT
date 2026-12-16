@@ -1,21 +1,15 @@
 using System.Diagnostics;
-using System.Text.Json;
 using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Koumori;
-using AegiNext.Media.Processes;
 
 namespace AegiNext.Desktop.Speech;
 
 internal static class SpeakerAnalysisEngine
 {
     private const string DECODE = "SpeechAnalysis.ProgressDecode";
-    private const string LOAD_MODELS = "SpeechAnalysis.ProgressLoadModels";
     private const string FINALIZE = "SpeechAnalysis.ProgressFinalize";
-    private static readonly TimeSpan timeout = TimeSpan.FromHours(24);
-    private static readonly TimeSpan inactivityTimeout = TimeSpan.FromMinutes(5);
-
     internal static async Task<SpeakerAnalysisResult> AnalyzeAsync(SpeakerAnalysisRequest request,
         CancellationToken cancellationToken, Func<string, CancellationToken, Task<SpeakerPrecisionTiming>>? prepareInput = null)
     {
@@ -40,44 +34,15 @@ internal static class SpeakerAnalysisEngine
                 : prepareInput(sourcePath, cancellationToken)).ConfigureAwait(false);
             var original = new SpeakerWaveFile(sourcePath);
 
-            var input = Path.Combine(directory, "request.json");
-            await File.WriteAllBytesAsync(input, JsonSerializer.SerializeToUtf8Bytes(new SpeakerInferenceRequest(request.Models, request.References,
-                request.TargetRoleIds, timing.Ranges)), cancellationToken)
-                .ConfigureAwait(false);
-            Report(new(LOAD_MODELS));
-            SpeakerInferenceProgress? lastProgress = null;
-            bool ObserveWorker(string line)
+            var snapshot = request.VoiceSnapshot;
+            var input = new SpeakerInferenceRequest(request.Models, request.References, request.TargetRoleIds,
+                timing.Ranges, snapshot?.Templates, snapshot?.Batch.Hits);
+            var output = await SpeakerWorkerClient.RunAsync(directory, input, Report, cancellationToken).ConfigureAwait(false);
+            if (snapshot is not null && output.Computed is { Count: > 0 } vectors)
             {
-                if (!SpeakerInferenceProgress.TryParse(line, out var progress) ||
-                    (lastProgress is { } previous && previous.Stage == progress.Stage && previous.Total == progress.Total &&
-                     previous.Completed >= progress.Completed))
-                {
-                    return false;
-                }
-
-                lastProgress = progress;
-                Report(progress.Total > 0 ? new(progress.Stage, progress.Completed, progress.Total) : new(progress.Stage));
-                return true;
-            }
-
-            var executable = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "aegi-next.exe" : "aegi-next");
-            var worker = await MediaToolProcess.RunAsync(executable, ["--speaker-analysis-worker", input], timeout, 65536, 262144,
-                cancellationToken, directory, captureStandardOutput: false,
-                monitor: new(inactivityTimeout, OnStandardOutputLine: ObserveWorker)).ConfigureAwait(false);
-            if (worker.ExitCode != 0)
-            {
-                throw new InvalidOperationException($"Speaker analysis failed ({worker.ExitCode}). {worker.StandardError.Trim()}");
-            }
-            var outputPath = Path.Combine(directory, SpeakerInferenceWorker.OUTPUT);
-            SpeakerInferenceOutput output;
-            await using (var report = File.OpenRead(outputPath))
-            {
-                output = await JsonSerializer.DeserializeAsync<SpeakerInferenceOutput>(report, cancellationToken: cancellationToken).ConfigureAwait(false)
-                    ?? throw new InvalidDataException("Missing speaker analysis result.");
+                await snapshot.Cache.WriteAsync(snapshot.Batch, vectors, cancellationToken).ConfigureAwait(false);
             }
             original.DeleteDiarizationContext();
-            File.Delete(input);
-            File.Delete(outputPath);
             Report(new(FINALIZE));
             var ordered = SpeakerTimingAlignment.Align(output.Turns, timing.Ranges, original.SampleCount, request.Range, directory,
                 request.MaximumSnapMilliseconds, request.TargetRoleIds is { Count: > 0 }, cancellationToken,
@@ -94,6 +59,7 @@ internal static class SpeakerAnalysisEngine
             var result = new SpeakerAnalysisResult(resultId, Microseconds(request.Range.Start), Microseconds(request.Range.End),
                 directory, speakers, ordered)
             {
+                IncompatibleModels = snapshot?.IncompatibleModels ?? [],
                 TimingResultId = timing.TimingResultId,
                 TimingReused = timing.Reused,
                 TimingCandidates = timing.Ranges ?? [],

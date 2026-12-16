@@ -61,7 +61,8 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
         });
     }
 
-    internal Task ExportDialogAsync(Action<string?>? reportError = null)
+    internal Task ExportDialogAsync(Action<string?>? reportError = null, Guid? voiceId = null,
+        string? sampleSha256 = null, Guid? modelId = null)
     {
         return RunAsync(async token =>
         {
@@ -83,7 +84,7 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
                     frozenFonts = await Task.Run(() => new SystemFontCatalog(frozen.FontFamilies, loaded), scopedToken);
                 }
                 return await ExportRequestAsync(request, scopedDialogs, scopedToken, frozenFonts);
-            }, dialogToken);
+            }, dialogToken, voiceId is { } id ? new(id, sampleSha256, modelId) : null);
             bool exported;
             try
             {

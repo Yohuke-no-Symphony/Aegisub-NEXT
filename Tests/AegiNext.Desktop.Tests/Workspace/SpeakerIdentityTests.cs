@@ -9,6 +9,41 @@ public sealed class SpeakerIdentityTests
     private static readonly SpeakerRecognitionPolicy policy = SpeakerRecognitionPolicy.ForModel("eres2net-base");
 
     [Fact]
+    public void RankingOnlyVerifiesTwoFinalistsAndKeepsTargetScoreAndStableTies()
+    {
+        var ids = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).Order().ToArray();
+        var library = new SpeakerVoiceIndex([Sample(ids[3], 0, 1), Sample(ids[2], 1, 0),
+            Sample(ids[1], 1, 0), Sample(ids[0], 1, 0)], policy);
+        var ranked = library.Rank([1, 0], out var evidence);
+        Assert.Equal(ids.Take(2), ranked.Select(candidate => candidate.RoleId));
+        Assert.Equal(ids.Take(2), evidence.Select(sample => sample.RoleId));
+        Assert.Equal(0d, library.Search.Score([1, 0], ids[3]));
+        Assert.Empty(library.Search.TopTwo(null));
+    }
+
+    [Fact]
+    public void ModelOnlyRoleSuppliesIdenticalScoresAndCannotProvideVoxLockAudio()
+    {
+        var id = Guid.NewGuid();
+        var version = Guid.NewGuid();
+        var live = new SpeakerVoiceIndex([Sample(id, 0.6f, 0.8f), Sample(id, 0.6f, -0.8f)], policy);
+        var frozen = new SpeakerVoiceIndex([], policy, [new(id, "Role", version, [1, 0],
+            [[0.6f, 0.8f], [0.6f, -0.8f]], ["a", "b"], [])]);
+        var first = live.Rank([1, 0], out var original).Single();
+        var second = frozen.Rank([1, 0], out var snapshot).Single();
+        Assert.Equal(first.Score, second.Score);
+        Assert.Equal(first.BestSampleScore, second.BestSampleScore);
+        Assert.Equal(first.SupportingSamples, second.SupportingSamples);
+        Assert.Equal(original.Select(item => (item.Score, item.PeerScore)), snapshot.Select(item => (item.Score, item.PeerScore)));
+        Assert.All(snapshot, item =>
+        {
+            Assert.Equal(version, item.ModelVersionId);
+            Assert.False(item.HasOriginalAudio);
+        });
+        Assert.Null(frozen.Reference(id));
+    }
+
+    [Fact]
     public void NormalizedMeanRecoversComplementarySamplesAndRetainsIndividualEvidence()
     {
         var role = Guid.NewGuid();

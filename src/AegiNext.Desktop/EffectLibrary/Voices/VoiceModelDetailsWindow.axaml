@@ -1,0 +1,51 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="using:Avalonia.Data.Converters"
+        xmlns:voice="using:AegiNext.Desktop.EffectLibrary.Voices"
+        xmlns:controls="using:AegiNext.Desktop.Controls.Common"
+        x:Class="AegiNext.Desktop.EffectLibrary.Voices.VoiceModelDetailsWindow"
+        x:DataType="voice:VoiceModelRow"
+        Title="{Loc Key=EffectLibrary.VoiceDetails}" Classes="business-surface"
+        Width="680" Height="560" MinWidth="540" MinHeight="420" ShowInTaskbar="False"
+        Background="{DynamicResource PreviewBackground}" WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <Style Selector="ListBox.validation-samples ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*">
+    <controls:WindowTitleBar Name="VoiceModelDetailsTitleBar" Title="{Loc Key=EffectLibrary.VoiceDetails}" />
+    <Grid Grid.Row="1" Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+      <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
+        <SelectableTextBlock Name="VoiceModelSummary" Text="{Binding Details}" TextWrapping="Wrap" />
+      </ScrollViewer>
+      <TextBlock Grid.Row="1" Text="{Loc Key=EffectLibrary.VoiceValidationScores}" TextWrapping="Wrap" FontWeight="SemiBold" />
+      <ListBox Grid.Row="2" Name="VoiceValidationSamples" Classes="validation-samples" ItemsSource="{Binding Evidence}"
+               BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" Padding="0" Background="Transparent"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{Loc Key=EffectLibrary.VoiceValidationScores}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="voice:VoiceModelEvidence">
+            <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,0,0,1" Padding="10,8">
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Text="{Binding Index}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Source}" />
+                  <TextBlock Text="{Binding SourceDetails}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource PreviewMuted}"
+                             IsVisible="{Binding SourceDetails, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding ShortHash}" ToolTip.Tip="{Binding Sha256}"
+                           Foreground="{DynamicResource PreviewMuted}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Name="VoiceValidationScore" Text="{Binding ScoreText}" MinWidth="56"
+                           VerticalAlignment="Center" FontWeight="SemiBold" TextAlignment="Right" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Button Grid.Row="3" Name="VoiceCloseDetails" HorizontalAlignment="Right"
+              Content="{Loc Key=Settings.McpSpeechCloseDialog}" Click="OnClose" />
+    </Grid>
+  </Grid>
+</Window>

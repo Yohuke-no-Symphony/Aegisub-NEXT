@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Security;
 using AegiNext.Desktop.Rendering;
+using AegiNext.Desktop.Speech;
 
 namespace AegiNext.Desktop.Settings.UserData;
 
@@ -11,6 +12,9 @@ internal static class UserDataUsageScanner
         token.ThrowIfCancellationRequested();
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         var previews = FontNamePreviewCache.GetDirectoryPath(root);
+        var embeddings = SpeakerEmbeddingCache.GetDirectoryPath(root);
+        (long Bytes, int Count) fonts = default;
+        (long Bytes, int Count) speakers = default;
         var artifacts = Path.Combine(root, "automation", "artifacts");
         var pending = new Stack<(string Path, UserDataCategory Category)>();
         pending.Push((root, UserDataCategory.OTHER));
@@ -45,11 +49,18 @@ internal static class UserDataUsageScanner
                         else if (entry is FileInfo file)
                         {
                             var group = folder.Path == root ? ClassifyFile(file.Name) : folder.Category;
+                            var bytes = file.Length;
                             if (folder.Path == previews && FontNamePreviewCache.IsCacheFileName(file.Name))
                             {
                                 group = UserDataCategory.CACHE;
+                                fonts = (fonts.Bytes + bytes, fonts.Count + 1);
                             }
-                            totals[group] = checked(totals.GetValueOrDefault(group) + file.Length);
+                            else if (folder.Path == embeddings && SpeakerEmbeddingCache.IsCacheFileName(file.Name))
+                            {
+                                group = UserDataCategory.CACHE;
+                                speakers = (speakers.Bytes + bytes, speakers.Count + 1);
+                            }
+                            totals[group] = checked(totals.GetValueOrDefault(group) + bytes);
                         }
                     }
                     catch (Exception error) when (IsFileError(error))
@@ -68,7 +79,7 @@ internal static class UserDataUsageScanner
             }
         }
 
-        return new(totals.ToImmutableDictionary(), incomplete);
+        return new(totals.ToImmutableDictionary(), incomplete, fonts, speakers);
     }
 
     private static UserDataCategory ClassifyDirectory(string name) => name switch

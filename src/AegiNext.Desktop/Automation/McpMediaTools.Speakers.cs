@@ -26,7 +26,7 @@ internal sealed partial class McpMediaTools
                 """), true, LongRunning: true),
         new("get_speaker_result", "Page turns with zero-based Koumori candidateIndices, timingReason and identitySource. Filter by original groupId, merged identityId, speakerId, overlapping partner or project time range. Check needsReview and candidate evidence before assigning a suggested speaker.",
             McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"groupId":{"type":"string","format":"uuid"},"identityId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid","description":"Filter by speaker ID. Use 00000000-0000-0000-0000-000000000000 to filter for unassigned turns."},"overlapWithSpeakerId":{"type":"string","format":"uuid"},"overlapOnly":{"type":"boolean"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":500}}}"""), true),
-        new("get_speaker_evidence", "Inspect library matches, videoEvidence, competing roles and turns to audition. Supply resultId and exactly one of groupId, identityId or turnId. An identity includes groups with their own candidates and representative turn IDs. Check canAudition on video matches. This reads the existing analysis.",
+        new("get_speaker_evidence", "Inspect library matches, videoEvidence, competing roles and turns to audition. Supply resultId and exactly one of groupId, identityId or turnId. An identity includes groups with their own candidates and representative turn IDs. Check canAudition on video matches. sampleEvidence.source=model indexes the model verification vectors, not current library rows. Check modelVersionId and hasOriginalAudio. This reads the existing analysis.",
             McpJson.Schema("""
                 {
                   "type":"object",
@@ -73,7 +73,7 @@ internal sealed partial class McpMediaTools
         var preview = session.GetSpeakerPreview();
         return McpToolResult.From(new
         {
-            preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason,
+            preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason, preview.IncompatibleModels,
             preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
             TurnCount = preview.Turns.Count, StartTimeUs = ToMicroseconds(preview.Start), EndTimeUs = ToMicroseconds(preview.End)
         });
@@ -115,7 +115,7 @@ internal sealed partial class McpMediaTools
         }).ToArray();
         return McpToolResult.From(new
         {
-            preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason,
+            preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason, preview.IncompatibleModels,
             preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
             TurnCount = preview.Turns.Count, Offset = offset, Total = turns.Length, NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null,
             Items = items

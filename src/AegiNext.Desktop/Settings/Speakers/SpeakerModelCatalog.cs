@@ -1,7 +1,20 @@
+using AegiNext.Application.Speakers;
+
 namespace AegiNext.Desktop.Settings.Speakers;
 
 internal static class SpeakerModelCatalog
 {
+    internal static int EmbeddingDimension(string modelId) => modelId switch
+    {
+        "eres2net-base" => 512,
+        "campplus-zh-en" => 192,
+        _ => 0
+    };
+
+    internal static bool IsCompatible(SpeakerVoiceModel model, SpeakerModelPackage? package) =>
+        package is { Kind: SpeakerModelKind.EMBEDDING } && model.Compatibility ==
+            new SpeakerVoiceModelCompatibility(package.Id, package.Files[0].Sha256, EmbeddingDimension(package.Id));
+
     private const string SEGMENTATION = "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/";
     private const string EMBEDDING = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/";
     private const string VOXLOCK = "https://github.com/arbazsiddiqui/voxlock/releases/download/sherpa-onnx-models-v2/";

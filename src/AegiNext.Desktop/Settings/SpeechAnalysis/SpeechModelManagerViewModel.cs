@@ -1,3 +1,4 @@
+using AegiNext.Application.Speakers;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings.Speakers;
@@ -14,6 +15,8 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     private const int AVAILABLE_TAB = 1;
     private readonly McpSpeechModelStore whisper;
     private readonly SpeakerModelStore speakers;
+    private readonly Func<IReadOnlyList<SpeakerVoiceProfile>>? voices;
+    private readonly Action? embeddingChanged;
     private SpeechModelCategory selectedCategory;
     private SpeechModelEntry? selectedModel;
     private int selectedTab;
@@ -27,10 +30,13 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     private string? errorKey;
     private string? errorDetail;
 
-    internal SpeechModelManagerViewModel(McpSpeechModelStore whisper, SpeakerModelStore speakers)
+    internal SpeechModelManagerViewModel(McpSpeechModelStore whisper, SpeakerModelStore speakers,
+        Func<IReadOnlyList<SpeakerVoiceProfile>>? voices = null, Action? embeddingChanged = null)
     {
         this.whisper = whisper;
         this.speakers = speakers;
+        this.voices = voices;
+        this.embeddingChanged = embeddingChanged;
         Categories =
         [
             new("Settings.WhisperTranscription", MaterialIconKind.FormatText),
@@ -59,7 +65,10 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     public string CloseLabel => Localization.Get(IsBusy ? "Workbench.Cancel" : "Settings.McpSpeechCloseDialog");
     public string? OperationStatus => operationKey is null ? null : progress.TotalBytes == 0
         ? Localization.Get(operationKey)
-        : Localization.Format("Settings.McpSpeechTransferStatus", Progress, FileSizeFormatter.Format(progress.BytesTransferred),
+        : FormatTransferProgress(progress);
+
+    internal static string FormatTransferProgress(McpSpeechTransferProgress progress) =>
+        Localization.Format("Settings.McpSpeechTransferStatus", progress.Percent, FileSizeFormatter.Format(progress.BytesTransferred),
             FileSizeFormatter.Format(progress.TotalBytes), progress.BytesPerSecond >= 1_000_000d
                 ? Localization.Format("Settings.McpSpeechSpeedMb", progress.BytesPerSecond / 1_000_000d)
                 : Localization.Format("Settings.McpSpeechSpeedKb", progress.BytesPerSecond / 1_000d));
@@ -160,7 +169,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         return CanDownload && selectedModel is { } selected
             ? RunAsync(SpeechModelOperation.TRANSFER, (token, report) => selected.Whisper is { } model
                 ? whisper.DownloadAsync(model, report, token)
-                : TransferSpeakerAsync(selected.Speaker!, null, report, token))
+                : TransferSpeakerAsync(speakers, selected.Speaker!, null, report, token))
             : Task.FromResult(false);
     }
 
@@ -177,8 +186,23 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                 : Task.FromResult(false);
         }
         return target?.Speaker is { } package
-            ? RunAsync(SpeechModelOperation.TRANSFER, (token, report) => TransferSpeakerAsync(package, files, report, token))
+            ? RunAsync(SpeechModelOperation.TRANSFER, (token, report) => TransferSpeakerAsync(speakers, package, files, report, token))
             : Task.FromResult(false);
+    }
+
+    internal string[] AffectedRoles(SpeechModelEntry item, bool removing)
+    {
+        if (voices is null || item.Speaker is not { Kind: SpeakerModelKind.EMBEDDING } target ||
+            removing && !item.IsActive)
+        {
+            return [];
+        }
+
+        var current = selectedCategory.Installed.FirstOrDefault(entry => entry.IsActive)?.Speaker;
+        var next = removing ? selectedCategory.Installed.FirstOrDefault(entry => entry.Speaker != target)?.Speaker : target;
+        return voices().Where(role => role.ActiveModel is { } model &&
+                SpeakerModelCatalog.IsCompatible(model, current) && !SpeakerModelCatalog.IsCompatible(model, next))
+            .Select(role => role.Speaker.Name).ToArray();
     }
 
     internal Task<bool> ActivateAsync(SpeechModelEntry item)
@@ -208,7 +232,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         return CanManage ? PresentFailureAsync(error, selectedCategory.IsWhisper) : Task.CompletedTask;
     }
 
-    private Task TransferSpeakerAsync(SpeakerModelPackage package, IReadOnlyList<string>? sources,
+    internal static Task TransferSpeakerAsync(SpeakerModelStore speakers, SpeakerModelPackage package, IReadOnlyList<string>? sources,
         IProgress<McpSpeechTransferProgress> report, CancellationToken token)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -254,6 +278,10 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                     }
                 });
                 await Task.Run(() => work(request.Token, report), request.Token);
+                if (selectedCategory.SpeakerKind == SpeakerModelKind.EMBEDDING)
+                {
+                    embeddingChanged?.Invoke();
+                }
                 return !request.IsCancellationRequested;
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -397,7 +425,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         SetError(GetErrorKey(exception, isWhisper, removing: false), exception.Message);
     }
 
-    private static string GetErrorKey(Exception exception, bool isWhisper, bool removing)
+    internal static string GetErrorKey(Exception exception, bool isWhisper, bool removing)
     {
         return exception switch
         {

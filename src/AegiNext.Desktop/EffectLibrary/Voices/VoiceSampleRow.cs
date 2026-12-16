@@ -38,12 +38,15 @@ public sealed class VoiceSampleRow : ObservableObject
         SpeakerVoiceOriginKind.UTTERANCE => Localization.Format("EffectLibrary.VoiceSourceUtterance", TimeRange!),
         _ => string.Empty
     };
+    public bool HasSourceDetails => !string.IsNullOrEmpty(SourceDetails);
+    public string WaveColor => library.SelectedColor;
     public string CompactSource => TimeRange ?? SourceDetails;
     public string AddedAt => Clip.AddedAtUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
     public string Duration => Localization.Format("EffectLibrary.VoiceSampleDuration",
         (double)Clip.Duration.Numerator / Clip.Duration.Denominator);
     public string AuditionLabel => Localization.Get(IsPlaying ? "EffectLibrary.VoiceStopAudition" : "EffectLibrary.VoiceAudition");
     public IAsyncRelayCommand AuditionCommand => library.AuditionCommand;
+    public IAsyncRelayCommand ExportCommand => library.ExportSampleCommand;
     public IAsyncRelayCommand RemoveCommand => library.RemoveSampleCommand;
     public Task<ImmutableArray<float>> Waveform => library.GetWaveformAsync(Clip);
     public double? Progress => progress;

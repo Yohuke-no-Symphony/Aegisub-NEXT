@@ -219,7 +219,7 @@ public sealed partial class EffectLibraryRepository
                     cancellationToken.ThrowIfCancellationRequested();
                     var path = Path.Combine(destination, $"{voice.Speaker.Id:N}-{sample.Sha256}.wav");
                     await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
-                    captured.Add(new(voice.Speaker, path));
+                    captured.Add(new(voice.Speaker, path) { Sha256 = sample.Sha256 });
                     await stream.WriteAsync(sample.WavData.AsMemory(), cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -254,6 +254,7 @@ public sealed partial class EffectLibraryRepository
         }
         var voices = ImmutableArray.CreateBuilder<SpeakerVoiceProfile>(next.Voices.Length);
         var audio = new Dictionary<string, SpeakerVoiceClip>(StringComparer.Ordinal);
+        var models = new Dictionary<string, SpeakerVoiceModel>(StringComparer.Ordinal);
         long bytes = 0;
         foreach (var voice in next.Voices)
         {
@@ -282,7 +283,12 @@ public sealed partial class EffectLibraryRepository
                 }
                 samples.Add(clip.WithMetadata(reference.AddedAtUtc, reference.Origin));
             }
-            voices.Add(new(voice.Speaker, samples.MoveToImmutable()));
+            voices.Add(new(voice.Speaker, samples.MoveToImmutable())
+            {
+                Models = await ReadModelsAsync(voice, models, cancellationToken).ConfigureAwait(false),
+                ActiveModelId = voice.ActiveModelId,
+                LastModelVersion = voice.LastModelVersion
+            });
         }
         return voices.MoveToImmutable();
     }

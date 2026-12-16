@@ -15,14 +15,21 @@ internal static class UserDataSettingsCoordinator
         model.LaunchDirectoryAsync = folder => window.Launcher.LaunchDirectoryInfoAsync(folder);
         model.Attach(directory, token => SubmitAsync(new UserDataScanTask(directory), token), ConfirmAndClearAsync);
 
-        async Task<(long DeletedBytes, int FailedCount)?> ConfirmAndClearAsync(CancellationToken token)
+        async Task<(long DeletedBytes, int FailedCount)?> ConfirmAndClearAsync(UserDataCacheKind kind,
+            UserDataUsageSnapshot snapshot, CancellationToken token)
         {
             var result = await ShowMessageBox.Common(new()
             {
                 Owner = window,
                 RegisterWindow = window.RegisterOperationDialog,
-                TitleProvider = () => Localization.Get("Settings.UserDataConfirmTitle"),
-                MessageProvider = () => Localization.Format("Settings.UserDataConfirmMessage", model.CacheSize),
+                TitleProvider = () => Localization.Get(kind switch
+                {
+                    UserDataCacheKind.FONT_PREVIEWS => "Settings.UserDataConfirmFonts",
+                    UserDataCacheKind.SPEAKER_EMBEDDINGS => "Settings.UserDataConfirmSpeakers",
+                    _ => "Settings.UserDataConfirmTitle"
+                }),
+                MessageProvider = () => Localization.Format("Settings.UserDataConfirmMessage",
+                    FileSizeFormatter.Format(snapshot.Cache(kind).Bytes)),
                 OkButtonTextProvider = () => Localization.Get("Settings.UserDataClear"),
                 IconKind = MessageBoxIcon.WARN,
                 ShowCancel = true,
@@ -33,7 +40,8 @@ internal static class UserDataSettingsCoordinator
             {
                 return null;
             }
-            return await SubmitAsync(new UserDataCacheCleanupTask(directory, owner.FontNamePreviews), token);
+            return await SubmitAsync(new UserDataCacheCleanupTask(directory, owner.FontNamePreviews, owner.SpeakerEmbeddings,
+                kind, snapshot), token);
         }
 
         async Task<T> SubmitAsync<T>(AegiTask<T> task, CancellationToken token)

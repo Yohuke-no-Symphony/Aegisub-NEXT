@@ -23,7 +23,42 @@ internal sealed class SpeakerModelStore(string preferencesDirectory, HttpClient?
         });
     }
 
-    internal SpeakerModelPackage? ReadActive(SpeakerModelKind kind)
+    internal bool HasFiles(SpeakerModelPackage package) => Directory.Exists(PackagePath(package));
+
+    internal Task VerifyAsync(SpeakerModelPackage package, CancellationToken token = default) =>
+        Task.Run(() =>
+        {
+            using var lease = AcquireEmbedding(package, token);
+        }, token);
+
+    internal SpeakerEmbeddingLease AcquireEmbedding(SpeakerModelPackage package, CancellationToken token)
+    {
+        RequireKnown(package);
+        if (package.Kind != SpeakerModelKind.EMBEDDING)
+        {
+            throw new ArgumentException(nameof(package));
+        }
+        FileStream lease;
+        using (AcquireCatalogLock(token))
+        {
+            lease = AcquireUsage(package, false);
+        }
+        try
+        {
+            Verify(package, token);
+            return new(GetFilePath(package, package.Files[0]), lease);
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    internal SpeakerModelPackage? ReadActive(SpeakerModelKind kind) =>
+        ReadPreferred(kind) is { } package && IsInstalled(package) ? package : null;
+
+    internal SpeakerModelPackage? ReadPreferred(SpeakerModelKind kind)
     {
         try
         {
@@ -35,7 +70,7 @@ internal sealed class SpeakerModelStore(string preferencesDirectory, HttpClient?
             }
             using var reader = new StreamReader(input);
             var id = reader.ReadToEnd();
-            return Catalog.FirstOrDefault(package => package.Kind == kind && package.Id == id && IsInstalled(package));
+            return Catalog.FirstOrDefault(package => package.Kind == kind && package.Id == id);
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {

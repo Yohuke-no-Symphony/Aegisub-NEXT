@@ -76,8 +76,9 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
                 ? MeasureDefaultPosition(preset, text) : session.MeasureStylePosition(preset, text));
             transfer = new(applicationContext, window.ViewModel.Transfer, dialogs, PrepareImportAsync);
             exportPresets = new(applicationContext, window, dialogs, session);
-            voiceLibrary = new(window.ViewModel.Voices, applicationContext, dialogs, session,
-                () => transfer!.ExportDialogAsync(window.ViewModel.Voices.ShowError));
+            voiceLibrary = new(window, applicationContext, dialogs, session, registerAuxiliaryWindow,
+                (roleId, sampleHash, modelId) => transfer!.ExportDialogAsync(window.ViewModel.Voices.ShowError,
+                    roleId, sampleHash, modelId));
             Subscribe(window);
             window.ViewModel.SetLoadError(applicationContext.EffectLibraryLoadError?.Message);
             window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets);

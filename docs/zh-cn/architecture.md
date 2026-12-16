@@ -75,6 +75,24 @@ MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节
 
 自动保存通过串行持久化协调器捕获已提交内容和视图状态，不提交草稿、不抢焦点、不改变 Undo。保存旧快照时，较新的修改仍保持未保存。
 
+## 多人声分析与角色模型
+
+`SpeakerAnalysisTask` 使用资源库的角色快照，通过 `SpeakerModelStore` 租用已校验的分段、声纹提取及可选的 VoxLock 权重。`SpeakerVoiceSnapshot` 按本次提取器准备参考数据。已应用且兼容的版本直接提供角色中心、逐条声纹和样本间一致性分数。未应用模型的角色使用当前声样。已应用版本不兼容时，分析跳过该角色并记录原因。
+
+`SpeakerInferenceWorker` 对输入音频分段、聚类，再用 `SpeakerVectorSearch` 比较查询声纹与各角色中心，最多保留得分最高的两个候选。`SpeakerVoiceMatcher` 仅对入围候选逐条比对声纹，统计支持数及最高相似度。角色模型可以在没有原音时参与普通识别。VoxLock 提取目标人声仍需要合格的原始声样，已应用模型的角色还要通过声样与角色中心的相似度检查。
+
+`SpeakerVoiceTrainingTask` 复用已选提取器，按选定声样构建独立的角色模型版本，基础权重保持不变。训练和分析共用主进程的 `SpeakerEmbeddingCache`。主进程将命中的参考声纹随内部请求发给 worker，worker 按声样摘要去重提取缺失项并返回新增向量。永久缓存由主进程读写。
+
+| 用户数据目录下的路径 | 归属与生命周期 |
+|---|---|
+| `models/sherpa-onnx/` | 语音模型。基础权重由模型管理器维护。 |
+| `effect-library/voices/{sha256}.wav` | 资源库。角色可共用同一条标准化录音。 |
+| `effect-library/voice-models/{sha256}.aevm` | 资源库。版本保存训练结果，独立于原始录音和可重建缓存。 |
+| `caches/speaker-embeddings/v1/{sha256}.aemb` | 声纹缓存。键包含标准化 WAV 摘要、提取器 ID、权重摘要、向量维度及处理算法版本。 |
+| `caches/fonts/v1/{sha256}.afnp` | 字体名称预览缓存。由 `FontNamePreviewCache` 维护磁盘索引。 |
+
+声纹缓存校验摘要、维度和归一化向量。损坏项按未命中处理，写入失败时识别和训练仍可使用本次提取结果。主进程通过短时跨进程租约协调原子写入与清理。清理会更新缓存代次，阻止旧任务回写。资源库移除某条录音的最后一个引用时，后台清除该录音在不同提取器下的缓存。
+
 ## 应用级任务服务
 
 `DesktopApplicationContext` 持有唯一 `AegiTaskService`；内核位于 `Application/Tasks`，不引用 Avalonia、Media 或 Rendering。业务模块的具体 `AegiTask` 声明名称、作用域、运行模式、取消、编辑限制和全部资源。运行模式与可取消性、编辑限制互相独立。
@@ -110,12 +128,13 @@ MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节
 | `Workspace` 图片素材 | `AssetLibraryTask`；协调器先准备导入、放置、刷新、重新定位与收集，再提交工程修改 |
 | `Workspace` 个人资源交换 | `ImportStylePresetsTask`、`ExportStylePresetsTask`、`ImportEffectScriptsTask`、`ExportEffectScriptTask` |
 | `Workspace` 音频分析／设备 | `AudioAnalysisBatchTask`、`AudioCacheMigrationTask`、`ApplyAudioCalibrationTask`、`RebuildAudioOutputTask` |
+| `Workspace` 多人声分析、`Speech` 角色训练 | `SpeakerAnalysisTask` 运行分段与身份匹配。`SpeakerVoiceTrainingTask` 按角色串行训练，资源库提交时复核所选声样和版本标识。 |
 | `Workspace` 自动持久化 | `AutomaticProjectPersistenceTask`；备份清理通过 `ProjectPersistenceTask` 或父任务阶段执行 |
 | `Startup`／`Editing` 应用服务 | `ApplicationInitializationTask`、`EnumerateSystemFontsTask`、`PreferencesWriteTask`、`RecentProjectsWriteTask`、`PersonalLibraryTask` |
 | `Layouts` 布局持久化 | `LayoutWriteTask`；保留协调器对布局交互的编排 |
-| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`、`EffectLibraryImportCommitTask`、`EffectLibraryExportTask` 负责四类资源交换。库编辑和排序通过 `PersonalLibraryTask` 提交。 |
+| `EffectLibrary/Transfer` | `EffectLibraryImportAnalysisTask`、`EffectLibraryImportCommitTask`、`EffectLibraryExportTask` 负责资源交换，角色声样和角色模型可分别选取。库编辑和排序通过 `PersonalLibraryTask` 提交。 |
 | `Settings/Transfer` | `UserSettingsLayoutCaptureTask`、`UserSettingsExportTask`、`UserSettingsImportTask`、`UserSettingsRestoreStageTask`、`UserSettingsRestoreCancelTask` |
-| `Settings/UserData` | `UserDataScanTask` 统计当前用户数据目录的文件大小。`UserDataCacheCleanupTask` 委托 `FontNamePreviewCache` 在磁盘读写锁内删除预览文件并更新索引，首次删除前进入提交阶段。 |
+| `Settings/UserData` | `UserDataScanTask` 按相同的受管文件规则分别统计字体预览和声纹缓存。`UserDataCacheCleanupTask` 在首次修改前进入提交阶段，按选择清理一类或全部缓存，返回实际释放字节数和失败数，设置页随后重新扫描。 |
 
 图片可通过“文件 → 导入图片”或项目素材面板导入。工程备份按[工作台](workbench.md#保存与恢复)中的手动文件流程恢复，设置恢复遵守上述恢复任务边界。播放循环、单帧解码、拖动定位、音频时钟与实时预览继续走内部实时管线，其所属耗时业务任务负责取消和完成。分析视口请求及每个分析块不会各自产生任务记录。
 

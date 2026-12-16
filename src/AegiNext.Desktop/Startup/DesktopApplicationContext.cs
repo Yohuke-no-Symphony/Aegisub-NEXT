@@ -69,6 +69,8 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         SettingsRestore = new(PreferencesStore.DirectoryPath);
         EffectLibrary = new(LibraryPaths.EffectLibraryDirectory, LibraryPaths.FontsDirectory);
         VoiceLibrary = new(this);
+        VoiceTraining = new(this);
+        SpeakerEmbeddings = new(PreferencesStore.DirectoryPath, EffectLibrary);
         FontSource = new FontFamilySource(() => fonts.Catalog);
         EffectLibraryTransfer = new(EffectLibrary, FontSource, new FontFamilyValidator());
         StyleLibrary = new(EffectLibrary);
@@ -91,6 +93,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal event EventHandler? ExportPresetsChanged;
     internal event EventHandler? ColorTagsChanged;
     internal event EventHandler? SpeakerLibraryChanged;
+    internal event EventHandler? SpeakerModelChanged;
     internal event EventHandler? BusyChanged;
     internal event EventHandler? EffectLibraryLoadErrorChanged;
     internal event EventHandler? ErrorChanged;
@@ -102,6 +105,8 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal PersonalLibraryPaths LibraryPaths { get; }
     internal EffectLibraryRepository EffectLibrary { get; }
     internal SpeakerVoiceLibraryService VoiceLibrary { get; }
+    internal SpeakerVoiceTrainingService VoiceTraining { get; }
+    internal SpeakerEmbeddingCache SpeakerEmbeddings { get; }
     internal Exception? VoiceLibraryMigrationError { get; private set; }
     internal EffectLibraryTransferService EffectLibraryTransfer { get; }
     internal FontFamilySource FontSource { get; }
@@ -250,6 +255,19 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     {
         using var fontSizes = new AssFontSizeResolver(catalog: fonts.Catalog);
         return await EffectLibraryTransfer.AnalyzeImportAsync(paths, cancellationToken, fontSizes).ConfigureAwait(false);
+    }
+
+    internal void NotifySpeakerModelChanged()
+    {
+        SpeakerModelChanged?.Invoke(this, EventArgs.Empty);
+        SpeakerLibraryChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal Task CommitVoiceModelAsync(AegiNext.Application.Speakers.SpeakerVoiceModel model, AegiTaskExecutionContext task)
+    {
+        task.EnterCommit();
+        return ExecuteLibraryOperationAsync(() => EffectLibrary.AddVoiceModelAsync(model, task.CancellationToken),
+            PersonalLibraryKind.EFFECT_LIBRARY, propagateFailure: true, reportError: false);
     }
 
     internal Task RunEffectLibraryOperationAsync(Func<Task> operation, bool reportError = true)
@@ -700,6 +718,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         }
         await Tasks.DisposeAsync();
         await FontNamePreviews.DisposeAsync();
+        await SpeakerEmbeddings.DisposeAsync();
         AudioAnalysisBudget.Dispose();
         RecentProjects.ErrorChanged -= OnRecentProjectsError;
         await RecentProjects.DisposeAsync();
@@ -716,6 +735,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         StylesChanged = null;
         EffectsChanged = null;
         SpeakerLibraryChanged = null;
+        SpeakerModelChanged = null;
         ExportPresetsChanged = null;
         ColorTagsChanged = null;
         BusyChanged = null;

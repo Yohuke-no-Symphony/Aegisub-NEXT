@@ -459,17 +459,18 @@ public sealed partial class EffectLibraryRepository : IDisposable
         var audio = SpeakerVoiceContent.CollectAudio(value.Voices);
         var legacyVoicesMigrated = completeVoiceMigration || manifest?.LegacyVoicesMigrated == true;
         var writeOrigins = SpeakerVoiceContent.HasOrigins(value.Voices);
-        var writeExports = writeOrigins || manifest?.Version >= 4 || exportNames.Count > 0;
+        var writeModels = manifest?.Version == 6 || value.Voices.Any(voice => !voice.Models.IsDefaultOrEmpty || voice.LastModelVersion > 0);
+        var writeExports = writeModels || writeOrigins || manifest?.Version >= 4 || exportNames.Count > 0;
         var writeVoiceManifest = writeExports || legacyVoicesMigrated || !value.Voices.IsEmpty;
         var nextManifest = new EffectLibraryManifest
         {
-            Version = writeOrigins ? 5 : writeExports ? 4 : writeVoiceManifest ? 3 : 2,
+            Version = writeModels ? 6 : writeOrigins ? 5 : writeExports ? 4 : writeVoiceManifest ? 3 : 2,
             Revision = Guid.NewGuid(),
             Styles = styleNames.ToImmutable(),
             Effects = effectNames.ToImmutable(),
             ExportPresets = writeExports ? exportNames.ToImmutable() : default,
             FontFamilies = PrivateFontFiles.References(value.FontFamilies),
-            Voices = writeVoiceManifest ? SpeakerVoiceContent.References(value.Voices) : default,
+            Voices = writeVoiceManifest ? SpeakerVoiceContent.References(value.Voices, writeModels) : default,
             LegacyVoicesMigrated = legacyVoicesMigrated
         };
         if (manifest is not null && SameEntries(manifest, nextManifest) ||
@@ -478,6 +479,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
             return;
         }
         AddVoiceEntries(audio, entries);
+        AddModelEntries(value.Voices, entries);
         var committedVoices = SpeakerVoiceContent.ShareAudio(value.Voices, audio);
         var fontEntries = value.FontFamilies.SelectMany(family => family.Files)
             .DistinctBy(file => file.Sha256).ToDictionary(file => PrivateFontFiles.Name(file.Sha256), file => file.Data.AsMemory(), StringComparer.Ordinal);
@@ -643,6 +645,12 @@ public sealed partial class EffectLibraryRepository : IDisposable
             ? []
             : manifest.Voices.SelectMany(voice => voice.Samples).Select(sample => SpeakerVoiceContent.FileName(sample.Sha256)).ToImmutableArray();
         CleanupDirectory(SpeakerVoiceContent.AUDIO_DIRECTORY, SpeakerVoiceContent.WAV_EXTENSION, activeVoices);
+        if (manifest.Version == 6)
+        {
+            var activeModels = manifest.Voices.SelectMany(voice => voice.Models)
+                .Select(model => SpeakerVoiceModelStore.FileName(model.Sha256)).ToImmutableArray();
+            CleanupDirectory(SpeakerVoiceModelStore.DIRECTORY, SpeakerVoiceModelStore.EXTENSION, activeModels);
+        }
         TryMaintenance(() =>
         {
             foreach (var directory in Directory.EnumerateDirectories(DirectoryPath, ".staging-*", SearchOption.TopDirectoryOnly))
@@ -679,6 +687,8 @@ public sealed partial class EffectLibraryRepository : IDisposable
             Directory.Exists(Path.Combine(directory, "styles")) && Directory.EnumerateFiles(Path.Combine(directory, "styles")).Any() ||
             Directory.Exists(Path.Combine(directory, "effects")) && Directory.EnumerateFiles(Path.Combine(directory, "effects"), "*.aegieffect").Any() ||
             Directory.Exists(Path.Combine(directory, "exports")) && Directory.EnumerateFiles(Path.Combine(directory, "exports"), "*.aegiexports").Any() ||
+            Directory.Exists(Path.Combine(directory, SpeakerVoiceModelStore.DIRECTORY)) &&
+            Directory.EnumerateFiles(Path.Combine(directory, SpeakerVoiceModelStore.DIRECTORY), "*.aevm").Any() ||
             Directory.Exists(Path.Combine(directory, SpeakerVoiceContent.AUDIO_DIRECTORY)) &&
             Directory.EnumerateFiles(Path.Combine(directory, SpeakerVoiceContent.AUDIO_DIRECTORY), "*.wav").Any();
     }

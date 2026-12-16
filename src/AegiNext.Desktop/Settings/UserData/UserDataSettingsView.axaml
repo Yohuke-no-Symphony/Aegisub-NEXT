@@ -52,16 +52,16 @@
         <Setter Property="Margin" Value="0,2,0,0" />
       </Style>
       <Style Selector="StackPanel.data-sections">
-        <Setter Property="Spacing" Value="8" />
+        <Setter Property="Spacing" Value="6" />
       </Style>
       <Style Selector="Border.card">
-        <Setter Property="Padding" Value="16,6" />
+        <Setter Property="Padding" Value="16,4" />
       </Style>
       <Style Selector="Border.usage-row">
-        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="MinHeight" Value="20" />
       </Style>
       <Style Selector="Border.track">
-        <Setter Property="Margin" Value="0,8" />
+        <Setter Property="Margin" Value="0,4" />
       </Style>
     </ContainerQuery>
   </UserControl.Styles>
@@ -128,29 +128,45 @@
         </StackPanel>
       </Border>
       <Border Classes="card">
-        <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0" Padding="0">
-          <common:PropertyRowControl.Header>
-            <StackPanel Spacing="3">
+        <StackPanel>
+          <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0" Padding="0"
+                                     MinHeight="{StaticResource WorkbenchControlHeight}">
+            <common:PropertyRowControl.Header>
               <StackPanel Orientation="Horizontal" Spacing="10">
                 <TextBlock Classes="data-title" Text="{Loc Key=Settings.UserDataCache}" />
                 <TextBlock Name="UserDataCacheSize" Classes="measure" Text="{Binding CacheSize}" FontWeight="Medium"
                            FontSize="14" VerticalAlignment="Center" Foreground="{DynamicResource WorkbenchDockActiveForeground}" />
                 <Border Classes="skeleton" Width="60" />
               </StackPanel>
-              <TextBlock Classes="field" Text="{Loc Key=Settings.UserDataFontPreviews}"
-                         TextWrapping="Wrap" IsVisible="{Binding !HasStatus}" />
-              <TextBlock Name="UserDataStatus" Classes="field" Text="{Binding Status}"
-                         TextWrapping="Wrap" IsVisible="{Binding HasStatus}" />
-            </StackPanel>
-          </common:PropertyRowControl.Header>
-          <Button Name="ClearUserDataCacheButton" Classes="accent" Command="{Binding ClearCacheCommand}"
-                  AutomationProperties.Name="{Loc Key=Settings.UserDataClear}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <icons:MaterialIcon Kind="Broom" Width="16" Height="16" VerticalAlignment="Center" />
-              <TextBlock Text="{Loc Key=Settings.UserDataClear}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-        </common:PropertyRowControl>
+            </common:PropertyRowControl.Header>
+            <Button Name="ClearUserDataCacheButton" Classes="accent" Command="{Binding ClearCacheCommand}"
+                    AutomationProperties.Name="{Loc Key=Settings.UserDataClearAll}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <icons:MaterialIcon Kind="Broom" Width="16" Height="16" VerticalAlignment="Center" />
+                <TextBlock Text="{Loc Key=Settings.UserDataClearAll}" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </common:PropertyRowControl>
+          <ItemsControl Name="UserDataCacheRows" ItemsSource="{Binding CacheRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="data:UserDataCacheRow">
+                <Grid ColumnDefinitions="*,Auto,100,Auto" ColumnSpacing="12">
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Classes="field measure" Text="{Binding Count}" VerticalAlignment="Center" />
+                  <Border Grid.Column="1" Classes="skeleton" Width="48" />
+                  <TextBlock Grid.Column="2" Classes="measure" Text="{Binding Size}" TextAlignment="Right" VerticalAlignment="Center" />
+                  <Border Grid.Column="2" Classes="skeleton" Width="66" />
+                  <Button Grid.Column="3" Classes="icon-button" Command="{Binding ClearCommand}"
+                          AutomationProperties.Name="{Binding ClearLabel}" ToolTip.Tip="{Binding ClearLabel}">
+                    <icons:MaterialIcon Kind="Broom" Width="16" Height="16" />
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Name="UserDataStatus" Classes="field" Text="{Binding Status}"
+                     TextWrapping="Wrap" IsVisible="{Binding HasStatus}" />
+        </StackPanel>
       </Border>
     </StackPanel>
   </ScrollViewer>

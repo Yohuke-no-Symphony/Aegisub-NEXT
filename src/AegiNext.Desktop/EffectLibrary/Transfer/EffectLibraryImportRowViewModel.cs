@@ -18,7 +18,15 @@ public sealed class EffectLibraryImportRowViewModel : ObservableObject
         var choices = new List<EffectLibraryImportDecisionChoice> { new(EffectLibraryImportDecision.SKIP) };
         if (row.CanImport)
         {
-            choices.Add(new(EffectLibraryImportDecision.IMPORT));
+            choices.Add(new(EffectLibraryImportDecision.IMPORT, row.IsVoiceMerge));
+        }
+        if (row.CanMergeProfile)
+        {
+            choices.Add(new(EffectLibraryImportDecision.MERGE_PROFILE));
+        }
+        if (row.CanImportAsNewVersion)
+        {
+            choices.Add(new(EffectLibraryImportDecision.AS_NEW_VERSION));
         }
         if (row.CanReplace)
         {
@@ -40,7 +48,9 @@ public sealed class EffectLibraryImportRowViewModel : ObservableObject
         EffectLibraryItemKind.EXPORT_PRESET => "EffectLibrary.ExportPresets",
         _ => "EffectLibrary.EffectKind"
     });
-    public string StatusText => Localization.Get("EffectLibrary." + (Row.Status switch
+    public string StatusText => Row.IsVoiceMerge && Row.Status == EffectLibraryImportStatus.NEW
+        ? Localization.Format("EffectLibrary.VoiceMergeCount", Row.VoiceSampleCount, Row.VoiceModelCount)
+        : Localization.Get("EffectLibrary." + (Row.Status switch
     {
         EffectLibraryImportStatus.NEW => "ImportNew",
         EffectLibraryImportStatus.IDENTICAL => "ImportIdentical",
@@ -56,6 +66,7 @@ public sealed class EffectLibraryImportRowViewModel : ObservableObject
         ? string.Join('\n', Row.Diagnostics.Select(EffectLibraryImportDiagnosticLocalization.Get)) : string.Empty;
     public string ConflictDescription => Row.ConflictReason switch
     {
+        EffectLibraryImportConflictReason.VOICE_MODEL_ID => Localization.Format("EffectLibrary.VoiceVersionConflict", Row.ConflictingModelVersion.GetValueOrDefault()),
         EffectLibraryImportConflictReason.DIFFERENT_CONTENT => Localization.Get("EffectLibrary.ContentConflict"),
         EffectLibraryImportConflictReason.MULTIPLE_TARGETS => Localization.Format("EffectLibrary.IdentityConflict", string.Join(", ", Row.ConflictingNames)),
         EffectLibraryImportConflictReason.MULTIPLE_INPUT_VERSIONS => Localization.Get("EffectLibrary.InputVersionsConflict"),
