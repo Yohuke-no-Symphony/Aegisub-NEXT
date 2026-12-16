@@ -208,11 +208,12 @@ public sealed class LibraryBrowserUiTests
     }
 
     [AvaloniaTheory]
-    [InlineData(EffectLibraryPage.STYLES, "StyleList")]
-    [InlineData(EffectLibraryPage.EFFECTS, "EffectScriptList")]
-    [InlineData(EffectLibraryPage.VOICES, "VoiceRoles")]
-    [InlineData(EffectLibraryPage.EXPORT_PRESETS, "ExportPresetList")]
-    public async Task HandleDragAndKeyboardMovePersistOnlyOnDropAndPreserveDraft(EffectLibraryPage page, string listName)
+    [InlineData(EffectLibraryPage.STYLES, "StyleList", "StyleNameInput")]
+    [InlineData(EffectLibraryPage.EFFECTS, "EffectScriptList", "EffectScriptNameInput")]
+    [InlineData(EffectLibraryPage.VOICES, "VoiceRoles", "VoiceRoleActions")]
+    [InlineData(EffectLibraryPage.EXPORT_PRESETS, "ExportPresetList", "ExportPresetNameInput")]
+    public async Task HandleDragAndKeyboardMovePersistOnlyOnDropAndPreserveDraft(
+        EffectLibraryPage page, string listName, string editorName)
     {
         using var environment = new UiTestEnvironment();
         await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
@@ -271,6 +272,19 @@ public sealed class LibraryBrowserUiTests
                 model.Effects.Source = "incomplete";
             }
 
+            var disabledControls = new List<string?>();
+            foreach (var control in new[] { list, UiTestActions.Find<Control>(window, editorName) })
+            {
+                Assert.True(control.IsEffectivelyEnabled);
+                control.PropertyChanged += (_, change) =>
+                {
+                    if (change.Property == InputElement.IsEffectivelyEnabledProperty && !control.IsEffectivelyEnabled)
+                    {
+                        disabledControls.Add(control.Name);
+                    }
+                };
+            }
+
             var before = context.EffectLibrary.Snapshot;
             var from = Handle(window, list, 0);
             var to = Handle(window, list, 2) + new Vector(0, 9);
@@ -290,11 +304,13 @@ public sealed class LibraryBrowserUiTests
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             Assert.Equal([ids[1], ids[2], ids[0]], ReadIds(context.EffectLibrary.Snapshot, page));
+            Assert.Empty(disabledControls);
             Assert.Equal(2, list.SelectedIndex);
             Assert.False(line.IsVisible);
             browser.MoveUpCommand.Execute(null);
             await model.OrderCompletion.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal([ids[1], ids[0], ids[2]], ReadIds(context.EffectLibrary.Snapshot, page));
+            Assert.Empty(disabledControls);
             switch (page)
             {
                 case EffectLibraryPage.STYLES:
@@ -319,6 +335,49 @@ public sealed class LibraryBrowserUiTests
             search.Text = string.Empty;
             Assert.Equal(3, list.ItemCount);
             Assert.Equal(1, list.SelectedIndex);
+        }
+        finally
+        {
+            coordinator.Dispose();
+            await coordinator.DisposalCompletion;
+            owner.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task RevisionMonitorLoadsRepairedLibraryWithoutDisablingEditors()
+    {
+        using var environment = new UiTestEnvironment();
+        var paths = new PersonalLibraryPaths(environment.DirectoryPath);
+        using var external = new EffectLibraryRepository(paths.EffectLibraryDirectory);
+        var style = new SubtitleStylePreset(Guid.NewGuid(), "External", new());
+        await external.UpdateStylesAsync(styles => styles with { Presets = [style] });
+        var token = TestContext.Current.CancellationToken;
+        var manifest = await File.ReadAllBytesAsync(external.ManifestPath, token);
+        await File.WriteAllTextAsync(external.ManifestPath, "{broken", token);
+        await using var context = new DesktopApplicationContext(new(environment.DirectoryPath));
+        await context.Initialization;
+        using var coordinator = new EffectLibraryWindowCoordinator(context, _ => new StartupTestDialogService());
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            await coordinator.OpenAsync(owner);
+            var model = coordinator.Window!.ViewModel;
+            Assert.NotNull(context.EffectLibraryLoadError);
+            Assert.Equal(context.EffectLibraryLoadError.Message, model.InlineError);
+            var busyChanges = 0;
+            context.BusyChanged += (_, _) => busyChanges++;
+
+            await File.WriteAllBytesAsync(external.ManifestPath, manifest, token);
+            using var monitor = new EffectLibraryRevisionMonitor(context);
+            Dispatcher.UIThread.RunJobs();
+            await context.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+
+            Assert.Equal(style.Id, model.Styles.SelectedStyle?.Id);
+            Assert.Null(context.EffectLibraryLoadError);
+            Assert.Null(model.InlineError);
+            Assert.Equal(0, busyChanges);
         }
         finally
         {

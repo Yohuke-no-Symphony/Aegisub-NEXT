@@ -78,7 +78,7 @@ internal sealed class EffectLibraryRevisionMonitor : IDisposable
         {
             while (!disposed && Interlocked.Exchange(ref pending, 0) != 0)
             {
-                await context.RunEffectLibraryOperationAsync(() => context.EffectLibrary.RefreshAsync(), reportError: false);
+                await context.RunBackgroundEffectLibraryOperationAsync(() => context.EffectLibrary.RefreshAsync());
             }
         }
         catch (Exception error) when (error is not OperationCanceledException)

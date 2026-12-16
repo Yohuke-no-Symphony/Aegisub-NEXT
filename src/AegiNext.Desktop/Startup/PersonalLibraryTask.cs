@@ -2,8 +2,7 @@ using AegiNext.Application.Tasks;
 
 namespace AegiNext.Desktop.Startup;
 
-internal sealed class PersonalLibraryTask(DesktopApplicationContext owner, PersonalLibraryKind kind,
-    Func<Task> operation, bool propagateFailure, bool reportError = true) : AegiTask
+internal sealed class PersonalLibraryTask(DesktopApplicationContext owner, PersonalLibraryKind kind, Func<Task> operation) : AegiTask
 {
     public override string Name => kind switch
     {
@@ -18,6 +17,6 @@ internal sealed class PersonalLibraryTask(DesktopApplicationContext owner, Perso
 
     protected override Task ExecuteAsync(AegiTaskExecutionContext context)
     {
-        return owner.ExecuteLibraryOperationAsync(operation, kind, propagateFailure, reportError);
+        return operation();
     }
 }

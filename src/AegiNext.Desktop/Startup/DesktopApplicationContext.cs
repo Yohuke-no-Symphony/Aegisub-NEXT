@@ -93,6 +93,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     internal event EventHandler? ColorTagsChanged;
     internal event EventHandler? SpeakerLibraryChanged;
     internal event EventHandler? BusyChanged;
+    internal event EventHandler? EffectLibraryLoadErrorChanged;
     internal event EventHandler? ErrorChanged;
     internal event Action<PersonalLibraryKind, Exception>? LibraryOperationFailed;
     internal WorkbenchPreferencesStore PreferencesStore { get; }
@@ -236,12 +237,12 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
 
     internal Task RunStyleOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.STYLE, true, reportError);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.STYLE, reportError);
     }
 
     internal Task RunEffectOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT, true, reportError);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT, reportError);
     }
 
     internal async Task<EffectLibraryImportPlan> AnalyzeEffectLibraryImportAsync(IEnumerable<string> paths,
@@ -253,17 +254,22 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
 
     internal Task RunEffectLibraryOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT_LIBRARY, true, reportError);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT_LIBRARY, reportError);
+    }
+
+    internal Task RunBackgroundEffectLibraryOperationAsync(Func<Task> operation)
+    {
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT_LIBRARY, reportError: false, markBusy: false);
     }
 
     internal Task RunExportPresetOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EXPORT, true, reportError);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.EXPORT, reportError);
     }
 
     internal Task RunColorTagOperationAsync(Func<Task> operation, bool reportError = true)
     {
-        return EnqueueLibraryOperation(operation, PersonalLibraryKind.COLOR_TAG, true, reportError);
+        return EnqueueLibraryOperation(operation, PersonalLibraryKind.COLOR_TAG, reportError);
     }
 
     /// <inheritdoc />
@@ -277,19 +283,20 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         }
     }
 
-    private Task EnqueueLibraryOperation(Func<Task> operation, PersonalLibraryKind kind, bool propagateFailure, bool reportError = true)
+    private Task EnqueueLibraryOperation(Func<Task> operation, PersonalLibraryKind kind, bool reportError, bool markBusy = true)
     {
         ArgumentNullException.ThrowIfNull(operation);
         lock (lifetime)
         {
             ObjectDisposedException.ThrowIf(closing, this);
         }
+        Task ExecuteAsync() => ExecuteLibraryOperationAsync(operation, kind, propagateFailure: true, reportError, markBusy);
+
         if (AegiTaskExecutionContext.Current is { } parent)
         {
-            return parent.RunStageAsync("Tasks.LibraryOperation", _ => ExecuteLibraryOperationAsync(operation, kind, propagateFailure, reportError),
-                [GetLibraryResource(kind)]);
+            return parent.RunStageAsync("Tasks.LibraryOperation", _ => ExecuteAsync(), [GetLibraryResource(kind)]);
         }
-        return Tasks.Submit(new PersonalLibraryTask(this, kind, operation, propagateFailure, reportError)).Completion;
+        return Tasks.Submit(new PersonalLibraryTask(this, kind, ExecuteAsync)).Completion;
     }
 
     internal AegiTaskResource GetLibraryResource(PersonalLibraryKind kind)
@@ -395,10 +402,14 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         }
     }
 
-    internal async Task ExecuteLibraryOperationAsync(Func<Task> operation, PersonalLibraryKind kind, bool propagateFailure, bool reportError = true)
+    private async Task ExecuteLibraryOperationAsync(Func<Task> operation, PersonalLibraryKind kind, bool propagateFailure,
+        bool reportError = true, bool markBusy = true)
     {
-        IncrementLibraryOperations(kind, 1);
-        BusyChanged?.Invoke(this, EventArgs.Empty);
+        if (markBusy)
+        {
+            IncrementLibraryOperations(kind, 1);
+            BusyChanged?.Invoke(this, EventArgs.Empty);
+        }
         var before = LibrarySnapshot(kind);
         var previousSharedLibrary = kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY or PersonalLibraryKind.EXPORT
             ? EffectLibrary.Snapshot : null;
@@ -474,8 +485,11 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             }
             finally
             {
-                IncrementLibraryOperations(kind, -1);
-                BusyChanged?.Invoke(this, EventArgs.Empty);
+                if (markBusy)
+                {
+                    IncrementLibraryOperations(kind, -1);
+                    BusyChanged?.Invoke(this, EventArgs.Empty);
+                }
             }
         }
     }
@@ -600,6 +614,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     {
         lock (lifetime)
         {
+            if (ReferenceEquals(libraryLoadErrors.GetValueOrDefault(kind), error))
+            {
+                return;
+            }
             if (error is null)
             {
                 libraryLoadErrors.Remove(kind);
@@ -608,6 +626,10 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
             {
                 libraryLoadErrors[kind] = error;
             }
+        }
+        if (kind != PersonalLibraryKind.COLOR_TAG)
+        {
+            EffectLibraryLoadErrorChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -692,6 +714,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         ExportPresetsChanged = null;
         ColorTagsChanged = null;
         BusyChanged = null;
+        EffectLibraryLoadErrorChanged = null;
         ErrorChanged = null;
         LibraryOperationFailed = null;
     }

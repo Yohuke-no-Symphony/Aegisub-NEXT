@@ -79,6 +79,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             voiceLibrary = new(window.ViewModel.Voices, applicationContext, dialogs, session,
                 () => transfer!.ExportDialogAsync(window.ViewModel.Voices.ShowError));
             Subscribe(window);
+            window.ViewModel.SetLoadError(applicationContext.EffectLibraryLoadError?.Message);
             window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets);
             window.UpdateEffects(applicationContext.EffectScriptLibrary.Snapshot.Presets);
             RefreshAvailability();
@@ -136,8 +137,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ViewModel.PropertyChanged += OnPageChanged;
         window.ViewModel.GetRevision = () => applicationContext.EffectLibrary.Snapshot.Revision;
         window.ViewModel.SaveOrderAsync = (order, ids) => RunAsync(() =>
-            applicationContext.RunEffectLibraryOperationAsync(() =>
-                applicationContext.EffectLibrary.ReorderAsync(order.Revision, order.Kind, ids), reportError: false));
+            applicationContext.RunBackgroundEffectLibraryOperationAsync(() =>
+                applicationContext.EffectLibrary.ReorderAsync(order.Revision, order.Kind, ids)));
         var token = windowLifetime!.Token;
         window.ViewModel.Styles.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
             "Settings.NewStyle", "Settings.Name", suggestion, validate, token);
@@ -167,6 +168,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         applicationContext.StylesChanged += OnStylesChanged;
         applicationContext.EffectsChanged += OnEffectsChanged;
         applicationContext.BusyChanged += OnBusyChanged;
+        applicationContext.EffectLibraryLoadErrorChanged += OnLoadErrorChanged;
         applicationContext.LibraryOperationFailed += OnLibraryOperationFailed;
         applicationContext.Fonts.Changed += OnFontsChanged;
         window.UpsertStyleRequested += OnUpsertStyleRequested;
@@ -208,6 +210,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         applicationContext.StylesChanged -= OnStylesChanged;
         applicationContext.EffectsChanged -= OnEffectsChanged;
         applicationContext.BusyChanged -= OnBusyChanged;
+        applicationContext.EffectLibraryLoadErrorChanged -= OnLoadErrorChanged;
         applicationContext.LibraryOperationFailed -= OnLibraryOperationFailed;
         applicationContext.Fonts.Changed -= OnFontsChanged;
         window.UpsertStyleRequested -= OnUpsertStyleRequested;
@@ -305,6 +308,9 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         Window?.UpdateEffects(applicationContext.EffectScriptLibrary.Snapshot.Presets);
     }
     private void OnBusyChanged(object? sender, EventArgs e) => RefreshAvailability();
+    private void OnLoadErrorChanged(object? sender, EventArgs e) =>
+        Window?.ViewModel.SetLoadError(applicationContext.EffectLibraryLoadError?.Message);
+
     private void OnLibraryOperationFailed(PersonalLibraryKind kind, Exception error)
     {
         if (kind is PersonalLibraryKind.STYLE or PersonalLibraryKind.EFFECT or PersonalLibraryKind.EFFECT_LIBRARY or PersonalLibraryKind.EXPORT)
@@ -328,7 +334,6 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         Window?.UpdateSelectionAvailability(session is { HasSelectedCue: true, IsProjectBusy: false, IsClosing: false });
         if (Window is { } window)
         {
-            window.ViewModel.SetLoadError(applicationContext.EffectLibraryLoadError?.Message);
             window.ViewModel.Transfer.ExternalBusy = deletionActive || applicationContext.StylesBusy || applicationContext.EffectsBusy || applicationContext.ExportPresetsBusy;
         }
     }
