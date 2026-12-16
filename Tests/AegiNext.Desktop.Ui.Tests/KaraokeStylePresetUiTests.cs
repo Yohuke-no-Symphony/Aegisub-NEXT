@@ -6,7 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using AegiNext.Desktop.Editing;
-using AegiNext.Desktop.Shortcuts;
 using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
@@ -26,8 +25,7 @@ public sealed class KaraokeStylePresetUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         var input = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
@@ -87,8 +85,7 @@ public sealed class KaraokeStylePresetUiTests
         });
         context.Session.SelectCue(id);
         var original = context.Session.DocumentSnapshot;
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         host.UpdateLayout();
@@ -130,8 +127,7 @@ public sealed class KaraokeStylePresetUiTests
         await context.Session.Styles.Completion;
         var id = context.Session.Editor.AddSubtitle(new(0), new(4), "😀e\u0301");
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         Dispatcher.UIThread.RunJobs();

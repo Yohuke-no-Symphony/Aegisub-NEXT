@@ -7,6 +7,7 @@ internal static class WorkspaceLayoutPresetHistory
     {
         var previous = version switch
         {
+            >= 7 and <= 10 when presetId == WorkspaceLayoutPresets.STANDARD => versionTenStandard,
             7 => VersionSeven(presetId),
             6 => VersionSix(presetId),
             1 or 2 or 3 or 4 or 5 => VersionFive(presetId),
@@ -25,22 +26,23 @@ internal static class WorkspaceLayoutPresetHistory
         };
     }
 
+    private static readonly WorkspaceLayoutSnapshot versionTenStandard = new()
+    {
+        Version = 10,
+        Main = WorkspaceLayoutPresets.Split("vertical", 1,
+            WorkspaceLayoutPresets.Split("horizontal", 0.58,
+                WorkspaceLayoutPresets.Split("vertical", 0.75,
+                    WorkspaceLayoutPresets.Tabs(0.16, "drawingTools"),
+                    WorkspaceLayoutPresets.Tabs(0.84, "preview")),
+                WorkspaceLayoutPresets.Tabs(0.25, "styles", "effects", "effectPresets", "masks", "export", "assets")),
+            WorkspaceLayoutPresets.Tabs(0.19, "timeline"),
+            WorkspaceLayoutPresets.Tabs(0.23, "subtitles", "log")),
+        HiddenPanelIds = ["subtitleDetails", "videoInfo", "speechAnalysis"],
+        FocusedPanelId = "preview"
+    };
+
     private static WorkspaceLayoutSnapshot? VersionSeven(string presetId) => presetId switch
     {
-        WorkspaceLayoutPresets.STANDARD => new()
-        {
-            Version = 7,
-            Main = WorkspaceLayoutPresets.Split("vertical", 1,
-                WorkspaceLayoutPresets.Split("horizontal", 0.58,
-                    WorkspaceLayoutPresets.Split("vertical", 0.75,
-                        WorkspaceLayoutPresets.Tabs(0.16, "drawingTools"),
-                        WorkspaceLayoutPresets.Tabs(0.84, "preview")),
-                    WorkspaceLayoutPresets.Tabs(0.25, "styles", "effects", "masks", "export", "assets")),
-                WorkspaceLayoutPresets.Tabs(0.19, "timeline"),
-                WorkspaceLayoutPresets.Tabs(0.23, "subtitles", "log")),
-            HiddenPanelIds = ["subtitleDetails"],
-            FocusedPanelId = "preview"
-        },
         WorkspaceLayoutPresets.EFFECTS => new()
         {
             Version = 7,

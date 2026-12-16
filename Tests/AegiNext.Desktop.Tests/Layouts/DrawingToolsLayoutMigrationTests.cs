@@ -20,7 +20,14 @@ public sealed class DrawingToolsLayoutMigrationTests
         Assert.Equal(!drawingVisible, upgraded.Current.HiddenPanelIds.Contains(WorkbenchPanelIds.DRAWING_TOOLS));
         WorkspaceLayoutValidator.Validate(upgraded.Current);
         Assert.All(Nodes(upgraded.Current.Main).Where(node => node.Kind != "panel"), node => Assert.NotEmpty(node.Children));
-        if (drawingVisible)
+        if (presetId == "standard")
+        {
+            var left = upgraded.Current.Main.Children[0].Children[0].Children[0];
+            Assert.Equal("vertical", left.Orientation);
+            Assert.Equal(WorkbenchPanelIds.PREVIEW, left.Children[0].ActivePanelId);
+            Assert.Equal(WorkbenchPanelIds.DRAWING_TOOLS, left.Children[1].ActivePanelId);
+        }
+        else if (drawingVisible)
         {
             var top = upgraded.Current.Main.Children[0];
             Assert.Equal(2, top.Children.Count);
@@ -30,8 +37,8 @@ public sealed class DrawingToolsLayoutMigrationTests
             Assert.Equal(WorkbenchPanelIds.PREVIEW, Assert.Single(drawingAndPreview.Children[1].Children).PanelId);
             Assert.Equal(0.16, drawingAndPreview.Children[0].Proportion);
             Assert.Equal(0.84, drawingAndPreview.Children[1].Proportion);
-            Assert.Equal(presetId == "standard" ? 0.75 : 0.66, drawingAndPreview.Proportion);
-            Assert.Equal(presetId == "standard" ? 0.25 : 0.34, top.Children[1].Proportion);
+            Assert.Equal(0.66, drawingAndPreview.Proportion);
+            Assert.Equal(0.34, top.Children[1].Proportion);
         }
     }
 

@@ -127,6 +127,7 @@ public sealed class SubtitleSelectionTimelineCenterUiTests
     {
         await using var context = new MainWindowTestContext();
         var timeline = await PrepareAsync(context, 96, (8000, 10000), (14000, 16000));
+        context.ViewModel.Subtitles.HideTimes = false;
         var original = context.Session.DocumentSnapshot;
         var first = original.Subtitles[0];
         var other = original.Subtitles[1];

@@ -59,7 +59,7 @@ public sealed class FloatingPanelSizeUiTests
     {
         using var environment = new UiTestEnvironment();
         const string id = WorkbenchPanelIds.VIDEO_INFO;
-        var ids = group ? new[] { id, WorkbenchPanelIds.SUBTITLE_DETAILS } : [id];
+        var ids = group ? new[] { id, WorkbenchPanelIds.SPEECH_ANALYSIS } : [id];
         var store = new WindowSizeStore(environment.DirectoryPath);
         var global = new SavedWindowSize(620, 470);
         store.Save("dock." + id, global);
@@ -89,7 +89,7 @@ public sealed class FloatingPanelSizeUiTests
             Assert.Equal(edited, new Size(captured.Width, captured.Height));
             host.Close();
             Assert.Equal(group ? global : new(edited.Width, edited.Height), store.Read("dock." + id));
-            Assert.Null(store.Read("dock." + WorkbenchPanelIds.SUBTITLE_DETAILS));
+            Assert.Null(store.Read("dock." + WorkbenchPanelIds.SPEECH_ANALYSIS));
         }
         finally
         {

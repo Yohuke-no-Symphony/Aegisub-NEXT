@@ -4,7 +4,11 @@
 
 ## Panels and layouts
 
-The workbench has twelve panels: Video preview, Timeline, Subtitles, Styles, Effects, Effect presets, Subtitle details, Masks, Encoding, Log, Project assets, and Drawing. Drag their headings to dock, split, tab, or float. **View** reopens hidden panels, including **Project assets** and **Drawing tools**; **Layout** selects Standard, Timing, Effects, Encoding, or a personal preset. The current layout saves automatically; named presets update only when explicitly saved.
+The **Standard** layout puts Video preview above Drawing on the left. The center column opens on **Subtitles**. Use the tab at the bottom to switch to **Subtitle details**. On the right, **Styles** shares a tab bar with Effects, Effect presets, Masks, Encoding, and Project assets. **Timeline** spans the bottom of the window and shares its space with **Log**.
+
+On first launch, the subtitle list hides the timing columns. Use **Show start and end times** and **Show duration** on the list toolbar to reveal them independently. AegiNext remembers these choices even when you restore the default layout.
+
+Drag a panel heading to dock, split, group tabs, or float. Use **View** to reopen hidden panels and **Layout** to switch between built-in and personal presets. Choose **Layout → Restore default layout** to return to Standard. The current layout saves automatically. Named presets change only when you save them explicitly.
 
 ## Tracks and navigation
 

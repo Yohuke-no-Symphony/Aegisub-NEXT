@@ -10,6 +10,12 @@ internal static class WorkbenchPreferencesMigration
     internal static WorkbenchPreferences Upgrade(WorkbenchPreferences value, ReadOnlySpan<byte> source)
     {
         using var document = JsonDocument.Parse(source.ToArray());
+        var root = document.RootElement;
+        value = value with
+        {
+            SubtitleListHideTimes = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideTimes), out _) && value.SubtitleListHideTimes,
+            SubtitleListHideDuration = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideDuration), out _) && value.SubtitleListHideDuration
+        };
         if (document.RootElement.TryGetProperty(nameof(WorkbenchPreferences.Koumori), out var koumori) &&
             koumori.ValueKind == JsonValueKind.Object &&
             !koumori.TryGetProperty(nameof(KoumoriPreferences.ModelSource), out _) &&

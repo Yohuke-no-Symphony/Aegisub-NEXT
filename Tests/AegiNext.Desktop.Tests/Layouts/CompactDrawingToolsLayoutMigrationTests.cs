@@ -21,10 +21,17 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
 
         Assert.Equal(WorkspaceLayoutSnapshot.CURRENT_VERSION, upgraded.Version);
         Assert.Same(expected, upgraded.Current);
+        WorkspaceLayoutValidator.Validate(upgraded.Current);
+        if (presetId == "standard")
+        {
+            Assert.DoesNotContain(WorkbenchPanelIds.SUBTITLE_DETAILS, upgraded.Current.HiddenPanelIds);
+            Assert.Equal(WorkbenchPanelIds.SUBTITLES, upgraded.Current.FocusedPanelId);
+            return;
+        }
+
         Assert.Equal(previous.HiddenPanelIds, upgraded.Current.HiddenPanelIds.Where(id => id is not (WorkbenchPanelIds.EFFECT_PRESETS or WorkbenchPanelIds.VIDEO_INFO or WorkbenchPanelIds.SPEECH_ANALYSIS)));
         Assert.Equal(previous.FocusedPanelId, upgraded.Current.FocusedPanelId);
-        WorkspaceLayoutValidator.Validate(upgraded.Current);
-        if (presetId is "standard" or "effects")
+        if (presetId == "effects")
         {
             var top = upgraded.Current.Main.Children[0];
             var drawingAndPreview = top.Children[0];
@@ -36,7 +43,7 @@ public sealed class CompactDrawingToolsLayoutMigrationTests
             Assert.Equal("preview", Assert.Single(drawingAndPreview.Children[1].Children).PanelId);
             Assert.Equal(0.16, drawingAndPreview.Children[0].Proportion);
             Assert.Equal(0.84, drawingAndPreview.Children[1].Proportion);
-            Assert.Equal(presetId == "standard" ? 0.75 : 0.66, drawingAndPreview.Proportion);
+            Assert.Equal(0.66, drawingAndPreview.Proportion);
             var previousTabs = top.Children[1] with
             {
                 Children = top.Children[1].Children.Where(node => node.PanelId != WorkbenchPanelIds.EFFECT_PRESETS).ToArray()

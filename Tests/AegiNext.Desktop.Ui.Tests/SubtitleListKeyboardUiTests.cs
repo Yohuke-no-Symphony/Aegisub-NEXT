@@ -364,6 +364,7 @@ public sealed class SubtitleListKeyboardUiTests
     public async Task ReboundListCommandDoesNotTakeImeCompositionOrTimeFieldInput(WorkbenchCommand command)
     {
         await using var context = new MainWindowTestContext();
+        context.ViewModel.Subtitles.HideTimes = false;
         var document = CreateDocument(2);
         var window = Prepare(context, document);
         SetListBinding(context, command, "A");
@@ -594,6 +595,7 @@ public sealed class SubtitleListKeyboardUiTests
     public async Task EnterInATimeInputDoesNotAdvanceTheContentRow()
     {
         await using var context = new MainWindowTestContext();
+        context.ViewModel.Subtitles.HideTimes = false;
         var document = CreateDocument(2);
         var window = Prepare(context, document);
         Assert.True(RowInput(window, document.Subtitles[0].Id, 1).Focus());
@@ -610,6 +612,7 @@ public sealed class SubtitleListKeyboardUiTests
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
+        context.ViewModel.Subtitles.HideTimes = false;
         await context.Session.Fonts.EnsureLoadedAsync();
         await context.OpenMediaAsync();
         await context.Session.Styles.Completion;

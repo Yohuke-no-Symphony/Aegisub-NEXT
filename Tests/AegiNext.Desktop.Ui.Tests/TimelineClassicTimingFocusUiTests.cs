@@ -144,7 +144,8 @@ public sealed class TimelineClassicTimingFocusUiTests
         });
         context.Session.UpdatePreferences(current => current with
         {
-            TimelineClassicTimingEnabled = true, TimelineSnapEnabled = false, TimelineStepEnabled = false
+            TimelineClassicTimingEnabled = true, TimelineSnapEnabled = false, TimelineStepEnabled = false,
+            SubtitleListHideTimes = false
         });
         context.ViewModel.Timeline.PixelsPerSecond = 120;
         context.Window.Layouts.Activate(WorkbenchPanelIds.SUBTITLES);

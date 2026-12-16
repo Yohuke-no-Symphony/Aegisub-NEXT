@@ -2,7 +2,6 @@ using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Panels.Styles;
-using AegiNext.Desktop.Shortcuts;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -282,8 +281,7 @@ public sealed class SubtitleAppearanceUiTests
         await using var context = new MainWindowTestContext();
         var id = Prepare(context);
         Assert.True(context.Session.Details.GenerateAllTiming());
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 1000;
         host.Height = 1100;
         var editor = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");

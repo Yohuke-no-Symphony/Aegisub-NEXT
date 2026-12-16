@@ -44,6 +44,30 @@ public sealed class MainDockContentUiTests
     }
 
     [AvaloniaFact]
+    public async Task ResizingStandardLayoutKeepsDrawingToolsAndTransportVisibleWithoutChangingTheSplit()
+    {
+        await using var context = new MainWindowTestContext();
+        var main = context.Window;
+        var tools = UiTestActions.Find<ScrollViewer>(main, "DrawingToolsScrollViewer");
+        var transport = UiTestActions.Find<Border>(main, "TransportCard");
+        var preview = main.Panels[WorkbenchPanelIds.PREVIEW];
+        var expected = WorkspaceLayoutStore.Fingerprint(WorkspaceLayoutPresets.Standard);
+        foreach (var size in new[] { main.ClientSize, new Size(2083, 1262), new Size(1200, 800) })
+        {
+            main.Width = size.Width;
+            main.Height = size.Height;
+            main.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            main.UpdateLayout();
+
+            Assert.True(tools.Viewport.Height >= tools.Extent.Height);
+            var bottom = transport.TranslatePoint(new(0, transport.Bounds.Height), preview)!.Value.Y;
+            Assert.InRange(bottom, 0, preview.Bounds.Height);
+            Assert.Equal(expected, WorkspaceLayoutStore.Fingerprint(main.Layouts.Capture()));
+        }
+    }
+
+    [AvaloniaFact]
     public async Task OpeningMediaKeepsTimelineAndRealSubtitleInputsAttached()
     {
         await using var context = new MainWindowTestContext();

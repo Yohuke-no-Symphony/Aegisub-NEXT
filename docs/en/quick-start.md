@@ -16,7 +16,7 @@ For audio-only work (songs, podcasts), choose **File → Open Audio** instead. I
 
 1. Click a timeline track heading to choose the destination.
 2. Press **Space** to play, **F8** at the sentence start, and **F9** at its end.
-3. Enter the sentence in **Subtitles**. Adjust start/end times with seconds or `00:00:12.350`.
+3. Enter the sentence in **Subtitles**. To fine-tune the timing, select **Show start and end times** on the toolbar and enter seconds or a time such as `00:00:12.350`.
 4. Drag the clip to move it, or its edges to trim. Clips on the same track cannot overlap.
 
 For manual creation, seek to a start and press **Cmd/Ctrl + Enter**. Use **Format → Aegisub**, **Format → SRT**, or **Format → LRC** to import existing subtitles. Imports place overlapping cues on separate tracks.

@@ -70,6 +70,7 @@ public sealed class SubtitleTrackOrderingUiTests
     {
         await using var context = new MainWindowTestContext();
         await context.OpenMediaAsync();
+        context.ViewModel.Subtitles.HideTimes = false;
         var ids = await PrepareThreeTracksAsync(context);
         var window = context.Window;
         var original = window.DocumentSnapshot;

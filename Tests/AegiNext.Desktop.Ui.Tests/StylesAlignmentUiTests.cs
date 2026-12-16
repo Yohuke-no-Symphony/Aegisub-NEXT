@@ -5,7 +5,6 @@ using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Panels.Styles;
 using AegiNext.Desktop.Settings;
-using AegiNext.Desktop.Shortcuts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -174,8 +173,7 @@ public sealed class StylesAlignmentUiTests
         await using var context = new MainWindowTestContext();
         var id = context.Session.Editor.AddSubtitle(new(0), new(4), "Long line\nShort");
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         var toolbar = UiTestActions.Find<StackPanel>(host, "SelectionStyleToolbar");
         Assert.DoesNotContain(toolbar.GetVisualDescendants().OfType<Control>(), control =>
             control.Name is "AlignLeftButton" or "AlignCenterButton" or "AlignRightButton" or "TextAlignmentSeparator");
@@ -194,8 +192,7 @@ public sealed class StylesAlignmentUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         Assert.True(context.Session.Details.SelectClip(original.Subtitles[0].Karaoke[0].Id));
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 900;
         var rich = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");

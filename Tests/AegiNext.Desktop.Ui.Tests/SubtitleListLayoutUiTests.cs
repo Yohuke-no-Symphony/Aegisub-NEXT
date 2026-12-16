@@ -26,6 +26,10 @@ public sealed class SubtitleListLayoutUiTests
     {
         await using var context = new MainWindowTestContext();
         await context.Session.ApplicationContext.Initialization;
+        Assert.True(context.ViewModel.Subtitles.HideTimes);
+        Assert.True(context.ViewModel.Subtitles.HideDuration);
+        context.ViewModel.Subtitles.HideTimes = false;
+        context.ViewModel.Subtitles.HideDuration = false;
         var document = CreateDocument(40);
         context.Session.Editor.Reset(document);
         using var view = new SubtitlesPanelView(context.ViewModel.Subtitles, context.Session);

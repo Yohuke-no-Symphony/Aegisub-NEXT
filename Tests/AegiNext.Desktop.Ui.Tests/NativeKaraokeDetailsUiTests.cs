@@ -4,7 +4,6 @@ using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Panels.SubtitleDetails;
-using AegiNext.Desktop.Shortcuts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -634,8 +633,7 @@ public sealed class NativeKaraokeDetailsUiTests
 
     private static async Task<Window> Open(MainWindowTestContext context)
     {
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 1050;
         host.Height = 1000;
         Flush(host);

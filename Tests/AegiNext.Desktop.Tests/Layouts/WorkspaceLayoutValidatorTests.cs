@@ -7,6 +7,41 @@ public sealed class WorkspaceLayoutValidatorTests
     private static readonly string[] reorderedPanelIds = ["styles", "preview"];
 
     [Fact]
+    public void StandardLayoutPairsPreviewAndSubtitlesAboveTheFullWidthTimeline()
+    {
+        var standard = new WorkspaceLayoutFile().Current;
+        Assert.Equal("subtitles", standard.FocusedPanelId);
+        Assert.Equal<string>(["videoInfo", "speechAnalysis"], standard.HiddenPanelIds);
+        Assert.Empty(standard.Floating);
+        var (top, timeline) = Split(standard.Main, "vertical", 0.5546);
+        var (editing, styles) = Split(top, "horizontal", 0.7056);
+        var (left, subtitles) = Split(editing, "horizontal", 0.5);
+        var (preview, tools) = Split(left, "vertical", 0.8867);
+        AssertTabs(preview, "preview");
+        AssertTabs(tools, "drawingTools");
+        AssertTabs(subtitles, "subtitles", "subtitleDetails");
+        AssertTabs(styles, "styles", "effects", "effectPresets", "masks", "export", "assets");
+        AssertTabs(timeline, "timeline", "log");
+    }
+
+    private static (LayoutNodeSnapshot, LayoutNodeSnapshot) Split(LayoutNodeSnapshot node, string orientation, double firstShare)
+    {
+        Assert.Equal("split", node.Kind);
+        Assert.Equal(orientation, node.Orientation);
+        Assert.Equal(2, node.Children.Count);
+        Assert.Equal(firstShare, node.Children[0].Proportion, 4);
+        Assert.Equal(1 - firstShare, node.Children[1].Proportion, 4);
+        return (node.Children[0], node.Children[1]);
+    }
+
+    private static void AssertTabs(LayoutNodeSnapshot node, params string[] panelIds)
+    {
+        Assert.Equal("tabs", node.Kind);
+        Assert.Equal(panelIds[0], node.ActivePanelId);
+        Assert.Equal(panelIds, node.Children.Select(child => child.PanelId));
+    }
+
+    [Fact]
     public void FiveBuiltInLayoutsAreReadOnlyAndAccountForEveryPanel()
     {
         Assert.Equal(5, WorkspaceLayoutPresets.BuiltIn.Count);

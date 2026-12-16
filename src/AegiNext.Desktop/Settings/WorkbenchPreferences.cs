@@ -49,8 +49,8 @@ public sealed record WorkbenchPreferences
     public bool TimelineSpectrumVisible { get; init; } = true;
     public bool TimelineWaveformVisible { get; init; } = true;
     public bool MaskSnapEnabled { get; init; } = true;
-    public bool SubtitleListHideTimes { get; init; }
-    public bool SubtitleListHideDuration { get; init; }
+    public bool SubtitleListHideTimes { get; init; } = true;
+    public bool SubtitleListHideDuration { get; init; } = true;
     public ImmutableArray<string> CollapsedEffectCategories { get; init; } = ["clip", "fill", "stroke", "shadow", "composite", "path", "animation"];
     public ProjectPreferences Projects { get; init; } = new();
     public AssetBrowserPreferences AssetBrowser { get; init; } = new();

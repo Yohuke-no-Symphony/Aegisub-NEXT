@@ -1,9 +1,12 @@
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Controllers;
+using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Views;
 using AegiNext.Media.Playback;
 using AegiNext.Media.Audio;
 using AegiNext.Media.Preview;
+using Avalonia.Controls;
 using Avalonia.Threading;
 
 namespace AegiNext.Desktop.Ui.Tests;
@@ -42,6 +45,13 @@ internal sealed class MainWindowTestContext : IAsyncDisposable
     internal AegiNext.Desktop.Windowing.WorkbenchWindowRegistry WindowRegistry => Window.WindowRegistry;
     internal VideoPreviewController Controller { get; private set; } = null!;
     internal ManualPlaybackTimeProvider Clock { get; } = new();
+
+    internal async Task<Window> OpenFloatingSubtitleDetailsAsync()
+    {
+        Window.Layouts.Hide(WorkbenchPanelIds.SUBTITLE_DETAILS);
+        await ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
+        return Assert.Single(Window.Layouts.FloatingWindows);
+    }
 
     internal async Task OpenMediaAsync()
     {

@@ -59,16 +59,15 @@ internal static class WorkspaceSettingsTransfer
         try
         {
             if (JsonNode.Parse(bytes, documentOptions: new() { AllowDuplicateProperties = false }) is not JsonObject portable ||
-                portable.Count != 2 || !portable.ContainsKey(nameof(WorkspaceLayoutFile.Version)) ||
+                portable.Count != 2 || portable[nameof(WorkspaceLayoutFile.Version)] is not JsonValue versionNode ||
+                !versionNode.TryGetValue<int>(out var version) ||
                 !portable.ContainsKey(nameof(WorkspaceLayoutFile.Presets)))
             {
                 throw new InvalidDataException("Invalid portable layout presets.");
             }
 
-            var defaultLayout = JsonNode.Parse(WorkspaceLayoutStore.Serialize(new()))!;
-            portable[nameof(WorkspaceLayoutFile.Current)] = defaultLayout[nameof(WorkspaceLayoutFile.Current)]!.DeepClone();
-            portable[nameof(WorkspaceLayoutFile.CurrentPresetId)] =
-                defaultLayout[nameof(WorkspaceLayoutFile.CurrentPresetId)]!.DeepClone();
+            portable[nameof(WorkspaceLayoutFile.Current)] = JsonSerializer.SerializeToNode(WorkspaceLayoutMigration.StandardForVersion(version));
+            portable[nameof(WorkspaceLayoutFile.CurrentPresetId)] = WorkspaceLayoutPresets.STANDARD;
             return WorkspaceLayoutStore.Deserialize(JsonSerializer.SerializeToUtf8Bytes(portable));
         }
         catch (JsonException error)

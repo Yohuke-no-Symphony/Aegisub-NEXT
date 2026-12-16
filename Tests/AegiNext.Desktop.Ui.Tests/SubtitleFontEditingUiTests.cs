@@ -27,11 +27,7 @@ public sealed class SubtitleFontEditingUiTests
         var original = window.DocumentSnapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(Assert.Single(original.Subtitles).Id);
-        if (details)
-        {
-            await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        }
-        var host = details ? Assert.Single(window.Layouts.FloatingWindows) : window;
+        var host = details ? await context.OpenFloatingSubtitleDetailsAsync() : window;
         if (details)
         {
             host.Width = 950;

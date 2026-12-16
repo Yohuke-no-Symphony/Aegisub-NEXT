@@ -45,8 +45,10 @@ public sealed class SubtitleListPreferencesWorkflowTests
 
         var expected = saved with { SubtitleListHideTimes = !hideTimes, SubtitleListHideDuration = !hideDuration };
         Assert.Equal(2, notifications);
-        Assert.Equal(expected, store.Load());
-        Assert.Null(store.LoadError);
+        await using var restarted = new DesktopApplicationContext(new(directory.Path));
+        await restarted.Initialization;
+        Assert.Null(restarted.PreferencesStore.LoadError);
+        Assert.Equal(expected, restarted.Preferences);
         Assert.Same(firstDocument, first.Session.DocumentSnapshot);
         Assert.Same(secondDocument, second.Session.DocumentSnapshot);
         Assert.False(first.Editor.CanUndo);
@@ -54,7 +56,7 @@ public sealed class SubtitleListPreferencesWorkflowTests
         Assert.False(first.Editor.HasUnsavedChanges);
         Assert.False(second.Editor.HasUnsavedChanges);
 
-        await using var reopened = new WorkspaceSessionTestContext(applicationContext: application);
+        await using var reopened = new WorkspaceSessionTestContext(applicationContext: restarted);
         await reopened.InitializeAsync();
         Assert.Equal(!hideTimes, reopened.Session.ViewModel.Subtitles.HideTimes);
         Assert.Equal(!hideDuration, reopened.Session.ViewModel.Subtitles.HideDuration);

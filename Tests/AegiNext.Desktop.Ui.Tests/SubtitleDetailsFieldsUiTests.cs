@@ -5,7 +5,6 @@ using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Layouts;
 using AegiNext.Desktop.I18n;
-using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Settings;
 using Avalonia;
 using Avalonia.Automation;
@@ -37,8 +36,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         context.Session.SelectCue(id);
         Assert.True(context.Session.Details.GenerateAllTiming());
         var original = context.Session.Editor.Snapshot;
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput").SetSelection(0, 1);
@@ -85,8 +83,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         context.Session.UpdatePreferences(context.Session.Preferences with { Language = language });
         var id = context.Session.Editor.AddSubtitle(new(0), new(4), "ab");
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = width;
         host.Height = 900;
         UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput").SetSelection(0, 1);
@@ -144,8 +141,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         var id = context.Session.Editor.AddSubtitle(new(0), new(4), "你好 Karaoke 👩‍💻");
         context.Session.SelectCue(id);
         Assert.True(context.Session.Details.GenerateAllTiming());
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = width;
         host.Height = width >= 950 ? 1200 : 900;
         Flush(host);
@@ -199,8 +195,7 @@ public sealed class SubtitleDetailsFieldsUiTests
             Karaoke = [new(0, 1, new(1), new(2), new(1, 0.6, 0)), new(1, 1, new(2), new(3), new(1, 0.6, 0))]
         });
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         Flush(host);
@@ -249,8 +244,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 300;
         host.Height = 400;
         Flush(host);
@@ -301,8 +295,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         Assert.True(context.Session.Details.GenerateAllTiming());
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = width;
         host.Height = 900;
         Flush(host);
@@ -351,8 +344,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 300;
         host.Height = 600;
         Flush(host);
@@ -387,8 +379,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 460;
         host.Height = 900;
         var rich = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
@@ -426,8 +417,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         var rich = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
         rich.SetSelection(0, 2);
         rich.Focus();
@@ -460,8 +450,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         });
         context.Session.SelectCue(id);
         var original = context.Session.Editor.Snapshot.Subtitles[0];
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         var enable = UiTestActions.Find<ToggleButton>(host, "EnableKaraokeToggle");
@@ -553,8 +542,7 @@ public sealed class SubtitleDetailsFieldsUiTests
         var original = context.Session.Editor.Snapshot;
         var expected = original.Subtitles[0];
         context.Session.Editor.Reset(original);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = width;
         host.Height = 900;
         Flush(host);

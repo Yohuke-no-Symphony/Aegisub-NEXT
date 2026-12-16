@@ -1,6 +1,5 @@
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
-using AegiNext.Desktop.Shortcuts;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -20,8 +19,7 @@ public sealed class SubtitleDetailsKaraokeToolbarUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(first);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         Dispatcher.UIThread.RunJobs();

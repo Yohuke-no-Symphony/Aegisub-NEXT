@@ -3,7 +3,6 @@ using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
-using AegiNext.Desktop.Shortcuts;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -124,8 +123,7 @@ public sealed class SubtitleFontVariantHostUiTests
         var original = context.Session.DocumentSnapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(cueId);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         var rich = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
@@ -373,8 +371,7 @@ public sealed class SubtitleFontVariantHostUiTests
         var original = context.Session.DocumentSnapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(cueId);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var host = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
         host.Width = 950;
         host.Height = 1200;
         var rich = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
@@ -452,8 +449,7 @@ public sealed class SubtitleFontVariantHostUiTests
         Window host = context.Window;
         if (details)
         {
-            await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-            host = Assert.Single(context.Window.Layouts.FloatingWindows);
+            host = await context.OpenFloatingSubtitleDetailsAsync();
             host.Width = 950;
             host.Height = 1200;
             UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput").SetSelection(0, 1);

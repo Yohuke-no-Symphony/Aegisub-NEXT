@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AegiNext.Desktop.Layouts;
+using AegiNext.Desktop.Settings.Transfer;
 
 namespace AegiNext.Desktop.Tests.Layouts;
 
@@ -8,20 +9,69 @@ public sealed class WorkspaceLayoutMigrationTests
     [Theory]
     [InlineData(8)]
     [InlineData(9)]
-    public void OlderBuiltInsMatchTheirCurrentPresetAfterAddingSpeechAnalysis(int version)
+    [InlineData(10)]
+    public void UnmodifiedBuiltInsUpgradeWithoutReplacingPersonalCopies(int version)
     {
         foreach (var preset in WorkspaceLayoutPresets.BuiltIn)
         {
-            var previous = preset.Layout with
+            var source = preset.Id == WorkspaceLayoutPresets.STANDARD ? PreviousStandard() : preset.Layout;
+            var previous = source with
             {
                 Version = version,
-                HiddenPanelIds = preset.Layout.HiddenPanelIds.Where(id => id != WorkbenchPanelIds.SPEECH_ANALYSIS &&
+                HiddenPanelIds = source.HiddenPanelIds.Where(id => (version >= 10 || id != WorkbenchPanelIds.SPEECH_ANALYSIS) &&
                     (version >= 9 || id != WorkbenchPanelIds.VIDEO_INFO)).ToArray()
             };
-            var updated = WorkspaceLayoutMigration.Upgrade(new() { Version = version, Current = previous, CurrentPresetId = preset.Id });
+            var updated = WorkspaceLayoutMigration.Upgrade(new()
+            {
+                Version = version, Current = previous, CurrentPresetId = preset.Id,
+                Presets = [new("personal", "Personal", false, previous)]
+            });
             Assert.Equal(WorkspaceLayoutStore.Fingerprint(preset.Layout), WorkspaceLayoutStore.Fingerprint(updated.Current));
+            var copy = Assert.Single(updated.Presets).Layout;
+            Assert.Same(previous.Main, copy.Main);
+            Assert.Equal(source.HiddenPanelIds, copy.HiddenPanelIds);
+            WorkspaceLayoutValidator.Validate(copy);
         }
     }
+
+    [Fact]
+    public void VersionTenStandardWithCustomFocusKeepsItsLayout()
+    {
+        var previous = PreviousStandard() with { FocusedPanelId = "styles" };
+        var file = new WorkspaceLayoutFile { Version = 10, Current = previous };
+        var restored = WorkspaceLayoutStore.Deserialize(JsonSerializer.SerializeToUtf8Bytes(file));
+        var expected = previous with { Version = WorkspaceLayoutSnapshot.CURRENT_VERSION };
+        Assert.Equal(WorkspaceLayoutStore.Fingerprint(expected), WorkspaceLayoutStore.Fingerprint(restored.Current));
+    }
+
+    [Fact]
+    public void PortableVersionTenPresetsCanStillBeImported()
+    {
+        var previous = PreviousStandard();
+        var portable = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            Version = 10,
+            Presets = new[] { new WorkspaceLayoutPreset("personal", "Personal", false, previous) }
+        });
+        var restored = WorkspaceSettingsTransfer.ReadLayouts(portable);
+        var expected = previous with { Version = WorkspaceLayoutSnapshot.CURRENT_VERSION };
+        Assert.Equal(WorkspaceLayoutStore.Fingerprint(expected), WorkspaceLayoutStore.Fingerprint(Assert.Single(restored.Presets).Layout));
+    }
+
+    private static WorkspaceLayoutSnapshot PreviousStandard() => new()
+    {
+        Version = 10,
+        Main = WorkspaceLayoutPresets.Split("vertical", 1,
+            WorkspaceLayoutPresets.Split("horizontal", 0.58,
+                WorkspaceLayoutPresets.Split("vertical", 0.75,
+                    WorkspaceLayoutPresets.Tabs(0.16, "drawingTools"),
+                    WorkspaceLayoutPresets.Tabs(0.84, "preview")),
+                WorkspaceLayoutPresets.Tabs(0.25, "styles", "effects", "effectPresets", "masks", "export", "assets")),
+            WorkspaceLayoutPresets.Tabs(0.19, "timeline"),
+            WorkspaceLayoutPresets.Tabs(0.23, "subtitles", "log")),
+        HiddenPanelIds = ["subtitleDetails", "videoInfo", "speechAnalysis"],
+        FocusedPanelId = "preview"
+    };
 
     [Fact]
     public void VersionEightPersonalLayoutsKeepOpenEffectPresetsAndAddVideoInfoHidden()

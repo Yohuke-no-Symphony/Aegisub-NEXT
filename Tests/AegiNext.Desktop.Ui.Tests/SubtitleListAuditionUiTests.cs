@@ -150,6 +150,7 @@ public sealed class SubtitleListAuditionUiTests
         var output = new UiAuditionAudioOutput();
         await using var context = CreateContext(source, output);
         var document = await PrepareAsync(context);
+        context.ViewModel.Subtitles.HideTimes = false;
         await FreezeAsync(context);
         var cue = document.Subtitles[0];
         SelectRow(context.Window, cue.Id);

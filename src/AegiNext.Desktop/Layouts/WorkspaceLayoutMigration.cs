@@ -2,20 +2,33 @@ namespace AegiNext.Desktop.Layouts;
 
 internal static class WorkspaceLayoutMigration
 {
+    internal static WorkspaceLayoutSnapshot StandardForVersion(int version)
+    {
+        return version == WorkspaceLayoutSnapshot.CURRENT_VERSION
+            ? WorkspaceLayoutPresets.Standard
+            : WorkspaceLayoutPresetHistory.Find(WorkspaceLayoutPresets.STANDARD, version, PanelIdsForVersion(version))
+                ?? throw new InvalidDataException($"Unsupported layout version: {version}.");
+    }
+
+    private static string[] PanelIdsForVersion(int version)
+    {
+        return WorkbenchPanelIds.All.Where(id => (version >= 10 || id != WorkbenchPanelIds.SPEECH_ANALYSIS) &&
+            (version >= 9 || id != WorkbenchPanelIds.VIDEO_INFO) &&
+            (version >= 8 || id != WorkbenchPanelIds.EFFECT_PRESETS) &&
+            (version >= 6 || id != WorkbenchPanelIds.DRAWING_TOOLS) &&
+            (version >= 5 || id != WorkbenchPanelIds.ASSETS) &&
+            (version >= 4 || id != WorkbenchPanelIds.MASKS) &&
+            (version >= 3 || id != WorkbenchPanelIds.SUBTITLE_DETAILS) &&
+            (version != 1 || id != WorkbenchPanelIds.LOG)).ToArray();
+    }
+
     internal static WorkspaceLayoutFile Upgrade(WorkspaceLayoutFile file)
     {
         if (file.Version is < 1 or >= WorkspaceLayoutSnapshot.CURRENT_VERSION)
         {
             return file;
         }
-        var previousIds = WorkbenchPanelIds.All.Where(id => id != WorkbenchPanelIds.SPEECH_ANALYSIS &&
-            (file.Version >= 9 || id != WorkbenchPanelIds.VIDEO_INFO) &&
-            (file.Version >= 8 || id != WorkbenchPanelIds.EFFECT_PRESETS) &&
-            (file.Version >= 6 || id != WorkbenchPanelIds.DRAWING_TOOLS) &&
-            (file.Version >= 5 || id != WorkbenchPanelIds.ASSETS) &&
-            (file.Version >= 4 || id != WorkbenchPanelIds.MASKS) &&
-            (file.Version >= 3 || id != WorkbenchPanelIds.SUBTITLE_DETAILS) &&
-            (file.Version != 1 || id != WorkbenchPanelIds.LOG)).ToArray();
+        var previousIds = PanelIdsForVersion(file.Version);
         WorkspaceLayoutSnapshot UpgradeSnapshot(WorkspaceLayoutSnapshot layout)
         {
             WorkspaceLayoutValidator.ValidateLegacy(layout, previousIds, file.Version);

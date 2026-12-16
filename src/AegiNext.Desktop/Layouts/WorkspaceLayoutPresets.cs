@@ -11,16 +11,17 @@ internal static class WorkspaceLayoutPresets
     public static WorkspaceLayoutSnapshot Standard { get; } = new()
     {
         Main = Split("vertical", 1,
-            Split("horizontal", 0.58,
-                Split("vertical", 0.75,
-                    Tabs(0.16, WorkbenchPanelIds.DRAWING_TOOLS),
-                    Tabs(0.84, WorkbenchPanelIds.PREVIEW)),
-                Tabs(0.25, WorkbenchPanelIds.STYLES, WorkbenchPanelIds.EFFECTS, WorkbenchPanelIds.EFFECT_PRESETS,
+            Split("horizontal", 0.5546,
+                Split("horizontal", 0.7056,
+                    Split("vertical", 0.5,
+                        Tabs(0.8867, WorkbenchPanelIds.PREVIEW),
+                        Tabs(0.1133, WorkbenchPanelIds.DRAWING_TOOLS)),
+                    Tabs(0.5, WorkbenchPanelIds.SUBTITLES, WorkbenchPanelIds.SUBTITLE_DETAILS)),
+                Tabs(0.2944, WorkbenchPanelIds.STYLES, WorkbenchPanelIds.EFFECTS, WorkbenchPanelIds.EFFECT_PRESETS,
                     WorkbenchPanelIds.MASKS, WorkbenchPanelIds.EXPORT, WorkbenchPanelIds.ASSETS)),
-            Tabs(0.19, WorkbenchPanelIds.TIMELINE),
-            Tabs(0.23, WorkbenchPanelIds.SUBTITLES, WorkbenchPanelIds.LOG)),
-        HiddenPanelIds = [WorkbenchPanelIds.SUBTITLE_DETAILS, WorkbenchPanelIds.VIDEO_INFO, WorkbenchPanelIds.SPEECH_ANALYSIS],
-        FocusedPanelId = WorkbenchPanelIds.PREVIEW
+            Tabs(0.4454, WorkbenchPanelIds.TIMELINE, WorkbenchPanelIds.LOG)),
+        HiddenPanelIds = [WorkbenchPanelIds.VIDEO_INFO, WorkbenchPanelIds.SPEECH_ANALYSIS],
+        FocusedPanelId = WorkbenchPanelIds.SUBTITLES
     };
 
     public static IReadOnlyList<WorkspaceLayoutPreset> BuiltIn { get; } =

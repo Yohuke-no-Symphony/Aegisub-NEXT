@@ -115,6 +115,15 @@ public sealed class MainWorkspaceIntegrationUiTests
         Assert.False(main.GetCommand(WorkbenchCommand.DELETE_SUBTITLE).CanExecute(null));
         Assert.False(main.GetCommand(WorkbenchCommand.SPLIT_SUBTITLE).CanExecute(null));
 
+        Assert.Same(main.Layouts.PanelAdapters[WorkbenchPanelIds.SUBTITLES].Owner,
+            main.Layouts.PanelAdapters[WorkbenchPanelIds.SUBTITLE_DETAILS].Owner);
+        await command.ExecuteAsync(null);
+        Flush(main);
+        Assert.Empty(main.Layouts.FloatingWindows);
+        Assert.Same(main, TopLevel.GetTopLevel(panel));
+        Assert.False(UiTestActions.Find<RichSubtitleEditor>(panel, "RichSubtitleInput").IsEffectivelyEnabled);
+
+        main.Layouts.Hide(WorkbenchPanelIds.SUBTITLE_DETAILS);
         await command.ExecuteAsync(null);
         var floating = Assert.Single(main.Layouts.FloatingWindows);
         Flush(floating);
@@ -304,6 +313,7 @@ public sealed class MainWorkspaceIntegrationUiTests
         await main.Session.Styles.Completion;
         var document = CreateSubtitleDocument();
         main.Session.Editor.Reset(document);
+        main.ViewModel.Subtitles.HideTimes = false;
         main.Layouts.Activate(WorkbenchPanelIds.SUBTITLES);
         Flush(main);
         var rows = main.ViewModel.Subtitles.Rows;

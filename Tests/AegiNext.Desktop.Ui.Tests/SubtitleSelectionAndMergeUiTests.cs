@@ -222,6 +222,7 @@ public sealed class SubtitleSelectionAndMergeUiTests
     public async Task InvalidTimeDraftBlocksBatchDeletionWithoutPartialChanges()
     {
         await using var context = new MainWindowTestContext();
+        context.ViewModel.Subtitles.HideTimes = false;
         var original = Prepare(context);
         var ids = original.Subtitles.Select(line => line.Id).ToArray();
         var window = context.Window;
@@ -253,6 +254,7 @@ public sealed class SubtitleSelectionAndMergeUiTests
     public async Task InvalidTimeDraftRejectsActualSelectionChangeAndPreservesInputFocus()
     {
         await using var context = new MainWindowTestContext();
+        context.ViewModel.Subtitles.HideTimes = false;
         var original = Prepare(context);
         var ids = original.Subtitles.Select(line => line.Id).ToArray();
         var window = context.Window;

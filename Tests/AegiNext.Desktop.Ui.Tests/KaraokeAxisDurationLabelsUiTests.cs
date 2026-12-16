@@ -5,7 +5,6 @@ using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Panels.SubtitleDetails;
-using AegiNext.Desktop.Shortcuts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -229,8 +228,7 @@ public sealed class KaraokeAxisDurationLabelsUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var window = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var window = await context.OpenFloatingSubtitleDetailsAsync();
         window.Width = 460;
         window.Height = 900;
         var axis = UiTestActions.Find<KaraokeClipAxis>(window, "KaraokeAxis");
@@ -441,8 +439,7 @@ public sealed class KaraokeAxisDurationLabelsUiTests
         var original = context.Session.Editor.Snapshot;
         context.Session.Editor.Reset(original);
         context.Session.SelectCue(id);
-        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_SUBTITLE_DETAILS);
-        var window = Assert.Single(context.Window.Layouts.FloatingWindows);
+        var window = await context.OpenFloatingSubtitleDetailsAsync();
         window.Width = 460;
         window.Height = 900;
         Flush(window);
