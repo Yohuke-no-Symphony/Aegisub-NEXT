@@ -1,3 +1,4 @@
+using AegiNext.Application.Speakers;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
@@ -100,7 +101,8 @@ internal sealed partial class WorkbenchSession
         var excerpt = range.Duration > new MediaTime(30) ? new MediaTimeRange(range.Start, range.Start + new MediaTime(30)) : range;
         await McpMediaTools.WriteWavAsync(MediaToolchain.ResolveFfmpeg(), source, excerpt, path, true, token);
         VerifyMcpMediaSource(source);
-        return await applicationContext.VoiceLibrary.RegisterNormalizedAsync(speaker, path, requireExisting, token);
+        var origin = new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.RANGE, Path.GetFileName(source.SourcePath), excerpt.Start, excerpt.End);
+        return await applicationContext.VoiceLibrary.RegisterNormalizedAsync(speaker, path, origin, requireExisting, token);
     }
 
     internal async Task<ProjectSpeaker> RegisterSpeakerSampleAsync(string name, Guid? profileId, Guid? turnId, string? audioPath,
@@ -135,7 +137,8 @@ internal sealed partial class WorkbenchSession
         var end = turn.End < turn.Start + new MediaTime(30) ? turn.End : turn.Start + new MediaTime(30);
         await McpMediaTools.WriteWavAsync(MediaToolchain.ResolveFfmpeg(), source, new(turn.Start, end), path, true, token);
         GetSpeakerPreview(preview.ResultId);
-        var saved = await applicationContext.VoiceLibrary.RegisterNormalizedAsync(speaker, path, requireExisting, token);
+        var origin = new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.UTTERANCE, Path.GetFileName(source.SourcePath), turn.Start, end);
+        var saved = await applicationContext.VoiceLibrary.RegisterNormalizedAsync(speaker, path, origin, requireExisting, token);
         if (SpeakerPreview is { } current && current.ResultId == preview.ResultId)
         {
             var savedLines = DocumentSnapshot.Subtitles.Select(line => line.Id).ToHashSet();

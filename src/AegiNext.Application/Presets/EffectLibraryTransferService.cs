@@ -716,8 +716,8 @@ public sealed class EffectLibraryTransferService
     }
 
     private static bool SameVoice(SpeakerVoiceProfile first, SpeakerVoiceProfile second) => first.Speaker == second.Speaker &&
-        first.Samples.Select(sample => sample.Sha256).Order(StringComparer.Ordinal)
-            .SequenceEqual(second.Samples.Select(sample => sample.Sha256).Order(StringComparer.Ordinal));
+        first.Samples.OrderBy(sample => sample.Sha256, StringComparer.Ordinal).Select(sample => (sample.Sha256, sample.Origin))
+            .SequenceEqual(second.Samples.OrderBy(sample => sample.Sha256, StringComparer.Ordinal).Select(sample => (sample.Sha256, sample.Origin)));
 
     private static bool SameExportPreset(VideoExportPreset first, VideoExportPreset second) =>
         first.Name == second.Name && first.Settings == second.Settings;
@@ -768,7 +768,7 @@ public sealed class EffectLibraryTransferService
         {
             if (audio.TryGetValue(sample.Sha256, out var shared))
             {
-                samples.Add(shared.WithAddedAt(sample.AddedAtUtc));
+                samples.Add(shared.WithMetadata(sample.AddedAtUtc, sample.Origin));
                 continue;
             }
             inputBytes += sample.WavData.Length;
@@ -790,7 +790,8 @@ public sealed class EffectLibraryTransferService
         bytes = checked(bytes + (entry.Kind switch
         {
             EffectLibraryItemKind.STYLE => SubtitleStylePresetMetadataStore.Serialize(new() { Presets = [entry.Style!] }).Length,
-            EffectLibraryItemKind.VOICE => 128L * entry.Voice!.Samples.Length + entry.Voice.Speaker.Name.Length * 4L + 128,
+            EffectLibraryItemKind.VOICE => entry.Voice!.Samples.Sum(sample =>
+                sample.Origin is { } origin ? 384L + origin.FileName.Length * 4L : 128L) + entry.Voice.Speaker.Name.Length * 4L + 128,
             EffectLibraryItemKind.EXPORT_PRESET => VideoExportPresetStore.Serialize(new() { Presets = [entry.ExportPreset!] }).Length,
             _ => entry.HasEffectName ? EffectScriptPresetStore.SerializePreset(entry.Effect!).Length
                 : System.Text.Encoding.UTF8.GetByteCount(entry.Effect!.Source)

@@ -16,6 +16,81 @@ public sealed class EffectLibraryVoiceTests
 {
     private static readonly DateTimeOffset addedAt = new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SharedAudioRetainsEachRolesOwnOriginAfterReloadAndExchange(bool includeExportPreset)
+    {
+        using var directory = new TemporaryProjectDirectory();
+        using var repository = new EffectLibraryRepository(Path.Combine(directory.Path, "library"));
+        var source = Path.Combine(directory.Path, "normalized.wav");
+        await File.WriteAllBytesAsync(source, Wav(13));
+        SpeakerVoiceOrigin?[] origins =
+        [
+            new(SpeakerVoiceOriginKind.RANGE, "第 03 话.mkv", new(1, 3), new(10, 3)),
+            new(SpeakerVoiceOriginKind.UTTERANCE, "第 04 话.mkv", new(200), new(203)),
+            new(SpeakerVoiceOriginKind.FILE, "recording.wav"),
+            null
+        ];
+        foreach (var origin in origins)
+        {
+            var role = new ProjectSpeaker { Name = origin?.FileName ?? "Legacy" };
+            await repository.RegisterVoiceSampleAsync(role, source, origin);
+        }
+        Assert.Single(Directory.GetFiles(Path.Combine(repository.DirectoryPath, "voices"), "*.wav"));
+        var preset = new VideoExportPreset(Guid.NewGuid(), "Video", new());
+        if (includeExportPreset)
+        {
+            using var exports = new VideoExportPresetLibrary(repository);
+            await exports.UpsertAsync(preset);
+        }
+        using var reopened = new EffectLibraryRepository(repository.DirectoryPath);
+        await reopened.LoadAsync();
+        var voices = reopened.Snapshot.Voices;
+        Assert.Equal(origins, voices.Select(voice => Assert.Single(voice.Samples).Origin));
+        Assert.Equal(includeExportPreset, reopened.Snapshot.ExportPresets.Presets.Contains(preset));
+
+        var transfer = Transfer(reopened);
+        var path = Path.Combine(directory.Path, "voices.aegilibrary");
+        await transfer.ExportAllPackageAsync(path, includeFonts: false);
+        var single = Path.Combine(directory.Path, "role.aegivoice");
+        await transfer.ExportVoiceAsync(voices[1], single);
+        using var received = new EffectLibraryRepository(Path.Combine(directory.Path, "received"));
+        var import = Transfer(received);
+        var preview = await import.AnalyzeImportAsync([path, single]);
+        Assert.Single(preview.Rows, row => row.Status == EffectLibraryImportStatus.IDENTICAL);
+        await import.CommitImportAsync(preview, new Dictionary<int, EffectLibraryImportDecision>());
+        Assert.Equal(origins, received.Snapshot.Voices.Select(voice => Assert.Single(voice.Samples).Origin));
+        Assert.Equal(includeExportPreset, received.Snapshot.ExportPresets.Presets.Contains(preset));
+        Assert.Single(Directory.GetFiles(Path.Combine(received.DirectoryPath, "voices"), "*.wav"));
+    }
+
+    [Fact]
+    public async Task InvalidOriginsCannotPublishPathsOrIncompleteRanges()
+    {
+        using var directory = new TemporaryProjectDirectory();
+        using var repository = new EffectLibraryRepository(Path.Combine(directory.Path, "library"));
+        var source = Path.Combine(directory.Path, "sample.wav");
+        await File.WriteAllBytesAsync(source, Wav(2));
+        var role = new ProjectSpeaker { Name = "Existing" };
+        var range = new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.RANGE, "episode.mkv", new(1), new(4));
+        SpeakerVoiceOrigin[] invalid =
+        [
+            range with { FileName = "/private/episode.mkv" },
+            range with { FileName = @"C:\private\episode.mkv" },
+            range with { Kind = SpeakerVoiceOriginKind.FILE },
+            range with { Start = null },
+            range with { Start = new(-1) },
+            range with { End = range.Start },
+            range with { End = new(32) }
+        ];
+        foreach (var origin in invalid)
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => repository.RegisterVoiceSampleAsync(role, source, origin));
+        }
+        Assert.False(File.Exists(repository.ManifestPath));
+    }
+
     [Fact]
     public async Task FailedLegacyMigrationRetriesAfterRepairAndNeverRevivesDeletedRoles()
     {

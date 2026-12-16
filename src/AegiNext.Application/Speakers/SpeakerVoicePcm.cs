@@ -6,11 +6,14 @@ namespace AegiNext.Application.Speakers;
 internal static class SpeakerVoicePcm
 {
     private const int SAMPLE_RATE = 16_000;
-    private const int MAXIMUM_SECONDS = 30;
+    internal const int MAXIMUM_SECONDS = 30;
     private const int HEADER_BUDGET = 64 * 1024;
     internal const int MAXIMUM_FILE_BYTES = MAXIMUM_SECONDS * SAMPLE_RATE * sizeof(short) + HEADER_BUDGET;
 
-    internal static MediaTime Duration(ReadOnlySpan<byte> bytes)
+    internal static MediaTime Duration(ReadOnlySpan<byte> bytes) =>
+        new(GetData(bytes).Length / sizeof(short), SAMPLE_RATE);
+
+    internal static ReadOnlySpan<byte> GetData(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length < 12 || bytes.Length > MAXIMUM_FILE_BYTES || !bytes[8..12].SequenceEqual("WAVE"u8))
         {
@@ -25,7 +28,7 @@ internal static class SpeakerVoicePcm
 
         var haveFormat = false;
         var extendedDataLength = -1L;
-        var sampleCount = 0;
+        var data = ReadOnlySpan<byte>.Empty;
         var offset = 12;
         while (offset < bytes.Length)
         {
@@ -70,19 +73,19 @@ internal static class SpeakerVoicePcm
             }
             else if (isData)
             {
-                if (!haveFormat || sampleCount != 0 || length is < sizeof(short) or > MAXIMUM_SECONDS * SAMPLE_RATE * sizeof(short) ||
+                if (!haveFormat || !data.IsEmpty || length is < sizeof(short) or > MAXIMUM_SECONDS * SAMPLE_RATE * sizeof(short) ||
                     (length & 1) != 0 || rf64 && length != extendedDataLength)
                 {
                     throw new InvalidDataException("The voice sample must contain valid PCM audio, with a duration of up to 30 seconds.");
                 }
-                sampleCount = (int)(length / sizeof(short));
+                data = payload[..(int)length];
             }
             offset += 8 + (int)padded;
         }
-        if (sampleCount == 0)
+        if (data.IsEmpty)
         {
             throw new InvalidDataException("The voice sample WAV lacks audio data.");
         }
-        return new(sampleCount, SAMPLE_RATE);
+        return data;
     }
 }

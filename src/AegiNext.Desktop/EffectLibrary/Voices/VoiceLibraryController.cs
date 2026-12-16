@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
 using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Startup;
@@ -97,7 +98,7 @@ internal sealed class VoiceLibraryController : IDisposable
     private void OnRoleSelectionChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(model.Samples) && auditionRole.HasValue &&
-            (auditionRole != model.CurrentRole?.Speaker.Id || !model.Samples.Any(sample => sample.IsPlaying)))
+            (auditionRole != model.CurrentRole?.Speaker.Id || model.PlayingSample is null))
         {
             StopAudition();
         }
@@ -172,13 +173,13 @@ internal sealed class VoiceLibraryController : IDisposable
         await context.ColorPalette.RememberAsync(color);
     }
 
-    private async Task EnrollAsync(VoiceSampleSource source, SpeakerVoiceProfile role, CancellationToken token)
+    private async Task EnrollAsync(SpeakerVoiceOriginKind source, SpeakerVoiceProfile role, CancellationToken token)
     {
         var speakerId = role.Speaker.Id;
         ProjectSpeaker? saved;
         switch (source)
         {
-            case VoiceSampleSource.FILE:
+            case SpeakerVoiceOriginKind.FILE:
                 var path = await dialogs.OpenFileAsync("SpeakerEnrollFile", "VoiceAudioFiles",
                     ["*.wav", "*.flac", "*.mp3", "*.m4a", "*.aac", "*.ogg", "*.opus", "*.aif", "*.aiff", "*.wma", "*.mka", "*.webm", "*.mp4", "*.mkv"]).WaitAsync(token);
                 if (path is null)
@@ -188,11 +189,11 @@ internal sealed class VoiceLibraryController : IDisposable
                 token.ThrowIfCancellationRequested();
                 saved = await context.VoiceLibrary.RegisterFileAsync(role.Speaker, path, requireExisting: true, token);
                 break;
-            case VoiceSampleSource.RANGE when session is { CanAnalyzeSpeakers: true } &&
+            case SpeakerVoiceOriginKind.RANGE when session is { CanAnalyzeSpeakers: true } &&
                 session.ViewModel.Timeline.PlaybackRange is { } range:
                 saved = await session.RegisterSpeakerRangeSampleAsync(string.Empty, speakerId, range, token, requireExistingProfile: true);
                 break;
-            case VoiceSampleSource.UTTERANCE when session is { CanAnalyzeSpeakers: true } &&
+            case SpeakerVoiceOriginKind.UTTERANCE when session is { CanAnalyzeSpeakers: true } &&
                 session.ViewModel.Timeline.SpeakerReview.SelectedIndependentTurnId is { } turn:
                 saved = await session.RegisterSpeakerSampleAsync(string.Empty, speakerId, turn, null, token, requireExistingProfile: true);
                 break;
@@ -260,13 +261,13 @@ internal sealed class VoiceLibraryController : IDisposable
         }
     }
 
-    private Task ToggleAuditionAsync(VoiceSampleRow sample)
+    private Task ToggleAuditionAsync(VoiceSampleRow sample, MediaTime? start)
     {
         if (disposed || model.CurrentRole is not { } role)
         {
             return Task.CompletedTask;
         }
-        var shouldStop = sample.IsPlaying;
+        var shouldStop = sample.IsPlaying && start is null;
         StopAudition();
         if (shouldStop)
         {
@@ -277,11 +278,13 @@ internal sealed class VoiceLibraryController : IDisposable
         auditionRole = role.Speaker.Id;
         model.ShowError(null);
         model.SetPlaying(sample.Clip.Sha256);
-        audition = PlayAsync(audition, sample.Clip, current);
+        var position = start ?? MediaTime.Zero;
+        model.SetPlaybackPosition(position);
+        audition = PlayAsync(audition, sample.Clip, position, current);
         return audition;
     }
 
-    private async Task PlayAsync(Task previous, SpeakerVoiceClip clip, CancellationTokenSource current)
+    private async Task PlayAsync(Task previous, SpeakerVoiceClip clip, MediaTime start, CancellationTokenSource current)
     {
         try
         {
@@ -293,7 +296,13 @@ internal sealed class VoiceLibraryController : IDisposable
                 await active.PauseForSpeakerLibraryAuditionAsync();
             }
             token.ThrowIfCancellationRequested();
-            await context.VoiceLibrary.AuditionAsync(clip, token);
+            await context.VoiceLibrary.AuditionAsync(clip, token, start, position =>
+            {
+                if (ReferenceEquals(auditionCancellation, current))
+                {
+                    model.SetPlaybackPosition(position);
+                }
+            });
         }
         catch (OperationCanceledException)
         {

@@ -20,7 +20,10 @@ internal static class SpeakerVoiceContent
 
     internal static ImmutableArray<SpeakerVoiceProfileReference> References(ImmutableArray<SpeakerVoiceProfile> voices) =>
         voices.Select(voice => new SpeakerVoiceProfileReference(voice.Speaker.Id, voice.Speaker.Name, voice.Speaker.Color,
-            voice.Samples.Select(sample => new SpeakerVoiceClipReference(sample.Sha256, sample.AddedAtUtc)).ToImmutableArray())).ToImmutableArray();
+            voice.Samples.Select(sample => new SpeakerVoiceClipReference(sample.Sha256, sample.AddedAtUtc, sample.Origin)).ToImmutableArray())).ToImmutableArray();
+
+    internal static bool HasOrigins(ImmutableArray<SpeakerVoiceProfile> voices) =>
+        voices.Any(voice => voice.Samples.Any(sample => sample.Origin is not null));
 
     internal static bool SameReferences(ImmutableArray<SpeakerVoiceProfileReference> left, ImmutableArray<SpeakerVoiceProfileReference> right)
     {
@@ -29,9 +32,10 @@ internal static class SpeakerVoiceContent
                 pair.First.Color == pair.Second.Color && pair.First.Samples.SequenceEqual(pair.Second.Samples)));
     }
 
-    internal static void ValidateReferences(ImmutableArray<SpeakerVoiceProfileReference> voices)
+    internal static void ValidateReferences(ImmutableArray<SpeakerVoiceProfileReference> voices, bool expectOrigins)
     {
         var identities = new HashSet<Guid>();
+        var hasOrigins = false;
         foreach (var voice in voices)
         {
             ValidateRole(voice?.Speaker, voice is null || voice.Samples.IsDefault, identities);
@@ -42,7 +46,16 @@ internal static class SpeakerVoiceContent
                 {
                     throw new InvalidDataException("The role contains invalid or duplicate voice sample references.");
                 }
+                if (sample.Origin is { } origin)
+                {
+                    origin.Validate();
+                    hasOrigins = true;
+                }
             }
+        }
+        if (hasOrigins != expectOrigins)
+        {
+            throw new InvalidDataException("The voice sample origins do not match the manifest version.");
         }
     }
 
@@ -90,7 +103,7 @@ internal static class SpeakerVoiceContent
                 if (!sample.WavData.Equals(shared.WavData))
                 {
                     samples ??= voice.Samples.ToBuilder();
-                    samples[sampleIndex] = shared.WithAddedAt(sample.AddedAtUtc);
+                    samples[sampleIndex] = shared.WithMetadata(sample.AddedAtUtc, sample.Origin);
                 }
             }
             if (samples is not null)

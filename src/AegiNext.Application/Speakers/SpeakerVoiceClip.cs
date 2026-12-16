@@ -8,24 +8,27 @@ namespace AegiNext.Application.Speakers;
 public sealed class SpeakerVoiceClip
 {
     /// <summary>Create voice samples using standardized mono PCM WAV.</summary>
-    public SpeakerVoiceClip(ImmutableArray<byte> wavData, DateTimeOffset addedAtUtc)
-        : this(wavData, addedAtUtc, SpeakerVoicePcm.Duration(wavData.AsSpan()), Convert.ToHexStringLower(SHA256.HashData(wavData.AsSpan())))
+    public SpeakerVoiceClip(ImmutableArray<byte> wavData, DateTimeOffset addedAtUtc, SpeakerVoiceOrigin? origin = null)
+        : this(wavData, addedAtUtc, origin, SpeakerVoicePcm.Duration(wavData.AsSpan()), Convert.ToHexStringLower(SHA256.HashData(wavData.AsSpan())))
     {
+        origin?.Validate();
     }
 
-    private SpeakerVoiceClip(ImmutableArray<byte> wavData, DateTimeOffset addedAtUtc, MediaTime duration, string sha256)
+    private SpeakerVoiceClip(ImmutableArray<byte> wavData, DateTimeOffset addedAtUtc, SpeakerVoiceOrigin? origin, MediaTime duration, string sha256)
     {
         WavData = wavData;
         AddedAtUtc = addedAtUtc.ToUniversalTime();
+        Origin = origin;
         Duration = duration;
         Sha256 = sha256;
     }
 
     public ImmutableArray<byte> WavData { get; }
     public DateTimeOffset AddedAtUtc { get; }
+    public SpeakerVoiceOrigin? Origin { get; }
     public MediaTime Duration { get; }
     public string Sha256 { get; }
 
-    internal SpeakerVoiceClip WithAddedAt(DateTimeOffset addedAtUtc) =>
-        addedAtUtc == AddedAtUtc ? this : new(WavData, addedAtUtc, Duration, Sha256);
+    internal SpeakerVoiceClip WithMetadata(DateTimeOffset addedAtUtc, SpeakerVoiceOrigin? origin) =>
+        addedAtUtc == AddedAtUtc && origin == Origin ? this : new(WavData, addedAtUtc, origin, Duration, Sha256);
 }

@@ -91,7 +91,9 @@ Select a subtitle clip and one saved library style to enable **Get from selected
 
 Use **Effect Scripts → My scripts** to edit, validate and save your scripts. The **Built-in** tab lets you read the source and preview the effect. Drag the divider to the right of the editor to resize the preview. Preview the current draft with different text, durations, styles and parameters, then play, loop or scrub through it. See [Preview a draft](effect-dsl.md#preview-a-draft).
 
-In **Character Voice Library**, select a character and use **Add sample** to add clear solo speech from a file, playback range or solo utterance. Audition or delete individual samples. Deleting the last sample keeps the character. You can reuse characters and samples across projects.
+In **Character Voice Library**, select a character and use **Add sample** to add clear solo speech from a file, playback range or solo utterance. The library stores its own copy of the recording for reuse across projects. Above each waveform you can see the original filename and duration. Ranges and solo utterances also show the start and end of the saved excerpt. Older recordings without this information show **Unknown source**.
+
+Press Play on the left to listen. The waveform highlights the part already played and marks the current position. Click the waveform to play from that position. Press Stop to end playback. Open **···** on the right to see the full source and date added or choose **Delete voice sample**. Deleting the last sample keeps the character.
 
 Choose **Actions → Rename character** to edit the name. Click the color dot beside the name or choose **Actions → Change character color…** to edit the color. Character colors are opaque. Existing projects keep their own speaker colors.
 
@@ -103,7 +105,9 @@ Choose **Export…** on **Import & Export**. The unchecked tree contains the per
 
 Search by name or script ID, then check the resources to share. Category checkboxes affect only visible matches. Checked entries hidden by search stay selected. **Select all** and **Select none** affect all resources available in the current format, including hidden entries. The × in the search field clears only the query.
 
-The default **Library package (.aegilibrary)** stores the selected resources in library order. Packages with encoding presets use v4, which older clients cannot read. To share with an older client, clear the encoding presets checkbox. Packages with characters then use v3. Packages with just styles or scripts use v2.
+The default **Library package (.aegilibrary)** stores the selected resources in library order. Packages with voice sample sources use v5. Other packages use v4 if they include encoding presets, v3 if they include characters, or v2 for styles and scripts alone.
+
+When sharing voice samples, the export includes the original filename and any recorded time range. Local folders stay private. Recipients need a client that supports the package version or the individual voice file version (v2 for files with source information).
 
 **Individual files** writes one file per resource. Each style uses `.aegistyles`, each script `.aegieffect`, each character and its samples `.aegivoice`, and each preset `.aegiexports`. A character with no recordings exports as a profile alone. Choose **Export selected**. Select a file for a package or a single item, or a folder for several individual files.
 

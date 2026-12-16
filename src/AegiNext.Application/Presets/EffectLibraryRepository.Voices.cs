@@ -134,12 +134,17 @@ public sealed partial class EffectLibraryRepository
     }
 
     /// <summary>Atomically registers a normalized WAV file. When an existing character is specified, its current identity and display information take precedence.</summary>
+    public Task<ProjectSpeaker> RegisterVoiceSampleAsync(ProjectSpeaker speaker, string wavPath,
+        bool requireExisting = false, CancellationToken cancellationToken = default) =>
+        RegisterVoiceSampleAsync(speaker, wavPath, null, requireExisting, cancellationToken);
+
+    /// <summary>Registers a normalized WAV with its source description, independent of the original media file.</summary>
     public async Task<ProjectSpeaker> RegisterVoiceSampleAsync(ProjectSpeaker speaker, string wavPath,
-        bool requireExisting = false, CancellationToken cancellationToken = default)
+        SpeakerVoiceOrigin? origin, bool requireExisting = false, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(speaker);
         speaker.Validate();
-        var sample = await ReadVoiceClipAsync(wavPath, DateTimeOffset.UtcNow, cancellationToken).ConfigureAwait(false);
+        var sample = await ReadVoiceClipAsync(wavPath, DateTimeOffset.UtcNow, origin, cancellationToken).ConfigureAwait(false);
         var registered = speaker;
         await UpdateContentAsync(snapshot =>
         {
@@ -261,7 +266,7 @@ public sealed partial class EffectLibraryRepository
                     var path = Path.Combine(root, SpeakerVoiceContent.FileName(reference.Sha256));
                     try
                     {
-                        clip = await ReadVoiceClipAsync(path, reference.AddedAtUtc, cancellationToken).ConfigureAwait(false);
+                        clip = await ReadVoiceClipAsync(path, reference.AddedAtUtc, reference.Origin, cancellationToken).ConfigureAwait(false);
                     }
                     catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
                     {
@@ -275,7 +280,7 @@ public sealed partial class EffectLibraryRepository
                     SpeakerVoiceContent.RequireBudget(bytes);
                     audio.Add(reference.Sha256, clip);
                 }
-                samples.Add(clip.WithAddedAt(reference.AddedAtUtc));
+                samples.Add(clip.WithMetadata(reference.AddedAtUtc, reference.Origin));
             }
             voices.Add(new(voice.Speaker, samples.MoveToImmutable()));
         }
@@ -329,14 +334,14 @@ public sealed partial class EffectLibraryRepository
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var added = new DateTimeOffset(File.GetLastWriteTimeUtc(wavPath));
-                var clip = await ReadVoiceClipAsync(wavPath, added, cancellationToken).ConfigureAwait(false);
+                var clip = await ReadVoiceClipAsync(wavPath, added, null, cancellationToken).ConfigureAwait(false);
                 if (!string.Equals(Path.GetFileNameWithoutExtension(wavPath), clip.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidDataException("The SHA-256 in the old voice sample file name does not match the content.");
                 }
                 if (audio.TryGetValue(clip.Sha256, out var shared))
                 {
-                    clip = shared.WithAddedAt(added);
+                    clip = shared.WithMetadata(added, null);
                 }
                 else
                 {
@@ -373,10 +378,11 @@ public sealed partial class EffectLibraryRepository
         }
     }
 
-    private static async Task<SpeakerVoiceClip> ReadVoiceClipAsync(string path, DateTimeOffset addedAt, CancellationToken cancellationToken)
+    private static async Task<SpeakerVoiceClip> ReadVoiceClipAsync(string path, DateTimeOffset addedAt,
+        SpeakerVoiceOrigin? origin, CancellationToken cancellationToken)
     {
         RejectSymbolicLink(path);
         var bytes = await PresetFileReader.ReadAsync(path, SpeakerVoicePcm.MAXIMUM_FILE_BYTES, cancellationToken).ConfigureAwait(false);
-        return new(ImmutableCollectionsMarshal.AsImmutableArray(bytes), addedAt);
+        return new(ImmutableCollectionsMarshal.AsImmutableArray(bytes), addedAt, origin);
     }
 }

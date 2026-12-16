@@ -61,7 +61,8 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
         {
             throw new InvalidDataException(Localization.Get("Speaker.SampleInvalid") + " " + execution.StandardError.Trim());
         }
-        return await RegisterNormalizedAsync(speaker, normalized, requireExisting, token);
+        var origin = new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.FILE, Path.GetFileName(audioPath));
+        return await RegisterNormalizedAsync(speaker, normalized, origin, requireExisting, token);
     }
 
     internal static void ValidateSampleDuration(MediaTime duration)
@@ -72,8 +73,8 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
         }
     }
 
-    internal async Task<ProjectSpeaker> RegisterNormalizedAsync(ProjectSpeaker speaker, string wavPath, bool requireExisting,
-        CancellationToken token)
+    internal async Task<ProjectSpeaker> RegisterNormalizedAsync(ProjectSpeaker speaker, string wavPath, SpeakerVoiceOrigin origin,
+        bool requireExisting, CancellationToken token)
     {
         await context.Initialization.WaitAsync(token);
         EnsureWritable();
@@ -82,7 +83,7 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
         ProjectSpeaker? result = null;
         await context.RunEffectLibraryOperationAsync(async () =>
         {
-            result = await context.EffectLibrary.RegisterVoiceSampleAsync(speaker, wavPath, requireExisting, token);
+            result = await context.EffectLibrary.RegisterVoiceSampleAsync(speaker, wavPath, origin, requireExisting, token);
         }, reportError: false);
         return result!;
     }
@@ -100,19 +101,21 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
             () => context.EffectLibrary.RemoveVoiceSampleAsync(roleId, sha256, token), reportError: false);
     }
 
-    internal async Task AuditionAsync(SpeakerVoiceClip clip, CancellationToken token)
+    internal async Task AuditionAsync(SpeakerVoiceClip clip, CancellationToken token, MediaTime start = default,
+        Action<MediaTime>? reportPosition = null)
     {
         using var scratch = new McpMediaArtifactBatch(Path.GetTempPath());
         var wav = scratch.Stage("reference.wav");
         await File.WriteAllBytesAsync(wav, clip.WavData.AsMemory(), token);
-        await PlayFileAsync(wav, clip.Duration, context.Preferences.Volume, token);
+        await PlayFileAsync(wav, clip.Duration, context.Preferences.Volume, token, start, reportPosition);
     }
 
-    internal static async Task PlayFileAsync(string wav, MediaTime duration, float volume, CancellationToken token)
+    internal static async Task PlayFileAsync(string wav, MediaTime duration, float volume, CancellationToken token,
+        MediaTime start = default, Action<MediaTime>? reportPosition = null)
     {
-        await using var audio = await AudioPlaybackSession.OpenAsync(wav, 0, MediaTime.Zero, token);
+        await using var audio = await AudioPlaybackSession.OpenAsync(wav, 0, start, token);
         audio.SetGain(volume);
-        await audio.SetPlaybackRangeAsync(new(MediaTime.Zero, duration));
+        await audio.SetPlaybackRangeAsync(new(start, duration));
         await audio.PlayAsync();
         while (!audio.ReachedPlaybackRangeEnd)
         {
@@ -120,6 +123,7 @@ internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext conte
             {
                 throw error;
             }
+            reportPosition?.Invoke(audio.Position);
             await Task.Delay(30, token);
         }
     }

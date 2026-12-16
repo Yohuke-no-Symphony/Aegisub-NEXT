@@ -31,6 +31,7 @@ public static class EffectLibraryPackageStore
         MaxDepth = 8,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectRequiredConstructorParameters = true,
+        Converters = { new MediaTimeJsonConverter(), new JsonStringEnumConverter<SpeakerVoiceOriginKind>(allowIntegerValues: false) },
         TypeInfoResolver = AegiNextPersistenceContext.Default
     };
 
@@ -192,10 +193,13 @@ public static class EffectLibraryPackageStore
             cancellationToken.ThrowIfCancellationRequested();
             files.Add(VoicePath(sha256), sample.WavData.AsMemory());
         }
+        var hasOrigins = SpeakerVoiceContent.HasOrigins(package.Voices);
         var manifest = new EffectLibraryPackageManifest
         {
             Version = kind switch
             {
+                EffectLibraryArchiveKind.VOICE when hasOrigins => 2,
+                EffectLibraryArchiveKind.LIBRARY when hasOrigins => 5,
                 EffectLibraryArchiveKind.LIBRARY when exports.Count > 0 => 4,
                 EffectLibraryArchiveKind.LIBRARY => package.Voices.IsEmpty ? 2 : 3,
                 _ => 1
@@ -339,7 +343,8 @@ public static class EffectLibraryPackageStore
                 }
                 families.Add(new(family.FamilyName, files.ToImmutable()));
             }
-            var voices = ReadVoices(manifest.Voices, entries, referenced, cancellationToken);
+            var expectOrigins = kind == EffectLibraryArchiveKind.VOICE ? manifest.Version == 2 : manifest.Version == 5;
+            var voices = ReadVoices(manifest.Voices, expectOrigins, entries, referenced, cancellationToken);
             if (entries.Count != referenced.Count)
             {
                 throw new InvalidDataException("The exchange package contains entries omitted from the manifest.");
@@ -367,15 +372,16 @@ public static class EffectLibraryPackageStore
 
     private static bool MatchesArchiveKind(EffectLibraryPackageManifest manifest, EffectLibraryArchiveKind kind) => kind switch
     {
-        _ when manifest.Version != 4 && !manifest.ExportPresets.IsDefault => false,
+        _ when manifest.Version < 4 && !manifest.ExportPresets.IsDefault => false,
         EffectLibraryArchiveKind.STYLES => manifest.Version == 1 && manifest.Effects.IsEmpty && manifest.Voices.IsDefault,
-        EffectLibraryArchiveKind.VOICE => manifest.Version == 1 && !manifest.Voices.IsDefault && manifest.Voices.Length == 1 &&
+        EffectLibraryArchiveKind.VOICE => manifest.Version is 1 or 2 && !manifest.Voices.IsDefault && manifest.Voices.Length == 1 &&
             manifest.Styles.IsEmpty && manifest.Effects.IsEmpty && !manifest.IncludesFonts,
         _ => manifest.Version switch
         {
             2 => manifest.Voices.IsDefault,
             3 => !manifest.Voices.IsDefaultOrEmpty,
             4 => !manifest.ExportPresets.IsDefaultOrEmpty,
+            5 => !manifest.Voices.IsDefaultOrEmpty && (manifest.ExportPresets.IsDefault || !manifest.ExportPresets.IsEmpty),
             _ => false
         }
     };
@@ -389,14 +395,14 @@ public static class EffectLibraryPackageStore
 
     private static string VoicePath(string sha256) => SpeakerVoiceContent.AUDIO_DIRECTORY + "/" + SpeakerVoiceContent.FileName(sha256);
 
-    private static ImmutableArray<SpeakerVoiceProfile> ReadVoices(ImmutableArray<SpeakerVoiceProfileReference> references,
+    private static ImmutableArray<SpeakerVoiceProfile> ReadVoices(ImmutableArray<SpeakerVoiceProfileReference> references, bool expectOrigins,
         Dictionary<string, ZipArchiveEntry> entries, HashSet<string> referenced, CancellationToken cancellationToken)
     {
         if (references.IsDefault)
         {
             return [];
         }
-        SpeakerVoiceContent.ValidateReferences(references);
+        SpeakerVoiceContent.ValidateReferences(references, expectOrigins);
         var audio = new Dictionary<string, SpeakerVoiceClip>(StringComparer.Ordinal);
         var voices = ImmutableArray.CreateBuilder<SpeakerVoiceProfile>(references.Length);
         foreach (var reference in references)
@@ -413,7 +419,7 @@ public static class EffectLibraryPackageStore
                         throw new InvalidDataException("The exchange package is missing a voice sample WAV file.");
                     }
                     var bytes = ReadEntry(entry, SpeakerVoicePcm.MAXIMUM_FILE_BYTES, cancellationToken);
-                    clip = new(ImmutableCollectionsMarshal.AsImmutableArray(bytes), sample.AddedAtUtc);
+                    clip = new(ImmutableCollectionsMarshal.AsImmutableArray(bytes), sample.AddedAtUtc, sample.Origin);
                     if (clip.Sha256 != sample.Sha256)
                     {
                         throw new InvalidDataException("The voice sample WAV file does not match the SHA-256 digest in the manifest.");
@@ -421,7 +427,7 @@ public static class EffectLibraryPackageStore
                     audio.Add(sample.Sha256, clip);
                     referenced.Add(path);
                 }
-                samples.Add(clip.WithAddedAt(sample.AddedAtUtc));
+                samples.Add(clip.WithMetadata(sample.AddedAtUtc, sample.Origin));
             }
             voices.Add(new(reference.Speaker, samples.MoveToImmutable()));
         }

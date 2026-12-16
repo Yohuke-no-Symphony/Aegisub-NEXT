@@ -1,7 +1,10 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Speech;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -13,7 +16,8 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     private ImmutableArray<SpeakerVoiceProfile> profiles = [];
     private Guid? selectedId;
     private Guid? renamingId;
-    private string? playingSample;
+    private readonly ConditionalWeakTable<SpeakerVoiceClip, Task<ImmutableArray<float>>> waveforms = new();
+    private VoiceSampleRow? playingSample;
     private bool updatingRoles;
     private string searchText = string.Empty;
     private string roleNameDraft = string.Empty;
@@ -39,12 +43,12 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         CancelRenameCommand = new RelayCommand(CancelRename, () => IsRenaming && !IsBusy);
         EditRoleColorCommand = new AsyncRelayCommand(() => EditColor!(CurrentRole!.Speaker),
             () => CanEdit && EditColor is not null && HasSelection);
-        AddSampleCommand = new AsyncRelayCommand<VoiceSampleSource>(source => Enroll!(source, CurrentRole!),
+        AddSampleCommand = new AsyncRelayCommand<SpeakerVoiceOriginKind>(source => Enroll!(source, CurrentRole!),
             source => CanEdit && HasSelection && CanUse(source));
         RemoveRoleCommand = new AsyncRelayCommand(() => Remove!(CurrentRole!, null), () => CanEdit && HasSelection);
         RemoveSampleCommand = new AsyncRelayCommand<VoiceSampleRow>(sample => Remove!(CurrentRole!, sample),
             sample => CanEdit && sample is not null && Samples.Contains(sample));
-        AuditionCommand = new AsyncRelayCommand<VoiceSampleRow>(sample => Audition!(sample!),
+        AuditionCommand = new AsyncRelayCommand<VoiceSampleRow>(sample => Audition!(sample!, null),
             sample => Audition is not null && !IsBusy && sample is not null && Samples.Contains(sample),
             AsyncRelayCommandOptions.AllowConcurrentExecutions);
         ExportCommand = new AsyncRelayCommand(() => Export!(), () => Export is not null && !IsBusy && !externalBusy);
@@ -58,12 +62,12 @@ public sealed class VoiceLibraryViewModel : ObservableObject
     internal Func<Task>? Create { get; set; }
     internal Func<Guid, string, Task>? Rename { get; set; }
     internal Func<ProjectSpeaker, Task>? EditColor { get; set; }
-    internal Func<VoiceSampleSource, SpeakerVoiceProfile, Task>? Enroll { get; set; }
+    internal Func<SpeakerVoiceOriginKind, SpeakerVoiceProfile, Task>? Enroll { get; set; }
     internal Func<SpeakerVoiceProfile, VoiceSampleRow?, Task>? Remove { get; set; }
-    internal Func<VoiceSampleRow, Task>? Audition { get; set; }
+    internal Func<VoiceSampleRow, MediaTime?, Task>? Audition { get; set; }
     internal Func<Task>? Export { get; set; }
     internal SpeakerVoiceProfile? CurrentRole => profiles.FirstOrDefault(role => role.Speaker.Id == selectedId);
-    internal string? PlayingSample => playingSample;
+    internal string? PlayingSample => playingSample?.Clip.Sha256;
     private bool ValidRoleName
     {
         get
@@ -260,12 +264,41 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         }
     }
 
+    internal Task<ImmutableArray<float>> GetWaveformAsync(SpeakerVoiceClip clip) =>
+        waveforms.GetValue(clip, static sample => Task.Run(() => SpeakerVoiceWaveform.GetPeaks(sample)));
+
+    internal Task AuditionAtAsync(VoiceSampleRow sample, double fraction)
+    {
+        if (!AuditionCommand.CanExecute(sample))
+        {
+            return Task.CompletedTask;
+        }
+        var duration = sample.Clip.Duration;
+        var count = duration.Numerator * SpeakerWaveFile.SAMPLE_RATE / duration.Denominator;
+        var offset = Math.Clamp((long)(fraction * count), 0, count - 1);
+        return Audition!(sample, new MediaTime(offset, SpeakerWaveFile.SAMPLE_RATE));
+    }
+
     internal void SetPlaying(string? sha256)
     {
-        playingSample = sha256;
-        foreach (var sample in Samples)
+        var next = sha256 is null ? null : Samples.FirstOrDefault(sample => sample.Clip.Sha256 == sha256);
+        if (ReferenceEquals(next, playingSample))
         {
-            sample.SetPlaying(sample.Clip.Sha256 == sha256);
+            return;
+        }
+        var progress = sha256 == PlayingSample ? playingSample?.Progress : null;
+        playingSample?.SetProgress(null);
+        playingSample = next;
+        playingSample?.SetProgress(progress ?? 0);
+    }
+
+    internal void SetPlaybackPosition(MediaTime position)
+    {
+        if (playingSample is { } sample)
+        {
+            var duration = sample.Clip.Duration;
+            var fraction = (double)position.Numerator / position.Denominator * duration.Denominator / duration.Numerator;
+            sample.SetProgress(Math.Clamp(fraction, 0, 1));
         }
     }
 
@@ -310,11 +343,11 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         RefreshCommands();
     }
 
-    private bool CanUse(VoiceSampleSource source) => source switch
+    private bool CanUse(SpeakerVoiceOriginKind source) => source switch
     {
-        VoiceSampleSource.FILE => true,
-        VoiceSampleSource.RANGE => canUseRange,
-        VoiceSampleSource.UTTERANCE => canUseUtterance,
+        SpeakerVoiceOriginKind.FILE => true,
+        SpeakerVoiceOriginKind.RANGE => canUseRange,
+        SpeakerVoiceOriginKind.UTTERANCE => canUseUtterance,
         _ => false
     };
 
@@ -342,8 +375,8 @@ public sealed class VoiceLibraryViewModel : ObservableObject
         }
         var role = CurrentRole;
         Samples = role?.Samples.OrderBy(clip => clip.AddedAtUtc).ThenBy(clip => clip.Sha256, StringComparer.Ordinal)
-            .Select(clip => new VoiceSampleRow(clip)).ToArray() ?? [];
-        SetPlaying(playingSample);
+            .Select(clip => new VoiceSampleRow(clip, this)).ToArray() ?? [];
+        SetPlaying(PlayingSample);
         OnPropertyChanged(nameof(SelectedRole));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(HasSamples));

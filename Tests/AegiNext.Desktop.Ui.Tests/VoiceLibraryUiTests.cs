@@ -4,6 +4,7 @@ using AegiNext.Application.Speakers;
 using AegiNext.Core.Presets;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.Controls;
 using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.EffectLibrary.Transfer;
@@ -65,8 +66,8 @@ public sealed class VoiceLibraryUiTests
             Assert.Equal("角色声库", window.ViewModel.PageTitle);
             Assert.EndsWith(" 秒", model.Samples[0].Duration, StringComparison.Ordinal);
             Assert.True(model.CreateCommand.CanExecute(null));
-            Assert.False(model.AddSampleCommand.CanExecute(VoiceSampleSource.RANGE));
-            Assert.False(model.AddSampleCommand.CanExecute(VoiceSampleSource.UTTERANCE));
+            Assert.False(model.AddSampleCommand.CanExecute(SpeakerVoiceOriginKind.RANGE));
+            Assert.False(model.AddSampleCommand.CanExecute(SpeakerVoiceOriginKind.UTTERANCE));
 
             dialogs.ConfirmVoiceDeletion = true;
             await model.RemoveSampleCommand.ExecuteAsync(model.Samples[0]);
@@ -182,6 +183,97 @@ public sealed class VoiceLibraryUiTests
     }
 
     [AvaloniaFact]
+    public async Task VoiceRowsKeepTimecodesVisibleAndBindWaveformPlaybackAndSampleActions()
+    {
+        using var environment = new UiTestEnvironment();
+        var path = CreateWave(environment.DirectoryPath, "source.wav", 0.5f, durationSeconds: 4);
+        var origin = new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.RANGE, new string('音', 80) + ".mkv",
+            new(3723), new(3727));
+        var clip = new SpeakerVoiceClip([.. File.ReadAllBytes(path)], DateTimeOffset.UtcNow, origin);
+        var role = new ProjectSpeaker { Name = "Solo" };
+        MediaTime? auditionStart = null;
+        var model = new VoiceLibraryViewModel
+        {
+            Enroll = (_, _) => Task.CompletedTask,
+            Audition = (row, start) =>
+            {
+                Assert.Same(clip, row.Clip);
+                auditionStart = start;
+                return Task.CompletedTask;
+            }
+        };
+        model.UpdateSnapshot([new(role, [clip])]);
+        var sample = Assert.Single(model.Samples);
+        var view = new VoiceLibraryView { DataContext = model };
+        var window = new Window { Width = 1100, Height = 480, Content = view };
+        window.Show();
+        try
+        {
+            await sample.Waveform.WaitAsync(TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+            var wave = UiTestActions.Find<WaveformPreview>(view, "VoiceWaveform");
+            var file = UiTestActions.Find<TextBlock>(view, "VoiceSourceName");
+            var details = UiTestActions.Find<TextBlock>(view, "VoiceSourceDetails");
+            var range = UiTestActions.Find<TextBlock>(view, "VoiceCompactSource");
+            var duration = UiTestActions.Find<TextBlock>(view, "VoiceSampleDuration");
+            var play = UiTestActions.Find<Button>(view, "VoicePlaySample");
+            var actions = UiTestActions.Find<Button>(view, "VoiceSampleActions");
+            Assert.Equal(origin.FileName, file.Text);
+            Assert.Contains("Playback range", details.Text);
+            Assert.True(details.IsEffectivelyVisible);
+            Assert.False(range.IsEffectivelyVisible);
+            Assert.True(wave.Peaks.Max() > 0.4f);
+            Assert.Null(wave.Progress);
+
+            var midpoint = wave.TranslatePoint(new(wave.Bounds.Width / 2, wave.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(midpoint, MouseButton.Left);
+            window.MouseUp(midpoint, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotNull(auditionStart);
+            Assert.Equal(new MediaTime(2), auditionStart.Value);
+            model.SetPlaying(clip.Sha256);
+            model.SetPlaybackPosition(auditionStart.Value);
+            Assert.Equal(0.5, wave.Progress);
+            Localization.SetLanguage("zh-CN");
+            model.RefreshLanguage();
+            Assert.Contains("播放选区", details.Text);
+            Assert.Equal(0.5, wave.Progress);
+            Assert.Equal("4.000 秒", duration.Text);
+            window.Width = 752;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.False(details.IsEffectivelyVisible);
+            Assert.True(range.IsEffectivelyVisible);
+            Assert.Equal("01:02:03.000 – 01:02:07.000", range.Text);
+            Assert.True(range.Bounds.Width >= range.TextLayout.Width - 1);
+            Assert.True(file.Bounds.Width > 40);
+            Assert.Equal(32, play.Bounds.Width);
+            Assert.Equal(play.Bounds.Size, actions.Bounds.Size);
+            Assert.Equal(play.TranslatePoint(default, view)!.Value.Y, actions.TranslatePoint(default, view)!.Value.Y);
+            Assert.True(wave.Bounds.Width > 350);
+            Assert.True(wave.TranslatePoint(default, view)!.Value.Y >= file.TranslatePoint(default, view)!.Value.Y + file.Bounds.Height);
+            model.SetPlaying(null);
+            Assert.Null(wave.Progress);
+
+            UiTestActions.Click(window, actions);
+            Dispatcher.UIThread.RunJobs();
+            var menu = Assert.IsType<MenuFlyout>(actions.Flyout);
+            Assert.True(menu.IsOpen);
+            var metadata = Assert.IsType<StackPanel>(Assert.IsType<MenuItem>(menu.Items[0]).Header);
+            Assert.Equal(sample.AddedAt, UiTestActions.Find<TextBlock>(metadata, "VoiceAddedAt").Text);
+            var remove = Assert.Single(menu.Items.OfType<MenuItem>(), item => item.Command is not null);
+            Assert.Same(model.RemoveSampleCommand, remove.Command);
+            Assert.Same(sample, remove.CommandParameter);
+            Assert.True(remove.IsEffectivelyEnabled);
+            menu.Hide();
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task FileEnrollmentAddsASampleToTheExistingRoleAfterCreationWithoutAProject()
     {
         try
@@ -209,19 +301,22 @@ public sealed class VoiceLibraryUiTests
         {
             await coordinator.OpenAsync(owner, page: EffectLibraryPage.VOICES);
             var model = coordinator.Window!.ViewModel.Voices;
-            await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
+            await model.AddSampleCommand.ExecuteAsync(SpeakerVoiceOriginKind.FILE).WaitAsync(token);
             Assert.Same(created, Assert.Single(context.EffectLibrary.Snapshot.Voices));
             dialogs.OpenPath = shortPath;
-            await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
+            await model.AddSampleCommand.ExecuteAsync(SpeakerVoiceOriginKind.FILE).WaitAsync(token);
             Assert.Contains(Localization.Get("Speaker.SampleLength"), model.Error, StringComparison.Ordinal);
             Assert.Empty(Assert.Single(context.EffectLibrary.Snapshot.Voices).Samples);
 
             dialogs.OpenPath = path;
-            await model.AddSampleCommand.ExecuteAsync(VoiceSampleSource.FILE).WaitAsync(token);
+            await model.AddSampleCommand.ExecuteAsync(SpeakerVoiceOriginKind.FILE).WaitAsync(token);
             Assert.Null(model.Error);
             var saved = Assert.Single(context.EffectLibrary.Snapshot.Voices);
             Assert.Equal(created.Speaker, saved.Speaker);
             Assert.Equal(new MediaTime(4), Assert.Single(saved.Samples).Duration);
+            var row = Assert.Single(model.Samples);
+            Assert.Equal("solo.wav", row.SourceName);
+            Assert.Equal("External file", row.SourceDetails);
             Assert.Equal(saved.Speaker.Id, model.SelectedRole!.Speaker.Id);
         }
         finally
@@ -257,7 +352,7 @@ public sealed class VoiceLibraryUiTests
             var flyout = Assert.IsType<MenuFlyout>(button.Flyout);
             flyout.ShowAt(button);
             Dispatcher.UIThread.RunJobs();
-            var item = Assert.Single(flyout.Items.OfType<MenuItem>(), item => Equals(item.CommandParameter, VoiceSampleSource.RANGE));
+            var item = Assert.Single(flyout.Items.OfType<MenuItem>(), item => Equals(item.CommandParameter, SpeakerVoiceOriginKind.RANGE));
 
             Assert.False(item.IsEffectivelyEnabled);
             context.ViewModel.Timeline.PlaybackRange = new(new(1), new(1 + seconds));
@@ -274,7 +369,7 @@ public sealed class VoiceLibraryUiTests
             Assert.Empty(Assert.Single(application.EffectLibrary.Snapshot.Voices).Samples);
 
             context.ViewModel.Timeline.PlaybackRange = null;
-            Assert.False(model.AddSampleCommand.CanExecute(VoiceSampleSource.RANGE));
+            Assert.False(model.AddSampleCommand.CanExecute(SpeakerVoiceOriginKind.RANGE));
         }
         finally
         {

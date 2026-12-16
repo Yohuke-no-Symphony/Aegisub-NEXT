@@ -458,11 +458,12 @@ public sealed partial class EffectLibraryRepository : IDisposable
         }
         var audio = SpeakerVoiceContent.CollectAudio(value.Voices);
         var legacyVoicesMigrated = completeVoiceMigration || manifest?.LegacyVoicesMigrated == true;
-        var writeExports = manifest?.Version == 4 || exportNames.Count > 0;
+        var writeOrigins = SpeakerVoiceContent.HasOrigins(value.Voices);
+        var writeExports = writeOrigins || manifest?.Version >= 4 || exportNames.Count > 0;
         var writeVoiceManifest = writeExports || legacyVoicesMigrated || !value.Voices.IsEmpty;
         var nextManifest = new EffectLibraryManifest
         {
-            Version = writeExports ? 4 : writeVoiceManifest ? 3 : 2,
+            Version = writeOrigins ? 5 : writeExports ? 4 : writeVoiceManifest ? 3 : 2,
             Revision = Guid.NewGuid(),
             Styles = styleNames.ToImmutable(),
             Effects = effectNames.ToImmutable(),
@@ -719,7 +720,7 @@ public sealed partial class EffectLibraryRepository : IDisposable
     {
         return first.Version == second.Version && first.LegacyVoicesMigrated == second.LegacyVoicesMigrated &&
             SpeakerVoiceContent.SameReferences(first.Voices, second.Voices) &&
-            (first.Version != 4 || first.ExportPresets.SequenceEqual(second.ExportPresets)) &&
+            (first.Version < 4 || first.ExportPresets.SequenceEqual(second.ExportPresets)) &&
             first.Styles.SequenceEqual(second.Styles) && first.Effects.SequenceEqual(second.Effects) &&
             first.FontFamilies.Select(family => family.FamilyName + ":" + string.Join(",", family.Files.Select(file => file.Sha256)))
                 .SequenceEqual(second.FontFamilies.Select(family => family.FamilyName + ":" + string.Join(",", family.Files.Select(file => file.Sha256))), StringComparer.Ordinal);

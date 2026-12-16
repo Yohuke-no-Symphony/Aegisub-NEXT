@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using AegiNext.Application;
 using AegiNext.Application.Presets;
+using AegiNext.Application.Speakers;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
@@ -749,7 +750,8 @@ public sealed class McpMediaToolTests
         var media = Path.Combine(assets, "project-audio.wav");
         var file = Path.Combine(assets, "voice-file.wav");
         var project = Path.Combine(assets, "project.aegn");
-        var samples = new float[12 * SpeakerWaveFile.SAMPLE_RATE];
+        const int MEDIA_SECONDS = 36;
+        var samples = new float[MEDIA_SECONDS * SpeakerWaveFile.SAMPLE_RATE];
         samples[SpeakerWaveFile.SAMPLE_RATE] = 0.2f;
         samples[7 * SpeakerWaveFile.SAMPLE_RATE] = 0.4f;
         SpeakerWaveFile.Write(media, samples);
@@ -761,7 +763,7 @@ public sealed class McpMediaToolTests
             initialPreferences: new() { Volume = 0 });
         await application.Initialization.WaitAsync(token);
         var role = await application.VoiceLibrary.CreateRoleAsync("Independent role", token);
-        await using (var source = await OpenMediaAsync(media, MediaTime.Zero, new(12), videoStream: null, audioStream: 0, application: application))
+        await using (var source = await OpenMediaAsync(media, MediaTime.Zero, new(MEDIA_SECONDS), videoStream: null, audioStream: 0, application: application))
         {
             var tools = new McpMediaTools();
             Task<McpToolResult> Call(string name, object args) => tools.ExecuteAsync(source.Session, name,
@@ -774,7 +776,7 @@ public sealed class McpMediaToolTests
             var shortRange = await Assert.ThrowsAsync<InvalidDataException>(() => Call("register_speaker_sample",
                 new { speakerId = role.Id, startTimeUs = 0, endTimeUs = 3_000_000 }));
             Assert.Equal(Localization.Get("Speaker.SampleLength"), shortRange.Message);
-            await Call("register_speaker_sample", new { speakerId = role.Id, startTimeUs = 0, endTimeUs = 4_000_000 });
+            await Call("register_speaker_sample", new { speakerId = role.Id, startTimeUs = 500_000, endTimeUs = 35_000_000 });
             var candidate = new ProjectSpeaker { Name = "Unassigned candidate" };
             var turn = new SpeakerTurnPreview(Guid.NewGuid(), candidate.Id, new(6), new(10), string.Empty, false, null, false, 0);
             var shortTurn = turn with { Id = Guid.NewGuid(), End = new(8) };
@@ -801,8 +803,12 @@ public sealed class McpMediaToolTests
         using var reopened = new EffectLibraryRepository(application.EffectLibrary.DirectoryPath);
         await reopened.LoadAsync(token);
         var stored = Assert.Single(reopened.Snapshot.Voices);
-        Assert.Equal(3, stored.Samples.Length);
-        Assert.All(stored.Samples, sample => Assert.Equal(new MediaTime(4), sample.Duration));
+        Assert.Equal([new MediaTime(30), new MediaTime(4), new MediaTime(4)], stored.Samples.Select(sample => sample.Duration));
+        Assert.Equal(new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.RANGE, Path.GetFileName(media), new(1, 2), new(61, 2)),
+            stored.Samples[0].Origin);
+        Assert.Equal(new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.UTTERANCE, Path.GetFileName(media), new(6), new(10)),
+            stored.Samples[1].Origin);
+        Assert.Equal(new SpeakerVoiceOrigin(SpeakerVoiceOriginKind.FILE, Path.GetFileName(file)), stored.Samples[2].Origin);
         await using var other = new WorkspaceSessionTestContext(applicationContext: application);
         await other.InitializeAsync();
         var profiles = await new McpProjectTools().ExecuteAsync(other.Session, "list_speaker_profiles", McpJson.Schema("{}"), token);
@@ -810,7 +816,11 @@ public sealed class McpMediaToolTests
         var captured = await application.EffectLibrary.CaptureVoiceSamplesAsync(Path.Combine(directory.Path, "captured"), token);
         Assert.Equal(3, captured.Count);
         Assert.All(captured, sample => Assert.True(File.Exists(sample.AudioPath)));
-        await application.VoiceLibrary.AuditionAsync(stored.Samples[0], token);
+        var positions = new List<MediaTime>();
+        var start = new MediaTime(2);
+        await application.VoiceLibrary.AuditionAsync(stored.Samples[1], token, start, positions.Add);
+        Assert.All(positions, position => Assert.True(position >= start && position <= stored.Samples[1].Duration));
+        Assert.Contains(positions, position => position > start);
 
         var exported = Path.Combine(directory.Path, "voice.aegivoice");
         await application.EffectLibraryTransfer.ExportVoiceAsync(stored, exported, cancellationToken: token);
@@ -820,7 +830,8 @@ public sealed class McpMediaToolTests
         await importer.CommitImportAsync(plan, new Dictionary<int, EffectLibraryImportDecision>(), cancellationToken: token);
         var restored = Assert.Single(imported.Snapshot.Voices);
         Assert.Equal(stored.Speaker, restored.Speaker);
-        Assert.Equal(stored.Samples.Select(sample => sample.Sha256), restored.Samples.Select(sample => sample.Sha256));
+        Assert.Equal(stored.Samples.Select(sample => (sample.Sha256, sample.Origin)),
+            restored.Samples.Select(sample => (sample.Sha256, sample.Origin)));
         var saved = await ProjectStore.LoadAsync(Path.Combine(archive, "project.aegn"), token);
         Assert.Equal(role, Assert.Single(saved.Speakers));
         Assert.Equal(role.Id, Assert.Single(saved.Subtitles).SpeakerId);

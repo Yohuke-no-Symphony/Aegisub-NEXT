@@ -47,7 +47,7 @@ macOS defaults to system menus; window-menu mode shows menus on the main workben
 
 `EffectLibrary/` manages styles, scripts, characters and encoding presets in one nonmodal window. Open it from the welcome screen without a project, or choose **Edit → Resource Library** in the workbench. The application context owns one shared `EffectLibraryRepository`. Workbench workflows apply explicitly selected resources to a project or the Encoding panel.
 
-The repository keeps the existing `effect-library/` directory and accepts v2 and v3 manifests. The first saved encoding preset enables a v4 manifest and stores the preset as `exports/<ID>-<digest>.aegiexports`. Styles, scripts and presets use immutable files. Character WAVs use SHA-256 addresses. Original font files live in the sibling `fonts/` directory. Under a file lock, the repository checks the revision and atomically replaces the manifest, publishing ordered items, font mappings, sample references and a new revision together.
+The repository keeps the existing `effect-library/` directory and reads v2–v5 manifests. It writes v5 when any voice sample has source information. Since v4, encoding presets are stored as `exports/<ID>-<digest>.aegiexports`. Styles, scripts and presets use immutable files. Character WAVs use SHA-256 addresses. Each sample reference holds its own source filename, enrollment method and optional time range, even when characters share a recording. Original font files live in the sibling `fonts/` directory. Under a file lock, the repository checks the revision and atomically replaces the manifest, publishing ordered items, font mappings, sample references and a new revision together.
 
 Dragging an entry or moving it up or down reorders the collection by stable IDs. A stale revision or failed commit preserves the committed order and editing draft. Refreshing the workbench pickers leaves the current encoding parameters intact.
 
@@ -65,7 +65,8 @@ Import accepts individual files and packages together. Analysis freezes validate
 
 | Format | Output and compatibility |
 |---|---|
-| `.aegilibrary` | Write v4 for packages containing encoding presets. Otherwise write v3 with characters or v2 for styles and scripts. Read v2–v4. |
+| `.aegilibrary` | Write v5 for voice sample sources. Otherwise write v4 with encoding presets, v3 with characters or v2 for styles and scripts. Read v2–v5. |
+| `.aegivoice` | Write v2 with voice sample sources or v1 without them. Read v1–v2. |
 | `.aegiexports` | Individual files mode writes one v3 file per preset. Read v1–v3, including files with multiple presets. |
 | `.aegisettings` | Write v6 and read v1–v6. Resource exchange stays separate. |
 
