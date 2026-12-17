@@ -77,7 +77,13 @@ public sealed class UpdateSettingsUiTests
 
             Assert.False(application.Preferences.AutoCheckUpdates);
             Assert.Equal(UpdateChannel.STABLE, application.Preferences.UpdateChannel);
-            Assert.Equal(application.Preferences, application.PreferencesStore.Load());
+            var stored = application.PreferencesStore.Load();
+            Assert.Null(application.PreferencesStore.LoadError);
+            Assert.False(stored.AutoCheckUpdates);
+            Assert.Equal(UpdateChannel.STABLE, stored.UpdateChannel);
+            var workspace = await DesktopGlobalWorkspaceState.Open(environment.DirectoryPath).ReadAsync();
+            Assert.NotNull(workspace?.Preferences);
+            Assert.Equal(application.Preferences, workspace.Preferences.Apply(stored));
             coordinator.Close();
             window.ViewModel.Updates.AutoCheckUpdates = true;
             Assert.False(application.Preferences.AutoCheckUpdates);

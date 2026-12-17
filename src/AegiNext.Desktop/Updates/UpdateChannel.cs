@@ -1,6 +1,6 @@
 namespace AegiNext.Desktop.Updates;
 
-/// <summary>The application update check accepts GitHub publication ranges.</summary>
+/// <summary>Determines whether the update check includes beta releases alongside stable releases.</summary>
 public enum UpdateChannel
 {
     STABLE,

@@ -32,7 +32,14 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
     private readonly WorkbenchPreferences? initialPreferences;
     private readonly WorkspaceStateStore<DesktopGlobalWorkspaceState> globalWorkspace;
     private DesktopWorkspacePreferences? savedWorkspacePreferences;
-    private readonly HttpClient updateHttpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly HttpClient updateHttpClient = new(new HttpClientHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false
+    })
+    {
+        Timeout = Timeout.InfiniteTimeSpan
+    };
     private WorkbenchPreferences preferences;
     private Task? disposeTask;
     private int queuedStyles;
@@ -57,7 +64,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         preferences = initialPreferences ?? new();
         Tasks = new();
         Tasks.MaximumConcurrentTasks = preferences.MaximumConcurrentTasks;
-        Updates = new(Tasks, updateReleaseSource ?? new GitHubReleaseSource(updateHttpClient),
+        Updates = new(Tasks, updateReleaseSource ?? new ManifestReleaseSource(updateHttpClient),
             ApplicationVersion.Current, ApplicationVersion.CurrentIdentity);
         fonts = fontSelectionService ?? new(Tasks);
         FontNamePreviews = new(FontNamePreviewCache.GetDirectoryPath(PreferencesStore.DirectoryPath),

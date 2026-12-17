@@ -72,9 +72,22 @@ The system build number is `git rev-list --count HEAD`, including HEAD and all i
 
 Stable sequences remain in assembly metadata and the package manifest even though they are not displayed. The desktop app, worker, and CLI share one version snapshot across restore, build, and publish.
 
-Update comparison orders the first three components, then the channel (stable is newer than every beta of the same base version), then the sequence within that channel. The GitHub Release `prerelease` flag still controls channel candidates. Set it for beta uploads and clear it for stable uploads.
+Update comparison orders the first three components, then the channel (stable is newer than every beta of the same base version), then the sequence within that channel. Stable checks only `rel/stable/`. Beta compares both channels. The website determines the channel from the tag regardless of the GitHub Latest and pre-release flags. Keep marking beta uploads as pre-releases for older clients.
 
 Existing beta tags use sequence `0`. Use `.1` for the first beta of the same base version after migration so the old numeric updater can discover it. Old clients cannot recognize the `beta.1 → stable.1` channel promotion; after installing a release with the new updater, subsequent comparisons follow the channel rules above.
+
+## Refresh the desktop update manifest
+
+Publishing, editing, unpublishing or deleting a GitHub Release runs the [notification workflow](../../.github/workflows/notify-homepage.yml). It asks the [website workflow](https://github.com/Yohuke-no-Symphony/Aegisub-NEXT-Homepage/actions/workflows/site.yml) to sync releases, rebuild the download pages and verify the [desktop update manifest](https://yohuke-no-symphony.github.io/Aegisub-NEXT-Homepage/updates/desktop.json) using the highest `rel/x.y.z` website tag. Pushing a desktop tag alone or building a test package does not refresh the website.
+
+Set up the two repositories in this order.
+
+1. Publish the website workflow on the website repository's `main` branch and push a website release tag containing manifest support. Check the Pages deployment and verify `schemaVersion`, `stable` and `beta` in the manifest. An empty channel is `null`.
+2. Create a GitHub fine-grained personal access token with `Yohuke-no-Symphony` as resource owner. Select only `Aegisub-NEXT-Homepage` and grant **Actions → Read and write**. Wait for organization approval if required.
+3. In the desktop repository, open **Settings → Secrets and variables → Actions** and add the token as a repository secret named `HOMEPAGE_ACTIONS_TOKEN`. Rotate it before expiry. The website uses its built-in `GITHUB_TOKEN` to sync releases.
+4. Include the notification workflow in desktop release tags. Once it is on the desktop repository's default branch, run **Refresh desktop releases on the website** manually in Actions. A successful dispatch confirms receipt. Check the website deployment separately. To recover from a missed notification or failed run, run **Check and publish site** on `main` in the website repository.
+
+Each desktop check starts at the fixed `github.io` address, permits one redirect to the website's manifest path, and uses HTTPS throughout. When moving the site, configure Pages, DNS and the certificate so the new domain serves the manifest directly. Automatic failures stay silent. Users can retry a manual check or open the GitHub releases page. Older clients switch to the manifest after an upgrade.
 
 ## Create a portable package
 

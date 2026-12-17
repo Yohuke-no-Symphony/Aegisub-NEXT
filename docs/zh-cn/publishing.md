@@ -72,9 +72,22 @@ git tag --list 'rel/beta/1.2.3.*' --sort=-v:refname
 
 正式版序号虽不显示，仍写入程序集元数据和包清单。桌面、worker 和 CLI 的还原、构建与发布共用同一份版本快照。
 
-更新比较先比较前三段，再比较渠道（stable 高于同基础版本的全部 beta），最后比较同渠道序号。GitHub Release 的 `prerelease` 标记继续决定候选渠道，上传 beta 时设置预发布标记，正式版取消该标记。
+更新比较先比较前三段，再比较渠道（stable 高于同基础版本的全部 beta），最后比较同渠道序号。正式版通道只检查 `rel/stable/`，Beta 通道同时比较两个渠道。官网根据发布标签识别渠道，GitHub 的 Latest 和预发布标记不影响清单。为兼容旧客户端，上传 beta 时仍应勾选预发布。
 
 现有 beta 标签的序号为 `0`，迁移后的首次同版本 beta 使用 `.1`，旧数字更新器才能发现该更新。旧客户端仍无法识别 `beta.1 → stable.1` 的渠道晋升；安装带有新更新器的版本后，后续比较按上述渠道规则执行。
+
+## 自动刷新桌面更新清单
+
+发布、编辑、撤回或删除 GitHub Release 时，[通知工作流](../../.github/workflows/notify-homepage.yml)会请求[官网工作流](https://github.com/Yohuke-no-Symphony/Aegisub-NEXT-Homepage/actions/workflows/site.yml)重新同步发布记录。官网按版本号选取最新的 `rel/x.y.z` 官网标签，重建下载页并校验[桌面更新清单](https://yohuke-no-symphony.github.io/Aegisub-NEXT-Homepage/updates/desktop.json)。只推送桌面标签或生成测试包不会刷新官网。
+
+首次启用时按以下顺序配置。
+
+1. 将官网工作流发布到官网仓库的 `main`，推送包含清单功能的官网正式标签。确认 Pages 部署成功，并核对清单的 `schemaVersion`、`stable` 和 `beta`。没有发布记录的渠道为 `null`。
+2. 在 GitHub 创建细粒度个人访问令牌，资源所有者选 `Yohuke-no-Symphony`，仅授权 `Aegisub-NEXT-Homepage` 仓库的 **Actions → Read and write**。如组织要求审批，待批准后再使用。
+3. 在桌面仓库的 **Settings → Secrets and variables → Actions** 添加仓库密钥 `HOMEPAGE_ACTIONS_TOKEN`，值为该令牌。到期前轮换密钥。官网同步发布记录使用自动提供的 `GITHUB_TOKEN`。
+4. 确保桌面发布标签包含通知工作流。工作流进入桌面仓库默认分支后，可在 Actions 手动运行 **Refresh desktop releases on the website**。通知成功只表示官网收到请求，还需查看官网部署结果。漏发或失败时，也可在官网仓库从 `main` 手动运行 **Check and publish site** 补发。
+
+桌面端每次从固定的 `github.io` 地址读取清单，允许一次指向官网清单路径的域名跳转，始终使用 HTTPS。更换官网域名时请配置 Pages、DNS 和 HTTPS 证书，并确认新域名能直接返回清单。自动检查失败时保持静默，手动检查可重试或打开 GitHub 发布页。旧客户端升级后才会切换到静态清单。
 
 ## 生成便携包
 

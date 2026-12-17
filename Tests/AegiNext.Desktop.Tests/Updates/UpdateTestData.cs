@@ -13,26 +13,40 @@ internal static class UpdateTestData
             new("https://github.com/Yohuke-no-Symphony/Aegisub-NEXT/releases/tag/rel/beta/" + version));
     }
 
-    internal static string Json(string tag = "rel/beta/0.8.0.0", bool prerelease = true, bool draft = false,
-        string? name = "0.8.0 Beta", string? body = "## Changes\n- Fixed playback", string? url = null)
+    internal static string Manifest(string? stable = null, string? beta = null)
     {
         return JsonSerializer.Serialize(new
         {
-            tag_name = tag, prerelease, draft, name, body,
-            html_url = url ?? "https://github.com/Yohuke-no-Symphony/Aegisub-NEXT/releases/tag/" + tag
+            schemaVersion = 1,
+            generatedAt = "2026-12-17T04:30:00.000Z",
+            stable = ManifestEntry(stable),
+            beta = ManifestEntry(beta)
         });
     }
 
-    internal static HttpResponseMessage Response(string json, string? next = null)
+    internal static HttpResponseMessage Response(string json)
     {
-        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        return new(HttpStatusCode.OK)
         {
             Content = new StringContent(json, Encoding.UTF8, "application/json")
         };
-        if (next is not null)
-        {
-            response.Headers.Add("Link", "<" + next + ">; rel=\"next\"");
-        }
+    }
+
+    internal static HttpResponseMessage Redirect(string target)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.MovedPermanently);
+        response.Headers.Location = new(target, UriKind.RelativeOrAbsolute);
         return response;
+    }
+
+    private static object? ManifestEntry(string? tag)
+    {
+        return tag is null ? null : new
+        {
+            tag,
+            name = "Release name",
+            publishedAt = "2026-12-16T04:30:00.000Z",
+            notes = "## Changes\n- Fixed playback"
+        };
     }
 }

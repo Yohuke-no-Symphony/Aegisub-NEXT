@@ -154,14 +154,16 @@ public sealed class UpdateWindowCoordinatorUiTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task RateLimitDialogShowsTheLocalizedRetryTimeAndOpensPublicReleases()
+    [AvaloniaTheory]
+    [InlineData("zh-CN")]
+    [InlineData("en-US")]
+    [InlineData("ja-JP")]
+    public async Task ManifestFailureShowsLocalizedErrorAndOpensPublicReleases(string language)
     {
         using var environment = new UiTestEnvironment();
         await using var tasks = new AegiTaskService();
-        var retryAt = new DateTimeOffset(2026, 12, 7, 2, 0, 0, TimeSpan.Zero);
         var source = new UpdateUiReleaseSource((_, _) => Task.FromException<UpdateRelease?>(
-            new UpdateRateLimitException(retryAt, HttpStatusCode.Forbidden)));
+            new HttpRequestException("Manifest unavailable", null, HttpStatusCode.NotFound)));
         await using var service = new UpdateCheckService(tasks, source, "2026.10.11");
         var launched = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var coordinator = new UpdateWindowCoordinator(service, () => new(), uri =>
@@ -176,9 +178,10 @@ public sealed class UpdateWindowCoordinatorUiTests
             coordinator.SetOwner(owner);
             await coordinator.CheckManuallyAsync();
             var failure = await UiTestActions.WaitForMessageBoxAsync(owner);
-            Localization.SetLanguage("zh-CN");
-            Assert.Equal(Localization.Format("Updates.RateLimitedUntil", retryAt.LocalDateTime),
+            Localization.SetLanguage(language);
+            Assert.Equal(Localization.Get("Updates.CheckFailed"),
                 UiTestActions.Find<SelectableTextBlock>(failure, "MessageBoxMessage").Text);
+            Assert.True(UiTestActions.Find<Button>(failure, "MessageBoxThirdButton").IsVisible);
             Assert.Equal(Localization.Get("Updates.OpenRelease"), UiTestActions.Find<Button>(failure, "MessageBoxThirdButton").Content);
             UiTestActions.Click(failure, "MessageBoxThirdButton");
             var uri = await launched.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);

@@ -20,7 +20,7 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
         this.channel = channel;
         this.launchUri = launchUri;
         RetryCommand = new(retry, () => CanRetry && !disposed);
-        OpenReleaseCommand = new(() => OpenLinkAsync((this.result.Release?.PageUri ?? GitHubReleaseSource.ReleasesPageUri).AbsoluteUri),
+        OpenReleaseCommand = new(() => OpenLinkAsync((this.result.Release?.PageUri ?? UpdateEndpoints.ReleasesPageUri).AbsoluteUri),
             () => CanOpenRelease && !disposed);
         OpenLinkCommand = new(OpenLinkAsync);
         Localization.LanguageChanged += OnLanguageChanged;
@@ -30,7 +30,7 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
     public string AvailableVersion => result.Release is { } release ? $"{release.Name} ({release.TagName})" : string.Empty;
     public string ReleaseNotesMarkdown => result.Release?.ReleaseNotesMarkdown ?? string.Empty;
     public bool HasRelease => result.Status == UpdateCheckStatus.UPDATE_AVAILABLE && result.Release is not null;
-    public bool CanOpenRelease => HasRelease || result.Error is UpdateRateLimitException;
+    public bool CanOpenRelease => HasRelease || CanRetry;
     public bool CanRetry => result.Status == UpdateCheckStatus.FAILED;
     public bool HasError => linkErrorKey is not null;
     public string? Error => linkErrorKey is { } key ? Localization.Get(key) : null;
@@ -42,7 +42,6 @@ internal sealed class UpdateCheckViewModel : ObservableObject, IDisposable
         { Status: UpdateCheckStatus.UPDATE_AVAILABLE } => Localization.Get("Updates.Available"),
         { Status: UpdateCheckStatus.UP_TO_DATE } => Localization.Get("Updates.UpToDate"),
         { Status: UpdateCheckStatus.NO_RELEASE } => Localization.Get(channel == UpdateChannel.STABLE ? "Updates.NoStableRelease" : "Updates.NoRelease"),
-        { Error: UpdateRateLimitException limit } => Localization.Format("Updates.RateLimitedUntil", limit.RetryAt.LocalDateTime),
         { Error: TimeoutException } => Localization.Get("Updates.TimedOut"),
         { Error: HttpRequestException { StatusCode: HttpStatusCode.Forbidden } } => Localization.Get("Updates.AccessDenied"),
         { Error: InvalidDataException } => Localization.Get("Updates.InvalidRelease"),

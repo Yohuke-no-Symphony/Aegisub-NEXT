@@ -1,0 +1,23 @@
+name: Refresh desktop releases on the website
+
+on:
+  release:
+    types: [published, edited, unpublished, deleted]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.repository == 'Yohuke-no-Symphony/Aegisub-NEXT'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request a rebuild of the published website
+        env:
+          GH_TOKEN: ${{ secrets.HOMEPAGE_ACTIONS_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set HOMEPAGE_ACTIONS_TOKEN in the desktop repository's Actions secrets."
+            exit 1
+          fi
+          gh api --method POST repos/Yohuke-no-Symphony/Aegisub-NEXT-Homepage/actions/workflows/site.yml/dispatches -f ref=main

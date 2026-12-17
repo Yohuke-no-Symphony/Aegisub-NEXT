@@ -204,7 +204,6 @@ internal sealed class UpdateWindowCoordinator : IDisposable
         var originalOwner = owner;
         using var lifetime = new CancellationTokenSource();
         failureLifetime = lifetime;
-        var rateLimited = result.Result.Error is UpdateRateLimitException;
         MessageBoxAction action;
         try
         {
@@ -217,7 +216,7 @@ internal sealed class UpdateWindowCoordinator : IDisposable
                 MessageProvider = () => UpdateCheckViewModel.FormatMessage(result.Result, result.Channel),
                 IconKind = MessageBoxIcon.ERROR,
                 ShowCancel = true,
-                ShowThird = rateLimited,
+                ShowThird = true,
                 DefaultAction = MessageBoxAction.CANCEL,
                 OkButtonTextProvider = () => Localization.Get("Updates.Retry"),
                 CancelButtonTextProvider = () => Localization.Get("Updates.Close"),
@@ -247,7 +246,7 @@ internal sealed class UpdateWindowCoordinator : IDisposable
             bool opened;
             try
             {
-                opened = await launchUri(GitHubReleaseSource.ReleasesPageUri);
+                opened = await launchUri(UpdateEndpoints.ReleasesPageUri);
             }
             catch (OperationCanceledException)
             {
