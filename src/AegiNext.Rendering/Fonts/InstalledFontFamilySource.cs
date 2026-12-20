@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using AegiNext.Core.Fonts;
@@ -99,7 +100,7 @@ public sealed class InstalledFontFamilySource : IFontFamilySource
             {
                 fileName = digest + Path.GetExtension(path);
             }
-            files.Add(new(fileName, digest, ImmutableArray.Create(bytes)));
+            files.Add(new(fileName, digest, ImmutableCollectionsMarshal.AsImmutableArray(bytes)));
         }
         if (files.Count == 0 || !required.IsSubsetOf(captured))
         {

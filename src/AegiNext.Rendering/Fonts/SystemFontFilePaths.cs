@@ -11,8 +11,12 @@ internal static class SystemFontFilePaths
     {
         if (OperatingSystem.IsMacOS())
         {
-            return faces.Select(face => MacFontFileLocator.GetPath(face.Variant.PostScriptName ?? face.SourceFamilyName))
-                .Where(path => path is not null && extensions.Contains(Path.GetExtension(path))).Select(path => path!);
+            var candidates = faces.ToArray();
+            var named = candidates.Select(face => face.Variant.PostScriptName ?? face.SourceFamilyName)
+                .Distinct(StringComparer.Ordinal).Select(MacFontFileLocator.GetPath).OfType<string>();
+            var families = candidates.Select(face => face.SourceFamilyName).Distinct(StringComparer.Ordinal)
+                .SelectMany(MacFontFileLocator.GetFamilyPaths);
+            return named.Concat(families).Where(path => extensions.Contains(Path.GetExtension(path)));
         }
         if (OperatingSystem.IsWindows())
         {
