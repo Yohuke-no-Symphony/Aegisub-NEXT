@@ -2,6 +2,30 @@ namespace AegiNext.Koumori.Tests;
 
 public sealed class KoumoriGenerationSnapRuntimeTests
 {
+    [Fact]
+    public async Task LiveSessionsCanInferAfterAllVerifiedModelBuffersAreCollected()
+    {
+        using var fixture = new KoumoriGenerationSnapTestPackage();
+        var (loaded, buffers) = await Task.Run(async () =>
+        {
+            var package = await KoumoriModelPackage.LoadAsync(fixture.DirectoryPath, default);
+            WeakReference[] inputs = [new(package.Model), new(package.EncoderModel), new(package.SnapModel)];
+            return (new KoumoriAnalyzer(package, default), inputs);
+        });
+        await using var analyzer = loaded;
+
+        for (var attempt = 0; attempt < 3 && buffers.Any(buffer => buffer.IsAlive); attempt++)
+        {
+            await Task.Yield();
+            GC.Collect();
+        }
+
+        Assert.All(buffers, buffer => Assert.False(buffer.IsAlive));
+        var result = await analyzer.AnalyzeAsync(new KoumoriTestAudioSource(new float[20000]));
+        Assert.Equal(new KoumoriSegment(1600, 6400, 0.8f, 0), Assert.Single(result.Segments));
+        Assert.Equal([2240L, 7200L], result.Boundaries.Select(boundary => boundary.Sample));
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
