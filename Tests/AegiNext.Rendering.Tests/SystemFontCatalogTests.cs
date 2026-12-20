@@ -62,6 +62,50 @@ public sealed class SystemFontCatalogTests
     }
 
     [Fact]
+    public void CatalogDefersTheStreamIndexUntilAnInstalledStyleIsResolved()
+    {
+        var manager = SKFontManager.Default;
+        var catalog = new SystemFontCatalog(manager, manager.GetFontFamilies().Take(8));
+        var candidate = catalog.Faces.First(face => face.IsStyleEnumerated);
+        Assert.All(catalog.InstalledFaces, face => Assert.Null(face.KnownCollectionIndex));
+        var copy = candidate with { };
+        var hash = candidate.GetHashCode();
+        Assert.Equal(candidate.DisplayName, candidate.ToString());
+        Assert.Equal(copy, candidate);
+        Assert.False(candidate.DeferredCollectionIndex!.IsValueCreated);
+
+        var resolved = new SystemFontResolver(catalog).Resolve(new()
+        {
+            FontFamily = candidate.FamilyName, FontVariant = candidate.Variant
+        });
+        using var typeface = resolved.Typeface;
+        using var stream = typeface.OpenStream(out var index);
+        Assert.True(resolved.IsExactMatch);
+        Assert.Equal(stream is null ? 0 : index & 0xFFFF, resolved.Face!.KnownCollectionIndex);
+        Assert.Equal(candidate.CollectionIndex, resolved.Face.CollectionIndex);
+        Assert.True(copy.DeferredCollectionIndex!.IsValueCreated);
+        Assert.Equal(candidate.CollectionIndex, copy.CollectionIndex);
+        Assert.Equal(copy, candidate);
+        Assert.Equal(hash, candidate.GetHashCode());
+    }
+
+    [Fact]
+    public void StreamIndexKeepsBothCollectionMemberAndNamedInstanceDespiteConflictingStyleNames()
+    {
+        using var typeface = SKTypeface.FromFile(Path.Combine(AppContext.BaseDirectory, "Fixtures", "NotoSans.ttf"));
+        var metadata = OpenTypeFontMetadataReader.Read(typeface);
+        var faces = SystemFontCatalog.CreateFaces(metadata, new()
+        {
+            FamilyName = "Noto Sans", SourceFamilyName = "Noto Sans", StyleName = "Regular",
+            PostScriptName = "NotoSans-Regular", FontIndex = (9 << 16) | 3
+        });
+        var actual = Assert.Single(faces, face => face.IsStyleEnumerated);
+        Assert.Equal("Black", actual.Variant.Name);
+        Assert.Equal(9, actual.NamedInstanceIndex);
+        Assert.Equal(3, actual.CollectionIndex);
+    }
+
+    [Fact]
     public void StaticDuplicateWinsWithoutLosingFamilyAliases()
     {
         var variant = new SubtitleFontVariant { Name = "Black", PostScriptName = "Example-Black", Weight = 900 };

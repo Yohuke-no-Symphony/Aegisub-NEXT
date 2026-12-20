@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -8,8 +7,7 @@ namespace AegiNext.Rendering.Fonts;
 
 internal sealed class SystemFontNamePreviewFace : IFontNamePreviewFace
 {
-    private const string RENDER_SCHEMA = "font-name-alpha8-v1";
-    private const int HASH_BUFFER_BYTES = 64 * 1024;
+    private const string RENDER_SCHEMA = "font-name-alpha8-v2";
     private const int MAXIMUM_RASTER_DIMENSION = 32768;
     private const int MAXIMUM_RASTER_PIXELS = 4 * 1024 * 1024;
     private const int PIXEL_PADDING = 1;
@@ -131,41 +129,20 @@ internal sealed class SystemFontNamePreviewFace : IFontNamePreviewFace
 
     private static string? CreateFingerprint(SKTypeface typeface, SystemFontFace face, CancellationToken token)
     {
-        using var stream = typeface.OpenStream(out var fontIndex);
-        if (stream is null)
+        if (typeface.TableCount == 0)
         {
             return null;
         }
-
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var buffer = ArrayPool<byte>.Shared.Rent(HASH_BUFFER_BYTES);
-        var length = 0L;
+        string contentHash;
         try
         {
-            while (true)
-            {
-                token.ThrowIfCancellationRequested();
-                var read = stream.Read(buffer, HASH_BUFFER_BYTES);
-                if (read <= 0)
-                {
-                    break;
-                }
-
-                hash.AppendData(buffer.AsSpan(0, read));
-                length += read;
-            }
+            // The tags, lengths and bytes belong to the selected face, even for collections.
+            contentHash = OpenTypeFontFingerprint.Read(typeface, token);
         }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-
-        if (length == 0 || stream.HasLength && length != stream.Length)
+        catch (InvalidDataException)
         {
             return null;
         }
-
-        var contentHash = Convert.ToHexString(hash.GetHashAndReset());
         token.ThrowIfCancellationRequested();
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
         {
@@ -175,11 +152,11 @@ internal sealed class SystemFontNamePreviewFace : IFontNamePreviewFace
             OperatingSystem = RuntimeInformation.OSDescription,
             Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
             ContentHash = contentHash,
-            FontIndex = fontIndex,
+            face.StyleIndex,
             face.FamilyName,
             face.SourceFamilyName,
             face.IsVariable,
-            face.CollectionIndex,
+            face.KnownCollectionIndex,
             face.NamedInstanceIndex,
             face.Variant
         })));

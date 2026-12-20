@@ -11,17 +11,16 @@ internal sealed class NamedInstanceTextShaper : IDisposable
     private readonly Font font;
     private bool isDisposed;
 
-    internal NamedInstanceTextShaper(SKTypeface typeface, int namedInstanceIndex, int collectionIndex)
+    internal NamedInstanceTextShaper(SKTypeface typeface, int namedInstanceIndex, int? collectionIndex)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(namedInstanceIndex);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(namedInstanceIndex, 0xFFFF);
-        ArgumentOutOfRangeException.ThrowIfNegative(collectionIndex);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(collectionIndex, 0xFFFF);
-        using var stream = typeface.OpenStream()
-            ?? throw new InvalidDataException("The variable font instance data could not be read.");
-        using var blob = stream.ToHarfBuzzBlob();
-        var faceIndex = (namedInstanceIndex << 16) | collectionIndex;
-        using var face = new Face(blob, collectionIndex) { Index = faceIndex, UnitsPerEm = typeface.UnitsPerEm };
+        using var face = collectionIndex is { } member
+            ? OpenCollectionMember(typeface, member)
+            : new Face((_, tag) => ReadTable(typeface, tag));
+        // A table callback already addresses one selected TTC member. HarfBuzz still needs the instance bits.
+        face.Index = (namedInstanceIndex << 16) | collectionIndex.GetValueOrDefault();
+        face.UnitsPerEm = typeface.UnitsPerEm;
         font = new(face);
         try
         {
@@ -32,6 +31,31 @@ internal sealed class NamedInstanceTextShaper : IDisposable
         {
             font.Dispose();
             throw;
+        }
+    }
+
+    private static Face OpenCollectionMember(SKTypeface typeface, int collectionIndex)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(collectionIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(collectionIndex, 0xFFFF);
+        using var stream = typeface.OpenStream()
+            ?? throw new InvalidDataException("The variable font instance data could not be read.");
+        using var blob = stream.ToHarfBuzzBlob();
+        return new(blob, collectionIndex);
+    }
+
+    private static unsafe Blob ReadTable(SKTypeface typeface, Tag tag)
+    {
+        if (!typeface.TryGetTableData(tag, out var data) || data.Length == 0)
+        {
+            return Blob.Empty;
+        }
+        fixed (byte* bytes = data)
+        {
+            var blob = new Blob((nint)bytes, data.Length, MemoryMode.Duplicate);
+            // GetTableDelegate transfers the raw handle to HarfBuzz, which releases the reference.
+            GC.SuppressFinalize(blob);
+            return blob;
         }
     }
 

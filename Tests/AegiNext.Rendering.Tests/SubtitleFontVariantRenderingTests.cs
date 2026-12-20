@@ -8,6 +8,29 @@ namespace AegiNext.Rendering.Tests;
 
 public sealed class SubtitleFontVariantRenderingTests
 {
+    [MacSystemFontFact]
+    public void OnDemandExportMatchesTheFullCatalogForPrivateFacesInstalledVariantsAndFallbacks()
+    {
+        var catalog = new SystemFontCatalog([ApplicationFontFixture.Latin()]);
+        var regular = Assert.Single(catalog.Faces, face => face.FamilyName == "Helvetica" && face.Variant.PostScriptName == "Helvetica");
+        var black = Assert.Single(catalog.Faces, face => face.IsApplicationFont && face.Variant.Name == "Black");
+        var assets = new DirectoryProjectAssetResolver(AppContext.BaseDirectory);
+        using var preview = new ProjectSceneRenderer(assets, catalog);
+        using var export = ProjectSceneRenderer.CreateForExport(assets, catalog.ApplicationFonts);
+        var missing = regular with { Variant = regular.Variant with { Name = "Missing", PostScriptName = "Removed" } };
+        foreach (var line in new[] { Line(regular), Line(black) with { Text = "A字" }, Line(regular with { FamilyName = "Renamed" }), Line(missing) })
+        {
+            var document = Document(line);
+            var expected = preview.MeasureSubtitleTextLayout(document, line);
+            var actual = export.MeasureSubtitleTextLayout(document, line);
+            Assert.Equal(expected.Runs.Select(run => (run.ResolvedFontFamily, run.ResolvedFontVariant)),
+                actual.Runs.Select(run => (run.ResolvedFontFamily, run.ResolvedFontVariant)));
+            using var expectedPixels = preview.Render(document, MediaTime.Zero);
+            using var actualPixels = export.Render(document, MediaTime.Zero);
+            Assert.Equal(expectedPixels.CopySrgbBgra(), actualPixels.CopySrgbBgra());
+        }
+    }
+
     [MacInstalledNotoFontFact]
     public void SameDocumentAndFormattingKeepSeparateVariantFacesAndLayoutCaches()
     {

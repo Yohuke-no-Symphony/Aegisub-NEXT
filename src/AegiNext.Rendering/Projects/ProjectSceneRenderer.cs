@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using AegiNext.Core.Editing;
+using AegiNext.Core.Fonts;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Rendering.Fonts;
@@ -47,8 +48,15 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         this.skipUnavailableImagesInPreview = skipUnavailableImagesInPreview;
     }
 
+    /// <summary>Use the frozen private families immediately and look up installed families as export needs them.</summary>
+    public static ProjectSceneRenderer CreateForExport(IProjectAssetResolver assets, ImmutableArray<FontFamilyBundle> fontFamilies)
+    {
+        var catalog = fontFamilies.IsDefaultOrEmpty ? null : new SystemFontCatalog(fontFamilies, SystemFontCatalog.Empty);
+        return new(assets, catalog, RenderSurfacePool.DEFAULT_RETAINED_BYTES, resolveInstalledOnDemand: true);
+    }
+
     internal ProjectSceneRenderer(IProjectAssetResolver assets, SystemFontCatalog? fontCatalog, long maximumRetainedSurfaceBytes,
-        GRContext? graphicsContext = null)
+        GRContext? graphicsContext = null, bool resolveInstalledOnDemand = false)
     {
         ArgumentNullException.ThrowIfNull(assets);
         this.assets = assets;
@@ -56,7 +64,8 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         this.graphicsContext = graphicsContext;
         surfacePool = new(maximumRetainedSurfaceBytes, graphicsContext);
         hasApplicationFonts = fontCatalog is { ApplicationFonts.IsDefaultOrEmpty: false };
-        systemFonts = new(() => new(fontCatalog ?? new SystemFontCatalog()));
+        systemFonts = new(() => new(fontCatalog ?? SystemFontCatalog.Empty,
+            resolveInstalledOnDemand: fontCatalog is null || resolveInstalledOnDemand));
     }
 
     /// <summary>Returns the number of temporary surface pools owned by the renderer; surfaces that are not held by the caller or individual frame caches are not included.</summary>

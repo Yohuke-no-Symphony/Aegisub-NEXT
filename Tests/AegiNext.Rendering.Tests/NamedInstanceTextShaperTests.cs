@@ -28,6 +28,28 @@ public sealed class NamedInstanceTextShaperTests
     }
 
     [Fact]
+    public void PreviewTablesMatchTheNamedStreamAfterFinalizationAndRepeatedShaping()
+    {
+        using var typeface = Fixture();
+        using var font = new SKFont(typeface, 64);
+        using var streamed = new NamedInstanceTextShaper(typeface, 9, 0);
+        using var tables = new NamedInstanceTextShaper(typeface, 9, null);
+        foreach (var text in new[] { "éffi W", "AV W", "éffi W" })
+        {
+            using var original = Text(text);
+            using var preview = Text(text);
+            var expected = streamed.Shape(original, font);
+            var actual = tables.Shape(preview, font);
+            Assert.Equal(expected.Width, actual.Width);
+            Assert.Equal(expected.Codepoints, actual.Codepoints);
+            Assert.Equal(expected.Clusters, actual.Clusters);
+            Assert.Equal(expected.Points, actual.Points);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+    }
+
+    [Fact]
     public void NamedInstanceShapingRetainsLigaturesAndUtf16Clusters()
     {
         using var typeface = Fixture();

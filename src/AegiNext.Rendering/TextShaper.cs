@@ -33,9 +33,9 @@ public sealed class TextShaper : IDisposable
         synthesizeItalic = italic && !(face?.Variant.Italic ?? typeface.FontSlant != SKFontStyleSlant.Upright);
         try
         {
-            if (face is { IsVariable: true, IsApplicationFont: false })
+            if (face is { IsApplicationFont: false } && (face.IsVariable || face.KnownCollectionIndex is null))
             {
-                namedInstanceShaper = new(typeface, face.NamedInstanceIndex, face.CollectionIndex);
+                namedInstanceShaper = new(typeface, face.NamedInstanceIndex, face.KnownCollectionIndex);
             }
             else
             {

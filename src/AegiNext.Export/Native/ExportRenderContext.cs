@@ -3,7 +3,6 @@ using AegiNext.Core.Fonts;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Rendering.Projects;
-using AegiNext.Rendering.Fonts;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -26,8 +25,7 @@ internal sealed class ExportRenderContext : IDisposable
         this.project = project;
         this.progress = progress;
         this.cancellationToken = cancellationToken;
-        renderer = new(new DirectoryProjectAssetResolver(projectDirectory),
-            fontFamilies.IsDefaultOrEmpty ? null : new SystemFontCatalog(fontFamilies));
+        renderer = ProjectSceneRenderer.CreateForExport(new DirectoryProjectAssetResolver(projectDirectory), fontFamilies);
         channelCount = checked(project.Width * project.Height * 4);
     }
 

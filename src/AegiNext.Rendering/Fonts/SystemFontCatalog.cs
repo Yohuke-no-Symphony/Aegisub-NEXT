@@ -20,6 +20,9 @@ public sealed class SystemFontCatalog
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(manager);
+        using var pool = MacFontAutoreleasePool.Create();
+        // A caller-owned custom manager might be gone when its snapshot is inspected.
+        var deferIndex = ReferenceEquals(manager, SKFontManager.Default);
         var faces = ImmutableArray.CreateBuilder<SystemFontFace>();
         var issues = ImmutableArray.CreateBuilder<SystemFontCatalogIssue>();
         foreach (var family in (familyNames ?? manager.GetFontFamilies()).Distinct(StringComparer.OrdinalIgnoreCase))
@@ -41,7 +44,7 @@ public sealed class SystemFontCatalog
                 }
                 try
                 {
-                    faces.AddRange(ReadTypeface(typeface, family, index, styles.GetStyleName(index)));
+                    faces.AddRange(ReadTypeface(typeface, family, index, styles.GetStyleName(index), deferIndex));
                 }
                 catch (InvalidDataException exception)
                 {
@@ -128,16 +131,35 @@ public sealed class SystemFontCatalog
         }
     }
 
-    internal static ImmutableArray<SystemFontFace> ReadTypeface(SKTypeface typeface, string sourceFamilyName, int styleIndex, string? styleName)
+    private static int ReadCollectionIndex(string family, int styleIndex)
+    {
+        using var pool = MacFontAutoreleasePool.Create();
+        using var styles = SKFontManager.Default.GetFontStyles(family);
+        if (styleIndex < 0 || styleIndex >= styles.Count)
+        {
+            throw new InvalidDataException("The installed font catalog changed while resolving a collection index.");
+        }
+        using var typeface = styles.CreateTypeface(styleIndex)
+            ?? throw new InvalidDataException("The installed font style could not be opened.");
+        return ReadFontIndex(typeface) & 0xFFFF;
+    }
+
+    private static int ReadFontIndex(SKTypeface typeface)
+    {
+        using var stream = typeface.OpenStream(out var fontIndex);
+        return stream is null ? 0 : fontIndex;
+    }
+
+    internal static ImmutableArray<SystemFontFace> ReadTypeface(SKTypeface typeface, string sourceFamilyName,
+        int styleIndex, string? styleName, bool deferIndex = false)
     {
         var metadata = OpenTypeFontMetadataReader.Read(typeface);
-        using var stream = typeface.OpenStream(out var fontIndex);
         return CreateFaces(metadata, new()
         {
             FamilyName = typeface.FamilyName, SourceFamilyName = sourceFamilyName, StyleIndex = styleIndex,
             StyleName = styleName, PostScriptName = typeface.PostScriptName,
             Weight = typeface.FontWeight, Width = typeface.FontWidth, Italic = typeface.IsItalic,
-            FontIndex = stream is null ? 0 : fontIndex
+            FontIndex = deferIndex ? null : ReadFontIndex(typeface)
         });
     }
 
@@ -166,7 +188,8 @@ public sealed class SystemFontCatalog
         {
             OpenTypeFontMetadataReader.ValidateName(source.StyleName);
         }
-        var collectionIndex = source.FontIndex & 0xFFFF;
+        var locator = source.FontIndex is null
+            ? new Lazy<int>(() => ReadCollectionIndex(source.SourceFamilyName, source.StyleIndex)) : null;
         var isVariable = !metadata.Axes.IsEmpty;
         var template = new SystemFontFace
         {
@@ -174,7 +197,8 @@ public sealed class SystemFontCatalog
             Aliases = aliases,
             SourceFamilyName = source.SourceFamilyName,
             StyleIndex = source.StyleIndex,
-            CollectionIndex = collectionIndex,
+            CollectionIndex = source.FontIndex.GetValueOrDefault() & 0xFFFF,
+            DeferredCollectionIndex = locator,
             IsVariable = isVariable,
             IsStyleEnumerated = true
         };
@@ -241,7 +265,7 @@ public sealed class SystemFontCatalog
         return name;
     }
 
-    private static OpenTypeNamedInstance? FindNativeInstance(OpenTypeFontMetadata metadata, string? postScriptName, string? styleName, int streamInstanceIndex)
+    private static OpenTypeNamedInstance? FindNativeInstance(OpenTypeFontMetadata metadata, string? postScriptName, string? styleName, int? streamInstanceIndex)
     {
         var streamInstance = metadata.NamedInstances.FirstOrDefault(instance => instance.Index == streamInstanceIndex);
         if (streamInstance is not null)

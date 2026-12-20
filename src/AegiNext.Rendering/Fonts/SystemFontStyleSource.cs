@@ -10,5 +10,5 @@ internal sealed record SystemFontStyleSource
     public int Weight { get; init; } = 400;
     public int Width { get; init; } = 5;
     public bool Italic { get; init; }
-    public int FontIndex { get; init; }
+    public int? FontIndex { get; init; } = 0;
 }

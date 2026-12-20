@@ -1,5 +1,3 @@
-using AegiNext.Core.Projects;
-
 namespace AegiNext.Rendering.Fonts;
 
 /// <summary>Obtain real static faces or variable font names through the parser shared by the system font directory and subtitle rendering.</summary>
@@ -41,18 +39,12 @@ public sealed class SystemFontNamePreviewRenderer : IFontNamePreviewRenderer
             return null;
         }
 
-        var resolved = resolver.Resolve(new SubtitleStyle
+        using var pool = MacFontAutoreleasePool.Create();
+        if (resolver.TryOpen(candidate, preview: true) is not { } resolved)
         {
-            FontFamily = candidate.FamilyName,
-            FontVariant = candidate.Variant,
-            Italic = candidate.Variant.Italic
-        });
-        if (!resolved.IsExactMatch || resolved.Face is null)
-        {
-            resolved.Typeface.Dispose();
             return null;
         }
 
-        return SystemFontNamePreviewFace.TryCreate(resolved.Typeface, resolved.Face, token);
+        return SystemFontNamePreviewFace.TryCreate(resolved.Typeface, resolved.Face!, token);
     }
 }
