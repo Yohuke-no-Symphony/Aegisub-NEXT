@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
@@ -7,6 +8,7 @@ using Avalonia.Controls.Utils;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -31,6 +33,17 @@ internal sealed class FontFamilyMenu : ContextMenu, ISelectionAdapter
     {
         this.currentFont = currentFont;
         Name = "FontFamilyMenu";
+        // Keep wheel and keyboard scrolling without the menu template's scroll buttons.
+        Styles.Add(new Style(selector => selector.OfType<ScrollViewer>().Template().OfType<RepeatButton>())
+        {
+            Setters =
+            {
+                // The template binds visibility locally, so collapse and hide the buttons independently.
+                new Setter(MaxHeightProperty, 0d),
+                new Setter(OpacityProperty, 0d),
+                new Setter(IsEnabledProperty, false)
+            }
+        });
         AddHandler(MenuItem.ClickEvent, OnCandidateClick);
     }
 
