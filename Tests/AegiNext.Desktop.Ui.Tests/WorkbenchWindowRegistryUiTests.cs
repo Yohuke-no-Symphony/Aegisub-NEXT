@@ -106,7 +106,7 @@ public sealed class WorkbenchWindowRegistryUiTests
                 WorkbenchCommand.COPY_CLIPS or WorkbenchCommand.PASTE_CLIPS or
                 WorkbenchCommand.AUDITION_BEFORE_SUBTITLE or WorkbenchCommand.AUDITION_AFTER_SUBTITLE or
                 WorkbenchCommand.AUDITION_SUBTITLE_BEGIN or WorkbenchCommand.AUDITION_SUBTITLE_END or
-                WorkbenchCommand.AUDITION_SUBTITLE or
+                WorkbenchCommand.AUDITION_SUBTITLE or WorkbenchCommand.HOLD_SUBTITLE_PREVIEW or
                 WorkbenchCommand.ADVANCE_SUBTITLE_ROW or WorkbenchCommand.INSERT_SUBTITLE_LINE_BREAK or
                 WorkbenchCommand.APPLY_TIMING_POST_PROCESSOR or WorkbenchCommand.SEEK_CLIP_START or WorkbenchCommand.SEEK_CLIP_END))
                 .Select(pair => pair.Value).ToArray();
@@ -147,7 +147,12 @@ public sealed class WorkbenchWindowRegistryUiTests
             Assert.Same(layoutGroup, Assert.Single(menu.Items.OfType<MenuItem>(), item => Equals(item.Header, "Layouts")));
             registry.UpdatePreferences(new() { WindowMenuOnMac = false });
             Assert.Same(native, NativeMenu.GetMenu(window));
-            Assert.Single(native!.Items.OfType<NativeMenuItem>(), item => item.Header == "Layouts");
+            var layouts = Assert.Single(native!.Items.OfType<NativeMenuItem>(), item => item.Header == "Layouts");
+            var command = new WorkbenchCommandAdapter(() => { }, () => true);
+            catalog.UpdateLayouts([new("custom", "Custom", true, command)], false);
+            var choice = Assert.Single(layouts.Menu!.Items.OfType<NativeMenuItem>(), item => item.Command == command);
+            catalog.UpdateLayouts([], false);
+            Assert.Null(choice.Command);
             Assert.DoesNotContain(native.Items.OfType<NativeMenuItem>(), item =>
                 item.Header?.Contains("Modified", StringComparison.Ordinal) == true);
         }

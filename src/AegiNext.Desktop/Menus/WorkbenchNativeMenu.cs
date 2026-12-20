@@ -5,7 +5,7 @@ using Avalonia.Media.Imaging;
 
 namespace AegiNext.Desktop.Menus;
 
-internal sealed class WorkbenchNativeMenu
+internal sealed class WorkbenchNativeMenu : IDisposable
 {
     private readonly Dictionary<string, NativeMenuItem> groups = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WorkbenchMenuGroup> groupDefinitions = new(StringComparer.Ordinal);
@@ -110,6 +110,15 @@ internal sealed class WorkbenchNativeMenu
         }
     }
 
+    public void Dispose()
+    {
+        // The macOS menu bridge can retain native actions beyond the window lifetime.
+        foreach (var item in items.Values.Concat(layoutItems.Values))
+        {
+            item.Command = null;
+        }
+    }
+
     internal void SetEnabled(bool value)
     {
         if (enabled == value)
@@ -141,6 +150,7 @@ internal sealed class WorkbenchNativeMenu
         var changed = !layoutOrder.SequenceEqual(ids);
         foreach (var id in existingIds.Where(id => !choices.Any(choice => choice.Id == id)))
         {
+            layoutItems[id].Command = null;
             layoutItems.Remove(id);
         }
 

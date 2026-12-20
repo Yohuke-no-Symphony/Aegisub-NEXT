@@ -80,8 +80,13 @@ public sealed class NativeMenuLifecycleUiTests
         var firstTimingLeaf = firstIdentities.OfType<NativeMenuItem>().Single(item => ReferenceEquals(item.Command, timingCommand));
         Assert.Contains("F6", Assert.IsType<string>(firstTimingLeaf.Header), StringComparison.Ordinal);
 
+        var layouts = firstIdentities.OfType<NativeMenuItem>()
+            .Where(item => item.ToggleType == MenuItemToggleType.Radio).ToArray();
+        Assert.NotEmpty(layouts);
         first.Close();
         Assert.False(first.IsVisible);
+        Assert.Null(firstTimingLeaf.Command);
+        Assert.All(layouts, item => Assert.Null(item.Command));
         Assert.Empty(main.OwnedWindows.OfType<SettingsWindow>());
         AssertStableTree(main, mainIdentities);
         openSettings.Execute(null);

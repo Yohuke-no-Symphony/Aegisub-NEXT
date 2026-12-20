@@ -9,6 +9,34 @@ namespace AegiNext.Desktop.Ui.Tests;
 
 public sealed class DockMenuLocalizationUiTests
 {
+    [AvaloniaFact]
+    public void DetachedMenuButtonUnsubscribesFromTheSharedFlyoutAndReattaches()
+    {
+        using var environment = new UiTestEnvironment();
+        var chrome = new WorkbenchToolChromeControl();
+        var window = new Window { Content = chrome };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var button = UiTestActions.Find<Button>(chrome, "PART_MenuButton");
+            var menu = Assert.IsType<MenuFlyout>(button.Flyout);
+            window.Content = null;
+            window.UpdateLayout();
+            Assert.Null(button.Flyout);
+
+            window.Content = chrome;
+            window.UpdateLayout();
+            Assert.Same(menu, button.Flyout);
+            window.Close();
+            Assert.Null(button.Flyout);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

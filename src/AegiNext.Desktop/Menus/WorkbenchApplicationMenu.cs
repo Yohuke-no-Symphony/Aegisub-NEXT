@@ -45,6 +45,12 @@ internal sealed class WorkbenchApplicationMenu : IDisposable
     public void Dispose()
     {
         catalog.Changed -= OnCatalogChanged;
+        settings.Command = null;
+        foreach (var item in libraryItems.Values)
+        {
+            item.Command = null;
+        }
+
         menu.Items.Remove(settings);
         menu.Items.Remove(effectLibrary);
     }

@@ -612,6 +612,7 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
         window.PropertyChanged -= OnWindowChanged;
         entry.TitleBar.SizeChanged -= OnTitleBarSizeChanged;
         entry.TitleBar.PropertyChanged -= OnTitleBarPropertyChanged;
+        entry.NativeMenu.Dispose();
         entry.MenuBar.Dispose();
         entry.Chrome.Dispose();
     }
