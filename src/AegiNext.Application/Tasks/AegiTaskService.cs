@@ -13,6 +13,7 @@ public sealed class AegiTaskService : IAegiTaskService
     private readonly Timer progressTimer;
     private readonly Func<AegiTaskResource, Task<AegiTaskResource>> resolveResourceAsync;
     private long submissionSequence;
+    private long scopeGenerationSequence;
     private int maximumConcurrentTasks = 4;
     private int runningCount;
     private int unfinishedStartedExecutionCount;
@@ -78,7 +79,7 @@ public sealed class AegiTaskService : IAegiTaskService
             }
             else
             {
-                scopes.Add(scopeId, new(displayName));
+                scopes.Add(scopeId, new(displayName) { Generation = ++scopeGenerationSequence });
             }
         }
 
@@ -140,7 +141,9 @@ public sealed class AegiTaskService : IAegiTaskService
         {
             lock (gate)
             {
-                GetScope(scopeId).EditLeases--;
+                var scope = GetScope(scopeId);
+                scope.EditLeases--;
+                RemoveClosedScope(scopeId, scope);
             }
 
             NotifyChanged();
@@ -324,10 +327,18 @@ public sealed class AegiTaskService : IAegiTaskService
             }
 
             scope.Closing = false;
-            scope.Generation++;
+            RemoveClosedScope(scopeId, scope);
         }
 
         NotifyChanged();
+    }
+
+    private void RemoveClosedScope(string scopeId, AegiTaskScopeState scope)
+    {
+        if (!scope.Accepting && !scope.Closing && scope.EditLeases == 0)
+        {
+            scopes.Remove(scopeId);
+        }
     }
 
     internal void ReopenScope(string scopeId, long generation)
@@ -341,7 +352,7 @@ public sealed class AegiTaskService : IAegiTaskService
 
             scope.Accepting = true;
             scope.Closing = false;
-            scope.Generation++;
+            scope.Generation = ++scopeGenerationSequence;
         }
 
         NotifyChanged();
@@ -358,12 +369,8 @@ public sealed class AegiTaskService : IAegiTaskService
         lock (gate)
         {
             var entry = GetRunningEntry(taskId);
-            if (definition.ScopeId is { } scopeId)
-            {
-                GetScope(scopeId);
-            }
-
-            entry.FollowUps.Add(new(task, submitted));
+            var scope = definition.ScopeId is { } scopeId ? GetScope(scopeId) : null;
+            entry.FollowUps.Add(new(task, submitted, scope));
         }
     }
 
@@ -487,7 +494,7 @@ public sealed class AegiTaskService : IAegiTaskService
 
     private AegiTaskHandle SubmitCore(AegiTask task, string? finalizationScope, long? generation,
         Func<Task<object?>, AegiTaskSnapshot, Func<bool>, AegiTaskHandle> createHandle,
-        SynchronizationContext? submissionContext = null)
+        SynchronizationContext? submissionContext = null, AegiTaskScopeState? followUpScope = null)
     {
         if (AegiTaskExecutionContext.Current is { } current && current.BelongsTo(this))
         {
@@ -509,7 +516,7 @@ public sealed class AegiTaskService : IAegiTaskService
                 {
                     ValidateClosingScope(scopeId, expectedGeneration);
                 }
-                else if (!scope.Accepting)
+                else if (!scope.Accepting || (followUpScope is not null && scope != followUpScope))
                 {
                     throw new InvalidOperationException("The owning project no longer accepts tasks.");
                 }
@@ -868,26 +875,15 @@ public sealed class AegiTaskService : IAegiTaskService
         {
             foreach (var followUp in entry.FollowUps)
             {
-                var task = followUp.Task;
-                var taskScopeId = task.ScopeId;
-                var canSubmit = false;
-                lock (gate)
-                {
-                    canSubmit = accepting && (taskScopeId is not { } scopeId || GetScope(scopeId).Accepting);
-                }
-
                 AegiTaskHandle? handle = null;
-                if (canSubmit)
+                try
                 {
-                    try
-                    {
-                        handle = SubmitCore(task, null, null, static (completion, snapshot, cancel) => new(completion, snapshot, cancel),
-                            entry.SynchronizationContext);
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        // Closing may stop acceptance between the check and submission.
-                    }
+                    handle = SubmitCore(followUp.Task, null, null, static (completion, snapshot, cancel) => new(completion, snapshot, cancel),
+                        entry.SynchronizationContext, followUp.Scope);
+                }
+                catch (InvalidOperationException)
+                {
+                    // The target project may have closed or been replaced since scheduling.
                 }
 
                 NotifyFollowUp(entry.SynchronizationContext, followUp.Submitted, handle);

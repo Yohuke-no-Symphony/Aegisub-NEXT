@@ -322,6 +322,47 @@ public sealed class AegiTaskServiceTests
         await b.Completion.WaitAsync(timeout);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CompletedScopeCanBeRegisteredAgainAfterTheLastLeaseWithoutInheritingFollowUps(bool holdEditLease)
+    {
+        await using var service = new AegiTaskService();
+        service.RegisterScope("p", "First project");
+        using var lease = holdEditLease ? service.AcquireScopeEditLease("p") : null;
+        var scheduled = Gate();
+        var release = Gate();
+        var submitted = new TaskCompletionSource<AegiTaskHandle?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var parent = service.Submit(new TaskTestOperation
+        {
+            Execute = async context =>
+            {
+                context.ScheduleAfterCompletion(new TaskTestOperation(scopeId: "p"), handle => submitted.SetResult(handle));
+                scheduled.SetResult();
+                await release.Task;
+            },
+        });
+        await scheduled.Task.WaitAsync(timeout);
+        try
+        {
+            using var close = service.BeginCloseScope("p");
+            close.CompleteClose();
+            Assert.Equal(holdEditLease, service.IsEditingRestricted("p"));
+            Assert.Throws<InvalidOperationException>(() => service.Submit(new TaskTestOperation(scopeId: "p")));
+            lease?.Dispose();
+            Assert.False(service.IsEditingRestricted("p"));
+            service.RegisterScope("p", "Second project");
+            await service.Submit(new TaskTestOperation(scopeId: "p")).Completion.WaitAsync(timeout);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await parent.Completion.WaitAsync(timeout);
+        Assert.Null(await submitted.Task.WaitAsync(timeout));
+    }
+
     [Fact]
     public async Task ScopeAndGlobalEditingLeasesUseReferenceCountsAndCoverLaterScopes()
     {
