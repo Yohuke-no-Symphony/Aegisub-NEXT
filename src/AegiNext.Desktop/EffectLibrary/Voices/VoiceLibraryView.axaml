@@ -107,6 +107,18 @@
               </MenuFlyout>
             </Button.Flyout>
           </Button>
+          <Grid Grid.Column="2" ColumnDefinitions="Auto,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+            <Grid.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="!IsSamplesTab" />
+                <Binding Path="Models.Extractor.CanInstall" />
+              </MultiBinding>
+            </Grid.IsVisible>
+            <Button Name="VoiceImportExtractor" Height="32" Command="{Binding Models.Extractor.ImportCommand}"
+                    Content="{Loc Key=Settings.McpSpeechImport}" />
+            <Button Grid.Column="1" Name="VoiceDownloadExtractor" Height="32" Classes="accent"
+                    Command="{Binding Models.Extractor.DownloadCommand}" Content="{Binding Models.Extractor.DownloadLabel}" />
+          </Grid>
         </Grid>
         <TextBlock Grid.Row="1" Margin="0,6,0,0" IsVisible="{Binding HasInvalidRoleName}" Classes="field"
                    Foreground="{DynamicResource PreviewError}" Text="{Loc Key=EffectLibrary.VoiceInvalidRoleName}" TextWrapping="Wrap" />

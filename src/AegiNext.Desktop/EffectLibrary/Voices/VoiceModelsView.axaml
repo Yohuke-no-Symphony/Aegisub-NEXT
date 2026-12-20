@@ -63,7 +63,8 @@
             <icons:MaterialIcon Kind="Chip" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
             <TextBlock Name="VoiceExtractorName" Grid.Column="1" Text="{Binding Extractor.Name}" FontWeight="SemiBold"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Extractor.Name}" />
-            <TextBlock Grid.Column="2" Classes="field wide" Text="{Binding Extractor.Size}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Classes="field" Classes.wide="{Binding !Extractor.CanInstall}"
+                       Text="{Binding Extractor.Size}" VerticalAlignment="Center" />
             <TextBlock Name="VoiceExtractorStatus" Grid.Column="3" Classes="extractor-state" Classes.ready="{Binding Extractor.IsReady}"
                        Text="{Binding Extractor.Status}" VerticalAlignment="Center" IsVisible="{Binding !Extractor.IsTransferring}" />
             <icons:MaterialIcon Grid.Column="4" Kind="ChevronDown" Width="14" Height="14" Foreground="{DynamicResource PreviewMuted}" />
@@ -83,14 +84,6 @@
             <TextBlock Text="{Binding TrainLabel}" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-      </Grid>
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Extractor.CanInstall}">
-        <TextBlock Classes="field compact" Text="{Binding Extractor.Size}" VerticalAlignment="Center" />
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-          <Button Name="VoiceImportExtractor" Command="{Binding Extractor.ImportCommand}" Content="{Loc Key=Settings.McpSpeechImport}" />
-          <Button Name="VoiceDownloadExtractor" Classes="accent" Content="{Binding Extractor.DownloadLabel}"
-                  Command="{Binding Extractor.DownloadCommand}" />
-        </StackPanel>
       </Grid>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Extractor.IsTransferring}">
         <TextBlock Text="{Binding Extractor.Status}" VerticalAlignment="Center" TextWrapping="Wrap" />
