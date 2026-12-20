@@ -182,7 +182,17 @@ public sealed class WorkspaceCloseLifecycleTests
         await using var context = new WorkspaceSessionTestContext(new ProjectDocument { Name = "Close" });
         await context.InitializeAsync();
         context.Editor.Apply("Unsaved name", document => document with { Name = "Pending" });
-        await context.Session.Controller.OpenAsync("controlled.mkv");
+        // Opening starts the converter asynchronously. Verify disposal only after it owns a frame.
+        context.Converter.BlockNextConversion();
+        try
+        {
+            await context.Session.Controller.OpenAsync("controlled.mkv");
+            await context.Converter.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            context.Converter.Release();
+        }
         context.Dialogs.UnsavedChoice = 2;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
