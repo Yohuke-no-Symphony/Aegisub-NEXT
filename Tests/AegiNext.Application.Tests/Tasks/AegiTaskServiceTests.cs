@@ -332,12 +332,14 @@ public sealed class AegiTaskServiceTests
         using var lease = holdEditLease ? service.AcquireScopeEditLease("p") : null;
         var scheduled = Gate();
         var release = Gate();
+        var resources = new List<AegiTaskResource> { AegiTaskResource.Named("original") };
         var submitted = new TaskCompletionSource<AegiTaskHandle?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var parent = service.Submit(new TaskTestOperation
         {
             Execute = async context =>
             {
-                context.ScheduleAfterCompletion(new TaskTestOperation(scopeId: "p"), handle => submitted.SetResult(handle));
+                context.ScheduleAfterCompletion(new TaskTestOperation(scopeId: "p", resources: resources),
+                    handle => submitted.SetResult(handle));
                 scheduled.SetResult();
                 await release.Task;
             },
@@ -351,6 +353,7 @@ public sealed class AegiTaskServiceTests
             Assert.Throws<InvalidOperationException>(() => service.Submit(new TaskTestOperation(scopeId: "p")));
             lease?.Dispose();
             Assert.False(service.IsEditingRestricted("p"));
+            resources.Add(default);
             service.RegisterScope("p", "Second project");
             await service.Submit(new TaskTestOperation(scopeId: "p")).Completion.WaitAsync(timeout);
         }

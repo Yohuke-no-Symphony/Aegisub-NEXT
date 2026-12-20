@@ -370,7 +370,7 @@ public sealed class AegiTaskService : IAegiTaskService
         {
             var entry = GetRunningEntry(taskId);
             var scope = definition.ScopeId is { } scopeId ? GetScope(scopeId) : null;
-            entry.FollowUps.Add(new(task, submitted, scope));
+            entry.FollowUps.Add(new(task, definition, scope, submitted));
         }
     }
 
@@ -494,14 +494,14 @@ public sealed class AegiTaskService : IAegiTaskService
 
     private AegiTaskHandle SubmitCore(AegiTask task, string? finalizationScope, long? generation,
         Func<Task<object?>, AegiTaskSnapshot, Func<bool>, AegiTaskHandle> createHandle,
-        SynchronizationContext? submissionContext = null, AegiTaskScopeState? followUpScope = null)
+        SynchronizationContext? submissionContext = null, AegiTaskFollowUp? followUp = null)
     {
         if (AegiTaskExecutionContext.Current is { } current && current.BelongsTo(this))
         {
             throw new InvalidOperationException("Nested operations must use the parent execution context and declared resources.");
         }
 
-        var definition = AegiTaskDefinition.Capture(task);
+        var definition = followUp?.Definition ?? AegiTaskDefinition.Capture(task);
         var resources = definition.Resources;
         AegiTaskHandle handle;
         lock (gate)
@@ -516,7 +516,7 @@ public sealed class AegiTaskService : IAegiTaskService
                 {
                     ValidateClosingScope(scopeId, expectedGeneration);
                 }
-                else if (!scope.Accepting || (followUpScope is not null && scope != followUpScope))
+                else if (!scope.Accepting || (followUp is not null && scope != followUp.Scope))
                 {
                     throw new InvalidOperationException("The owning project no longer accepts tasks.");
                 }
@@ -879,7 +879,7 @@ public sealed class AegiTaskService : IAegiTaskService
                 try
                 {
                     handle = SubmitCore(followUp.Task, null, null, static (completion, snapshot, cancel) => new(completion, snapshot, cancel),
-                        entry.SynchronizationContext, followUp.Scope);
+                        entry.SynchronizationContext, followUp);
                 }
                 catch (InvalidOperationException)
                 {

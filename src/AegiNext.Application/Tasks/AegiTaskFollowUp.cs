@@ -1,3 +1,4 @@
 namespace AegiNext.Application.Tasks;
 
-internal sealed record AegiTaskFollowUp(AegiTask Task, Action<AegiTaskHandle?>? Submitted, AegiTaskScopeState? Scope);
+internal sealed record AegiTaskFollowUp(AegiTask Task, AegiTaskDefinition Definition, AegiTaskScopeState? Scope,
+    Action<AegiTaskHandle?>? Submitted);
