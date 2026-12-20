@@ -11,6 +11,7 @@
     <ProjectReference Include="../AegiNext.Core/AegiNext.Core.csproj" />
     <ProjectReference Include="../AegiNext.Rendering/AegiNext.Rendering.csproj" />
     <EmbeddedResource Include="Probing/ffmpeg-toolchain.json" />
+    <InternalsVisibleTo Include="aegi-next" />
     <InternalsVisibleTo Include="AegiNext.Media.Tests" />
     <InternalsVisibleTo Include="AegiNext.Desktop.Tests" />
     <InternalsVisibleTo Include="AegiNext.Desktop.Ui.Tests" />

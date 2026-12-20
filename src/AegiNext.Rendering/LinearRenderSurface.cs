@@ -82,43 +82,30 @@ public sealed class LinearRenderSurface : IDisposable
     }
 
     /// <summary>Copies the closely arranged pre-multiplied sRGB BGRA pixels, preserving the transparency; the caller retains the returned buffer.</summary>
-    public byte[] CopySrgbBgra()
+    public unsafe byte[] CopySrgbBgra()
     {
         ObjectDisposedException.ThrowIf(isDisposed, this);
         using var srgb = SKColorSpace.CreateSrgb();
+        var imageInfo = new SKImageInfo(Info.Width, Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul, srgb);
+        var source = surface;
         if (graphicsContext is not null)
         {
-            return CopyGpuSrgbBgra(srgb);
-        }
-        using var bitmap = new SKBitmap(new SKImageInfo(Info.Width, Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul, srgb));
-        if (!surface.ReadPixels(bitmap.Info, bitmap.GetPixels(), bitmap.RowBytes, 0, 0))
-        {
-            throw new InvalidOperationException("The sRGB preview pixels could not be read.");
-        }
-
-        var result = new byte[checked(Info.Width * Info.Height * 4)];
-        for (var row = 0; row < Info.Height; row++)
-        {
-            Marshal.Copy(bitmap.GetPixels() + row * bitmap.RowBytes, result, row * Info.Width * 4, Info.Width * 4);
+            srgbReadback ??= SKSurface.Create(graphicsContext, true, imageInfo)
+                ?? throw new InvalidOperationException("The GPU sRGB readback surface could not be created.");
+            using var image = surface.Snapshot();
+            using var paint = new SKPaint { BlendMode = SKBlendMode.Src };
+            srgbReadback.Canvas.DrawImage(image, 0, 0, paint);
+            source = srgbReadback;
         }
 
-        return result;
-    }
-
-    private unsafe byte[] CopyGpuSrgbBgra(SKColorSpace srgb)
-    {
-        var imageInfo = new SKImageInfo(Info.Width, Info.Height, SKColorType.Bgra8888, SKAlphaType.Premul, srgb);
-        srgbReadback ??= SKSurface.Create(graphicsContext!, true, imageInfo)
-            ?? throw new InvalidOperationException("The GPU sRGB readback surface could not be created.");
-        using var image = surface.Snapshot();
-        using var paint = new SKPaint { BlendMode = SKBlendMode.Src };
-        srgbReadback.Canvas.DrawImage(image, 0, 0, paint);
         var result = new byte[checked(Info.Width * Info.Height * 4)];
         fixed (byte* pixels = result)
         {
-            if (!srgbReadback.ReadPixels(imageInfo, (nint)pixels, Info.Width * 4, 0, 0))
+            if (!source.ReadPixels(imageInfo, (nint)pixels, imageInfo.RowBytes, 0, 0))
             {
-                throw new InvalidOperationException("The GPU sRGB preview pixels could not be read.");
+                throw new InvalidOperationException(graphicsContext is null
+                    ? "The sRGB preview pixels could not be read."
+                    : "The GPU sRGB preview pixels could not be read.");
             }
         }
         return result;

@@ -261,7 +261,7 @@ internal sealed class ProjectPreviewConverter : IVideoPreviewConverter, ICachedV
             background.Width, background.Height, background.Width * 4, size.Width, size.Height, cancellationToken);
         reportError(renderer.PreviewImageFailures.Values.FirstOrDefault());
         cancellationToken.ThrowIfCancellationRequested();
-        return CompleteFrame(new(size.Width, size.Height, pixels), background, state, time);
+        return CompleteFrame(SdrVideoFrame.FromOwnedPixels(size.Width, size.Height, pixels), background, state, time);
     }
 
     private void DisposeRenderer()
