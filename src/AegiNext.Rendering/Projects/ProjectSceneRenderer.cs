@@ -225,7 +225,7 @@ public sealed partial class ProjectSceneRenderer : IDisposable
         ObjectDisposedException.ThrowIf(isDisposed, this);
         ArgumentNullException.ThrowIfNull(document);
         Prepare(document);
-        return !EvaluatePreview(time).IsEmpty;
+        return !GetVisiblePreviewLayers(time).IsEmpty;
     }
 
     private byte[] ComposePreviewCore(ProjectDocument document, MediaTime time, ReadOnlySpan<byte> bgra,

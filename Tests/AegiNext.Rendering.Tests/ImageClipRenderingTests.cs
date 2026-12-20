@@ -27,6 +27,19 @@ public sealed class ImageClipRenderingTests
     }
 
     [Fact]
+    public void ReturningTheBackgroundWithoutCompositingClearsOffscreenImageWarnings()
+    {
+        var document = Document();
+        using var renderer = new ProjectSceneRenderer(new DirectoryProjectAssetResolver(AppContext.BaseDirectory),
+            skipUnavailableImagesInPreview: true);
+        renderer.ComposePreview(document, new(1), new byte[32], 4, 2, 16);
+        Assert.Single(renderer.PreviewImageFailures);
+
+        Assert.False(renderer.HasPreviewLayers(document, new(10)));
+        Assert.Empty(renderer.PreviewImageFailures);
+    }
+
+    [Fact]
     public void ExportFrameCacheUpdatesAtFrameBoundariesAndReusesWithinAFrame()
     {
         var document = Document();
