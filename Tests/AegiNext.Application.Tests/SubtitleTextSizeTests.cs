@@ -6,6 +6,38 @@ namespace AegiNext.Application.Tests;
 public sealed class SubtitleTextSizeTests
 {
     [Fact]
+    public void EditorReplacementAllocatesOneDocumentValidationAndTheChangedContent()
+    {
+        var document = EffectInstanceTestSources.Document(1024);
+        var editor = new ProjectEditor(document);
+        var id = document.Subtitles[0].Id;
+        editor.ReplaceSubtitleTextRange(id, 0, 1, "X");
+        editor.ReplaceSubtitleTextRange(id, 0, 1, "Y");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        ProjectValidator.Validate(editor.Snapshot);
+        var validation = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        before = GC.GetAllocatedBytesForCurrentThread();
+        editor.ReplaceSubtitleTextRange(id, 0, 1, "Z");
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Equal("ZBCD", editor.Snapshot.Subtitles[0].Text);
+        Assert.True(allocated < validation + 64 * 1024,
+            $"Replacing one character allocated {allocated} bytes, one validation allocated {validation} bytes.");
+    }
+
+    [Fact]
+    public void PublicReplacementValidatesTheEntireInputEvenForUnchangedText()
+    {
+        var document = EffectInstanceTestSources.Document(2);
+        var invalid = document with { Layers = document.Layers.SetItem(1, document.Layers[1] with { End = new(8) }) };
+
+        var error = Assert.Throws<InvalidDataException>(() =>
+            ProjectEditingOperations.ReplaceSubtitleTextRange(invalid, document.Subtitles[0].Id, 0, 1, "A"));
+        Assert.Equal("Subtitle layer timing must match the subtitle line.", error.Message);
+    }
+
+    [Fact]
     public void PlainDocumentValidationDoesNotAllocatePerTextCharacter()
     {
         var document = Document(new string('字', 1_048_577));

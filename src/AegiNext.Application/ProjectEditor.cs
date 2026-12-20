@@ -95,6 +95,11 @@ public sealed partial class ProjectEditor
     /// <summary>Commit the entire snapshot transaction; the same editing task cannot be re-entered in the session.</summary>
     public void Apply(string label, Func<ProjectDocument, ProjectDocument> edit)
     {
+        Apply(label, edit, validateAllEffects: false);
+    }
+
+    private void Apply(string label, Func<ProjectDocument, ProjectDocument> edit, bool validateAllEffects)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
         ArgumentNullException.ThrowIfNull(edit);
         lock (gate)
@@ -110,7 +115,7 @@ public sealed partial class ProjectEditor
                 {
                     return;
                 }
-                ProjectEditingOperations.ValidateEffectInstanceCompilation(next, snapshot);
+                ProjectEditingOperations.ValidateEffectInstanceCompilation(next, validateAllEffects ? null : snapshot);
 
                 undo.Add(new(label, snapshot, next));
                 if (undo.Count > historyLimit)

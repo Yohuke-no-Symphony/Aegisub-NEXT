@@ -7,6 +7,33 @@ namespace AegiNext.Application.Tests;
 
 public sealed class EffectInstanceEditingTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void TextReplacementVerifiesTheEntireEffectStackBeforeChangingHistory(int editedIndex)
+    {
+        var setup = new ProjectEditor(EffectInstanceTestSources.Document(2));
+        var layerId = setup.Snapshot.Layers[0].Id;
+        setup.AddEffectInstances(layerId, "First", EffectInstanceTestSources.GROUPED);
+        setup.AddEffectInstances(layerId, "Second", EffectInstanceTestSources.GROUPED);
+        var before = setup.Snapshot;
+        var text = new string('A', 129);
+        if (editedIndex == 1)
+        {
+            // Loaded snapshots can pass structural validation but exceed the budget when compiled.
+            before = before with { Subtitles = before.Subtitles.SetItem(0, before.Subtitles[0] with { Text = text }) };
+        }
+        var editor = new ProjectEditor(before);
+        var id = before.Subtitles[editedIndex].Id;
+
+        Assert.Throws<EffectScriptException>(() =>
+            ProjectEditingOperations.ReplaceSubtitleTextRange(before, id, 0, 4, text));
+        Assert.Throws<EffectScriptException>(() => editor.ReplaceSubtitleTextRange(id, 0, 4, text));
+        Assert.Same(before, editor.Snapshot);
+        Assert.False(editor.CanUndo);
+        Assert.False(editor.HasUnsavedChanges);
+    }
+
     [Fact]
     public void BatchAdditionStoresIndependentInstancesWithoutBakingAndCreatesOneUndo()
     {

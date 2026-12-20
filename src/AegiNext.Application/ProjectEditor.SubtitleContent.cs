@@ -15,8 +15,9 @@ public sealed partial class ProjectEditor
     /// <summary>Within a revocable transaction, it's possible to replace the text range and synchronize the local styles with the karaoke settings.</summary>
     public void ReplaceSubtitleTextRange(Guid subtitleId, int utf16Start, int utf16Length, string replacement)
     {
-        Apply("Edit subtitle text", document => ProjectEditingOperations.ReplaceSubtitleTextRange(
-            document, subtitleId, utf16Start, utf16Length, replacement));
+        // Loaded snapshots are structurally valid, but their effects may not have been compiled yet.
+        Apply("Edit subtitle text", document => ProjectEditingOperations.BuildSubtitleTextReplacement(
+            document, subtitleId, utf16Start, utf16Length, replacement), validateAllEffects: true);
     }
 
     /// <summary>Merge the electoral district style within a revocable transaction.</summary>

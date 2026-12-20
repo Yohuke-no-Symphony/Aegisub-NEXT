@@ -11,8 +11,16 @@ public static partial class ProjectEditingOperations
         int utf16Start, int utf16Length, string replacement)
     {
         ProjectValidator.Validate(document);
+        var next = BuildSubtitleTextReplacement(document, subtitleId, utf16Start, utf16Length, replacement);
+        return ReferenceEquals(document, next) ? document : Verified(next);
+    }
+
+    // Both callers start with a validated snapshot and verify the resulting document before exposing it.
+    internal static ProjectDocument BuildSubtitleTextReplacement(ProjectDocument document, Guid subtitleId,
+        int utf16Start, int utf16Length, string replacement)
+    {
         var index = SubtitleIndex(document, subtitleId);
-        return WithSubtitleContent(document, index,
+        return BuildSubtitleContentChange(document, index,
             SubtitleContentEditing.ReplaceText(document.Subtitles[index], utf16Start, utf16Length, replacement));
     }
 
@@ -78,11 +86,17 @@ public static partial class ProjectEditingOperations
 
     private static ProjectDocument WithSubtitleContent(ProjectDocument document, int index, SubtitleLine line)
     {
-        return line == document.Subtitles[index] ? document : Verified(document with
+        var next = BuildSubtitleContentChange(document, index, line);
+        return ReferenceEquals(document, next) ? document : Verified(next);
+    }
+
+    private static ProjectDocument BuildSubtitleContentChange(ProjectDocument document, int index, SubtitleLine line)
+    {
+        return line == document.Subtitles[index] ? document : document with
         {
             Subtitles = document.Subtitles.SetItem(index, line),
             Layers = MapTrackLayers(document.Layers, layer => layer.SubtitleId == line.Id
                 ? PruneEffectInstanceTargets(SubtitleAnimationRangeEditing.PruneTargets(layer, line), line) : layer)
-        });
+        };
     }
 }

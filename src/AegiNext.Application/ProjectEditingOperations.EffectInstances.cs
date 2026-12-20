@@ -152,6 +152,10 @@ public static partial class ProjectEditingOperations
     internal static void ValidateEffectInstanceCompilation(ProjectDocument document, ProjectDocument? previous = null,
         CancellationToken cancellationToken = default)
     {
+        if (!document.Layers.Any(layer => !layer.Effects.IsEmpty))
+        {
+            return;
+        }
         var beforeLayers = previous?.Layers.ToDictionary(layer => layer.Id);
         var beforeSubtitles = previous?.Subtitles.ToDictionary(line => line.Id);
         var subtitles = document.Subtitles.ToDictionary(line => line.Id);
