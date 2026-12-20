@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
@@ -6,6 +7,10 @@ namespace AegiNext.Core.Projects;
 /// <summary>Project validation: Invalid snapshots are completely rejected before entering the editing history, render, or persistence stage.</summary>
 public static partial class ProjectValidator
 {
+    // Cache the UTF-16 surrogate range. IndexOfAnyInRange boxes its bounds in the .NET 10 tier-0 JIT.
+    private static readonly SearchValues<char> surrogates = SearchValues.Create(
+        Enumerable.Range('\uD800', '\uDFFF' - '\uD800' + 1).Select(value => (char)value).ToArray());
+
     /// <summary>Verify the version, resource references, track clips, keyframes, and text segments. Do not modify the input.</summary>
     public static void Validate(ProjectDocument document, bool enforceAnimationRange = true)
     {
@@ -85,7 +90,7 @@ public static partial class ProjectValidator
         {
             Require(track.SpeakerId is null || speakerIds.Contains(track.SpeakerId.Value), "The track references a missing speaker.");
         }
-        var subtitles = new Dictionary<Guid, SubtitleLine>();
+        var subtitles = new Dictionary<Guid, SubtitleLine>(Math.Min(document.Subtitles.Length, document.Layers.Length));
         var rangeIds = new HashSet<Guid>();
         foreach (var line in document.Subtitles)
         {
@@ -136,11 +141,14 @@ public static partial class ProjectValidator
                 Projection(range.PerspectiveDistance, range.ProjectionTranslation);
                 Point(range.Offset);
             }
-            ValidateGeneratedRangeOrigins(line.AnimationRanges);
+            if (!line.AnimationRanges.IsEmpty)
+            {
+                ValidateGeneratedRangeOrigins(line.AnimationRanges);
+            }
         }
 
-        var ids = new HashSet<Guid>();
-        var referenced = new HashSet<Guid>();
+        var ids = new HashSet<Guid>(document.Layers.Length);
+        var referenced = new HashSet<Guid>(Math.Min(subtitles.Count, document.Layers.Length));
         var effectIds = new HashSet<Guid>();
         foreach (var layer in document.Layers)
         {
@@ -179,8 +187,12 @@ public static partial class ProjectValidator
     /// <summary>Validates a stable subtitle style name as nonempty Unicode without control characters.</summary>
     public static void ValidateSubtitleStyleName(string styleName)
     {
-        Require(!string.IsNullOrWhiteSpace(styleName) && styleName.Length <= 1024 && !styleName.Any(char.IsControl),
-            "Subtitle style names must be nonempty, at most 1024 characters, and contain no control characters.");
+        const string INVALID_NAME = "Subtitle style names must be nonempty, at most 1024 characters, and contain no control characters.";
+        Require(!string.IsNullOrWhiteSpace(styleName) && styleName.Length <= 1024, INVALID_NAME);
+        foreach (var character in styleName)
+        {
+            Require(!char.IsControl(character), INVALID_NAME);
+        }
         ValidateText(styleName);
     }
 
@@ -248,6 +260,10 @@ public static partial class ProjectValidator
             Color(karaokeStyle.Stroke);
             Color(karaokeStyle.ShadowColor);
         }
+        if (line.Karaoke.IsEmpty && line.InactiveKaraoke.IsEmpty)
+        {
+            return;
+        }
         var segmentIds = new HashSet<Guid>();
         ValidateKaraokeSegments(line.Karaoke, line, boundaries, segmentIds);
         ValidateKaraokeSegments(line.InactiveKaraoke, line, boundaries, segmentIds);
@@ -308,7 +324,7 @@ public static partial class ProjectValidator
         Require(remaining.IndexOf('\0') < 0, "The text contains invalid Unicode or a null character.");
         while (!remaining.IsEmpty)
         {
-            var index = remaining.IndexOfAnyInRange('\uD800', '\uDFFF');
+            var index = remaining.IndexOfAny(surrogates);
             if (index < 0)
             {
                 return;
@@ -364,8 +380,14 @@ public static partial class ProjectValidator
         if (enforceAnimationRange)
         {
             var (minimumKeyTime, maximumKeyTime) = Editing.LayerAnimationTiming.GetRange(layer);
-            Require(layer.Tracks.All(track => track.Keyframes.All(frame => frame.Time >= minimumKeyTime && frame.Time <= maximumKeyTime)),
-                "Keyframes must fall within the layer clip's time interval.");
+            foreach (var track in layer.Tracks)
+            {
+                foreach (var frame in track.Keyframes)
+                {
+                    Require(frame.Time >= minimumKeyTime && frame.Time <= maximumKeyTime,
+                        "Keyframes must fall within the layer clip's time interval.");
+                }
+            }
         }
         Motion(layer.MotionPath);
         Require((layer.Kind == LayerKind.SUBTITLE) == layer.SubtitleId.HasValue &&
@@ -469,6 +491,10 @@ public static partial class ProjectValidator
     private static void Tracks(ImmutableArray<AnimationTrack> tracks, bool allowLegacyColors = false, ClipMask? mask = null,
         bool allowNegativeKeyTimes = false, SubtitleLine? subtitle = null)
     {
+        if (!tracks.IsDefault && tracks.IsEmpty)
+        {
+            return;
+        }
         Require(!tracks.IsDefault && tracks.Length <= 38256 &&
             tracks.Count(track => track is not null && !AnimationPropertyMetadata.IsNodeProperty(track.Property) &&
                 !track.Target.TextRangeId.HasValue && track.Target.State == SubtitleAnimationState.NORMAL) <= 64 &&
@@ -784,7 +810,10 @@ public static partial class ProjectValidator
 
     private static void Number(double value, double minimum, double maximum, string name)
     {
-        Require(double.IsFinite(value) && value >= minimum && value <= maximum, $"{name} is outside the permitted finite range.");
+        if (!double.IsFinite(value) || value < minimum || value > maximum)
+        {
+            throw new InvalidDataException($"{name} is outside the permitted finite range.");
+        }
     }
 
     private static void NotNull([NotNull] object? value, string message)

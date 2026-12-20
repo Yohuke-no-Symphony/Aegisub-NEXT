@@ -6,6 +6,34 @@ namespace AegiNext.Core.Tests.Projects;
 public sealed class ProjectTextValidationTests
 {
     [Fact]
+    public void ValidStyleChecksDoNotAllocateErrorMessagesForEachField()
+    {
+        var style = new SubtitleStyle();
+        ProjectValidator.ValidateSubtitleStyle(style);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 256; i++)
+        {
+            ProjectValidator.ValidateSubtitleStyle(style);
+        }
+
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.True(allocated < 4096, $"Validating 256 styles allocated {allocated} bytes.");
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    [InlineData(0)]
+    [InlineData(4097)]
+    public void InvalidStyleNumberRetainsTheFieldNameAndRangeError(double size)
+    {
+        var error = Assert.Throws<InvalidDataException>(() =>
+            ProjectValidator.ValidateSubtitleStyle(new() { FontSize = size }));
+        Assert.Equal("Font size is outside the permitted finite range.", error.Message);
+    }
+
+    [Fact]
     public void LargeSubtitleLinesAndTotalTextRemainValid()
     {
         var text = new string('字', 1_048_577);

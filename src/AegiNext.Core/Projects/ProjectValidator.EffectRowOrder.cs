@@ -8,6 +8,10 @@ public static partial class ProjectValidator
     {
         Require(!layer.EffectRowOrder.IsDefault && layer.EffectRowOrder.Length <= MAXIMUM_EFFECT_ROW_IDENTITIES,
             "The order of the effect stack is invalid or exceeds the identity budget.");
+        if (layer.EffectRowOrder.IsEmpty)
+        {
+            return;
+        }
         var identities = new HashSet<TimelineEffectRowIdentity>();
         foreach (var identity in layer.EffectRowOrder)
         {
