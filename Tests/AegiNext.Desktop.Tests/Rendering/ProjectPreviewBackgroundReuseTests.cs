@@ -10,6 +10,30 @@ namespace AegiNext.Desktop.Tests.Rendering;
 public sealed class ProjectPreviewBackgroundReuseTests
 {
     [Fact]
+    public void SequentialPlaybackReusesOnlyTheCurrentFrameAndPreservesPreciseSeekEntries()
+    {
+        var state = new ProjectPreviewState(new() { Width = 1, Height = 1 }, Path.GetTempPath());
+        using var converter = new ProjectPreviewConverter(() => state, createConverter: _ => new PreviewTestConverter());
+        using var first = new PreviewTestFrame(0, 1);
+        var precise = converter.Convert(first);
+        state = state with { IsContinuousPlayback = true };
+        for (var i = 1; i <= PreviewBackgroundCache.MAXIMUM_FRAMES; i++)
+        {
+            using var frame = new PreviewTestFrame(i, (byte)i);
+            converter.Convert(frame);
+        }
+
+        Assert.Equal(0, converter.BackgroundCacheStatistics.Hits);
+        Assert.Equal(2, converter.BackgroundCacheStatistics.Count);
+        using var last = new PreviewTestFrame(100, 100);
+        converter.Convert(last);
+        converter.Convert(last);
+        state = state with { IsContinuousPlayback = false };
+        Assert.True(precise.Pixels.Equals(converter.Convert(first).Pixels));
+        Assert.Equal(2, converter.BackgroundCacheStatistics.Hits);
+    }
+
+    [Fact]
     public void PlaybackAndPrecisionKeepSeparateBackgroundsAtTheSameSourceTime()
     {
         var document = new ProjectDocument

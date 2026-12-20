@@ -15,6 +15,7 @@ internal sealed class PreviewBackgroundCache
     private readonly LinkedList<PreviewBackgroundCacheEntry> lru = new();
     private readonly int maximumFrames;
     private readonly long maximumBytes;
+    private LinkedListNode<PreviewBackgroundCacheEntry>? playback;
     private long bytes;
     private long peakBytes;
     private int peakCount;
@@ -80,9 +81,7 @@ internal sealed class PreviewBackgroundCache
                     return;
                 }
 
-                entries.Remove(key);
-                bytes -= previous.Value.Background.Pixels.Length;
-                lru.Remove(previous);
+                Remove(previous);
             }
 
             if (maximumFrames == 0 || background.Pixels.Length > maximumBytes)
@@ -90,15 +89,24 @@ internal sealed class PreviewBackgroundCache
                 return;
             }
 
+            // Sequential playback can reuse the current frame, but its options never match seek requests.
+            if (options.OptimizeForPlayback && playback is not null)
+            {
+                Remove(playback);
+            }
+
             while (lru.Last is { } oldest &&
                 (entries.Count >= maximumFrames || bytes + background.Pixels.Length > maximumBytes))
             {
-                entries.Remove(oldest.Value.Key);
-                bytes -= oldest.Value.Background.Pixels.Length;
-                lru.RemoveLast();
+                Remove(oldest);
             }
 
-            entries.Add(key, lru.AddFirst(new PreviewBackgroundCacheEntry(key, background, time, nextFrameTime, reachedEnd)));
+            var node = lru.AddFirst(new PreviewBackgroundCacheEntry(key, background, time, nextFrameTime, reachedEnd));
+            entries.Add(key, node);
+            if (options.OptimizeForPlayback)
+            {
+                playback = node;
+            }
             bytes += background.Pixels.Length;
             peakBytes = Math.Max(peakBytes, bytes);
             peakCount = Math.Max(peakCount, entries.Count);
@@ -143,6 +151,7 @@ internal sealed class PreviewBackgroundCache
         {
             entries.Clear();
             lru.Clear();
+            playback = null;
             bytes = 0;
         }
     }
@@ -179,6 +188,17 @@ internal sealed class PreviewBackgroundCache
 
         approximate = nearest is not null;
         return nearest;
+    }
+
+    private void Remove(LinkedListNode<PreviewBackgroundCacheEntry> node)
+    {
+        if (playback == node)
+        {
+            playback = null;
+        }
+        entries.Remove(node.Value.Key);
+        bytes -= node.Value.Background.Pixels.Length;
+        lru.Remove(node);
     }
 
     private void Touch(LinkedListNode<PreviewBackgroundCacheEntry> node)
