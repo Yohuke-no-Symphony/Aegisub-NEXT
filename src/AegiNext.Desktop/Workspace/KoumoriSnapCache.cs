@@ -124,7 +124,7 @@ internal sealed class KoumoriSnapCache
         return new(first, last);
     }
 
-    private bool IsCurrent(KoumoriSnapRequest request) =>
+    internal bool IsCurrent(KoumoriSnapRequest request) =>
         ReferenceEquals(PendingRequest, request) && contextIdentity == request.ContextIdentity;
 
     private static bool Contains(KoumoriAnalysisRange? coverage, KoumoriAnalysisRange required) =>

@@ -95,7 +95,7 @@ internal sealed partial class WorkbenchSession
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, cancellationToken);
         lifetime.Token.ThrowIfCancellationRequested();
-        if (!ReferenceEquals(koumoriSnapCache.PendingRequest, request) || request.ContextIdentity != koumoriContextIdentity)
+        if (!koumoriSnapCache.IsCurrent(request))
         {
             throw new OperationCanceledException(lifetime.Token);
         }
