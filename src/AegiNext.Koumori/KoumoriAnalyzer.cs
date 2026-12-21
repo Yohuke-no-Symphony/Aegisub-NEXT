@@ -1,10 +1,11 @@
-using Microsoft.ML.OnnxRuntime;
 using System.Text.Json;
+using AegiNext.Inference;
+using Microsoft.ML.OnnxRuntime;
 
 namespace AegiNext.Koumori;
 
 /// <summary>
-/// Runs the versioned Koumori frontend, CPU ONNX model and subtitle decoder on bounded PCM windows.
+/// Runs the versioned Koumori frontend, ONNX networks and subtitle decoder on bounded PCM windows.
 /// </summary>
 public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
 {
@@ -17,14 +18,19 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
     private readonly KoumoriDecoderDefinition decoderDefinition;
     private readonly KoumoriFrontend frontend;
     private readonly KoumoriEncoderFrontend? encoderFrontend;
-    private readonly InferenceSession session;
-    private readonly InferenceSession? encoderSession;
+    private readonly KoumoriNetwork network;
+    private readonly InferenceSession? generationSession;
     private readonly InferenceSession? snapSession;
     private readonly SemaphoreSlim gate = new(1);
     private readonly CancellationTokenSource lifetime = new();
     private int disposed;
 
     internal KoumoriAnalyzer(KoumoriModelPackage package, CancellationToken cancellationToken)
+        : this(package, InferenceBackend.Cpu, null, cancellationToken)
+    {
+    }
+
+    private KoumoriAnalyzer(KoumoriModelPackage package, InferenceBackend? preference, string? directory, CancellationToken cancellationToken)
     {
         // ONNX sessions consume the verified byte arrays synchronously. Retain only inference metadata.
         manifest = package.Manifest;
@@ -36,17 +42,10 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         {
             encoderFrontend = new(encoderFrontendDefinition);
         }
-        using var options = new SessionOptions();
-        options.GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL;
-        options.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
-        options.IntraOpNumThreads = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
-        options.InterOpNumThreads = 1;
-        options.AddSessionConfigEntry("optimization.enable_gelu_approximation", "0");
-        options.AddSessionConfigEntry("mlas.enable_gemm_fastmath_arm64_bfloat16", "0");
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            session = new(package.Model, options);
+            network = new(package, preference, directory, cancellationToken);
         }
         catch
         {
@@ -55,7 +54,16 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         }
         try
         {
-            var inputCount = manifest.SchemaVersion is 2 or 3 ? 2 : 1;
+            using var options = KoumoriNetwork.CreateOptions();
+            if (manifest.SchemaVersion is 2 or 3)
+            {
+                ValidateTensor(network.Session.InputMetadata, manifest.EncoderInputName!, [1, 80, 3000]);
+                ValidateTensor(network.Session.OutputMetadata, manifest.EncoderOutputName!, [1, 1500, 768]);
+                cancellationToken.ThrowIfCancellationRequested();
+                generationSession = new(package.Model, options);
+            }
+            var session = generationSession ?? network.Session;
+            var inputCount = generationSession is null ? 1 : 2;
             ValidateTensor(session.InputMetadata, manifest.InputName, [1, 82, 2048], inputCount);
             ValidateTensor(session.OutputMetadata, manifest.OutputName, [1, 1024, manifest.Slots, 3]);
             if (manifest.SchemaVersion is 2 or 3)
@@ -69,16 +77,6 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
                 ValidateTensor(snapSession.InputMetadata, manifest.InputName, [1, 82, 2048], inputCount);
                 ValidateTensor(snapSession.InputMetadata, manifest.ContextInputName!, [1, 768, 512], inputCount);
                 ValidateTensor(snapSession.OutputMetadata, manifest.OutputName, [1, 1024, manifest.Slots, 3]);
-            }
-            if (manifest.SchemaVersion is 2 or 3)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                // Avoid retaining the Whisper encoder's large temporary allocations between windows.
-                options.EnableCpuMemArena = false;
-                options.EnableMemoryPattern = false;
-                encoderSession = new(package.EncoderModel!, options);
-                ValidateTensor(encoderSession.InputMetadata, manifest.EncoderInputName!, [1, 80, 3000]);
-                ValidateTensor(encoderSession.OutputMetadata, manifest.EncoderOutputName!, [1, 1500, 768]);
             }
             cancellationToken.ThrowIfCancellationRequested();
         }
@@ -105,10 +103,18 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
     /// <summary>
     /// Validates a complete model package and creates its CPU session. Missing or invalid packages fail explicitly.
     /// </summary>
-    public static async Task<KoumoriAnalyzer> LoadAsync(string modelDirectory, CancellationToken cancellationToken = default)
+    public static Task<KoumoriAnalyzer> LoadAsync(string modelDirectory, CancellationToken cancellationToken = default)
+    {
+        return LoadWithBackendAsync(modelDirectory, InferenceBackend.Cpu, cancellationToken);
+    }
+
+    /// <summary>Runs the core network on a selected device. Only a null preference permits ordered fallback.</summary>
+    public static async Task<KoumoriAnalyzer> LoadWithBackendAsync(string modelDirectory, InferenceBackend? preference,
+        CancellationToken cancellationToken = default)
     {
         var package = await KoumoriModelPackage.LoadAsync(modelDirectory, cancellationToken).ConfigureAwait(false);
-        return await Task.Run(() => new KoumoriAnalyzer(package, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var directory = Path.GetFullPath(modelDirectory);
+        return await Task.Run(() => new KoumoriAnalyzer(package, preference, directory, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -207,6 +213,7 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         var firstFrame = requested.StartSample / HOP_SAMPLES / outputFrames * outputFrames;
         var lastFrame = Math.Min(totalFrames, checked((FrameCount(requested.EndSample) + outputFrames - 1) / outputFrames * outputFrames));
         var decoder = new KoumoriDecoder(decoderDefinition, manifest.Slots, firstFrame, profile);
+        var executions = new List<StageExecution>();
         progress?.Report(new(0, lastFrame - firstFrame));
         for (var centerFrame = firstFrame; centerFrame < lastFrame; centerFrame += outputFrames)
         {
@@ -255,13 +262,25 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
 
             var features = frontend.ExtractInput(pcm, pcmStart, centerFrame, totalFrames, cancellationToken);
             var countFrames = (int)Math.Min(outputFrames, lastFrame - centerFrame);
-            AnalyzeChunk(features, pcm, countFrames, decoder, cancellationToken);
+            await AnalyzeChunkAsync(features, pcm, countFrames, decoder, cancellationToken).ConfigureAwait(false);
+            if (network.Execution is { } execution && !executions.Contains(execution))
+            {
+                executions.Add(execution);
+            }
             progress?.Report(new(centerFrame + countFrames - firstFrame, lastFrame - firstFrame));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         var actualRange = new KoumoriAnalysisRange(Math.Min(requested.StartSample, sampleCount), Math.Min(requested.EndSample, sampleCount));
-        return decoder.Complete(ModelId, actualRange, sampleCount, cancellationToken);
+        if (executions.Count > 0 && generationSession is not null)
+        {
+            executions.Add(new("generation", InferenceBackend.Cpu, "CPUExecutionProvider", true));
+            if (snapSession is not null)
+            {
+                executions.Add(new("snap", InferenceBackend.Cpu, "CPUExecutionProvider", true));
+            }
+        }
+        return decoder.Complete(ModelId, actualRange, sampleCount, cancellationToken) with { Executions = executions.ToArray() };
     }
 
     private static long FrameCount(long sampleCount)
@@ -269,7 +288,7 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         return sampleCount / HOP_SAMPLES + (sampleCount % HOP_SAMPLES == 0 ? 0 : 1);
     }
 
-    private void AnalyzeChunk(float[] features, float[] pcm, int frameCount, KoumoriDecoder decoder,
+    private async ValueTask AnalyzeChunkAsync(float[] features, float[] pcm, int frameCount, KoumoriDecoder decoder,
         CancellationToken cancellationToken)
     {
         using var input = OrtValue.CreateTensorValueFromMemory(features, [1, 82, 2048]);
@@ -277,16 +296,16 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         using var registration = cancellationToken.Register(static state => ((RunOptions)state!).Terminate = true, run);
         try
         {
-            if (encoderSession is null)
+            if (generationSession is null)
             {
-                using var outputs = session.Run(run, [manifest.InputName], [input], [manifest.OutputName]);
+                using var outputs = await network.RunAsync(run, input, cancellationToken).ConfigureAwait(false);
                 AppendOutput(outputs[0], frameCount, decoder, cancellationToken);
             }
             else
             {
-                var context = ExtractContext(pcm, run, cancellationToken);
+                var context = await ExtractContextAsync(pcm, run, cancellationToken).ConfigureAwait(false);
                 using var contextInput = OrtValue.CreateTensorValueFromMemory(context, [1, 768, 512]);
-                using var outputs = session.Run(run, [manifest.InputName, manifest.ContextInputName!],
+                using var outputs = generationSession.Run(run, [manifest.InputName, manifest.ContextInputName!],
                     [input, contextInput], [manifest.OutputName]);
                 if (snapSession is null)
                 {
@@ -309,12 +328,12 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         }
     }
 
-    private float[] ExtractContext(float[] pcm, RunOptions run, CancellationToken cancellationToken)
+    private async ValueTask<float[]> ExtractContextAsync(float[] pcm, RunOptions run, CancellationToken cancellationToken)
     {
         var definition = encoderFrontendDefinition!;
         var mel = encoderFrontend!.ExtractInput(pcm, cancellationToken);
         using var input = OrtValue.CreateTensorValueFromMemory(mel, [1, definition.MelBins, definition.InputFrames]);
-        using var outputs = encoderSession!.Run(run, [manifest.EncoderInputName!], [input], [manifest.EncoderOutputName!]);
+        using var outputs = await network.RunAsync(run, input, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         var hidden = outputs[0].GetTensorDataAsSpan<float>();
         if (hidden.Length != definition.HiddenFrames * definition.HiddenSize)
@@ -382,13 +401,13 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         {
             try
             {
-                session.Dispose();
+                generationSession?.Dispose();
             }
             finally
             {
                 try
                 {
-                    encoderSession?.Dispose();
+                    network.Dispose();
                 }
                 finally
                 {

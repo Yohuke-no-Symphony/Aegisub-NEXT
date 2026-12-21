@@ -1,3 +1,5 @@
+using AegiNext.Inference;
+
 namespace AegiNext.Koumori;
 
 /// <summary>
@@ -7,4 +9,7 @@ public sealed record KoumoriAnalysisResult(
     string ModelId,
     KoumoriAnalysisRange Range,
     IReadOnlyList<KoumoriSegment> Segments,
-    IReadOnlyList<KoumoriBoundary> Boundaries);
+    IReadOnlyList<KoumoriBoundary> Boundaries)
+{
+    public IReadOnlyList<StageExecution> Executions { get; init; } = [];
+}

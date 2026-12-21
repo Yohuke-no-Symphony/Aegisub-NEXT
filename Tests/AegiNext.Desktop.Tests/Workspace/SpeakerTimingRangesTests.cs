@@ -2,10 +2,12 @@ using System.Reflection;
 using System.Security.Cryptography;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
+using AegiNext.Desktop.Inference;
 using AegiNext.Desktop.Koumori;
 using AegiNext.Desktop.Settings.Koumori;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Workspace;
+using AegiNext.Inference;
 using AegiNext.Koumori;
 using AegiNext.Mcp.Protocol;
 
@@ -44,11 +46,16 @@ public sealed class SpeakerTimingRangesTests
         Assert.False(SpeakerTimingRanges.Covers(new(0, 63_999), requested));
         Assert.True(SpeakerTimingRanges.Covers(new(0, 64_000), requested));
         var result = new KoumoriAnalysisResult("id", new(0, 96_000),
-            [new(0, 10_000, 1, 0), new(28_000, 45_000, 1, 0), new(52_000, 70_000, 1, 0)], []);
+            [new(0, 10_000, 1, 0), new(28_000, 45_000, 1, 0), new(52_000, 70_000, 1, 0)], [])
+        {
+            Executions = [new("encoder", InferenceBackend.CoreML, "CoreMLExecutionProvider", true)]
+        };
         var id = Guid.NewGuid();
         var prepared = SpeakerPrecisionTiming.FromResult(result, requested, id, true);
         Assert.Equal(id, prepared.TimingResultId);
         Assert.True(prepared.Reused);
+        Assert.Equal(result.Executions, prepared.Executions);
+        Assert.False(SpeakerPrecisionTiming.IsModelFailure(new InferenceBackendException("Device unavailable.")));
         Assert.Equal([1, 2], prepared.CandidateIndices);
         Assert.Equal([new KoumoriAnalysisRange(0, 13_000), new(20_000, 32_000)], prepared.Ranges);
         var silent = SpeakerPrecisionTiming.FromResult(result with { Segments = [] }, requested, id, true);
@@ -153,5 +160,15 @@ public sealed class SpeakerTimingRangesTests
         Assert.Null(session.GetSpeakerTimingPreview(source, selection, null));
         Assert.Throws<McpOperationException>(() => session.GetSpeakerTimingPreview(source, selection, preview.ResultId));
         Assert.False(session.IsSpeakerAnalysisRunning);
+
+        await File.WriteAllTextAsync(manifest, "{}");
+        Assert.Same(preview, session.GetSpeakerTimingPreview(source, selection, null));
+        var previous = session.KoumoriContextToken;
+        await InferencePreferences.SaveAsync(session.PreferencesStore.DirectoryPath, InferenceEngine.Koumori,
+            InferenceBackend.Cpu, CancellationToken.None);
+        session.RefreshKoumoriBackend();
+        Assert.True(previous.IsCancellationRequested);
+        Assert.False(session.IsKoumoriPreviewContextCurrent(preview));
+        Assert.Null(session.GetSpeakerTimingPreview(source, selection, null));
     }
 }

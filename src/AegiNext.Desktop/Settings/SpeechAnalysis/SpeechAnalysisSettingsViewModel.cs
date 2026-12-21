@@ -1,6 +1,7 @@
 using AegiNext.Application.Speakers;
 using AegiNext.Desktop.Automation;
 using AegiNext.Inference;
+using AegiNext.Koumori;
 using AegiNext.Desktop.Settings.Koumori;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -30,6 +31,7 @@ public sealed class SpeechAnalysisSettingsViewModel : ObservableObject, IDisposa
         IReadOnlyList<BackendCapability> Capabilities(InferenceEngine engine) =>
             probe?.Invoke(engine) ?? engine switch
             {
+                InferenceEngine.Koumori => KoumoriBackendProbe.GetCapabilities(Koumori.ResolvedModelDirectory),
                 InferenceEngine.Whisper =>
                 [
                     new(InferenceBackend.Gpu, InferenceHardware.HasGpu && McpWhisperRuntime.FindAccelerator() is not null),

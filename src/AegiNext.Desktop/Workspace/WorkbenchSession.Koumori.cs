@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using AegiNext.Application.Tasks;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Inference;
 using AegiNext.Desktop.Koumori;
+using AegiNext.Inference;
 using AegiNext.Koumori;
 
 namespace AegiNext.Desktop.Workspace;
@@ -15,6 +17,9 @@ internal sealed partial class WorkbenchSession
     private Task koumoriSnapCompletion = Task.CompletedTask;
     private KoumoriAnalyzer? koumoriAnalyzer;
     private string? koumoriModelIdentity;
+    private InferenceBackend? koumoriBackendPreference;
+    private InferenceBackend? koumoriLoadedPreference;
+    private bool koumoriBackendInitialized;
     private KoumoriMediaSource? koumoriAudioSource;
     private string? koumoriAudioIdentity;
     private long koumoriAudioEpoch;
@@ -31,6 +36,44 @@ internal sealed partial class WorkbenchSession
         controller.Snapshot.Duration is { } duration && duration > MediaTime.Zero;
 
     private string KoumoriModelDirectory => preferences.Koumori.ResolvedModelDirectory;
+
+    internal void RefreshKoumoriBackend()
+    {
+        var preference = InferencePreferences.Read(PreferencesStore.DirectoryPath, InferenceEngine.Koumori);
+        koumoriBackendInitialized = true;
+        if (koumoriBackendPreference == preference || closing)
+        {
+            return;
+        }
+
+        koumoriBackendPreference = preference;
+        mcpTimingPreview = null;
+        speakerTimingPreview = null;
+        koumoriSnapCancellation?.Cancel();
+        ResetKoumoriSnapContext();
+        var release = ReleaseObsoleteKoumoriAnalyzerAsync();
+        koumoriSnapCompletion = koumoriSnapCompletion.IsCompleted ? release : Task.WhenAll(koumoriSnapCompletion, release);
+        QueueKoumoriSnapAnalysis();
+    }
+
+    private async Task ReleaseObsoleteKoumoriAnalyzerAsync()
+    {
+        await koumoriGate.WaitAsync();
+        try
+        {
+            if (koumoriAnalyzer is not null && koumoriLoadedPreference != koumoriBackendPreference)
+            {
+                var obsolete = koumoriAnalyzer;
+                koumoriAnalyzer = null;
+                koumoriModelIdentity = null;
+                await obsolete.DisposeAsync();
+            }
+        }
+        finally
+        {
+            koumoriGate.Release();
+        }
+    }
 
     internal async Task<KoumoriPreview> AnalyzeKoumoriAsync(CancellationToken cancellationToken, IProgress<double>? progress,
         bool commitDrafts = true, Action<AegiTaskHandle<KoumoriPreview>>? observeTask = null)
@@ -99,6 +142,7 @@ internal sealed partial class WorkbenchSession
         var duration = snapshot.Duration!.Value;
         var generation = projectGeneration;
         var directory = KoumoriModelDirectory;
+        var preference = koumoriBackendPreference;
         if (string.IsNullOrWhiteSpace(directory))
         {
             throw new InvalidOperationException(Localization.Get("Koumori.ManualDirectoryRequired"));
@@ -112,15 +156,16 @@ internal sealed partial class WorkbenchSession
             stages?.ReportProgress(new("SpeechAnalysis.ProgressLoadModels"));
             var manifest = await File.ReadAllBytesAsync(Path.Combine(directory, "manifest.json"), cancellationToken);
             var identity = directory + ":" + Convert.ToHexString(SHA256.HashData(manifest));
-            if (koumoriAnalyzer is null || identity != koumoriModelIdentity)
+            if (koumoriAnalyzer is null || identity != koumoriModelIdentity || preference != koumoriLoadedPreference)
             {
-                var loaded = await KoumoriAnalyzer.LoadAsync(directory, cancellationToken);
+                var loaded = await KoumoriAnalyzer.LoadWithBackendAsync(directory, preference, cancellationToken);
                 if (koumoriAnalyzer is not null)
                 {
                     await koumoriAnalyzer.DisposeAsync();
                 }
                 koumoriAnalyzer = loaded;
                 koumoriModelIdentity = identity;
+                koumoriLoadedPreference = preference;
             }
             var analyzer = koumoriAnalyzer;
             var audio = await GetKoumoriAudioAsync(path, streamIndex, origin, duration, snapshot.Epoch,
@@ -139,7 +184,10 @@ internal sealed partial class WorkbenchSession
             {
                 throw new OperationCanceledException(Localization.Get("Koumori.ContextChanged"), cancellationToken);
             }
-            return new(source, generation, snapshot.Epoch, path, origin, duration, directory, identity, length, modified, result);
+            return new(source, generation, snapshot.Epoch, path, origin, duration, directory, identity, length, modified, result)
+            {
+                BackendPreference = preference
+            };
         }
         finally
         {
@@ -172,7 +220,8 @@ internal sealed partial class WorkbenchSession
     internal bool IsKoumoriPreviewContextCurrent(KoumoriPreview preview) => CanAnalyzeKoumori &&
         preview.Generation == projectGeneration && preview.MediaEpoch == controller.Snapshot.Epoch &&
         preview.Document.Media == editor.Snapshot.Media && preview.Duration == controller.Snapshot.Duration &&
-        preview.MediaPath == controller.Snapshot.FilePath && preview.ModelDirectory == KoumoriModelDirectory;
+        preview.MediaPath == controller.Snapshot.FilePath && preview.ModelDirectory == KoumoriModelDirectory &&
+        preview.BackendPreference == koumoriBackendPreference;
 
     private bool IsKoumoriAnalysisSourceCurrent(KoumoriPreview preview) => !IsProjectBusy &&
         IsKoumoriPreviewContextCurrent(preview) && IsKoumoriPreviewFilesCurrent(preview);
@@ -302,6 +351,11 @@ internal sealed partial class WorkbenchSession
     private void RefreshKoumoriAnalysisContext()
     {
         RefreshSpeakerContext();
+        if (!koumoriBackendInitialized && preferences.Koumori.Enabled)
+        {
+            koumoriBackendPreference = InferencePreferences.Read(PreferencesStore.DirectoryPath, InferenceEngine.Koumori);
+            koumoriBackendInitialized = true;
+        }
         var snapshot = controller.Snapshot;
         if (koumoriAudioSource is not null && snapshot.Epoch != koumoriAudioEpoch)
         {
@@ -323,11 +377,16 @@ internal sealed partial class WorkbenchSession
         koumoriContextCancellation.Cancel();
         koumoriContextCancellation.Dispose();
         koumoriContextCancellation = new();
-        koumoriSnapCache.SetContext(identity);
-        ViewModel.Timeline.KoumoriBoundaries = [];
-        ViewModel.Timeline.SetKoumoriSnapStatus(KoumoriSnapState.Idle);
+        ResetKoumoriSnapContext();
         ViewModel.CancelGestures();
         KoumoriContextChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ResetKoumoriSnapContext()
+    {
+        koumoriSnapCache.SetContext($"{koumoriContextIdentity}:{koumoriBackendPreference}");
+        ViewModel.Timeline.KoumoriBoundaries = [];
+        ViewModel.Timeline.SetKoumoriSnapStatus(KoumoriSnapState.Idle);
     }
 
     private async ValueTask ReleaseKoumoriAudioSourceAsync()

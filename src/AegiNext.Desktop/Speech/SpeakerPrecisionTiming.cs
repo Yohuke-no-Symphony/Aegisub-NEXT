@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AegiNext.Application.Tasks;
+using AegiNext.Inference;
 using AegiNext.Koumori;
 using Microsoft.ML.OnnxRuntime;
 
@@ -13,6 +14,7 @@ internal sealed record SpeakerPrecisionTiming(string Mode, string? FallbackReaso
     internal Guid? TimingResultId { get; init; }
     internal bool Reused { get; init; }
     internal IReadOnlyList<int> CandidateIndices { get; init; } = [];
+    internal IReadOnlyList<StageExecution> Executions { get; init; } = [];
 
     internal static SpeakerPrecisionTiming FromResult(KoumoriAnalysisResult result, KoumoriAnalysisRange requested,
         Guid resultId, bool reused)
@@ -25,7 +27,7 @@ internal sealed record SpeakerPrecisionTiming(string Mode, string? FallbackReaso
         var candidates = SpeakerTimingRanges.Clip(result.Segments, requested, indices);
         return new("koumori", null, candidates)
         {
-            TimingResultId = resultId, Reused = reused, CandidateIndices = indices
+            TimingResultId = resultId, Reused = reused, CandidateIndices = indices, Executions = result.Executions
         };
     }
 
@@ -47,7 +49,7 @@ internal sealed record SpeakerPrecisionTiming(string Mode, string? FallbackReaso
         KoumoriAnalyzer analyzer;
         try
         {
-            analyzer = await KoumoriAnalyzer.LoadAsync(directory, token).ConfigureAwait(false);
+            analyzer = await KoumoriAnalyzer.LoadWithBackendAsync(directory, request.KoumoriBackend, token).ConfigureAwait(false);
         }
         catch (Exception error) when (IsModelFailure(error))
         {

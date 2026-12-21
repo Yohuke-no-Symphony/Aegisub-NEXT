@@ -146,7 +146,7 @@ internal sealed class KoumoriModelPackage
         }
     }
 
-    private static async Task<byte[]> ReadVerifiedAsync(string root, string file, string expectedHash, CancellationToken cancellationToken)
+    internal static async Task<byte[]> ReadVerifiedAsync(string root, string file, string expectedHash, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(file) || file != Path.GetFileName(file) || file.Contains('\\') || file.Contains('/')
             || file.Contains(':') || file.Contains('\0') || file is "." or ".." || string.IsNullOrWhiteSpace(expectedHash)

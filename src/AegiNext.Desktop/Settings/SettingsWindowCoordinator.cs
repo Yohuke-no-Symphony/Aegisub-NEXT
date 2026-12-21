@@ -146,6 +146,10 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         {
             compute.PresentSaveFailure = message => window.ShowOperationErrorAsync(message);
         }
+        if (window.ViewModel.SpeechAnalysis.Koumori.Compute is { } timing)
+        {
+            timing.Saved = () => session?.RefreshKoumoriBackend();
+        }
         applicationContext.PreferencesChanged += OnPreferencesChanged;
         applicationContext.AudioTrackHeights.Changed += OnAudioTrackHeightsChanged;
         applicationContext.StylesChanged += OnStylesChanged;
@@ -186,6 +190,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         foreach (var compute in window.ViewModel.SpeechAnalysis.Devices)
         {
             compute.PresentSaveFailure = null;
+            compute.Saved = null;
         }
         applicationContext.PreferencesChanged -= OnPreferencesChanged;
         applicationContext.AudioTrackHeights.Changed -= OnAudioTrackHeightsChanged;

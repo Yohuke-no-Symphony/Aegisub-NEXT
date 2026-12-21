@@ -23,6 +23,10 @@ internal sealed partial class McpMediaTools
         {
             preview.ResultId,
             preview.Result.ModelId,
+            Executions = preview.Result.Executions.Select(item => new
+            {
+                item.Stage, Backend = item.Backend.ToString(), item.Provider, item.Verified
+            }).ToArray(),
             DurationUs = ToMicroseconds(preview.Duration),
             SegmentCount = preview.Result.Segments.Count,
             BoundaryCount = preview.Result.Boundaries.Count
@@ -75,6 +79,10 @@ internal sealed partial class McpMediaTools
         {
             preview.ResultId,
             preview.Result.ModelId,
+            Executions = preview.Result.Executions.Select(item => new
+            {
+                item.Stage, Backend = item.Backend.ToString(), item.Provider, item.Verified
+            }).ToArray(),
             DurationUs = ToMicroseconds(preview.Duration),
             SampleRate = KoumoriAnalyzer.SAMPLE_RATE,
             RangeStartSample = preview.Result.Range.StartSample,
