@@ -32,6 +32,7 @@
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
           Condition="$(AegiNextNativeRuntimeIdentifier.StartsWith('win-')) And Exists('$(AegiNextNativeDirectory)/aeginext_decode.dll')" />
     <None Include="$(AegiNextNativeDirectory)/tools/*.exe;$(AegiNextNativeDirectory)/tools/*.dll"
+          Exclude="$(AegiNextNativeDirectory)/tools/whisper-cli*.exe"
           Link="tools/%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
           Condition="$(AegiNextNativeRuntimeIdentifier.StartsWith('win-'))" />

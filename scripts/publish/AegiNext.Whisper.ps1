@@ -98,7 +98,7 @@ function Get-AegiNextWhisperVulkanSdk
     }
     if (!$AllowMissing)
     {
-        throw "Whisper Vulkan publishing requires the LunarG x64 Vulkan SDK $version. Run install-dependency.ps1 or set VULKAN_SDK to a compatible SDK."
+        throw "Whisper Vulkan requires Visual Studio 2022 x64 C++ Build Tools and the LunarG x64 Vulkan SDK $version. Run install-dependency.ps1 or set VULKAN_SDK to a compatible SDK."
     }
 }
 
@@ -117,13 +117,17 @@ function Add-AegiNextWhisperRuntime
     $relativePath = "tools/$tool"
     $destination = Join-Path $Payload $relativePath
     $license = Join-Path $Payload 'LICENSE-whisper.cpp.txt'
-    $accelerator = if (!$Development) { Get-AegiNextWhisperAccelerator $RuntimeIdentifier }
+    $accelerator = Get-AegiNextWhisperAccelerator $RuntimeIdentifier
     $runtime = [pscustomobject]@{ RelativePath = $relativePath; Version = $version; Accelerator = $accelerator; Encoders = @() }
     if ($Development -and [IO.File]::Exists($destination) -and [IO.File]::Exists($license))
     {
         try
         {
             Test-AegiNextWhisperRuntime -Payload $Payload -RelativePath $relativePath -Version $version
+            if ($accelerator)
+            {
+                Test-AegiNextWhisperRuntime -Payload $Payload -RelativePath $accelerator.RelativePath -Version $version
+            }
             return $runtime
         }
         catch
@@ -214,13 +218,16 @@ function Add-AegiNextWhisperRuntime
                 $gpu = $native + @('-DGGML_METAL=ON', '-DGGML_METAL_EMBED_LIBRARY=ON', '-DGGML_VULKAN=OFF')
                 $gpuOutput = 'bin/whisper-cli'
             }
-            Write-Information -InformationAction Continue -MessageData "[publish] Building the whisper.cpp $version $($accelerator.Backend) companion..."
+            Write-Information -InformationAction Continue -MessageData "[whisper] Building the whisper.cpp $version $($accelerator.Backend) companion..."
             $null = Invoke-AegiNextWhisperCommand $cmake ($base + $gpu + @('-B', $gpuBuild)) $work.FullName -StreamOutput
             $null = Invoke-AegiNextWhisperCommand $cmake @('--build', $gpuBuild, '--config', 'Release', '--target', 'whisper-cli', '--parallel', "$Jobs") $work.FullName -StreamOutput
             Copy-Item -LiteralPath (Join-Path $gpuBuild $gpuOutput) -Destination (Join-Path $Payload $accelerator.RelativePath) -ErrorAction Stop
             Test-AegiNextWhisperRuntime -Payload $Payload -RelativePath $accelerator.RelativePath -Version $version
-            $runtime.Encoders = @(Add-AegiNextWhisperEncoders -RepositoryRoot $RepositoryRoot -Payload $Payload -RuntimeIdentifier $RuntimeIdentifier `
-                -Cmake $cmake -BaseArguments $base -NativeArguments $native -Source $source -WorkDirectory $work.FullName -Jobs $Jobs)
+            if (!$Development)
+            {
+                $runtime.Encoders = @(Add-AegiNextWhisperEncoders -RepositoryRoot $RepositoryRoot -Payload $Payload -RuntimeIdentifier $RuntimeIdentifier `
+                    -Cmake $cmake -BaseArguments $base -NativeArguments $native -Source $source -WorkDirectory $work.FullName -Jobs $Jobs)
+            }
         }
         return $runtime
     }

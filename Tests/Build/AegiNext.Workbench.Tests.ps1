@@ -89,6 +89,56 @@ Describe 'Workbench and Application selection' {
     }
 }
 
+Describe 'Whisper desktop development runtime' {
+    It 'stages Whisper tools for the <Configuration> native entry point' -TestCases @(
+        @{ Configuration = 'Debug' }
+        @{ Configuration = 'Release' }
+    ) {
+        param($Configuration)
+        InModuleScope AegiNext.Build -Parameters @{ Repository = $TestDrive; Configuration = $Configuration } {
+            param($Repository, $Configuration)
+            Mock Get-AegiNextHost { [pscustomobject]@{ Platform = 'Windows'; Architecture = 'X64'; ProcessArchitecture = 'X64' } }
+            Mock Get-AegiNextEnvironment { [pscustomobject]@{ Ready = $true; Checks = @(); NativePrefixes = @{} } }
+            Mock Get-AegiNextBuildPlan {}
+            Mock Add-AegiNextWhisperRuntime {}
+
+            Invoke-AegiNextBuild -RepositoryRoot $Repository -Target NativeModules -Configuration $Configuration | Should -Be 0
+            Should -Invoke Add-AegiNextWhisperRuntime -Times 1 -Exactly -ParameterFilter {
+                $Development -and $RuntimeIdentifier -eq 'win-x64' -and $Payload -eq (Join-Path $Repository "artifacts/native/win-x64/$Configuration")
+            }
+        }
+    }
+
+    It 'requires a working <Backend> tool before reusing the <Rid> cache' -TestCases @(
+        @{ Rid = 'win-x64'; Backend = 'vulkan' }
+        @{ Rid = 'osx-arm64'; Backend = 'metal' }
+    ) {
+        param($Rid, $Backend)
+        InModuleScope AegiNext.Build -Parameters @{ Repository = $TestDrive; Rid = $Rid; Backend = $Backend } {
+            param($Repository, $Rid, $Backend)
+            $payload = Join-Path $Repository $Rid
+            $suffix = if ($Rid -eq 'win-x64') { '.exe' } else { '' }
+            $gpu = "tools/whisper-cli-$Backend$suffix"
+            New-Item -ItemType Directory -Path (Join-Path $payload 'tools') -Force | Out-Null
+            New-Item -ItemType File -Path (Join-Path $payload "tools/whisper-cli$suffix"), (Join-Path $payload 'LICENSE-whisper.cpp.txt') | Out-Null
+            Mock Get-AegiNextWhisperVulkanSdk { 'vulkan' }
+            Mock Get-AegiNextWhisperSource { throw 'Rebuild requested' }
+            Mock Test-AegiNextWhisperRuntime {
+                if ([IO.File]::ReadAllText((Join-Path $Payload $RelativePath)) -eq 'old') { throw 'Version mismatch' }
+            }
+            $settings = @{ RepositoryRoot = $Repository; Payload = $payload; RuntimeIdentifier = $Rid; NativePrefixes = @{}; Development = $true }
+
+            { Add-AegiNextWhisperRuntime @settings } | Should -Throw '*Rebuild requested*'
+            [IO.File]::WriteAllText((Join-Path $payload $gpu), 'old')
+            { Add-AegiNextWhisperRuntime @settings } | Should -Throw '*Rebuild requested*'
+            [IO.File]::WriteAllText((Join-Path $payload $gpu), 'ready')
+            $runtime = Add-AegiNextWhisperRuntime @settings
+            $runtime.Accelerator.RelativePath | Should -Be $gpu
+            Should -Invoke Get-AegiNextWhisperSource -Times 2 -Exactly
+        }
+    }
+}
+
 Describe 'Fixed export capabilities' {
     It 'requires the selected SDK encoder bit depths audio formats and three muxers without using PATH' {
         InModuleScope AegiNext.Build {

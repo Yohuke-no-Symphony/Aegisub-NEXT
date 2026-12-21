@@ -764,7 +764,7 @@ function Invoke-AegiNextBuild
     }
     if ($null -ne $BuildVersion) { $planArguments.BuildVersion = $BuildVersion }
     $plan = @(Get-AegiNextBuildPlan @planArguments)
-    if ($Target -in @('Workbench', 'NativeModules') -and $Configuration -eq 'Debug')
+    if ($Target -eq 'NativeModules' -or ($Target -eq 'Workbench' -and $Configuration -eq 'Debug'))
     {
         $nativeOutput = Join-Path $RepositoryRoot "artifacts/native/$rid/$Configuration"
         $null = Add-AegiNextWhisperRuntime -RepositoryRoot $RepositoryRoot -Payload $nativeOutput -RuntimeIdentifier $rid `

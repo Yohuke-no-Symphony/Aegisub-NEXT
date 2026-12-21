@@ -5,7 +5,16 @@
     <AegiNextCliProject Condition="'$(AegiNextCliProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.Cli/AegiNext.Cli.csproj'))</AegiNextCliProject>
     <AegiNextMcpProject Condition="'$(AegiNextMcpProject)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/AegiNext.Mcp/AegiNext.Mcp.csproj'))</AegiNextMcpProject>
     <_AegiNextNativeArtifactRoot>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '../../artifacts/native'))</_AegiNextNativeArtifactRoot>
+    <_AegiNextMediaRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_AegiNextMediaRid>
+    <_AegiNextMediaRid Condition="'$(_AegiNextMediaRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_AegiNextMediaRid>
+    <_AegiNextMediaToolsDirectory>$(_AegiNextNativeArtifactRoot)/$(_AegiNextMediaRid)/$(Configuration)/tools</_AegiNextMediaToolsDirectory>
   </PropertyGroup>
+  <ItemGroup Condition="'$(AssemblyName)' == 'aegi-next' And '$(_AegiNextMediaRid)' == 'win-x64' And '$(AegiNextPublishCompanionsSeparately)' != 'true'">
+    <None Include="$(_AegiNextMediaToolsDirectory)/whisper-cli.exe" Condition="Exists('$(_AegiNextMediaToolsDirectory)/whisper-cli.exe')"
+          Link="tools/whisper-cli.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(_AegiNextMediaToolsDirectory)/whisper-cli-vulkan.exe" Condition="Exists('$(_AegiNextMediaToolsDirectory)/whisper-cli-vulkan.exe')"
+          Link="tools/whisper-cli-vulkan.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(AegiNextWorkerProject)" ReferenceOutputAssembly="false" Private="false" />
     <_AegiNextCompanionProject Include="$(AegiNextWorkerProject)" />
@@ -84,20 +93,16 @@
       ]]></Code>
     </Task>
   </UsingTask>
-  <Target Name="LinkAegiNextDebugMediaTools" AfterTargets="CopyFilesToOutputDirectory"
-          Condition="'$(Configuration)' == 'Debug' And $([MSBuild]::IsOSPlatform('OSX')) And '$(DesignTimeBuild)' != 'true'">
-    <PropertyGroup>
-      <_AegiNextDebugMediaRid Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_AegiNextDebugMediaRid>
-      <_AegiNextDebugMediaRid Condition="'$(_AegiNextDebugMediaRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_AegiNextDebugMediaRid>
-      <_AegiNextDebugMediaToolsDirectory>$(_AegiNextNativeArtifactRoot)/$(_AegiNextDebugMediaRid)/$(Configuration)/tools</_AegiNextDebugMediaToolsDirectory>
-    </PropertyGroup>
-    <ItemGroup Condition="Exists('$(_AegiNextDebugMediaToolsDirectory)/ffmpeg') And Exists('$(_AegiNextDebugMediaToolsDirectory)/ffprobe')">
-      <_AegiNextDebugMediaTool Include="$(_AegiNextDebugMediaToolsDirectory)/ffmpeg;$(_AegiNextDebugMediaToolsDirectory)/ffprobe" />
+  <Target Name="LinkAegiNextMediaTools" AfterTargets="CopyFilesToOutputDirectory"
+          Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup Condition="'$(Configuration)' == 'Debug' And Exists('$(_AegiNextMediaToolsDirectory)/ffmpeg') And Exists('$(_AegiNextMediaToolsDirectory)/ffprobe')">
+      <_AegiNextMediaTool Include="$(_AegiNextMediaToolsDirectory)/ffmpeg;$(_AegiNextMediaToolsDirectory)/ffprobe" />
     </ItemGroup>
-    <ItemGroup Condition="'$(AssemblyName)' == 'aegi-next' And Exists('$(_AegiNextDebugMediaToolsDirectory)/whisper-cli')">
-      <_AegiNextDebugMediaTool Include="$(_AegiNextDebugMediaToolsDirectory)/whisper-cli" />
+    <ItemGroup Condition="'$(AssemblyName)' == 'aegi-next' And '$(AegiNextPublishCompanionsSeparately)' != 'true'">
+      <_AegiNextMediaTool Include="$(_AegiNextMediaToolsDirectory)/whisper-cli" Condition="Exists('$(_AegiNextMediaToolsDirectory)/whisper-cli')" />
+      <_AegiNextMediaTool Include="$(_AegiNextMediaToolsDirectory)/whisper-cli-metal" Condition="'$(_AegiNextMediaRid)' == 'osx-arm64' And Exists('$(_AegiNextMediaToolsDirectory)/whisper-cli-metal')" />
     </ItemGroup>
-    <Copy SourceFiles="@(_AegiNextDebugMediaTool)" DestinationFolder="$(OutDir)tools"
+    <Copy SourceFiles="@(_AegiNextMediaTool)" DestinationFolder="$(OutDir)tools"
           UseSymboliclinksIfPossible="true" ErrorIfLinkFails="true">
       <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
     </Copy>
