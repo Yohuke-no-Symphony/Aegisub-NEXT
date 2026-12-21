@@ -131,6 +131,7 @@ internal sealed class WorkbenchViewModel : ObservableObject
         Subtitles.RefreshMoveCommand();
         Subtitles.MergeCueCommand.NotifyCanExecuteChanged();
         Timeline.RefreshMoveCommand();
+        Styles.Subtitle.RefreshPresetAvailability();
         EffectPresets.RefreshAvailability();
         foreach (var command in commands.Values)
         {

@@ -106,7 +106,6 @@ internal sealed class StyleLibraryCoordinator(WorkbenchSession session, IWorkben
         var id = selectedId ?? vm.SelectedPreset?.Id;
         vm.Presets = session.StyleLibrary.Snapshot.Presets.Select(value => new StylePresetListItem(value.Id, value.Name, value.Style)).ToArray();
         vm.SelectedPreset = vm.Presets.FirstOrDefault(value => value.Id == id) ?? vm.Presets.FirstOrDefault();
-        vm.CanApplyPreset = session.HasStyleSelection(LayerKind.SUBTITLE) && !session.IsProjectBusy && vm.Presets.Length > 0;
         session.NotifyStyleLibraryChanged();
     }
 

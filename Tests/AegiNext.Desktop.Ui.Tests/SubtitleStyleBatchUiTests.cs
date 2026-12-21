@@ -13,6 +13,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
@@ -279,6 +280,45 @@ public sealed class SubtitleStyleBatchUiTests
             Assert.Same(original, context.Session.DocumentSnapshot);
             Assert.True(context.ViewModel.Styles.Subtitle.Position.IsExplicit);
             Assert.False(context.Session.Editor.CanUndo);
+        }
+        finally
+        {
+            host.Close();
+            view.Dispose();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ApplyButtonAcceptsAnotherPresetWithoutReselectingTheSubtitle()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.Styles.Completion;
+        var document = Prepare(context);
+        var first = new SubtitleStylePreset(Guid.NewGuid(), "First preset", new() { FontFamily = "sans-serif", FontSize = 64 });
+        var second = new SubtitleStylePreset(Guid.NewGuid(), "Second preset", new() { FontFamily = "sans-serif", FontSize = 96 });
+        await context.Session.Styles.UpsertAsync(first);
+        await context.Session.Styles.UpsertAsync(second);
+        context.Session.SelectCue(document.Subtitles[0].Id);
+        var view = new StylesPanelView(context.ViewModel.Styles, context.Session);
+        var host = new Window { Width = 340, Height = 1000, Content = view };
+        try
+        {
+            host.Show();
+            var picker = UiTestActions.Find<SubtitleStylePresetPicker>(view, "SubtitleStylePresetCombo");
+            var apply = UiTestActions.Find<Button>(view, "ApplyStyleButton");
+            var command = Assert.IsType<AsyncRelayCommand>(apply.Command);
+            foreach (var preset in new[] { first, second })
+            {
+                picker.SelectedItem = context.ViewModel.Styles.Subtitle.Presets.Single(item => item.Id == preset.Id);
+                UiTestActions.Click(host, apply);
+                await command.ExecutionTask!;
+                Flush(host);
+
+                Assert.Null(context.Session.LastError);
+                Assert.Equal(preset.Id, context.Session.DocumentSnapshot.Subtitles[0].StylePresetId);
+                Assert.False(apply.IsPressed);
+                Assert.True(apply.IsEffectivelyEnabled);
+            }
         }
         finally
         {

@@ -453,7 +453,13 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
     public bool HasCue
     {
         get => hasCue;
-        set => SetProperty(ref hasCue, value);
+        set
+        {
+            if (SetProperty(ref hasCue, value))
+            {
+                RefreshPresetAvailability();
+            }
+        }
     }
 
     public StylePresetListItem[] Presets
@@ -465,14 +471,23 @@ internal sealed class SubtitleStyleViewModel : StyleEditorViewModel
     public StylePresetListItem? SelectedPreset
     {
         get => selectedPreset;
-        set => SetProperty(ref selectedPreset, value);
+        set
+        {
+            if (SetProperty(ref selectedPreset, value))
+            {
+                RefreshPresetAvailability();
+            }
+        }
     }
 
     public bool CanApplyPreset
     {
         get => canApplyPreset;
-        set => SetProperty(ref canApplyPreset, value);
+        private set => SetProperty(ref canApplyPreset, value);
     }
+
+    internal void RefreshPresetAvailability() =>
+        CanApplyPreset = HasCue && SelectedPreset is not null && !session.IsClosing && !session.IsProjectBusy;
 
     /// <summary>Recover the automatic alignment and position of the current subtitle through session transactions.</summary>
     public Task RestoreAutomaticPositionAsync() => IsActive ? session.RunCommandAsync(() => session.EditAsync(session.ResetAutomaticPosition)) : Task.CompletedTask;

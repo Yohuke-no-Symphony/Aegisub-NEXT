@@ -448,7 +448,6 @@ internal sealed partial class WorkbenchSession
             ViewModel.Effects.RefreshPropertyGrid();
             MaskEditing.Refresh(!preserveDrafts);
             RefreshInspector();
-            ViewModel.Styles.Subtitle.CanApplyPreset = HasStyleSelection(LayerKind.SUBTITLE) && !IsProjectBusy && !closing && ViewModel.Styles.Subtitle.SelectedPreset is not null;
             Tick();
             SelectionChanged?.Invoke(this, EventArgs.Empty);
         }
