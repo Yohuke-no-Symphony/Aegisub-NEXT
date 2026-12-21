@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using AegiNext.Inference;
 
 namespace AegiNext.Desktop.Speech;
 
@@ -7,6 +8,8 @@ internal static class SpeakerInferenceWorker
 {
     internal const string INPUT = "source.wav";
     internal const string OUTPUT = "inference.json";
+    internal const int BACKEND_FAILURE = 2;
+    internal const string BACKEND_ERROR_PREFIX = "AEGINEXT_SPEAKER_BACKEND_FAILURE ";
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
     private static readonly TimeSpan progressInterval = TimeSpan.FromMilliseconds(150);
 
@@ -20,11 +23,25 @@ internal static class SpeakerInferenceWorker
             var request = JsonSerializer.Deserialize<SpeakerInferenceRequest>(File.ReadAllBytes(requestPath))
                 ?? throw new InvalidDataException("Missing speaker inference request.");
             Directory.SetCurrentDirectory(Path.GetDirectoryName(Path.GetFullPath(requestPath))!);
-            SpeakerNativeRuntime.Initialize();
-            var output = Analyze(request, Report);
+            var backend = request.Backend ?? throw new InvalidDataException("Missing speaker backend.");
+            if (OperatingSystem.IsWindows() && backend != InferenceBackend.Cpu)
+            {
+                // The parent removes this directory even when cancellation kills the worker during ORT profiling.
+                Environment.SetEnvironmentVariable("TMP", Environment.CurrentDirectory);
+                Environment.SetEnvironmentVariable("TEMP", Environment.CurrentDirectory);
+            }
+            SpeakerNativeRuntime.Initialize(backend);
+            var execution = new SpeakerExecution(backend);
+            var output = Analyze(request, execution, Report);
+            output = output with { Executions = execution.CompleteAsync().GetAwaiter().GetResult() };
             using var file = File.Open(OUTPUT, FileMode.CreateNew, FileAccess.Write, FileShare.None);
             JsonSerializer.Serialize(file, output);
             return 0;
+        }
+        catch (InferenceBackendException error)
+        {
+            Console.Error.WriteLine(BACKEND_ERROR_PREFIX + error.Message);
+            return BACKEND_FAILURE;
         }
         catch (Exception error)
         {
@@ -46,19 +63,20 @@ internal static class SpeakerInferenceWorker
         }
     }
 
-    private static SpeakerInferenceOutput Analyze(SpeakerInferenceRequest request, Action<string, long, long> report)
+    private static SpeakerInferenceOutput Analyze(SpeakerInferenceRequest request, SpeakerExecution execution,
+        Action<string, long, long> report)
     {
         var models = request.Models;
         var computed = new Dictionary<string, float[]>(StringComparer.Ordinal);
         var embeddingPath = ModelPath(models.EmbeddingPath, "embedding.onnx");
         if (request.Training)
         {
-            using var encoder = new SpeakerVoiceEncoder(embeddingPath);
+            using var encoder = new SpeakerVoiceEncoder(embeddingPath, execution);
             Enroll(request, encoder.Embed, computed, report);
             return new([], []) { Computed = computed };
         }
-        using var diarizer = new SpeakerDiarizer(ModelPath(models.SegmentationPath, "segmentation.onnx"), embeddingPath);
-        var wave = new SpeakerWaveFile(INPUT);
+        using var diarizer = new SpeakerDiarizer(ModelPath(models.SegmentationPath, "segmentation.onnx"), embeddingPath, execution);
+        var wave = new SpeakerWaveFile(Path.Combine("..", INPUT));
         var turns = diarizer.Analyze(wave, (completed, total) => report(SpeakerInferenceProgress.DIARIZE, completed, total))
             .SelectMany(SplitLongTurn).ToList();
         var referenceCount = request.References.Count;
@@ -68,7 +86,7 @@ internal static class SpeakerInferenceWorker
         var targeted = request.TargetRoleIds is { Count: > 0 };
         var extraction = targeted || turns.Any(turn => turn.IsOverlap) || index.Count > 1;
         using var voxLock = extraction && models.VoxLockEnrollPath is not null && models.VoxLockChunkPath is not null
-            ? new SpeakerVoxLock(ModelPath(models.VoxLockEnrollPath, "enroll.onnx"), ModelPath(models.VoxLockChunkPath, "chunk.onnx")) : null;
+            ? new SpeakerVoxLock(ModelPath(models.VoxLockEnrollPath, "enroll.onnx"), ModelPath(models.VoxLockChunkPath, "chunk.onnx"), execution) : null;
         void ReportExtraction(long completed, long total) => report(SpeakerInferenceProgress.EXTRACT, completed, total);
         if (targeted)
         {

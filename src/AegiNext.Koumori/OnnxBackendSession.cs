@@ -121,14 +121,21 @@ public sealed class OnnxBackendSession : IDisposable
             && op.ValueKind == JsonValueKind.String && IsComputeOperation(op.GetString()!);
     }
 
-    private static bool IsComputeOperation(string operation) =>
-        operation is "Conv" or "ConvTranspose" or "MatMul" or "Gemm" or "Attention" or "MultiHeadAttention" or
+    private static bool IsComputeOperation(string operation)
+    {
+        var separator = operation.IndexOf('_');
+        if (separator > 0 && ulong.TryParse(operation.AsSpan(0, separator), out _))
+        {
+            operation = operation[(separator + 1)..];
+        }
+        return operation is "Conv" or "ConvTranspose" or "MatMul" or "Gemm" or "Attention" or "MultiHeadAttention" or
             "QLinearMatMul" or "QLinearConv" or "MatMulInteger" or "FusedMatMul" or "FusedConv" or "LSTM" or "GRU"
         || operation.StartsWith("CoreML", StringComparison.OrdinalIgnoreCase)
         || operation.StartsWith("OpenVINO", StringComparison.OrdinalIgnoreCase)
         || operation.StartsWith("VitisAI", StringComparison.OrdinalIgnoreCase)
         || operation.StartsWith("DmlFusedNode", StringComparison.OrdinalIgnoreCase)
         || operation.StartsWith("NvTensorRTRTX", StringComparison.OrdinalIgnoreCase);
+    }
 
     private bool VerifyProfile()
     {

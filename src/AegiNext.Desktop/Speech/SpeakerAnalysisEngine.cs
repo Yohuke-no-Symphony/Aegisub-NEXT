@@ -36,7 +36,7 @@ internal static class SpeakerAnalysisEngine
 
             var snapshot = request.VoiceSnapshot;
             var input = new SpeakerInferenceRequest(request.Models, request.References, request.TargetRoleIds,
-                timing.Ranges, snapshot?.Templates, snapshot?.Batch.Hits);
+                timing.Ranges, snapshot?.Templates, snapshot?.Batch.Hits, Backend: request.SpeakerBackend);
             var output = await SpeakerWorkerClient.RunAsync(directory, input, Report, cancellationToken).ConfigureAwait(false);
             if (snapshot is not null && output.Computed is { Count: > 0 } vectors)
             {
@@ -64,6 +64,8 @@ internal static class SpeakerAnalysisEngine
                 TimingReused = timing.Reused,
                 TimingCandidates = timing.Ranges ?? [],
                 TimingMode = timing.Mode,
+                Executions = timing.Reused ? output.Executions : [.. timing.Executions, .. output.Executions],
+                ComputeFallbackReason = output.ComputeFallbackReason,
                 TimingFallbackReason = timing.FallbackReason
             };
             succeeded = true;

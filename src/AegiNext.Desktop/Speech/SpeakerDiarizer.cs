@@ -4,12 +4,12 @@ using SherpaOnnx;
 
 namespace AegiNext.Desktop.Speech;
 
-internal sealed class SpeakerDiarizer(string segmentation, string embedding) : IDisposable
+internal sealed class SpeakerDiarizer(string segmentation, string embedding, SpeakerExecution execution) : IDisposable
 {
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
     private const int BLOCK_SAMPLES = 180 * RATE;
-    private readonly OfflineSpeakerDiarization diarizer = Create(segmentation, embedding);
-    private readonly SpeakerVoiceEncoder extractor = new(embedding);
+    private readonly OfflineSpeakerDiarization diarizer = Create(segmentation, embedding, execution);
+    private readonly SpeakerVoiceEncoder extractor = new(embedding, execution);
     internal List<SpeakerAcousticProfile> Profiles { get; } = [];
 
     internal List<SpeakerInferenceTurn> Analyze(SpeakerWaveFile wave, Action<long, long> reportProgress)
@@ -43,6 +43,7 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
     {
         ExceptionDispatchInfo? progressError = null;
         var result = diarizer.ProcessWithCallback(pcm, ReportChunk, IntPtr.Zero);
+        execution.RecordNative(SpeakerExecution.SEGMENTATION);
         progressError?.Throw();
         return result;
 
@@ -160,13 +161,15 @@ internal sealed class SpeakerDiarizer(string segmentation, string embedding) : I
         }
     }
 
-    private static OfflineSpeakerDiarization Create(string segmentation, string embedding)
+    private static OfflineSpeakerDiarization Create(string segmentation, string embedding, SpeakerExecution execution)
     {
         var config = new OfflineSpeakerDiarizationConfig();
         config.Segmentation.Pyannote.Model = segmentation;
         config.Segmentation.NumThreads = 2;
+        config.Segmentation.Provider = execution.Configure(SpeakerExecution.SEGMENTATION);
         config.Embedding.Model = embedding;
         config.Embedding.NumThreads = 2;
+        config.Embedding.Provider = "cpu";
         config.Clustering.ComputeConfidence = 1;
         return new(config);
     }

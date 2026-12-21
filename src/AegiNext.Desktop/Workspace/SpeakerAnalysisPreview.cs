@@ -4,12 +4,15 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Speech;
+using AegiNext.Inference;
 
 namespace AegiNext.Desktop.Workspace;
 
 internal sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, MediaTime End,
     IReadOnlyList<ProjectSpeaker> Speakers, IReadOnlyList<SpeakerTurnPreview> Turns)
 {
+    internal IReadOnlyList<StageExecution> Executions { get; init; } = [];
+    internal string? ComputeFallbackReason { get; init; }
     internal string TimingMode { get; init; } = "activity_only";
     internal IReadOnlyList<SpeakerIncompatibleModel> IncompatibleModels { get; init; } = [];
     internal string? TimingFallbackReason { get; init; }
@@ -76,6 +79,8 @@ internal sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Me
             identities.Values.Select(identity => identity.Role).DistinctBy(role => role.Id).ToArray(), turns)
         {
             IncompatibleModels = result.IncompatibleModels,
+            Executions = result.Executions,
+            ComputeFallbackReason = result.ComputeFallbackReason,
             TimingMode = result.TimingMode,
             TimingFallbackReason = result.TimingFallbackReason,
             TimingResultId = result.TimingResultId,

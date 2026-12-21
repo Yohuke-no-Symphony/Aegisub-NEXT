@@ -7,12 +7,57 @@ using AegiNext.Application.Tasks;
 using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Startup;
+using AegiNext.Inference;
 
 namespace AegiNext.Desktop.Tests.Workspace;
 
 [Collection("Workspace session")]
 public sealed class SpeakerVoiceRuntimeTests(ITestOutputHelper output)
 {
+    [McpSpeakerRuntimeFact]
+    public async Task OnnxFeatureBankPreservesTheNativeVoiceIdentity()
+    {
+        using var root = new TemporaryWorkbenchDirectory();
+        var models = new SpeakerAnalysisModels(Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_SEGMENTATION")!,
+            Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_EMBEDDING")!, null, null);
+        var sample = new SpeakerVoiceReference(Guid.NewGuid(), "reference",
+            Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_WAV")!, "sample");
+        var request = new SpeakerInferenceRequest(models, [sample], Training: true, Backend: InferenceBackend.Cpu);
+        var baseline = await SpeakerWorkerClient.RunAsync(root.Path, request, _ => { }, CancellationToken.None);
+        using var encoder = new SpeakerOnnxEncoder(models.EmbeddingPath, InferenceBackend.Cpu);
+        var vector = encoder.Embed(sample.ReadAudio(), _ => baseline.Computed!["sample"], new(InferenceBackend.Cpu));
+        Assert.Equal(baseline.Computed!["sample"].Length, vector.Length);
+    }
+
+    [McpSpeakerRuntimeFact(requireAccelerator: true)]
+    public async Task SelectedAcceleratorProducesVerifiedVoiceEmbeddingsAndPreservesCpuIdentity()
+    {
+        var backend = Enum.Parse<InferenceBackend>(Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_BACKEND")!, true);
+        Assert.NotEqual(InferenceBackend.Cpu, backend);
+        using var root = new TemporaryWorkbenchDirectory();
+        var wave = Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_WAV")!;
+        var models = new SpeakerAnalysisModels(Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_SEGMENTATION")!,
+            Environment.GetEnvironmentVariable("AEGINEXT_SPEAKER_TEST_EMBEDDING")!, null, null);
+        var sample = new SpeakerVoiceReference(Guid.NewGuid(), "reference", wave, "sample");
+        var request = new SpeakerInferenceRequest(models, [sample], Training: true, Backend: backend);
+        var baseline = await SpeakerWorkerClient.RunAsync(root.Path, request with { Backend = InferenceBackend.Cpu },
+            _ => { }, CancellationToken.None);
+        var accelerated = await SpeakerWorkerClient.RunAsync(root.Path, request, _ => { }, CancellationToken.None);
+        var embedding = Assert.Single(accelerated.Executions);
+        Assert.Equal(SpeakerExecution.EMBEDDING, embedding.Stage);
+        embedding.Require(backend);
+        Assert.Null(accelerated.ComputeFallbackReason);
+        SpeakerOnnxEncoder.RequireAgreement(accelerated.Computed!["sample"], baseline.Computed!["sample"]);
+
+        File.Copy(wave, Path.Combine(root.Path, SpeakerInferenceWorker.INPUT));
+        var analysis = await SpeakerWorkerClient.RunAsync(root.Path, request with { Training = false },
+            _ => { }, CancellationToken.None);
+        Assert.Contains(analysis.Executions, stage => stage.Stage == SpeakerExecution.EMBEDDING && stage.Backend == backend && stage.Verified);
+        Assert.Contains(analysis.Executions, stage => stage.Stage == SpeakerExecution.SEGMENTATION && stage.Verified);
+        Assert.Null(analysis.ComputeFallbackReason);
+        Assert.Empty(Directory.EnumerateDirectories(root.Path, "worker-*"));
+    }
+
     [McpSpeakerRuntimeFact]
     public async Task CachedAndIndependentModelsMatchLiveRecordingsInTheNativeWorker()
     {
@@ -62,6 +107,7 @@ public sealed class SpeakerVoiceRuntimeTests(ITestOutputHelper output)
             var request = new SpeakerInferenceRequest(paths, snapshot.References, target ? [role.Id] : null,
                 Templates: snapshot.Templates, Cached: snapshot.Batch.Hits);
             var result = await SpeakerWorkerClient.RunAsync(directory, request, _ => { }, token);
+            Assert.Contains(result.Executions, stage => stage.Stage == SpeakerExecution.SEGMENTATION && stage.Verified);
             if (result.Computed is { Count: > 0 } vectors)
             {
                 await cache.WriteAsync(snapshot.Batch, vectors, token);

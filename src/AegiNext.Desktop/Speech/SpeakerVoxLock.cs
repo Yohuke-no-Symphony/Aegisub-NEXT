@@ -8,15 +8,18 @@ internal sealed class SpeakerVoxLock : IDisposable
     internal const int MINIMUM_REFERENCE_SAMPLES = 3 * SpeakerWaveFile.SAMPLE_RATE;
 
     private readonly IntPtr handle;
+    private readonly SpeakerExecution execution;
 
     internal static MediaTime MinimumReferenceDuration { get; } = new(MINIMUM_REFERENCE_SAMPLES, SpeakerWaveFile.SAMPLE_RATE);
 
-    internal SpeakerVoxLock(string enroll, string chunk)
+    internal SpeakerVoxLock(string enroll, string chunk, SpeakerExecution execution)
     {
+        this.execution = execution;
         var config = new OfflineSpeechDenoiserConfig();
         config.Model.Voxlock.EnrollModel = enroll;
         config.Model.Voxlock.ChunkModel = chunk;
         config.Model.NumThreads = 2;
+        config.Model.Provider = "cpu";
         handle = SpeakerNativeRuntime.SherpaOnnxCreateOfflineSpeechDenoiser(ref config);
         if (handle == IntPtr.Zero)
         {
@@ -36,6 +39,7 @@ internal sealed class SpeakerVoxLock : IDisposable
             {
                 throw new InvalidDataException("VoxLock returned audio outside the requested sample grid.");
             }
+            execution.RecordNative(SpeakerExecution.EXTRACTION);
             return result.Samples;
         }
         finally

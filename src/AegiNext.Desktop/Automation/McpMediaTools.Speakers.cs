@@ -75,6 +75,7 @@ internal sealed partial class McpMediaTools
         {
             preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason, preview.IncompatibleModels,
             preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
+            preview.Executions, preview.ComputeFallbackReason,
             TurnCount = preview.Turns.Count, StartTimeUs = ToMicroseconds(preview.Start), EndTimeUs = ToMicroseconds(preview.End)
         });
     }
@@ -117,6 +118,7 @@ internal sealed partial class McpMediaTools
         {
             preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason, preview.IncompatibleModels,
             preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
+            preview.Executions, preview.ComputeFallbackReason,
             TurnCount = preview.Turns.Count, Offset = offset, Total = turns.Length, NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null,
             Items = items
         });

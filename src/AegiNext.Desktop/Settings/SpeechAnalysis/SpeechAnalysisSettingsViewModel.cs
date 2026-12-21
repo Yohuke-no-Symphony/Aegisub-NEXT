@@ -1,5 +1,7 @@
 using AegiNext.Application.Speakers;
 using AegiNext.Desktop.Automation;
+using AegiNext.Desktop.Speech;
+using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Inference;
 using AegiNext.Koumori;
 using AegiNext.Desktop.Settings.Koumori;
@@ -28,19 +30,21 @@ public sealed class SpeechAnalysisSettingsViewModel : ObservableObject, IDisposa
         Action? embeddingChanged = null, Func<InferenceEngine, IReadOnlyList<BackendCapability>>? probe = null)
     {
         var whisper = new McpSpeechModelStore(preferencesDirectory);
+        var speakers = new SpeakerModelStore(preferencesDirectory);
         IReadOnlyList<BackendCapability> Capabilities(InferenceEngine engine) =>
             probe?.Invoke(engine) ?? engine switch
             {
                 InferenceEngine.Koumori => KoumoriBackendProbe.GetCapabilities(Koumori.ResolvedModelDirectory),
                 InferenceEngine.Whisper => McpWhisperRuntime.GetCapabilities(whisper),
-                _ => [new(InferenceBackend.Cpu, true)]
+                InferenceEngine.Speaker => SpeakerBackendProbe.GetCapabilities(speakers),
+                _ => throw new ArgumentOutOfRangeException(nameof(engine))
             };
 
         WhisperCompute = new(preferencesDirectory, InferenceEngine.Whisper, () => Capabilities(InferenceEngine.Whisper));
         SpeakerCompute = new(preferencesDirectory, InferenceEngine.Speaker, () => Capabilities(InferenceEngine.Speaker));
         Koumori.Compute = new(preferencesDirectory, InferenceEngine.Koumori, () => Capabilities(InferenceEngine.Koumori));
         OnPropertyChanged(nameof(SpeakerCompute));
-        Models = new(whisper, new(preferencesDirectory), voices, embeddingChanged);
+        Models = new(whisper, speakers, voices, embeddingChanged);
         OnPropertyChanged(nameof(WhisperCompute));
         OnPropertyChanged(nameof(Models));
         OnPropertyChanged(nameof(HasModelManagement));

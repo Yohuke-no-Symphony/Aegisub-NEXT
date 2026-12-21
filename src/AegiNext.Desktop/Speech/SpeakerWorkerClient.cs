@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AegiNext.Application.Tasks;
+using AegiNext.Inference;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Processes;
 
@@ -11,6 +12,84 @@ internal static class SpeakerWorkerClient
     private static readonly TimeSpan inactivityTimeout = TimeSpan.FromMinutes(5);
 
     internal static async Task<SpeakerInferenceOutput> RunAsync(string directory, SpeakerInferenceRequest request,
+        Action<AegiTaskProgress> reportProgress, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await RunWithFallbackAsync(request, SpeakerBackendProbe.GetCapabilities(), RunAttempt, cancellationToken)
+            .ConfigureAwait(false);
+
+        async Task<SpeakerInferenceOutput> RunAttempt(SpeakerInferenceRequest selected)
+        {
+            var attempt = Directory.CreateDirectory(Path.Combine(directory, "worker-" + Guid.NewGuid().ToString("N")));
+            try
+            {
+                var output = await RunWorkerAsync(attempt.FullName, selected, reportProgress, cancellationToken)
+                    .ConfigureAwait(false);
+                RequireExecution(selected, output);
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var stem in output.Turns.Select(turn => turn.StemFile).OfType<string>().Distinct(StringComparer.Ordinal))
+                {
+                    if (stem != Path.GetFileName(stem) || !stem.EndsWith(".wav", StringComparison.Ordinal))
+                    {
+                        throw new InvalidDataException("Invalid speaker stem path.");
+                    }
+                    File.Move(Path.Combine(attempt.FullName, stem), Path.Combine(directory, stem));
+                }
+                return output;
+            }
+            finally
+            {
+                attempt.Delete(recursive: true);
+            }
+        }
+    }
+
+    internal static async Task<SpeakerInferenceOutput> RunWithFallbackAsync(SpeakerInferenceRequest request,
+        IReadOnlyList<BackendCapability> capabilities, Func<SpeakerInferenceRequest, Task<SpeakerInferenceOutput>> run,
+        CancellationToken cancellationToken)
+    {
+        var candidates = capabilities.ToList();
+        var failures = new List<string>();
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var backend = InferenceBackendSelector.Select(request.Backend, candidates);
+            try
+            {
+                var output = await run(request with { Backend = backend }).ConfigureAwait(false);
+                return output with { ComputeFallbackReason = failures.Count == 0 ? null : string.Join(", ", failures) };
+            }
+            catch (InferenceBackendException error) when (request.Backend is null && backend != InferenceBackend.Cpu)
+            {
+                failures.Add($"{backend}: {error.Message}");
+                candidates.RemoveAll(candidate => candidate.Backend == backend);
+            }
+        }
+    }
+
+    internal static void RequireExecution(SpeakerInferenceRequest request, SpeakerInferenceOutput output)
+    {
+        var backend = request.Backend ?? throw new InvalidDataException("Missing requested speaker backend.");
+        if (!request.Training)
+        {
+            var segmentation = output.Executions.SingleOrDefault(stage => stage.Stage == SpeakerExecution.SEGMENTATION)
+                ?? throw new InferenceBackendException("Missing speaker segmentation execution evidence.");
+            segmentation.Require(backend == InferenceBackend.CoreML ? backend : InferenceBackend.Cpu);
+        }
+
+        var embedding = output.Executions.SingleOrDefault(stage => stage.Stage == SpeakerExecution.EMBEDDING);
+        if (embedding is not null)
+        {
+            embedding.Require(backend);
+        }
+        else if (backend is InferenceBackend.Npu or InferenceBackend.Gpu ||
+            output.Computed is { Count: > 0 } || request.Training && backend != InferenceBackend.Cpu)
+        {
+            throw new InferenceBackendException("Missing speaker embedding execution evidence.");
+        }
+    }
+
+    private static async Task<SpeakerInferenceOutput> RunWorkerAsync(string directory, SpeakerInferenceRequest request,
         Action<AegiTaskProgress> reportProgress, CancellationToken cancellationToken)
     {
         var input = Path.Combine(directory, "request.json");
@@ -36,6 +115,17 @@ internal static class SpeakerWorkerClient
         var worker = await MediaToolProcess.RunAsync(executable, ["--speaker-analysis-worker", input], timeout, 65536, 262144,
             cancellationToken, directory, captureStandardOutput: false,
             monitor: new(inactivityTimeout, OnStandardOutputLine: ObserveWorker)).ConfigureAwait(false);
+        if (worker.ExitCode == SpeakerInferenceWorker.BACKEND_FAILURE)
+        {
+            using var lines = new StringReader(worker.StandardError);
+            while (lines.ReadLine() is { } line)
+            {
+                if (line.StartsWith(SpeakerInferenceWorker.BACKEND_ERROR_PREFIX, StringComparison.Ordinal))
+                {
+                    throw new InferenceBackendException(line[SpeakerInferenceWorker.BACKEND_ERROR_PREFIX.Length..]);
+                }
+            }
+        }
         if (worker.ExitCode != 0)
         {
             throw new InvalidOperationException($"Speaker analysis failed ({worker.ExitCode}). {worker.StandardError.Trim()}");
@@ -47,8 +137,6 @@ internal static class SpeakerWorkerClient
             output = await JsonSerializer.DeserializeAsync<SpeakerInferenceOutput>(report, cancellationToken: cancellationToken).ConfigureAwait(false)
                 ?? throw new InvalidDataException("Missing speaker analysis result.");
         }
-        File.Delete(input);
-        File.Delete(outputPath);
         return output;
     }
 }

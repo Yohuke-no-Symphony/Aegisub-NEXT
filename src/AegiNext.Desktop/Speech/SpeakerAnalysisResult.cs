@@ -1,3 +1,4 @@
+using AegiNext.Inference;
 using AegiNext.Koumori;
 
 namespace AegiNext.Desktop.Speech;
@@ -22,6 +23,8 @@ internal sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, lon
     internal string TimingMode { get; init; } = "activity_only";
     internal IReadOnlyList<SpeakerIncompatibleModel> IncompatibleModels { get; init; } = [];
     internal string? TimingFallbackReason { get; init; }
+    internal IReadOnlyList<StageExecution> Executions { get; init; } = [];
+    internal string? ComputeFallbackReason { get; init; }
 
     internal async Task WriteExcerptAsync(int turnIndex, bool isolated, string destination, CancellationToken cancellationToken)
     {

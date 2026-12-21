@@ -21,6 +21,16 @@ internal sealed class SpectrumTransform
 
     internal void Power(ReadOnlySpan<float> samples, Span<double> destination)
     {
+        Transform(samples, destination, applyWindow: true);
+    }
+
+    internal void PowerUnwindowed(ReadOnlySpan<float> samples, Span<double> destination)
+    {
+        Transform(samples, destination, applyWindow: false);
+    }
+
+    private void Transform(ReadOnlySpan<float> samples, Span<double> destination, bool applyWindow)
+    {
         if (samples.Length != values.Length || destination.Length < values.Length / 2 + 1)
         {
             throw new ArgumentException("FFT input or output length is invalid.");
@@ -28,7 +38,7 @@ internal sealed class SpectrumTransform
 
         for (var index = 0; index < values.Length; index++)
         {
-            values[index] = new(samples[index] * plan.Window[index], 0);
+            values[index] = new(applyWindow ? samples[index] * plan.Window[index] : samples[index], 0);
         }
 
         for (var index = 1; index < values.Length; index++)
@@ -56,7 +66,7 @@ internal sealed class SpectrumTransform
             }
         }
 
-        var scale = 1.0 / (values.Length * values.Length);
+        var scale = applyWindow ? 1.0 / (values.Length * values.Length) : 1.0;
         for (var index = 0; index <= values.Length / 2; index++)
         {
             destination[index] = (values[index].Real * values[index].Real + values[index].Imaginary * values[index].Imaginary) * scale;

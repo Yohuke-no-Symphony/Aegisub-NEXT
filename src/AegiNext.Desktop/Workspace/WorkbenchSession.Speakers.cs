@@ -4,9 +4,11 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Inference;
 using AegiNext.Desktop.Koumori;
 using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
+using AegiNext.Inference;
 using AegiNext.Koumori;
 using AegiNext.Mcp.Protocol;
 using Avalonia.Threading;
@@ -160,6 +162,8 @@ internal sealed partial class WorkbenchSession
                 var token = linked.Token;
                 context.ReportProgress(new("SpeechAnalysis.ProgressLoadModels"));
                 var store = new SpeakerModelStore(PreferencesStore.DirectoryPath);
+                var speakerBackend = InferencePreferences.Read(PreferencesStore.DirectoryPath, InferenceEngine.Speaker);
+                var koumoriBackend = InferencePreferences.Read(PreferencesStore.DirectoryPath, InferenceEngine.Koumori);
                 var useVoxLock = extractOverlaps || targets is not null;
                 using var models = await Task.Run(() => store.AcquireActive(requireExtraction: targets is not null, includeExtraction: useVoxLock), token);
                 var paths = new SpeakerAnalysisModels(models.SegmentationPath, models.EmbeddingPath, models.EnrollmentPath,
@@ -179,6 +183,8 @@ internal sealed partial class WorkbenchSession
                     source.Binding.MediaOrigin, range, paths, snapshot.References, koumori, ScratchDirectory, context.ReportProgress)
                 {
                     VoiceSnapshot = snapshot,
+                    SpeakerBackend = speakerBackend,
+                    KoumoriBackend = koumoriBackend,
                     TargetRoleIds = targets?.ToArray(),
                     MaximumSnapMilliseconds = snapLimit,
                     MediaDuration = source.Duration

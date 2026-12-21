@@ -125,6 +125,8 @@ public sealed class KoumoriBackendTests
     [InlineData("Node", "CoreMLExecutionProvider", "MemcpyFromHost", false)]
     [InlineData("Node", "CoreMLExecutionProvider", "Reshape", false)]
     [InlineData("Node", "CoreMLExecutionProvider", "CoreML_123_0", true)]
+    [InlineData("Node", "CoreMLExecutionProvider", "4487887436290864525_CoreML_4487887436290864525_0", true)]
+    [InlineData("Node", "CoreMLExecutionProvider", "123_Reshape", false)]
     [InlineData("Node", "CoreMLExecutionProvider", "MatMul", true)]
     public void ExecutionEvidenceRequiresProviderKernel(string category, string provider, string operation, bool expected)
     {
