@@ -10,6 +10,8 @@
 | `src/AegiNext.Application` | 编辑事务、Undo/Redo、资源库持久化与交换、压制预设文件、字幕导入与投影编辑 |
 | `src/AegiNext.SubtitleFormats` | ASS/SRT/TXT 转换、格式诊断、ASS 文本投影和字幕时间轴映射 |
 | `src/AegiNext.Rendering` | 独立于 UI 的 Skia/HarfBuzz 排版、场景几何和线性 F16 合成 |
+| `src/AegiNext.Inference` | 设备能力、固定优先级、手动偏好、执行证据、DXCore 和已安装的 Windows ML 提供程序 |
+| `src/AegiNext.Koumori` | ONNX 模型包校验、打轴与吸附推理、执行提供程序选择和计算节点记录验证 |
 | `src/AegiNext.Media` | 探测、帧所有权、原生适配、播放/分析与预览 |
 | `src/AegiNext.Export` | 编码与硬件调用、worker 协议、原生烧录会话和独立字幕封装 |
 | `src/AegiNext.Desktop` | Avalonia 工作区、面板、控件、菜单、偏好和平台宿主 |

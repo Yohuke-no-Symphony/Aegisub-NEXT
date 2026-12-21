@@ -7,6 +7,11 @@ namespace AegiNext.Desktop.Inference;
 
 internal static class InferencePreferences
 {
+    internal static string? CoreMLCacheDirectory => InferenceHardware.IsAppleSilicon &&
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { Length: > 0 } profile
+        ? Path.Combine(profile, "Library", "Caches", "AegiNext", "Koumori")
+        : null;
+
     internal static InferenceBackend? Read(string preferencesDirectory, InferenceEngine engine)
     {
         if (engine == InferenceEngine.Whisper)

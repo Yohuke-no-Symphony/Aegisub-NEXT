@@ -158,7 +158,8 @@ internal sealed partial class WorkbenchSession
             var identity = directory + ":" + Convert.ToHexString(SHA256.HashData(manifest));
             if (koumoriAnalyzer is null || identity != koumoriModelIdentity || preference != koumoriLoadedPreference)
             {
-                var loaded = await KoumoriAnalyzer.LoadWithBackendAsync(directory, preference, cancellationToken);
+                var loaded = await KoumoriAnalyzer.LoadWithBackendAsync(directory, preference, cancellationToken,
+                    InferencePreferences.CoreMLCacheDirectory);
                 if (koumoriAnalyzer is not null)
                 {
                     await koumoriAnalyzer.DisposeAsync();

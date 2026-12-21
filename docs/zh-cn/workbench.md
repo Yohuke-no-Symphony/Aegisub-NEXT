@@ -187,7 +187,22 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 4. 在客户端中让助手先列出打开的工程，再指定要处理的工程和字幕。可以请它截取这句字幕的音视频、查看带时间戳的画面、读取 ONNX 打轴边界，或把时间、字幕、轨道、样式和特效的改动写回工程。改动会显示在对应窗口，可在工作台撤销。
 5. 需要听写文字时，打开 **设置 → 语音分析 → 管理模型… → Whisper 转写**。在**可安装**中选择一个模型并点击**下载**，或**导入**兼容 whisper.cpp 的 GGML 模型文件。勾选**显示全部模型**可查看更多版本。到**已安装**选择**使用此模型**，也可在这里卸载模型。
 
-在**设置 → 语音分析**选择 **Whisper 计算方式**。**自动（优先 GPU）**在 Apple 芯片 Mac 上尝试 Metal，在兼容的 Windows x64 驱动上尝试 Vulkan。GPU 不可用时会改用 CPU。选**仅 GPU**时，工具会报告无法使用 GPU 的原因。选**仅 CPU**可直接用 CPU 转写。计算方式对下一次转写生效。MCP 响应和 `transcript.json` 都会记录实际 `computeBackend`，自动回退时还会记录 `computeFallbackReason`。
+### 本地推理设备
+
+在**设置 → 语音分析**中，可以分别为 **Koumori**、**Whisper** 和**说话人分析**选择计算设备。自动打轴、吸附和多人声精细打轴使用 Koumori 设置。说话人分段、声纹训练和人声提取使用说话人设置。转写统一使用 Whisper 设置。
+
+| 平台 | 默认选择顺序 |
+|---|---|
+| Apple 芯片 Mac | Core ML 加速 → GPU → CPU |
+| Windows x64 | Intel 或 AMD NPU → GPU → CPU |
+
+**默认**会显示当前优先设备。各引擎根据硬件、运行库和模型决定可用选项，缺少条件的选项会变灰。默认模式在设备不可用时可以尝试下一项。手动选择后，失败会提示原因并保留原选择。升级会保留已有的 CPU 和 GPU 手动偏好。修改从下一次任务生效，只保存在本机。
+
+Mac 上由 Core ML 分配 CPU、GPU 和神经网络引擎的工作。Windows 选择 NPU 时，编码器或声纹提取阶段必须有实际使用 NPU 的记录。其他步骤仍可使用 CPU。已缓存的打轴候选或声纹可以直接复用。
+
+Whisper 如需加速包，请打开**管理模型**，选用已安装的模型。出现**下载加速包**按钮时，核对来源和大小后确认。下载可以取消，文件通过校验后才会安装，之后可离线复用。没有配套编码器的自定义模型可以使用 CPU 或受支持的 GPU。设备探测和 MCP 调用都不会自动下载模型。
+
+MCP 响应和 `transcript.json` 会记录实际的 `computeBackend`，自动回退时记录 `computeFallbackReason`，使用独立加速编码器时还会提供 `encoderExecution`。不同设备和模型可能导致标点、时间位置略有差异。
 
 调用工具时先用 `list_projects` 确定工程会话 ID。编辑使用该工程的 `expectedRevision` 和唯一的 `requestId`。耗时调用返回 `jobId` 和 `instanceId`，用 `get_job` 获取结果。`extract_media` 默认返回本机 WAV 或 MP4 路径，`capture_frames` 返回带实际帧时间的 PNG，`transcribe_clip` 返回文本、工程时间和本次任务使用的模型。切换模型从下一次转写开始生效。可以用 `run_timing_analysis` 调用 Koumori ONNX，或用 `get_timing_result` 读取已有结果。
 

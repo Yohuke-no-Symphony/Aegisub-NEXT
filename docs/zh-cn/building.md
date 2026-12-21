@@ -85,6 +85,8 @@ HEAD 没有合法发布标签，或没有可用的完整 Git 历史时，普通�
 
 ## 定向测试
 
+运行 `dotnet test Tests/AegiNext.Inference.Tests` 检查平台选择规则，运行 `dotnet test Tests/AegiNext.Koumori.Tests --filter FullyQualifiedName~KoumoriBackendTests` 检查执行证据。说话人真机测试需设置 `AEGINEXT_SPEAKER_TEST_WAV` 指向 30 秒、16 kHz 单声道 PCM WAV，`AEGINEXT_SPEAKER_TEST_SEGMENTATION` 指向 pyannote 3.0 模型，`AEGINEXT_SPEAKER_TEST_EMBEDDING` 指向 CAM++ 模型，`AEGINEXT_SPEAKER_TEST_BACKEND` 设为 `CoreML`、`Npu` 或 `Gpu`。运行 `dotnet test Tests/AegiNext.Desktop.Tests --filter FullyQualifiedName~SpeakerVoiceRuntimeTests` 比较声纹并验证所选阶段。跳过硬件测试的组合仍需在对应设备上验收。
+
 ```powershell
 pwsh -NoProfile -File ./build-native.ps1 -RunTests
 dotnet test Tests/AegiNext.SubtitleFormats.Tests -c Release

@@ -187,7 +187,22 @@ When opening a different project from an editor window, choose **Open in This Wi
 4. Ask your assistant to list open projects first, then specify the project and subtitle. It can extract audio or video, inspect timestamped frames, read ONNX timing boundaries, or edit timing, subtitles, tracks, styles, and effects. Changes appear in the selected window and can be undone in the workbench.
 5. For speech-to-text tasks, open **Settings → Speech analysis → Manage models… → Whisper transcription**. On **Available**, choose a model to **Download**, or **Import** a compatible whisper.cpp GGML model file. Enable **Show all models** to see additional variants. On **Installed**, select **Use model** to activate a model or choose its uninstall action.
 
-Choose **Whisper compute mode** on the **Speech analysis** settings page. **Automatic (prefer GPU)** tries Metal on Apple Silicon and Vulkan on Windows x64 with compatible drivers. It uses the CPU if the GPU is unavailable. **GPU only** reports a reason if GPU compute cannot start. **CPU only** runs transcription on the CPU. The next transcription uses the saved choice. The MCP result and `transcript.json` report the actual `computeBackend` and include `computeFallbackReason` after automatic fallback.
+### Local inference devices
+
+In **Settings → Speech analysis**, choose a device independently for **Koumori**, **Whisper** and **Speaker analysis**. Koumori also handles snapping and precise timing for speaker analysis. The speaker setting covers segmentation, voice training and extraction. Transcription always uses the Whisper setting.
+
+| Platform | Default order among available options |
+|---|---|
+| Apple silicon | Core ML acceleration → GPU → CPU |
+| Windows x64 | Intel or AMD NPU → GPU → CPU |
+
+**Default** shows the current first choice. Each engine checks the hardware, runtime and model it can use. Unavailable choices are disabled. Default mode can retry an unavailable backend on the next device. A manual choice reports a failure and stays selected. Existing CPU and GPU choices survive upgrades. Changes apply to subsequent requests and stay on this computer.
+
+On Mac, Core ML assigns work to the CPU, GPU and Neural Engine. Windows NPU mode requires evidence of execution on the NPU during the encoder or voice embedding stage. Other stages can use the CPU. Timing candidates or voice embeddings already in the cache can be reused without running that stage again.
+
+For Whisper, open **Manage models**, select an installed model and choose **Get accelerator** when offered. Review the source and size before confirming. You can cancel the transfer. Installation checks the download before replacing any files. The encoder is reusable offline. Custom models without a matching encoder can use CPU or a supported GPU. Neither device detection nor MCP downloads models.
+
+The MCP response and `transcript.json` report `computeBackend`, `computeFallbackReason` after fallback, and `encoderExecution` when a separate accelerator ran. The model and device can affect punctuation and timing.
 
 When calling tools directly, use `list_projects` to identify the open project session. Edits use its `expectedRevision` and a unique `requestId`. Long-running tools return a `jobId` and `instanceId` for `get_job`. `extract_media` returns local WAV or MP4 paths by default, `capture_frames` returns PNG frames with their actual times, and `transcribe_clip` returns text, project times, and the model used for the job. Switching models takes effect on the next transcription. Use `run_timing_analysis` to start Koumori ONNX analysis or `get_timing_result` to read existing results.
 

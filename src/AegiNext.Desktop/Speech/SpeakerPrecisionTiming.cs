@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using AegiNext.Application.Tasks;
+using AegiNext.Desktop.Inference;
 using AegiNext.Inference;
 using AegiNext.Koumori;
 using Microsoft.ML.OnnxRuntime;
@@ -49,7 +50,8 @@ internal sealed record SpeakerPrecisionTiming(string Mode, string? FallbackReaso
         KoumoriAnalyzer analyzer;
         try
         {
-            analyzer = await KoumoriAnalyzer.LoadWithBackendAsync(directory, request.KoumoriBackend, token).ConfigureAwait(false);
+            analyzer = await KoumoriAnalyzer.LoadWithBackendAsync(directory, request.KoumoriBackend, token,
+                InferencePreferences.CoreMLCacheDirectory).ConfigureAwait(false);
         }
         catch (Exception error) when (IsModelFailure(error))
         {

@@ -22,6 +22,8 @@ Select multiple rows in the subtitle list or clips in the timeline, right-click 
 
 ## Speech analysis
 
+Select [local inference devices](workbench.md#local-inference-devices) in **Settings → Speech analysis**. The first Core ML timing request can take longer while macOS compiles the encoder. Compiled files are cached by model and runtime version in `~/Library/Caches/AegiNext/Koumori`. The Whisper-small encoder used about 1.3 GB on one M5 Mac. For short clips, CPU may be faster.
+
 Open **View → Speech analysis**. It opens as a floating panel and can be docked in the workbench. With Koumori enabled, open **Automatic timing** and select **Start analysis** to detect speech intervals in the full audio track. Check the intervals to use, audition them, adjust the start and end times, then select **Add to new track**.
 
 During analysis, both tabs show the current stage and progress in the start button. Hover over the button or focus it with the keyboard to reveal **Cancel**.

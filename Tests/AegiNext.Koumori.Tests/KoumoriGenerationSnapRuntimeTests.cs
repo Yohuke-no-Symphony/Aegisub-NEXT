@@ -6,12 +6,7 @@ public sealed class KoumoriGenerationSnapRuntimeTests
     public async Task LiveSessionsCanInferAfterAllVerifiedModelBuffersAreCollected()
     {
         using var fixture = new KoumoriGenerationSnapTestPackage();
-        var (loaded, buffers) = await Task.Run(async () =>
-        {
-            var package = await KoumoriModelPackage.LoadAsync(fixture.DirectoryPath, default);
-            WeakReference[] inputs = [new(package.Model), new(package.EncoderModel), new(package.SnapModel)];
-            return (new KoumoriAnalyzer(package, default), inputs);
-        });
+        var (loaded, buffers) = await Task.Run(() => LoadSessions(fixture.DirectoryPath));
         await using var analyzer = loaded;
 
         for (var attempt = 0; attempt < 3 && buffers.Any(buffer => buffer.IsAlive); attempt++)
@@ -24,6 +19,14 @@ public sealed class KoumoriGenerationSnapRuntimeTests
         var result = await analyzer.AnalyzeAsync(new KoumoriTestAudioSource(new float[20000]));
         Assert.Equal(new KoumoriSegment(1600, 6400, 0.8f, 0), Assert.Single(result.Segments));
         Assert.Equal([2240L, 7200L], result.Boundaries.Select(boundary => boundary.Sample));
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static (KoumoriAnalyzer Analyzer, WeakReference[] Buffers) LoadSessions(string directory)
+    {
+        var package = KoumoriModelPackage.LoadAsync(directory, default).GetAwaiter().GetResult();
+        WeakReference[] inputs = [new(package.Model), new(package.EncoderModel), new(package.SnapModel)];
+        return (new(package, default), inputs);
     }
 
     [Theory]

@@ -30,7 +30,8 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
     {
     }
 
-    private KoumoriAnalyzer(KoumoriModelPackage package, InferenceBackend? preference, string? directory, CancellationToken cancellationToken)
+    private KoumoriAnalyzer(KoumoriModelPackage package, InferenceBackend? preference, string? directory,
+        CancellationToken cancellationToken, string? cacheDirectory = null)
     {
         // ONNX sessions consume the verified byte arrays synchronously. Retain only inference metadata.
         manifest = package.Manifest;
@@ -45,7 +46,7 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            network = new(package, preference, directory, cancellationToken);
+            network = new(package, preference, directory, cancellationToken, cacheDirectory);
         }
         catch
         {
@@ -110,11 +111,12 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
 
     /// <summary>Runs the core network on a selected device. Only a null preference permits ordered fallback.</summary>
     public static async Task<KoumoriAnalyzer> LoadWithBackendAsync(string modelDirectory, InferenceBackend? preference,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, string? cacheDirectory = null)
     {
         var package = await KoumoriModelPackage.LoadAsync(modelDirectory, cancellationToken).ConfigureAwait(false);
         var directory = Path.GetFullPath(modelDirectory);
-        return await Task.Run(() => new KoumoriAnalyzer(package, preference, directory, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => new KoumoriAnalyzer(package, preference, directory, cancellationToken, cacheDirectory),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

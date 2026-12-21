@@ -10,6 +10,8 @@
 | `src/AegiNext.Application` | Editing transactions, Undo/Redo, resource library storage and exchange, encoding preset files, subtitle imports and projection edits |
 | `src/AegiNext.SubtitleFormats` | ASS/SRT/TXT conversion, format diagnostics, ASS text projection, and subtitle timeline mapping |
 | `src/AegiNext.Rendering` | UI-independent Skia/HarfBuzz shaping, scene geometry, and linear F16 composition |
+| `src/AegiNext.Inference` | Device capabilities, fixed priorities, manual preferences, execution evidence, DXCore and installed Windows ML providers |
+| `src/AegiNext.Koumori` | Validated ONNX packages, timing and snap inference, provider selection and kernel trace checks |
 | `src/AegiNext.Media` | Probing, frame ownership, native adapters, playback/analysis, and preview |
 | `src/AegiNext.Export` | Encoding and hardware integration, worker protocol, native burn-in sessions and independent subtitle muxing |
 | `src/AegiNext.Desktop` | Avalonia workspace, panels, controls, menus, preferences, and platform hosts |

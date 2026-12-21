@@ -15,7 +15,7 @@ public sealed class OnnxBackendSession : IDisposable
     private bool verifiedGraph;
 
     /// <summary>Applies the backend to fresh session options. The caller retains ownership of the options.</summary>
-    public OnnxBackendSession(byte[] model, SessionOptions options, InferenceBackend backend, string stage)
+    public OnnxBackendSession(byte[] model, SessionOptions options, InferenceBackend backend, string stage, string? coreMLCache = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(options);
@@ -24,7 +24,7 @@ public sealed class OnnxBackendSession : IDisposable
         this.stage = stage;
         try
         {
-            provider = OnnxBackendProbe.Configure(backend, options);
+            provider = OnnxBackendProbe.Configure(backend, options, coreMLCache);
             if (backend != InferenceBackend.Cpu)
             {
                 profileDirectory = Directory.CreateTempSubdirectory("AegiNext-ort-");

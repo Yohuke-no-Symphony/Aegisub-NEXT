@@ -21,7 +21,7 @@ public static class OnnxBackendProbe
         return [Check(InferenceBackend.Npu), Check(InferenceBackend.CoreML), Check(InferenceBackend.Gpu), new(InferenceBackend.Cpu, true)];
     }
 
-    internal static string Configure(InferenceBackend backend, SessionOptions options)
+    internal static string Configure(InferenceBackend backend, SessionOptions options, string? coreMLCache = null)
     {
         if (backend == InferenceBackend.Cpu)
         {
@@ -42,11 +42,16 @@ public static class OnnxBackendProbe
             var providers = environment.GetAvailableProviders();
             if (backend == InferenceBackend.CoreML && providers.Contains(CORE_ML))
             {
-                options.AppendExecutionProvider("CoreML", new()
+                var settings = new Dictionary<string, string>
                 {
                     ["ModelFormat"] = "MLProgram",
                     ["MLComputeUnits"] = "ALL"
-                });
+                };
+                if (coreMLCache is not null)
+                {
+                    settings["ModelCacheDirectory"] = coreMLCache;
+                }
+                options.AppendExecutionProvider("CoreML", settings);
                 return CORE_ML;
             }
             if (backend == InferenceBackend.Gpu)

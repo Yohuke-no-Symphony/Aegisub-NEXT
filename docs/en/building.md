@@ -85,6 +85,8 @@ Ordinary development builds use `0.1.0-dev` when HEAD has no valid release tag o
 
 ## Run focused tests
 
+Run `dotnet test Tests/AegiNext.Inference.Tests` for the platform selection rules and `dotnet test Tests/AegiNext.Koumori.Tests --filter FullyQualifiedName~KoumoriBackendTests` for execution checks. For a real speaker test, set `AEGINEXT_SPEAKER_TEST_WAV` to a 30-second, 16 kHz mono PCM WAV, `AEGINEXT_SPEAKER_TEST_SEGMENTATION` to the pyannote 3.0 model, `AEGINEXT_SPEAKER_TEST_EMBEDDING` to the CAM++ model and `AEGINEXT_SPEAKER_TEST_BACKEND` to `CoreML`, `Npu` or `Gpu`. Run `dotnet test Tests/AegiNext.Desktop.Tests --filter FullyQualifiedName~SpeakerVoiceRuntimeTests` to compare voice identity and verify the selected stages. A skipped hardware test does not establish support.
+
 ```powershell
 pwsh -NoProfile -File ./build-native.ps1 -RunTests
 dotnet test Tests/AegiNext.SubtitleFormats.Tests -c Release

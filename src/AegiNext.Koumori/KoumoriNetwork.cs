@@ -9,6 +9,7 @@ internal sealed class KoumoriNetwork : IDisposable
     private readonly List<BackendCapability> candidates;
     private readonly InferenceBackend? preference;
     private readonly string? directory;
+    private readonly string? cacheDirectory;
     private readonly string file;
     private readonly string hash;
     private readonly string input;
@@ -16,10 +17,12 @@ internal sealed class KoumoriNetwork : IDisposable
     private readonly bool encoder;
     private OnnxBackendSession session;
 
-    internal KoumoriNetwork(KoumoriModelPackage package, InferenceBackend? preference, string? directory, CancellationToken token)
+    internal KoumoriNetwork(KoumoriModelPackage package, InferenceBackend? preference, string? directory, CancellationToken token,
+        string? cacheDirectory)
     {
         this.preference = preference;
         this.directory = directory;
+        this.cacheDirectory = cacheDirectory;
         var manifest = package.Manifest;
         encoder = manifest.SchemaVersion is 2 or 3;
         file = encoder ? manifest.EncoderFile! : manifest.ModelFile;
@@ -80,7 +83,10 @@ internal sealed class KoumoriNetwork : IDisposable
             try
             {
                 using var options = CreateOptions(encoder);
-                return new(model, options, backend, encoder ? "encoder" : "generation");
+                var cache = backend == InferenceBackend.CoreML && cacheDirectory is not null
+                    ? Path.Combine(cacheDirectory, OrtEnv.Instance().GetVersionString(), hash)
+                    : null;
+                return new(model, options, backend, encoder ? "encoder" : "generation", cache);
             }
             catch (InferenceBackendException error) when (preference is null && backend != InferenceBackend.Cpu)
             {

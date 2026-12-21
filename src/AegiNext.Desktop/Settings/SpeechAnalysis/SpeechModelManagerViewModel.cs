@@ -2,6 +2,7 @@ using AegiNext.Application.Speakers;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings.Speakers;
+using AegiNext.Inference;
 using AegiNext.Mcp.Protocol;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Material.Icons;
@@ -28,6 +29,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     private bool rebuildingRows;
     private bool disposed;
     private CancellationTokenSource? operation;
+    private CancellationTokenSource? encoderCheck;
     private Task transfer = Task.CompletedTask;
     private Task encoderProbe = Task.CompletedTask;
     private WhisperAccelerationPackage? encoder;
@@ -99,6 +101,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                 return;
             }
             selectedModel = null;
+            encoderCheck?.Cancel();
             SetError(null);
             RefreshCategory(value);
             SelectDefaultTab();
@@ -172,7 +175,11 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         RefreshActions();
     }
 
-    internal void Cancel() => operation?.Cancel();
+    internal void Cancel()
+    {
+        operation?.Cancel();
+        encoderCheck?.Cancel();
+    }
 
     internal void SelectInstalledTab() => SelectedTab = INSTALLED_TAB;
 
@@ -377,6 +384,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         }
         if (category.IsWhisper)
         {
+            encoderCheck?.Cancel();
             encoder = null;
             if (dialogOpen && category == selectedCategory &&
                 category.Installed.FirstOrDefault(entry => entry.IsActive) is { Whisper.IsLocal: false } current)
@@ -386,7 +394,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task<WhisperAccelerationPackage?> FindInstallableEncoderAsync()
+    private async Task<WhisperAccelerationPackage?> FindInstallableEncoderAsync(CancellationToken token)
     {
         var package = findEncoder(whisper);
         if (!checkAvailability || package is null)
@@ -394,30 +402,44 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             return package;
         }
         var expected = package.Variant == McpWhisperEncoder.COREML
-            ? AegiNext.Inference.InferenceBackend.CoreML : AegiNext.Inference.InferenceBackend.Npu;
+            ? InferenceBackend.CoreML : InferenceBackend.Npu;
         var capability = McpWhisperRuntime.GetCapabilities(whisper).FirstOrDefault(item => item.Backend == expected);
         if (capability?.CanInstall == true)
         {
             return package;
         }
         return capability?.IsAvailable == true &&
-            !await WhisperAccelerationAssets.VerifyAsync(whisper, package.Model, package.Variant, CancellationToken.None).ConfigureAwait(false)
+            !await WhisperAccelerationAssets.VerifyAsync(whisper, package.Model, package.Variant, token).ConfigureAwait(false)
             ? package : null;
     }
 
     private async Task ProbeEncoderAsync(SpeechModelEntry current)
     {
+        using var check = new CancellationTokenSource();
+        encoderCheck = check;
         WhisperAccelerationPackage? package;
         try
         {
-            package = await Task.Run(FindInstallableEncoderAsync);
+            package = await Task.Run(() => FindInstallableEncoderAsync(check.Token), check.Token);
+        }
+        catch (OperationCanceledException) when (check.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
                                          or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
         {
             return;
         }
-        if (!disposed && dialogOpen && selectedCategory.Installed.Contains(current) && package?.Model == current.Whisper)
+        finally
+        {
+            if (encoderCheck == check)
+            {
+                encoderCheck = null;
+            }
+        }
+        if (!check.IsCancellationRequested && !disposed && dialogOpen &&
+            selectedCategory.Installed.Contains(current) && package?.Model == current.Whisper)
         {
             encoder = package;
             OnPropertyChanged(nameof(CanInstallEncoder));

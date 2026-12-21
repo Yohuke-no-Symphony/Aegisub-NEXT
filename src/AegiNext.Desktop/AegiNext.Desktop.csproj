@@ -5,6 +5,7 @@
     <AssemblyName>aegi-next</AssemblyName>
     <Product>AegiNext</Product>
     <ApplicationIcon>Assets/AppIcon.ico</ApplicationIcon>
+    <WindowsMlCatalogVersion>2.5.103</WindowsMlCatalogVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -44,8 +45,12 @@
     </None>
   </ItemGroup>
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
-    <PackageDownload Include="Microsoft.Windows.AI.MachineLearning" Version="[2.5.103]" />
-    <Content Include="$(NuGetPackageRoot)microsoft.windows.ai.machinelearning/2.5.103/runtimes/win-x64/native/Microsoft.Windows.AI.MachineLearning.dll"
+    <PackageDownload Include="Microsoft.Windows.AI.MachineLearning" Version="[$(WindowsMlCatalogVersion)]" />
+    <Content Include="$(NuGetPackageRoot)microsoft.windows.ai.machinelearning/$(WindowsMlCatalogVersion)/license.txt"
+             Link="licenses/WindowsML/LICENSE-WindowsML.txt" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(NuGetPackageRoot)microsoft.windows.ai.machinelearning/$(WindowsMlCatalogVersion)/ThirdPartyNotices.txt"
+             Link="licenses/WindowsML/NOTICE-WindowsML.txt" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(NuGetPackageRoot)microsoft.windows.ai.machinelearning/$(WindowsMlCatalogVersion)/runtimes/win-x64/native/Microsoft.Windows.AI.MachineLearning.dll"
              Link="Microsoft.Windows.AI.MachineLearning.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="../../scripts/build/AegiNext.Companions.targets" />

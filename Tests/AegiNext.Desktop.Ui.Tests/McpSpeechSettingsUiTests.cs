@@ -350,6 +350,48 @@ public sealed class McpSpeechSettingsUiTests
         Assert.Equal(InferenceBackend.Cpu, InferencePreferences.Read(directory, InferenceEngine.Speaker));
     }
 
+    [AvaloniaFact]
+    public async Task HardwareWithoutAProviderCannotBeSelectedInTheDeviceCombo()
+    {
+        using var environment = new UiTestEnvironment();
+        var window = new SettingsWindow(new()) { Width = 860, Height = 700 };
+        try
+        {
+            window.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath, probe: _ =>
+                [new(InferenceBackend.Cpu, true), new(InferenceBackend.Gpu, false, "provider_unavailable")]);
+            window.SelectPage(SettingsPage.KOUMORI);
+            window.Show();
+            await window.ViewModel.SpeechAnalysis.Completion.WaitAsync(timeout);
+            var row = UiTestActions.Find<InferenceDeviceRow>(window, "WhisperComputeRow");
+            var combo = UiTestActions.Find<ComboBox>(row, "InferenceDeviceCombo");
+            var initial = combo.SelectedItem;
+            combo.BringIntoView();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            combo.IsDropDownOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            foreach (var index in new[] { 1, 2 })
+            {
+                var unavailable = Assert.IsType<ComboBoxItem>(combo.ContainerFromIndex(index));
+                Assert.False(unavailable.IsEnabled);
+                ClickCenter(unavailable);
+                Assert.Same(initial, combo.SelectedItem);
+            }
+            combo.IsDropDownOpen = false;
+            combo.Focus();
+            window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            window.KeyRelease(Key.Down, RawInputModifiers.None, PhysicalKey.None, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(Assert.IsType<InferenceDeviceChoice>(combo.SelectedItem).IsEnabled);
+        }
+        finally
+        {
+            window.Close();
+            await window.CloseCompletion.WaitAsync(timeout);
+        }
+    }
+
     private static Button ModelButton(Window dialog, string name, string id)
     {
         dialog.UpdateLayout();
