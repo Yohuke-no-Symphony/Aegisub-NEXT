@@ -30,6 +30,19 @@ public sealed class SpeakerInferenceBackendTests
         Assert.Equal(training, restored.Training);
     }
 
+    [Theory]
+    [InlineData("native log without a newline ")]
+    [InlineData("native log\r\n")]
+    public void BackendFailureRemainsRecognizableAfterNativeDiagnostics(string prefix)
+    {
+        var error = prefix + SpeakerInferenceWorker.BACKEND_ERROR_PREFIX + "incompatible operator\r\n";
+        var failure = Assert.Throws<InferenceBackendException>(() =>
+            SpeakerWorkerClient.RequireWorkerSuccess(SpeakerInferenceWorker.BACKEND_FAILURE, error));
+        Assert.Equal("incompatible operator", failure.Message);
+        Assert.Throws<InvalidOperationException>(() => SpeakerWorkerClient.RequireWorkerSuccess(1, error));
+        SpeakerWorkerClient.RequireWorkerSuccess(0, prefix);
+    }
+
     [Fact]
     public async Task OnlyAutomaticModeRetriesAnUnverifiedStage()
     {

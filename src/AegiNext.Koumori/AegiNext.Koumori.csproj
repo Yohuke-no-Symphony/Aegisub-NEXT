@@ -1,11 +1,23 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>AegiNext.Koumori</RootNamespace>
+    <WindowsMlVersion>2.6.93</WindowsMlVersion>
+    <WindowsMlRoot>$(NuGetPackageRoot)/microsoft.windows.ai.machinelearning/$(WindowsMlVersion)</WindowsMlRoot>
+    <WindowsMlNative>$(WindowsMlRoot)/runtimes/win-x64/native</WindowsMlNative>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../AegiNext.Inference/AegiNext.Inference.csproj" />
     <ProjectReference Include="../AegiNext.Core/AegiNext.Core.csproj" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Condition="'$(RuntimeIdentifier)' != 'win-x64'" />
     <InternalsVisibleTo Include="AegiNext.Koumori.Tests" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <!-- Windows ML 2.6.93 supplies ONNX Runtime 1.30.1 with DirectML. Match its API without importing a second native runtime. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" />
+    <PackageDownload Include="Microsoft.Windows.AI.MachineLearning" Version="[$(WindowsMlVersion)]" />
+    <Content Include="$(WindowsMlNative)/onnxruntime.dll;$(WindowsMlNative)/DirectML.dll;$(WindowsMlNative)/Microsoft.Windows.AI.MachineLearning.dll"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="IfDifferent" CopyToPublishDirectory="IfDifferent" />
+    <Content Include="$(WindowsMlRoot)/license.txt" Link="licenses/WindowsML/LICENSE-WindowsML.txt" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(WindowsMlRoot)/ThirdPartyNotices.txt" Link="licenses/WindowsML/NOTICE-WindowsML.txt" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -67,6 +67,24 @@ internal static class SpeakerWorkerClient
         }
     }
 
+    internal static void RequireWorkerSuccess(int exitCode, string standardError)
+    {
+        if (exitCode == 0)
+        {
+            return;
+        }
+        if (exitCode == SpeakerInferenceWorker.BACKEND_FAILURE)
+        {
+            var marker = standardError.LastIndexOf(SpeakerInferenceWorker.BACKEND_ERROR_PREFIX, StringComparison.Ordinal);
+            if (marker >= 0)
+            {
+                var start = marker + SpeakerInferenceWorker.BACKEND_ERROR_PREFIX.Length;
+                throw new InferenceBackendException(standardError[start..].Trim());
+            }
+        }
+        throw new InvalidOperationException($"Speaker analysis failed ({exitCode}). {standardError.Trim()}");
+    }
+
     internal static void RequireExecution(SpeakerInferenceRequest request, SpeakerInferenceOutput output)
     {
         var backend = request.Backend ?? throw new InvalidDataException("Missing requested speaker backend.");
@@ -115,21 +133,7 @@ internal static class SpeakerWorkerClient
         var worker = await MediaToolProcess.RunAsync(executable, ["--speaker-analysis-worker", input], timeout, 65536, 262144,
             cancellationToken, directory, captureStandardOutput: false,
             monitor: new(inactivityTimeout, OnStandardOutputLine: ObserveWorker)).ConfigureAwait(false);
-        if (worker.ExitCode == SpeakerInferenceWorker.BACKEND_FAILURE)
-        {
-            using var lines = new StringReader(worker.StandardError);
-            while (lines.ReadLine() is { } line)
-            {
-                if (line.StartsWith(SpeakerInferenceWorker.BACKEND_ERROR_PREFIX, StringComparison.Ordinal))
-                {
-                    throw new InferenceBackendException(line[SpeakerInferenceWorker.BACKEND_ERROR_PREFIX.Length..]);
-                }
-            }
-        }
-        if (worker.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"Speaker analysis failed ({worker.ExitCode}). {worker.StandardError.Trim()}");
-        }
+        RequireWorkerSuccess(worker.ExitCode, worker.StandardError);
         var outputPath = Path.Combine(directory, SpeakerInferenceWorker.OUTPUT);
         SpeakerInferenceOutput output;
         await using (var report = File.OpenRead(outputPath))

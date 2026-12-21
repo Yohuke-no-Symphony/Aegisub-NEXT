@@ -7,6 +7,19 @@ namespace AegiNext.Koumori.Tests;
 /// <summary>Exercises device availability, real session evidence and upgrade compatibility.</summary>
 public sealed class KoumoriBackendTests
 {
+    /// <summary>Windows builds must carry the matching DirectML runtime even on CPU-only build agents.</summary>
+    [Fact]
+    public void WindowsRuntimeIncludesDirectML()
+    {
+        if (System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier != "win-x64")
+        {
+            return;
+        }
+
+        Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, "DirectML.dll")));
+        Assert.Contains("DmlExecutionProvider", OrtEnv.Instance().GetAvailableProviders());
+    }
+
     /// <summary>Only the stages actually run for each package version can report execution.</summary>
     [Theory]
     [InlineData(1)]

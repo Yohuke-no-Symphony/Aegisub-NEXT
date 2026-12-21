@@ -16,6 +16,11 @@ internal sealed class SpeakerOnnxEncoder : IDisposable
     internal SpeakerOnnxEncoder(string model, InferenceBackend backend)
     {
         using var options = new SessionOptions { IntraOpNumThreads = 2 };
+        if (backend == InferenceBackend.Gpu && OperatingSystem.IsWindows())
+        {
+            // CAM++ uses ceil-mode pooling on variable-length audio. DirectML rejects partial final windows.
+            options.AddSessionConfigEntry("session.name_based_layer_assignment", "CPU(/cam_layer/AveragePool)");
+        }
         network = new(File.ReadAllBytes(model), options, backend, SpeakerExecution.EMBEDDING);
         try
         {
