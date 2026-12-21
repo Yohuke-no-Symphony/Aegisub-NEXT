@@ -30,6 +30,7 @@ public sealed partial class SpeechAnalysisSettingsView : UserControl
         finally
         {
             models.CloseDialog();
+            (DataContext as SpeechAnalysisSettingsViewModel)?.RefreshModelDevices();
         }
     }
 }

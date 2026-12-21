@@ -4,5 +4,7 @@ internal enum McpSpeechComputeMode
 {
     AUTO,
     CPU,
-    GPU
+    GPU,
+    COREML,
+    NPU
 }

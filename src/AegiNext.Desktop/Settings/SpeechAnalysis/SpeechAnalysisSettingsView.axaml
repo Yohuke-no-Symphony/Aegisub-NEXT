@@ -29,19 +29,8 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <controls:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.McpSpeechComputeMode}" SeparatorThickness="0">
-            <ComboBox Name="WhisperComputeModeCombo" ItemsSource="{Binding WhisperCompute.Modes}"
-                      SelectedItem="{Binding WhisperCompute.SelectedMode, Mode=TwoWay}"
-                      AutomationProperties.Name="{Loc Key=Settings.McpSpeechComputeMode}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="speech:WhisperComputeModeChoice">
-                  <TextBlock Text="{Binding Label}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-          </controls:PropertyRowControl>
-          <TextBlock Name="WhisperComputeError" Text="{Binding WhisperCompute.Error}" IsVisible="{Binding WhisperCompute.HasError}"
-                     Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" />
+          <speech:InferenceDeviceRow Name="WhisperComputeRow" DataContext="{Binding WhisperCompute}" />
+          <speech:InferenceDeviceRow Name="SpeakerComputeRow" DataContext="{Binding SpeakerCompute}" />
         </StackPanel>
       </Border>
     </StackPanel>

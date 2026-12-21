@@ -1,5 +1,6 @@
 using System.Globalization;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings.SpeechAnalysis;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -13,6 +14,21 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
         new(KoumoriModelSource.BUNDLED), new(KoumoriModelSource.MANUAL)
     ];
     private KoumoriPreferences preferences;
+    private InferenceDeviceViewModel? compute;
+
+    public bool HasCompute => Compute is not null;
+    public InferenceDeviceViewModel? Compute
+    {
+        get => compute;
+        internal set
+        {
+            if (SetProperty(ref compute, value))
+            {
+                OnPropertyChanged(nameof(HasCompute));
+            }
+        }
+    }
+    internal string ResolvedModelDirectory => preferences.ResolvedModelDirectory;
     private string maximumSnapMillisecondsText;
     private string modelDirectoryText;
     private bool invalidDistance;
@@ -143,6 +159,7 @@ public sealed class KoumoriSettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(IsManualModel));
         OnPropertyChanged(nameof(Error));
         ApplyModelDirectoryCommand.NotifyCanExecuteChanged();
+        Compute?.Refresh();
     }
 
     private void Apply(KoumoriPreferences value)

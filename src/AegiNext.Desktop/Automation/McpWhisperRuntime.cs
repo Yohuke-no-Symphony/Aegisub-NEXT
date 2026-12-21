@@ -22,7 +22,7 @@ internal static class McpWhisperRuntime
 
     internal static McpWhisperTranscriber CreateTranscriber() => new(FindExecutable(), FindAccelerator(), RunAsync);
 
-    private static (string Path, string Backend)? FindAccelerator()
+    internal static (string Path, string Backend)? FindAccelerator()
     {
         if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
         {

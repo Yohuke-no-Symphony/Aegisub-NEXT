@@ -49,7 +49,7 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
         try
         {
             using var stream = OpenForRead(ComputeModePath);
-            if (stream.Length is < 3 or > 4)
+            if (stream.Length is not (3 or 4 or 6))
             {
                 return McpSpeechComputeMode.AUTO;
             }
@@ -59,6 +59,8 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
             {
                 "cpu" => McpSpeechComputeMode.CPU,
                 "gpu" => McpSpeechComputeMode.GPU,
+                "coreml" => McpSpeechComputeMode.COREML,
+                "npu" => McpSpeechComputeMode.NPU,
                 _ => McpSpeechComputeMode.AUTO
             };
         }
@@ -75,6 +77,8 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
             McpSpeechComputeMode.AUTO => "auto",
             McpSpeechComputeMode.CPU => "cpu",
             McpSpeechComputeMode.GPU => "gpu",
+            McpSpeechComputeMode.COREML => "coreml",
+            McpSpeechComputeMode.NPU => "npu",
             _ => throw new ArgumentOutOfRangeException(nameof(mode))
         };
         return McpSettingsFile.WritePrivateFileAsync(ComputeModePath, Encoding.UTF8.GetBytes(value), cancellationToken);

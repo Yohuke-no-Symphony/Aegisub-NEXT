@@ -1,3 +1,5 @@
+using AegiNext.Inference;
+using AegiNext.Desktop.Inference;
 using System.Security.Cryptography;
 using System.Text.Json;
 using AegiNext.Desktop.Automation;
@@ -256,20 +258,23 @@ public sealed class McpSpeechSettingsUiTests
         var window = new SettingsWindow(new()) { Width = 860, Height = 580 };
         try
         {
-            window.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath);
+            window.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath, probe: _ =>
+                [new(InferenceBackend.Gpu, true), new(InferenceBackend.Cpu, true)]);
             window.SelectPage(SettingsPage.KOUMORI);
             window.Show();
+            await window.ViewModel.SpeechAnalysis.Completion.WaitAsync(timeout);
             Dispatcher.UIThread.RunJobs();
 
-            var settings = Assert.IsType<WhisperComputeSettingsViewModel>(window.ViewModel.SpeechAnalysis.WhisperCompute);
-            var combo = UiTestActions.Find<ComboBox>(window, "WhisperComputeModeCombo");
-            var automatic = Assert.IsType<WhisperComputeModeChoice>(combo.SelectedItem);
-            Assert.Equal(McpSpeechComputeMode.AUTO, automatic.Mode);
+            var settings = Assert.IsType<InferenceDeviceViewModel>(window.ViewModel.SpeechAnalysis.WhisperCompute);
+            var combo = UiTestActions.Find<ComboBox>(UiTestActions.Find<InferenceDeviceRow>(window, "WhisperComputeRow"), "InferenceDeviceCombo");
+            var automatic = Assert.IsType<InferenceDeviceChoice>(combo.SelectedItem);
+            Assert.Null(automatic.Mode);
+            Assert.Contains("GPU", automatic.Label);
             Assert.Null(Assert.Single(combo.GetVisualAncestors().OfType<PropertyRowControl>()).Actions);
             Assert.False(Directory.Exists(store.DirectoryPath));
 
-            var gpu = Assert.Single(combo.Items.Cast<WhisperComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.GPU);
-            Assert.Equal("GPU only", gpu.Label);
+            var gpu = Assert.Single(combo.Items.Cast<InferenceDeviceChoice>(), mode => mode.Mode == InferenceBackend.Gpu);
+            Assert.Equal("GPU", gpu.Label);
             var computeModePath = Path.Combine(store.DirectoryPath, "compute-mode");
             Directory.CreateDirectory(computeModePath);
             SelectChoice(window, combo, gpu);
@@ -281,12 +286,12 @@ public sealed class McpSpeechSettingsUiTests
             SelectChoice(window, combo, gpu);
             Localization.SetLanguage("zh-CN");
             Assert.Same(gpu, combo.SelectedItem);
-            Assert.Equal("仅 GPU", gpu.Label);
+            Assert.Equal("GPU", gpu.Label);
             await settings.Completion.WaitAsync(timeout);
             Assert.Null(settings.Error);
             Assert.Equal(McpSpeechComputeMode.GPU, store.ReadComputeMode());
 
-            var cpu = Assert.Single(combo.Items.Cast<WhisperComputeModeChoice>(), mode => mode.Mode == McpSpeechComputeMode.CPU);
+            var cpu = Assert.Single(combo.Items.Cast<InferenceDeviceChoice>(), mode => mode.Mode == InferenceBackend.Cpu);
             combo.SelectedItem = automatic;
             combo.SelectedItem = cpu;
             Assert.Same(cpu, settings.SelectedMode);
@@ -307,14 +312,42 @@ public sealed class McpSpeechSettingsUiTests
             reopened.ViewModel.SpeechAnalysis.Attach(environment.DirectoryPath);
             reopened.SelectPage(SettingsPage.KOUMORI);
             reopened.Show();
-            var combo = UiTestActions.Find<ComboBox>(reopened, "WhisperComputeModeCombo");
-            var selected = Assert.IsType<WhisperComputeModeChoice>(combo.SelectedItem);
-            Assert.Equal(McpSpeechComputeMode.CPU, selected.Mode);
+            var combo = UiTestActions.Find<ComboBox>(UiTestActions.Find<InferenceDeviceRow>(reopened, "WhisperComputeRow"), "InferenceDeviceCombo");
+            var selected = Assert.IsType<InferenceDeviceChoice>(combo.SelectedItem);
+            Assert.Equal(InferenceBackend.Cpu, selected.Mode);
         }
         finally
         {
             reopened.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task UnavailableDevicesStayDisabledAndPreviousSelectionsSurvive()
+    {
+        using var environment = new UiTestEnvironment();
+        var directory = environment.DirectoryPath;
+        var store = new McpSpeechModelStore(directory);
+        await store.SaveComputeModeAsync(McpSpeechComputeMode.GPU, CancellationToken.None);
+        using var page = new SpeechAnalysisSettingsViewModel(new());
+        page.Attach(directory, probe: _ => [new(InferenceBackend.Cpu, true)]);
+        await page.Completion.WaitAsync(timeout);
+        var whisper = page.WhisperCompute!;
+        Assert.Equal(InferenceBackend.Gpu, whisper.SelectedMode.Mode);
+        Assert.False(whisper.SelectedMode.IsEnabled);
+        Assert.True(whisper.HasError);
+        foreach (var row in page.Devices.Where(device => device != whisper))
+        {
+            var unavailable = row.Modes.First(mode => mode.Mode == InferenceBackend.Gpu);
+            row.SelectedMode = unavailable;
+            Assert.Null(row.SelectedMode.Mode);
+            row.SelectedMode = row.Modes.First(mode => mode.Mode == InferenceBackend.Cpu);
+        }
+        page.RefreshLanguage();
+        await page.Completion.WaitAsync(timeout);
+        Assert.Equal(McpSpeechComputeMode.GPU, store.ReadComputeMode());
+        Assert.Equal(InferenceBackend.Cpu, InferencePreferences.Read(directory, InferenceEngine.Koumori));
+        Assert.Equal(InferenceBackend.Cpu, InferencePreferences.Read(directory, InferenceEngine.Speaker));
     }
 
     private static Button ModelButton(Window dialog, string name, string id)

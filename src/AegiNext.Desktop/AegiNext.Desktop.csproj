@@ -13,6 +13,7 @@
     <InternalsVisibleTo Include="AegiNext.Desktop.Tests" />
     <InternalsVisibleTo Include="AegiNext.Desktop.Ui.Tests" />
     <InternalsVisibleTo Include="AegiNext.Preview.Benchmarks" />
+    <ProjectReference Include="../AegiNext.Inference/AegiNext.Inference.csproj" />
     <ProjectReference Include="../AegiNext.Media/AegiNext.Media.csproj" />
     <ProjectReference Include="../AegiNext.Koumori/AegiNext.Koumori.csproj" />
     <ProjectReference Include="../AegiNext.Export/AegiNext.Export.csproj" />
@@ -41,6 +42,11 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </None>
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <PackageDownload Include="Microsoft.Windows.AI.MachineLearning" Version="[2.5.103]" />
+    <Content Include="$(NuGetPackageRoot)microsoft.windows.ai.machinelearning/2.5.103/runtimes/win-x64/native/Microsoft.Windows.AI.MachineLearning.dll"
+             Link="Microsoft.Windows.AI.MachineLearning.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="../../scripts/build/AegiNext.Companions.targets" />
   <Import Project="../../scripts/build/AegiNext.SpeakerRuntime.targets" />

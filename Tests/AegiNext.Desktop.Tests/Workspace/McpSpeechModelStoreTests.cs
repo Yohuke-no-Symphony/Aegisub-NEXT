@@ -10,6 +10,24 @@ namespace AegiNext.Desktop.Tests.Workspace;
 
 public sealed class McpSpeechModelStoreTests
 {
+    [Theory]
+    [InlineData("auto")]
+    [InlineData("cpu")]
+    [InlineData("gpu")]
+    [InlineData("npu")]
+    [InlineData("coreml")]
+    public async Task ComputePreferencePersistsIndependentlyOfAvailableDevices(string value)
+    {
+        using var temporary = new TemporaryWorkbenchDirectory();
+        var store = new McpSpeechModelStore(temporary.Path);
+        var mode = Enum.Parse<McpSpeechComputeMode>(value, ignoreCase: true);
+
+        await store.SaveComputeModeAsync(mode, CancellationToken.None);
+
+        Assert.Equal(value, await File.ReadAllTextAsync(Path.Combine(store.DirectoryPath, "compute-mode")));
+        Assert.Equal(mode, new McpSpeechModelStore(temporary.Path).ReadComputeMode());
+    }
+
     [Fact]
     public async Task InvalidComputeModeUsesAutomaticAndCanceledSaveKeepsThePreviousMode()
     {

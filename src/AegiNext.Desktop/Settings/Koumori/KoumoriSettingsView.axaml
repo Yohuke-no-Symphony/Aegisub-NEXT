@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:koumori="using:AegiNext.Desktop.Settings.Koumori" xmlns:inputs="using:AegiNext.Desktop.Controls"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:speech="using:AegiNext.Desktop.Settings.SpeechAnalysis"
              x:Class="AegiNext.Desktop.Settings.Koumori.KoumoriSettingsView"
              x:DataType="koumori:KoumoriSettingsViewModel" Classes="business-surface">
   <Border Classes="card settings-group">
@@ -10,6 +11,8 @@
         <ToggleSwitch Name="KoumoriEnabledSwitch" Classes="settings-switch" IsChecked="{Binding Enabled, Mode=TwoWay}"
                       AutomationProperties.Name="{Loc Key=Koumori.Enable}" />
       </common:PropertyRowControl>
+      <speech:InferenceDeviceRow Name="KoumoriComputeRow" DataContext="{Binding Compute}"
+                                 IsVisible="{Binding $parent[koumori:KoumoriSettingsView].DataContext.HasCompute}" />
       <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Koumori.ModelSource}">
         <ComboBox Name="KoumoriModelSourceCombo" ItemsSource="{Binding ModelSources}"
                   SelectedItem="{Binding SelectedModelSource, Mode=TwoWay}"

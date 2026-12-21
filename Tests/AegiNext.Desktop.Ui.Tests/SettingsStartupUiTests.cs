@@ -172,7 +172,7 @@ public sealed class SettingsStartupUiTests
                         var speech = UiTestActions.Find<SpeechAnalysisSettingsView>(window, "SpeechAnalysisView");
                         Assert.Same(window.ViewModel.SpeechAnalysis, speech.DataContext);
                         Assert.Same(window.ViewModel.SpeechAnalysis.WhisperCompute?.SelectedMode,
-                            UiTestActions.Find<ComboBox>(speech, "WhisperComputeModeCombo").SelectedItem);
+                            UiTestActions.Find<ComboBox>(UiTestActions.Find<InferenceDeviceRow>(speech, "WhisperComputeRow"), "InferenceDeviceCombo").SelectedItem);
                     }
                 }
                 foreach (var page in Enum.GetValues<EffectLibraryPage>())

@@ -3,6 +3,7 @@
     <RootNamespace>AegiNext.Koumori</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../AegiNext.Inference/AegiNext.Inference.csproj" />
     <ProjectReference Include="../AegiNext.Core/AegiNext.Core.csproj" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
     <InternalsVisibleTo Include="AegiNext.Koumori.Tests" />

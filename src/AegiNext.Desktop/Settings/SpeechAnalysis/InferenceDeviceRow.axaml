@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:AegiNext.Desktop.Controls.Common"
+             xmlns:speech="using:AegiNext.Desktop.Settings.SpeechAnalysis"
+             x:Class="AegiNext.Desktop.Settings.SpeechAnalysis.InferenceDeviceRow"
+             x:DataType="speech:InferenceDeviceViewModel">
+  <StackPanel>
+    <controls:PropertyRowControl Classes="setting-row" Header="{Binding Header}">
+      <ComboBox Name="InferenceDeviceCombo" ItemsSource="{Binding Modes}"
+                SelectedItem="{Binding SelectedMode, Mode=TwoWay}" AutomationProperties.Name="{Binding Header}">
+        <ComboBox.ItemContainerTheme>
+          <ControlTheme TargetType="ComboBoxItem" BasedOn="{StaticResource WorkbenchComboBoxItemTheme}"
+                        x:DataType="speech:InferenceDeviceChoice">
+            <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+            <Setter Property="ToolTip.Tip" Value="{Binding Reason}" />
+          </ControlTheme>
+        </ComboBox.ItemContainerTheme>
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="speech:InferenceDeviceChoice">
+            <TextBlock Text="{Binding Label}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </controls:PropertyRowControl>
+    <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}"
+               Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

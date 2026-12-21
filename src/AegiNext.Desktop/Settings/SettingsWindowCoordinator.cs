@@ -142,7 +142,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.ViewModel.ColorTags.ConfirmLeaveAsync = () => dialogs!.ConfirmColorTagChangesAsync();
         window.ViewModel.Mcp.ConfirmSkillReplacementAsync = dialogs!.ConfirmMcpSkillReplacementAsync;
         window.ViewModel.Mcp.PresentOperationError = window.ShowOperationErrorAsync;
-        if (window.ViewModel.SpeechAnalysis.WhisperCompute is { } compute)
+        foreach (var compute in window.ViewModel.SpeechAnalysis.Devices)
         {
             compute.PresentSaveFailure = message => window.ShowOperationErrorAsync(message);
         }
@@ -183,7 +183,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         window.ViewModel.Mcp.ConfirmSkillReplacementAsync = null;
         window.ViewModel.Mcp.PresentOperationError = null;
         window.ViewModel.ColorTags.PresentSaveFailure = null;
-        if (window.ViewModel.SpeechAnalysis.WhisperCompute is { } compute)
+        foreach (var compute in window.ViewModel.SpeechAnalysis.Devices)
         {
             compute.PresentSaveFailure = null;
         }

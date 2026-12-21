@@ -1,5 +1,6 @@
 using AegiNext.Application.Speakers;
 using AegiNext.Desktop.Automation;
+using AegiNext.Inference;
 using AegiNext.Desktop.Settings.Koumori;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -16,18 +17,41 @@ public sealed class SpeechAnalysisSettingsViewModel : ObservableObject, IDisposa
     public KoumoriSettingsViewModel Koumori { get; }
     public SpeechModelManagerViewModel? Models { get; private set; }
     public bool HasModelManagement => Models is not null;
-    public WhisperComputeSettingsViewModel? WhisperCompute { get; private set; }
-    internal Task Completion => Task.WhenAll(WhisperCompute?.Completion ?? Task.CompletedTask, Models?.Completion ?? Task.CompletedTask);
+    public InferenceDeviceViewModel? WhisperCompute { get; private set; }
+    public InferenceDeviceViewModel? SpeakerCompute { get; private set; }
+    internal IEnumerable<InferenceDeviceViewModel> Devices =>
+        new[] { WhisperCompute, SpeakerCompute, Koumori.Compute }.OfType<InferenceDeviceViewModel>();
+    internal Task Completion => Task.WhenAll(Devices.Select(device => device.Completion).Append(Models?.Completion ?? Task.CompletedTask));
 
     internal void Attach(string preferencesDirectory, Func<IReadOnlyList<SpeakerVoiceProfile>>? voices = null,
-        Action? embeddingChanged = null)
+        Action? embeddingChanged = null, Func<InferenceEngine, IReadOnlyList<BackendCapability>>? probe = null)
     {
         var whisper = new McpSpeechModelStore(preferencesDirectory);
-        WhisperCompute = new(whisper);
+        IReadOnlyList<BackendCapability> Capabilities(InferenceEngine engine) =>
+            probe?.Invoke(engine) ?? engine switch
+            {
+                InferenceEngine.Whisper =>
+                [
+                    new(InferenceBackend.Gpu, InferenceHardware.HasGpu && McpWhisperRuntime.FindAccelerator() is not null),
+                    new(InferenceBackend.Cpu, McpWhisperRuntime.FindExecutable() is not null)
+                ],
+                _ => [new(InferenceBackend.Cpu, true)]
+            };
+
+        WhisperCompute = new(preferencesDirectory, InferenceEngine.Whisper, () => Capabilities(InferenceEngine.Whisper));
+        SpeakerCompute = new(preferencesDirectory, InferenceEngine.Speaker, () => Capabilities(InferenceEngine.Speaker));
+        Koumori.Compute = new(preferencesDirectory, InferenceEngine.Koumori, () => Capabilities(InferenceEngine.Koumori));
+        OnPropertyChanged(nameof(SpeakerCompute));
         Models = new(whisper, new(preferencesDirectory), voices, embeddingChanged);
         OnPropertyChanged(nameof(WhisperCompute));
         OnPropertyChanged(nameof(Models));
         OnPropertyChanged(nameof(HasModelManagement));
+    }
+
+    internal void RefreshModelDevices()
+    {
+        WhisperCompute?.Refresh();
+        SpeakerCompute?.Refresh();
     }
 
     internal Task CancelOperations()
@@ -40,7 +64,10 @@ public sealed class SpeechAnalysisSettingsViewModel : ObservableObject, IDisposa
     {
         Koumori.RefreshLanguage();
         Models?.RefreshLanguage();
-        WhisperCompute?.RefreshLanguage();
+        foreach (var device in Devices)
+        {
+            device.RefreshLanguage();
+        }
     }
 
     /// <inheritdoc />
