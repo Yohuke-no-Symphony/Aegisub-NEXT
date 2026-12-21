@@ -375,6 +375,8 @@ public sealed class McpSpeechSettingsUiTests
             {
                 var unavailable = Assert.IsType<ComboBoxItem>(combo.ContainerFromIndex(index));
                 Assert.False(unavailable.IsEnabled);
+                Assert.True(ToolTip.GetShowOnDisabled(unavailable));
+                Assert.False(string.IsNullOrWhiteSpace(Assert.IsType<string>(ToolTip.GetTip(unavailable))));
                 ClickCenter(unavailable);
                 Assert.Same(initial, combo.SelectedItem);
             }

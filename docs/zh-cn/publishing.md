@@ -128,7 +128,7 @@ Spectre 的固定版本上游许可证和包声明保存在 `scripts/publish/lic
 
 Apple 芯片版还会构建 `tools/whisper-cli-coreml`，并关闭编码器内部的静默回退。Windows x64 可额外打包两个 Whisper 程序。Intel 版将 `AEGINEXT_WHISPER_OPENVINO_ROOT` 设为 OpenVINO SDK 根目录或解压后的 Windows x64 OpenVINO wheel 根目录。AMD 版将 `AEGINEXT_WHISPER_FLEXMLRT_ROOT` 设为包含 `share/cmake/FlexmlRT` 的 SDK 根目录。使用绝对路径、包含 `IDXCoreAdapter1` 的 Windows SDK，以及允许再分发的厂商 SDK。发布前逐项检查依赖、许可证和目标设备上的执行结果。未配置 SDK 时跳过对应程序，应用会禁用该选项。
 
-Windows ML 通过 `Microsoft.Windows.AI.MachineLearning` 中的目录库发现本地提供程序。桌面应用继续使用自己的 ONNX Runtime。Koumori 和说话人推理需要兼容的已安装执行提供程序，或随应用分发的匹配插件。模型下载只包含数据。
+Windows x64 包使用 `Microsoft.Windows.AI.MachineLearning` 提供的 ONNX Runtime、DirectML 和执行提供程序目录。托管绑定版本需与原生 API 匹配。sherpa 的独立运行库保留在 `tools/sherpa-onnx/` 下。Koumori 和声纹提取通过 DirectML 使用 GPU。NPU 推理需要本机已安装或随应用分发的兼容执行提供程序。模型下载只包含数据。
 
 `publish.ps1` 和 `release.ps1` 自动检查仓库根目录的 `models/koumori/`。目录不存在或仅含 README 时跳过；存在 `manifest.json` 时，按 schema 1/2/3 校验运行文件及 SHA-256，并只复制清单、其引用的 ONNX 文件、前端/解码配置，以及 schema 2/3 的编码器原始许可证。checkpoint、README 和训练资料不进入发布包。目录已有 ONNX 或前端配置却缺少清单，或清单无效、引用文件缺失、摘要不符时，发布失败。
 
@@ -136,7 +136,7 @@ Windows 将模型放入 `AegiNext/models/koumori/`，macOS 放入 `AegiNext.app/
 
 构建和 clean 仍不处理模型。开发运行需手动将模型放到桌面程序输出目录下的 `models/koumori/`，也可以在自动打轴设置中选择“手动指定”，直接使用已有模型目录。未包含模型的发布包同样支持手动目录；若在发布完成后自行把模型加入 macOS `.app`，需重新签名并验证应用。
 
-Koumori 支持 `win-x64` 与 `osx-arm64`。schema 1/2/3 分别包含 4/7/8 个运行文件；schema 3 增加 `snap-model.onnx`，自动生成与吸附共用编码器并使用独立输出图。手动部署也需保留完整运行模型包；运行时加载仍会检查模型契约与 SHA-256 摘要。新版运行库兼容三种格式，旧运行库不能加载 schema 3；回滚旧程序时也需恢复兼容的模型包。自动打轴设置默认选择“内置”；未放入内置模型时，请先补齐模型或改用手动目录再分析。CPU 推理固定使用 ONNX Runtime 1.31.0，其 Apple Silicon 原生库要求 macOS 14.0 及以上；随应用部署该库时，整个应用包的最低版本也随之提高。Windows 与 macOS 的原生运行验收仍须分别执行。
+Koumori 支持 `win-x64` 与 `osx-arm64`。schema 1/2/3 分别包含 4/7/8 个运行文件；schema 3 增加 `snap-model.onnx`，自动生成与吸附共用编码器并使用独立输出图。手动部署也需保留完整运行模型包；运行时加载仍会检查模型契约与 SHA-256 摘要。新版运行库兼容三种格式，旧运行库不能加载 schema 3；回滚旧程序时也需恢复兼容的模型包。自动打轴设置默认选择“内置”；未放入内置模型时，请先补齐模型或改用手动目录再分析。macOS 版固定使用 ONNX Runtime 1.31.0，其 Apple Silicon 原生库要求 macOS 14.0 及以上；随应用部署该库时，整个应用包的最低版本也随之提高。Windows 与 macOS 的原生运行验收仍须分别执行。
 
 Koumori `2026.12.12.1` 是本轮训练的声学候选。选出的 Whisper-small 上下文候选 `2026.12.12.1-context` 使用 schema 2 模型包，可供手动试用。在同一验证集上，上下文分支的区间 F1@50 ms 从 25.95% 升至 33.01%。此次语料包含 95 条音频，归为 93 个独立来源组，训练、验证和测试分别使用 75、9 和 11 条音频。训练集含 12,030 个已校字幕区间，已校音频覆盖约 14.83 小时。ONNX 导出通过了数值一致性和文件摘要校验。试用时，在 AegiNext 的自动打轴设置中选择“手动指定”，指向完整候选模型目录。参见 [Koumori 训练流程](https://github.com/Yohuke-no-Symphony/Aegisub-NEXT-Koumori-Model/blob/33757ceb4c41ae143b4fada8a42f2b992e302183/README.zh-CN.md#3-分析与一键训练)。
 

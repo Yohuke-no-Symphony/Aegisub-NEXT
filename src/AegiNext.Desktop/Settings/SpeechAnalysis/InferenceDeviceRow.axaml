@@ -12,6 +12,7 @@
                         x:DataType="speech:InferenceDeviceChoice">
             <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
             <Setter Property="ToolTip.Tip" Value="{Binding Reason}" />
+            <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
           </ControlTheme>
         </ComboBox.ItemContainerTheme>
         <ComboBox.ItemTemplate>

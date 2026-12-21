@@ -8,7 +8,7 @@ Run the commands from the repository root with **PowerShell 7.2+**. On macOS, se
 
 Native builds need CMake, Ninja, a compiler, the shared FFmpeg SDK, and SDL3. macOS uses Homebrew and the Apple SDK; Windows uses Scoop and x64 MinGW. Versions are defined in `ffmpeg-toolchain.json` and native dependency manifests; a CLI-only FFmpeg distribution is insufficient. Current media locks are FFmpeg 9.1 and SDL3 3.4.16.
 
-Run the installer on first use or after dependency locks change. It prepares SDKs under `.dependencies/<RID>/<name>/<version>/`, installs missing tools, and caches pinned Whisper sources. On macOS it prepares FFmpeg, SDL3, and the HDR SDKs. On Windows it prepares the Gyan FFmpeg shared SDK, SDL3 MinGW SDK, MSVC x64 CRT, and the LunarG SDK and Visual Studio 2022 x64 C++ Build Tools used to publish Vulkan Whisper. Ordinary builds use the prepared project SDKs and system tools.
+Run the installer on first use or after dependency locks change. It prepares SDKs under `.dependencies/<RID>/<name>/<version>/`, installs missing tools, and caches pinned Whisper sources. On macOS it prepares FFmpeg, SDL3, and the HDR SDKs. On Windows it prepares the Gyan FFmpeg shared SDK, SDL3 MinGW SDK, MSVC x64 CRT, and the LunarG SDK and Visual Studio 2022 x64 C++ Build Tools used to build Vulkan Whisper. Ordinary builds use the prepared project SDKs and system tools.
 
 On Windows, `install-dependency.ps1` defaults to `-Installer nsis` and checks for NSIS 3.11 or later. If needed, it installs `extras/nsis` through Scoop. To use an existing compiler, pass the path to `makensis.exe` with `-NsisPath`.
 
@@ -19,7 +19,7 @@ pwsh -NoProfile -File ./build-native.ps1
 
 To try Nano Installer, run `pwsh -NoProfile -File ./install-dependency.ps1 -Installer nano`. This skips NSIS setup and checks for Nano Installer without installing it. A missing compiler on PATH produces a warning. An invalid explicit `-NanoInstallerPath` causes an error. Pass `-Installer nano` again when [publishing](publishing.md#windows-installer).
 
-The native build produces Release decoder, audio, and export libraries by default. On macOS it also builds HDR. The output in `artifacts/native/<RID>/Release/` can be reused by `release.ps1 -SkipBuild`. Use `-Configuration Debug` for the debug libraries and CPU Whisper, and `-RunTests` to run the corresponding native tests.
+The native build produces Release decoder, audio, and export libraries by default. On macOS it also builds HDR. The output in `artifacts/native/<RID>/Release/` can be reused by `release.ps1 -SkipBuild`. Use `-Configuration Debug` for the debug libraries, and `-RunTests` to run the corresponding native tests.
 
 The first source build downloads and compiles dependencies; `-Jobs` controls parallelism. Archives are verified against SHA256 and cached in `.dependencies/downloads/`. Installation receipts record recipe fingerprints and file checksums. Repeated installs reuse valid SDKs and repair managed SDKs when damaged or outdated. Staging, backups, validation, and rollback protect existing SDKs; retry recovers interrupted replacements. Failed build logs and sources remain under `.dependencies/.work/`. Unmanaged SDK directories and system library installations are preserved. The entire `.dependencies/` tree is ignored by Git.
 
@@ -55,7 +55,9 @@ pwsh -NoProfile -File ./build-native.ps1 -Configuration Debug
 
 Then run `AegiNext.Desktop` in Debug. Managed builds in dotnet and Rider reuse the native output for the matching configuration. On macOS, the native Debug build stages `ffmpeg` and `ffprobe` from the selected SDK. The desktop and CLI Debug builds link them into their `tools/` directories, preserving the SDK's dynamic library layout. For ANX1001 or ANX1002, run `build-native.ps1` for the matching configuration and rebuild the managed app.
 
-The Debug native build prepares the pinned CPU version of `whisper-cli` for MCP transcription. The desktop build copies it into `tools/`. Install or select the model in MCP settings.
+Run `build-native.ps1` with the same configuration as the desktop project. Both Debug and Release prepare CPU Whisper plus Vulkan on Windows x64 or Metal on Apple silicon. The desktop build puts the tools in `tools/`. Windows builds also restore DirectML and ONNX Runtime through NuGet for Koumori and speaker embeddings. No Rider environment overrides are needed.
+
+If a previous build provided only CPU Whisper, rerun the native build and rebuild the desktop app. In **Settings → Speech analysis**, hover over a disabled device to see why it is unavailable. Select an installed model for each engine.
 
 ## Build options
 

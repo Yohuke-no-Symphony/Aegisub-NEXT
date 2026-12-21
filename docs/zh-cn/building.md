@@ -8,7 +8,7 @@
 
 原生构建需要 CMake、Ninja、编译器、共享 FFmpeg SDK 和 SDL3。macOS 使用 Homebrew 与 Apple SDK，Windows 使用 Scoop 和 x64 MinGW。版本由 `ffmpeg-toolchain.json` 及原生依赖清单定义，只有命令行工具的 FFmpeg 包不够；当前媒体锁定 FFmpeg 9.1、SDL3 3.4.16。
 
-首次使用或锁定版本更新后，运行一键安装。它在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备 SDK，补齐缺失的工具，并缓存 Whisper 的锁定源码。macOS 会准备 FFmpeg、SDL3 和 HDR SDK。Windows 会准备 Gyan FFmpeg 共享开发包、SDL3 MinGW 开发包、MSVC x64 CRT，以及发布 Vulkan 版 Whisper 所需的 LunarG SDK 和 Visual Studio 2022 x64 C++ Build Tools。普通构建使用现有的系统工具和项目 SDK。
+首次使用或锁定版本更新后，运行一键安装。它在项目的 `.dependencies/<RID>/<库名>/<版本>/` 准备 SDK，补齐缺失的工具，并缓存 Whisper 的锁定源码。macOS 会准备 FFmpeg、SDL3 和 HDR SDK。Windows 会准备 Gyan FFmpeg 共享开发包、SDL3 MinGW 开发包、MSVC x64 CRT，以及构建 Vulkan 版 Whisper 所需的 LunarG SDK 和 Visual Studio 2022 x64 C++ Build Tools。普通构建使用现有的系统工具和项目 SDK。
 
 在 Windows 上，`install-dependency.ps1` 默认使用 `-Installer nsis`，检查 NSIS 版本是否达到 3.11。缺少工具时，脚本会通过 Scoop 安装 `extras/nsis`。已有编译器时，可用 `-NsisPath` 指定 `makensis.exe` 的路径。
 
@@ -19,7 +19,7 @@ pwsh -NoProfile -File ./build-native.ps1
 
 要试用 Nano Installer，请运行 `pwsh -NoProfile -File ./install-dependency.ps1 -Installer nano`。脚本会跳过 NSIS，检查 Nano Installer 是否可用。Nano Installer 需自行安装。PATH 中找不到编译器时会提示，显式传入的 `-NanoInstallerPath` 无效时会报错。[打包](publishing.md#windows-安装包)时也要传入 `-Installer nano`。
 
-原生构建默认生成 Release 版解码、音频和导出库。macOS 同时构建 HDR 模块。产物位于 `artifacts/native/<RID>/Release/`，可通过 `release.ps1 -SkipBuild` 直接复用。使用 `-Configuration Debug` 构建调试用原生库和 CPU 版 Whisper，用 `-RunTests` 运行相应的原生测试。
+原生构建默认生成 Release 版解码、音频和导出库。macOS 同时构建 HDR 模块。产物位于 `artifacts/native/<RID>/Release/`，可通过 `release.ps1 -SkipBuild` 直接复用。使用 `-Configuration Debug` 构建调试用原生库，用 `-RunTests` 运行相应的原生测试。
 
 首次源码构建需要下载和编译，`-Jobs` 控制并行数。下载包按 SHA256 校验后保存在 `.dependencies/downloads/`，安装记录保存配方指纹和文件校验值；重复执行复用有效 SDK，受管理的损坏或过期 SDK 会重新准备。安装采用临时目录、替换前备份和验证失败回滚，中断后重试可恢复已有备份；失败日志和源码保留在 `.dependencies/.work/`。不覆盖未带项目安装记录的手动 SDK，也不卸载或切换系统库版本。整个 `.dependencies/` 不提交 Git。
 
@@ -55,7 +55,9 @@ pwsh -NoProfile -File ./build-native.ps1 -Configuration Debug
 
 随后以 Debug 运行 `AegiNext.Desktop`。dotnet 和 Rider 的托管构建复用对应配置的原生产物。macOS 的原生 Debug 构建暂存所选 SDK 的 `ffmpeg` 和 `ffprobe`，随后桌面应用和 CLI 的托管 Debug 构建会在各自的 `tools/` 输出目录创建工具链接。这些链接保留 SDK 的动态库布局。遇到 ANX1001 或 ANX1002 时，用 `build-native.ps1` 重新构建对应配置的原生库，再重建托管程序。
 
-Debug 原生构建会准备 MCP 转录所需的锁定版本 CPU `whisper-cli`，桌面构建将其复制到 `tools/`。在 MCP 设置中安装或选择模型。
+运行 `build-native.ps1` 时，选择和桌面项目一致的配置。Debug 和 Release 都会准备 CPU 版 Whisper，Windows x64 还会构建 Vulkan 版，Apple 芯片 Mac 会构建 Metal 版。桌面构建会将工具放入 `tools/`。Windows 构建还会通过 NuGet 还原 Koumori 与声纹提取所需的 DirectML 和 ONNX Runtime，无需在 Rider 中配置环境变量。
+
+如果之前只构建过 CPU 版 Whisper，请重新运行原生构建，再重新构建桌面程序。进入**设置 → 语音分析**，将鼠标悬停在灰色选项上可查看原因。为各引擎选择已安装的模型。
 
 ## 构建选项
 
