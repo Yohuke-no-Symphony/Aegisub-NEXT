@@ -15,6 +15,9 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     private const int AVAILABLE_TAB = 1;
     private readonly McpSpeechModelStore whisper;
     private readonly SpeakerModelStore speakers;
+    private readonly bool checkAvailability;
+    private readonly Func<McpSpeechModelStore, WhisperAccelerationPackage?> findEncoder;
+    private readonly Func<McpSpeechModelStore, WhisperAccelerationPackage, IProgress<McpSpeechTransferProgress>, CancellationToken, Task> installEncoder;
     private readonly Func<IReadOnlyList<SpeakerVoiceProfile>>? voices;
     private readonly Action? embeddingChanged;
     private SpeechModelCategory selectedCategory;
@@ -25,18 +28,26 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     private bool rebuildingRows;
     private bool disposed;
     private CancellationTokenSource? operation;
+    private Task transfer = Task.CompletedTask;
+    private Task encoderProbe = Task.CompletedTask;
+    private WhisperAccelerationPackage? encoder;
     private McpSpeechTransferProgress progress;
     private string? operationKey;
     private string? errorKey;
     private string? errorDetail;
 
     internal SpeechModelManagerViewModel(McpSpeechModelStore whisper, SpeakerModelStore speakers,
-        Func<IReadOnlyList<SpeakerVoiceProfile>>? voices = null, Action? embeddingChanged = null)
+        Func<IReadOnlyList<SpeakerVoiceProfile>>? voices = null, Action? embeddingChanged = null,
+        Func<McpSpeechModelStore, WhisperAccelerationPackage?>? findEncoder = null,
+        Func<McpSpeechModelStore, WhisperAccelerationPackage, IProgress<McpSpeechTransferProgress>, CancellationToken, Task>? installEncoder = null)
     {
         this.whisper = whisper;
         this.speakers = speakers;
         this.voices = voices;
         this.embeddingChanged = embeddingChanged;
+        this.findEncoder = findEncoder ?? WhisperAccelerationAssets.ForActiveModel;
+        checkAvailability = findEncoder is null;
+        this.installEncoder = installEncoder ?? WhisperAccelerationAssets.InstallAsync;
         Categories =
         [
             new("Settings.WhisperTranscription", MaterialIconKind.FormatText),
@@ -58,6 +69,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     public bool IsAvailableTab => SelectedTab == AVAILABLE_TAB;
     public bool CanShowAllModels => IsAvailableTab && selectedCategory.IsWhisper;
     public bool CanDownload => CanManage && IsAvailableTab && selectedModel is not null;
+    public bool CanInstallEncoder => CanManage && !IsAvailableTab && selectedCategory.IsWhisper && encoder is not null;
     public bool CanImport => CanManage && IsAvailableTab && (selectedCategory.IsWhisper || selectedModel is not null);
     public string EmptyMessage => Localization.Get(IsAvailableTab ? "Settings.McpSpeechNoAvailableModels" : "Settings.SpeechModelsEmptyInstalled");
     public string? Error => errorKey is null ? null : Localization.Format(errorKey, errorDetail ?? string.Empty);
@@ -73,7 +85,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                 ? Localization.Format("Settings.McpSpeechSpeedMb", progress.BytesPerSecond / 1_000_000d)
                 : Localization.Format("Settings.McpSpeechSpeedKb", progress.BytesPerSecond / 1_000d));
 
-    internal Task Completion { get; private set; } = Task.CompletedTask;
+    internal Task Completion => Task.WhenAll(transfer, encoderProbe);
     internal string DirectoryPath => selectedCategory.IsWhisper ? whisper.DirectoryPath : speakers.DirectoryPath;
     private bool CanManage => !disposed && dialogOpen && !IsBusy;
 
@@ -173,6 +185,16 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             : Task.FromResult(false);
     }
 
+    internal WhisperAccelerationPackage? EncoderFor(SpeechModelEntry item) =>
+        CanInstallEncoder && item.IsActive && item.Whisper == encoder?.Model && selectedCategory.Installed.Contains(item) ? encoder : null;
+
+    internal Task<bool> InstallEncoderAsync(SpeechModelEntry item, WhisperAccelerationPackage package)
+    {
+        return EncoderFor(item) == package
+            ? RunAsync(SpeechModelOperation.TRANSFER, (token, report) => installEncoder(whisper, package, report, token))
+            : Task.FromResult(false);
+    }
+
     internal Task<bool> ImportAsync(SpeechModelEntry? target, IReadOnlyList<string> files)
     {
         if (!CanImport || !ReferenceEquals(target, selectedModel))
@@ -246,7 +268,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     {
         var request = new CancellationTokenSource();
         var task = RunCoreAsync(request, kind, work);
-        Completion = task;
+        transfer = task;
         return task;
     }
 
@@ -303,6 +325,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                     RefreshRows();
                     UpdateProgress(default);
                     RefreshActions();
+                    await encoderProbe;
                 }
             }
 
@@ -352,6 +375,53 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                 ShowError(exception, category.IsWhisper);
             }
         }
+        if (category.IsWhisper)
+        {
+            encoder = null;
+            if (dialogOpen && category == selectedCategory &&
+                category.Installed.FirstOrDefault(entry => entry.IsActive) is { Whisper.IsLocal: false } current)
+            {
+                encoderProbe = Task.WhenAll(encoderProbe, ProbeEncoderAsync(current));
+            }
+        }
+    }
+
+    private async Task<WhisperAccelerationPackage?> FindInstallableEncoderAsync()
+    {
+        var package = findEncoder(whisper);
+        if (!checkAvailability || package is null)
+        {
+            return package;
+        }
+        var expected = package.Variant == McpWhisperEncoder.COREML
+            ? AegiNext.Inference.InferenceBackend.CoreML : AegiNext.Inference.InferenceBackend.Npu;
+        var capability = McpWhisperRuntime.GetCapabilities(whisper).FirstOrDefault(item => item.Backend == expected);
+        if (capability?.CanInstall == true)
+        {
+            return package;
+        }
+        return capability?.IsAvailable == true &&
+            !await WhisperAccelerationAssets.VerifyAsync(whisper, package.Model, package.Variant, CancellationToken.None).ConfigureAwait(false)
+            ? package : null;
+    }
+
+    private async Task ProbeEncoderAsync(SpeechModelEntry current)
+    {
+        WhisperAccelerationPackage? package;
+        try
+        {
+            package = await Task.Run(FindInstallableEncoderAsync);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException
+                                         or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+        {
+            return;
+        }
+        if (!disposed && dialogOpen && selectedCategory.Installed.Contains(current) && package?.Model == current.Whisper)
+        {
+            encoder = package;
+            OnPropertyChanged(nameof(CanInstallEncoder));
+        }
     }
 
     private void SelectDefaultTab()
@@ -397,6 +467,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(CanOpen));
         OnPropertyChanged(nameof(CanDownload));
+        OnPropertyChanged(nameof(CanInstallEncoder));
         OnPropertyChanged(nameof(CanImport));
         OnPropertyChanged(nameof(CloseLabel));
     }

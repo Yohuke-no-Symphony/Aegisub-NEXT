@@ -127,6 +127,8 @@
     "Settings.InferenceNoModel": "Select an installed model first.",
     "Settings.InferenceIncompatible": "This model has no compatible encoder.",
     "Settings.InferenceInstall": "Install the encoder in Manage models.",
+    "Settings.McpSpeechInstallEncoder": "Get accelerator",
+    "Settings.McpSpeechInstallEncoderPrompt": "Download and install {1} ({2}) for {0}? Continue only if you trust the source below.",
     "Settings.McpSpeechComputeMode": "Whisper device",
     "Settings.McpSpeechComputeAuto": "Default ({0})",
     "Settings.McpSpeechComputeCpu": "CPU",

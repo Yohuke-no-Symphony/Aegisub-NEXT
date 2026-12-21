@@ -91,6 +91,12 @@
                         <Button Name="SpeechActivateModel" VerticalAlignment="Center" IsVisible="{Binding CanActivate}"
                                 Height="{StaticResource WorkbenchControlHeight}"
                                 Click="OnActivate" CommandParameter="{Binding}" Content="{Loc Key=Settings.SpeakerModelsActivate}" />
+                        <Grid IsVisible="{Binding IsActive}">
+                          <Button Name="SpeechInstallEncoder" VerticalAlignment="Center"
+                                  IsVisible="{Binding $parent[speech:SpeechModelManagerWindow].DataContext.CanInstallEncoder}"
+                                  Height="{StaticResource WorkbenchControlHeight}"
+                                  Click="OnInstallEncoder" CommandParameter="{Binding}" Content="{Loc Key=Settings.McpSpeechInstallEncoder}" />
+                        </Grid>
                         <Button Name="SpeechRemoveModel" Grid.Column="1" Classes="icon-button"
                                 Width="{StaticResource WorkbenchControlHeight}" Height="{StaticResource WorkbenchControlHeight}"
                                 VerticalAlignment="Center" Padding="0" Click="OnUninstall" CommandParameter="{Binding}"

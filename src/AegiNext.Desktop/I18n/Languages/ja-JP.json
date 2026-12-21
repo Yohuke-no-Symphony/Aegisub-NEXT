@@ -156,6 +156,8 @@
     "Settings.InferenceNoModel": "インストール済みのモデルを選択してください。",
     "Settings.InferenceIncompatible": "このモデルには対応するエンコーダーがありません。",
     "Settings.InferenceInstall": "モデル管理でエンコーダーをインストールしてください。",
+    "Settings.McpSpeechInstallEncoder": "高速化パック取得",
+    "Settings.McpSpeechInstallEncoderPrompt": "{0} 用の {1}（{2}）をダウンロードしてインストールしますか？以下の提供元を信頼できる場合のみ続行してください。",
     "Settings.McpSpeechComputeMode": "Whisper の計算デバイス",
     "Settings.McpSpeechComputeAuto": "既定（{0}）",
     "Settings.McpSpeechComputeCpu": "CPU",

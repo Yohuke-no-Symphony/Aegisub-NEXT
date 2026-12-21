@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using AegiNext.Inference;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Processes;
 
@@ -20,10 +21,65 @@ internal static class McpWhisperRuntime
     internal static string? FindExecutable() => FindExecutable(OperatingSystem.IsWindows() ? "whisper-cli.exe" : "whisper-cli",
         "AEGINEXT_WHISPER_PATH");
 
-    internal static McpWhisperTranscriber CreateTranscriber() => new(FindExecutable(), FindAccelerator(), RunAsync);
+    internal static McpWhisperTranscriber CreateTranscriber(McpSpeechModelStore store, McpSpeechModel model) =>
+        new(FindExecutable(), FindAccelerator(), RunAsync, FindEncoder(store, model));
 
-    internal static (string Path, string Backend)? FindAccelerator()
+    internal static IReadOnlyList<BackendCapability> GetCapabilities(McpSpeechModelStore store)
     {
+        var results = new List<BackendCapability>();
+        if (FindEncoder(store, store.ReadActiveModel()) is { } encoder)
+        {
+            results.Add(encoder.Capability);
+        }
+        var gpu = FindAccelerator() is not null;
+        var cpu = FindExecutable() is not null;
+        results.Add(new(InferenceBackend.Gpu, gpu, gpu ? null : InferenceHardware.HasGpu ? "gpu_runtime_unavailable" : "hardware_unavailable"));
+        results.Add(new(InferenceBackend.Cpu, cpu, cpu ? null : "speech_runtime_unavailable"));
+        return results;
+    }
+
+    private static McpWhisperEncoder? FindEncoder(McpSpeechModelStore store, McpSpeechModel? model)
+    {
+        string variant;
+        string? executable;
+        InferenceBackend backend;
+        if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+        {
+            backend = InferenceBackend.CoreML;
+            variant = McpWhisperEncoder.COREML;
+            executable = FindExecutable("whisper-cli-coreml", "AEGINEXT_WHISPER_COREML_PATH");
+        }
+        else if (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64)
+        {
+            backend = InferenceBackend.Npu;
+            variant = InferenceHardware.HasIntelNpu ? McpWhisperEncoder.OPENVINO : McpWhisperEncoder.VITISAI;
+            executable = InferenceHardware.HasIntelNpu || InferenceHardware.HasAmdNpu
+                ? FindExecutable($"whisper-{variant}/whisper-cli-{variant}.exe", $"AEGINEXT_WHISPER_{variant.ToUpperInvariant()}_PATH")
+                : null;
+        }
+        else
+        {
+            return null;
+        }
+
+        if (executable is null || model is null || !store.IsPresent(model))
+        {
+            var reason = backend == InferenceBackend.Npu && !InferenceHardware.HasNpu
+                ? "hardware_unavailable" : executable is null ? "speech_encoder_unavailable" : "speech_model_missing";
+            return new(string.Empty, variant, new(backend, false, reason), _ => Task.FromResult(false));
+        }
+
+        return new(executable, variant, WhisperAccelerationAssets.GetCapability(store, model, variant),
+            token => WhisperAccelerationAssets.VerifyAsync(store, model, variant, token));
+    }
+
+    private static (string Path, string Backend)? FindAccelerator()
+    {
+        if (!InferenceHardware.HasGpu)
+        {
+            return null;
+        }
+
         if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
         {
             var metal = FindExecutable("whisper-cli-metal", "AEGINEXT_WHISPER_GPU_PATH");

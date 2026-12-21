@@ -1,4 +1,5 @@
 using System.Buffers;
+using AegiNext.Inference;
 using System.Text.Json;
 using AegiNext.Mcp.Protocol;
 
@@ -16,6 +17,7 @@ internal sealed record McpSpeechTranscript(string Language, long StartTimeUs, lo
     public string? ModelId { get; init; }
     public string? ModelName { get; init; }
     public string? ComputeBackend { get; init; }
+    public StageExecution? EncoderExecution { get; init; }
     public string? ComputeFallbackReason { get; init; }
 
     internal IReadOnlyList<McpSpeechSegment> TakeInlineSegments(bool includeTokens)

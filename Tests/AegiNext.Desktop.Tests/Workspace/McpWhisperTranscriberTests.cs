@@ -1,4 +1,5 @@
 using AegiNext.Desktop.Automation;
+using AegiNext.Inference;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Processes;
 
@@ -7,6 +8,116 @@ namespace AegiNext.Desktop.Tests.Workspace;
 public sealed class McpWhisperTranscriberTests
 {
     private static readonly TimeSpan timeout = TimeSpan.FromSeconds(10);
+
+    [Theory]
+    [InlineData("coreml", "coreml")]
+    [InlineData("openvino", "npu-openvino")]
+    [InlineData("vitisai", "npu-vitisai")]
+    public async Task EncoderRunsBeforeGpuAndReportsItsActualExecution(string variant, string backend)
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        var engine = Create("vulkan", (executable, arguments) =>
+        {
+            Assert.Equal("encoder", executable);
+            Assert.Contains("--no-gpu", arguments);
+            Assert.DoesNotContain("--no-prints", arguments);
+            Assert.Equal(variant == "openvino", arguments.Contains("--ov-e-device"));
+            Assert.Equal(variant == "openvino", arguments.Contains("NPU"));
+            WriteResult(directory, arguments);
+            return new(0, string.Empty, $"aeginext-whisper: encoded {variant}\r\n");
+        }, Encoder(variant));
+
+        var automatic = await ExecuteAsync(engine, McpSpeechComputeMode.AUTO, directory);
+        var forced = await ExecuteAsync(engine, variant == "coreml" ? McpSpeechComputeMode.COREML : McpSpeechComputeMode.NPU, directory);
+
+        Assert.Equal(backend, automatic.ComputeBackend);
+        Assert.Equal(backend, forced.ComputeBackend);
+        Assert.Equal(new StageExecution("whisper.encoder", variant == "coreml" ? InferenceBackend.CoreML : InferenceBackend.Npu,
+            variant, true), forced.EncoderExecution);
+        Assert.Equal(forced.EncoderExecution, automatic.EncoderExecution);
+        Assert.Null(automatic.ComputeFallbackReason);
+    }
+
+    [Theory]
+    [InlineData("openvino", "whisper_ctx_init_openvino_encoder: OpenVINO model loaded")]
+    [InlineData("coreml", "whisper_init_state: Core ML model loaded")]
+    [InlineData("vitisai", "aeginext-whisper: encoded openvino")]
+    public async Task LoadingOrRunningAnotherEncoderCannotSatisfyManualSelection(string variant, string log)
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        var engine = Create("vulkan", (program, args) =>
+        {
+            Assert.Equal("encoder", program);
+            WriteResult(directory, args);
+            return new(0, string.Empty, log);
+        }, Encoder(variant));
+
+        var mode = variant == "coreml" ? McpSpeechComputeMode.COREML : McpSpeechComputeMode.NPU;
+        var error = await Assert.ThrowsAsync<McpOperationException>(() => ExecuteAsync(engine, mode, directory));
+
+        Assert.Equal("speech_encoder_unverified", error.Code);
+    }
+
+    [Fact]
+    public async Task AutomaticModeDiscardsUnverifiedOutputBeforeRetryingOnGpu()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        var calls = new List<string>();
+        var engine = Create("metal", (program, args) =>
+        {
+            calls.Add(program);
+            WriteResult(directory, args);
+            return program == "encoder"
+                ? new(0, string.Empty, "whisper_init_state: Core ML model loaded")
+                : new(0, string.Empty, "whisper_model_load: MTL0 total size = 1 MB\nwhisper_backend_init_gpu: using MTL0 backend\n");
+        }, Encoder("coreml"));
+
+        var execution = await ExecuteAsync(engine, McpSpeechComputeMode.AUTO, directory);
+
+        Assert.Equal(["encoder", "gpu"], calls);
+        Assert.Equal("metal", execution.ComputeBackend);
+        Assert.Equal("speech_encoder_unverified", execution.ComputeFallbackReason);
+        Assert.EndsWith("raw-gpu.json", execution.TranscriptPath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InvalidAccelerationAssetsAbortBeforeAnyBackendRuns()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        var calls = new List<string>();
+        var engine = Create(null, (program, args) =>
+        {
+            calls.Add(program);
+            WriteResult(directory, args);
+            return new(0, string.Empty, string.Empty);
+        }, Encoder("openvino", verified: false));
+
+        await Assert.ThrowsAsync<McpOperationException>(() => ExecuteAsync(engine, McpSpeechComputeMode.NPU, directory));
+        await Assert.ThrowsAsync<McpOperationException>(() => ExecuteAsync(engine, McpSpeechComputeMode.COREML, directory));
+        var error = await Assert.ThrowsAsync<McpOperationException>(() => ExecuteAsync(engine, McpSpeechComputeMode.AUTO, directory));
+        Assert.Equal("speech_encoder_assets_invalid", error.Code);
+        Assert.Empty(calls);
+    }
+
+    [Fact]
+    public async Task BatchRequiresACompletedEncoderPredictionForEveryInput()
+    {
+        using var directory = new TemporaryWorkbenchDirectory();
+        var engine = Create(null, (program, _) =>
+        {
+            Assert.Equal("encoder", program);
+            File.WriteAllText(Path.Combine(directory.Path, "first-openvino.json"), "{}");
+            File.WriteAllText(Path.Combine(directory.Path, "second-openvino.json"), "{}");
+            return new(0, string.Empty, "aeginext-whisper: encoded openvino\n");
+        }, Encoder("openvino"));
+
+        var error = await Assert.ThrowsAsync<McpOperationException>(() => engine.TranscribeBatchAsync(McpSpeechComputeMode.NPU,
+            ["--file", "first.wav", "--file", "second.wav"], directory.Path,
+            [Path.Combine(directory.Path, "first"), Path.Combine(directory.Path, "second")], timeout, timeout,
+            _ => { }, CancellationToken.None));
+
+        Assert.Equal("speech_encoder_unverified", error.Code);
+    }
 
     [Theory]
     [InlineData("metal", "MTL0", "MTL0_Mapped")]
@@ -225,9 +336,15 @@ public sealed class McpWhisperTranscriberTests
         Assert.Equal("speech_recognition_failed", error.Code);
     }
 
-    private static McpWhisperTranscriber Create(string? backend, Func<string, IReadOnlyList<string>, MediaToolProcessOutput> run) =>
+    private static McpWhisperEncoder Encoder(string variant, bool verified = true) =>
+        new("encoder", variant, new(variant == "coreml" ? InferenceBackend.CoreML : InferenceBackend.Npu, true),
+            _ => Task.FromResult(verified));
+
+    private static McpWhisperTranscriber Create(string? backend, Func<string, IReadOnlyList<string>, MediaToolProcessOutput> run,
+        McpWhisperEncoder? encoder = null) =>
         new("cpu", backend is null ? null : ("gpu", backend), (program, arguments, _, _, _, _) =>
-            Task.FromResult(arguments.SequenceEqual(["--version"]) ? new(0, "whisper.cpp version: 1.9.6", string.Empty) : run(program, arguments)));
+            Task.FromResult(arguments.SequenceEqual(["--version"]) ? new(0, "whisper.cpp version: 1.9.6", string.Empty) : run(program, arguments)),
+            encoder);
 
     private static Task<McpWhisperExecution> ExecuteAsync(McpWhisperTranscriber engine, McpSpeechComputeMode mode,
         TemporaryWorkbenchDirectory directory) => engine.TranscribeAsync(mode, ["--file", "audio.wav"], directory.Path,

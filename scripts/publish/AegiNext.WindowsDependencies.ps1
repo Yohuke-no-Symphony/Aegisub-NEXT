@@ -28,6 +28,7 @@ function Copy-AegiNextWindowsDependencyClosure
     $records = [Collections.Generic.List[object]]::new()
     $sources = @{}
     $vulkanTool = Join-Path $Payload (Get-AegiNextWhisperAccelerator 'win-x64').RelativePath
+    $encoderDirectories = @(Get-AegiNextWhisperEncoder 'win-x64' | ForEach-Object { Split-Path (Join-Path $Payload $_.RelativePath) })
     foreach ($file in Get-ChildItem -LiteralPath $Payload -File -Recurse)
     {
         $kind = Get-AegiNextBinaryKind $file.FullName
@@ -37,6 +38,8 @@ function Copy-AegiNextWindowsDependencyClosure
     {
         $binary = $queue.Dequeue()
         if (!$seen.Add($binary)) { continue }
+        $binaryDirectory = Split-Path $binary
+        $encoderDependency = $binaryDirectory -in $encoderDirectories
         if ((Get-AegiNextBinaryKind $binary) -ne 'PE-34404') { throw "Windows package requires x64 native code: $binary" }
         $output = Invoke-AegiNextPublishCommand $objdump @('-p', $binary) $Payload
         $dependencies = @([regex]::Matches($output, '(?mi)^\s*DLL Name:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value })
@@ -46,16 +49,17 @@ function Copy-AegiNextWindowsDependencyClosure
             if ($name -ieq 'vulkan-1.dll' -and $binary -ieq $vulkanTool) { continue }
             $systemNames = @('kernel32.dll', 'kernelbase.dll', 'ntdll.dll', 'advapi32.dll', 'bcrypt.dll', 'bcryptprimitives.dll', 'crypt32.dll',
                 'cryptbase.dll', 'cryptsp.dll', 'ncrypt.dll', 'user32.dll', 'gdi32.dll', 'gdi32full.dll', 'fontsub.dll', 'dwmapi.dll', 'dwrite.dll', 'd2d1.dll', 'd3d11.dll', 'd3d12.dll',
-                'dxgi.dll', 'msvcrt.dll', 'ucrtbase.dll', 'ole32.dll', 'oleaut32.dll', 'combase.dll', 'comctl32.dll', 'shell32.dll', 'shlwapi.dll',
+                'dxgi.dll', 'dxcore.dll', 'msvcrt.dll', 'ucrtbase.dll', 'ole32.dll', 'oleaut32.dll', 'combase.dll', 'comctl32.dll', 'shell32.dll', 'shlwapi.dll',
                 'shcore.dll', 'secur32.dll', 'sspicli.dll', 'rpcrt4.dll', 'sechost.dll', 'ws2_32.dll', 'mswsock.dll', 'winmm.dll', 'winhttp.dll',
                 'wininet.dll', 'wldap32.dll', 'normaliz.dll', 'version.dll', 'psapi.dll', 'dbghelp.dll', 'avrt.dll', 'setupapi.dll', 'cfgmgr32.dll',
                 'hid.dll', 'imm32.dll', 'uxtheme.dll', 'propsys.dll', 'powrprof.dll', 'wintrust.dll', 'wtsapi32.dll', 'iphlpapi.dll', 'dnsapi.dll',
                 'netapi32.dll', 'userenv.dll', 'urlmon.dll', 'winspool.drv', 'msimg32.dll', 'opengl32.dll', 'glu32.dll', 'mfplat.dll', 'mf.dll',
                 'mfreadwrite.dll', 'mfuuid.dll', 'vfw32.dll', 'avicap32.dll', 'msacm32.dll', 'strmiids.dll', 'dinput8.dll', 'dsound.dll', 'xinput1_4.dll', 'xinput9_1_0.dll')
             if ($name.ToLowerInvariant() -in $systemNames) { continue }
-            $destination = Join-Path $Payload $name
+            $directories = if ($encoderDependency) { @($binaryDirectory, $Payload) } else { @($Payload, $binaryDirectory) }
+            $destination = Join-Path $directories[0] $name
             $candidate = $null
-            foreach ($directory in @($Payload, (Split-Path $binary)) + $SearchDirectories)
+            foreach ($directory in $directories + $SearchDirectories)
             {
                 $path = Join-Path $directory $name
                 if (Test-Path -LiteralPath $path -PathType Leaf)

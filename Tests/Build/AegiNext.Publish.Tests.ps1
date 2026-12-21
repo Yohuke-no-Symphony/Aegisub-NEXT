@@ -54,6 +54,48 @@ BeforeAll {
     }
 }
 
+Describe 'Whisper encoder publishing' {
+    It 'preserves the no-SDK Windows build without adding a runtime or touching the source' {
+        InModuleScope AegiNext.Publish {
+            Mock Get-AegiNextWhisperEncoderSdk { $null }
+            Mock Invoke-AegiNextWhisperCommand { throw 'No encoder should be built.' }
+
+            @(Add-AegiNextWhisperEncoders -RuntimeIdentifier win-x64).Count | Should -Be 0
+            Should -Invoke Invoke-AegiNextWhisperCommand -Times 0 -Exactly
+        }
+    }
+
+    It 'rejects missing, mismatched and duplicate Whisper encoder metadata' {
+        InModuleScope AegiNext.Publish -Parameters @{ Fixture = $TestDrive } {
+            param($Fixture)
+            foreach ($rid in @('win-x64', 'osx-arm64'))
+            {
+                foreach ($encoder in Get-AegiNextWhisperEncoder $rid)
+                {
+                    $files = [Collections.Generic.HashSet[string]]::new()
+                    $null = $files.Add((Join-Path $Fixture $encoder.RelativePath))
+                    $manifest = [pscustomobject]@{
+                        RuntimeIdentifier = $rid
+                        Whisper = [pscustomobject]@{ Version = '1.9.6'; Encoders = @($encoder) }
+                        Tools = @($encoder.RelativePath)
+                        ToolVersions = @([pscustomobject]@{
+                            Name = "whisper-cli-$($encoder.Backend)"; Path = $encoder.RelativePath; Version = '1.9.6'
+                        })
+                    }
+                    { Assert-AegiNextWhisperEncoderMetadata $manifest $Fixture $files } | Should -Not -Throw
+                    $manifest.Whisper.Encoders = @()
+                    { Assert-AegiNextWhisperEncoderMetadata $manifest $Fixture $files } | Should -Throw '*Whisper encoder*'
+                    $manifest.Whisper.Encoders = @($encoder, $encoder)
+                    { Assert-AegiNextWhisperEncoderMetadata $manifest $Fixture $files } | Should -Throw '*Whisper encoder*'
+                    $manifest.Whisper.Encoders = @($encoder)
+                    $manifest.ToolVersions[0].Version = '1.9.5'
+                    { Assert-AegiNextWhisperEncoderMetadata $manifest $Fixture $files } | Should -Throw '*Whisper encoder*'
+                }
+            }
+        }
+    }
+}
+
 Describe 'Platform publishing boundaries' {
     It 'forwards streaming requests to the command runner and retains parser output' {
         InModuleScope AegiNext.Publish {
@@ -820,7 +862,12 @@ Describe 'macOS app icon and disk image publishing' {
                 {
                     Set-Content -LiteralPath (Join-Path $Payload $accelerator.RelativePath) -Value 'fixture Metal tool'
                 }
-                [pscustomobject]@{ RelativePath = 'tools/whisper-cli'; Version = '1.9.6'; Accelerator = $accelerator }
+                $encoders = @(Get-AegiNextWhisperEncoder $script:macPublishRuntimeIdentifier)
+                foreach ($encoder in $encoders)
+                {
+                    Set-Content -LiteralPath (Join-Path $Payload $encoder.RelativePath) -Value 'fixture CoreML tool'
+                }
+                [pscustomobject]@{ RelativePath = 'tools/whisper-cli'; Version = '1.9.6'; Accelerator = $accelerator; Encoders = $encoders }
             }
             Mock Copy-AegiNextMacDependencyClosure { [pscustomobject]@{ Dependencies = @(); MinimumOSVersion = '14.0'; PackageRoots = @() } }
             Mock Invoke-AegiNextPublishCommand {
@@ -862,6 +909,7 @@ Describe 'macOS app icon and disk image publishing' {
                         'aegn-mcp' { 'mcp' }
                         'whisper-cli' { 'whisper' }
                         'whisper-cli-metal' { 'metal' }
+                        'whisper-cli-coreml' { 'coreml' }
                     }
                     if ($companion)
                     {
@@ -888,7 +936,7 @@ Describe 'macOS app icon and disk image publishing' {
                 $ProductVersion | Should -Be $Snapshot.ProductVersion
                 $RuntimeIdentifier | Should -Be $script:macPublishRuntimeIdentifier
                 $expectedSignatures = 'cli-sign|cli-verify|mcp-sign|mcp-verify|whisper-sign|whisper-verify'
-                if ($RuntimeIdentifier -eq 'osx-arm64') { $expectedSignatures += '|metal-sign|metal-verify' }
+                if ($RuntimeIdentifier -eq 'osx-arm64') { $expectedSignatures += '|metal-sign|metal-verify|coreml-sign|coreml-verify' }
                 ($script:macPublishStages -join '|') | Should -Be "$expectedSignatures|sign|verify"
                 Test-Path -LiteralPath (Join-Path $output 'package-manifest.json') | Should -BeFalse
                 Test-Path -LiteralPath (Join-Path $AppDirectory 'Contents/MacOS/models/koumori/snap-model.onnx') -PathType Leaf | Should -BeTrue
@@ -942,12 +990,15 @@ Describe 'macOS app icon and disk image publishing' {
             {
                 $manifest.Whisper.Accelerator.Backend | Should -Be 'metal'
                 $paths | Should -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli-metal'
-                $expectedSignatures += '|metal-sign|metal-verify'
+                $manifest.Whisper.Encoders[0].Backend | Should -Be 'coreml'
+                $paths | Should -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli-coreml'
+                $expectedSignatures += '|metal-sign|metal-verify|coreml-sign|coreml-verify'
             }
             else
             {
                 $manifest.Whisper.Accelerator | Should -BeNullOrEmpty
                 $paths | Should -Not -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli-metal'
+                $paths | Should -Not -Contain 'AegiNext.app/Contents/MacOS/tools/whisper-cli-coreml'
             }
             @($manifest.Licenses | Where-Object { [IO.Path]::GetFullPath($_.PackageRoot) -eq $mcpLicenses }).Count | Should -Be 4
             $manifest.Koumori.SchemaVersion | Should -Be 3

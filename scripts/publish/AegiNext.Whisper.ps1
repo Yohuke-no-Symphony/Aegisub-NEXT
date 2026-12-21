@@ -1,6 +1,7 @@
 #Requires -Version 7.2
 
 $script:AegiNextWhisperVersion = '1.9.6'
+. (Join-Path $PSScriptRoot 'AegiNext.WhisperEncoders.ps1')
 
 function Get-AegiNextWhisperAccelerator
 {
@@ -117,7 +118,7 @@ function Add-AegiNextWhisperRuntime
     $destination = Join-Path $Payload $relativePath
     $license = Join-Path $Payload 'LICENSE-whisper.cpp.txt'
     $accelerator = if (!$Development) { Get-AegiNextWhisperAccelerator $RuntimeIdentifier }
-    $runtime = [pscustomobject]@{ RelativePath = $relativePath; Version = $version; Accelerator = $accelerator }
+    $runtime = [pscustomobject]@{ RelativePath = $relativePath; Version = $version; Accelerator = $accelerator; Encoders = @() }
     if ($Development -and [IO.File]::Exists($destination) -and [IO.File]::Exists($license))
     {
         try
@@ -218,6 +219,8 @@ function Add-AegiNextWhisperRuntime
             $null = Invoke-AegiNextWhisperCommand $cmake @('--build', $gpuBuild, '--config', 'Release', '--target', 'whisper-cli', '--parallel', "$Jobs") $work.FullName -StreamOutput
             Copy-Item -LiteralPath (Join-Path $gpuBuild $gpuOutput) -Destination (Join-Path $Payload $accelerator.RelativePath) -ErrorAction Stop
             Test-AegiNextWhisperRuntime -Payload $Payload -RelativePath $accelerator.RelativePath -Version $version
+            $runtime.Encoders = @(Add-AegiNextWhisperEncoders -RepositoryRoot $RepositoryRoot -Payload $Payload -RuntimeIdentifier $RuntimeIdentifier `
+                -Cmake $cmake -BaseArguments $base -NativeArguments $native -Source $source -WorkDirectory $work.FullName -Jobs $Jobs)
         }
         return $runtime
     }

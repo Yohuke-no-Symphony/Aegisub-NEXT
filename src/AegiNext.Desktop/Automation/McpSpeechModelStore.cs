@@ -190,29 +190,38 @@ internal sealed class McpSpeechModelStore(string preferencesDirectory, HttpClien
             return;
         }
 
+        await DownloadVerifiedAsync(McpSpeechModelCatalog.GetDownloadUri(model), null, model.ByteLength, model.Sha256,
+            progress, cancellationToken, model).ConfigureAwait(false);
+    }
+
+    internal async Task DownloadVerifiedAsync(Uri source, string? temporary, long expectedLength, string sha256,
+        IProgress<McpSpeechTransferProgress>? progress, CancellationToken cancellationToken, McpSpeechModel? model = null)
+    {
         using var stalled = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
             stalled.CancelAfter(downloadStallTimeout);
-            using var response = await (httpClient ?? defaultClient).GetAsync(McpSpeechModelCatalog.GetDownloadUri(model),
+            using var response = await (httpClient ?? defaultClient).GetAsync(source,
                 HttpCompletionOption.ResponseHeadersRead, stalled.Token).ConfigureAwait(false);
             stalled.CancelAfter(Timeout.InfiniteTimeSpan);
             response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength is { } length && length != model.ByteLength)
+            if (response.Content.Headers.ContentLength is { } length && length != expectedLength)
             {
                 throw new InvalidDataException("The download size does not match the selected Whisper model.");
             }
 
             await using var input = await response.Content.ReadAsStreamAsync(stalled.Token).ConfigureAwait(false);
-            using var staging = new McpMediaArtifactBatch(DirectoryPath);
-            var temporary = staging.Stage("model.bin");
-            var hash = await CopyModelAsync(input, temporary, model.ByteLength, progress, cancellationToken, stalled).ConfigureAwait(false);
-            if (hash != model.Sha256)
+            using var staging = model is null ? null : new McpMediaArtifactBatch(DirectoryPath);
+            temporary ??= staging!.Stage("model.bin");
+            var hash = await CopyModelAsync(input, temporary, expectedLength, progress, cancellationToken, stalled).ConfigureAwait(false);
+            if (hash != sha256)
             {
-                throw new InvalidDataException("The download failed the selected Whisper model's SHA-256 check.");
+                throw new InvalidDataException("The Whisper download failed its SHA-256 check.");
             }
-
-            await PublishAsync(model, temporary, cancellationToken).ConfigureAwait(false);
+            if (model is not null)
+            {
+                await PublishAsync(model, temporary, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (stalled.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {

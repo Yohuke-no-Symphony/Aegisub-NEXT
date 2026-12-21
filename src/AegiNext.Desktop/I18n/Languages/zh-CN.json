@@ -127,6 +127,8 @@
     "Settings.InferenceNoModel": "请先选择已安装的模型。",
     "Settings.InferenceIncompatible": "此模型没有兼容的编码器。",
     "Settings.InferenceInstall": "请在模型管理中安装加速编码器。",
+    "Settings.McpSpeechInstallEncoder": "下载加速包",
+    "Settings.McpSpeechInstallEncoderPrompt": "要为 {0} 下载并安装 {1}（{2}）吗？请仅在信任以下来源时继续。",
     "Settings.McpSpeechComputeMode": "Whisper 计算设备",
     "Settings.McpSpeechComputeAuto": "默认（{0}）",
     "Settings.McpSpeechComputeCpu": "CPU",

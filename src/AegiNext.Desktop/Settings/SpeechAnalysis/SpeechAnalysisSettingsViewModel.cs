@@ -32,11 +32,7 @@ public sealed class SpeechAnalysisSettingsViewModel : ObservableObject, IDisposa
             probe?.Invoke(engine) ?? engine switch
             {
                 InferenceEngine.Koumori => KoumoriBackendProbe.GetCapabilities(Koumori.ResolvedModelDirectory),
-                InferenceEngine.Whisper =>
-                [
-                    new(InferenceBackend.Gpu, InferenceHardware.HasGpu && McpWhisperRuntime.FindAccelerator() is not null),
-                    new(InferenceBackend.Cpu, McpWhisperRuntime.FindExecutable() is not null)
-                ],
+                InferenceEngine.Whisper => McpWhisperRuntime.GetCapabilities(whisper),
                 _ => [new(InferenceBackend.Cpu, true)]
             };
 

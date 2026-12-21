@@ -61,12 +61,12 @@ function Copy-AegiNextLicenseFile
         $files = @(Get-ChildItem -LiteralPath $root -File | Where-Object {
             $_.Name -match '^(LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|PATENTS|THIRD.?PARTY)' -or $_.Name -in $FileNames
         })
-        foreach ($subdirectory in @('share/licenses', 'share/doc', 'licenses', 'doc', 'docs'))
+        foreach ($subdirectory in @('share/licenses', 'share/doc', 'licenses', 'licensing', 'doc', 'docs'))
         {
             $directory = Join-Path $root $subdirectory
             if (Test-Path -LiteralPath $directory -PathType Container)
             {
-                $files += Get-ChildItem -LiteralPath $directory -File -Recurse | Where-Object Name -match 'LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|PATENTS'
+                $files += Get-ChildItem -LiteralPath $directory -File -Recurse | Where-Object Name -match 'LICENSE|LICENCE|COPYING|COPYRIGHT|NOTICE|PATENTS|THIRD.?PARTY'
             }
         }
         foreach ($file in $files)
@@ -308,6 +308,7 @@ function Test-AegiNextPublishedPackage
                 throw 'Schema 3 requires the Whisper runtime and its bundled license and version metadata.'
             }
             $accelerator = Get-AegiNextWhisperAccelerator $manifest.RuntimeIdentifier
+            Assert-AegiNextWhisperEncoderMetadata -Manifest $manifest -Payload $payload -Expected $expected
             $acceleratorMetadata = $manifest.Whisper.PSObject.Properties['Accelerator']
             $actualAccelerator = if ($acceleratorMetadata) { $acceleratorMetadata.Value }
             if ($actualAccelerator -or ($accelerator -and $expected.Contains((Join-Path $payload $accelerator.RelativePath))))
@@ -426,6 +427,17 @@ function Invoke-AegiNextPublish
     $whisper = Add-AegiNextWhisperRuntime -RepositoryRoot $RepositoryRoot -Payload $payload -RuntimeIdentifier $rid -NativePrefixes $report.NativePrefixes -Jobs $Jobs
     $whisperToolPaths = @($whisper.RelativePath)
     if ($whisper.Accelerator) { $whisperToolPaths += $whisper.Accelerator.RelativePath }
+    $encoderSdkRoots = @()
+    if ($whisper.PSObject.Properties['Encoders'])
+    {
+        foreach ($encoder in $whisper.Encoders)
+        {
+            $whisperToolPaths += $encoder.RelativePath
+            $sdk = Get-AegiNextWhisperEncoderSdk $encoder.Backend
+            if ($encoder.Backend -eq 'openvino') { $encoderSdkRoots += (Get-AegiNextOpenVinoSdkLayout $sdk).LicenseRoot }
+            elseif ($sdk) { $encoderSdkRoots += $sdk }
+        }
+    }
     $sourceIdentity = Get-AegiNextSourceIdentity $RepositoryRoot
     $entryPoints = @('aegi-next', 'aegn-exporter', 'aegnc', 'aegn-mcp')
     $manifest = [ordered]@{
@@ -468,6 +480,8 @@ function Invoke-AegiNextPublish
     $speakerLicenseRoot = Join-Path $RepositoryRoot 'scripts/publish/licenses/sherpa-onnx'
     $licenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $mcpLicenseRoot, $payload, $speakerLicenseRoot, $LicenseDirectory) + $RuntimeDependencyDirectory + @(Get-AegiNextNugetLicenseRoot $RepositoryRoot $rid)
     $requiredLicenseRoots = @($report.NativePrefixes.ffmpeg, $report.NativePrefixes.sdl3, $spectreLicenseRoot, $mcpLicenseRoot)
+    $licenseRoots += $encoderSdkRoots
+    $requiredLicenseRoots += $encoderSdkRoots
     if ($hostInfo.Platform -eq 'MacOS')
     {
         Write-Information -InformationAction Continue -MessageData '[publish] Resolving macOS runtime dependencies and bundle metadata...'

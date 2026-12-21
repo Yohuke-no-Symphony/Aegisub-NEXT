@@ -52,6 +52,40 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
         }
     }
 
+    private async void OnInstallEncoder(object? sender, RoutedEventArgs e)
+    {
+        if (closed || confirmingChange || pickingImport || model is null ||
+            sender is not Button { CommandParameter: SpeechModelEntry item } || model.EncoderFor(item) is not { } package)
+        {
+            return;
+        }
+
+        confirmingChange = true;
+        try
+        {
+            var result = await ShowMessageBox.Common(new()
+            {
+                Owner = this,
+                TitleProvider = () => Localization.Get("Settings.McpSpeechInstallEncoder"),
+                MessageProvider = () => Localization.Format("Settings.McpSpeechInstallEncoderPrompt",
+                    item.Name, package.FileName, FileSizeFormatter.Format(package.ByteLength)),
+                DetailProvider = () => package.Source.AbsoluteUri,
+                OkButtonTextProvider = () => Localization.Get("Settings.McpSpeechDownload"),
+                IconKind = MessageBoxIcon.WARN,
+                DefaultAction = MessageBoxAction.CANCEL,
+                ShowCancel = true
+            });
+            if (result.IsConfirmed && !closed)
+            {
+                await model.InstallEncoderAsync(item, package);
+            }
+        }
+        finally
+        {
+            confirmingChange = false;
+        }
+    }
+
     private async void OnImport(object? sender, RoutedEventArgs e)
     {
         if (closed || pickingImport || model is not { CanImport: true } || StorageProvider is not { CanOpen: true } storage)

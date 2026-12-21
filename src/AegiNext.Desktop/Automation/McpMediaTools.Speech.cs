@@ -62,6 +62,7 @@ internal sealed partial class McpMediaTools
             transcript.ModelId,
             transcript.ModelName,
             transcript.ComputeBackend,
+            transcript.EncoderExecution,
             transcript.ComputeFallbackReason,
             transcript.Language,
             transcript.StartTimeUs,

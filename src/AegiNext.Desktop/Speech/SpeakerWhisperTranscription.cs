@@ -48,7 +48,7 @@ internal sealed class SpeakerWhisperTranscription
         await VerifyAsync(token).ConfigureAwait(false);
         using var scratch = new McpMediaArtifactBatch(store.DirectoryPath);
         var inputPath = await PrepareInputPathAsync(wav, scratch.Stage("audio.wav"), token).ConfigureAwait(false);
-        var execution = await (transcriber ??= McpWhisperRuntime.CreateTranscriber()).TranscribeAsync(mode,
+        var execution = await (transcriber ??= McpWhisperRuntime.CreateTranscriber(store, model)).TranscribeAsync(mode,
             ["--model", model.FileName, "--file", inputPath, "--language", language],
             store.DirectoryPath, scratch.Stage("transcript"), TimeSpan.FromHours(24), token).ConfigureAwait(false);
         return (await McpWhisperOutput.ReadAsync(execution.TranscriptPath, range, token).ConfigureAwait(false)) with
@@ -56,6 +56,7 @@ internal sealed class SpeakerWhisperTranscription
             ModelId = model.Id,
             ModelName = model.DisplayName,
             ComputeBackend = execution.ComputeBackend,
+            EncoderExecution = execution.EncoderExecution,
             ComputeFallbackReason = execution.ComputeFallbackReason
         };
     }

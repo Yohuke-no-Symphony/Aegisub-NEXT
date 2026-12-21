@@ -1,0 +1,251 @@
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -2,4 +2,11 @@
+ #include "whisper-arch.h"
+ #include "whisper-logging.h"
++
++#if defined(_WIN32)
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include "inference_device.h"
++#endif
+
+ #include "ggml.h"
+@@ -815,4 +822,5 @@
+
+ struct whisper_state {
++    const char * completed_encoder = nullptr;
+     int64_t t_sample_us = 0;
+     int64_t t_encode_us = 0;
+@@ -939,4 +947,10 @@
+     std::string path_model; // populated by whisper_init_from_file_with_params()
+ };
++
++extern "C" const char * aegi_whisper_take_encoder(whisper_context * ctx) {
++    const auto * name = ctx->state->completed_encoder;
++    ctx->state->completed_encoder = nullptr;
++    return name;
++}
+
+ struct whisper_global {
+@@ -2459,6 +2473,23 @@
+             } else {
+ #if defined(WHISPER_USE_COREML)
+-                whisper_coreml_encode(wstate.ctx_coreml, mel->ne[0], mel->ne[1], (float *) mel->data, (float *) wstate.embd_enc->data);
+-#elif defined(WHISPER_USE_VITISAI)
++                if (!whisper_coreml_encode(wstate.ctx_coreml, mel->ne[0], mel->ne[1], (float *) mel->data,
++                        (float *) wstate.embd_enc->data, ggml_nelements(wstate.embd_enc))) {
++                    fprintf(stderr, "aeginext-whisper: encoder failed\n");
++                    return false;
++                }
++                wstate.completed_encoder = "coreml";
++#elif defined(WHISPER_USE_VITISAI) || defined(WHISPER_USE_OPENVINO)
++#if defined(WHISPER_USE_VITISAI)
++                aegi::inference::npu_execution_probe probe(0x1002);
++                const char * encoder = "vitisai";
++#else
++                aegi::inference::npu_execution_probe probe(0x8086);
++                const char * encoder = "openvino";
++#endif
++                if (!probe.available()) {
++                    fprintf(stderr, "aeginext-whisper: encoder unverified\n");
++                    return false;
++                }
++#if defined(WHISPER_USE_VITISAI)
+                 if (whisper_vitisai_has_cross_proj(wstate.ctx_vitisai)) {
+                     const auto & hp = wctx.model.hparams;
+@@ -2470,11 +2501,22 @@
+                         hp.n_text_layer, n_ctx, hp.n_text_state,
+                         hp.n_text_head, wctx.params.flash_attn)) {
++                        fprintf(stderr, "aeginext-whisper: encoder failed\n");
+                         return false;
+                     }
+                 } else if (!whisper_vitisai_encode(wstate.ctx_vitisai, mel, wstate.embd_enc)) {
++                    fprintf(stderr, "aeginext-whisper: encoder failed\n");
+                     return false;
+                 }
+-#elif defined(WHISPER_USE_OPENVINO)
+-                whisper_openvino_encode(wstate.ctx_openvino, mel, wstate.embd_enc);
++#else
++                if (!whisper_openvino_encode(wstate.ctx_openvino, mel, wstate.embd_enc)) {
++                    fprintf(stderr, "aeginext-whisper: encoder failed\n");
++                    return false;
++                }
++#endif
++                if (!probe.verified()) {
++                    fprintf(stderr, "aeginext-whisper: encoder unverified\n");
++                    return false;
++                }
++                wstate.completed_encoder = encoder;
+ #endif
+             }
+@@ -3558,14 +3600,2 @@
+
+-    if (const char * aneforge_dir = getenv("ANEFORGE_ENCODER")) {
+-        WHISPER_LOG_INFO("%s: loading ANEForge encoder from '%s'\n", __func__, aneforge_dir);
+-        WHISPER_LOG_INFO("%s: compiling for the ANE (one time) ...\n", __func__);
+-        state->ctx_aneforge = whisper_aneforge_init(aneforge_dir);
+-        if (!state->ctx_aneforge) {
+-            WHISPER_LOG_ERROR("%s: failed to load ANEForge encoder from '%s'\n", __func__, aneforge_dir);
+-            whisper_free_state(state);
+-            return nullptr;
+-        }
+-        WHISPER_LOG_INFO("%s: ANEForge encoder loaded\n", __func__);
+-    }
+-
+     state->logits.reserve(ctx->vocab.n_vocab * ctx->model.hparams.n_text_ctx);
+@@ -3698,4 +3728,6 @@
+
+-    state->ctx_openvino = whisper_openvino_init(path_encoder.c_str(), device, path_cache.c_str());
++    const auto & hp = ctx->model.hparams;
++    state->ctx_openvino = whisper_openvino_init(path_encoder.c_str(), device, path_cache.c_str(),
++        hp.n_mels, hp.n_audio_ctx, hp.n_audio_state);
+     if (!state->ctx_openvino) {
+         WHISPER_LOG_ERROR("%s: failed to init OpenVINO encoder from '%s'\n", __func__, path_encoder.c_str());
+--- a/src/vitisai/whisper-vitisai-encoder.cpp
++++ b/src/vitisai/whisper-vitisai-encoder.cpp
+@@ -73,10 +73,3 @@
+     ctx->model_path = path_model;
+
+-    // Override the model path with the environment variable if it is set
+-    if (const char * env_model_path = std::getenv("OVERRIDE_VITISAI_MODEL_PATH")) {
+-        if (env_model_path[0] != '\0') {
+-            ctx->model_path = env_model_path;
+-        }
+-    }
+-
+     // Step 1: Set up the model
+--- a/src/openvino/whisper-openvino-encoder.h
++++ b/src/openvino/whisper-openvino-encoder.h
+@@ -12,4 +12,5 @@
+ struct whisper_openvino_context * whisper_openvino_init(const char * path_model,
+                                                         const char * device,
+-                                                        const char * cache_dir);
++                                                        const char * cache_dir,
++                                                        int n_mels, int n_ctx, int n_state);
+
+--- a/src/openvino/whisper-openvino-encoder.cpp
++++ b/src/openvino/whisper-openvino-encoder.cpp
+@@ -11,4 +11,5 @@
+     const char* device,
+-    const char* cache_dir)
++    const char* cache_dir,
++    int n_mels, int n_ctx, int n_state)
+ {
+     if (!path_model || !device) {
+@@ -33,6 +34,20 @@
+         std::shared_ptr<ov::Model> model = core.read_model(path_model);
+
+-        // Produce a compiled-model object, given the device ("CPU", "GPU", etc.)
+-        auto compiledModel = core.compile_model(model, device);
++        const ov::PartialShape features{1, n_mels, 2 * n_ctx};
++        const ov::PartialShape embeddings{1, n_ctx, n_state};
++        if (std::string(device) != "NPU" || model->inputs().size() != 1 || model->outputs().size() != 1 ||
++                model->input().get_element_type() != ov::element::f32 ||
++                model->output().get_element_type() != ov::element::f32 ||
++                !model->input().get_partial_shape().compatible(features)) {
++            throw std::runtime_error("Incompatible Whisper NPU encoder input");
++        }
++        if (model->input().get_partial_shape().is_dynamic()) {
++            model->reshape(features);
++        }
++        if (model->output().get_partial_shape() != embeddings) {
++            throw std::runtime_error("Incompatible Whisper NPU encoder output");
++        }
++
++        auto compiledModel = core.compile_model(model, "NPU");
+
+         // From the compiled model object, create an infer request. This is the thing that we
+--- a/examples/cli/cli.cpp
++++ b/examples/cli/cli.cpp
+@@ -4,4 +4,6 @@
+ #include "whisper.h"
+ #include "grammar-parser.h"
++
++extern "C" const char * aegi_whisper_take_encoder(whisper_context * ctx);
+
+ #include <cmath>
+@@ -1103,5 +1105,10 @@
+
+     // initialize openvino encoder. this has no effect on whisper.cpp builds that don't have OpenVINO configured
+-    whisper_ctx_init_openvino_encoder(ctx, nullptr, params.openvino_encode_device.c_str(), nullptr);
++    if (params.openvino_encode_device == "NPU" &&
++            whisper_ctx_init_openvino_encoder(ctx, nullptr, "NPU", nullptr) != 0) {
++        fprintf(stderr, "aeginext-whisper: encoder failed\n");
++        whisper_free(ctx);
++        return 3;
++    }
+
+     if (!params.grammar.empty()) {
+@@ -1339,4 +1346,12 @@
+         }
+
++        const char * encoder = aegi_whisper_take_encoder(ctx);
++        if (!encoder) {
++            fprintf(stderr, "aeginext-whisper: encoder unverified\n");
++            whisper_free(ctx);
++            return 10;
++        }
++        fprintf(stderr, "aeginext-whisper: encoded %s\n", encoder);
++
+         // output stuff
+         {
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -235,4 +235,8 @@
+ find_package(Threads REQUIRED)
+ target_link_libraries(whisper PUBLIC ggml Threads::Threads)
++if(WIN32)
++    target_include_directories(whisper PRIVATE "${AEGINEXT_INFERENCE_INCLUDE}")
++    target_compile_features(whisper PRIVATE cxx_std_17)
++endif()
+
+ if (WHISPER_COREML)
+--- a/src/coreml/whisper-encoder.h
++++ b/src/coreml/whisper-encoder.h
+@@ -15,10 +15,10 @@
+ void whisper_coreml_free(struct whisper_coreml_context * ctx);
+
+-void whisper_coreml_encode(
++int whisper_coreml_encode(
+         const whisper_coreml_context * ctx,
+                              int64_t   n_ctx,
+                              int64_t   n_mel,
+                                float * mel,
+-                               float * out);
++                               float * out, int64_t output_count);
+
+ #if __cplusplus
+--- a/src/coreml/whisper-encoder.mm
++++ b/src/coreml/whisper-encoder.mm
+@@ -47,10 +47,10 @@
+ }
+
+-void whisper_coreml_encode(
++int whisper_coreml_encode(
+         const whisper_coreml_context * ctx,
+                              int64_t   n_ctx,
+                              int64_t   n_mel,
+                                float * mel,
+-                               float * out) {
++                               float * out, int64_t output_count) {
+     MLMultiArray * inMultiArray = [
+         [MLMultiArray alloc] initWithDataPointer: mel
+@@ -62,8 +62,16 @@
+     ];
+
++    if (!inMultiArray) {
++        return 0;
++    }
+     @autoreleasepool {
+         whisper_encoder_implOutput * outCoreML = [(__bridge id) ctx->data predictionFromLogmel_data:inMultiArray error:nil];
+
++        if (!outCoreML || !outCoreML.output || outCoreML.output.dataType != MLMultiArrayDataTypeFloat32 ||
++                outCoreML.output.count != output_count || !outCoreML.output.dataPointer) {
++            return 0;
++        }
+         memcpy(out, outCoreML.output.dataPointer, outCoreML.output.count * sizeof(float));
++        return 1;
+     }
+ }
