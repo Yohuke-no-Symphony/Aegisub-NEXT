@@ -34,7 +34,7 @@ public sealed class SubtitleMarginsRenderingTests
 
     [Theory]
     [MemberData(nameof(Alignments))]
-    public void AsymmetricHorizontalMarginsPlaceTheInkAtTheSelectedBoundaryOrContentCenter(TextAlignment alignment)
+    public void AsymmetricHorizontalMarginsPlaceThePaddedBoxAtTheSelectedBoundaryOrContentCenter(TextAlignment alignment)
     {
         var document = Document("  WWW  \n  Ajg  ", alignment, new(13, 47, 9));
         var line = document.Subtitles[0];
@@ -160,7 +160,7 @@ public sealed class SubtitleMarginsRenderingTests
 
         AssertNear(inherited.BasePosition.X, automatic.BasePosition.X);
         AssertNear(inherited.BasePosition.Y, automatic.BasePosition.Y);
-        AssertRowsAligned(automatic, textAlign);
+        AssertRowsAligned(automatic, textAlign, includeSpaces: true);
         AssertNear(automatic.BasePosition.X, placement.Position.Anchor.X * document.Width + placement.Position.Offset.X);
         AssertNear(automatic.BasePosition.Y, placement.Position.Anchor.Y * document.Height + placement.Position.Offset.Y);
         Assert.Equal(Pixels(renderer, document), Pixels(renderer, positioned));
@@ -224,10 +224,13 @@ public sealed class SubtitleMarginsRenderingTests
         Assert.Equal(position, changedLine.Style.Position);
     }
 
-    private static void AssertRowsAligned(SubtitleTextLayout layout, SubtitleTextAlignment textAlign)
+    private static void AssertRowsAligned(SubtitleTextLayout layout, SubtitleTextAlignment textAlign, bool includeSpaces = false)
     {
-        var rows = layout.Runs.Where(run => !run.Bounds.IsEmpty).GroupBy(run => run.LineIndex)
-            .Select(group => group.Select(run => run.Bounds).Aggregate(SKRect.Union)).ToArray();
+        var rows = includeSpaces
+            ? layout.Graphemes.Where(glyph => layout.Text[glyph.Utf16Start] != '\n').GroupBy(glyph => glyph.LineIndex)
+                .Select(group => group.Select(glyph => glyph.Bounds).Aggregate(SKRect.Union)).ToArray()
+            : layout.Runs.Where(run => !run.Bounds.IsEmpty).GroupBy(run => run.LineIndex)
+                .Select(group => group.Select(run => run.Bounds).Aggregate(SKRect.Union)).ToArray();
         var expected = textAlign switch
         {
             SubtitleTextAlignment.LEFT => rows[0].Left,

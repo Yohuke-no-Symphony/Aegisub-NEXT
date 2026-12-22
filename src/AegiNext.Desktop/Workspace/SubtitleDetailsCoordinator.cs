@@ -59,7 +59,7 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
     }
     internal string? InvalidFieldKey { get; private set; }
     internal bool HasDrafts => draft is not null && (HasTimingDrafts || draft != original ||
-        StyleDraft.IsDirty || HighlightDraft.IsDirty);
+        styleSelectionLength > 0 && (StyleDraft.IsDirty || HighlightDraft.IsDirty));
     internal Guid? SelectedClipId { get; private set; }
     internal ImmutableArray<Guid> SelectedClipIds { get; private set; } = [];
     internal bool IsPlaying => playbackCancellation is { } cancellation && session.Controller.IsPlaybackRangeOwnedBy(cancellation.Token);
@@ -100,7 +100,7 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
             {
             }
         }
-        if (HighlightDraft.IsDirty && VisualState is not null && draft.Text.Length > 0)
+        if (HighlightDraft.IsDirty && VisualState is not null && styleSelectionLength > 0)
         {
             try
             {
@@ -150,7 +150,9 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         {
             _ = StopPlaybackAsync();
         }
+        ResetInsertionStyle();
         original = draft = selected;
+        ClampSelection();
         LoadSelectionStyle();
         LoadHighlightStyle();
         ClearTimingDrafts();
@@ -159,15 +161,50 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    internal void EditText(int start, int length, string replacement)
+    internal bool EditText(int start, int length, string replacement)
     {
-        Edit(() => ProjectEditingOperations.ReplaceSubtitleTextRange(OverlayContent(session.Editor.Snapshot), draft!.Id, start, length, replacement)
-            .Subtitles.Single(line => line.Id == draft.Id));
+        if (draft is null || disposed)
+        {
+            return false;
+        }
+        var inserting = length == 0 && styleSelectionLength == 0 && styleSelectionStart == start && replacement.Length > 0;
+        var deleting = length > 0 && styleSelectionLength == 0 && replacement.Length == 0 &&
+            (styleSelectionStart == start || styleSelectionStart == start + length);
+        if ((inserting || deleting) && !TryAcceptInsertionFields())
+        {
+            return false;
+        }
+        try
+        {
+            draft = ProjectEditingOperations.ReplaceSubtitleTextRange(OverlayContent(session.Editor.Snapshot), draft.Id,
+                start, length, replacement, inserting ? insertionStyle : null).Subtitles.Single(line => line.Id == draft.Id);
+            if (inserting || deleting)
+            {
+                styleSelectionStart = start + replacement.Length;
+                ClampSelection();
+                session.ViewModel.Effects.RefreshTextSelection();
+                LoadSelectionStyle();
+                LoadHighlightStyle();
+            }
+            Error = null;
+        }
+        catch (Exception error) when (error is InvalidDataException or ArgumentException or InvalidOperationException or FormatException or OverflowException)
+        {
+            InvalidFieldKey = "Text";
+            Error = error.Message;
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+        return Error is null;
     }
 
     internal void ApplySelectionStyle(int start, int length, SubtitleInlineStyleOverride style)
     {
-        if (length == 0 || !TryCommit())
+        if (length == 0)
+        {
+            FormatInsertion(_ => style);
+            return;
+        }
+        if (!TryCommit())
         {
             return;
         }
@@ -176,7 +213,12 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
 
     internal void ApplySelectionFormatting(int start, int length, Func<SubtitleStyle, SubtitleInlineStyleOverride> createEdit)
     {
-        if (length == 0 || draft is null || committing)
+        if (length == 0)
+        {
+            FormatInsertion(createEdit);
+            return;
+        }
+        if (draft is null || committing)
         {
             return;
         }
@@ -196,7 +238,11 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
 
     internal void ClearSelectionStyle(int start, int length)
     {
-        if (length > 0 && TryCommit())
+        if (length == 0)
+        {
+            FormatInsertion(null);
+        }
+        else if (TryCommit())
         {
             session.Editor.ClearSubtitleInlineStyle(draft!.Id, start, length);
         }
@@ -252,6 +298,19 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
             {
                 throw new InvalidOperationException(Localization.Get("Workbench.SubtitleDraftConflict"));
             }
+            if (styleSelectionLength == 0)
+            {
+                MergeInsertionFields(ordinaryEdit, highlightEdit);
+                if (highlight)
+                {
+                    HighlightDraft.AcceptField(field, HighlightStyle());
+                }
+                else
+                {
+                    StyleDraft.AcceptField(field, SelectionStyle());
+                }
+                return true;
+            }
             var pending = OverlayContent(document);
             var prepared = document;
             var rebased = pending;
@@ -262,10 +321,6 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
             }
             else if (ordinaryEdit is { HasOverrides: true })
             {
-                if (styleSelectionLength <= 0)
-                {
-                    throw new InvalidDataException(Localization.Get("Workbench.SelectTextForStyle"));
-                }
                 prepared = ProjectEditingOperations.ApplySubtitleInlineStyle(prepared, draft.Id,
                     styleSelectionStart, styleSelectionLength, ordinaryEdit);
                 rebased = ReferenceEquals(pending, document) ? prepared : ProjectEditingOperations.ApplySubtitleInlineStyle(
@@ -370,6 +425,8 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
             if (field == "Text")
             {
                 draft = original;
+                ResetInsertionStyle();
+                ClampSelection();
             }
             else
             {
@@ -470,22 +527,27 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
 
     internal void ApplyHighlightStyle(KaraokeHighlightStyle? style)
     {
-        if (draft is null || VisualState is not { } state || draft.Text.Length == 0)
+        if (draft is null || VisualState is not { } state)
         {
+            return;
+        }
+        if (styleSelectionLength == 0)
+        {
+            if (!TryAcceptInsertionFields())
+            {
+                return;
+            }
+            SetInsertionVisual(style is null ? new() : KaraokeVisualStyleEdit.FromStyle(AsSubtitleStyle(style))
+                .ToOverride(AsSubtitleStyle(HighlightStyle())), style);
+            LoadHighlightStyle();
+            Changed?.Invoke(this, EventArgs.Empty);
             return;
         }
         ExecuteTiming("Apply subtitle visual style", document =>
         {
-            if (styleSelectionLength == 0 && state == KaraokeVisualState.ACTIVE)
-            {
-                var line = document.Subtitles.Single(line => line.Id == draft.Id);
-                return document with { Subtitles = document.Subtitles.SetItem(document.Subtitles.IndexOf(line), line with { KaraokeStyle = style }) };
-            }
-            var length = styleSelectionLength > 0 ? styleSelectionLength : draft.Text.Length;
-            var start = styleSelectionLength > 0 ? styleSelectionStart : 0;
             return style is null
-                ? ProjectEditingOperations.ClearSubtitleKaraokeStyleRange(document, draft.Id, start, length, state)
-                : ProjectEditingOperations.ApplySubtitleKaraokeStyleRange(document, draft.Id, start, length, state,
+                ? ProjectEditingOperations.ClearSubtitleKaraokeStyleRange(document, draft.Id, styleSelectionStart, styleSelectionLength, state)
+                : ProjectEditingOperations.ApplySubtitleKaraokeStyleRange(document, draft.Id, styleSelectionStart, styleSelectionLength, state,
                     KaraokeVisualStyleEdit.FromStyle(AsSubtitleStyle(style)));
         }, "Highlight.Fill");
     }
@@ -493,13 +555,13 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
     internal KaraokeHighlightStyle HighlightStyle()
     {
         var line = draft;
-        var offset = Math.Clamp(styleSelectionStart, 0, Math.Max(0, (line?.Text.Length ?? 0) - 1));
-        var ordinary = line?.Style ?? new();
-        var inline = line?.InlineSpans.FirstOrDefault(span => span.Utf16Start <= offset && span.Utf16Start + span.Utf16Length > offset);
-        ordinary = inline?.Style.ApplyTo(ordinary) ?? ordinary;
+        var offset = StyleSourceOffset;
+        var ordinary = SelectionStyle();
         var state = VisualState ?? KaraokeVisualState.ACTIVE;
-        var range = line is null ? null : KaraokeVisualStyleResolver.RangeStyleAt(line, offset, state);
-        var clip = line?.Karaoke.Concat(line.InactiveKaraoke).FirstOrDefault(value => value.Utf16Start <= offset && value.Utf16Start + value.Utf16Length > offset);
+        var range = VisualOverride(state);
+        var clip = line?.Karaoke.Concat(line.InactiveKaraoke).FirstOrDefault(value =>
+            (styleSelectionLength == 0 ? value.Utf16Start < styleSelectionStart : value.Utf16Start <= offset) &&
+            value.Utf16Start + value.Utf16Length > styleSelectionStart);
         var visual = state == KaraokeVisualState.ACTIVE
             ? KaraokeVisualStyleResolver.ResolveActive(ordinary, line?.KaraokeStyle, clip, range)
             : range?.ApplyTo(ordinary) ?? ordinary;
@@ -511,7 +573,7 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
 
     private ProjectDocument ApplyHighlightEdit(ProjectDocument document, KaraokeVisualStyleEdit edit)
     {
-        if (draft is null || !edit.HasChanges)
+        if (draft is null || styleSelectionLength == 0 || !edit.HasChanges)
         {
             return document;
         }
@@ -519,9 +581,7 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         {
             throw new InvalidDataException("Select either the inactive or active appearance state.");
         }
-        var length = styleSelectionLength > 0 ? styleSelectionLength : draft.Text.Length;
-        var start = styleSelectionLength > 0 ? styleSelectionStart : 0;
-        return ProjectEditingOperations.ApplySubtitleKaraokeStyleRange(document, draft.Id, start, length, state, edit);
+        return ProjectEditingOperations.ApplySubtitleKaraokeStyleRange(document, draft.Id, styleSelectionStart, styleSelectionLength, state, edit);
     }
 
     private static SubtitleStyle AsSubtitleStyle(KaraokeHighlightStyle value) => new()
@@ -554,12 +614,12 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
                 throw new InvalidOperationException(Localization.Get("Workbench.SubtitleDraftConflict"));
             }
             var prepared = OverlayContent(document);
+            if (styleSelectionLength == 0 && !TryAcceptInsertionFields())
+            {
+                return false;
+            }
             if (StyleDraft.IsDirty)
             {
-                if (styleSelectionLength <= 0)
-                {
-                    throw new InvalidDataException(Localization.Get("Workbench.SelectTextForStyle"));
-                }
                 validatingField = "Selection.FontFamily";
                 var style = StyleDraft.Read(SelectionStyle());
                 prepared = ProjectEditingOperations.ApplySubtitleInlineStyle(prepared, draft.Id, styleSelectionStart, styleSelectionLength, style);
@@ -662,6 +722,8 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         else
         {
             draft = original;
+            ResetInsertionStyle();
+            ClampSelection();
             LoadSelectionStyle();
             LoadHighlightStyle();
             if (field == "All")
@@ -680,10 +742,11 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         {
             return true;
         }
-        if ((StyleDraft.IsDirty || HighlightDraft.IsDirty) && !TryCommit())
+        if ((StyleDraft.IsDirty || HighlightDraft.IsDirty) && !TryCommitStyleFields())
         {
             return false;
         }
+        ResetInsertionStyle();
         styleSelectionStart = start;
         styleSelectionLength = length;
         session.ViewModel.Effects.RefreshTextSelection();
@@ -699,30 +762,27 @@ internal sealed partial class SubtitleDetailsCoordinator : IDisposable
         {
             return new();
         }
-        var inline = draft.InlineSpans.FirstOrDefault(span => span.Utf16Start <= styleSelectionStart &&
-            span.Utf16Start + span.Utf16Length > styleSelectionStart);
-        return inline?.Style.ApplyTo(draft.Style) ?? draft.Style;
+        return BodyOverride().ApplyTo(draft.Style);
     }
 
     private void LoadSelectionStyle() => StyleDraft.Load(SelectionStyle());
 
-    private void Edit(Func<SubtitleLine> edit)
+    private void ClampSelection()
     {
-        if (draft is null || disposed)
+        if (draft is null)
         {
             return;
         }
-        try
+        var boundaries = SubtitleTextEditMap.Boundaries(draft.Text);
+        var end = Boundary(styleSelectionStart + styleSelectionLength);
+        styleSelectionStart = Boundary(styleSelectionStart);
+        styleSelectionLength = end - styleSelectionStart;
+
+        int Boundary(int offset)
         {
-            draft = edit();
-            Error = null;
+            var index = boundaries.IndexOf(offset);
+            return index >= 0 ? offset : boundaries[~index - 1];
         }
-        catch (Exception error) when (error is InvalidDataException or ArgumentException or InvalidOperationException or FormatException or OverflowException)
-        {
-            InvalidFieldKey = "Text";
-            Error = error.Message;
-        }
-        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     internal async Task PlayAsync(bool selectedClip, bool loop)

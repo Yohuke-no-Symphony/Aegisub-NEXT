@@ -42,7 +42,7 @@ public sealed class SubtitleDetailsKaraokeRevisionTests
     }
 
     [Fact]
-    public async Task WholeHighlightEditingPreservesActiveOverridesInlineFontsTimesAndExactColors()
+    public async Task SelectedHighlightPresetAndFullSelectionFieldPreserveOtherOverridesFontsTimesAndExactColors()
     {
         var document = Document();
         var line = document.Subtitles[0] with
@@ -58,12 +58,15 @@ public sealed class SubtitleDetailsKaraokeRevisionTests
         Assert.True(details.SetVisualState(KaraokeVisualState.ACTIVE));
         var exactColor = new SceneColor(2.5123456789012345, 0.1234567890123456, 0.8, 0.7312345678901234);
         var highlight = KaraokeHighlightStyle.FromStyle(Guid.NewGuid(), "HDR", new() { Fill = exactColor, StrokeWidth = 3 });
+        Assert.True(details.SetStyleSelection(1, 1));
         details.ApplyHighlightStyle(highlight);
+        Assert.Equal(3, KaraokeVisualStyleResolver.RangeStyleAt(details.Line!, 1, KaraokeVisualState.ACTIVE)!.StrokeWidth);
+        Assert.True(details.SetStyleSelection(0, line.Text.Length));
         details.HighlightDraft.StrokeWidthText = "4.5";
         Assert.True(details.TryCommit(), details.Error);
         var changed = context.Editor.Snapshot.Subtitles[0];
-        Assert.Equal(exactColor, changed.KaraokeStyle!.Fill);
-        Assert.Equal(3, changed.KaraokeStyle.StrokeWidth);
+        Assert.Equal(line.KaraokeStyle, changed.KaraokeStyle);
+        Assert.Equal(exactColor, KaraokeVisualStyleResolver.RangeStyleAt(changed, 1, KaraokeVisualState.ACTIVE)!.Fill);
         Assert.Equal(4.5, KaraokeVisualStyleResolver.RangeStyleAt(changed, 1, KaraokeVisualState.ACTIVE)!.StrokeWidth);
         Assert.Equal(line.Style, changed.Style);
         Assert.Equal(line.InlineSpans, changed.InlineSpans);

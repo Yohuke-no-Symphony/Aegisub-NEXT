@@ -37,7 +37,7 @@ internal sealed partial class SubtitleDetailsPanelView
             formattingPointerActive = formattingFocusPending = false;
             if (args.Changed && matches && args.Input != creationStart && args.Input != creationEnd)
             {
-                coordinator.TryCommit();
+                coordinator.TryCommitStyleFields();
             }
         }, RoutingStrategies.Bubble);
         AddHandler(NumericDragLabel.DragCanceledEvent, (_, _) =>

@@ -158,9 +158,9 @@ public sealed class SubtitleDetailsFieldsUiTests
         AssertUnifiedScroll(host, rich);
         Capture(host, $"details-revision-{(dark ? "dark" : "light")}-{width}-fields.png");
         rich.SetSelection(0, 0);
-        Assert.False(groups.IsEffectivelyEnabled);
-        Assert.False(UiTestActions.Find<ColorDraftInput>(host, "SelectionFillInput").IsEffectivelyEnabled);
-        Capture(host, $"details-revision-{(dark ? "dark" : "light")}-{width}-disabled.png");
+        Assert.True(groups.IsEffectivelyEnabled);
+        Assert.True(UiTestActions.Find<ColorDraftInput>(host, "SelectionFillInput").IsEffectivelyEnabled);
+        Capture(host, $"details-revision-{(dark ? "dark" : "light")}-{width}-caret.png");
         UiTestActions.Find<ComboBox>(host, "SubtitleVisualStateInput").SelectedIndex = 2;
         Flush(host);
         Assert.True(groups.IsEffectivelyVisible);
@@ -460,6 +460,8 @@ public sealed class SubtitleDetailsFieldsUiTests
         UiTestActions.Click(host, "EnableKaraokeToggle");
         Flush(host);
         Assert.True(enable.IsChecked);
+        var rich = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
+        rich.SetSelection(0, rich.Text.Length);
         UiTestActions.Find<ComboBox>(host, "SubtitleVisualStateInput").SelectedIndex = 2;
         var highlight = UiTestActions.Find<WrapPanel>(host, "SelectionStyleFields");
         Assert.True(highlight.IsEffectivelyVisible);

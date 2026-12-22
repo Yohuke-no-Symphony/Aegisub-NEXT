@@ -45,9 +45,10 @@ internal static class SubtitleKaraokeStyleEditing
     }
 
     internal static ImmutableArray<SubtitleKaraokeStyleSpan> Remap(ImmutableArray<SubtitleKaraokeStyleSpan> original,
-        SubtitleTextEditMap map)
+        SubtitleTextEditMap map, SubtitleInsertionStyle? insertionStyle = null)
     {
-        if (original.IsEmpty)
+        if (original.IsEmpty && insertionStyle?.Active is not { HasOverrides: true } &&
+            insertionStyle?.Inactive is not { HasOverrides: true })
         {
             return original;
         }
@@ -55,10 +56,12 @@ internal static class SubtitleKaraokeStyleEditing
         for (var index = 0; index < map.NewBoundaries.Length - 1; index++)
         {
             var offset = map.NewBoundaries[index];
+            var end = map.NewBoundaries[index + 1];
+            var style = SubtitleContentEditing.InsertionStyleAt(map, insertionStyle, offset, end);
             var source = map.StyleSourceOffset(offset);
-            Append(spans, new(offset, map.NewBoundaries[index + 1] - offset,
-                KaraokeVisualStyleResolver.StyleAt(original, source, KaraokeVisualState.ACTIVE),
-                KaraokeVisualStyleResolver.StyleAt(original, source, KaraokeVisualState.INACTIVE)));
+            Append(spans, new(offset, end - offset,
+                style?.Active ?? KaraokeVisualStyleResolver.StyleAt(original, source, KaraokeVisualState.ACTIVE),
+                style?.Inactive ?? KaraokeVisualStyleResolver.StyleAt(original, source, KaraokeVisualState.INACTIVE)));
         }
         return Reuse(original, spans.ToImmutable());
     }

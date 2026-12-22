@@ -73,13 +73,9 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
     private int selectionEnd;
     private Guid? previousTarget;
     private long lastPreviewRefresh;
-    private Guid? loadedHighlightCueId;
-    private KaraokeHighlightStyle? loadedHighlightStyle;
-    private KaraokeVisualState? loadedVisualState;
     private bool lastPlaybackState;
     private bool IsEditingVisualState => coordinator.VisualState is not null;
     private Guid? bodyPresetId;
-    private Guid? highlightPresetId;
     private readonly Guid selectionOverridePresetId = Guid.NewGuid();
 
     internal SubtitleDetailsPanelView(WorkbenchSession session)
@@ -245,7 +241,11 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         {
             var button = new ToolbarToggleButton { Name = name + "SelectionButton" };
             ConfigureToggle(button, "Workbench." + name, text);
-            button.Click += (_, _) => Toggle(name);
+            button.Click += (_, _) =>
+            {
+                Toggle(name);
+                FocusRichEditor();
+            };
             button.PointerCaptureLost += (_, _) => EndFormattingPointer();
             toggles.Add(name, button);
             styleToolbar.Children.Add(button);
@@ -395,11 +395,23 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
 
     private Button SelectionAction(string key, string icon, Func<Task> action)
     {
-        var button = IconButton(key, icon, action);
+        var button = IconButton(key, icon, async () =>
+        {
+            await action();
+            FocusRichEditor();
+        });
         bindings.Add(button.Bind(ToolTip.TipProperty, Localization.Observe(key + "Hint").ToBinding()));
         bindings.Add(button.Bind(AutomationProperties.NameProperty, Localization.Observe(key).ToBinding()));
         selectionActions.Add(button);
         return button;
+    }
+
+    private void FocusRichEditor()
+    {
+        if (!disposed && coordinator.Error is null && rich.IsAttachedToVisualTree() && rich.IsEffectivelyEnabled)
+        {
+            rich.Focus();
+        }
     }
 
     private void ConfigureToggle(ToolbarToggleButton toggle, string key, object content, string? hintKey = null)
@@ -439,7 +451,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
             await ApplyHighlightPresetAsync();
             return;
         }
-        if (presets.SelectedItem is not StylePresetListItem selected || coordinator.Line is not { } line || !coordinator.TryCommit())
+        if (presets.SelectedItem is not StylePresetListItem selected || !coordinator.TryCommitStyleFields() || coordinator.Line is not { } line)
         {
             return;
         }
@@ -448,14 +460,20 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         var snapshot = session.Editor.Snapshot;
         var prepared = await SubtitleStylePresetService.PrepareAsync(session.StyleLibrary.Snapshot.Presets.Single(value => value.Id == selected.Id),
             snapshot, session.ProjectDirectory);
-        if (coordinator.Line?.Id != line.Id || !ReferenceEquals(snapshot, session.Editor.Snapshot))
+        if (disposed || coordinator.Line != line || !ReferenceEquals(snapshot, session.Editor.Snapshot) || IsEditingVisualState ||
+            coordinator.TextSelectionStart != start || coordinator.TextSelectionLength != length)
         {
             return;
         }
+        var style = SubtitleInlineStyleOverride.FromStyle(SubtitleStyleScaling.ConvertUnits(prepared.Style, line.Style.Scaling,
+            snapshot.Width, snapshot.Height));
+        if (length == 0)
+        {
+            coordinator.ApplySelectionStyle(start, length, style);
+            return;
+        }
         session.Editor.Apply("Apply subtitle selection preset", _ => ProjectEditingOperations.ApplySubtitleInlineStyle(
-            prepared.Project, line.Id, start, length,
-            SubtitleInlineStyleOverride.FromStyle(SubtitleStyleScaling.ConvertUnits(prepared.Style, line.Style.Scaling,
-                snapshot.Width, snapshot.Height))));
+            prepared.Project, line.Id, start, length, style));
     }
 
     private Task ApplyHighlightPresetAsync()
@@ -464,7 +482,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         {
             return Task.CompletedTask;
         }
-        if (presets.SelectedItem is not StylePresetListItem selected || coordinator.Line is not { } line || !coordinator.TryCommit())
+        if (presets.SelectedItem is not StylePresetListItem selected || !coordinator.TryCommitStyleFields() || coordinator.Line is not { } line)
         {
             return Task.CompletedTask;
         }
@@ -473,6 +491,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         var value = selected.Id == Guid.Empty ? null : preset is not null
             ? KaraokeHighlightStyle.FromStyle(preset.Id, preset.Name, SubtitleStyleScaling.ConvertUnits(preset.Style,
                 line.Style.Scaling, snapshot.Width, snapshot.Height))
+            : coordinator.InsertionPreset?.PresetId == selected.Id ? coordinator.InsertionPreset
             : line.KaraokeStyle?.PresetId == selected.Id ? line.KaraokeStyle : null;
         if (coordinator.Line?.Id == line.Id && ReferenceEquals(snapshot, session.Editor.Snapshot))
         {
@@ -483,25 +502,20 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
 
     private void RefreshHighlightPresets(SubtitleLine? line)
     {
-        var style = coordinator.VisualState == KaraokeVisualState.ACTIVE ? line?.KaraokeStyle : null;
-        var targetChanged = line?.Id != loadedHighlightCueId || style != loadedHighlightStyle || coordinator.VisualState != loadedVisualState;
-        var id = targetChanged ? style?.PresetId ?? Guid.Empty : highlightPresetId ?? style?.PresetId ?? Guid.Empty;
-        loadedHighlightCueId = line?.Id;
-        loadedHighlightStyle = style;
-        loadedVisualState = coordinator.VisualState;
+        var state = coordinator.VisualState!.Value;
+        var style = state == KaraokeVisualState.ACTIVE ? line?.KaraokeStyle : null;
+        var preset = coordinator.InsertionPreset;
+        var id = preset?.PresetId ?? style?.PresetId ?? Guid.Empty;
         var options = new List<StylePresetListItem> { new(Guid.Empty, Localization.Get(
             coordinator.VisualState == KaraokeVisualState.INACTIVE ? "Workbench.InheritBodyVisual" : "Workbench.DefaultKaraokeStyle")) };
         options.AddRange(session.ViewModel.Styles.Subtitle.Presets);
         var start = Math.Min(selectionStart, selectionEnd);
         var end = Math.Max(selectionStart, selectionEnd);
-        if (start == end)
-        {
-            start = 0;
-            end = line?.Text.Length ?? 0;
-        }
-        if (line?.KaraokeStyleSpans.Any(span => span.Utf16Start < end &&
-            span.Utf16Start + span.Utf16Length > start &&
-            (coordinator.VisualState == KaraokeVisualState.INACTIVE ? span.InactiveStyle : span.ActiveStyle) is { HasOverrides: true }) == true)
+        var custom = start == end
+            ? preset is null && coordinator.VisualOverride(state) is { HasOverrides: true }
+            : line?.KaraokeStyleSpans.Any(span => span.Utf16Start < end && span.Utf16Start + span.Utf16Length > start &&
+                (state == KaraokeVisualState.INACTIVE ? span.InactiveStyle : span.ActiveStyle) is { HasOverrides: true }) == true;
+        if (custom)
         {
             options.Add(new(selectionOverridePresetId, Localization.Get("Workbench.CustomKaraokeStyle")));
             id = selectionOverridePresetId;
@@ -510,14 +524,17 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         {
             options.Add(new(style.PresetId, style.PresetName));
         }
+        if (preset is not null && options.All(value => value.Id != preset.PresetId))
+        {
+            options.Add(new(preset.PresetId, preset.PresetName));
+        }
         presets.ItemsSource = options;
         presets.SelectedItem = options.FirstOrDefault(value => value.Id == id) ?? options[0];
-        highlightPresetId = (presets.SelectedItem as StylePresetListItem)?.Id;
     }
 
     private void OnTextEdit(object? sender, SubtitleTextEditEventArgs e)
     {
-        coordinator.EditText(e.Start, e.Length, e.Replacement);
+        e.Cancel = !coordinator.EditText(e.Start, e.Length, e.Replacement);
     }
 
     private void OnStyleFieldKeyDown(object? sender, KeyEventArgs e)
@@ -530,7 +547,10 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         if (e.Key == Key.Enter)
         {
             ++styleFocusRevision;
-            coordinator.TryCommit();
+            if (coordinator.TryCommitStyleFields())
+            {
+                FocusRichEditor();
+            }
             e.Handled = true;
         }
     }
@@ -588,7 +608,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
                     formattingFocusPending = true;
                     return;
                 }
-                coordinator.TryCommit();
+                coordinator.TryCommitStyleFields();
             }
         }, DispatcherPriority.Background);
     }
@@ -676,6 +696,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
             axis.SetContent(line, line is null ? MediaTime.Zero : line.Start - coordinator.ContentOrigin,
                 coordinator.SelectedClipId, coordinator.SelectedClipIds);
             var localTime = session.ProjectPosition - coordinator.ContentOrigin;
+            rich.InsertionStyle = coordinator.InsertionStyle;
             rich.SetContent(coordinator.PreviewDocument, line, session.ProjectDirectory, localTime >= MediaTime.Zero ? localTime : MediaTime.Zero,
                 coordinator.VisualState switch
                 {
@@ -684,6 +705,8 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
                     _ => SubtitlePreviewMode.NORMAL
                 }, session.Fonts.Catalog);
             rich.SetSelection(selectionStart, selectionEnd);
+            selectionStart = rich.SelectionStart;
+            selectionEnd = rich.SelectionEnd;
             error.Text = coordinator.Error ?? rich.RenderDiagnostic;
             error.IsVisible = !string.IsNullOrEmpty(error.Text);
             if (coordinator.IsPlaying != lastPlaybackState)
@@ -714,13 +737,11 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
             AutomationProperties.SetName(visualState, appearanceHint);
             styleFields.DataContext = IsEditingVisualState ? coordinator.HighlightDraft : coordinator.StyleDraft;
             rich.IsEnabled = line is not null;
-            var start = Math.Min(selectionStart, selectionEnd);
-            var end = Math.Max(selectionStart, selectionEnd);
-            styleFields.IsEnabled = line is not null && (IsEditingVisualState ? line.Text.Length > 0 : start != end);
+            styleFields.IsEnabled = line is not null;
             presets.IsEnabled = styleFields.IsEnabled;
             foreach (var field in bodyOnlyFields)
             {
-                field.IsEnabled = line is not null && !IsEditingVisualState && selectionStart != selectionEnd;
+                field.IsEnabled = line is not null && !IsEditingVisualState;
             }
             foreach (var action in selectionActions)
             {
@@ -766,14 +787,7 @@ internal sealed partial class SubtitleDetailsPanelView : UserControl, IWorkbench
         e.Handled = true;
         if (coordinator.TryCommit())
         {
-            if (e.Key == Key.Y || (e.KeyModifiers & KeyModifiers.Shift) != 0)
-            {
-                session.Editor.Redo();
-            }
-            else
-            {
-                session.Editor.Undo();
-            }
+            session.NavigateHistory(e.Key == Key.Y || (e.KeyModifiers & KeyModifiers.Shift) != 0);
         }
     }
 

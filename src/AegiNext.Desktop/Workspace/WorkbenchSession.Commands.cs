@@ -65,6 +65,14 @@ internal sealed partial class WorkbenchSession
         }
     }
 
+    internal void NavigateHistory(bool redo)
+    {
+        if (redo ? editor.Redo() : editor.Undo())
+        {
+            Details.DiscardInsertionStyle();
+        }
+    }
+
     internal async Task ExecuteCommandAsync(WorkbenchCommand command)
     {
         if (!CanExecuteCommand(command))
@@ -167,19 +175,12 @@ internal sealed partial class WorkbenchSession
                     await PlaySubtitleAuditionAsync(command);
                     break;
                 case WorkbenchCommand.UNDO:
-                    if (TryCommitDrafts())
-                    {
-                        ViewModel.CancelGestures();
-                        ResetTiming();
-                        editor.Undo();
-                    }
-                    break;
                 case WorkbenchCommand.REDO:
                     if (TryCommitDrafts())
                     {
                         ViewModel.CancelGestures();
                         ResetTiming();
-                        editor.Redo();
+                        NavigateHistory(command == WorkbenchCommand.REDO);
                     }
                     break;
                 case WorkbenchCommand.TIMING_ENTER:

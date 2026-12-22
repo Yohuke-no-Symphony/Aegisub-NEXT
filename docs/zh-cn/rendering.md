@@ -25,11 +25,11 @@
 
 `TextShaper` 使用显式字体字节、字号、方向、语言及可选的像素字距。字距加在塑形后的 cluster 之间，保留组合附标、连字与阿拉伯连接形。cluster 使用 UTF-16 索引而非字符数；行末不额外加字距，行内样式/字体 run 边界只加一次。支持负字距，包括总 advance 为负的情况。run API 要求有效单行/单文字系统文本，调用方负责分段，混合双向/逐 run 字体回退仍不完整。
 
-场景渲染增加基础多行/换行和字素卡拉 OK。实际字形墨迹边界决定几何，描边/阴影/模糊不改变 Pivot；空文本使用逻辑编辑框。Anchor 相对画布、Pivot 相对墨迹、Offset 使用像素。`GetLayerGeometry` 与绘制、命中和拖拽共享边界/变换。
+字幕排版支持多行、自动换行和按字素计时的卡拉 OK。`SubtitleTextLayout.Bounds` 在字形边界基础上计入显式行首尾空格的塑形宽度。`InkBounds` 单独记录实际字形与装饰线的边界。空白文字使用逻辑编辑框。Anchor 相对画布，Pivot 相对排版框，Offset 以像素计。描边、阴影和模糊不改变 Pivot。`GetLayerGeometry` 与绘制、命中和拖拽共享排版框和变换。
 
-`SubtitleStyle.WrapMode` 默认为 `GRAPHEME`，保留旧工程行为。`NATURAL` 使用 [Uax14Net 1.1.0](https://github.com/routersys/Uax14Net) 提供的 Unicode 自然断行位置，超宽普通单词可回退到字素断行。由 NBSP、窄 NBSP、Word Joiner 连接的组保持完整，允许超出画布。`NO_WRAP` 只按显式换行分行。负字距换行先测量一次整段 cluster 几何，再塑形选定的各行；重新塑形后复核实际墨迹，超宽时二分查找更早的断点，仍保留不可拆组。不反复塑形每个增长的前缀。
+`SubtitleStyle.WrapMode` 默认为 `GRAPHEME`，保留旧工程行为。`NATURAL` 使用 [Uax14Net 1.1.0](https://github.com/routersys/Uax14Net) 提供的 Unicode 自然断行位置，超宽普通单词可回退到字素断行。由 NBSP、窄 NBSP、Word Joiner 连接的组保持完整，允许超出画布。`NO_WRAP` 只按显式换行分行。负字距换行先测量一次整段 cluster 几何，再塑形选定的各行；重新塑形后复核含首尾空格的排版宽度，超宽时二分查找更早的断点，仍保留不可拆组。不反复塑形每个增长的前缀。
 
-`FillBlur` 与 `StrokeBlur` 分别模糊填充与描边，保留独立的 `ShadowBlur` 和整层 `Blur`。绘制 padding 包含两种模糊的扩散范围，编辑边界与 Pivot 仍按原始墨迹计算。字距、填充模糊、描边模糊动画覆盖对应行内值。`MeasureSubtitleTextLayout` 和 `MeasureSubtitlePlacement` 的 `EvaluatedLayer` 重载与绘制使用同一动画字距；`SubtitleLine` 重载和 `RenderSubtitlePreview` 保持静态样式预览契约。
+`FillBlur` 与 `StrokeBlur` 分别模糊填充与描边，保留独立的 `ShadowBlur` 和整层 `Blur`。绘制 padding 包含两种模糊的扩散范围，编辑边界与 Pivot 仍按未模糊的排版框计算。字距、填充模糊、描边模糊动画覆盖对应行内值。`MeasureSubtitleTextLayout` 和 `MeasureSubtitlePlacement` 的 `EvaluatedLayer` 重载与绘制使用同一动画字距；`SubtitleLine` 重载和 `RenderSubtitlePreview` 保持静态样式预览契约。
 
 渲染器使用最多 256 项的 LRU 排版缓存，每层只保留最近一次动画排版。淘汰排版会释放其 text blob，不清除字体塑形器；工程变化或渲染器释放时统一清理排版和字体资源。返回的编辑几何快照不借用这些原生资源。
 
@@ -62,7 +62,7 @@ output = C + d · V.xy / (d + V.z)
 
 每一级投影独立按 `(d + V.z) / d >= 1/16384` 裁切；范围组合保留各级约束。不能仅检查最终单应矩阵的分母：两个相机背面的分母相乘可能为正，多个合法的小分母相乘也可能低于单级阈值。相机背面内容为空，平面的反面仍可见；投影退化为线、点或逆映射不稳定时，不提供反向鼠标编辑。
 
-`ProjectLayerGeometry` 提供裁切后的可见多边形及已验证的正／逆映射。整层文字保留原始墨迹边界和 Pivot，局部变换范围使用逐字素的完整投影链。三次曲线保留源控制点，在投影叠加层和命中中自适应采样。渲染目标限制在视口内，不按可能极大的投影边界分配画面。
+`ProjectLayerGeometry` 提供裁切后的可见多边形及已验证的正／逆映射。整层文字保留原始排版框和 Pivot，局部变换范围使用逐字素的完整投影链。三次曲线保留源控制点，在投影叠加层和命中中自适应采样。渲染目标限制在视口内，不按可能极大的投影边界分配画面。
 
 ASS 属于交换边界，其角度约定与原生各轴符号相反，`\org` 通过原生位置和 Pivot 解析。完整 `LayoutRes` 决定导入相机比例，否则使用已知目标画布的存储分辨率。非默认距离、非零补偿和不支持的整层／范围耦合会产生明确转换提示，不通过相加欧拉角代替真实组合。
 

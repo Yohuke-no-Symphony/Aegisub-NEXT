@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using AegiNext.Core.Editing;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Rendering.Projects;
@@ -28,6 +29,8 @@ public sealed class RichSubtitleEditor : Control, IDisposable
     private SubtitleTextLayout? layout;
     private WriteableBitmap? bitmap;
     private Rect imageSource;
+    private SKRect bitmapBounds;
+    private SubtitleInsertionStyle? renderedInsertionStyle;
     private SKMatrix localToWorld = SKMatrix.Identity;
     private bool dragging;
     private IPointer? capturedPointer;
@@ -63,6 +66,7 @@ public sealed class RichSubtitleEditor : Control, IDisposable
     /// <summary>When there is no text entered in the input method, does Escape restore the business draft of this control?</summary>
     public bool RestoreOnEscape { get; set; } = true;
     internal string Preedit => preedit;
+    internal SubtitleInsertionStyle? InsertionStyle { get; set; }
     internal bool IsSelectionGestureActive => capturedPointer is not null;
     internal string? RenderDiagnostic { get; private set; }
     internal Rect CaretRectangle => layout is null ? new(12, 12, 1, 24) : Map(layout.GetCaretBounds(preeditProjection?.Caret ?? selectionEnd));
@@ -80,7 +84,8 @@ public sealed class RichSubtitleEditor : Control, IDisposable
         var previewTime = previewMode == SubtitlePreviewMode.TIMED ? localTime : null;
         var sameContent = ReferenceEquals(document, source) && line == value && directory == projectDirectory &&
             ReferenceEquals(fontCatalog, fonts) && this.previewMode == previewMode && renderedTime == previewTime && renderedPreedit == preedit &&
-            (preedit.Length == 0 || renderedSelectionStart == selectionStart && renderedSelectionEnd == selectionEnd);
+            (preedit.Length == 0 || renderedSelectionStart == selectionStart && renderedSelectionEnd == selectionEnd &&
+                renderedInsertionStyle == InsertionStyle);
         this.previewMode = previewMode;
         document = source;
         line = value;
@@ -157,16 +162,29 @@ public sealed class RichSubtitleEditor : Control, IDisposable
         renderedPreedit = preedit;
         renderedSelectionStart = selectionStart;
         renderedSelectionEnd = selectionEnd;
+        renderedInsertionStyle = InsertionStyle;
         var viewLine = line!;
         if (preedit.Length > 0)
         {
-            preeditProjection = SubtitlePreeditProjection.Create(viewLine, selectionStart, selectionEnd, preedit, preeditCaret);
-            viewLine = preeditProjection.Line;
+            try
+            {
+                preeditProjection = SubtitlePreeditProjection.Create(viewLine, selectionStart, selectionEnd, preedit, preeditCaret, InsertionStyle);
+                viewLine = preeditProjection.Line;
+            }
+            catch (Exception error) when (error is InvalidOperationException or ArgumentException or InvalidDataException)
+            {
+                RenderDiagnostic = error.Message;
+            }
         }
         renderedTime = localTime;
         layout = renderer!.MeasureSubtitleTextLayout(document!, viewLine);
         localToWorld = SKMatrix.Identity;
-        var bounds = layout.Bounds;
+        var bounds = SKRect.Union(layout.Bounds, layout.GetCaretBounds(0));
+        foreach (var grapheme in layout.Graphemes)
+        {
+            bounds = SKRect.Union(bounds, grapheme.LeadingCaret);
+            bounds = SKRect.Union(bounds, grapheme.TrailingCaret);
+        }
         var padding = PreviewPadding(viewLine.Style);
         var clipIndex = 0;
         var rangeIndex = 0;
@@ -206,8 +224,15 @@ public sealed class RichSubtitleEditor : Control, IDisposable
         var right = Math.Max(left + 1, bounds.Right + padding);
         var bottom = Math.Max(top + 24, bounds.Bottom + padding);
         imageSource = new(left, top, Math.Max(1, right - left), Math.Max(24, bottom - top));
-        using var surface = renderer.RenderSubtitlePreview(document!, viewLine, localTime ?? MediaTime.Zero,
-            new((float)left, (float)top, (float)right, (float)bottom), previewMode);
+        if (!layout.HasInk)
+        {
+            InvalidateMeasure();
+            InvalidateVisual();
+            return;
+        }
+        bitmapBounds = layout.InkBounds;
+        bitmapBounds.Inflate((float)padding, (float)padding);
+        using var surface = renderer.RenderSubtitlePreview(document!, viewLine, localTime ?? MediaTime.Zero, bitmapBounds, previewMode);
         var pixels = surface.CopySrgbBgra();
         var width = surface.Info.Width;
         var height = surface.Info.Height;
@@ -227,8 +252,9 @@ public sealed class RichSubtitleEditor : Control, IDisposable
         Math.Max(style.FillBlur * 4, style.StrokeWidth + style.StrokeBlur * 4) + style.ShadowBlur * 4 +
         Math.Max(Math.Abs(style.ShadowOffset.X), Math.Abs(style.ShadowOffset.Y)) + 1);
 
-    private double Scale => Math.Min(1, Math.Max(0.05, (Bounds.Width - 24) / Math.Max(1, imageSource.Width)));
-    private Rect Destination => new(12, 12, imageSource.Width * Scale, imageSource.Height * Scale);
+    private double Scale => ScaleForWidth(Bounds.Width);
+
+    private double ScaleForWidth(double width) => Math.Min(1, Math.Max(1, width - 24) / Math.Max(1, imageSource.Width));
 
     private Rect Map(SKRect rectangle)
     {
@@ -239,7 +265,7 @@ public sealed class RichSubtitleEditor : Control, IDisposable
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize) => new(Math.Min(availableSize.Width, Math.Max(320, imageSource.Width + 24)),
-        Math.Max(120, imageSource.Height * Math.Min(1, Math.Max(0.05, (availableSize.Width - 24) / Math.Max(1, imageSource.Width))) + 24));
+        Math.Max(120, imageSource.Height * ScaleForWidth(availableSize.Width) + 24));
 
     /// <inheritdoc />
     public override void Render(DrawingContext context)
@@ -247,7 +273,9 @@ public sealed class RichSubtitleEditor : Control, IDisposable
         base.Render(context);
         if (bitmap is not null)
         {
-            context.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height), Destination);
+            var crop = Map(bitmapBounds);
+            context.DrawImage(bitmap, new Rect(0, 0, bitmap.PixelSize.Width, bitmap.PixelSize.Height),
+                new Rect(crop.X, crop.Y, bitmap.PixelSize.Width * Scale, bitmap.PixelSize.Height * Scale));
         }
         if (layout is not null && preeditProjection is null && selectionStart != selectionEnd)
         {
@@ -260,9 +288,9 @@ public sealed class RichSubtitleEditor : Control, IDisposable
         if (IsFocused)
         {
             var caret = CaretRectangle;
-            if (preedit.Length > 0 && layout is not null)
+            if (preeditProjection is not null && layout is not null)
             {
-                caret = Map(layout.GetCaretBounds(preeditProjection!.Caret));
+                caret = Map(layout.GetCaretBounds(preeditProjection.Caret));
                 foreach (var rect in layout.GetSelectionRects(preeditProjection!.Start, preeditProjection.Length))
                 {
                     var mapped = Map(rect);
@@ -406,10 +434,14 @@ public sealed class RichSubtitleEditor : Control, IDisposable
             if (selectionStart == selectionEnd)
             {
                 var boundaries = StringInfo.ParseCombiningCharacters(Text).Append(Text.Length).ToArray();
-                SetSelection(selectionEnd, e.Key == Key.Back ? boundaries.LastOrDefault(value => value < selectionEnd) :
-                    boundaries.FirstOrDefault(value => value > selectionEnd, Text.Length));
+                var adjacent = e.Key == Key.Back ? boundaries.LastOrDefault(value => value < selectionEnd) :
+                    boundaries.FirstOrDefault(value => value > selectionEnd, Text.Length);
+                ReplaceRange(Math.Min(selectionEnd, adjacent), Math.Abs(adjacent - selectionEnd), string.Empty);
             }
-            ReplaceSelection(string.Empty);
+            else
+            {
+                ReplaceSelection(string.Empty);
+            }
         }
         else if (e.Key == Key.Enter)
         {
@@ -443,9 +475,17 @@ public sealed class RichSubtitleEditor : Control, IDisposable
 
     internal void ReplaceSelection(string replacement)
     {
-        var start = Math.Min(selectionStart, selectionEnd);
-        var length = Math.Abs(selectionEnd - selectionStart);
-        TextEditRequested?.Invoke(this, new(start, length, replacement));
+        ReplaceRange(Math.Min(selectionStart, selectionEnd), Math.Abs(selectionEnd - selectionStart), replacement);
+    }
+
+    private void ReplaceRange(int start, int length, string replacement)
+    {
+        var edit = new SubtitleTextEditEventArgs(start, length, replacement);
+        TextEditRequested?.Invoke(this, edit);
+        if (edit.Cancel)
+        {
+            return;
+        }
         SetSelection(Math.Min(Text.Length, start + replacement.Length), Math.Min(Text.Length, start + replacement.Length));
     }
 

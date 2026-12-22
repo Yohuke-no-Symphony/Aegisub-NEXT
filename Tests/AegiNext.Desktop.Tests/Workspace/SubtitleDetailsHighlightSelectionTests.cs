@@ -31,7 +31,7 @@ public sealed class SubtitleDetailsHighlightSelectionTests
     }
 
     [Fact]
-    public async Task WholeSentenceDefaultsRetainOverridesWhileSelectedPresetsOnlyChangeExistingCharacters()
+    public async Task InsertionPresetsLeaveExistingOverridesAndTheSentenceDefaultUntouched()
     {
         await using var context = new WorkspaceSessionTestContext(Document());
         await context.InitializeAsync();
@@ -49,7 +49,9 @@ public sealed class SubtitleDetailsHighlightSelectionTests
         Assert.True(details.SetStyleSelection(0, 0));
         details.ApplyHighlightStyle(preset with { Fill = new(0, 1, 0) });
         var changed = context.Editor.Snapshot.Subtitles[0];
-        Assert.Equal(new SceneColor(0, 1, 0), changed.KaraokeStyle!.Fill);
+        Assert.Same(selected, changed);
+        Assert.Null(changed.KaraokeStyle);
+        Assert.Equal(new SceneColor(0, 1, 0), details.HighlightStyle().Fill);
         Assert.Equal(selected.Karaoke, changed.Karaoke);
         Assert.True(details.SetStyleSelection(0, 1));
         details.ApplyHighlightStyle(null);

@@ -312,15 +312,17 @@ public sealed class SubtitleRichTextRenderingTests
         Assert.Equal(Pixels(renderer, expected, new(1)), Pixels(renderer, document, new(1)));
     }
 
-    [Fact]
-    public void LocalPreviewMatchesFullCanvasPixelsAndIgnoresLayerEffectsAndPlacement()
+    [Theory]
+    [InlineData("ABCD")]
+    [InlineData("ABCD   \n  EF  ")]
+    public void LocalPreviewMatchesFullCanvasPixelsAndIgnoresLayerEffectsAndPlacement(string text)
     {
-        var document = Document("ABCD");
+        var document = Document(text);
         var line = document.Subtitles[0] with { InlineSpans = [new(1, 2, new() { Fill = new(1, 0, 0), Underline = true })] };
         document = document with { Subtitles = [line] };
         using var renderer = Renderer();
         var layout = renderer.MeasureSubtitleTextLayout(document, line);
-        var bounds = layout.Bounds;
+        var bounds = layout.InkBounds;
         var crop = new SKRect((float)Math.Floor(bounds.Left) - 2, (float)Math.Floor(bounds.Top) - 2,
             (float)Math.Ceiling(bounds.Right) + 2, (float)Math.Ceiling(bounds.Bottom) + 2);
         using var local = renderer.RenderSubtitlePreview(document, line, MediaTime.Zero, crop);

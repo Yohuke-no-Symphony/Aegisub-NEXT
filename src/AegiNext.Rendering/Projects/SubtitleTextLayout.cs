@@ -8,24 +8,27 @@ public sealed class SubtitleTextLayout
 {
     private readonly SKRect emptyCaret;
 
-    internal SubtitleTextLayout(string text, SKRect bounds, SKPoint basePosition, SKPoint pivot, bool hasInk,
+    internal SubtitleTextLayout(string text, SKRect bounds, SKPoint basePosition, SKPoint pivot, SKRect inkBounds,
         ImmutableArray<SubtitleTextRunGeometry> runs, ImmutableArray<SubtitleGraphemeGeometry> graphemes, SKRect emptyCaret)
     {
         Text = text;
         Bounds = bounds;
         BasePosition = basePosition;
         Pivot = pivot;
-        HasInk = hasInk;
+        InkBounds = inkBounds;
         Runs = runs;
         Graphemes = graphemes;
         this.emptyCaret = emptyCaret;
     }
 
     public string Text { get; }
+    /// <summary>The placement box includes shaped spaces at the edges of each explicit line.</summary>
     public SKRect Bounds { get; }
+    /// <summary>Local glyph and decoration bounds before range transforms, excluding blank advances.</summary>
+    public SKRect InkBounds { get; }
     public SKPoint BasePosition { get; }
     public SKPoint Pivot { get; }
-    public bool HasInk { get; }
+    public bool HasInk => !InkBounds.IsEmpty;
     public ImmutableArray<SubtitleTextRunGeometry> Runs { get; }
     public ImmutableArray<SubtitleGraphemeGeometry> Graphemes { get; }
 

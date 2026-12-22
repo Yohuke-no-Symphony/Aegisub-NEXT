@@ -63,6 +63,8 @@ public sealed partial class ProjectSceneRenderer
                 }
                 var direction = text.EnumerateRunes().Any(value => value.Value is >= 0x0590 and <= 0x08ff)
                     ? TextDirection.RIGHT_TO_LEFT : TextDirection.LEFT_TO_RIGHT;
+                var contentStart = text.Length - text.AsSpan().TrimStart().Length;
+                var content = (Start: offset + contentStart, End: offset + Math.Max(contentStart, text.AsSpan().TrimEnd().Length));
                 var boundaries = StringInfo.ParseCombiningCharacters(text);
                 int[] graphemeEnds = [.. boundaries.Skip(1), text.Length];
                 var natural = subtitle.Style.WrapMode == SubtitleWrapMode.NATURAL ? SubtitleLineBreaks.Create(text, boundaries) : null;
@@ -74,9 +76,13 @@ public sealed partial class ProjectSceneRenderer
                 while (begin < text.Length)
                 {
                     var runs = ShapeWrappedRuns(document, subtitle, text, offset, begin, graphemeEnds, direction,
-                        letterSpacing, natural, measure, out var end);
+                        letterSpacing, natural, measure, content, out var end);
+                    var advance = runs.Sum(run => run.AdvanceWidth);
                     lines.Add(new(text[begin..end], offset + begin, runs, (float)runs.Max(run => run.Style.FontSize),
-                        runs.Sum(run => run.AdvanceWidth)));
+                        advance)
+                    {
+                        AlignmentBounds = MeasureLineBounds(runs, direction, advance, content)
+                    });
                     begin = end;
                 }
                 offset += paragraph.Length + 1;
@@ -97,7 +103,7 @@ public sealed partial class ProjectSceneRenderer
 
     private ImmutableArray<SubtitleLayoutRun> ShapeWrappedRuns(ProjectDocument document, SubtitleLine subtitle,
         string text, int offset, int begin, int[] boundaries, TextDirection direction, double? letterSpacing,
-        SubtitleLineBreaks? natural, SubtitleWrapMeasure? measure, out int end)
+        SubtitleLineBreaks? natural, SubtitleWrapMeasure? measure, (int Start, int End) content, out int end)
     {
         if (subtitle.Style.WrapMode == SubtitleWrapMode.NO_WRAP)
         {
@@ -136,7 +142,7 @@ public sealed partial class ProjectSceneRenderer
         {
             var result = ShapeRuns(document, subtitle, text[begin..desiredEnd], offset + begin, direction, letterSpacing);
             selectedEnd = desiredEnd;
-            fits = MeasureRunInkWidth(result, direction) <= available;
+            fits = Fits(result);
             if (fits)
             {
                 return result;
@@ -151,7 +157,7 @@ public sealed partial class ProjectSceneRenderer
                 {
                     var middle = low + (high - low) / 2;
                     var candidate = ShapeRuns(document, subtitle, text[begin..allowed[middle]], offset + begin, direction, letterSpacing);
-                    if (MeasureRunInkWidth(candidate, direction) <= available)
+                    if (Fits(candidate))
                     {
                         DisposeRuns(result);
                         result = candidate;
@@ -171,7 +177,7 @@ public sealed partial class ProjectSceneRenderer
                     result = [];
                     selectedEnd = allowed[first];
                     result = ShapeRuns(document, subtitle, text[begin..selectedEnd], offset + begin, direction, letterSpacing);
-                    fits = MeasureRunInkWidth(result, direction) <= available;
+                    fits = Fits(result);
                 }
                 return result;
             }
@@ -181,6 +187,9 @@ public sealed partial class ProjectSceneRenderer
                 throw;
             }
         }
+
+        bool Fits(ImmutableArray<SubtitleLayoutRun> runs) =>
+            MeasureLineBounds(runs, direction, runs.Sum(run => run.AdvanceWidth), content).Width <= available;
 
         ImmutableArray<SubtitleLayoutRun> Probe(int[] allowed, out int selectedEnd, out bool fits)
         {
@@ -233,22 +242,51 @@ public sealed partial class ProjectSceneRenderer
         }
     }
 
-    private static float MeasureRunInkWidth(ImmutableArray<SubtitleLayoutRun> runs, TextDirection direction)
+    private static SKRect MeasureLineBounds(ImmutableArray<SubtitleLayoutRun> runs, TextDirection direction,
+        float total, (int Start, int End) content)
     {
         var ink = SKRect.Empty;
         var advance = 0f;
-        var total = runs.Sum(run => run.AdvanceWidth);
+        var left = float.PositiveInfinity;
+        var right = float.NegativeInfinity;
         foreach (var run in runs)
         {
+            var x = direction == TextDirection.RIGHT_TO_LEFT ? total - advance - run.Shape.AdvanceWidth : advance;
             var bounds = RunInkBounds(run);
             if (!bounds.IsEmpty)
             {
-                bounds.Offset(direction == TextDirection.RIGHT_TO_LEFT ? total - advance - run.Shape.AdvanceWidth : advance, 0);
+                bounds.Offset(x, 0);
                 ink = ink.IsEmpty ? bounds : SKRect.Union(ink, bounds);
+            }
+            var runEnd = run.Utf16Offset + run.Text.Length;
+            if (run.Utf16Offset < content.Start || runEnd > content.End)
+            {
+                foreach (var cluster in run.Shape.Clusters)
+                {
+                    var offset = run.Utf16Offset + cluster.Utf16Start;
+                    if (offset >= content.Start && offset < content.End)
+                    {
+                        continue;
+                    }
+                    left = Math.Min(left, x + Math.Min(cluster.Start, cluster.End));
+                    right = Math.Max(right, x + Math.Max(cluster.ContentEnd, cluster.End));
+                }
+                if (run.TrailingSpacing != 0 && (runEnd <= content.Start || runEnd > content.End))
+                {
+                    var trailing = direction == TextDirection.RIGHT_TO_LEFT ? x - run.TrailingSpacing : x + run.AdvanceWidth;
+                    left = Math.Min(left, trailing);
+                    right = Math.Max(right, trailing);
+                }
             }
             advance += run.AdvanceWidth;
         }
-        return ink.IsEmpty ? Math.Abs(total) : ink.Width;
+        if (ink.IsEmpty)
+        {
+            left = Math.Min(left, Math.Min(0, total));
+            right = Math.Max(right, Math.Max(0, total));
+            return new(left, -(float)runs.Max(run => run.Style.FontSize), right, 0);
+        }
+        return new(Math.Min(left, ink.Left), ink.Top, Math.Max(right, ink.Right), ink.Bottom);
     }
 
     private ImmutableArray<SubtitleLayoutRun> ShapeRuns(ProjectDocument document, SubtitleLine subtitle,
@@ -373,7 +411,11 @@ public sealed partial class ProjectSceneRenderer
         var style = subtitle.Style;
         var horizontal = (int)style.Alignment % 3;
         var vertical = (int)style.Alignment / 3;
-        var blockWidth = style.TextAlign.HasValue ? MeasureTextBlockWidth(lines) : 0;
+        var blockWidth = lines.Max(line => line.AlignmentBounds.Width);
+        if (blockWidth <= 0)
+        {
+            blockWidth = 1;
+        }
         var blockLeft = horizontal switch
         {
             0 => (float)style.Margins.Left,
@@ -392,30 +434,16 @@ public sealed partial class ProjectSceneRenderer
             _ => document.Height - (float)style.Margins.Vertical - blockHeight
         };
         var ink = SKRect.Empty;
+        var placement = SKRect.Empty;
         var rowTop = top;
         var geometries = ImmutableArray.CreateBuilder<SubtitleTextRunGeometry>();
         var graphemes = ImmutableArray.CreateBuilder<SubtitleGraphemeGeometry>();
         for (var index = 0; index < lines.Count; index++)
         {
             var line = lines[index];
-            var localInk = SKRect.Empty;
-            var positioned = ImmutableArray.CreateBuilder<SubtitleLayoutRun>();
-            var advance = 0f;
-            var rtl = !line.Runs.IsEmpty && line.Runs[0].Direction == TextDirection.RIGHT_TO_LEFT;
-            foreach (var run in line.Runs)
-            {
-                var runX = rtl ? line.AdvanceWidth - advance - run.Shape.AdvanceWidth : advance;
-                var bounds = RunInkBounds(run);
-                if (!bounds.IsEmpty)
-                {
-                    bounds.Offset(runX, 0);
-                    localInk = localInk.IsEmpty ? bounds : SKRect.Union(localInk, bounds);
-                }
-                positioned.Add(run with { Position = new(runX, 0) });
-                advance += run.AdvanceWidth;
-            }
-            var left = localInk.IsEmpty ? 0 : localInk.Left;
-            var width = localInk.IsEmpty ? line.AdvanceWidth : localInk.Width;
+            var rowBounds = line.AlignmentBounds;
+            var left = rowBounds.Left;
+            var width = rowBounds.Width;
             var x = horizontal switch
             {
                 0 => (float)style.Margins.Left - left,
@@ -433,13 +461,21 @@ public sealed partial class ProjectSceneRenderer
                 x = blockLeft + rowOffset - left;
             }
             var baseline = new SKPoint(x, rowTop + line.FontSize);
-            for (var runIndex = 0; runIndex < positioned.Count; runIndex++)
+            if (!rowBounds.IsEmpty)
             {
-                var run = positioned[runIndex];
-                var position = new SKPoint(baseline.X + run.Position.X, baseline.Y);
+                rowBounds.Offset(baseline);
+                placement = placement.IsEmpty ? rowBounds : SKRect.Union(placement, rowBounds);
+            }
+            var positioned = ImmutableArray.CreateBuilder<SubtitleLayoutRun>(line.Runs.Length);
+            var advance = 0f;
+            foreach (var run in line.Runs)
+            {
+                var runX = run.Direction == TextDirection.RIGHT_TO_LEFT ? line.AdvanceWidth - advance - run.Shape.AdvanceWidth : advance;
+                var position = new SKPoint(baseline.X + runX, baseline.Y);
+                advance += run.AdvanceWidth;
                 var runGraphemes = MeasureGraphemes(run, position, index, rowTop,
                     rowTop + line.FontSize * (float)style.LineHeight);
-                positioned[runIndex] = run with { Position = position, Graphemes = runGraphemes };
+                positioned.Add(run with { Position = position, Graphemes = runGraphemes });
                 var bounds = RunInkBounds(run);
                 if (!bounds.IsEmpty)
                 {
@@ -456,26 +492,19 @@ public sealed partial class ProjectSceneRenderer
                     ink = ink.IsEmpty ? bounds : SKRect.Union(ink, bounds);
                 }
             }
-            lines[index] = line with { Position = baseline, Runs = positioned.ToImmutable() };
+            lines[index] = line with { Position = baseline, Runs = positioned.MoveToImmutable() };
             rowTop += line.FontSize * (float)style.LineHeight;
         }
         AddNewlineGeometry(subtitle.Text, lines, graphemes, style.LineHeight);
         var orderedGraphemes = graphemes.OrderBy(value => value.Utf16Start).ToImmutableArray();
         PopulateKaraoke(subtitle, lines, orderedGraphemes);
-        var hasInk = !ink.IsEmpty;
-        if (!hasInk)
+        if (ink.IsEmpty)
         {
-            var width = Math.Max(1, lines.Max(line => line.AdvanceWidth));
-            var x = horizontal switch
-            {
-                0 => (float)style.Margins.Left,
-                1 => (float)((style.Margins.Left + document.Width - style.Margins.Right - width) / 2),
-                _ => document.Width - (float)style.Margins.Right - width
-            };
-            ink = new(x, top, x + width, top + blockHeight);
+            placement = new(blockLeft, top, blockLeft + blockWidth, top + blockHeight);
         }
         var normalized = style.Position ?? SubtitlePosition.FromAlignment(style.Alignment, style.Margins);
-        var resolvedPivot = LayerPositionGeometry.LocalPivot(normalized, new(ink.Left, ink.Top), new(ink.Width, ink.Height));
+        var resolvedPivot = LayerPositionGeometry.LocalPivot(normalized, new(placement.Left, placement.Top),
+            new(placement.Width, placement.Height));
         var resolvedBase = LayerPositionGeometry.BasePosition(normalized, new(document.Width, document.Height));
         var pivot = new SKPoint((float)resolvedPivot.X, (float)resolvedPivot.Y);
         var basePosition = style.Position is not null
@@ -484,32 +513,9 @@ public sealed partial class ProjectSceneRenderer
         var first = lines[0];
         var emptyCaret = new SKRect(first.Position.X, first.Position.Y - first.FontSize,
             first.Position.X + 1, first.Position.Y + first.FontSize * ((float)style.LineHeight - 1));
-        var snapshot = new SubtitleTextLayout(subtitle.Text, ink, basePosition, pivot, hasInk,
+        var snapshot = new SubtitleTextLayout(subtitle.Text, placement, basePosition, pivot, ink,
             geometries.ToImmutable(), orderedGraphemes, emptyCaret);
-        return new(lines, ink, basePosition, pivot, hasInk, snapshot);
-    }
-
-    private static float MeasureTextBlockWidth(List<SubtitleLayoutLine> lines)
-    {
-        var width = 0f;
-        foreach (var line in lines)
-        {
-            var ink = SKRect.Empty;
-            var advance = 0f;
-            var rtl = !line.Runs.IsEmpty && line.Runs[0].Direction == TextDirection.RIGHT_TO_LEFT;
-            foreach (var run in line.Runs)
-            {
-                var bounds = RunInkBounds(run);
-                if (!bounds.IsEmpty)
-                {
-                    bounds.Offset(rtl ? line.AdvanceWidth - advance - run.Shape.AdvanceWidth : advance, 0);
-                    ink = ink.IsEmpty ? bounds : SKRect.Union(ink, bounds);
-                }
-                advance += run.AdvanceWidth;
-            }
-            width = Math.Max(width, ink.Width);
-        }
-        return width > 0 ? width : Math.Max(1, lines.Max(line => line.AdvanceWidth));
+        return new(lines, placement, basePosition, pivot, snapshot.HasInk, snapshot);
     }
 
     private static ImmutableArray<SubtitleGraphemeGeometry> MeasureGraphemes(SubtitleLayoutRun run, SKPoint position,

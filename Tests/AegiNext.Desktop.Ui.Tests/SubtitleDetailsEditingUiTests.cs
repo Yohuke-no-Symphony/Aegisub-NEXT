@@ -48,7 +48,7 @@ public sealed class SubtitleDetailsEditingUiTests
         host.Height = 1200;
         Flush(host);
         var input = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
-        input.SetSelection(0, 0);
+        input.SetSelection(0, input.Text.Length);
         var target = UiTestActions.Find<ComboBox>(host, "SubtitleVisualStateInput");
         Assert.True(target.IsEffectivelyEnabled);
         target.SelectedIndex = 2;
@@ -84,7 +84,10 @@ public sealed class SubtitleDetailsEditingUiTests
         blur.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         Flush(host);
         var edited = context.Session.Editor.Snapshot.Subtitles[0];
-        Assert.Equal(5.125, Assert.Single(edited.KaraokeStyleSpans).ActiveStyle!.ShadowBlur);
+        var highlight = Assert.Single(edited.KaraokeStyleSpans);
+        Assert.Equal(0, highlight.Utf16Start);
+        Assert.Equal(edited.Text.Length, highlight.Utf16Length);
+        Assert.Equal(5.125, highlight.ActiveStyle!.ShadowBlur);
         Assert.Equal(original.Subtitles[0].Style, edited.Style);
         Assert.Equal(original.Subtitles[0].InlineSpans, edited.InlineSpans);
         Assert.Equal(original.Subtitles[0].Karaoke, edited.Karaoke);

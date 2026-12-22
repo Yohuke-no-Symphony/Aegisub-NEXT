@@ -90,6 +90,7 @@ public sealed class SubtitleDetailsNativeTimingTests
         context.Session.SelectCue(line.Id);
         var details = context.Session.Details;
         Assert.True(details.SetVisualState(KaraokeVisualState.INACTIVE));
+        Assert.True(details.SetStyleSelection(0, line.Text.Length));
         details.HighlightDraft.StrokeWidthText = "6.5";
         Assert.True(details.TryCommit(), details.Error);
         var changed = context.Editor.Snapshot.Subtitles[0];

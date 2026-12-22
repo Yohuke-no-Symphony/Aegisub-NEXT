@@ -6,4 +6,5 @@ public sealed class SubtitleTextEditEventArgs(int start, int length, string repl
     public int Start { get; } = start;
     public int Length { get; } = length;
     public string Replacement { get; } = replacement;
+    public bool Cancel { get; set; }
 }

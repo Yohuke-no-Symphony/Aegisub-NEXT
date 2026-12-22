@@ -1,13 +1,57 @@
 using System.Security.Cryptography;
+using AegiNext.Application;
 using AegiNext.Core.Fonts;
 using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Export;
+using AegiNext.Rendering.Projects;
 
 namespace AegiNext.Export.Tests;
 
 public sealed class ExportRenderContextTests
 {
+    [Fact]
+    public unsafe void IndentedRichTextRetainsItsPreviewPixelsInTheExportCallbackAfterReload()
+    {
+        var project = Project();
+        var font = new ProjectAsset(Guid.NewGuid(), ProjectAssetKind.FONT, "Fixtures/NotoSans.ttf");
+        var line = new SubtitleLine
+        {
+            Text = "A\n", End = new(2),
+            Style = new()
+            {
+                Scaling = new() { ReferenceWidth = 320, ReferenceHeight = 180 },
+                FontAssetId = font.Id, FontSize = 32, Alignment = TextAlignment.TOP_LEFT,
+                Margins = new(8, 8, 8), StrokeWidth = 0, ShadowColor = SceneColor.Transparent
+            }
+        };
+        project = project with
+        {
+            Width = 320, Height = 180, Assets = project.Assets.Add(font), Subtitles = [line],
+            Layers = [new() { Kind = LayerKind.SUBTITLE, SubtitleId = line.Id, End = line.End }]
+        };
+        project = ProjectEditingOperations.ReplaceSubtitleTextRange(project, line.Id, 2, 0, "          A",
+            new(Body: new() { Fill = new(1, 0, 0) }));
+        using var renderer = new ProjectSceneRenderer(new DirectoryProjectAssetResolver(AppContext.BaseDirectory));
+        var layout = renderer.MeasureSubtitleTextLayout(project, project.Subtitles[0]);
+        Assert.True(layout.GetCaretBounds(12).Left > layout.GetCaretBounds(1).Left);
+        using var preview = renderer.Render(project, MediaTime.Zero);
+        var expected = new float[preview.Info.ChannelCount];
+        preview.CopyPixels(expected);
+        var reopened = ProjectStore.Deserialize(ProjectStore.Serialize(project));
+        using var context = new ExportRenderContext(reopened, AppContext.BaseDirectory, null, CancellationToken.None);
+        var actual = new float[expected.Length];
+        fixed (float* output = actual)
+        {
+            var info = OverlayInfo();
+            Assert.Equal(0, context.Render(0, 1, 30, 320, 180, output, (ulong)actual.Length, &info));
+            Assert.Equal(NativeExportOverlayState.UPDATED, info.State);
+        }
+        Assert.Null(context.Failure);
+        Assert.Contains(actual, value => value != 0);
+        Assert.Equal(expected, actual);
+    }
+
     [Fact]
     public void InvalidApplicationFontSnapshotIsRejectedBeforeRendering()
     {

@@ -10,18 +10,33 @@ public static partial class ProjectEditingOperations
     public static ProjectDocument ReplaceSubtitleTextRange(ProjectDocument document, Guid subtitleId,
         int utf16Start, int utf16Length, string replacement)
     {
+        return ReplaceSubtitleTextRange(document, subtitleId, utf16Start, utf16Length, replacement, null);
+    }
+
+    /// <summary>Applies insertion styles only to complete new graphemes typed at a collapsed selection.</summary>
+    public static ProjectDocument ReplaceSubtitleTextRange(ProjectDocument document, Guid subtitleId,
+        int utf16Start, int utf16Length, string replacement, SubtitleInsertionStyle? insertionStyle)
+    {
         ProjectValidator.Validate(document);
-        var next = BuildSubtitleTextReplacement(document, subtitleId, utf16Start, utf16Length, replacement);
+        var next = BuildSubtitleTextReplacement(document, subtitleId, utf16Start, utf16Length, replacement, insertionStyle);
         return ReferenceEquals(document, next) ? document : Verified(next);
+    }
+
+    /// <summary>Projects a text edit onto a single subtitle for preview, including range styles, timing and animation ranges.</summary>
+    public static SubtitleLine ReplaceSubtitleTextRange(SubtitleLine line, int utf16Start, int utf16Length,
+        string replacement, SubtitleInsertionStyle? insertionStyle = null)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return SubtitleContentEditing.ReplaceText(line, utf16Start, utf16Length, replacement, insertionStyle);
     }
 
     // Both callers start with a validated snapshot and verify the resulting document before exposing it.
     internal static ProjectDocument BuildSubtitleTextReplacement(ProjectDocument document, Guid subtitleId,
-        int utf16Start, int utf16Length, string replacement)
+        int utf16Start, int utf16Length, string replacement, SubtitleInsertionStyle? insertionStyle = null)
     {
         var index = SubtitleIndex(document, subtitleId);
         return BuildSubtitleContentChange(document, index,
-            SubtitleContentEditing.ReplaceText(document.Subtitles[index], utf16Start, utf16Length, replacement));
+            ReplaceSubtitleTextRange(document.Subtitles[index], utf16Start, utf16Length, replacement, insertionStyle));
     }
 
     /// <summary>The explicitly defined style fields will be merged into the selection area. No other fields, text times, or layers need to be modified.</summary>

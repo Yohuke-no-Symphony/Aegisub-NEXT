@@ -33,7 +33,7 @@ public sealed class SubtitleTextAlignmentRenderingTests
 
     [Theory]
     [MemberData(nameof(Placements))]
-    public void ShortRowsAlignInsideTheLongestInkBlockWithoutMovingItsPlacement(TextAlignment alignment,
+    public void ShortRowsAlignInsideTheLongestPaddedBlockWithoutMovingItsPlacement(TextAlignment alignment,
         SubtitleTextAlignment textAlign, bool explicitPosition)
     {
         var document = Document("  WWWWWW  \n  Ajg  ", alignment);
@@ -56,7 +56,8 @@ public sealed class SubtitleTextAlignmentRenderingTests
         document = document with { Subtitles = [line] };
         var layout = renderer.MeasureSubtitleTextLayout(document, line);
         var afterPlacement = renderer.MeasureSubtitlePlacement(document, line);
-        var rows = RowBounds(layout);
+        var rows = layout.Graphemes.Where(glyph => layout.Text[glyph.Utf16Start] != '\n')
+            .GroupBy(glyph => glyph.LineIndex).Select(row => row.Select(glyph => glyph.Bounds).Aggregate(SKRect.Union)).ToArray();
 
         Assert.Equal(2, rows.Length);
         Assert.True(rows[0].Width > rows[1].Width);
@@ -69,6 +70,131 @@ public sealed class SubtitleTextAlignmentRenderingTests
         Assert.Equal(original.Style.Alignment, line.Style.Alignment);
         Assert.Equal(original.Text.Length, layout.Graphemes.Sum(glyph => glyph.Utf16Length));
         Assert.Equal(2, layout.GetSelectionRects(0, line.Text.Length).Length);
+    }
+
+    [Theory]
+    [InlineData(SubtitleWrapMode.NO_WRAP, "\n")]
+    [InlineData(SubtitleWrapMode.NATURAL, "\r\n")]
+    [InlineData(SubtitleWrapMode.GRAPHEME, "\n")]
+    public void HardBreakRetainsTheAdvanceOfEachLeadingSpaceAcrossStyledRuns(SubtitleWrapMode mode, string separator)
+    {
+        var text = "ABC" + separator + "   ABC";
+        var start = 3 + separator.Length;
+        var document = Document(text, TextAlignment.TOP_LEFT);
+        var line = document.Subtitles[0] with
+        {
+            Style = document.Subtitles[0].Style with { WrapMode = mode },
+            InlineSpans = [new(start, 2, new() { FontSize = 40, LetterSpacing = 3 })]
+        };
+        using var renderer = Renderer();
+        var layout = renderer.MeasureSubtitleTextLayout(document, line);
+        var left = layout.GetCaretBounds(start).Left;
+        var after = layout.GetCaretBounds(start + 3).Left;
+        AssertNear(layout.Bounds.Left, left);
+        Assert.True(after > left);
+        Assert.True(layout.GetCaretBounds(start + 1).Left - left > after - layout.GetCaretBounds(start + 2).Left);
+        AssertNear(after - left, Assert.Single(layout.GetSelectionRects(start, 3)).Width);
+        AssertNear(after - layout.Runs[0].Baseline.X, layout.Runs[^1].Bounds.Left - layout.Runs[0].Bounds.Left);
+        Assert.True(layout.Runs[^1].Bounds.Left > layout.Runs[0].Bounds.Left);
+        AssertNear(layout.Runs[^1].Bounds.Right, layout.Bounds.Right);
+        for (var index = start; index <= start + 3; index++)
+        {
+            var caret = layout.GetCaretBounds(index);
+            Assert.Equal(index, layout.HitTest(new(caret.Left, caret.MidY)).Utf16Offset);
+        }
+    }
+
+    [Theory]
+    [InlineData(TextAlignment.TOP_LEFT)]
+    [InlineData(TextAlignment.MIDDLE_CENTER)]
+    [InlineData(TextAlignment.BOTTOM_RIGHT)]
+    public void SingleLineEdgeSpacesParticipateInAlignmentWithoutCountingDecorationsTwice(TextAlignment alignment)
+    {
+        var document = Document("   WWW ", alignment);
+        var line = document.Subtitles[0];
+        using var renderer = Renderer();
+        var layout = renderer.MeasureSubtitleTextLayout(document, line);
+        var decorated = renderer.MeasureSubtitleTextLayout(document, line with
+        {
+            Style = line.Style with { Underline = true, Strikethrough = true }
+        });
+        AssertNear(layout.Bounds.Left, layout.GetCaretBounds(0).Left);
+        AssertNear(layout.Bounds.Right, layout.GetCaretBounds(line.Text.Length).Left);
+        AssertNear(layout.Bounds.Left, decorated.Bounds.Left);
+        AssertNear(layout.Bounds.Right, decorated.Bounds.Right);
+        AssertNear(layout.Pivot.X, layout.BasePosition.X);
+        AssertNear(layout.Pivot.X, decorated.Pivot.X);
+        Assert.True(layout.Runs[0].Bounds.Left > layout.Bounds.Left);
+        Assert.True(layout.Runs[0].Bounds.Right < layout.Bounds.Right);
+    }
+
+    [Fact]
+    public void NaturalWrapKeepsWordSeparatorsOutOfTheManualEdgePadding()
+    {
+        var document = Document("one two three", TextAlignment.TOP_RIGHT, width: 94);
+        var line = document.Subtitles[0] with
+        {
+            Style = document.Subtitles[0].Style with { WrapMode = SubtitleWrapMode.NATURAL }
+        };
+        using var renderer = Renderer();
+        var layout = renderer.MeasureSubtitleTextLayout(document, line);
+        Assert.Equal(3, layout.Runs.Length);
+        Assert.EndsWith(" ", line.Text[..layout.Runs[0].Utf16Length]);
+        Assert.All(layout.Runs, run => AssertNear(layout.Bounds.Right, run.Bounds.Right));
+        Assert.Equal(layout.InkBounds, layout.Bounds);
+    }
+
+    [Theory]
+    [InlineData("   B  ", -2)]
+    [InlineData("   B  ", -24)]
+    [InlineData("   B", -24)]
+    public void NegativeTrackingRetainsReversedSpaceAdvancesAcrossRuns(string text, double tracking)
+    {
+        var document = Document(text, TextAlignment.TOP_LEFT);
+        var line = document.Subtitles[0] with
+        {
+            Style = document.Subtitles[0].Style with { LetterSpacing = tracking }
+        };
+        using var renderer = Renderer();
+        var layout = renderer.MeasureSubtitleTextLayout(document, line);
+        var split = renderer.MeasureSubtitleTextLayout(document, line with
+        {
+            InlineSpans = [new(0, 3, new() { Fill = new(1, 0, 0) })]
+        });
+        AssertRectNear(layout.Bounds, split.Bounds);
+        AssertRectNear(layout.InkBounds, split.InkBounds);
+        Assert.True(layout.Bounds.Width > 0);
+        foreach (var glyph in layout.Graphemes.Where(glyph => line.Text[glyph.Utf16Start] == ' '))
+        {
+            Assert.InRange(glyph.Bounds.Left, layout.Bounds.Left, layout.Bounds.Right);
+            Assert.InRange(glyph.Bounds.Right, layout.Bounds.Left, layout.Bounds.Right);
+        }
+    }
+
+    [Fact]
+    public void RtlLogicalLeadingSpacesExtendTheRightSideOfTheBox()
+    {
+        var document = Document("  بب", TextAlignment.TOP_RIGHT, "Fixtures/NotoSansArabic.ttf");
+        using var renderer = Renderer();
+        var layout = renderer.MeasureSubtitleTextLayout(document, document.Subtitles[0]);
+        AssertNear(layout.Bounds.Right, layout.GetCaretBounds(0).Left);
+        AssertNear(layout.Bounds.Right, layout.Pivot.X);
+        Assert.True(layout.Runs[0].Bounds.Right < layout.Bounds.Right);
+        Assert.True(layout.GetCaretBounds(2).Left < layout.GetCaretBounds(0).Left);
+    }
+
+    [Fact]
+    public void WhitespaceOnlyRowCanSetBlockWidthWithoutAddingInk()
+    {
+        var document = Document("A\n            \nA", TextAlignment.TOP_LEFT);
+        using var renderer = Renderer();
+        var layout = renderer.MeasureSubtitleTextLayout(document, document.Subtitles[0]);
+        Assert.True(layout.HasInk);
+        Assert.True(layout.Runs[1].Bounds.IsEmpty);
+        Assert.Equal(SKRect.Union(layout.Runs[0].Bounds, layout.Runs[^1].Bounds), layout.InkBounds);
+        AssertNear(layout.Bounds.Left, layout.GetCaretBounds(2).Left);
+        AssertNear(layout.Bounds.Right, layout.GetCaretBounds(14).Left);
+        Assert.True(layout.Bounds.Width > layout.Runs[0].Bounds.Width);
     }
 
     [Theory]
@@ -162,6 +288,7 @@ public sealed class SubtitleTextAlignmentRenderingTests
         var placement = renderer.MeasureSubtitlePlacement(document, line);
 
         Assert.False(layout.HasInk);
+        Assert.True(layout.InkBounds.IsEmpty);
         Assert.True(layout.Bounds.Width > 1);
         AssertNear(document.Width - line.Style.Margins.Right, layout.BasePosition.X);
         AssertNear(layout.Bounds.Right, layout.Pivot.X);

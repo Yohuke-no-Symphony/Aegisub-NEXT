@@ -4,6 +4,7 @@ using AegiNext.Core.Projects;
 using AegiNext.Desktop.Controls;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using AegiNext.Desktop.Editing;
 using Avalonia.Threading;
@@ -43,7 +44,7 @@ public sealed class KaraokeStylePresetUiTests
         Assert.Equal(0, selectedStyle.Utf16Start);
         Assert.Equal(1, selectedStyle.Utf16Length);
         Assert.Equal(96d, selectedStyle.Style.FontSize);
-        input.SetSelection(0, 0);
+        input.SetSelection(0, 1);
         target.SelectedIndex = 2;
         var previousHighlightPresetId = Assert.IsType<StylePresetListItem>(selector.SelectedItem).Id;
         context.Session.Details.EditDuration("invalid");
@@ -55,7 +56,12 @@ public sealed class KaraokeStylePresetUiTests
         context.Session.Details.Restore("Duration");
         selector.SelectedItem = selector.Items.OfType<StylePresetListItem>().Single(value => value.Id == preset.Id);
         var highlight = Assert.Single(context.Session.DocumentSnapshot.Subtitles);
-        Assert.Equal(KaraokeHighlightStyle.FromStyle(preset.Id, preset.Name, preset.Style), highlight.KaraokeStyle);
+        Assert.Equal(body.KaraokeStyle, highlight.KaraokeStyle);
+        var range = Assert.Single(highlight.KaraokeStyleSpans);
+        Assert.Equal(0, range.Utf16Start);
+        Assert.Equal(1, range.Utf16Length);
+        Assert.Equal(preset.Style.Fill, range.ActiveStyle!.Fill);
+        Assert.Null(range.InactiveStyle);
         Assert.Equal(body.Style, highlight.Style);
         Assert.Equal(body.InlineSpans, highlight.InlineSpans);
         Assert.Equal(body.Karaoke, highlight.Karaoke);
@@ -67,7 +73,7 @@ public sealed class KaraokeStylePresetUiTests
     }
 
     [AvaloniaFact]
-    public async Task PresetSelectionLanguageRefreshAndApplicationPreserveTypographyAndExistingTiming()
+    public async Task ExistingLinePresetSurvivesLanguageRefreshLibraryDeletionAndTimingChanges()
     {
         await using var context = new MainWindowTestContext();
         await context.Session.Styles.Completion;
@@ -92,7 +98,7 @@ public sealed class KaraokeStylePresetUiTests
         Dispatcher.UIThread.RunJobs();
         UiTestActions.Find<ComboBox>(host, "SubtitleVisualStateInput").SelectedIndex = 2;
         var selector = UiTestActions.Find<ComboBox>(host, "SelectionStylePresetCombo");
-        selector.SelectedItem = selector.Items.OfType<StylePresetListItem>().Single(value => value.Id == preset.Id);
+        context.Session.CreateKaraoke(preset.Id);
         var appliedSnapshot = context.Session.DocumentSnapshot;
         var applied = Assert.Single(appliedSnapshot.Subtitles);
         Assert.Equal(KaraokeHighlightStyle.FromStyle(preset.Id, preset.Name, preset.Style), applied.KaraokeStyle);
@@ -118,6 +124,57 @@ public sealed class KaraokeStylePresetUiTests
         Assert.Equal(applied.KaraokeStyle, Assert.Single(context.Session.DocumentSnapshot.Subtitles).KaraokeStyle);
         Assert.True(context.Session.Editor.Undo());
         Assert.Same(frozen, context.Session.DocumentSnapshot);
+    }
+
+    [AvaloniaFact]
+    public async Task PresetsAtTheCaretOnlyStyleNewTextAcrossAppearanceAndLanguageChanges()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.Styles.Completion;
+        var preset = new SubtitleStylePreset(Guid.NewGuid(), "Typing", new() { FontSize = 96, Fill = new(2, 0.25, 0.5) });
+        await context.Session.Styles.UpsertAsync(preset);
+        var id = context.Session.Editor.AddSubtitle(new(0), new(4), "ab");
+        context.Session.SelectCue(id);
+        Assert.True(context.Session.Details.GenerateAllTiming());
+        var original = context.Session.DocumentSnapshot;
+        context.Session.Editor.Reset(original);
+        context.Session.SelectCue(id);
+        var host = await context.OpenFloatingSubtitleDetailsAsync();
+        host.Width = 950;
+        host.Height = 1200;
+        var rich = UiTestActions.Find<RichSubtitleEditor>(host, "RichSubtitleInput");
+        rich.SetSelection(2, 2);
+        var selector = UiTestActions.Find<ComboBox>(host, "SelectionStylePresetCombo");
+        selector.SelectedItem = selector.Items.OfType<StylePresetListItem>().Single(value => value.Id == preset.Id);
+        Assert.Equal(original.Subtitles[0].Style.FontSize, context.Session.Details.SelectionStyle().FontSize);
+        UiTestActions.Click(host, "ApplyToSelectionButton");
+        Assert.Equal(96, context.Session.Details.SelectionStyle().FontSize);
+        UiTestActions.Find<ComboBox>(host, "SubtitleVisualStateInput").SelectedIndex = 2;
+        selector.SelectedItem = selector.Items.OfType<StylePresetListItem>().Single(value => value.Id == preset.Id);
+        context.Session.UpdatePreferences(context.Session.Preferences with { Language = "en-US" });
+        context.Session.UpdatePreferences(context.Session.Preferences with { Language = "zh-CN" });
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(preset.Id, Assert.IsType<StylePresetListItem>(selector.SelectedItem).Id);
+        Assert.Equal(preset.Style.Fill, context.Session.Details.HighlightStyle().Fill);
+        Assert.Same(original, context.Session.DocumentSnapshot);
+        Assert.Equal(original.Subtitles[0], context.Session.Details.Line);
+        Assert.False(context.Session.Editor.CanUndo);
+        Assert.True(rich.Focus());
+        host.KeyTextInput("x");
+        Assert.True(context.Session.Details.TryCommit());
+        var edited = Assert.Single(context.Session.DocumentSnapshot.Subtitles);
+        Assert.Equal("abx", edited.Text);
+        Assert.Equal(original.Subtitles[0].Karaoke, edited.Karaoke);
+        Assert.Equal(original.Subtitles[0].KaraokeStyle, edited.KaraokeStyle);
+        var body = Assert.Single(edited.InlineSpans);
+        Assert.Equal((2, 1), (body.Utf16Start, body.Utf16Length));
+        Assert.Equal(96, body.Style.FontSize);
+        var highlight = Assert.Single(edited.KaraokeStyleSpans);
+        Assert.Equal((2, 1), (highlight.Utf16Start, highlight.Utf16Length));
+        Assert.Equal(preset.Style.Fill, highlight.ActiveStyle!.Fill);
+        Assert.True(context.Session.Editor.Undo());
+        Assert.Same(original, context.Session.DocumentSnapshot);
+        Assert.False(context.Session.Editor.CanUndo);
     }
 
     [AvaloniaFact]

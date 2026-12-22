@@ -79,7 +79,7 @@ public sealed class SubtitleLayoutCacheTests
         var shape = shaper.Shape("A", 24, TextDirection.LEFT_TO_RIGHT, "en");
         var bounds = shape.InkBounds;
         var run = new SubtitleLayoutRun("A", 0, new(), shape, TextDirection.LEFT_TO_RIGHT);
-        var snapshot = new SubtitleTextLayout("A", bounds, SKPoint.Empty, SKPoint.Empty, true, [], [], bounds);
+        var snapshot = new SubtitleTextLayout("A", bounds, SKPoint.Empty, SKPoint.Empty, bounds, [], [], bounds);
         var layout = new SubtitleLayout([new("A", 0, [run], 24, shape.AdvanceWidth)], bounds, SKPoint.Empty,
             SKPoint.Empty, true, snapshot);
         return (layout, shape);

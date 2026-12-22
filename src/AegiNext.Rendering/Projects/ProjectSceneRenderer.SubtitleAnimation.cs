@@ -127,7 +127,7 @@ public sealed partial class ProjectSceneRenderer
             };
         }).ToImmutableArray();
         var bounds = graphemes.Aggregate(SKRect.Empty, (current, glyph) => current.IsEmpty ? glyph.Bounds : SKRect.Union(current, glyph.Bounds));
-        return new(layout.Text, bounds, layout.BasePosition, layout.Pivot, layout.HasInk, layout.Runs, graphemes, layout.GetCaretBounds(0));
+        return new(layout.Text, bounds, layout.BasePosition, layout.Pivot, layout.InkBounds, layout.Runs, graphemes, layout.GetCaretBounds(0));
     }
 
     private static bool IsRangeIdentity(SubtitleAnimationRange range) => range.Offset == default &&

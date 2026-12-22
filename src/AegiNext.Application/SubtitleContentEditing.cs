@@ -8,7 +8,8 @@ internal static class SubtitleContentEditing
 {
     private static readonly SubtitleInlineStyleOverride emptyStyle = new();
 
-    internal static SubtitleLine ReplaceText(SubtitleLine line, int start, int length, string replacement)
+    internal static SubtitleLine ReplaceText(SubtitleLine line, int start, int length, string replacement,
+        SubtitleInsertionStyle? insertionStyle = null)
     {
         var map = new SubtitleTextEditMap(line.Text, start, length, replacement);
         if (map.Text == line.Text)
@@ -16,14 +17,16 @@ internal static class SubtitleContentEditing
             return line;
         }
         var inlineSpans = line.InlineSpans;
-        if (!inlineSpans.IsEmpty)
+        if (!inlineSpans.IsEmpty || insertionStyle?.Body is { HasOverrides: true })
         {
             var spans = ImmutableArray.CreateBuilder<SubtitleInlineSpan>();
             for (var index = 0; index < map.NewBoundaries.Length - 1; index++)
             {
                 var offset = map.NewBoundaries[index];
-                AppendSpan(spans, offset, map.NewBoundaries[index + 1] - offset,
-                    StyleAt(line.InlineSpans, map.StyleSourceOffset(offset)));
+                var end = map.NewBoundaries[index + 1];
+                var style = InsertionStyleAt(map, insertionStyle, offset, end)?.Body ??
+                    StyleAt(line.InlineSpans, map.StyleSourceOffset(offset));
+                AppendSpan(spans, offset, end - offset, style);
             }
             inlineSpans = Reuse(line.InlineSpans, spans.ToImmutable());
         }
@@ -33,10 +36,17 @@ internal static class SubtitleContentEditing
             Text = map.Text,
             InlineSpans = inlineSpans,
             AnimationRanges = SubtitleAnimationRangeEditing.Remap(line.AnimationRanges, map),
-            KaraokeStyleSpans = SubtitleKaraokeStyleEditing.Remap(line.KaraokeStyleSpans, map),
+            KaraokeStyleSpans = SubtitleKaraokeStyleEditing.Remap(line.KaraokeStyleSpans, map, insertionStyle),
             Karaoke = karaoke,
             InactiveKaraoke = inactiveKaraoke
         };
+    }
+
+    internal static SubtitleInsertionStyle? InsertionStyleAt(SubtitleTextEditMap map, SubtitleInsertionStyle? style,
+        int start, int end)
+    {
+        return map.OriginalStart == map.OriginalEnd && start >= map.OriginalStart && end <= map.OriginalNewEnd
+            ? style : null;
     }
 
     internal static SubtitleLine ApplyInlineStyle(SubtitleLine line, int start, int length,

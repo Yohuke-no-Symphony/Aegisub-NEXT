@@ -12,7 +12,7 @@ public sealed class SubtitleGeometryTests
     [InlineData("  ABC  \n  Ajg  ", TextAlignment.MIDDLE_CENTER, 0)]
     [InlineData("Ajg", TextAlignment.TOP_LEFT, 8)]
     [InlineData("Ajg", TextAlignment.TOP_RIGHT, -8)]
-    public void AutomaticHorizontalAlignmentUsesInkAndProducesExactAnchorOffset(string text,
+    public void AutomaticHorizontalAlignmentUsesThePlacementBoxAndProducesExactAnchorOffset(string text,
         TextAlignment alignment, double expectedOffset)
     {
         var (document, layer) = CreateDocument(text);
@@ -102,7 +102,7 @@ public sealed class SubtitleGeometryTests
     }
 
     [Fact]
-    public void GeometryBoundsTrackVisiblePixelsAndExcludeWhitespaceAdvance()
+    public void ExplicitPositionAnchorsThePaddedBoxAndKeepsTheInkInsideIt()
     {
         var (document, layer) = CreateDocument("  ABC  ");
         var subtitle = document.Subtitles[0];
@@ -115,6 +115,19 @@ public sealed class SubtitleGeometryTests
         };
         using var renderer = CreateRenderer();
         var geometry = renderer.GetLayerGeometry(document, MediaTime.Zero, layer.Id)!;
+        var layout = renderer.MeasureSubtitleTextLayout(document, document.Subtitles[0]);
+        var ink = Assert.Single(layout.Runs).Bounds;
+        Assert.Equal(ink, layout.InkBounds);
+        Assert.Equal(layout.Bounds, geometry.LocalBounds);
+        Assert.Equal(layout.Bounds.Left, layout.Pivot.X);
+        Assert.Equal(layout.Bounds.Top, layout.Pivot.Y);
+        Assert.Equal(layout.GetCaretBounds(0).Left, layout.Bounds.Left, 3);
+        Assert.Equal(layout.GetCaretBounds(layout.Text.Length).Left, layout.Bounds.Right, 3);
+        Assert.True(ink.Left > layout.Bounds.Left);
+        Assert.True(ink.Right < layout.Bounds.Right);
+        Assert.True(geometry.ContainsWorldPoint(new(41, geometry.WorldBounds.MidY)));
+        Assert.True(geometry.ContainsWorldPoint(new(geometry.WorldBounds.Right - 1, geometry.WorldBounds.MidY)));
+        Assert.False(geometry.ContainsWorldPoint(new(39, geometry.WorldBounds.MidY)));
         using var surface = renderer.Render(document, MediaTime.Zero);
         var pixels = new Half[surface.Info.ChannelCount];
         surface.CopyPixels(pixels);
@@ -131,13 +144,22 @@ public sealed class SubtitleGeometryTests
         }
 
         Assert.NotEmpty(occupied);
-        Assert.InRange(occupied.Min(point => point.X), 39, 41);
+        Assert.InRange(Math.Abs(occupied.Min(point => point.X) - (40 + ink.Left - layout.Bounds.Left)), 0, 1.5f);
         Assert.InRange(occupied.Min(point => point.Y), 29, 31);
-        Assert.InRange(Math.Abs(occupied.Max(point => point.X) + 1 - (40 + geometry.LocalBounds.Width)), 0, 1.5f);
+        Assert.True(occupied.Max(point => point.X) < 40 + geometry.LocalBounds.Width - 1);
         Assert.InRange(Math.Abs(occupied.Max(point => point.Y) + 1 - (30 + geometry.LocalBounds.Height)), 0, 1.5f);
         var withoutSpaces = document with { Subtitles = [document.Subtitles[0] with { Text = "ABC" }] };
         var plainGeometry = renderer.GetLayerGeometry(withoutSpaces, MediaTime.Zero, layer.Id)!;
-        Assert.InRange(Math.Abs(plainGeometry.LocalBounds.Width - geometry.LocalBounds.Width), 0, 0.01f);
+        Assert.Equal(plainGeometry.LocalBounds.Width, ink.Width, 3);
+        Assert.True(geometry.LocalBounds.Width > plainGeometry.LocalBounds.Width);
+        var translated = withoutSpaces with
+        {
+            Layers = [layer with { Transform = new(X: ink.Left - layout.Bounds.Left) }]
+        };
+        using var reference = renderer.Render(translated, MediaTime.Zero);
+        var expected = new Half[reference.Info.ChannelCount];
+        reference.CopyPixels(expected);
+        Assert.Equal(expected, pixels);
     }
 
     [Fact]
