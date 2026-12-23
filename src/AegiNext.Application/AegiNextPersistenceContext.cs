@@ -12,7 +12,7 @@ namespace AegiNext.Application;
 
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(ProjectDocument))]
-[JsonSerializable(typeof(ImmutableArray<AnimationTrack>))]
+[JsonSerializable(typeof(ImmutableArray<AnimationTrack>))]  
 [JsonSerializable(typeof(ImmutableArray<SubtitleKaraokeStyleSpan>))]
 [JsonSerializable(typeof(SubtitleStylePresetCollection))]
 [JsonSerializable(typeof(EffectScriptPresetDocument))]
