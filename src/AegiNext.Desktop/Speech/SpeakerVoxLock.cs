@@ -3,14 +3,14 @@ using SherpaOnnx;
 
 namespace AegiNext.Desktop.Speech;
 
-internal sealed class SpeakerVoxLock : IDisposable
+internal sealed class SpeakerVoxLock : IVoxLockRuntime, IDisposable
 {
-    internal const int MINIMUM_REFERENCE_SAMPLES = 3 * SpeakerWaveFile.SAMPLE_RATE;
+    internal const int MINIMUM_REFERENCE_SAMPLES = SpeakerVoiceTraining.MINIMUM_REFERENCE_SAMPLES;
 
     private readonly IntPtr handle;
     private readonly SpeakerExecution execution;
 
-    internal static MediaTime MinimumReferenceDuration { get; } = new(MINIMUM_REFERENCE_SAMPLES, SpeakerWaveFile.SAMPLE_RATE);
+    internal static MediaTime MinimumReferenceDuration { get; } = SpeakerVoiceTraining.MinimumReferenceDuration;
 
     internal SpeakerVoxLock(string enroll, string chunk, SpeakerExecution execution)
     {
@@ -27,10 +27,10 @@ internal sealed class SpeakerVoxLock : IDisposable
         }
     }
 
-    internal bool Enroll(float[] reference) => reference.Length >= MINIMUM_REFERENCE_SAMPLES &&
+    public bool Enroll(float[] reference) => reference.Length >= MINIMUM_REFERENCE_SAMPLES &&
         SpeakerNativeRuntime.SherpaOnnxOfflineSpeechDenoiserSetVoiceSample(handle, reference, reference.Length, SpeakerWaveFile.SAMPLE_RATE) == 0;
 
-    internal float[] Isolate(float[] mixture)
+    public float[] Isolate(float[] mixture)
     {
         var result = new DenoisedAudio(SpeakerNativeRuntime.SherpaOnnxOfflineSpeechDenoiserRun(handle, mixture, mixture.Length, SpeakerWaveFile.SAMPLE_RATE));
         try

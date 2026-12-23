@@ -44,28 +44,10 @@ internal static class SpeakerWorkerClient
         }
     }
 
-    internal static async Task<SpeakerInferenceOutput> RunWithFallbackAsync(SpeakerInferenceRequest request,
+    internal static Task<SpeakerInferenceOutput> RunWithFallbackAsync(SpeakerInferenceRequest request,
         IReadOnlyList<BackendCapability> capabilities, Func<SpeakerInferenceRequest, Task<SpeakerInferenceOutput>> run,
-        CancellationToken cancellationToken)
-    {
-        var candidates = capabilities.ToList();
-        var failures = new List<string>();
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var backend = InferenceBackendSelector.Select(request.Backend, candidates);
-            try
-            {
-                var output = await run(request with { Backend = backend }).ConfigureAwait(false);
-                return output with { ComputeFallbackReason = failures.Count == 0 ? null : string.Join(", ", failures) };
-            }
-            catch (InferenceBackendException error) when (request.Backend is null && backend != InferenceBackend.Cpu)
-            {
-                failures.Add($"{backend}: {error.Message}");
-                candidates.RemoveAll(candidate => candidate.Backend == backend);
-            }
-        }
-    }
+        CancellationToken cancellationToken) =>
+        SpeakerInferencePipeline.RunWithFallbackAsync(request, capabilities, run, cancellationToken);
 
     internal static void RequireWorkerSuccess(int exitCode, string standardError)
     {

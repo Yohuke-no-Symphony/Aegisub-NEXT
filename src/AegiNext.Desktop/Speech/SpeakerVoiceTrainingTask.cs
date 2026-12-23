@@ -65,9 +65,6 @@ internal sealed class SpeakerVoiceTrainingTask(DesktopApplicationContext applica
             throw new InvalidDataException(Localization.Format("VoiceTraining.NoSignal", string.Join(", ", invalid)));
         }
         context.ReportProgress(new("VoiceTraining.Build", clips.Length, clips.Length));
-        var compatibility = new SpeakerVoiceModelCompatibility(package.Id, package.Files[0].Sha256,
-            SpeakerModelCatalog.EmbeddingDimension(package.Id));
-        return SpeakerVoiceModel.Create(role.Speaker.Id, checked(role.LastModelVersion + 1), compatibility,
-            clips, clips.Select(clip => vectors[clip.Sha256]).ToArray(), SpeakerVoiceModel.Fingerprint(role.Samples));
+        return SpeakerVoiceTraining.Create(role, clips, package, vectors);
     }
 }

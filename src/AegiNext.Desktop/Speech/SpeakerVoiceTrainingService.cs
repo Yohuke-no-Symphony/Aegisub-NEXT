@@ -13,7 +13,7 @@ internal sealed class SpeakerVoiceTrainingService(DesktopApplicationContext appl
     private readonly Lock gate = new();
     private readonly Dictionary<Guid, (AegiTaskHandle Handle, IReadOnlySet<string> Selection)> jobs = [];
 
-    internal static bool IsEligible(SpeakerVoiceClip clip) => clip.Duration > new MediaTime(3);
+    internal static bool IsEligible(SpeakerVoiceClip clip) => SpeakerVoiceTraining.IsEligible(clip);
 
     internal AegiTaskSnapshot? Status(Guid roleId)
     {

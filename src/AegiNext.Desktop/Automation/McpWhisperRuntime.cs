@@ -12,8 +12,6 @@ internal static class McpWhisperRuntime
     internal const string METAL = "metal";
     internal const string VULKAN = "vulkan";
     private const string VERSION = "1.9.6";
-    private const uint MODEL_MAGIC = 0x67676d6c;
-    private const int MODEL_HEADER_BYTES = sizeof(int) * 12;
     private const int SAMPLE_RATE = 16_000;
     private const int SILENCE_BYTES = SAMPLE_RATE * sizeof(short);
     private const int PROBE_JSON_MAXIMUM_BYTES = 64 * 1024;
@@ -130,18 +128,6 @@ internal static class McpWhisperRuntime
         }
 
         return executable;
-    }
-
-    internal static async Task ValidateHeaderAsync(FileStream input, CancellationToken cancellationToken)
-    {
-        var magic = new byte[sizeof(uint)];
-        if (input.Length <= MODEL_HEADER_BYTES || await input.ReadAsync(magic, cancellationToken).ConfigureAwait(false) != magic.Length ||
-            BinaryPrimitives.ReadUInt32LittleEndian(magic) != MODEL_MAGIC)
-        {
-            throw new InvalidDataException("Select a compatible whisper.cpp GGML model (.bin).");
-        }
-
-        input.Position = 0;
     }
 
     internal static async Task<bool> ProbeModelAsync(string stagedModelPath, CancellationToken cancellationToken)

@@ -3,6 +3,7 @@
     "path": "AegiNext.sln",
     "projects": [
       "src\\AegiNext.Inference\\AegiNext.Inference.csproj",
+      "src\\AegiNext.Speech\\AegiNext.Speech.csproj",
       "src\\AegiNext.Core\\AegiNext.Core.csproj",
       "src\\AegiNext.Desktop\\AegiNext.Desktop.csproj",
       "src\\AegiNext.Rendering\\AegiNext.Rendering.csproj",

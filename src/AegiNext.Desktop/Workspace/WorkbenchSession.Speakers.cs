@@ -224,7 +224,7 @@ internal sealed partial class WorkbenchSession
                 }
             }
             var profiles = DocumentSnapshot.Speakers.Concat(voices.Select(item => item.Speaker)).DistinctBy(speaker => speaker.Id).ToDictionary(speaker => speaker.Id);
-            var preview = SpeakerAnalysisPreview.Create(result, range, profiles);
+            var preview = SpeakerAnalysisPreview.Create(result, range, profiles, number => Localization.Format("Speaker.Number", number));
             var previous = speakerAudio;
             speakerAudio = result;
             result = null;
@@ -352,31 +352,9 @@ internal sealed partial class WorkbenchSession
             throw new McpOperationException("invalid_arguments", "Choose exactly one groupId or identityId.");
         }
 
-        var matched = 0;
         var role = FindSpeaker(speakerId);
         var saved = DocumentSnapshot.Subtitles.Select(line => line.Id).ToHashSet();
-        var count = 0;
-        var turns = preview.Turns.Select(turn =>
-        {
-            if (groupId.HasValue ? turn.GroupId != groupId : turn.IdentityId != identityId)
-            {
-                return turn;
-            }
-
-            matched++;
-            if (!turn.CanAssignGroup(role.Id) || saved.Contains(turn.Id) ||
-                (turn.CanApply && turn.SpeakerId == role.Id))
-            {
-                return turn;
-            }
-
-            var changed = turn.Assign(role.Id, individual: false);
-            if (changed != turn)
-            {
-                count++;
-            }
-            return changed;
-        }).ToArray();
+        var (turns, count, matched) = SpeakerReview.AssignGroup(preview, groupId, identityId, role, saved);
         if (matched == 0)
         {
             throw new McpOperationException(groupId.HasValue ? "speaker_group_missing" : "speaker_identity_missing",
@@ -406,14 +384,8 @@ internal sealed partial class WorkbenchSession
     {
         EnsureMcpProjectEditAllowed();
         var preview = GetSpeakerPreview(resultId);
-        var requested = turnIds?.ToHashSet();
-        var turns = preview.Turns.Where(turn => requested is null || requested.Contains(turn.Id)).ToArray();
-        if (requested is not null && (turns.Length != requested.Count || turns.Any(turn => !turn.CanApply)))
-        {
-            throw new McpOperationException("speaker_review_required", Localization.Get("Speaker.ReviewRequired"));
-        }
-        var lines = turns.Where(turn => turn.CanApply).Select(turn =>
-            new SubtitleLine { Id = turn.Id, Start = turn.Start, End = turn.End, Text = turn.Text, SpeakerId = turn.SpeakerId }).ToArray();
+        var lines = SpeakerReview.SelectSubtitles(preview, turnIds)
+            ?? throw new McpOperationException("speaker_review_required", Localization.Get("Speaker.ReviewRequired"));
         if (lines.Length == 0)
         {
             throw new McpOperationException("speaker_result_empty", Localization.Get("Speaker.ReviewRequired"));

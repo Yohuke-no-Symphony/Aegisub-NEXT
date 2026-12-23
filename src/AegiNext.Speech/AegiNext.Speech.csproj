@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../AegiNext.Application/AegiNext.Application.csproj" />
+    <ProjectReference Include="../AegiNext.Inference/AegiNext.Inference.csproj" />
+    <ProjectReference Include="../AegiNext.Koumori/AegiNext.Koumori.csproj" />
+    <InternalsVisibleTo Include="AegiNext.Speech.Tests" />
+    <InternalsVisibleTo Include="AegiNext.Desktop.Tests" />
+  </ItemGroup>
+</Project>

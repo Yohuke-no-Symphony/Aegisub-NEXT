@@ -12,18 +12,9 @@ namespace AegiNext.Desktop.Speech;
 
 internal sealed class SpeakerVoiceLibraryService(DesktopApplicationContext context)
 {
-    internal static IReadOnlyList<string> SpeakerColors { get; } = Array.AsReadOnly<string>(
-        ["#6C9BDD", "#E09A66", "#62B4A4", "#B193D1", "#D67986", "#A7AA65", "#78AAC0"]);
-
-    internal static string SpeakerColor(uint index) => SpeakerColors[(int)(index % SpeakerColors.Count)];
-
-    internal static ProjectSpeaker CreateRole(string name, Guid? id = null)
-    {
-        var identity = id ?? Guid.NewGuid();
-        var speaker = new ProjectSpeaker { Id = identity, Name = name.Trim(), Color = SpeakerColor((uint)identity.GetHashCode()) };
-        speaker.Validate();
-        return speaker;
-    }
+    internal static IReadOnlyList<string> SpeakerColors => SpeakerVoiceTraining.SpeakerColors;
+    internal static string SpeakerColor(uint index) => SpeakerVoiceTraining.SpeakerColor(index);
+    internal static ProjectSpeaker CreateRole(string name, Guid? id = null) => SpeakerVoiceTraining.CreateRole(name, id);
 
     internal async Task<ProjectSpeaker> CreateRoleAsync(string name, CancellationToken token)
     {

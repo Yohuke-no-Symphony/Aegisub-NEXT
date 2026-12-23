@@ -6,6 +6,14 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="AegiNext.Speech" />
+    <Using Include="AegiNext.Desktop.Settings.Speakers.SpeakerModelStore" Alias="SpeakerModelStore" />
+    <Using Include="AegiNext.Speech.WhisperModel" Alias="McpSpeechModel" />
+    <Using Include="AegiNext.Speech.WhisperModelCatalog" Alias="McpSpeechModelCatalog" />
+    <Using Include="AegiNext.Speech.WhisperTransferProgress" Alias="McpSpeechTransferProgress" />
+    <Using Include="AegiNext.Speech.SpeechToken" Alias="McpSpeechToken" />
+    <Using Include="AegiNext.Speech.SpeechSegment" Alias="McpSpeechSegment" />
+    <Using Include="AegiNext.Speech.WhisperSegmentConverter" Alias="McpWhisperSegmentConverter" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />

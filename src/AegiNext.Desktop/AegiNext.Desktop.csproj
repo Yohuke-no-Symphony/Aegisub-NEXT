@@ -10,6 +10,15 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="AegiNext.Speech" />
+    <Using Include="AegiNext.Desktop.Settings.Speakers.SpeakerModelStore" Alias="SpeakerModelStore" />
+    <Using Include="AegiNext.Speech.WhisperModel" Alias="McpSpeechModel" />
+    <Using Include="AegiNext.Speech.WhisperModelCatalog" Alias="McpSpeechModelCatalog" />
+    <Using Include="AegiNext.Speech.WhisperTransferProgress" Alias="McpSpeechTransferProgress" />
+    <Using Include="AegiNext.Speech.SpeechToken" Alias="McpSpeechToken" />
+    <Using Include="AegiNext.Speech.SpeechSegment" Alias="McpSpeechSegment" />
+    <Using Include="AegiNext.Speech.WhisperSegmentConverter" Alias="McpWhisperSegmentConverter" />
+    <ProjectReference Include="../AegiNext.Speech/AegiNext.Speech.csproj" />
     <InternalsVisibleTo Include="AegiNext.Desktop.Tests" />
     <InternalsVisibleTo Include="AegiNext.Desktop.Ui.Tests" />
     <InternalsVisibleTo Include="AegiNext.Preview.Benchmarks" />

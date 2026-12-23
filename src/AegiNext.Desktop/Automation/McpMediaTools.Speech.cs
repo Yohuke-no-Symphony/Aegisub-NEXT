@@ -22,7 +22,7 @@ internal sealed partial class McpMediaTools
             : new MediaTimeRange(request.Turn.Start, request.Turn.End);
         var language = ReadString(arguments, "language", "auto").ToLowerInvariant();
         var includeTokens = ReadFlag(arguments, "includeTokens", false);
-        var recognizer = new SpeakerWhisperTranscription(session.PreferencesStore.DirectoryPath, language);
+        using var recognizer = new SpeakerWhisperTranscription(session.PreferencesStore.DirectoryPath, language);
         await recognizer.VerifyAsync(cancellationToken);
         using var scratch = new McpMediaArtifactBatch(source.ArtifactRoot);
         var wav = scratch.Stage("speech.wav");

@@ -4,19 +4,19 @@ using AegiNext.Mcp.Protocol;
 
 namespace AegiNext.Desktop.Speech;
 
-internal sealed class SpeakerWhisperTranscription
+internal sealed class SpeakerWhisperTranscription : IDisposable
 {
     private readonly McpSpeechModelStore store;
     private readonly McpSpeechModel model;
     private readonly McpSpeechComputeMode mode;
     private readonly string language;
     private McpWhisperTranscriber? transcriber;
-    private bool verified;
+    private IDisposable? lease;
 
     internal SpeakerWhisperTranscription(string preferencesDirectory, string language)
     {
         this.language = language.ToLowerInvariant();
-        if (this.language != "auto" && (this.language.Length is < 2 or > 3 || !this.language.All(char.IsAsciiLetterLower)))
+        if (!TranscriptionRequest.IsValidLanguage(this.language))
         {
             throw new McpOperationException("invalid_arguments", "language must be a Whisper language code, or auto.");
         }
@@ -24,7 +24,7 @@ internal sealed class SpeakerWhisperTranscription
         mode = store.ReadComputeMode();
         model = store.ReadActiveModel() ??
             throw new McpOperationException("speech_model_invalid", "Select a Whisper model in AegiNext settings.");
-        if (model.EnglishOnly && this.language is not ("auto" or "en"))
+        if (!TranscriptionRequest.SupportsLanguage(model, this.language))
         {
             throw new McpOperationException("invalid_arguments", "The active Whisper model supports English only.");
         }
@@ -36,12 +36,17 @@ internal sealed class SpeakerWhisperTranscription
 
     internal async Task VerifyAsync(CancellationToken token)
     {
-        if (!verified && !await store.IsVerifiedAsync(model, token).ConfigureAwait(false))
+        try
+        {
+            lease ??= await store.AcquireAsync(model, token).ConfigureAwait(false);
+        }
+        catch (InvalidDataException)
         {
             throw new McpOperationException("speech_model_invalid", "The installed Whisper model failed verification. Reinstall it in AegiNext settings.");
         }
-        verified = true;
     }
+
+    public void Dispose() => lease?.Dispose();
 
     internal async Task<McpSpeechTranscript> ReadAsync(string wav, MediaTimeRange range, CancellationToken token)
     {
