@@ -12,7 +12,7 @@
                       AutomationProperties.Name="{Loc Key=Koumori.Enable}" />
       </common:PropertyRowControl>
       <speech:InferenceDeviceRow Name="KoumoriComputeRow" DataContext="{Binding Compute}"
-                                 IsVisible="{Binding $parent[koumori:KoumoriSettingsView].DataContext.HasCompute}" />
+                                 IsVisible="{Binding $parent[koumori:KoumoriSettingsView].((koumori:KoumoriSettingsViewModel)DataContext).HasCompute, FallbackValue=False}" />
       <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Koumori.ModelSource}">
         <ComboBox Name="KoumoriModelSourceCombo" ItemsSource="{Binding ModelSources}"
                   SelectedItem="{Binding SelectedModelSource, Mode=TwoWay}"

@@ -93,7 +93,7 @@
                                 Click="OnActivate" CommandParameter="{Binding}" Content="{Loc Key=Settings.SpeakerModelsActivate}" />
                         <Grid IsVisible="{Binding IsActive}">
                           <Button Name="SpeechInstallEncoder" VerticalAlignment="Center"
-                                  IsVisible="{Binding $parent[speech:SpeechModelManagerWindow].DataContext.CanInstallEncoder}"
+                                  IsVisible="{Binding $parent[speech:SpeechModelManagerWindow].((speech:SpeechModelManagerViewModel)DataContext).CanInstallEncoder, FallbackValue=False}"
                                   Height="{StaticResource WorkbenchControlHeight}"
                                   Click="OnInstallEncoder" CommandParameter="{Binding}" Content="{Loc Key=Settings.McpSpeechInstallEncoder}" />
                         </Grid>
