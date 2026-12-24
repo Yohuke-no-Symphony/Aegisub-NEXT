@@ -241,7 +241,7 @@ public sealed class AssOpacityExportTests
     }
 
     [Fact]
-    public void OpacityUsesTheActualQuantizedEventStartWithBothTimeOffsets()
+    public void OpacityUsesTheActualQuantizedEventRangeWithBothTimeOffsets()
     {
         var line = Line() with { Start = new(11, 1000), End = new(2011, 1000) };
         var layer = Layer(line) with
@@ -251,8 +251,8 @@ public sealed class AssOpacityExportTests
         };
         var written = AssSubtitleFormat.Write(Document(line, layer), timeOffset: new(1, 1000));
 
-        Assert.Contains("Dialogue: 0,0:00:00.01,0:00:02.02", written.Text, StringComparison.Ordinal);
-        Assert.Contains("\\fade(255,0,0,2,2002,2002,2002)", written.Text, StringComparison.Ordinal);
+        Assert.Contains("Dialogue: 0,0:00:00.01,0:00:02.01", written.Text, StringComparison.Ordinal);
+        Assert.Contains("\\fade(255,0,0,2,2000,2000,2000)", written.Text, StringComparison.Ordinal);
         Assert.DoesNotContain(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.FadeTimeQuantization");
     }
 

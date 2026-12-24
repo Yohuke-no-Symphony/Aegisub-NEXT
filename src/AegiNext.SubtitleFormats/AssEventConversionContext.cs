@@ -485,7 +485,7 @@ internal sealed class AssEventConversionContext
         }
         var origin = new MediaTime((sample.Start + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.FLOOR).Value, 100) -
             timeOffset - line.Start + layer.AnimationOffset;
-        var end = new MediaTime((sample.End + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.CEILING).Value, 100) -
+        var end = new MediaTime((sample.End + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.FLOOR).Value, 100) -
             timeOffset - line.Start + layer.AnimationOffset;
         var startTime = move is null || move.Start < origin ? origin : move.Start;
         var endTime = move is null || move.End > end ? end : move.End;
@@ -516,7 +516,7 @@ internal sealed class AssEventConversionContext
         }
         var origin = new MediaTime((sample.Start + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.FLOOR).Value, 100) -
             timeOffset - line.Start + layer.AnimationOffset;
-        var end = new MediaTime((sample.End + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.CEILING).Value, 100) -
+        var end = new MediaTime((sample.End + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.FLOOR).Value, 100) -
             timeOffset - line.Start + layer.AnimationOffset;
         var tags = AssOpacityConversion.WriteTags(opacity, origin, end, line.Id, diagnostics);
         if (tags.Length > 0 && opacity.Clip(origin, end).HasPartialOpacity)

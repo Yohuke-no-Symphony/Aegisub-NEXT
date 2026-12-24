@@ -250,7 +250,7 @@ public static partial class AssSubtitleFormat
         });
     }
 
-    /// <summary>Export the subtitle and expressible static shapes in the order of the project layers. Remove duplicate static styles, and quantify time to the nearest millisecond.</summary>
+    /// <summary>Export subtitles and supported static shapes in project drawing order. Round dialogue endpoints down to centiseconds.</summary>
     public static SubtitleFormatWriteResult Write(ProjectDocument document, MediaTime timeOffset = default,
         ISubtitlePlacementMeasurer? placementMeasurer = null, IAssFontSizeResolver? fontSizeResolver = null)
     {
@@ -283,12 +283,27 @@ public static partial class AssSubtitleFormat
                 var drawing = AssShapeWriter.Write(layer, new(document.Width, document.Height), timeOffset, diagnostics);
                 if (drawing is not null)
                 {
+                    if (AssExportPrecision.EventTimeCollapses(layer.Start + timeOffset, layer.End + timeOffset))
+                    {
+                        diagnostics.Add(new("Ass.EventTimeCollapsed", AssExportPrecision.COLLAPSED_EVENT_MESSAGE, LayerId: layer.Id));
+                        order++;
+                        continue;
+                    }
                     if (exportedCount++ >= 100000)
                     {
                         throw new InvalidDataException("The total exported ASS dialogue count exceeds the 100,000-entry budget.");
                     }
                     result.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                        $"Dialogue: {order},{AssFormatValues.Time(layer.Start + timeOffset, MediaTimeRounding.FLOOR)},{AssFormatValues.Time(layer.End + timeOffset, MediaTimeRounding.CEILING)},{graphicStyle},,0,0,0,,{drawing}"));
+                        $"Dialogue: {order}," +
+                        $"{AssFormatValues.Time(layer.Start + timeOffset, MediaTimeRounding.FLOOR)}," +
+                        $"{AssFormatValues.Time(layer.End + timeOffset, MediaTimeRounding.FLOOR)}," +
+                        $"{graphicStyle}," +
+                        $"," +
+                        $"0," +
+                        $"0," +
+                        $"0," +
+                        $"," +
+                        $"{drawing}"));
                 }
                 order++;
                 continue;
@@ -297,6 +312,12 @@ public static partial class AssSubtitleFormat
             if (line.Start + timeOffset < MediaTime.Zero)
             {
                 throw new InvalidDataException($"ASS subtitle {line.Id} has a negative external start time of {line.Start + timeOffset}. Adjust the interval or playback origin; it will not be clipped automatically.");
+            }
+            if (AssExportPrecision.EventTimeCollapses(line.Start + timeOffset, line.End + timeOffset))
+            {
+                diagnostics.Add(new("Ass.EventTimeCollapsed", AssExportPrecision.COLLAPSED_EVENT_MESSAGE, SubtitleId: line.Id));
+                order++;
+                continue;
             }
             if (line.Style.FontAssetId.HasValue)
             {
@@ -341,7 +362,14 @@ public static partial class AssSubtitleFormat
                 var opacity = conversion.OpacityTags(sample, timeOffset);
                 var maskTags = sample.Tags.Length == 0 ? string.Empty : "{" + sample.Tags + "}";
                 result.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                    $"Dialogue: {order},{AssFormatValues.Time(sample.Start + timeOffset, MediaTimeRounding.FLOOR)},{AssFormatValues.Time(sample.End + timeOffset, MediaTimeRounding.CEILING)},{styles[line.Id].Name},,{AssFormatValues.Number(margins.Left)},{AssFormatValues.Number(margins.Right)},{AssFormatValues.Number(margins.Vertical)},,{placement}{opacity}{maskTags}{body.Text}"));
+                    $"Dialogue: {order}," +
+                    $"{AssFormatValues.Time(sample.Start + timeOffset, MediaTimeRounding.FLOOR)}," +
+                    $"{AssFormatValues.Time(sample.End + timeOffset, MediaTimeRounding.FLOOR)}," +
+                    $"{styles[line.Id].Name},,{AssFormatValues.Number(margins.Left)}," +
+                    $"{AssFormatValues.Number(margins.Right)}," +
+                    $"{AssFormatValues.Number(margins.Vertical)}," +
+                    $"," +
+                    $"{placement}{opacity}{maskTags}{body.Text}"));
             }
             order++;
         }

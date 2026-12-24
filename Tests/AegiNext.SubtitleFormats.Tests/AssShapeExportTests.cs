@@ -157,13 +157,17 @@ public sealed class AssShapeExportTests
     }
 
     [Fact]
-    public void ShapeTimeQuantizationUsesExistingOutwardRoundingAndRejectsNegativeExternalTime()
+    public void ShapeTimeQuantizationRoundsBothEndpointsDownAndRejectsNegativeExternalTime()
     {
         var shape = Shape() with { Start = new(1, 300), End = new(301, 300) };
         var result = AssSubtitleFormat.Write(new() { Layers = [shape] });
-        Assert.Contains(",0:00:00.00,0:00:01.01,", Assert.Single(Dialogues(result.Text)), StringComparison.Ordinal);
+        Assert.Contains(",0:00:00.00,0:00:01.00,", Assert.Single(Dialogues(result.Text)), StringComparison.Ordinal);
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "Ass.TimeQuantization" && diagnostic.LayerId == shape.Id && diagnostic.SubtitleId is null);
         Assert.Throws<InvalidDataException>(() => AssSubtitleFormat.Write(new() { Layers = [shape] }, new(-1)));
+
+        var collapsed = AssSubtitleFormat.Write(new() { Layers = [shape with { End = new(9, 1000) }] });
+        Assert.Empty(Dialogues(collapsed.Text));
+        Assert.Contains(collapsed.Diagnostics, diagnostic => diagnostic.Code == "Ass.EventTimeCollapsed" && diagnostic.LayerId == shape.Id);
     }
 
     [Fact]

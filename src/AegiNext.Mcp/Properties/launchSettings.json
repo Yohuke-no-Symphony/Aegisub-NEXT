@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "AegiNext.Mcp": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:1876;http://localhost:1877"
+    }
+  }
+}

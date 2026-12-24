@@ -36,7 +36,7 @@ AegiNext 使用原生字幕、文字范围、卡拉 OK、动画和蒙版模型�
 
 ## 交换时的限制
 
-ASS 对白时间为厘秒，变换时间为整数毫秒；项目内部保留精确时间。导出对白起点向下、终点向上取整，卡拉 OK 起止独立量化，折叠的正时长至少保留一厘秒。数值最多输出 9 位小数；数值、颜色和 alpha 实际发生舍入时分别提示。
+ASS 对白时间为厘秒，变换时间为整数毫秒，项目内部保留精确时间。导出时对白起止时间都向下取整，共用同一边界的相邻对白仍在同一个时间戳衔接。如果起止时间取整后落在同一厘秒，导出会跳过该事件并在转换确认时提示。卡拉 OK 起止时间独立量化，取整后折叠的正时长仍保留一厘秒。数值最多输出 9 位小数，数值、颜色和 alpha 发生舍入时分别提示。
 
 外部文件的三项有效边距取事件最终重置样式的值，包括正文之后的 `\rStyle`；Dialogue 中每项非零边距分别覆盖样式，零值继承。样式重置仍保留事件对齐和显式定位。
 
@@ -88,6 +88,7 @@ ASS 的 3D 旋转、剪切、独立横纵描边、重复盒式边缘模糊、字
 | `Ass.KaraokeVisual`、`Ass.KaraokeAnimation` | 高亮状态的独立边缘或轨道无法完整表达 |
 | `Ass.NumberPrecision`、`Ass.ColorPrecision`、`Ass.AlphaPrecision` | 输出值发生数值或 8 位量化 |
 | `Ass.TimeQuantization`、`Ass.TransformTimeQuantization`、`Ass.KaraokeQuantization` | 输出时间发生量化 |
+| `Ass.EventTimeCollapsed` | 导出跳过起止时间落在同一厘秒的对白事件 |
 | `Ass.AnimationSampling`、`Ass.AnimationSamplingLimit` | 插值转为采样结果；达到限制时部分区间可能超过采样误差目标 |
 | `Ass.MaskAnimationExpanded`、`Ass.MaskQuantization`、`Ass.MaskTimeQuantization` | 蒙版事件展开、坐标或时间量化 |
 | `Ass.MixedMaskAnimation` | 导入静态矢量与矩形动画的组合时省略矩形动画，完整混合动画适配未完成 |

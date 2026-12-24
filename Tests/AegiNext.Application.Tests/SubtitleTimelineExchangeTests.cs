@@ -107,7 +107,8 @@ public sealed class SubtitleTimelineExchangeTests
         Assert.Contains(result.Diagnostics, item => item.Code == "Ass.MaskAnimationExpanded");
         Assert.Equal(MediaTime.Zero, restored.Lines[0].Start);
         Assert.All(restored.Lines, cue => Assert.True(cue.Start >= MediaTime.Zero));
-        Assert.Equal(new MediaTime(51, 100), restored.Lines[^1].End);
+        Assert.Equal(new MediaTime(1, 2), restored.Lines[^1].End);
+        Assert.All(restored.Lines.Zip(restored.Lines.Skip(1)), pair => Assert.Equal(pair.First.End, pair.Second.Start));
         Assert.Equal(new MediaTime(-95, 1000), document.Subtitles[0].Start);
     }
 

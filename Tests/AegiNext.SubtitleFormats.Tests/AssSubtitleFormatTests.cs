@@ -108,13 +108,13 @@ public sealed class AssSubtitleFormatTests
     [Fact]
     public void QuantizationPreservesTinyPositiveClipsWithoutMovingTheirIndependentStarts()
     {
-        var line = new SubtitleLine { Text = "ab", End = new(1, 1000),
+        var line = new SubtitleLine { Text = "ab", End = new(1, 100),
             Karaoke = [new(0, 1, new(0), new(1, 2000), SceneColor.White), new(1, 1, new(1, 2000), new(1, 1000), SceneColor.White)] };
         var written = AssSubtitleFormat.Write(SubtitleFormatTestDocument.Create(line));
         var imported = Assert.Single(AssSubtitleFormat.Parse(written.Text).Lines);
         Assert.All(imported.Karaoke, group => Assert.Equal((MediaTime.Zero, new MediaTime(1, 100)), (group.Start, group.End)));
         Assert.Contains(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.KaraokeQuantization");
-        Assert.Equal(new MediaTime(1, 1000), line.End);
+        Assert.Equal(new MediaTime(1, 100), line.End);
         Assert.Equal(2, line.Karaoke.Length);
     }
 

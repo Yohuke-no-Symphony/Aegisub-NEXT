@@ -92,7 +92,7 @@ public sealed class AssKaraokeClockTests
     {
         var line = new SubtitleLine
         {
-            Text = "ab", End = new(1, 1000), Style = new() { ShadowBlur = 0 },
+            Text = "ab", End = new(1, 100), Style = new() { ShadowBlur = 0 },
             Karaoke = [new(0, 1, MediaTime.Zero, new(1, 2000), SceneColor.White),
                 new(1, 1, new(1, 2000), new(1, 1000), SceneColor.White)]
         };
@@ -102,7 +102,7 @@ public sealed class AssKaraokeClockTests
         Assert.Equal(2, imported.Karaoke.Length);
         Assert.All(imported.Karaoke, group => Assert.Equal((MediaTime.Zero, new MediaTime(1, 100)), (group.Start, group.End)));
         Assert.Contains(written.Diagnostics, diagnostic => diagnostic.Code == "Ass.KaraokeQuantization");
-        Assert.Equal(new MediaTime(1, 1000), line.End);
+        Assert.Equal(new MediaTime(1, 100), line.End);
     }
 
     [Fact]

@@ -46,7 +46,7 @@ internal static class AssMaskSampling
         }
         var values = buckets.Values.ToArray();
         var result = ImmutableArray.CreateBuilder<AssMaskSample>();
-        var finalEnd = new MediaTime((line.End + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.CEILING).Value, 100) - timeOffset;
+        var finalEnd = new MediaTime((line.End + timeOffset).ToTimestamp(new(1, 100), MediaTimeRounding.FLOOR).Value, 100) - timeOffset;
         quantized |= finalEnd != line.End;
         for (var index = 0; index < values.Length; index++)
         {

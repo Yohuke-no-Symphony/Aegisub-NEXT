@@ -36,7 +36,7 @@ These rules preserve corresponding style properties and sharing, without reconst
 
 ## Exchange limits
 
-ASS dialogue time uses centiseconds and transform time uses integer milliseconds; the project retains exact time internally. Export rounds dialogue starts down and ends up, quantizes karaoke endpoints independently, and retains at least one centisecond for collapsed positive durations. Numbers use at most nine decimal places; actual numeric, color, and alpha rounding produces separate diagnostics.
+ASS dialogue times use centiseconds, and transform times use integer milliseconds. The project retains exact times internally. Export rounds both dialogue endpoints down, so adjacent events that share a boundary still meet at the same timestamp. If both endpoints round to the same centisecond, export omits the event and reports it in the conversion review. Karaoke endpoints are quantized independently, and a positive karaoke duration that collapses keeps one centisecond. Numbers use at most nine decimal places; numeric, color, and alpha rounding produce separate diagnostics.
 
 For external files, the three effective margins come from the final reset style in the event, including a `\rStyle` after the text. Each nonzero Dialogue margin overrides its corresponding style value; zero inherits it. Style resets retain event alignment and explicit placement.
 
@@ -88,6 +88,7 @@ Conversion results include diagnostics associated with subtitles, source tags, o
 | `Ass.KaraokeVisual`, `Ass.KaraokeAnimation` | Independent highlight edges or state tracks cannot be fully represented |
 | `Ass.NumberPrecision`, `Ass.ColorPrecision`, `Ass.AlphaPrecision` | Output values undergo numeric or 8-bit quantization |
 | `Ass.TimeQuantization`, `Ass.TransformTimeQuantization`, `Ass.KaraokeQuantization` | Output time undergoes quantization |
+| `Ass.EventTimeCollapsed` | Export omits a dialogue event whose endpoints fall in the same centisecond |
 | `Ass.AnimationSampling`, `Ass.AnimationSamplingLimit` | Interpolation becomes samples; reaching a limit can exceed the sampling error target in some intervals |
 | `Ass.MaskAnimationExpanded`, `Ass.MaskQuantization`, `Ass.MaskTimeQuantization` | Mask event expansion, coordinate or time quantization |
 | `Ass.MixedMaskAnimation` | Import omits rectangle animation combined with a static vector; the full mixed-animation adapter remains unfinished |

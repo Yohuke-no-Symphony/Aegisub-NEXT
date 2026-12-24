@@ -7,6 +7,7 @@ namespace AegiNext.SubtitleFormats;
 internal static class AssExportPrecision
 {
     private const double COLOR_TOLERANCE = 1e-12;
+    internal const string COLLAPSED_EVENT_MESSAGE = "The event was omitted because its start and end round down to the same ASS centisecond.";
 
     internal static void AddStyle(SubtitleStyle style, Guid id, ImmutableArray<SubtitleFormatDiagnostic>.Builder diagnostics,
         bool includeBlur = true)
@@ -42,9 +43,13 @@ internal static class AssExportPrecision
     {
         if (!ExactCentiseconds(start) || !ExactCentiseconds(end))
         {
-            diagnostics.Add(new("Ass.TimeQuantization", "ASS dialogue times support only centiseconds. Start times were rounded down and end times were rounded up.", SubtitleId: id));
+            diagnostics.Add(new("Ass.TimeQuantization", "ASS dialogue times support only centiseconds. Start and end times were rounded down.", SubtitleId: id));
         }
     }
+
+    internal static bool EventTimeCollapses(MediaTime start, MediaTime end) =>
+        start.ToTimestamp(new(1, 100), MediaTimeRounding.FLOOR).Value ==
+        end.ToTimestamp(new(1, 100), MediaTimeRounding.FLOOR).Value;
 
     internal static void AddBlurRange(double amount, Guid id, ImmutableArray<SubtitleFormatDiagnostic>.Builder diagnostics,
         ISet<string>? reported = null)

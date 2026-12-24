@@ -358,7 +358,28 @@ public sealed class AssConversionFidelityTests
         Assert.Equal(new MediaTime(1, 7), line.Karaoke[0].Start);
         var imported = Assert.Single(AssSubtitleFormat.Parse(written.Text).Lines);
         Assert.Equal(MediaTime.Zero, imported.Start);
-        Assert.Equal(new MediaTime(201, 100), imported.End);
+        Assert.Equal(new MediaTime(2), imported.End);
+    }
+
+    [Fact]
+    public void DialogueTimeRoundingPreservesTouchingSubtitlesAndReportsCollapsedEvents()
+    {
+        var first = Line("Dialogue", "first") with { Start = new(383, 100), End = new(5135, 1000) };
+        var second = Line("Dialogue", "second") with { Start = first.End, End = new(6067, 1000) };
+        var third = Line("Dialogue", "third") with { Start = second.End, End = new(8809, 1000) };
+        var collapsed = Line("Dialogue", "short") with { Start = new(9001, 1000), End = new(9007, 1000) };
+        var document = Document(first, second, third, collapsed);
+
+        var written = AssSubtitleFormat.Write(document);
+        var restored = AssSubtitleFormat.Parse(written.Text);
+
+        Assert.Equal(new (string, MediaTime, MediaTime)[]
+        {
+            ("first", new(383, 100), new(513, 100)),
+            ("second", new(513, 100), new(606, 100)),
+            ("third", new(606, 100), new(880, 100))
+        }, restored.Lines.Select(line => (line.Text, line.Start, line.End)).ToArray());
+        Assert.Contains(written.Diagnostics, item => item.Code == "Ass.EventTimeCollapsed" && item.SubtitleId == collapsed.Id);
     }
 
     [Fact]
