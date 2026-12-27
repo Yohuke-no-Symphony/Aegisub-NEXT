@@ -11,6 +11,10 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using AegiNext.Desktop.EffectLibrary.Effects;
 using Avalonia.VisualTree;
+using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Styling;
+using Avalonia.Controls.Templates;
+using Avalonia.Automation;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
@@ -52,17 +56,20 @@ internal sealed partial class EffectDesignerWindow
                 {
                     panel.Children.Add(Heading(L(header)));
                 }
-                var tile = Tile(label, BlockCanvas.Hue(kind), () => BlockPalette.Create(kind, Work.Nodes));
+                var tile = Tile(label, BlockCanvas.Hue(kind), () => BlockPalette.Create(kind, Work.Nodes), kind);
                 tile.Name = "Add_" + kind;
                 panel.Children.Add(tile);
             }
         }
     }
 
-    private Button Tile(string label, Color color, Func<EffectDesignNode> factory)
+    private Button Tile(string label, Color color, Func<EffectDesignNode> factory, string kind = "group")
     {
         var button = ActionButton(label, () => Place(factory()));
         button.Classes.Add("tile");
+        button.ContentTemplate = new FuncDataTemplate<string>((text, _) =>
+            new IconText { Text = text ?? "", IconKey = "EffectBlock." + kind });
+        AutomationProperties.SetName(button, label);
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         button.HorizontalContentAlignment = HorizontalAlignment.Left;
         button.BorderThickness = new(5, 0, 0, 0);
@@ -117,21 +124,31 @@ internal sealed partial class EffectDesignerWindow
 
     private void AddHere(DesignSlot slot)
     {
+        var menu = CreateInsertMenu(slot);
+        if (menu.Items.Count > 0)
+        {
+            menu.Open(canvas);
+        }
+    }
+
+    internal ContextMenu CreateInsertMenu(DesignSlot slot)
+    {
         var menu = new ContextMenu();
         foreach (var kind in BlockPalette.Actions.Concat(BlockPalette.Logic))
         {
             var block = BlockPalette.Create(kind, Work.Nodes);
             if (Work.Nodes.Fits(slot, block))
             {
-                var command = new MenuItem { Header = BlockPalette.Label(kind) };
+                var command = new MenuItem
+                {
+                    Header = BlockPalette.Label(kind),
+                    Icon = WorkbenchIcon.Create("EffectBlock." + kind)
+                };
                 command.Click += (_, _) => Place(block, slot);
                 menu.Items.Add(command);
             }
         }
-        if (menu.Items.Count > 0)
-        {
-            menu.Open(canvas);
-        }
+        return menu;
     }
 
     private void Inspector()

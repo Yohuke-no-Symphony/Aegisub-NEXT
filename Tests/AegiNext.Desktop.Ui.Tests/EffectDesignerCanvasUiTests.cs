@@ -7,6 +7,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Material.Icons;
+using Material.Icons.Avalonia;
 
 namespace AegiNext.Desktop.Ui.Tests;
 
@@ -91,6 +93,26 @@ public sealed class EffectDesignerCanvasUiTests
             Assert.True(session.CanRun, session.Status);
             Assert.Contains("factor(1.25, 1.25)", session.ValidSource);
             var segment = session.Document.Nodes.Walk().Single(n => n.Kind == "segment");
+            var menu = window.CreateInsertMenu(new(segment.Id, false, 0));
+            menu.Open(canvas);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(menu.IsOpen);
+            var icons = new HashSet<MaterialIconKind>();
+            foreach (var kind in BlockPalette.Actions.Concat(["at", "if", "for"]))
+            {
+                var tile = UiTestActions.Find<Button>(window, "Add_" + kind);
+                var glyph = Assert.Single(tile.GetVisualDescendants().OfType<MaterialIcon>());
+                var item = menu.Items.OfType<MenuItem>().Single(i => Equals(i.Header, BlockPalette.Label(kind)));
+                var menuIcon = Assert.IsType<MaterialIcon>(item.Icon);
+                Assert.Equal(glyph.Kind, menuIcon.Kind);
+                Assert.True(menuIcon.IsEffectivelyVisible);
+                Assert.True(menuIcon.Bounds.Width > 0 && menuIcon.Bounds.Height > 0);
+                Assert.NotEqual(MaterialIconKind.Cog, glyph.Kind);
+                Assert.True(glyph.Kind.HasValue);
+                Assert.True(icons.Add(glyph.Kind.Value));
+            }
+            menu.Close();
+            Dispatcher.UIThread.RunJobs();
             Assert.Equal(2, segment.Children.Count(n => n.Kind == "group"));
             UiTestActions.Click(window, "Undo");
             Assert.DoesNotContain("factor(", session.ValidSource);
