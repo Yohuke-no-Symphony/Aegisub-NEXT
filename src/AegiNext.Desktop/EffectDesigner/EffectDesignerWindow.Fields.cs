@@ -5,6 +5,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
@@ -67,7 +68,16 @@ internal sealed partial class EffectDesignerWindow
             Name = "InlineValue", Text = text, PlaceholderText = field.Label, AcceptsReturn = false,
             Padding = new Thickness(7, 3), VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
-        Mount(input, Math.Max(bounds.Width, text.Length > 9 ? 200 : 96));
+        if (field.Component is { } axis)
+        {
+            input.InnerLeftContent = BlockComponentBadge.Create(axis);
+            input.PlaceholderText = "";
+            input.Padding = new Thickness(5, 0, 4, 0);
+            input.FontSize = 12;
+            input.MinWidth = 0;
+            input.MinHeight = 0;
+        }
+        Mount(input, field.Component == null ? Math.Max(bounds.Width, text.Length > 9 ? 200 : 96) : bounds.Width);
         input.SelectAll();
         finishInput = commit =>
         {
@@ -111,10 +121,18 @@ internal sealed partial class EffectDesignerWindow
 
         void Mount(Control control, double width)
         {
-            control.Width = Math.Min(width, canvas.Bounds.Width);
-            control.Height = 32;
-            Canvas.SetLeft(control, Math.Clamp(bounds.X, 0, Math.Max(0, canvas.Bounds.Width - control.Width)));
-            Canvas.SetTop(control, Math.Clamp(bounds.Center.Y - 16, 0, Math.Max(0, canvas.Bounds.Height - 32)));
+            width = Math.Min(width, canvas.Bounds.Width);
+            var height = field.Component == null ? 32 : bounds.Height;
+            var scale = field.Component == null ? 1 : canvas.View.Zoom;
+            if (scale != 1)
+            {
+                control.RenderTransformOrigin = RelativePoint.TopLeft;
+                control.RenderTransform = new ScaleTransform(scale, scale);
+            }
+            control.Width = width / scale;
+            control.Height = height / scale;
+            Canvas.SetLeft(control, Math.Clamp(bounds.X, 0, Math.Max(0, canvas.Bounds.Width - width)));
+            Canvas.SetTop(control, Math.Clamp(bounds.Center.Y - height / 2, 0, Math.Max(0, canvas.Bounds.Height - height)));
             AutomationProperties.SetName(control, field.Label);
             layer.Children.Add(control);
             control.Focus();

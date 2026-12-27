@@ -6,4 +6,7 @@ internal sealed record BlockField(
     string Value,
     string[] Options,
     Func<string, string> Display,
-    Func<string, string> Replace);
+    Func<string, string> Replace)
+{
+    public string? Component { get; init; }
+}

@@ -58,7 +58,9 @@ public sealed partial class BlockCanvas
                 label = draft[(draft.IndexOf('\n') + 1)..];
             }
             var inset = field.Options.Length > 0 ? 31 : 18;
-            var size = Math.Clamp(Measure(label) + inset, 38, fields.Length == 1 ? 212 : 163);
+            var size = field.Component == null
+                ? Math.Clamp(Measure(label) + inset, 38, fields.Length == 1 ? 212 : 163)
+                : BlockComponentBadge.WIDTH + Math.Clamp(Measure(label) + 16, 32, 145);
             if (x > left + FIELD_LEFT && x + size > left + 524)
             {
                 x = left + FIELD_LEFT;
@@ -86,8 +88,21 @@ public sealed partial class BlockCanvas
             var choice = field.Options.Length > 0;
             var hot = hover == (node.Id, field.Key);
             var fill = new SolidColorBrush(Color.FromArgb((byte)(hot ? 128 : 78), 5, 12, 29));
-            context.DrawRectangle(fill, hot ? new Pen(Brushes.White, 1) : null, slot, 5, 5);
+            context.DrawRectangle(fill, null, slot, 5, 5);
             var text = slot.Deflate(new Thickness(9, 0, choice ? 20 : 9, 0));
+            if (field.Component is { } axis)
+            {
+                var badge = new Rect(slot.X, slot.Y, BlockComponentBadge.WIDTH, slot.Height);
+                var shape = new RoundedRect(badge, new CornerRadius(5, 0, 0, 5));
+                context.DrawRectangle(BlockComponentBadge.ColorFor(axis), null, shape);
+                using var layout = WorkbenchTextFormatting.CreateLayout(this, axis, 11, BlockComponentBadge.Ink);
+                layout.Draw(context, new Point(badge.Center.X - layout.Width / 2, badge.Center.Y - layout.Height / 2));
+                text = slot.Deflate(new Thickness(BlockComponentBadge.WIDTH + 8, 0, 8, 0));
+            }
+            if (hot)
+            {
+                context.DrawRectangle(null, new Pen(Brushes.White, 1), slot, 5, 5);
+            }
             Caption(context, caption.Length == 0 ? "…" : caption, text, Brushes.White, 12);
             if (choice)
             {

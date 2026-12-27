@@ -216,7 +216,7 @@ internal static class BlockFields
                 var title = axis.ToUpperInvariant();
                 result.Add(Expression(text, values[index], axis, FieldLabel("value") + " " + title) with
                 {
-                    Display = raw => title + " " + raw
+                    Component = title
                 });
             }
             else

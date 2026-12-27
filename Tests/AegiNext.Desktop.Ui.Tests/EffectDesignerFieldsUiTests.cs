@@ -41,6 +41,17 @@ public sealed class EffectDesignerFieldsUiTests
                 Dispatcher.UIThread.RunJobs();
             }
 
+            Border Component(string axis, string expected)
+            {
+                var input = Assert.IsType<TextBox>(Assert.Single(layer.Children));
+                var badge = Assert.IsType<Border>(input.InnerLeftContent);
+                Assert.Equal(axis, Assert.IsType<TextBlock>(badge.Child).Text);
+                Assert.Equal(expected, input.Text);
+                Assert.True(badge.IsEffectivelyVisible && badge.Bounds.Width > 0);
+                Assert.True(badge.Bounds.Width < input.Bounds.Width);
+                return badge;
+            }
+
             void Type(string text, Key key)
             {
                 var input = Assert.IsType<TextBox>(Assert.Single(layer.Children));
@@ -61,6 +72,7 @@ public sealed class EffectDesignerFieldsUiTests
             Assert.Contains("segment motion fixed 240ms pingpong", session.ValidSource);
             Assert.Empty(layer.Children);
             ClickField(endpoint, "y");
+            var y = Component("Y", "-20");
             Type("-35", Key.Enter);
             Assert.Contains("position offset(0, -35)", session.ValidSource);
             Assert.Contains("-35", UiTestActions.Find<TextBox>(window, "BlockText").Text);
@@ -69,7 +81,10 @@ public sealed class EffectDesignerFieldsUiTests
             Assert.Contains("fixed 240ms", session.ValidSource);
 
             ClickField(endpoint, "x");
+            var x = Component("X", "0");
+            Assert.NotEqual(x.Background, y.Background);
             Type("45", Key.Tab);
+            Component("Y", "-20");
             Type("-21", Key.Escape);
             Assert.Contains("position offset(45, -20)", session.ValidSource);
             ClickField(segment, "pingpong");
@@ -89,7 +104,7 @@ public sealed class EffectDesignerFieldsUiTests
             Assert.EndsWith("group.index +", saved.Drafts[endpoint]);
             window.OpenDocument(saved);
             ClickField(endpoint, "y");
-            Assert.Equal("group.index +", Assert.IsType<TextBox>(Assert.Single(layer.Children)).Text);
+            Component("Y", "group.index +");
             Type("-30", Key.Enter);
             Assert.Empty(session.Document.Drafts);
             Assert.Contains("offset(45, -30)", session.ValidSource);
