@@ -2,6 +2,8 @@
 
 [English](effect-dsl.md) · [简体中文](../zh-cn/effect-dsl.md) · [All guides](README.md)
 
+To edit a v3 script with blocks, select it under **Effect Scripts** in the Resource Library and click **Copy to Effect Designer**. In [Effect Designer](effect-designer.md), export a standalone `.aegifx` script or keep custom blocks and their versions in an `.aegidesign` file.
+
 ## Add and edit an effect
 
 1. Select one or more clips, choose a card in **Effect presets**, and click **Add effect**. Cards preview and add the source defaults. A double-click also adds the selected template; a single click only selects it.
