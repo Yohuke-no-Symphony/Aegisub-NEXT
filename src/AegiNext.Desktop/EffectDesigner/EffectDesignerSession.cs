@@ -163,11 +163,15 @@ internal sealed class EffectDesignerSession : ObservableObject
             }
             var before = nodes.Locate(parent.Id)!.Value;
             var next = before with { Index = before.Index + 1 };
+            parent = nodes.Walk().FirstOrDefault(n => n.Id == before.Parent);
+            if (node.Kind == "group" && parent?.Kind == "group" && parent.Id != root)
+            {
+                continue;
+            }
             if (nodes.Fits(next, node))
             {
                 return next;
             }
-            parent = nodes.Walk().FirstOrDefault(n => n.Id == before.Parent);
         }
         var top = new DesignSlot(null, false, node.Kind == "var" ?
             nodes.TakeWhile(n => n.Kind is "effect" or "short-clip" or "var").Count() : nodes.Length);

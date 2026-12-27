@@ -10,13 +10,15 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-public sealed class BlockCanvas : Control
+public sealed partial class BlockCanvas : Control
 {
     private const double WIDTH = 336;
     private const double INDENT = 22;
     private readonly List<(EffectDesignNode? Node, Rect Box, DesignSlot Slot, double Bottom, string Label)> rows = [];
     private EffectDesignDocument work = new();
     private Guid? problem;
+    private Guid? currentRoot;
+    private string? language;
     private Point start;
     private Point previous;
     private EffectDesignNode? moving;
@@ -54,9 +56,19 @@ public sealed class BlockCanvas : Control
     internal void Show(EffectDesignDocument document, Guid? root, Guid? issue)
     {
         Cancel();
-        work = document;
         problem = issue;
+        if (work.Nodes == document.Nodes && work.Collapsed == document.Collapsed && work.Drafts == document.Drafts &&
+            work.Name == document.Name && currentRoot == root && language == Localization.CurrentLanguageID)
+        {
+            work = document;
+            InvalidateVisual();
+            return;
+        }
+        currentRoot = root;
+        language = Localization.CurrentLanguageID;
+        work = document;
         rows.Clear();
+        PrepareFields();
         width = height = 0;
         if (root is { } id && work.Nodes.Walk().FirstOrDefault(n => n.Id == id) is { } current)
         {
@@ -76,8 +88,9 @@ public sealed class BlockCanvas : Control
         {
             var node = items[i];
             var row = rows.Count;
-            var box = new Rect(left, height, WIDTH, 36);
-            height += 40;
+            var box = LayoutFields(node, left, height);
+            width = Math.Max(width, box.Right);
+            height += box.Height + 4;
             rows.Add(default);
             if (node.IsContainer() && !work.Collapsed.Contains(node.Id))
             {
@@ -226,7 +239,7 @@ public sealed class BlockCanvas : Control
             if (bottom > box.Bottom + 5)
             {
                 context.DrawRectangle(brush, null, new(box.X, box.Center.Y, 10, bottom - box.Center.Y - 3), 4, 4);
-                context.DrawRectangle(brush, null, new(box.X, bottom - 11, WIDTH, 8), 4, 4);
+                context.DrawRectangle(brush, null, new(box.X, bottom - 11, box.Width, 8), 4, 4);
             }
             if (!visible.Intersects(box))
             {
@@ -241,13 +254,8 @@ public sealed class BlockCanvas : Control
             var glyph = node.IsContainer() ? work.Collapsed.Contains(node.Id) ? "▸" : "▾" : "⠿";
             Caption(context, glyph, new(box.X + 9, box.Y, 19, box.Height), Brushes.White, 15);
             var title = node.Kind == "group" ? node.Text : BlockPalette.Label(node.Kind);
-            Caption(context, title, new(box.X + 30, box.Y, 94, box.Height), Brushes.White, 13);
-            var value = node.Kind == "group"
-                ? (version == null ? node.Children.Length.ToString() : "v" + version.Version)
-                : node.Text[Math.Min(node.Kind.Length, node.Text.Length)..].Trim();
-            var inset = new Rect(box.X + 124, box.Y + 6, WIDTH - 133, box.Height - 12);
-            context.DrawRectangle(new SolidColorBrush(Color.FromArgb(60, 0, 0, 0)), null, inset, 11, 11);
-            Caption(context, value, inset.Deflate(new Thickness(10, 0)), Brushes.White, 12);
+            Caption(context, title, new(box.X + 30, box.Y, FIELD_LEFT - 34, box.Height), Brushes.White, 13);
+            DrawFields(context, node, box, version);
         }
         if (insertion is { } marker)
         {
@@ -264,6 +272,7 @@ public sealed class BlockCanvas : Control
     internal void PreviewDrop(Point point, EffectDesignNode item)
     {
         insertion = null;
+        HoverField(null);
         var world = transform.Invert().Transform(point);
         if (new Rect(Bounds.Size).Contains(point))
         {
@@ -331,7 +340,7 @@ public sealed class BlockCanvas : Control
         if (hit.Node is { } node)
         {
             Pick?.Invoke(node.Id);
-            if (node.IsContainer() && (e.ClickCount >= 2 || world.X < hit.Box.Left + 29))
+            if (node.IsContainer() && (world.X < hit.Box.Left + 29 || e.ClickCount >= 2 && FieldAt(start) == null))
             {
                 if (e.ClickCount >= 2)
                 {
@@ -360,6 +369,7 @@ public sealed class BlockCanvas : Control
     {
         if (e.Pointer != pointer)
         {
+            HoverField(e.GetPosition(this));
             return;
         }
         var point = e.GetPosition(this);
@@ -389,7 +399,12 @@ public sealed class BlockCanvas : Control
             {
                 CompleteDrop(e.GetPosition(this), node);
             }
+            var field = dragged ? null : FieldAt(start);
             Cancel();
+            if (field is { } hit)
+            {
+                OpenField(hit.Id, hit.Field.Key);
+            }
             e.Handled = true;
         }
     }

@@ -45,28 +45,27 @@ internal sealed partial class EffectDesignerWindow
         panel.Children.Add(Heading(L("Mine")));
         foreach (var version in library.Where(v => v.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)))
         {
-            var tile = ActionButton(VersionLabel(version), () => InsertVersion(version));
-            tile.HorizontalAlignment = HorizontalAlignment.Stretch;
-            tile.HorizontalContentAlignment = HorizontalAlignment.Left;
-            tile.BorderThickness = new(5, 0, 0, 0);
-            tile.BorderBrush = new SolidColorBrush(Color.TryParse(version.Color, out var color) ? color : BlockCanvas.Hue("group"));
-            ToolTip.SetTip(tile, VersionLabel(version));
-            panel.Children.Add(tile);
+            var hue = Color.TryParse(version.Color, out var color) ? color : BlockCanvas.Hue("group");
+            panel.Children.Add(Tile(VersionLabel(version), hue, () => EffectDesignBlocks.Instantiate(version)));
         }
     }
 
-    private void InsertVersion(BlockVersion definition)
+    private void InsertVersion(BlockVersion definition, DesignSlot? target)
     {
         try
         {
             var (doc, version) = EffectDesignBlocks.Include(Work, definition, library);
             var item = EffectDesignBlocks.Instantiate(version);
-            if (Session.FindSlot(item, Root) is not { } slot)
+            if ((target ?? Session.FindSlot(item, Root)) is not { } slot || !doc.Nodes.Fits(slot, item))
             {
                 Session.Notify(L("BadSlot"));
                 return;
             }
-            var next = doc with { Nodes = doc.Nodes.Place(slot, item), SelectedId = item.Id };
+            var next = doc with
+            {
+                Nodes = doc.Nodes.Place(slot, item), SelectedId = item.Id,
+                Collapsed = doc.Collapsed.Where(id => id != slot.Parent).ToImmutableArray()
+            };
             Session.Edit(next);
             Refresh(true);
         }

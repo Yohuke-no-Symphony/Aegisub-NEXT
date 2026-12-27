@@ -29,9 +29,10 @@ internal sealed record FormulaKeyframe(string Progress, string Property, string 
 
     public string Text => $"at {Progress} {Property} {Value}" + (Curve.Length == 0 ? "" : " " + Curve);
 
-    public static FormulaKeyframe? Read(string line)
+    public static FormulaKeyframe? Read(string line) => Read(line, EffectDesignScript.GetExpressions(line));
+
+    public static FormulaKeyframe? Read(string line, ImmutableArray<EffectScriptFormulaSlot> slots)
     {
-        var slots = EffectDesignScript.GetExpressions(line);
         if (slots.IsEmpty || slots[0].Role != "progress")
         {
             return null;

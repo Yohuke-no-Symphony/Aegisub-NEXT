@@ -46,6 +46,7 @@ internal sealed partial class EffectDesignerWindow : Window
         context.PreferencesChanged += ApplyCanvasPreferences;
         ApplyCanvasPreferences(null, EventArgs.Empty);
         canvas.Pick += Select;
+        canvas.EditField += OpenField;
         canvas.Toggle += Toggle;
         canvas.Enter += Enter;
         canvas.DropBlock += (node, slot) => Place(node, slot);
@@ -152,6 +153,7 @@ internal sealed partial class EffectDesignerWindow : Window
 
     internal async Task<bool> FlushAsync()
     {
+        finishInput?.Invoke(true);
         timer.Stop();
         await recover;
         if (currentAction is { } running && !await running)
@@ -268,6 +270,12 @@ internal sealed partial class EffectDesignerWindow : Window
 
     private void Place(EffectDesignNode node, DesignSlot? slot = null)
     {
+        if (node.VersionId is { } versionId && Work.Nodes.Locate(node.Id) == null &&
+            library.FirstOrDefault(v => v.VersionId == versionId) is { } version)
+        {
+            InsertVersion(version, slot);
+            return;
+        }
         if (Session.Drop(node, slot, Root))
         {
             Refresh(true);
@@ -317,6 +325,7 @@ internal sealed partial class EffectDesignerWindow : Window
         path.Clear();
         Session.Select(Session.Problem, []);
         Refresh(true);
+        ReopenDraft();
     }
 
     private void KeyPressed(object? sender, KeyEventArgs e)
@@ -341,6 +350,10 @@ internal sealed partial class EffectDesignerWindow : Window
             {
                 Back(path.Count - 1);
             }
+        }
+        else if (canvas.IsFocused && e.Key == Key.F2 && Work.SelectedId is { } selected)
+        {
+            canvas.OpenField(selected);
         }
         else if (canvas.IsFocused && e.Key is Key.Delete or Key.Back)
         {

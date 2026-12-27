@@ -2,6 +2,8 @@
   "LanguageName": "日本語",
   "LanguageID": "ja-JP",
   "Strings": {
+    "EffectDesigner.Choice.once": "片道",
+    "EffectDesigner.Field.direction": "再生方向",
     "Settings.EffectCanvas": "エフェクトデザイナーのキャンバス",
     "Settings.EffectCanvasBackground": "キャンバスの背景色",
     "Settings.EffectCanvasShowGrid": "グリッドを表示",

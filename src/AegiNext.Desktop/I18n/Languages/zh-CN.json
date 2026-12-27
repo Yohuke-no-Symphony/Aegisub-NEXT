@@ -2,6 +2,8 @@
   "LanguageName": "简体中文",
   "LanguageID": "zh-CN",
   "Strings": {
+    "EffectDesigner.Choice.once": "单程",
+    "EffectDesigner.Field.direction": "播放方向",
     "Settings.EffectCanvas": "特效设计器画布",
     "Settings.EffectCanvasBackground": "画布背景色",
     "Settings.EffectCanvasShowGrid": "显示网格",

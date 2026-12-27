@@ -28,11 +28,7 @@ public sealed class EffectDesignerCanvasUiTests
             UiTestActions.Click(window, "Add_if");
             var branchId = session.Selected!.Id;
             EffectDesignNode Branch() => session.Document.Nodes.Walk().Single(n => n.Id == branchId);
-            Point At(double x, double y)
-            {
-                var (zoom, pan, _) = canvas.View;
-                return canvas.TranslatePoint(new Point(x * zoom + pan.X, y * zoom + pan.Y), window)!.Value;
-            }
+            Point At(Rect bounds) => canvas.TranslatePoint(bounds.Center, window)!.Value;
             void Drag(Point start, Point end)
             {
                 window.MouseMove(start);
@@ -46,10 +42,10 @@ public sealed class EffectDesignerCanvasUiTests
             tile.BringIntoView();
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
-            Drag(tile.TranslatePoint(new Point(20, 14), window)!.Value, At(140, 7 * 40 + 12));
+            Drag(tile.TranslatePoint(new Point(20, 14), window)!.Value, At(canvas.InsertionBounds(new(branchId, false, 0))));
             var item = Assert.Single(Branch().Children);
             Assert.Empty(Branch().Alternative);
-            Drag(At(140, 7 * 40 + 18), At(140, 10 * 40 + 31 + 10 + 31 + 30 + 12));
+            Drag(At(canvas.NodeBounds(item.Id)), At(canvas.InsertionBounds(new(branchId, true, 0))));
             Assert.Empty(Branch().Children);
             Assert.Equal(item.Id, Assert.Single(Branch().Alternative).Id);
             UiTestActions.Click(window, "Undo");

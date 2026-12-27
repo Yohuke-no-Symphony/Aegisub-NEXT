@@ -1,12 +1,11 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Text.RegularExpressions;
 using AegiNext.Application.EffectDesigns;
 using AegiNext.Core.Effects;
-using AegiNext.Desktop.I18n;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using static AegiNext.Desktop.EffectDesigner.BlockFields;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
@@ -36,6 +35,14 @@ internal sealed partial class EffectDesignerWindow
         }
 
         var draft = Work.Drafts.GetValueOrDefault(node.Id);
+        if (draft?.StartsWith("slot:", StringComparison.Ordinal) == true)
+        {
+            inspector.Children.Add(ActionButton(L("Locate"), () =>
+            {
+                Locate(null, new());
+            }));
+            return;
+        }
         var index = currentFormula.Node == node.Id ? currentFormula.Index : DefaultSlot(slots);
         if (draft != null && draft.IndexOf('\n') is var split && split > 0 &&
             int.TryParse(draft.AsSpan(0, split), CultureInfo.InvariantCulture, out var restored))
@@ -247,22 +254,6 @@ internal sealed partial class EffectDesignerWindow
         }
     }
 
-    private static string FieldLabel(string key) => key is "delay" or "stagger" or "order" or "state" or "unit"
-        ? BlockPalette.Label(key) : L("Field." + key);
-
-    private static string ChoiceLabel(string key) => key switch
-    {
-        "linear" => Localization.Get("Workbench.Linear"),
-        "hold" => Localization.Get("Workbench.Hold"),
-        "ease-in" => Localization.Get("Workbench.EaseIn"),
-        "ease-out" => Localization.Get("Workbench.EaseOut"),
-        "normal" => Localization.Get("Workbench.VisualState.Normal"),
-        "active" => Localization.Get("Workbench.VisualState.Active"),
-        "inactive" => Localization.Get("Workbench.VisualState.Inactive"),
-        "formula" => L("Formula"),
-        _ => L("Choice." + key)
-    };
-
     private static void AddChoice(StackPanel panel, string name, string label, string[] keys, string current,
         Action<string> change, Func<string, string>? format = null)
     {
@@ -284,7 +275,4 @@ internal sealed partial class EffectDesignerWindow
             }
         };
     }
-
-    private static Group Identifier(EffectDesignNode node) =>
-        Regex.Match(node.Text, @"^\S+\s+""?(?<id>[A-Za-z0-9._-]+)", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking).Groups["id"];
 }

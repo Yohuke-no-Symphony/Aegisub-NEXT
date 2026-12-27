@@ -1,6 +1,9 @@
 using AegiNext.Application.EffectDesigns;
 using AegiNext.Desktop.EffectDesigner;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -48,6 +51,25 @@ public sealed class EffectDesignerLibraryUiTests
             UiTestActions.Click(window, "Undo");
             Assert.Single(session.Document.Nodes.Walk(), n => n.VersionId == original.VersionId);
             Assert.Single(await session.Store.ListVersionsAsync());
+
+            var segment = session.Document.Nodes.Walk().Last(n => n.Kind == "segment");
+            var canvas = window.FindControl<BlockCanvas>("Blocks")!;
+            var tile = window.GetVisualDescendants().OfType<Button>().Single(b =>
+                b.Content is string label && label.StartsWith("Lift · v", StringComparison.Ordinal));
+            tile.BringIntoView();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            var start = tile.TranslatePoint(new Point(18, 15), window)!.Value;
+            var end = canvas.TranslatePoint(canvas.InsertionBounds(new(segment.Id, false, 0)).Center, window)!.Value;
+            window.MouseMove(start);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(original.VersionId, session.Selected!.VersionId);
+            Assert.Equal(segment.Id, session.Document.Nodes.Locate(session.Selected.Id)!.Value.Parent);
+            Assert.Single(session.Document.Versions);
+            Assert.True(session.CanRun, session.Status);
         }
         finally
         {

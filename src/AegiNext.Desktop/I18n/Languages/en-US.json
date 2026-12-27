@@ -2,6 +2,8 @@
   "LanguageName": "English",
   "LanguageID": "en-US",
   "Strings": {
+    "EffectDesigner.Choice.once": "One way",
+    "EffectDesigner.Field.direction": "Playback direction",
     "Settings.EffectCanvas": "Effect designer canvas",
     "Settings.EffectCanvasBackground": "Canvas background",
     "Settings.EffectCanvasShowGrid": "Show grid",
