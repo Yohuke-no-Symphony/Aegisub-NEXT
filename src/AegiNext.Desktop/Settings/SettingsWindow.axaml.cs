@@ -118,6 +118,7 @@ public sealed partial class SettingsWindow : Window
             _ => ThemeVariant.Default
         };
         ViewModel.Appearance.UpdatePreferences(value);
+        ViewModel.EffectCanvas.UpdatePreferences(value.EffectCanvas);
         ViewModel.IsLightTheme = ActualThemeVariant == ThemeVariant.Light;
         ViewModel.LightColors.UpdatePreferences(value);
         ViewModel.DarkColors.UpdatePreferences(value);

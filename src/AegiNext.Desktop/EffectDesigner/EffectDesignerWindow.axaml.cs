@@ -43,6 +43,8 @@ internal sealed partial class EffectDesignerWindow : Window
         AvaloniaXamlLoader.Load(this);
         TitleBar = Part<WindowTitleBar>("DesignerBar");
         canvas = Part<BlockCanvas>("Blocks");
+        context.PreferencesChanged += ApplyCanvasPreferences;
+        ApplyCanvasPreferences(null, EventArgs.Empty);
         canvas.Pick += Select;
         canvas.Toggle += Toggle;
         canvas.Enter += Enter;
@@ -79,9 +81,13 @@ internal sealed partial class EffectDesignerWindow : Window
         };
     }
 
+    private void ApplyCanvasPreferences(object? sender, EventArgs args) =>
+        canvas.ApplyAppearance(context.Preferences.EffectCanvas);
+
     private void WindowClosed(object? sender, EventArgs e)
     {
         closed = true;
+        context.PreferencesChanged -= ApplyCanvasPreferences;
         timer.Stop();
         canvas.Cancel();
         Localization.LanguageChanged -= RefreshLanguage;
@@ -137,6 +143,10 @@ internal sealed partial class EffectDesignerWindow : Window
         if (Session.CanRun && Session.ValidSource is { } source)
         {
             RenderSource(source);
+        }
+        else if (Session.ValidSource == null)
+        {
+            preview.ClearSource();
         }
     }
 
@@ -258,7 +268,7 @@ internal sealed partial class EffectDesignerWindow : Window
 
     private void Place(EffectDesignNode node, DesignSlot? slot = null)
     {
-        if (Session.Drop(node, slot))
+        if (Session.Drop(node, slot, Root))
         {
             Refresh(true);
         }

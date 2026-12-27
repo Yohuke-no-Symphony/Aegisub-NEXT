@@ -61,7 +61,7 @@ internal sealed partial class EffectDesignerWindow
         {
             var (doc, version) = EffectDesignBlocks.Include(Work, definition, library);
             var item = EffectDesignBlocks.Instantiate(version);
-            if (Session.FindSlot(item) is not { } slot)
+            if (Session.FindSlot(item, Root) is not { } slot)
             {
                 Session.Notify(L("BadSlot"));
                 return;

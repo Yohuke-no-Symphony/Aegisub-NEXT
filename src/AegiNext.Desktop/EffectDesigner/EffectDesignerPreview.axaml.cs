@@ -22,6 +22,7 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
     private readonly EffectScriptPreviewController preview;
     private readonly VideoFramePresenter presenter;
     private readonly Slider slider;
+    private readonly Flyout options;
     private readonly Guid draft = Guid.NewGuid();
     private readonly Lock mailbox = new();
     private EffectScriptPreviewUpdate? pending;
@@ -43,6 +44,8 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         AvaloniaXamlLoader.Load(this);
         presenter = this.FindControl<VideoFramePresenter>("DesignerPreviewFrame")!;
         slider = this.FindControl<Slider>("DesignerPreviewPosition")!;
+        options = (Flyout)this.FindControl<Button>("DesignerPreviewOptions")!.Flyout!;
+        ((Control)options.Content!).DataContext = model;
         preview = new(QueueUpdate);
         slider.AddHandler(PointerPressedEvent, OnScrubPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         slider.AddHandler(PointerReleasedEvent, OnScrubReleased, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -80,7 +83,10 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
 
     internal void UseComparisonMode()
     {
+        options.Hide();
         model.ShowControls = false;
+        Padding = default;
+        Height = 166;
         autoPlay = false;
         preview.Pause();
     }
@@ -106,6 +112,18 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         var frame = request.FrameDuration;
         var frames = (double)duration.Numerator / duration.Denominator * frame.Denominator / frame.Numerator;
         preview.Seek(fraction == 1 ? duration : frame * (long)Math.Floor(fraction * frames));
+    }
+
+    internal void ClearSource()
+    {
+        if (disposed)
+        {
+            return;
+        }
+        source = null;
+        requestedFraction = null;
+        model.ResetParameters();
+        Invalidate(string.Empty);
     }
 
     internal void UpdateSource(string value)
@@ -227,7 +245,16 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
                     Parameters = values
                 };
             }
-            var request = new EffectScriptPreviewRequest(draft, ++revision, input, host?.RenderScaling ?? 1, context.Fonts.Catalog);
+            var scaleFactor = host?.RenderScaling ?? 1;
+            var pixelBudget = input.Options.MaximumOutputPixels;
+            if (Math.Ceiling(input.OutputWidth * scaleFactor) * Math.Ceiling(input.OutputHeight * scaleFactor) > pixelBudget)
+            {
+                // Preserve the logical canvas at high DPI while keeping both rounded output edges inside the pixel budget.
+                var ratio = Math.Sqrt((double)pixelBudget / input.OutputWidth / input.OutputHeight);
+                scaleFactor = Math.Min(Math.Floor(input.OutputWidth * ratio) / input.OutputWidth,
+                    Math.Floor(input.OutputHeight * ratio) / input.OutputHeight);
+            }
+            var request = new EffectScriptPreviewRequest(draft, ++revision, input, scaleFactor, context.Fonts.Catalog);
             if (preview.Submit(request, autoPlay, debounce: revision > 1) && requestedFraction is { } fraction)
             {
                 SeekWithin(request, fraction);
@@ -376,6 +403,7 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
 
     private void DetachHost()
     {
+        options.Hide();
         LayoutUpdated -= OnLayout;
         if (host is not null)
         {

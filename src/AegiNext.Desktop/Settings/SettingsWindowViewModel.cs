@@ -37,6 +37,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(preferences);
         preferences.Validate();
         Appearance = new(preferences);
+        EffectCanvas = new(preferences.EffectCanvas);
         LightColors = new(preferences, isLight: true);
         DarkColors = new(preferences, isLight: false);
         IsLightTheme = preferences.Theme == WorkbenchTheme.LIGHT;
@@ -63,11 +64,13 @@ public sealed class SettingsWindowViewModel : ObservableObject
         Preview.PropertyChanged += PageModelChanged;
         TimingPostProcessor.PropertyChanged += PageModelChanged;
         Tasks.PropertyChanged += PageModelChanged;
+        EffectCanvas.PropertyChanged += PageModelChanged;
         AudioAnalysis.PropertyChanged += PageModelChanged;
         ColorTags.PropertyChanged += PageModelChanged;
     }
 
     public AppearanceSettingsViewModel Appearance { get; }
+    public EffectCanvasSettingsViewModel EffectCanvas { get; }
     internal ColorsSettingsViewModel LightColors { get; }
     internal ColorsSettingsViewModel DarkColors { get; }
     internal bool IsLightTheme { get; set; }
@@ -143,7 +146,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
         SettingsPage.USER_DATA => UserData.Error,
         SettingsPage.MEDIA => Preview.Error,
         SettingsPage.TIMING_POST_PROCESSOR => TimingPostProcessor.Error,
-        SettingsPage.APPEARANCE => Tasks.Error,
+        SettingsPage.APPEARANCE => Tasks.Error ?? EffectCanvas.Error,
         SettingsPage.AUDIO_ANALYSIS => AudioAnalysis.Error,
         SettingsPage.KOUMORI => Koumori.Error,
         SettingsPage.MCP => Mcp.Error,
@@ -246,6 +249,7 @@ public sealed class SettingsWindowViewModel : ObservableObject
     public void RefreshLanguage()
     {
         Appearance.RefreshLanguage();
+        EffectCanvas.RefreshLanguage();
         LightColors.RefreshLanguage();
         DarkColors.RefreshLanguage();
         ColorTags.RefreshLanguage();

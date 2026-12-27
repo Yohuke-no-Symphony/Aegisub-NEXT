@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using AegiNext.Application.EffectDesigns;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Styling;
+using AegiNext.Desktop.Settings;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -149,15 +150,45 @@ public sealed class BlockCanvas : Control
         InvalidateVisual();
     }
 
-    private IBrush Resource(string name) =>
-        this.TryFindResource(name, out var resource) && resource is IBrush brush ? brush : Brushes.Gray;
+    internal EffectCanvasPreferences Appearance { get; private set; } = new();
+
+    internal void ApplyAppearance(EffectCanvasPreferences settings)
+    {
+        Appearance = settings;
+        InvalidateVisual();
+    }
+
+    private IBrush Resource(string name, IBrush fallback) =>
+        this.TryFindResource(name, ActualThemeVariant, out var resource) && resource is IBrush brush ? brush : fallback;
+
+    private IBrush DrawGrid(DrawingContext context, Rect bounds)
+    {
+        var color = Color.Parse(Appearance.BackgroundColor);
+        context.FillRectangle(new SolidColorBrush(color), bounds);
+        if (Appearance.ShowGrid)
+        {
+            var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+            var grid = new Pen(new SolidColorBrush(Color.Parse(Appearance.GridColor)), 1 / scale);
+            var step = Appearance.GridSpacing * zoom;
+            double Align(double position) => (Math.Floor(position * scale) + 0.5) / scale;
+            for (var x = pan.X % step; x < bounds.Width; x += step)
+            {
+                context.DrawLine(grid, new(Align(x), 0), new(Align(x), bounds.Height));
+            }
+            for (var y = pan.Y % step; y < bounds.Height; y += step)
+            {
+                context.DrawLine(grid, new(0, Align(y)), new(bounds.Width, Align(y)));
+            }
+        }
+        return 0.299 * color.R + 0.587 * color.G + 0.114 * color.B < 150 ? Brushes.White : Brushes.Black;
+    }
 
     internal static Color Hue(string kind) => Color.Parse(kind switch
     {
         "if" or "elif" or "for" => "#AD591C",
         "scope" or "unit" or "state" or "order" => "#18736D",
         "segment" or "stagger" or "delay" => "#6051AB",
-        "group" => "#9F416F",
+        "group" or "rise" or "bounce" or "scale" or "fade" or "move" or "rotate" => "#9F416F",
         "at" => "#3062AC",
         _ => "#48608A"
     });
@@ -165,17 +196,9 @@ public sealed class BlockCanvas : Control
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        context.FillRectangle(Resource("PreviewBackground"), bounds);
-        var border = Resource("PreviewBorder");
-        var foreground = Resource("PreviewForeground");
         using var clip = context.PushClip(bounds);
-        for (var x = pan.X % 19; x < bounds.Width; x += 19)
-        {
-            for (var y = pan.Y % 19; y < bounds.Height; y += 19)
-            {
-                context.DrawEllipse(border, null, new(x, y), 1, 1);
-            }
-        }
+        var foreground = DrawGrid(context, bounds);
+        var border = Resource("PreviewBorder", Brushes.SlateGray);
         using var projection = context.PushTransform(transform);
         var visible = bounds.TransformToAABB(transform.Invert());
         foreach (var (node, box, _, bottom, label) in rows)
@@ -188,7 +211,8 @@ public sealed class BlockCanvas : Control
             {
                 if (box.Intersects(visible))
                 {
-                    context.DrawRectangle(Resource("PreviewSurface"), new Pen(border), box, 6, 6);
+                    using var muted = context.PushOpacity(.58);
+                    context.DrawRectangle(null, new Pen(border, 1, DashStyle.Dash), box, 5, 5);
                     Caption(context, label, box.Deflate(new Thickness(12, 0)), foreground, 12);
                 }
                 continue;

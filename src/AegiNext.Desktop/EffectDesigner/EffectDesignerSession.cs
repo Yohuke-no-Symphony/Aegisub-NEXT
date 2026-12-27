@@ -119,10 +119,10 @@ internal sealed class EffectDesignerSession : ObservableObject
         });
     }
 
-    public bool Drop(EffectDesignNode node, DesignSlot? target = null)
+    public bool Drop(EffectDesignNode node, DesignSlot? target = null, Guid? root = null)
     {
         var nodes = Document.Nodes;
-        target ??= FindSlot(node);
+        target ??= FindSlot(node, root);
         if (target == null || !nodes.Fits(target.Value, node))
         {
             Notify(Localization.Get("EffectDesigner.BadSlot"));
@@ -141,7 +141,7 @@ internal sealed class EffectDesignerSession : ObservableObject
         return true;
     }
 
-    public DesignSlot? FindSlot(EffectDesignNode node)
+    public DesignSlot? FindSlot(EffectDesignNode node, Guid? root = null)
     {
         var nodes = Document.Nodes;
         var parent = Selected;
@@ -152,9 +152,14 @@ internal sealed class EffectDesignerSession : ObservableObject
             {
                 slot = slot with { Index = parent.Children.TakeWhile(n => n.IsField()).Count() };
             }
-            if (nodes.Fits(slot, node))
+            var preferSibling = parent.Kind == "group" && node.Kind == "group" && root != parent.Id;
+            if (!preferSibling && nodes.Fits(slot, node))
             {
                 return slot;
+            }
+            if (parent.Id == root)
+            {
+                return null;
             }
             var before = nodes.Locate(parent.Id)!.Value;
             var next = before with { Index = before.Index + 1 };
@@ -205,8 +210,16 @@ internal sealed class EffectDesignerSession : ObservableObject
             {
                 _ = EffectDesignBlocks.RequiredVersions(Document);
                 var source = EffectDesignScript.Export(Document.Nodes, out sourceMap);
-                ValidSource = source;
-                error = null;
+                if (Document.Nodes.Walk().Any(n => n.Kind == "segment") && !Document.Nodes.Walk().Any(n => n.Kind == "at"))
+                {
+                    ValidSource = null;
+                    error = Localization.Get("EffectDesigner.AddAction");
+                }
+                else
+                {
+                    ValidSource = source;
+                    error = null;
+                }
                 problem = null;
             }
         }

@@ -199,6 +199,8 @@
             <taskPages:TaskSettingsView Name="TasksView" DataContext="{Binding Tasks}"
                                         IsVisible="{Binding $parent[ScrollViewer].IsVisible}" />
             <updatePages:UpdateSettingsView Name="UpdatesView" DataContext="{Binding Updates}" />
+            <appearance:EffectCanvasSettingsView Name="EffectCanvasView" DataContext="{Binding EffectCanvas}"
+                                                 IsVisible="{Binding $parent[ScrollViewer].IsVisible}" />
           </StackPanel>
         </ScrollViewer>
         <Grid Grid.Row="1" IsVisible="{Binding IsTimelineVisible}">

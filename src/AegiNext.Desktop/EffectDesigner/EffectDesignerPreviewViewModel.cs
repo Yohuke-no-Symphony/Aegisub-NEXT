@@ -45,6 +45,7 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
     public NumericValueDraft Duration { get; } = new();
     public bool IsSample => Mode == 0;
     public bool ShowSampleInputs => ShowControls && IsSample;
+    public bool CanOpenOptions => IsSample || HasParameters;
     public bool ShowControls
     {
         get => showControls;
@@ -67,6 +68,7 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(IsSample));
                 OnPropertyChanged(nameof(ShowSampleInputs));
+                OnPropertyChanged(nameof(CanOpenOptions));
                 InputChanged?.Invoke();
             }
         }
@@ -151,6 +153,18 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
         }
     }
 
+    internal void ResetParameters()
+    {
+        if (parameters is not null)
+        {
+            parameters.Changed -= OnParameterChanged;
+            parameters = null;
+            OnPropertyChanged(nameof(Parameters));
+            OnPropertyChanged(nameof(HasParameters));
+            OnPropertyChanged(nameof(CanOpenOptions));
+        }
+    }
+
     internal void SetSource(string source)
     {
         var next = new EffectScriptParameterDraftSet(source);
@@ -172,6 +186,7 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
         parameters.Changed += OnParameterChanged;
         OnPropertyChanged(nameof(Parameters));
         OnPropertyChanged(nameof(HasParameters));
+        OnPropertyChanged(nameof(CanOpenOptions));
     }
 
     private void OnParameterChanged(object? sender, EventArgs e) => InputChanged?.Invoke();

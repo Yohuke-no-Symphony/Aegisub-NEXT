@@ -62,6 +62,7 @@ internal sealed partial class EffectDesignerWindow
     private Button Tile(string label, Color color, Func<EffectDesignNode> factory)
     {
         var button = ActionButton(label, () => Place(factory()));
+        button.Classes.Add("tile");
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         button.HorizontalContentAlignment = HorizontalAlignment.Left;
         button.BorderThickness = new(5, 0, 0, 0);
@@ -69,17 +70,20 @@ internal sealed partial class EffectDesignerWindow
         ToolTip.SetTip(button, label);
         EffectDesignNode? held = null;
         var start = default(Point);
+        IPointer? pressed = null;
         button.AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed)
             {
                 start = e.GetPosition(canvas);
+                e.Pointer.Capture(button);
+                pressed = e.Pointer;
             }
         }, RoutingStrategies.Tunnel);
         button.AddHandler(PointerMovedEvent, (_, e) =>
         {
             var point = e.GetPosition(canvas);
-            if (e.Pointer.Captured == button && e.GetCurrentPoint(button).Properties.IsLeftButtonPressed &&
+            if (pressed == e.Pointer && e.Pointer.Captured == button &&
                 (held != null || ((Vector)(point - start)).Length > 5))
             {
                 held ??= factory();
@@ -88,17 +92,20 @@ internal sealed partial class EffectDesignerWindow
         }, RoutingStrategies.Tunnel);
         button.AddHandler(PointerReleasedEvent, (_, e) =>
         {
+            pressed = null;
             if (held != null)
             {
                 var item = held;
                 held = null;
+                var point = e.GetPosition(canvas);
                 e.Handled = true;
                 e.Pointer.Capture(null);
-                canvas.CompleteDrop(e.GetPosition(canvas), item);
+                canvas.CompleteDrop(point, item);
             }
         }, RoutingStrategies.Tunnel);
         button.PointerCaptureLost += (_, _) =>
         {
+            pressed = null;
             if (held != null)
             {
                 held = null;

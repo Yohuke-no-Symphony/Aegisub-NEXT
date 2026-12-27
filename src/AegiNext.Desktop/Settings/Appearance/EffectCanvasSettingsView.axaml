@@ -1,0 +1,43 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AegiNext.Desktop.Settings.Appearance"
+             xmlns:inputs="using:AegiNext.Desktop.Controls"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             x:Class="AegiNext.Desktop.Settings.Appearance.EffectCanvasSettingsView"
+             x:DataType="vm:EffectCanvasSettingsViewModel" Classes="business-surface">
+  <Border Classes="card settings-group">
+    <StackPanel>
+      <TextBlock Classes="settings-title" Text="{Loc Key=Settings.EffectCanvas}" />
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.EffectCanvasBackground}">
+        <inputs:ColorDraftInput Name="EffectCanvasBackgroundInput" Draft="{Binding BackgroundDraft}"
+                                CommitOnLostFocus="False" AutomationProperties.Name="{Loc Key=Settings.EffectCanvasBackground}" />
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.EffectCanvasShowGrid}">
+        <ToggleSwitch Name="EffectCanvasGridSwitch" Classes="settings-switch" IsChecked="{Binding ShowGrid, Mode=TwoWay}"
+                      AutomationProperties.Name="{Loc Key=Settings.EffectCanvasShowGrid}" />
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" Header="{Loc Key=Settings.EffectCanvasGridColor}">
+        <inputs:ColorDraftInput Name="EffectCanvasGridColorInput" Draft="{Binding GridDraft}"
+                                CommitOnLostFocus="False" AutomationProperties.Name="{Loc Key=Settings.EffectCanvasGridColor}" />
+      </common:PropertyRowControl>
+      <common:PropertyRowControl Classes="setting-row" SeparatorThickness="0">
+        <common:PropertyRowControl.Header>
+          <inputs:NumericDragLabel Name="EffectCanvasGridSpacingInputTitle" Text="{Loc Key=Settings.EffectCanvasGridSpacing}"
+                                   TextWrapping="Wrap" Input="{Binding #EffectCanvasGridSpacingInput}" />
+        </common:PropertyRowControl.Header>
+        <inputs:NumericDraftInput Name="EffectCanvasGridSpacingInput" RawText="{Binding GridSpacingText, Mode=TwoWay}"
+                                  Minimum="1" Maximum="2147483647" Increment="1" FormatString="0" PreserveDoublePrecision="True"
+                                  AutomationProperties.Name="{Loc Key=Settings.EffectCanvasGridSpacing}" />
+      </common:PropertyRowControl>
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8" Margin="0,6">
+        <Button Name="ResetEffectCanvas" Command="{Binding ResetCommand}" Content="{Loc Key=Settings.Reset}"
+                Height="{StaticResource WorkbenchControlHeight}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Name="CancelEffectCanvas" Content="{Loc Key=Workbench.Cancel}"
+                Height="{StaticResource WorkbenchControlHeight}" VerticalAlignment="Center"
+                Command="{Binding CancelCommand}" IsEnabled="{Binding HasChanges}" />
+        <Button Grid.Column="3" Name="ApplyEffectCanvas" Content="{Loc Key=Settings.EffectCanvasApply}" Classes="accent"
+                Height="{StaticResource WorkbenchControlHeight}" VerticalAlignment="Center"
+                Command="{Binding ApplyCommand}" IsEnabled="{Binding HasChanges}" />
+      </Grid>
+    </StackPanel>
+  </Border>
+</UserControl>

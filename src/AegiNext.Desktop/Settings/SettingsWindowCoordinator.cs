@@ -157,6 +157,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         applicationContext.BusyChanged += OnBusyChanged;
         applicationContext.ErrorChanged += OnErrorChanged;
         window.AppearanceChanged += OnAppearanceChanged;
+        window.ViewModel.EffectCanvas.Changed += OnEffectCanvasChanged;
         window.ColorsChanged += OnColorsChanged;
         window.ShortcutsChanged += OnShortcutsChanged;
         window.PreviewDecodeModeChanged += OnPreviewDecodeModeChanged;
@@ -199,6 +200,7 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
         applicationContext.BusyChanged -= OnBusyChanged;
         applicationContext.ErrorChanged -= OnErrorChanged;
         window.AppearanceChanged -= OnAppearanceChanged;
+        window.ViewModel.EffectCanvas.Changed -= OnEffectCanvasChanged;
         window.ColorsChanged -= OnColorsChanged;
         window.ShortcutsChanged -= OnShortcutsChanged;
         window.PreviewDecodeModeChanged -= OnPreviewDecodeModeChanged;
@@ -333,6 +335,11 @@ internal sealed class SettingsWindowCoordinator(DesktopApplicationContext applic
             TimelineDragTimestampTooltipOnClick = e.TimelineDragTimestampTooltipOnClick,
             AudioAnalysis = value.AudioAnalysis with { ShowAudioOnSeparateTracks = e.ShowAudioOnSeparateTracks }
         });
+    }
+
+    private void OnEffectCanvasChanged(object? sender, EffectCanvasPreferences preferences)
+    {
+        UpdatePreferences(value => value with { EffectCanvas = preferences });
     }
 
     private void OnColorsChanged(object? sender, SettingsColorsChangedEventArgs e)
