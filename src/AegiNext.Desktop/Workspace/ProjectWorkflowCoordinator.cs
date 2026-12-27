@@ -118,7 +118,9 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             return new(ProjectOpenStatus.CANCELLED);
         }
         await using var pause = await session.Persistence.PauseAsync();
-        if (expectedInputRevision is { } revision && revision != session.TaskInputRevision)
+        if (session.PrepareProjectReplacementAsync is { } prepare && !await prepare() ||
+            session.IsProjectBusy || session.IsClosing || cancellationToken.IsCancellationRequested ||
+            expectedInputRevision is { } revision && revision != session.TaskInputRevision)
         {
             return new(ProjectOpenStatus.CANCELLED);
         }
@@ -347,7 +349,8 @@ internal sealed partial class ProjectWorkflowCoordinator(WorkbenchSession sessio
             var proceed = options is { } supplied
                 ? await ResolveUnsavedFromMcpAsync(supplied.UnsavedChoice, cancellationToken)
                 : await ConfirmDiscardOrSaveAsync();
-            if (!proceed || session.IsProjectBusy || session.IsProjectClosingRequested || cancellationToken.IsCancellationRequested ||
+            if (!proceed || session.PrepareProjectReplacementAsync is { } prepare && !await prepare() ||
+                session.IsProjectBusy || session.IsProjectClosingRequested || cancellationToken.IsCancellationRequested ||
                 options is not null && revision != session.TaskInputRevision)
             {
                 return new(ProjectOpenStatus.CANCELLED);

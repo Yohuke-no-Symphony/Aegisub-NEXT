@@ -17,7 +17,7 @@ internal sealed record EffectPresetPreviewScene(ProjectDocument Document, IProje
 
     internal static EffectPresetPreviewScene Create(EffectPresetPreviewOptions options, string source,
         SubtitleStylePreset? stylePreset, CancellationToken cancellationToken,
-        ImmutableDictionary<string, EffectScriptParameterValue>? parameters = null)
+        ImmutableDictionary<string, EffectScriptParameterValue>? parameters = null, bool? generateKaraoke = null)
     {
         options.Validate();
         cancellationToken.ThrowIfCancellationRequested();
@@ -35,7 +35,7 @@ internal sealed record EffectPresetPreviewScene(ProjectDocument Document, IProje
         var style = stylePreset?.Style ?? EffectScriptPreviewSceneBuilder.DefaultStyle(options.CanvasWidth, options.CanvasHeight,
             options.FontFamily, options.FontSize, options.Margin);
         var document = EffectScriptPreviewSceneBuilder.Create(script.Id, source, options.Text, options.Duration, style,
-            options.CanvasWidth, options.CanvasHeight, options.FramesPerSecond, parameters, cancellationToken);
+            options.CanvasWidth, options.CanvasHeight, options.FramesPerSecond, parameters, cancellationToken, generateKaraoke);
         return new(document, new DirectoryProjectAssetResolver(Path.GetTempPath()));
     }
 }

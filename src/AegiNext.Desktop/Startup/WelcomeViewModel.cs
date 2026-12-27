@@ -18,7 +18,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
 
     internal WelcomeViewModel(RecentProjectService history, Func<Task> createProject,
         Func<string?, Task> openProject, Func<Task> openSettings, Func<EffectLibraryPage, Task>? openEffectLibrary = null,
-        Action? openAbout = null, Func<Task>? checkUpdates = null)
+        Action? openAbout = null, Func<Task>? checkUpdates = null, Func<Task>? openEffectDesigner = null)
     {
         this.history = history;
         NewProjectCommand = new(createProject, CanStart);
@@ -28,6 +28,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
         SettingsCommand = new(openSettings, CanStart);
         AboutCommand = new(() => openAbout?.Invoke(), () => CanStart() && openAbout is not null);
         CheckUpdatesCommand = new(() => checkUpdates?.Invoke() ?? Task.CompletedTask, () => CanStart() && checkUpdates is not null);
+        EffectDesignerCommand = new(() => openEffectDesigner!(), () => CanStart() && openEffectDesigner is not null);
         StyleLibraryCommand = new(() => openEffectLibrary!(EffectLibraryPage.STYLES), () => CanStart() && openEffectLibrary is not null);
         EffectScriptsCommand = new(() => openEffectLibrary!(EffectLibraryPage.EFFECTS), () => CanStart() && openEffectLibrary is not null);
         VoiceLibraryCommand = new(() => openEffectLibrary!(EffectLibraryPage.VOICES), () => CanStart() && openEffectLibrary is not null);
@@ -58,6 +59,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand SettingsCommand { get; }
     public RelayCommand AboutCommand { get; }
     public AsyncRelayCommand CheckUpdatesCommand { get; }
+    public AsyncRelayCommand EffectDesignerCommand { get; }
     public AsyncRelayCommand StyleLibraryCommand { get; }
     public AsyncRelayCommand EffectScriptsCommand { get; }
     public AsyncRelayCommand VoiceLibraryCommand { get; }
@@ -152,6 +154,7 @@ internal sealed class WelcomeViewModel : ObservableObject, IDisposable
                 SettingsCommand.NotifyCanExecuteChanged();
                 AboutCommand.NotifyCanExecuteChanged();
                 CheckUpdatesCommand.NotifyCanExecuteChanged();
+                EffectDesignerCommand.NotifyCanExecuteChanged();
                 StyleLibraryCommand.NotifyCanExecuteChanged();
                 EffectScriptsCommand.NotifyCanExecuteChanged();
                 VoiceLibraryCommand.NotifyCanExecuteChanged();

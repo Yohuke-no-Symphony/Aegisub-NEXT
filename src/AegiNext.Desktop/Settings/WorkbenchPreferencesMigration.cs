@@ -15,13 +15,18 @@ internal static class WorkbenchPreferencesMigration
     {
         using var document = JsonDocument.Parse(source.ToArray());
         var root = document.RootElement;
-        value = value with
+        var appearance = value with
         {
             LightPalette = UpgradePalette(root, nameof(WorkbenchPreferences.LightPalette), value.LightPalette, InterfacePalette.Light),
             DarkPalette = UpgradePalette(root, nameof(WorkbenchPreferences.DarkPalette), value.DarkPalette, InterfacePalette.Dark),
             SubtitleListHideTimes = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideTimes), out _) && value.SubtitleListHideTimes,
             SubtitleListHideDuration = root.TryGetProperty(nameof(WorkbenchPreferences.SubtitleListHideDuration), out _) && value.SubtitleListHideDuration
         };
+        if (appearance.LightPalette != value.LightPalette || appearance.DarkPalette != value.DarkPalette ||
+            appearance.SubtitleListHideTimes != value.SubtitleListHideTimes || appearance.SubtitleListHideDuration != value.SubtitleListHideDuration)
+        {
+            value = appearance;
+        }
         var hasLightScheme = root.TryGetProperty(nameof(WorkbenchPreferences.LightAccentColor), out _);
         if (hasLightScheme != root.TryGetProperty(nameof(WorkbenchPreferences.LightAudioGraph), out _) ||
             hasLightScheme != root.TryGetProperty(nameof(WorkbenchPreferences.LightTimelineClips), out _) ||
@@ -105,7 +110,9 @@ internal static class WorkbenchPreferencesMigration
         var videoInfoCommands = commands.Where(command => command <= WorkbenchCommand.VIEW_VIDEO_INFO);
         var holdPreviewCommands = commands.Where(command => command <= WorkbenchCommand.HOLD_SUBTITLE_PREVIEW);
         var preserveFrameBindings = present.SetEquals(frameCommands) || present.SetEquals(videoInfoCommands) ||
-                                    present.SetEquals(holdPreviewCommands) || present.SetEquals(commands.Where(command => command <= WorkbenchCommand.OPEN_VOICE_LIBRARY));
+                                    present.SetEquals(holdPreviewCommands) ||
+                                    present.SetEquals(commands.Where(command => command <= WorkbenchCommand.OPEN_VOICE_LIBRARY)) ||
+                                    present.SetEquals(commands.Where(command => command <= WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY));
         if (!preserveFrameBindings && !present.SetEquals(auditionEndCommands) && !present.SetEquals(openAudioCommands) && !present.SetEquals(lrcCommands) && !present.SetEquals(autoTimingCommands) && !present.SetEquals(effectLibraryCommands) && !present.SetEquals(drawingCommands) && !present.SetEquals(imageCommands) && !present.SetEquals(updateCommands) && !present.SetEquals(clipBoundaryCommands) && !present.SetEquals(mergeCommands) && !present.SetEquals(processorCommands) && !present.SetEquals(timingCommands) && !present.SetEquals(clipCommands) && !present.SetEquals(maskCommands) && !present.SetEquals(aboutCommands) && !present.SetEquals(legacy) && !present.SetEquals(previous) && !present.SetEquals(current) && !present.SetEquals(subtitleDetails) && !present.SetEquals(focusCommands) && !present.SetEquals(projectCommands))
         {
             return value;

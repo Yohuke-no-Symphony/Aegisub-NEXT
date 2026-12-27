@@ -124,6 +124,7 @@ public sealed class EffectLibraryMenuUiTests
             var auxiliary = Assert.IsType<NativeMenu>(NativeMenu.GetMenu(settings));
             Assert.Same(icon, FindNativeLibrary(auxiliary, style).Icon);
             settings.Close();
+            await settings.CloseCompletion;
             Assert.False(settings.IsVisible);
             Assert.Same(icon, FindNativeLibrary(main, style).Icon);
             using var stream = new MemoryStream();

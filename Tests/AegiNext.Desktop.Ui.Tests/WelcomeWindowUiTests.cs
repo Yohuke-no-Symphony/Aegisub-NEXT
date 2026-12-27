@@ -335,7 +335,7 @@ public sealed class WelcomeWindowUiTests
             Assert.True(search.Bottom <= projects.Top);
 
             string[] actionNames = ["WelcomeNewProjectButton", "WelcomeOpenProjectButton",
-                "WelcomeEffectLibraryButton", "WelcomeSettingsButton", "WelcomeCheckUpdatesButton", "WelcomeAboutButton"];
+                "WelcomeEffectDesignerButton", "WelcomeEffectLibraryButton", "WelcomeSettingsButton", "WelcomeCheckUpdatesButton", "WelcomeAboutButton"];
             var previousBottom = sidebar.Top;
             foreach (var name in actionNames)
             {

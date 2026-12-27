@@ -11,6 +11,7 @@ internal sealed class PersonalLibraryPaths
 
     internal string DirectoryPath { get; }
     internal string EffectLibraryDirectory => Path.Combine(DirectoryPath, "effect-library");
+    internal string EffectDesignerDirectory => Path.Combine(DirectoryPath, "effect-designs");
     internal string FontsDirectory => Path.Combine(DirectoryPath, "fonts");
     internal string EffectLibraryManifestFile => Path.Combine(EffectLibraryDirectory, "manifest.json");
     internal string LegacyStyleFile => Path.Combine(DirectoryPath, "subtitle-styles.aegistyles");
@@ -23,11 +24,14 @@ internal sealed class PersonalLibraryPaths
     {
         var destination = UserSettingsTransferFiles.ResolvePhysicalPath(path);
         var root = UserSettingsTransferFiles.ResolvePhysicalPath(EffectLibraryDirectory);
+        var designs = UserSettingsTransferFiles.ResolvePhysicalPath(EffectDesignerDirectory);
         var fontRoot = UserSettingsTransferFiles.ResolvePhysicalPath(FontsDirectory);
         var legacyVoices = UserSettingsTransferFiles.ResolvePhysicalPath(LegacyVoiceDirectory);
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (string.Equals(destination, root, comparison) ||
+            string.Equals(destination, designs, comparison) ||
+            destination.StartsWith(designs + Path.DirectorySeparatorChar, comparison) ||
             string.Equals(destination, fontRoot, comparison) ||
             string.Equals(destination, legacyVoices, comparison) ||
             destination.StartsWith(legacyVoices + Path.DirectorySeparatorChar, comparison) ||

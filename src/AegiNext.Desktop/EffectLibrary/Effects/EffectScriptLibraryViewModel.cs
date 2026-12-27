@@ -48,6 +48,8 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             return operation;
         }, () => !IsBusy && !changingSelection);
         DeleteCommand = new(Delete, () => CanDelete);
+        CopyToDesignerCommand = new(() => CopyToDesignerAsync!(Source, Name),
+            () => CopyToDesignerAsync is not null && HasDraft && !IsBusy && !changingSelection);
         SaveCommand = new(() =>
         {
             var operation = SaveAsync();
@@ -67,6 +69,16 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     public event EventHandler? ImportRequested;
     public AsyncRelayCommand AddCommand { get; }
     public RelayCommand DeleteCommand { get; }
+    public AsyncRelayCommand CopyToDesignerCommand { get; }
+    internal Func<string, string, Task>? CopyToDesignerAsync
+    {
+        get;
+        set
+        {
+            field = value;
+            CopyToDesignerCommand.NotifyCanExecuteChanged();
+        }
+    }
     public AsyncRelayCommand SaveCommand { get; }
     public RelayCommand ExportCommand { get; }
     public RelayCommand ImportCommand { get; }
@@ -628,7 +640,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             OnPropertyChanged(property);
         }
 
-        foreach (var command in new IRelayCommand[] { AddCommand, DeleteCommand, SaveCommand, ExportCommand, ImportCommand, ValidateCommand })
+        foreach (var command in new IRelayCommand[] { AddCommand, DeleteCommand, CopyToDesignerCommand, SaveCommand, ExportCommand, ImportCommand, ValidateCommand })
         {
             command.NotifyCanExecuteChanged();
         }

@@ -22,6 +22,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../Shared/Media/Fixtures/VideoCompatibility/vp8.webm" Link="Fixtures/vp8.webm" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../AegiNext.Rendering.Tests/Fixtures/NotoSans.ttf" Link="Fixtures/NotoSans.ttf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../AegiNext.Rendering.Tests/Fixtures/NotoSans-OFL.txt" Link="Fixtures/NotoSans-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -24,7 +24,7 @@ public static class EffectScriptPreviewSceneBuilder
     /// <summary>Applies the draft to a single subtitle using the ordinary effect-instance pipeline.</summary>
     public static ProjectDocument Create(string name, string source, string text, MediaTime duration, SubtitleStyle style,
         int width, int height, int framesPerSecond, ImmutableDictionary<string, EffectScriptParameterValue>? parameters = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool? generateKaraoke = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var subtitle = new SubtitleLine { Text = text, End = duration, Style = style };
@@ -40,7 +40,7 @@ public static class EffectScriptPreviewSceneBuilder
 
         var script = EffectScriptParser.Parse(source);
         var bound = EffectScriptParameterBinder.Bind(script, parameters);
-        if (script.UsesKaraokeUnit(bound))
+        if (generateKaraoke ?? script.UsesKaraokeUnit(bound))
         {
             document = ProjectEditingOperations.GenerateSubtitleKaraokeClips(document, subtitle.Id);
         }

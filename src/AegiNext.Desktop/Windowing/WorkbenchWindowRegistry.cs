@@ -82,7 +82,7 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
         var entry = new WorkbenchWindowEntry(window, titleBar, chrome,
             new(catalog), native, titleProvider, [], role);
         windows.Add(window, entry);
-        if (window is not SettingsWindow)
+        if (window is not SettingsWindow && role != WorkbenchWindowRole.EFFECT_DESIGNER)
         {
             entry.PlatformModifierInput = PlatformModifierInput.Attach(window, (key, isDown) => UpdateModifierKey(entry, key, isDown));
         }
@@ -208,6 +208,11 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (sender is not Window window || !windows.TryGetValue(window, out var entry))
+        {
+            return;
+        }
+
+        if (entry.Role == WorkbenchWindowRole.EFFECT_DESIGNER)
         {
             return;
         }

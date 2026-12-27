@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:designer="using:AegiNext.Desktop.EffectDesigner"
+             xmlns:controls="using:AegiNext.Desktop.Controls"
+             xmlns:common="using:AegiNext.Desktop.Controls.Common"
+             xmlns:presets="clr-namespace:AegiNext.Core.Presets;assembly=AegiNext.Core"
+             x:Class="AegiNext.Desktop.EffectDesigner.EffectDesignerPreview"
+             x:DataType="designer:EffectDesignerPreviewViewModel" Classes="business-surface" MaxHeight="360" Padding="10,6">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="6">
+      <Grid IsVisible="{Binding ShowControls}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <ComboBox Name="DesignerPreviewMode" HorizontalAlignment="Stretch"
+                  AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewTitle}"
+                  SelectedIndex="{Binding Mode, Mode=TwoWay}">
+          <ComboBoxItem Content="{Loc Key=EffectDesigner.PreviewSample}" />
+          <ComboBoxItem Content="{Loc Key=EffectDesigner.PreviewSelection}" IsEnabled="{Binding HasProject}" />
+        </ComboBox>
+        <CheckBox Grid.Column="1" Name="DesignerPreviewKaraoke" IsVisible="{Binding IsSample}"
+                  Content="{Loc Key=EffectDesigner.PreviewTiming}" IsChecked="{Binding Karaoke, Mode=TwoWay}" />
+        <CheckBox Grid.Column="1" Name="DesignerPreviewVideo" IsVisible="{Binding !IsSample}" IsEnabled="{Binding CanUseVideo}"
+                  Content="{Loc Key=EffectDesigner.PreviewVideo}" IsChecked="{Binding UseVideo, Mode=TwoWay}" />
+      </Grid>
+      <Border Background="{DynamicResource PreviewBackground}" Height="154" CornerRadius="4" ClipToBounds="True">
+        <controls:VideoFramePresenter Name="DesignerPreviewFrame" Stretch="Uniform"
+                                      AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewTitle}" />
+      </Border>
+      <Grid IsVisible="{Binding ShowControls}" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="5" IsEnabled="{Binding CanPlay}">
+        <common:ToolbarToggleButton Name="DesignerPreviewPlay" Click="PlayClicked" IsChecked="{Binding IsPlaying, Mode=OneWay}"
+                                    ToolTip.Tip="{Binding PlayLabel}" AutomationProperties.Name="{Binding PlayLabel}">
+          <common:IconText IconKey="{Binding PlayIcon}" />
+        </common:ToolbarToggleButton>
+        <common:ToolbarToggleButton Grid.Column="1" Name="DesignerPreviewLoop" Click="LoopClicked" IsChecked="True"
+                                    ToolTip.Tip="{Loc Key=EffectLibrary.EffectPreviewLoop}"
+                                    AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewLoop}">
+          <common:IconText IconKey="Loop" />
+        </common:ToolbarToggleButton>
+        <Slider Grid.Column="2" Name="DesignerPreviewPosition" Minimum="0" Maximum="{Binding Seconds}"
+                MinHeight="24" Value="{Binding Position, Mode=OneWay}"
+                AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewPositionLabel}" />
+        <TextBlock Grid.Column="3" Text="{Binding PositionLabel}" Classes="field" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock Name="DesignerPreviewError" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap"
+                 IsVisible="{Binding HasError}" Text="{Binding Error}" Classes="field" />
+      <Grid IsVisible="{Binding ShowSampleInputs}" ColumnDefinitions="*,84" ColumnSpacing="6">
+        <TextBox Name="DesignerPreviewText" Text="{Binding SampleText, Mode=TwoWay}" AcceptsReturn="True"
+                 TextWrapping="Wrap" MaxHeight="72" MinHeight="32"
+                 PlaceholderText="{Loc Key=EffectLibrary.EffectPreviewText}"
+                 AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewText}" />
+        <controls:NumericDraftInput Grid.Column="1" Name="DesignerPreviewDuration"
+                                    RawText="{Binding Duration.RawText, Mode=TwoWay}" Value="{Binding Duration.Value, Mode=TwoWay}"
+                                    Minimum="0.001" Maximum="86400" Increment="0.1" VerticalAlignment="Top"
+                                    ToolTip.Tip="{Loc Key=EffectLibrary.EffectPreviewDuration}"
+                                    AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewDuration}" />
+      </Grid>
+      <ComboBox Name="DesignerPreviewStyle" HorizontalAlignment="Stretch" IsVisible="{Binding ShowSampleInputs}"
+                ItemsSource="{Binding Styles}" SelectedItem="{Binding Style, Mode=TwoWay}"
+                AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewStyle}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="presets:SubtitleStylePreset">
+            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Expander Header="{Loc Key=EffectDesigner.PreviewControls}" IsVisible="{Binding HasParameters}"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+        <controls:EffectScriptParameterEditor Name="DesignerPreviewParameters" Drafts="{Binding Parameters}" />
+      </Expander>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

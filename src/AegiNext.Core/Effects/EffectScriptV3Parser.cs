@@ -4,7 +4,7 @@ using AegiNext.Core.Projects;
 
 namespace AegiNext.Core.Effects;
 
-internal sealed class EffectScriptV3Parser
+internal sealed partial class EffectScriptV3Parser
 {
     private static readonly Regex header = new("^effect\\s+\"(?<id>[a-z][a-z0-9.-]{0,63})\"\\s+version\\s+3$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly Regex namedBlock = new("^(scope|segment)\\s+(?<name>[a-z][a-z0-9.-]{0,63})\\s+(?<rest>.+)$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
@@ -31,7 +31,7 @@ internal sealed class EffectScriptV3Parser
         var rawLines = source.TrimStart('\uFEFF').Split('\n');
         for (var index = 0; index < rawLines.Length; index++)
         {
-            var text = EffectScriptV2Lexer.StripComment(rawLines[index], index + 1).Trim();
+            var text = EffectScriptLanguage.GetDirective(rawLines[index], index + 1);
             if (text.Length > 0)
             {
                 parser.lines.Add((text, index + 1, rawLines[index].TakeWhile(char.IsWhiteSpace).Count() + 1));
@@ -344,7 +344,7 @@ internal sealed class EffectScriptV3Parser
         var property = match.Groups["property"].Value;
         _ = EffectScriptParser.ParseProperty(property, source.Line, source.Column + match.Groups["property"].Index);
         var text = match.Groups["value"].Value;
-        var interpolation = Regex.Match(text, "\\s+(?<curve>hold|linear|ease-in|ease-out|ease-in-out|power\\(.+\\))$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+        var interpolation = MatchInterpolation(text);
         var curve = interpolation.Success ? interpolation.Groups["curve"].Value : "linear";
         if (interpolation.Success)
         {
@@ -363,6 +363,9 @@ internal sealed class EffectScriptV3Parser
                 Expression(valueKind == EffectScriptValueKind.BASE ? "0" : value, source, match.Groups["value"].Index), Expression(exponent, source, match.Groups["value"].Index)],
             [], source.Line, source.Column) { ValueKind = valueKind };
     }
+
+    private static Match MatchInterpolation(string text) => Regex.Match(text,
+        "\\s+(?<curve>hold|linear|ease-in|ease-out|ease-in-out|power\\(.+\\))$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     private void End((string Text, int Line, int Column) source)
     {

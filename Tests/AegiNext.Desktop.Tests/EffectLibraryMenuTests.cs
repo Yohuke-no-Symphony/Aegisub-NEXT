@@ -10,6 +10,7 @@ public sealed class EffectLibraryMenuTests
     public void EffectLibraryHasIndependentEditorAndTransferCommands()
     {
         var edit = WorkbenchMenuCatalog.Groups.Single(group => group.Key == "Edit");
+        Assert.Contains(WorkbenchCommand.OPEN_EFFECT_DESIGNER, edit.Commands);
         var library = Assert.Single(edit.Children, group => group.Key == "EffectLibrary");
         Assert.Equal("Workbench.MenuEffectLibrary", library.LocalizationKey);
         Assert.Equal("Workbench.MenuEffectLibrary", library.LabelKey);

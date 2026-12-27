@@ -152,6 +152,7 @@ public sealed class KoumoriPreferencesMigrationTests
     [Theory]
     [InlineData(WorkbenchCommand.OPEN_VOICE_LIBRARY)]
     [InlineData(WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY)]
+    [InlineData(WorkbenchCommand.OPEN_EFFECT_DESIGNER)]
     public void SavedAutoTimingShortcutSurvivesNewLibraryCommand(WorkbenchCommand added)
     {
         var previous = ShortcutDefaults.CreateBindings().Where(binding => binding.Command < added)

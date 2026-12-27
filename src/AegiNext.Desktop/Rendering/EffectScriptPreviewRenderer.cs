@@ -14,6 +14,7 @@ internal sealed class EffectScriptPreviewRenderer : IEffectScriptPreviewRenderer
     private Exception? compilationError;
     private Exception? renderingError;
     private ProjectSceneRenderer? renderer;
+    private EffectDesignerPreviewVideo? video;
     private SystemFontCatalog? fontCatalog;
     private byte[] background = [];
     private (int Width, int Height) backgroundSize;
@@ -58,8 +59,17 @@ internal sealed class EffectScriptPreviewRenderer : IEffectScriptPreviewRenderer
         }
         try
         {
-            var pixels = renderer.ComposePreview(currentScene.Document, position, background,
-                size.Width, size.Height, size.Width * 4, size.Width, size.Height, cancellationToken);
+            var target = request.Input.ProjectTarget;
+            var time = position + (target?.Origin ?? MediaTime.Zero);
+            SdrVideoFrame? frame = null;
+            if (target?.VideoPath is { } path && currentScene.Document.Media is { VideoStreamIndex: { } stream } media)
+            {
+                video ??= new(path, stream, cancellationToken);
+                frame = video.Read(time + media.MediaOrigin, size, cancellationToken);
+            }
+            var width = frame?.Width ?? size.Width;
+            var pixels = renderer.ComposePreview(currentScene.Document, time, (frame?.Pixels ?? background).Span,
+                width, frame?.Height ?? size.Height, width * 4, size.Width, size.Height, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return new(size.Width, size.Height, pixels);
         }
@@ -76,13 +86,18 @@ internal sealed class EffectScriptPreviewRenderer : IEffectScriptPreviewRenderer
         {
             renderer?.Dispose();
             renderer = null;
+            video?.Dispose();
+            video = null;
             scene = null;
             compiledInput = null;
             compilationError = null;
             renderingError = null;
             try
             {
-                var prepared = EffectPresetPreviewScene.Create(input.Options, input.Source, input.StylePreset, cancellationToken, input.Parameters);
+                var prepared = input.ProjectTarget is { } target
+                    ? target.CreateScene(input, cancellationToken)
+                    : EffectPresetPreviewScene.Create(input.Options, input.Source, input.StylePreset, cancellationToken,
+                        input.Parameters, input.GenerateKaraoke);
                 cancellationToken.ThrowIfCancellationRequested();
                 scene = prepared;
             }
@@ -121,6 +136,8 @@ internal sealed class EffectScriptPreviewRenderer : IEffectScriptPreviewRenderer
         disposed = true;
         renderer?.Dispose();
         renderer = null;
+        video?.Dispose();
+        video = null;
         scene = null;
         compiledInput = null;
         compilationError = null;

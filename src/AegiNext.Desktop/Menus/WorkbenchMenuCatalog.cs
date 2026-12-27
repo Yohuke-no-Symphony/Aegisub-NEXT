@@ -18,7 +18,7 @@ internal sealed class WorkbenchMenuCatalog(Func<WorkbenchCommand, ICommand> comm
         new("Format", [], [new("Aegisub", [WorkbenchCommand.IMPORT_ASS, WorkbenchCommand.EXPORT_ASS]),
             new("SRT", [WorkbenchCommand.IMPORT_SUBTITLES, WorkbenchCommand.EXPORT_SUBTITLES]),
             new("LRC", [WorkbenchCommand.IMPORT_LRC, WorkbenchCommand.EXPORT_LRC, WorkbenchCommand.EXPORT_ENHANCED_LRC])]),
-        new("Edit", [WorkbenchCommand.UNDO, WorkbenchCommand.REDO, null, WorkbenchCommand.OPEN_SETTINGS],
+        new("Edit", [WorkbenchCommand.UNDO, WorkbenchCommand.REDO, null, WorkbenchCommand.OPEN_SETTINGS, WorkbenchCommand.OPEN_EFFECT_DESIGNER],
             [new("EffectLibrary", [WorkbenchCommand.OPEN_STYLE_LIBRARY, WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY,
                 WorkbenchCommand.OPEN_VOICE_LIBRARY, WorkbenchCommand.OPEN_EXPORT_PRESET_LIBRARY, WorkbenchCommand.OPEN_EFFECT_LIBRARY_TRANSFER], LocalizationKey: "Workbench.MenuEffectLibrary", IconKey: "EffectLibrary")]),
         new("View", [WorkbenchCommand.VIEW_PREVIEW, WorkbenchCommand.VIEW_VIDEO_INFO, WorkbenchCommand.VIEW_TIMELINE, WorkbenchCommand.VIEW_SUBTITLES,

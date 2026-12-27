@@ -6,6 +6,7 @@ internal sealed partial class WorkbenchSession
 {
     private ProjectFileLease? projectFileLease;
 
+    internal Func<Task<bool>>? PrepareProjectReplacementAsync { get; set; }
     internal Guid? McpProjectId { get; private set; }
     internal bool IsProjectClosingRequested => closeRequested || closing;
     internal event EventHandler? McpProjectChanged;

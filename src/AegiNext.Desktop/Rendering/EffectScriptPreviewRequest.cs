@@ -1,4 +1,5 @@
 using AegiNext.Rendering.Fonts;
+using AegiNext.Core.Timing;
 
 namespace AegiNext.Desktop.Rendering;
 
@@ -18,11 +19,16 @@ internal sealed record EffectScriptPreviewRequest
         DraftId = draftId;
         Revision = revision;
         Input = input;
+        FrameTimeBase = input.ProjectTarget?.Document.FrameRate is { } rate
+            ? new(rate.Denominator, rate.Numerator) : new(1, input.Options.FramesPerSecond);
+        FrameDuration = new(FrameTimeBase.Numerator, FrameTimeBase.Denominator);
         RenderScaling = renderScaling;
         FontCatalog = fontCatalog;
         _ = GetOutputSize();
     }
 
+    internal MediaTimeBase FrameTimeBase { get; }
+    internal MediaTime FrameDuration { get; }
     public Guid DraftId { get; }
     public long Revision { get; }
     public EffectScriptPreviewInput Input { get; }

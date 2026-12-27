@@ -50,9 +50,14 @@
         <ColumnDefinition Width="260" MinWidth="216" MaxWidth="480" />
       </Grid.ColumnDefinitions>
       <Grid RowDefinitions="Auto,*" RowSpacing="8">
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
           <TextBlock Text="{Loc Key=Settings.Name}" VerticalAlignment="Center" />
           <TextBox Name="EffectScriptNameInput" Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}" IsEnabled="{Binding !IsBusy}" MaxLength="128" />
+          <Button Name="CopyToEffectDesignerButton" Grid.Column="2" Classes="icon-button"
+                  Command="{Binding CopyToDesignerCommand}" ToolTip.Tip="{Loc Key=EffectDesigner.CopyFromScript}"
+                  AutomationProperties.Name="{Loc Key=EffectDesigner.CopyFromScript}">
+            <mi:MaterialIcon Kind="PuzzleOutline" Width="16" Height="16" />
+          </Button>
         </Grid>
         <controls:EffectScriptEditor Name="EffectScriptEditor" Grid.Row="1" Source="{Binding Source, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}"
              IsEnabled="{Binding !IsBusy}" DiagnosticLine="{Binding DiagnosticLine}" DiagnosticColumn="{Binding DiagnosticColumn}" />

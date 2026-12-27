@@ -1,4 +1,5 @@
 using AegiNext.Desktop.EffectLibrary;
+using AegiNext.Desktop.EffectDesigner;
 using AegiNext.Desktop.I18n;
 using System.ComponentModel;
 using System.Windows.Input;
@@ -55,6 +56,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private Task? closeOperation;
     private readonly SettingsWindowCoordinator settingsCoordinator;
     private readonly EffectLibraryWindowCoordinator effectLibraryCoordinator;
+    private readonly EffectDesignerWindowCoordinator designer;
     private readonly UpdateWindowCoordinator updates;
     private readonly bool ownsUpdates;
     private SettingsWindow? settingsWindow => settingsCoordinator.Window;
@@ -125,7 +127,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             Session.ApplicationContext.InitialLayout, showVideoInfo: ViewModel.GetCommand(WorkbenchCommand.VIEW_VIDEO_INFO));
         settingsCoordinator = new(Session.ApplicationContext, captureLayout: layouts.CaptureFile,
             requestApplicationExit: RequestApplicationExit);
-        effectLibraryCoordinator = new(Session.ApplicationContext);
+        designer = new(Session.ApplicationContext, Session, windowRegistry);
+        Session.PrepareProjectReplacementAsync = designer.CloseAsync;
+        effectLibraryCoordinator = new(Session.ApplicationContext) { CopyToDesignerAsync = OpenDesignerAsync };
         effectLibraryCoordinator.EffectScriptErrorReported += RevealEffectScriptError;
         workspaceHost.Content = layouts.Host;
         layouts.Changed += OnLayoutChanged;
@@ -234,7 +238,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                     return;
                 }
             }
-            if (!await Session.RequestCloseAsync(layouts.FlushAsync, unsavedChoice, cancellationToken))
+            if (!await designer.CloseAsync() || !await Session.RequestCloseAsync(layouts.FlushAsync, unsavedChoice, cancellationToken))
             {
                 closing = false;
                 IsApplicationExitRequested = false;
@@ -291,6 +295,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         workspaceHost.IsEnabled = false;
         clockTimer.Stop();
         effectLibraryCoordinator.EffectScriptErrorReported -= RevealEffectScriptError;
+        Session.PrepareProjectReplacementAsync = null;
+        await designer.DisposeAsync();
         effectLibraryCoordinator.Dispose();
         await effectLibraryCoordinator.TransferCompletion;
         await effectLibraryCoordinator.DisposalCompletion;
@@ -360,6 +366,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         window.Closed += (_, _) => floatingTitles.Remove(window);
     }
 
+    private Task OpenDesignerAsync(string? source = null, string? name = null)
+    {
+        return closing || disposeTask is not null || Session.IsProjectBusy
+            ? Task.CompletedTask : designer.OpenAsync(this, source, name);
+    }
+
     private async Task HandleHostCommandAsync(WorkbenchHostCommandEventArgs request)
     {
         if (request.Command is WorkbenchCommand.END_TEXT_INPUT or WorkbenchCommand.COPY_CLIPS or WorkbenchCommand.PASTE_CLIPS)
@@ -376,6 +388,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             {
                 layouts.Float(WorkbenchPanelIds.SPEECH_ANALYSIS, new Size(960, 540));
             }
+        }
+        else if (request.Command == WorkbenchCommand.OPEN_EFFECT_DESIGNER)
+        {
+            await OpenDesignerAsync();
         }
         else if (request.Command == WorkbenchCommand.OPEN_SETTINGS)
         {

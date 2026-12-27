@@ -128,7 +128,7 @@ internal sealed class EffectScriptLibraryCoordinator(WorkbenchSession session, I
         var document = session.Editor.Snapshot;
         var signature = EffectScriptParameterIdentity.Create(parameters);
         var ids = string.Join(',', targets.Select(layer => layer.Id));
-        var context = session.SceneEditing.Target.TextRangeId.HasValue ? session.SceneEditing.Target : (AnimationTrackTarget?)null;
+        var context = TargetContext;
         if (availabilityKey is { } key && ReferenceEquals(key.Document, document) && key.Source == preset.Source &&
             key.Parameters == signature && key.TargetIds == ids && key.Context == context)
         {
@@ -165,8 +165,7 @@ internal sealed class EffectScriptLibraryCoordinator(WorkbenchSession session, I
         {
             return Task.CompletedTask;
         }
-        var target = session.SceneEditing.Target;
-        AnimationTrackTarget? context = target.TextRangeId is not null || target.State != SubtitleAnimationState.NORMAL ? target : null;
+        var context = TargetContext;
         var layerIds = SelectedTargets().Select(layer => layer.Id).ToArray();
         if (layerIds.Length == 0)
         {
@@ -178,7 +177,16 @@ internal sealed class EffectScriptLibraryCoordinator(WorkbenchSession session, I
             session.Editor.Snapshot, session.TaskInputRevision, context, name, parameters)).Completion;
     }
 
-    private ProjectLayer[] SelectedTargets()
+    internal AnimationTrackTarget? TargetContext
+    {
+        get
+        {
+            var target = session.SceneEditing.Target;
+            return target.TextRangeId is not null || target.State != SubtitleAnimationState.NORMAL ? target : null;
+        }
+    }
+
+    internal ProjectLayer[] SelectedTargets()
     {
         var selected = session.SceneEditing.Target.TextRangeId is not null && session.SelectedLayer is { } rangeLayer
             ? new HashSet<Guid> { rangeLayer.Id } : session.TimelineClipIds().ToHashSet();

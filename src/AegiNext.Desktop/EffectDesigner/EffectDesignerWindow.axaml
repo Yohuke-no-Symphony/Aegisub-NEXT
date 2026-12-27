@@ -1,0 +1,80 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:studio="using:AegiNext.Desktop.EffectDesigner"
+        xmlns:common="using:AegiNext.Desktop.Controls.Common"
+        x:Class="AegiNext.Desktop.EffectDesigner.EffectDesignerWindow"
+        x:DataType="studio:EffectDesignerSession"
+        Classes="business-surface" Title="{Loc Key=Settings.OPEN_EFFECT_DESIGNER}"
+        Background="{DynamicResource PreviewBackground}" Width="1260" Height="830"
+        MinWidth="910" MinHeight="620" WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <Style Selector="Button.designer">
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <common:WindowTitleBar Name="DesignerBar" Title="{Loc Key=Settings.OPEN_EFFECT_DESIGNER}"/>
+    <Border Grid.Row="1" Padding="10,7" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,1,0,1">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="5">
+          <Button Name="Works" Classes="designer" Content="{Loc Key=EffectDesigner.Works}" Click="OpenWorks"/>
+          <TextBox Name="WorkName" Width="158" PlaceholderText="{Loc Key=EffectDesigner.Untitled}" />
+          <Button Name="SaveWork" Classes="designer" Content="{Loc Key=Settings.Save}" Click="SaveClick"/>
+        </StackPanel>
+        <TextBlock Grid.Column="1" Text="{Binding SaveStatus}" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" Foreground="{DynamicResource PreviewMuted}"/>
+        <StackPanel Grid.Column="2" Name="Actions" Orientation="Horizontal" Spacing="5">
+          <Button Classes="designer" Name="Undo" Content="{Loc Key=EffectDesigner.Undo}" IsEnabled="{Binding CanUndo}" Click="Undo"/>
+          <Button Classes="designer" Name="Redo" Content="{Loc Key=EffectDesigner.Redo}" IsEnabled="{Binding CanRedo}" Click="Redo"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="2" ColumnDefinitions="185,*,330" ColumnSpacing="1" Background="{DynamicResource PreviewBorder}">
+      <Border Background="{DynamicResource PreviewSurface}" Padding="10">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="9">
+          <TextBlock Text="{Loc Key=EffectDesigner.Palette}" Classes="heading"/>
+          <TextBox Grid.Row="1" Name="Search" PlaceholderText="{Loc Key=EffectDesigner.Search}"/>
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Name="Palette" Spacing="5"/>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+      <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" Background="{DynamicResource PreviewSurface}">
+        <Grid ColumnDefinitions="*,Auto" Margin="8,6" ColumnSpacing="4">
+          <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Name="CrumbScroll">
+            <StackPanel Orientation="Horizontal" Spacing="4" Name="Breadcrumbs"/>
+          </ScrollViewer>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Name="CanvasActions">
+            <Button Name="Fold" Classes="designer" Content="{Loc Key=EffectDesigner.Fold}" Click="Fold"/>
+          </StackPanel>
+        </Grid>
+        <studio:BlockCanvas Name="Blocks" Grid.Row="1" AutomationProperties.Name="{Loc Key=EffectDesigner.Canvas}"/>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="8,6">
+          <StackPanel Orientation="Horizontal" Spacing="4" Name="EditActions">
+            <Button Classes="designer" Content="{Loc Key=EffectDesigner.Up}" Click="MoveUp"/>
+            <Button Classes="designer" Content="{Loc Key=EffectDesigner.Down}" Click="MoveDown"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+            <Button Classes="designer" Content="−" Click="ZoomOut" AutomationProperties.Name="{Loc Key=EffectDesigner.ZoomOut}"/>
+            <Button Classes="designer" Name="Scale" Click="Fit" ToolTip.Tip="{Loc Key=EffectDesigner.Fit}"/>
+            <Button Classes="designer" Content="+" Click="ZoomIn" AutomationProperties.Name="{Loc Key=EffectDesigner.ZoomIn}"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
+      <Grid Grid.Column="2" Background="{DynamicResource PreviewSurface}" RowDefinitions="Auto,*">
+        <ContentControl Name="LivePreview" HorizontalContentAlignment="Stretch"/>
+        <ScrollViewer Grid.Row="1" Name="InspectorScroll" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="12" Spacing="8" Name="Inspector"/>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+    <Grid Grid.Row="3" Margin="10,5" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBlock Text="{Binding Status}" Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="3"
+                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"/>
+      <Button Grid.Column="1" Classes="designer" IsVisible="{Binding HasIssue}" Content="{Loc Key=EffectDesigner.Locate}" Click="Locate"/>
+    </Grid>
+  </Grid>
+</Window>

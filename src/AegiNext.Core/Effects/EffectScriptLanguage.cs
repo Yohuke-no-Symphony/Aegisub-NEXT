@@ -22,6 +22,13 @@ public static class EffectScriptLanguage
     private static readonly string[] timingProperties = ["group.start", "group.end", "group.duration"];
     private static readonly string[] interpolation = ["linear", "hold", "ease-in", "ease-out", "ease-in-out", "power(2)"];
 
+    /// <summary>Returns one directive without indentation or a trailing comment, preserving quoted delimiters.</summary>
+    public static string GetDirective(string line, int lineNumber)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return EffectScriptV2Lexer.StripComment(line, lineNumber).Trim();
+    }
+
     /// <summary>Classifies the source by UTF-16 range, including incomplete drafts.</summary>
     public static IReadOnlyList<EffectScriptSyntaxToken> Tokenize(string source)
     {

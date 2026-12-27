@@ -6,5 +6,6 @@ internal enum WorkbenchWindowRole
     FLOATING,
     SETTINGS,
     EFFECT_LIBRARY,
+    EFFECT_DESIGNER,
     AUXILIARY
 }

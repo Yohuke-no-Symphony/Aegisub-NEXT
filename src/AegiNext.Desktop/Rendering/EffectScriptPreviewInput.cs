@@ -9,6 +9,8 @@ internal sealed record EffectScriptPreviewInput(string Source, EffectPresetPrevi
     SubtitleStylePreset? StylePreset = null)
 {
     private ImmutableDictionary<string, EffectScriptParameterValue> parameters = EffectScriptParameterIdentity.Normalize(Source);
+    internal EffectDesignerPreviewTarget? ProjectTarget { get; init; }
+    internal bool? GenerateKaraoke { get; init; }
     public int OutputWidth { get; init; } = 640;
     public int OutputHeight { get; init; } = 360;
     public ImmutableDictionary<string, EffectScriptParameterValue> Parameters
@@ -28,7 +30,8 @@ internal sealed record EffectScriptPreviewInput(string Source, EffectPresetPrevi
 
     internal bool HasSameScene(EffectScriptPreviewInput other)
     {
-        return Source == other.Source && Parameters.Count == other.Parameters.Count &&
+        return (ProjectTarget?.Matches(other.ProjectTarget) ?? other.ProjectTarget is null) &&
+            GenerateKaraoke == other.GenerateKaraoke && Source == other.Source && Parameters.Count == other.Parameters.Count &&
             Parameters.All(pair => other.Parameters.TryGetValue(pair.Key, out var value) && value == pair.Value) && Options.Text == other.Options.Text &&
             Options.Duration == other.Options.Duration && Options.CanvasWidth == other.Options.CanvasWidth &&
             Options.CanvasHeight == other.Options.CanvasHeight && Options.FramesPerSecond == other.Options.FramesPerSecond &&

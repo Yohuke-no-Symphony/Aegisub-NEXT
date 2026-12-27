@@ -40,6 +40,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         Window?.DisposalCompletion ?? Task.CompletedTask);
     internal Task DeletionCompletion { get; private set; } = Task.CompletedTask;
     internal event Action<WorkbenchLogEntry>? EffectScriptErrorReported;
+    internal Func<string, string, Task>? CopyToDesignerAsync { get; init; }
     internal EffectLibraryWindow? Window { get; private set; }
 
     internal async Task OpenAsync(Window owner, WorkbenchSession? session = null, EffectLibraryPage? page = null,
@@ -143,6 +144,10 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         var token = windowLifetime!.Token;
         window.ViewModel.Styles.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
             "Settings.NewStyle", "Settings.Name", suggestion, validate, token);
+        if (CopyToDesignerAsync is { } copy)
+        {
+            window.ViewModel.Effects.CopyToDesignerAsync = (source, name) => RunAsync(() => copy(source, name), true);
+        }
         window.ViewModel.Effects.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
             "Settings.NewEffect", "Settings.Name", suggestion, validate, token);
         window.ViewModel.Styles.SaveDraftAsync = preset => RunAsync(async () =>
@@ -202,6 +207,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ViewModel.GetRevision = null;
         window.ViewModel.SaveOrderAsync = null;
         window.ViewModel.Styles.PromptNameAsync = null;
+        window.ViewModel.Effects.CopyToDesignerAsync = null;
         window.ViewModel.Effects.PromptNameAsync = null;
         window.ViewModel.Styles.SaveDraftAsync = null;
         window.ViewModel.Effects.SaveDraftAsync = null;

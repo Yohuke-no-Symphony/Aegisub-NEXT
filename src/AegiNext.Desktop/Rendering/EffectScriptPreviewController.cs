@@ -351,7 +351,7 @@ internal sealed class EffectScriptPreviewController : IDisposable, IAsyncDisposa
                     clockRunning = true;
                 }
                 var current = playbackOrigin + MediaTime.FromTimeSpan(clock.GetElapsedTime(playbackStarted));
-                var next = presentedPosition + new MediaTime(1, request.Input.Options.FramesPerSecond);
+                var next = presentedPosition + request.FrameDuration;
                 Schedule(next > current ? (next - current).ToTimeSpan(MediaTimeRounding.CEILING) : TimeSpan.Zero, true);
             }
         }
@@ -445,9 +445,8 @@ internal sealed class EffectScriptPreviewController : IDisposable, IAsyncDisposa
 
     private MediaTime LastPosition()
     {
-        var options = request!.Input.Options;
-        var count = options.Duration.ToTimestamp(new(1, options.FramesPerSecond), MediaTimeRounding.CEILING).Value;
-        return new(count - 1, options.FramesPerSecond);
+        var count = request!.Input.Options.Duration.ToTimestamp(request.FrameTimeBase, MediaTimeRounding.CEILING).Value;
+        return request.FrameDuration * (count - 1);
     }
 
     private MediaTime QuantizePosition(MediaTime value)
@@ -461,13 +460,12 @@ internal sealed class EffectScriptPreviewController : IDisposable, IAsyncDisposa
         {
             return last;
         }
-        var frames = value.ToTimestamp(new(1, request!.Input.Options.FramesPerSecond), MediaTimeRounding.FLOOR).Value;
-        return new(frames, request.Input.Options.FramesPerSecond);
+        return value.ToTimestamp(request!.FrameTimeBase, MediaTimeRounding.FLOOR).ToMediaTime();
     }
 
     private TimeSpan FrameInterval()
     {
-        return new MediaTime(1, request!.Input.Options.FramesPerSecond).ToTimeSpan(MediaTimeRounding.CEILING);
+        return request!.FrameDuration.ToTimeSpan(MediaTimeRounding.CEILING);
     }
 
     private void Process()

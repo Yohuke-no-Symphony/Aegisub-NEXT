@@ -1,5 +1,6 @@
 using AegiNext.Application;
 using AegiNext.Desktop.EffectLibrary;
+using AegiNext.Desktop.EffectDesigner;
 using System.Windows.Input;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Menus;
@@ -30,6 +31,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
     private readonly WorkbenchWindowSizeMemory windowSizes;
     private readonly SettingsWindowCoordinator settings;
     private readonly EffectLibraryWindowCoordinator effectLibrary;
+    private readonly EffectDesignerWindowCoordinator designer;
     private readonly UpdateWindowCoordinator updates;
     private readonly IWorkbenchDialogService dialogs;
     private readonly Func<IWorkbenchDialogService, DesktopApplicationContext, WorkbenchSession> sessionFactory;
@@ -69,12 +71,13 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         windowSizes = new(this.context.PreferencesStore.DirectoryPath);
         this.sessionFactory = sessionFactory ?? ((service, applicationContext) => new(service, applicationContext: applicationContext));
         settings = new(this.context, requestApplicationExit: RequestApplicationExit);
-        effectLibrary = new(this.context);
+        designer = new(this.context);
+        effectLibrary = new(this.context) { CopyToDesignerAsync = OpenDesignerAsync };
         updates = new(this.context.Updates, () => this.context.Preferences);
         var viewModel = new WelcomeViewModel(this.context.RecentProjects,
             () => BeginOpen(true, null, interactive: true), path => BeginOpen(false, path, interactive: true),
             OpenSettingsAsync, OpenEffectLibraryAsync,
-            OpenAbout, updates.CheckManuallyAsync)
+            OpenAbout, updates.CheckManuallyAsync, () => OpenDesignerAsync())
         {
             Phase = WelcomePhase.INITIALIZING
         };
@@ -212,6 +215,10 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
                 await effectLibrary.TransferCompletion;
                 await effectLibrary.DisposalCompletion;
                 await effectLibrary.DeletionCompletion;
+            }
+            if (!await designer.CloseAsync())
+            {
+                return new(ProjectOpenStatus.CANCELLED);
             }
             ProjectOpenResult? result = null;
             if (creation is not null)
@@ -403,6 +410,15 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         await settings.OpenAsync(WelcomeWindow, modal: true);
     }
 
+    private async Task OpenDesignerAsync(string? source = null, string? name = null)
+    {
+        await context.Initialization;
+        if (!closing && !WelcomeWindow.ViewModel.IsBusy && MainWindow is null)
+        {
+            await designer.OpenAsync(WelcomeWindow, source, name);
+        }
+    }
+
     private async Task OpenEffectLibraryAsync(EffectLibraryPage page)
     {
         if (closing)
@@ -445,7 +461,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
     }
 
     private bool HasBlockingWelcomeWindow() => WelcomeWindow.OwnedWindows.Any(window =>
-        window.IsVisible && window is not (UpdateCheckWindow or EffectLibraryWindow or AboutWindow));
+        window.IsVisible && window is not (UpdateCheckWindow or EffectLibraryWindow or EffectDesignerWindow or AboutWindow));
 
     private ICommand GetWelcomeCommand(WorkbenchCommand command) => command switch
     {
@@ -454,6 +470,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         WorkbenchCommand.OPEN_SETTINGS => WelcomeWindow.ViewModel.SettingsCommand,
         WorkbenchCommand.OPEN_ABOUT => WelcomeWindow.ViewModel.AboutCommand,
         WorkbenchCommand.CHECK_UPDATES => WelcomeWindow.ViewModel.CheckUpdatesCommand,
+        WorkbenchCommand.OPEN_EFFECT_DESIGNER => WelcomeWindow.ViewModel.EffectDesignerCommand,
         WorkbenchCommand.OPEN_STYLE_LIBRARY => WelcomeWindow.ViewModel.StyleLibraryCommand,
         WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY => WelcomeWindow.ViewModel.EffectScriptsCommand,
         WorkbenchCommand.OPEN_VOICE_LIBRARY => WelcomeWindow.ViewModel.VoiceLibraryCommand,
@@ -619,6 +636,10 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
                 return;
             }
         }
+        if (!await designer.CloseAsync())
+        {
+            return;
+        }
         shutdownTask ??= ShutdownCoreAsync();
         await shutdownTask;
     }
@@ -650,6 +671,7 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         {
             await updateCheck;
         }
+        await designer.DisposeAsync();
         effectLibrary.Dispose();
         await effectLibrary.TransferCompletion;
         await effectLibrary.DisposalCompletion;

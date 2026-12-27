@@ -25,7 +25,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
         return result;
     }
 
-    private static void ValidateDepth(EffectScriptExpression expression)
+    internal static void ValidateDepth(EffectScriptExpression expression)
     {
         var pending = new Stack<(EffectScriptExpression Expression, int Depth)>();
         pending.Push((expression, 1));
@@ -147,7 +147,7 @@ internal sealed class EffectScriptExpressionParser(string source, int line, int 
         return left;
     }
 
-    private static int Precedence(string value) => value switch
+    internal static int Precedence(string value) => value switch
     {
         "or" => 1,
         "and" => 2,
