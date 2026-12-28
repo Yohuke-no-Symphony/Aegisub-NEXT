@@ -5,20 +5,23 @@
       x:Class="AegiNext.Desktop.EffectLibrary.LibraryBrowser" x:DataType="library:LibraryBrowser"
       RowDefinitions="Auto,*,Auto" ClipToBounds="True">
   <Border Grid.RowSpan="3" Classes="card" CornerRadius="8" BorderThickness="1" />
-  <TextBox Name="ResourceSearch" Margin="9,9,9,7" x:DataType="library:LibraryBrowser"
-           Text="{Binding $parent[library:LibraryBrowser].SearchText, Mode=TwoWay}"
-           PlaceholderText="{Binding $parent[library:LibraryBrowser].SearchHint}"
-           AutomationProperties.Name="{Binding $parent[library:LibraryBrowser].SearchHint}">
-    <TextBox.InnerLeftContent>
-      <icons:MaterialIcon Kind="Magnify" Margin="8,0,0,0" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
-    </TextBox.InnerLeftContent>
-    <TextBox.InnerRightContent>
-      <Button Classes="icon-button" Width="32" Height="32" Click="ClearSearch" IsVisible="{Binding $parent[library:LibraryBrowser].SearchText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
-              ToolTip.Tip="{Loc Key=EffectLibrary.ExportClearSearch}" AutomationProperties.Name="{Loc Key=EffectLibrary.ExportClearSearch}">
-        <icons:MaterialIcon Kind="Close" Width="16" Height="16" />
-      </Button>
-    </TextBox.InnerRightContent>
-  </TextBox>
+  <StackPanel>
+    <ContentControl Content="{Binding $parent[library:LibraryBrowser].Header}" HorizontalContentAlignment="Stretch" />
+    <TextBox Name="ResourceSearch" Margin="9,9,9,7" x:DataType="library:LibraryBrowser"
+             Text="{Binding $parent[library:LibraryBrowser].SearchText, Mode=TwoWay}"
+             PlaceholderText="{Binding $parent[library:LibraryBrowser].SearchHint}"
+             AutomationProperties.Name="{Binding $parent[library:LibraryBrowser].SearchHint}">
+      <TextBox.InnerLeftContent>
+        <icons:MaterialIcon Kind="Magnify" Margin="8,0,0,0" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
+      </TextBox.InnerLeftContent>
+      <TextBox.InnerRightContent>
+        <Button Classes="icon-button" Width="32" Height="32" Click="ClearSearch" IsVisible="{Binding $parent[library:LibraryBrowser].SearchText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                ToolTip.Tip="{Loc Key=EffectLibrary.ExportClearSearch}" AutomationProperties.Name="{Loc Key=EffectLibrary.ExportClearSearch}">
+          <icons:MaterialIcon Kind="Close" Width="16" Height="16" />
+        </Button>
+      </TextBox.InnerRightContent>
+    </TextBox>
+  </StackPanel>
   <Border Grid.Row="1" Margin="1,0" BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="0,1" IsHitTestVisible="False" />
   <TextBlock Name="EmptyLabel" Grid.Row="1" ZIndex="2" Classes="field" Margin="12" TextWrapping="Wrap" IsVisible="False"
              Text="{Loc Key=EffectLibrary.NoItems}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />

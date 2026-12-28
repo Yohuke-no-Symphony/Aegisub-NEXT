@@ -32,6 +32,8 @@ internal sealed partial class EffectDesignerView : UserControl, IDisposable
         ?? throw new InvalidOperationException("The effect designer must be attached to a window.");
     internal EffectDesignerSession Session { get; }
     internal WindowTitleBar TitleBar { get; }
+    internal Panel PaletteHeading => Part<Panel>("PaletteHeading");
+    internal Button ScriptListButton => Part<Button>("ShowScriptList");
     internal Task DisposalCompletion { get; private set; } = Task.CompletedTask;
     private EffectDesignDocument Work => Session.Document;
     private T Part<T>(string name) where T : Control => this.FindControl<T>(name)!;
@@ -76,6 +78,14 @@ internal sealed partial class EffectDesignerView : UserControl, IDisposable
     private void ConfigureEmbeddedLayout()
     {
         TitleBar.IsVisible = false;
+        PaletteHeading.Children.Clear();
+        PaletteHeading.DataContext = scriptEditor;
+        var name = Part<Button>("RenameWork");
+        TitleBar.CenterContent = null;
+        name.Classes.Add("script-source");
+        name.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        name.Padding = new Thickness(4, 2);
+        Part<Panel>("CanvasHeading").Children.Add(name);
         var history = Part<StackPanel>("HistoryActions");
         Part<StackPanel>("DocumentActions").Children.Remove(history);
         Part<StackPanel>("CanvasActions").Children.Insert(0, history);
@@ -97,6 +107,17 @@ internal sealed partial class EffectDesignerView : UserControl, IDisposable
         var previewRow = Part<Grid>("InspectorPane").RowDefinitions[0];
         previewRow.MinHeight = 205;
         previewRow.Height = new GridLength(285);
+        SizeChanged += (_, args) =>
+        {
+            if (columns[4].Width.Value is 250 or 285)
+            {
+                columns[4].Width = new GridLength(ScriptListButton.IsVisible ? 250 : 285);
+            }
+            if (previewRow.Height.Value is 205 or 285)
+            {
+                previewRow.Height = new GridLength(args.NewSize.Height < 640 ? 205 : 285);
+            }
+        };
     }
 
     private void ActivateEditor(object? sender, RoutedEventArgs e)
@@ -240,7 +261,15 @@ internal sealed partial class EffectDesignerView : UserControl, IDisposable
             }
             var crumbs = Part<StackPanel>("Breadcrumbs");
             crumbs.Children.Clear();
-            crumbs.Children.Add(ActionButton(L("Canvas"), () => Back(0)));
+            if (Embedded)
+            {
+                Part<Button>("RenameWork").IsVisible = Root is null;
+                Part<ScrollViewer>("CrumbScroll").IsVisible = Root is not null;
+            }
+            if (!Embedded || Root is not null)
+            {
+                crumbs.Children.Add(ActionButton(L("Canvas"), () => Back(0)));
+            }
             var index = 0;
             foreach (var step in path.Reverse())
             {

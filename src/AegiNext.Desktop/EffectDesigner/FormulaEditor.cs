@@ -45,8 +45,9 @@ internal sealed class FormulaEditor : UserControl
         var group = Guid.NewGuid().ToString("N");
         blocks.GroupName = group;
         formula.GroupName = group;
-        blocks.Bind(ContentControl.ContentProperty, Localization.Observe("EffectDesigner.Blocks"));
-        formula.Bind(ContentControl.ContentProperty, Localization.Observe("EffectDesigner.Formula"));
+        blocks.Padding = formula.Padding = new Thickness(8, 2);
+        blocks.Bind(ContentControl.ContentProperty, Localization.Observe("EffectDesigner.BuildExpression"));
+        formula.Bind(ContentControl.ContentProperty, Localization.Observe("EffectDesigner.WriteExpression"));
         input.Bind(AutomationProperties.NameProperty, Localization.Observe("EffectDesigner.Formula"));
         error.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension("PreviewError"));
         tree = new()

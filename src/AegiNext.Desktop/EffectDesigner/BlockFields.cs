@@ -245,7 +245,7 @@ internal static class BlockFields
         }
     }
 
-    private static EffectScriptFormulaSlot[] Components(EffectScriptFormulaSlot slot)
+    internal static EffectScriptFormulaSlot[] Components(EffectScriptFormulaSlot slot)
     {
         var value = slot.Text;
         var open = value.IndexOf('(');

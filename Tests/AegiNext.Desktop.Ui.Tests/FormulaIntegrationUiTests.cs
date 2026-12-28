@@ -1,4 +1,6 @@
 using AegiNext.Application.EffectDesigns;
+using AegiNext.Core.Effects;
+using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.EffectDesigner;
 using AegiNext.Desktop.I18n;
 using Avalonia.Controls;
@@ -28,6 +30,7 @@ public sealed class FormulaIntegrationUiTests
             Assert.True(session.CanRun, session.Status);
             Assert.Contains("at 0.4 position offset(0, -20) hold", session.ValidSource);
             Assert.Contains("at 0.6 position offset(0, -20) ease-in", session.ValidSource);
+            UiTestActions.Click(window, "FormulaToggle_2");
             UiTestActions.Find<TextBox>(window, "FormulaTerm_0").Text = "38";
             Assert.True(session.CanRun, session.Status);
             Assert.Contains("at 0.4 position offset(0, -38) hold", session.ValidSource);
@@ -81,13 +84,12 @@ public sealed class FormulaIntegrationUiTests
             UiTestActions.Find<ComboBox>(window, "FormulaProperty").SelectedIndex = 0;
             UiTestActions.Find<ComboBox>(window, "FormulaMode").SelectedIndex = 1;
             UiTestActions.Find<ComboBox>(window, "FormulaInterpolation").SelectedIndex = 5;
-            UiTestActions.Find<ComboBox>(window, "FormulaSlot").SelectedIndex = 2;
-            UiTestActions.Find<TextBox>(window, "FormulaTerm_").Text = "-17";
+            UiTestActions.Find<TextBox>(window, "DirectValue_2").Text = "-17";
             Assert.Equal("at 0 position offset(0, -17) power(2)", session.Selected!.Text);
             Assert.Equal(session.Selected.Text, UiTestActions.Find<TextBox>(window, "BlockText").Text);
             UiTestActions.Click(window, "Add_at");
             UiTestActions.Find<ComboBox>(window, "FormulaProperty").SelectedIndex = 0;
-            UiTestActions.Find<TextBox>(window, "FormulaTerm_").Text = "1";
+            UiTestActions.Find<TextBox>(window, "DirectValue_0").Text = "100";
             Assert.Equal("at 1 position base", session.Selected!.Text);
             Assert.True(session.CanRun, session.Status);
             UiTestActions.Click(window, "Add_var");
@@ -95,6 +97,123 @@ public sealed class FormulaIntegrationUiTests
             UiTestActions.Find<ComboBox>(window, "FormulaType").SelectedIndex = 1;
             Assert.Equal("var speed = 100ms", session.Selected!.Text);
             Assert.True(session.CanRun, session.Status);
+        }
+        finally
+        {
+            window.Close();
+            await window.DisposalCompletion;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task ExitScaleSeparatesDefaultAndPreviewFromLocalValuesAndFormulaEdits()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        await using var context = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
+        await context.Initialization;
+        var window = new EffectDesignerWindow(context, null, BuiltinEffectScripts.Get("pop-out").Source);
+        try
+        {
+            window.Show();
+            var session = window.Session;
+            var work = session.Document;
+            var last = work.Nodes.Walk().Last(n => n.Kind == "at");
+            window.Editor.OpenDocument(work with { SelectedId = last.Id });
+            Assert.Equal("100", UiTestActions.Find<TextBox>(window, "DirectValue_0").Text);
+            Assert.False(Assert.IsType<PropertyRowControl>(UiTestActions.Find<ComboBox>(window, "FormulaInterpolation").Parent).IsVisible);
+            Assert.False(UiTestActions.Find<PropertySection>(window, "ScriptDirective").IsExpanded);
+            Assert.Contains("scale", UiTestActions.Find<ComboBox>(window, "ValueSource_1").SelectedItem?.ToString());
+            var defaults = UiTestActions.Find<TextBlock>(window, "ParameterDefault");
+            var current = UiTestActions.Find<TextBlock>(window, "ParameterPreview");
+            Assert.Contains("20%", defaults.Text);
+            Assert.False(Assert.IsType<PropertyRowControl>(current.Parent).IsVisible);
+
+            var inputs = window.GetVisualDescendants().OfType<EffectDesignerPreview>().Single().Inputs;
+            var scale = inputs.Parameters!.Rows.Single(row => row.Name == "scale");
+            scale.Choose(scale.Choices.Single(choice => choice.Label == "Half"));
+            Assert.True(Assert.IsType<PropertyRowControl>(current.Parent).IsVisible);
+            Assert.Contains("50%", current.Text);
+            Assert.Contains("20%", defaults.Text);
+            Assert.False(session.Dirty);
+
+            UiTestActions.Find<ComboBox>(window, "ValueSource_1").SelectedIndex = 0;
+            Assert.Equal("20", UiTestActions.Find<TextBox>(window, "DirectValue_1_X").Text);
+            Assert.Equal("20", UiTestActions.Find<TextBox>(window, "DirectValue_1_Y").Text);
+            UiTestActions.Find<TextBox>(window, "DirectValue_1_X").Text = "35";
+            UiTestActions.Find<TextBox>(window, "DirectValue_1_Y").Text = "75";
+            Assert.Equal("at 1 scale factor(vec2(0.35, 0.75))", session.Selected!.Text);
+            Assert.True(session.CanRun, session.Status);
+            UiTestActions.Find<ComboBox>(window, "ValueSource_1").SelectedIndex = 1;
+            Assert.Equal(last.Text, session.Selected.Text);
+            UiTestActions.Click(window, "Undo");
+            Assert.Equal("at 1 scale factor(vec2(0.35, 0.75))", session.Selected.Text);
+            UiTestActions.Click(window, "Redo");
+            Assert.Equal(last.Text, session.Selected.Text);
+
+            UiTestActions.Click(window, "FormulaToggle_1");
+            UiTestActions.Click(window, "FormulaTextMode");
+            UiTestActions.Find<TextBox>(window, "FormulaInput").Text = "scale * 2";
+            Assert.Equal("at 1 scale factor(scale * 2)", session.Selected.Text);
+            UiTestActions.Click(window, "FormulaToggle_1");
+            Assert.Equal(session.Selected.Text, UiTestActions.Find<TextBox>(window, "BlockText").Text);
+            UiTestActions.Click(window, "FormulaToggle_1");
+            UiTestActions.Click(window, "FormulaTextMode");
+            Assert.Equal("scale * 2", UiTestActions.Find<TextBox>(window, "FormulaInput").Text);
+        }
+        finally
+        {
+            window.Close();
+            await window.DisposalCompletion;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task UnfinishedPercentRecoversInDisplayUnitsAndDoesNotOverwriteAnotherSlot()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        await using var context = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
+        await context.Initialization;
+        var window = new EffectDesignerWindow(context, null, BuiltinEffectScripts.Get("pop-out").Source);
+        try
+        {
+            window.Show();
+            var session = window.Session;
+            var last = session.Document.Nodes.Walk().Last(n => n.Kind == "at");
+            window.Editor.OpenDocument(session.Document with { SelectedId = last.Id });
+            var progress = UiTestActions.Find<TextBox>(window, "DirectValue_0");
+            progress.Text = "75";
+            Assert.True(Assert.IsType<PropertyRowControl>(UiTestActions.Find<ComboBox>(window, "FormulaInterpolation").Parent).IsVisible);
+            Assert.Equal("at 0.75 scale factor(scale)", session.Selected!.Text);
+            var active = session.Selected;
+            var precise = active with { Text = "at 0.750 scale factor(scale)" };
+            session.ChangeNode(precise);
+            window.Editor.OpenDocument(session.Document);
+            UiTestActions.Find<TextBox>(window, "DirectValue_0").Text = "-";
+            Assert.False(session.CanRun);
+            Assert.False(UiTestActions.Find<ComboBox>(window, "ValueSource_1").IsEffectivelyEnabled);
+            Assert.False(UiTestActions.Find<TextBox>(window, "BlockText").IsEffectivelyEnabled);
+
+            var unfinished = session.Document;
+            foreach (var language in new[] { "zh-CN", "ja-JP", "en-US" })
+            {
+                Localization.SetLanguage(language);
+                Assert.Equal("-", UiTestActions.Find<TextBox>(window, "DirectValue_0").Text);
+                var source = UiTestActions.Find<ComboBox>(window, "ValueSource_1");
+                Assert.Equal(Localization.Get("EffectDesigner.Parameter") + " · scale", source.SelectedItem);
+                Assert.Same(unfinished, session.Document);
+            }
+
+            var locate = window.GetVisualDescendants().OfType<Button>()
+                .Single(button => Equals(button.Content, Localization.Get("EffectDesigner.Locate")));
+            UiTestActions.Click(window, locate);
+            var recovered = UiTestActions.Find<TextBox>(window, "DirectValue_0");
+            Assert.Equal("-", recovered.Text);
+            Assert.True(recovered.Focus());
+            UiTestActions.Press(window, Key.Escape);
+            Assert.Equal("75", recovered.Text);
+            Assert.Equal(precise.Text, session.Selected!.Text);
+            Assert.True(session.CanRun, session.Status);
+            Assert.True(UiTestActions.Find<ComboBox>(window, "ValueSource_1").IsEffectivelyEnabled);
         }
         finally
         {

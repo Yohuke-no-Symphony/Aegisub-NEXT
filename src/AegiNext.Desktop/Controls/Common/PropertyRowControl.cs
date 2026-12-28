@@ -21,6 +21,8 @@ public sealed class PropertyRowControl : HeaderedContentControl
         AvaloniaProperty.Register<PropertyRowControl, bool>(nameof(IsVector));
     public static readonly StyledProperty<bool> IsHeaderFlexibleProperty =
         AvaloniaProperty.Register<PropertyRowControl, bool>(nameof(IsHeaderFlexible));
+    public static readonly StyledProperty<bool> IsCompactProperty =
+        AvaloniaProperty.Register<PropertyRowControl, bool>(nameof(IsCompact));
     public static readonly StyledProperty<bool> IsStackedProperty =
         AvaloniaProperty.Register<PropertyRowControl, bool>(nameof(IsStacked));
     public static readonly StyledProperty<Thickness> SeparatorThicknessProperty =
@@ -57,6 +59,13 @@ public sealed class PropertyRowControl : HeaderedContentControl
     {
         get => GetValue(IsHeaderFlexibleProperty);
         set => SetValue(IsHeaderFlexibleProperty, value);
+    }
+
+    /// <summary>Uses a shorter title column for compact inspectors.</summary>
+    public bool IsCompact
+    {
+        get => GetValue(IsCompactProperty);
+        set => SetValue(IsCompactProperty, value);
     }
 
     /// <summary>Determines whether values should be forced to be placed below the title. Otherwise, the layout will be determined automatically based on the line width.</summary>
@@ -108,7 +117,8 @@ public sealed class PropertyRowControl : HeaderedContentControl
                 LogicalChildren.Add(newChild);
             }
         }
-        if (change.Property == IsHeaderFlexibleProperty)
+        if (change.Property == IsHeaderFlexibleProperty || change.Property == IsCompactProperty ||
+            IsCompact && change.Property == ActionsProperty)
         {
             currentStackedLayout = null;
             RefreshLayout();
@@ -125,16 +135,16 @@ public sealed class PropertyRowControl : HeaderedContentControl
         {
             return;
         }
-        var stacked = IsStacked || !IsHeaderFlexible && Bounds.Width < 350 || IsVector && Bounds.Width < 520;
+        var stacked = IsStacked || !IsHeaderFlexible && Bounds.Width < (IsCompact ? 210 : 350) || IsVector && Bounds.Width < 520;
         if (currentStackedLayout == stacked)
         {
             return;
         }
         currentStackedLayout = stacked;
-        grid.ColumnDefinitions = new(stacked ? "*,Auto" : IsHeaderFlexible ? "*,Auto,Auto" : "108,*,Auto");
+        grid.ColumnDefinitions = new(stacked ? "*,Auto" : IsHeaderFlexible ? "*,Auto,Auto" : IsCompact ? "56,*,Auto" : "108,*,Auto");
         Grid.SetColumn(valuePresenter, stacked ? 0 : 1);
         Grid.SetRow(valuePresenter, stacked ? 1 : 0);
-        Grid.SetColumnSpan(valuePresenter, stacked ? 2 : 1);
+        Grid.SetColumnSpan(valuePresenter, stacked || IsCompact && Actions == null ? 2 : 1);
         Grid.SetColumn(actionsPresenter, stacked ? 1 : 2);
     }
 }

@@ -15,6 +15,7 @@ internal sealed partial class EffectDesignerView
             preview.Padding = new Avalonia.Thickness(6);
         }
         preview.Initialize(session, context);
+        preview.Inputs.ParameterValuesChanged += OnPreviewParameterValuesChanged;
         if (scriptEditor != null)
         {
             var inputs = preview.Inputs;
@@ -43,6 +44,7 @@ internal sealed partial class EffectDesignerView
                 ?? scriptEditor.PreviewStyles.FirstOrDefault();
             scriptEditor.PreviewLoop = preview.Loop;
         }
+        preview.Inputs.ParameterValuesChanged -= OnPreviewParameterValuesChanged;
         preview.Dispose();
         DisposalCompletion = DisposalCompletion.IsCompletedSuccessfully
             ? preview.DisposalCompletion

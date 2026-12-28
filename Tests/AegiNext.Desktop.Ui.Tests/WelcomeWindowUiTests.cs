@@ -319,7 +319,8 @@ public sealed class WelcomeWindowUiTests
             Localization.SetLanguage(language);
             window.Show();
             UpdateLayout(window);
-            var sidebar = WindowBounds(UiTestActions.Find<Control>(window, "WelcomeActionSidebar"), window);
+            var actionSidebar = UiTestActions.Find<Control>(window, "WelcomeActionSidebar");
+            var sidebar = WindowBounds(actionSidebar, window);
             var projectPane = WindowBounds(UiTestActions.Find<Control>(window, "WelcomeProjectPane"), window);
             var search = WindowBounds(UiTestActions.Find<TextBox>(window, "ProjectSearchInput"), window);
             var projects = WindowBounds(UiTestActions.Find<ListBox>(window, "RecentProjectList"), window);
@@ -335,7 +336,9 @@ public sealed class WelcomeWindowUiTests
             Assert.True(search.Bottom <= projects.Top);
 
             string[] actionNames = ["WelcomeNewProjectButton", "WelcomeOpenProjectButton",
-                "WelcomeEffectDesignerButton", "WelcomeEffectLibraryButton", "WelcomeSettingsButton", "WelcomeCheckUpdatesButton", "WelcomeAboutButton"];
+                "WelcomeEffectLibraryButton", "WelcomeSettingsButton", "WelcomeCheckUpdatesButton", "WelcomeAboutButton"];
+            Assert.DoesNotContain(actionSidebar.GetVisualDescendants().OfType<Button>(),
+                button => button.Command == viewModel.EffectDesignerCommand);
             var previousBottom = sidebar.Top;
             foreach (var name in actionNames)
             {

@@ -32,12 +32,12 @@ internal sealed partial class EffectDesignerView
                     name.Focus();
                     name.SelectAll();
                 }, segmentName.Display);
+                controls.Children.Add(name);
             }
             else
             {
-                controls.Children.Add(Heading(FieldLabel("name")));
+                controls.Children.Add(ValueRow(FieldLabel("name"), name));
             }
-            controls.Children.Add(name);
             name.LostFocus += (_, _) => Session.EndInput();
             name.KeyDown += (_, args) =>
             {
@@ -59,7 +59,9 @@ internal sealed partial class EffectDesignerView
                     var active = CurrentNode(node.Id);
                     var updated = active.Text.Remove(id.Index, previous.Length).Insert(id.Index, name.Text ?? "");
                     previous = name.Text ?? "";
-                    ChangeDirective(active with { Text = updated }, "identifier-" + node.Id);
+                    var changed = active with { Text = updated };
+                    Session.ChangeNode(changed, "identifier-" + node.Id);
+                    SyncDirective(changed);
                 }
             };
         }
@@ -94,7 +96,8 @@ internal sealed partial class EffectDesignerView
                     "time" => "FormulaTime",
                     _ => "FormulaField"
                 };
-                AddChoice(controls, name, field.Label, field.Options, field.Value, value => Change(field.Key, value), field.Display);
+                AddChoice(controls, name, field.Label, field.Options, field.Value, value => Change(field.Key, value),
+                    field.Key == "mode" ? mode => L("ValueMode." + mode) : field.Display);
             }
         }
         if (toggles.Children.Count > 0)

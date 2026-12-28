@@ -75,6 +75,61 @@ public sealed class EffectDesignerPreviewUiTests
     }
 
     [AvaloniaFact]
+    public async Task ParameterReferencesFollowValidPreviewEditsAndSourceChangesOnly()
+    {
+        await using var context = new MainWindowTestContext();
+        var original = context.Session.Editor.Snapshot;
+        using var preview = new EffectDesignerPreview();
+        preview.Initialize(context.Session, context.Session.ApplicationContext);
+        var inputs = preview.Inputs;
+        var changes = new List<EffectScriptParameterValue?>();
+        inputs.ParameterValuesChanged += () => changes.Add(inputs.ParameterValues?.GetValueOrDefault("scale"));
+        var source = BuiltinEffectScripts.Get("pop-out").Source;
+        preview.UpdateSource(source);
+        var scale = Assert.Single(inputs.Parameters!.Rows, row => row.Name == "scale");
+        var initial = scale.Definition.DefaultValue;
+        Assert.Equal(initial, Assert.Single(changes));
+
+        var window = new Window { Width = 330, Height = 360, Content = preview };
+        try
+        {
+            window.Show();
+            preview.SeekFraction(0.5);
+            await PresentAsync(preview);
+            Assert.Single(changes);
+
+            var half = scale.Choices.Single(choice => choice.Label == "Half");
+            scale.Choose(half);
+            Assert.Equal(half.Value, changes[^1]);
+            Assert.Equal(half.Value, preview.Snapshot.Request!.Input.Parameters["scale"]);
+            preview.UpdateSource(source + "\n");
+            Assert.Equal(3, changes.Count);
+            Assert.Equal(half.Value, changes[^1]);
+            scale.Restore();
+            Assert.Equal(3, changes.Count);
+
+            var current = Assert.Single(inputs.Parameters!.Rows, row => row.Name == "scale");
+            current.X.RawText = "-";
+            Assert.Null(inputs.ParameterValues);
+            Assert.Null(changes[^1]);
+            Assert.Null(preview.Snapshot.Request);
+            current.Restore();
+            Assert.Equal(initial, changes[^1]);
+            Assert.Equal(initial, preview.Snapshot.Request!.Input.Parameters["scale"]);
+            preview.ClearSource();
+            Assert.Null(inputs.ParameterValues);
+            Assert.Null(changes[^1]);
+            Assert.Same(original, context.Session.Editor.Snapshot);
+        }
+        finally
+        {
+            window.Close();
+            preview.Dispose();
+            await preview.DisposalCompletion;
+        }
+    }
+
+    [AvaloniaFact]
     public async Task MissingSelectionClearsOldFrameAndNeverFallsBackToTheSample()
     {
         await using var context = new MainWindowTestContext();

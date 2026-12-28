@@ -1,5 +1,4 @@
 using AegiNext.Application.EffectDesigns;
-using AegiNext.Core.Effects;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -174,7 +173,7 @@ internal sealed partial class EffectDesignerView
             {
                 var next = node with { Text = field.Replace(value) };
                 if (value.Trim().Length == 0 && field.Key is not ("repeat" or "cycle" or "step" or "label") ||
-                    HasFieldError(next))
+                    InspectorExpression.ValidateDirective(Work, next) != null)
                 {
                     Session.Edit(Work with { Drafts = Work.Drafts.SetItem(id, prefix + value) });
                     Refresh();
@@ -182,24 +181,6 @@ internal sealed partial class EffectDesignerView
                 }
             }
             ApplyField(node, field, value);
-        }
-    }
-
-    private bool HasFieldError(EffectDesignNode node)
-    {
-        var map = System.Collections.Immutable.ImmutableDictionary<int, Guid>.Empty;
-        try
-        {
-            EffectDesignScript.Export(Work.Nodes.Update(node.Id, _ => node), out map);
-            return false;
-        }
-        catch (EffectScriptException ex)
-        {
-            return !map.TryGetValue(ex.Line, out var error) || error == node.Id;
-        }
-        catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException or OverflowException)
-        {
-            return true;
         }
     }
 

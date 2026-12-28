@@ -120,7 +120,9 @@
       </Grid.ColumnDefinitions>
       <Border Name="PaletteSurface" Background="{DynamicResource PreviewSurface}" Padding="10">
         <Grid RowDefinitions="Auto,Auto,*" RowSpacing="9">
-          <TextBlock Text="{Loc Key=EffectDesigner.Palette}" Classes="heading"/>
+          <Panel Name="PaletteHeading">
+            <TextBlock Text="{Loc Key=EffectDesigner.Palette}" Classes="heading"/>
+          </Panel>
           <TextBox Grid.Row="1" Name="Search" PlaceholderText="{Loc Key=EffectDesigner.Search}"/>
           <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Name="Palette" Spacing="5"/>
@@ -130,11 +132,17 @@
       <GridSplitter Grid.Column="1" Classes="divider" ResizeDirection="Columns"/>
       <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource PreviewSurface}"
             Container.Name="CanvasWidth" Container.Sizing="Width">
-        <Grid ColumnDefinitions="*,Auto" Margin="8,6" ColumnSpacing="4">
-          <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Name="CrumbScroll">
-            <StackPanel Orientation="Horizontal" Spacing="4" Name="Breadcrumbs"/>
-          </ScrollViewer>
-          <StackPanel Grid.Column="1" Name="CanvasActions" Orientation="Horizontal" Spacing="4">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="8,6">
+          <Button Name="ShowScriptList" Classes="icon-button" Margin="0,0,4,0" IsVisible="False"
+                  ToolTip.Tip="{Loc Key=EffectLibrary.Effects}" AutomationProperties.Name="{Loc Key=EffectLibrary.Effects}">
+            <icons:MaterialIcon Kind="FormatListBulleted" Width="16" Height="16"/>
+          </Button>
+          <Panel Name="CanvasHeading" Grid.Column="1" Margin="0,0,4,0">
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Name="CrumbScroll">
+              <StackPanel Orientation="Horizontal" Spacing="4" Name="Breadcrumbs"/>
+            </ScrollViewer>
+          </Panel>
+          <StackPanel Grid.Column="2" Name="CanvasActions" Orientation="Horizontal" Spacing="4">
             <Button Name="Fold" Classes="designer icon-button" IsEnabled="{Binding CanFold}" Click="Fold"
                     ToolTip.Tip="{Binding FoldLabel}" AutomationProperties.Name="{Binding FoldLabel}">
               <common:IconText IconKey="{Binding FoldIcon}" Text="{Binding FoldLabel}"/>

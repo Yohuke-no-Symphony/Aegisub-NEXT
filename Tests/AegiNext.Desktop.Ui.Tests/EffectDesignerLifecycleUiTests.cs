@@ -14,7 +14,32 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class EffectDesignerLifecycleUiTests
 {
     [AvaloniaFact]
-    public async Task WelcomeOpensOneIndependentDesignerAndSavesBeforeShutdown()
+    public async Task WelcomeLibraryOpensTheVisualEditorWithoutCreatingAProject()
+    {
+        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
+        await using var application = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
+        await using var coordinator = new DesktopStartupCoordinator(_ => { }, () => { }, application,
+            sessionFactory: (_, _) => throw new InvalidOperationException("Editing a library script must not create a project."));
+        coordinator.Start();
+        await coordinator.StartupCompletion;
+        var welcome = coordinator.WelcomeWindow;
+        UiTestActions.Click(welcome, "WelcomeEffectLibraryButton");
+        await welcome.ViewModel.StyleLibraryCommand.ExecutionTask!;
+        var library = Assert.Single(welcome.OwnedWindows.OfType<EffectLibraryWindow>());
+        library.SelectPage(EffectLibraryPage.EFFECTS);
+        await UiTestActions.AddLibraryEntryAsync(library, "AddEffectScriptButton", "Welcome effect");
+        UiTestActions.Click(library, "VisualMode");
+
+        var host = UiTestActions.Find<ContentControl>(library, "VisualHost");
+        var editor = Assert.IsType<EffectDesignerView>(host.Content);
+        Assert.True(editor.IsEffectivelyVisible);
+        Assert.Equal("Welcome effect", editor.Session.Document.Name);
+        Assert.Null(coordinator.MainWindow);
+        Assert.Empty(welcome.OwnedWindows.OfType<EffectDesignerWindow>());
+    }
+
+    [AvaloniaFact]
+    public async Task WelcomeShortcutOpensOneIndependentDesignerAndSavesBeforeShutdown()
     {
         using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
         await using var application = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
@@ -24,7 +49,13 @@ public sealed class EffectDesignerLifecycleUiTests
         coordinator.Start();
         await coordinator.StartupCompletion;
         var welcome = coordinator.WelcomeWindow;
-        UiTestActions.Click(welcome, "WelcomeEffectDesignerButton");
+        await application.UpdatePreferencesAsync(current => current with
+        {
+            ShortcutBindings = [.. current.ShortcutBindings.Select(binding => binding.Command == WorkbenchCommand.OPEN_EFFECT_DESIGNER
+                ? binding with { Gesture = "F6" }
+                : binding)]
+        }, reportError: true);
+        UiTestActions.Press(welcome, Key.F6);
         await welcome.ViewModel.EffectDesignerCommand.ExecutionTask!;
         var designer = Assert.Single(welcome.OwnedWindows.OfType<EffectDesignerWindow>());
         Assert.True(designer.IsVisible);

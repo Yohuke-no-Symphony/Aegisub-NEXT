@@ -90,10 +90,6 @@
               </Button>
             </StackPanel>
             <StackPanel Grid.Row="2" Spacing="4">
-              <Button Name="WelcomeEffectDesignerButton" Classes="welcome-action welcome-secondary" Command="{Binding EffectDesignerCommand}"
-                      AutomationProperties.Name="{Loc Key=Settings.OPEN_EFFECT_DESIGNER}">
-                <common:IconText IconKey="OPEN_EFFECT_DESIGNER" Text="{Loc Key=Settings.OPEN_EFFECT_DESIGNER}" />
-              </Button>
               <Button Name="WelcomeEffectLibraryButton" Classes="welcome-action welcome-secondary" Command="{Binding StyleLibraryCommand}"
                       AutomationProperties.Name="{Loc Key=Startup.OpenEffectLibrary}">
                 <common:IconText IconKey="EffectLibrary" Text="{Loc Key=Startup.OpenEffectLibrary}" />

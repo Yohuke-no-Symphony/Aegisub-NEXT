@@ -1,7 +1,7 @@
-using System.Collections.Immutable;
 using System.Globalization;
 using AegiNext.Application.EffectDesigns;
 using AegiNext.Core.Effects;
+using AegiNext.Desktop.Controls.Common;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -14,6 +14,28 @@ internal sealed partial class EffectDesignerView
     private Guid? inlineFrame;
     private (Guid Node, int Index) currentFormula;
 
+    private TextBox? directiveInput;
+    private Action? previewValuesChanged;
+
+    private void OnPreviewParameterValuesChanged() => previewValuesChanged?.Invoke();
+
+    private string InspectorTitle(EffectDesignNode node)
+    {
+        var title = BlockPalette.Label(node.Kind);
+        if (node.Kind == "at")
+        {
+            while (Work.Nodes.Locate(node.Id)?.Parent is { } parent)
+            {
+                node = CurrentNode(parent);
+                if (node.Kind == "segment" && Read(node).FirstOrDefault() is { Key: "name" } name)
+                {
+                    return title + " · " + name.Display(name.Value);
+                }
+            }
+        }
+        return title;
+    }
+
     partial void AddFormulaControls(EffectDesignNode node, StackPanel inspector)
     {
         if (node.Kind == "group")
@@ -25,125 +47,111 @@ internal sealed partial class EffectDesignerView
             node = ChooseFrame(node, inspector);
         }
 
-        var controls = new StackPanel { Spacing = 5, IsEnabled = !Work.Drafts.ContainsKey(node.Id) };
-        inspector.Children.Add(controls);
-        AddDirectiveFields(node, controls);
         var slots = EffectDesignScript.GetExpressions(node.Text);
+        var draft = Work.Drafts.GetValueOrDefault(node.Id);
+        var controls = new StackPanel { Spacing = 6 };
+        var fields = new StackPanel { Spacing = 6 };
+        inspector.Children.Add(controls);
+        AddDirectiveFields(node, fields);
+        controls.Children.Add(fields);
         if (slots.IsEmpty || node.Text == "unit karaoke" && !Variables(node).Contains("karaoke"))
         {
             return;
         }
-
-        var draft = Work.Drafts.GetValueOrDefault(node.Id);
         if (draft?.StartsWith("slot:", StringComparison.Ordinal) == true)
         {
-            inspector.Children.Add(ActionButton(L("Locate"), () =>
-            {
-                Locate(null, new());
-            }));
+            controls.IsEnabled = false;
+            inspector.Children.Add(ActionButton(L("Locate"), () => Locate(null, new())));
             return;
         }
-        var index = currentFormula.Node == node.Id ? currentFormula.Index : DefaultSlot(slots);
-        if (draft != null && draft.IndexOf('\n') is var split && split > 0 &&
-            int.TryParse(draft.AsSpan(0, split), CultureInfo.InvariantCulture, out var restored))
-        {
-            index = restored;
-            draft = draft[(split + 1)..];
-        }
-        index = Math.Clamp(index, 0, slots.Length - 1);
-        var slot = slots[index];
-        if (slots.Length > 1)
-        {
-            var labels = slots.Select((s, i) =>
-            {
-                var name = FieldLabel(s.Role);
-                if (slots.Count(other => other.Role == s.Role) > 1)
-                {
-                    var position = slots.Take(i).Count(other => other.Role == s.Role);
-                    name += " " + (s.Role == "value" && position < 3 ? "XYZ"[position].ToString() : (position + 1).ToString(CultureInfo.CurrentCulture));
-                }
-                return name;
-            }).ToArray();
-            AddChoice(controls, "FormulaSlot", L("Formula"), labels, labels[index], choice =>
-            {
-                currentFormula = (node.Id, Array.IndexOf(labels, choice));
-                Session.EndInput();
-                Refresh();
-            }, label => label);
-        }
-        else
-        {
-            inspector.Children.Add(Heading(FieldLabel(slot.Role)));
-        }
 
-        var field = $"formula-{node.Id}-{index}";
-        var editor = new FormulaEditor(slot.Text, Commit, Validate, Draft, draft, Variables(node));
-        editor.LostFocus += (_, _) => Session.EndInput();
-        inspector.Children.Add(editor);
-
-        EffectDesignNode Replace(string formula)
+        var parameters = InspectorValue.Parameters(Work);
+        var frame = FormulaKeyframe.Read(node.Text, slots);
+        var curve = fields.Children.OfType<PropertyRowControl>().FirstOrDefault(row => row.Content is ComboBox { Name: "FormulaInterpolation" });
+        SetCurveVisibility(frame);
+        var locked = new List<Control> { fields };
+        if (Session.Selected?.Id == node.Id && directiveInput != null)
         {
-            var active = CurrentNode(node.Id);
-            var live = EffectDesignScript.GetExpressions(active.Text);
-            if (index >= live.Length || live[index].Role != slot.Role)
-            {
-                throw new EffectScriptException(L("DraftIssue"));
-            }
-            return active with { Text = live[index].Replace(active.Text, formula) };
+            locked.Add(directiveInput);
         }
-
-        string? Validate(string formula)
+        // A node owns one unfinished expression. Keep its editor available and lock its siblings.
+        Control? pending = null;
+        for (var index = 0; index < slots.Length; index++)
         {
-            // Evaluate edits in the actual branch and parameter environment. An unrelated incomplete
-            // statement must not prevent fixing the selected line.
-            var changed = Replace(formula);
-            var map = ImmutableDictionary<int, Guid>.Empty;
-            try
+            var value = new StackPanel { Spacing = 5 };
+            if (slots[index].Role == "progress")
             {
-                _ = EffectDesignScript.Export(Work.Nodes.Update(node.Id, _ => changed), out map);
-            }
-            catch (EffectScriptException error)
-            {
-                return map.GetValueOrDefault(error.Line) == node.Id ? error.Message : null;
-            }
-            return null;
-        }
-
-        void Commit(string formula)
-        {
-            controls.IsEnabled = true;
-            var changed = Replace(formula);
-            if (Session.Selected is { Kind: "group" } group && slot.Role == "value" &&
-                FormulaKeyframe.HoldPercent(group) > 0 && (group.Children[1].Id == node.Id || group.Children[2].Id == node.Id))
-            {
-                // The two ends of a generated plateau share a value until edited independently on the child canvas.
-                var other = group.Children[group.Children[1].Id == node.Id ? 2 : 1];
-                var mirror = FormulaKeyframe.Read(other.Text)! with { Value = FormulaKeyframe.Read(changed.Text)!.Value };
-                Session.Edit(Work with
-                {
-                    Nodes = Work.Nodes.Update(node.Id, _ => changed).Update(other.Id, n => n with { Text = mirror.Text }),
-                    Drafts = Work.Drafts.Remove(node.Id)
-                }, field);
+                controls.Children.Insert(0, value);
             }
             else
             {
-                ChangeDirective(changed, field);
+                controls.Children.Add(value);
+            }
+            AddExpression(value, index);
+        }
+        LockSiblings(pending);
+
+        void SetCurveVisibility(FormulaKeyframe? key)
+        {
+            if (curve != null)
+            {
+                // An implicit curve at the end has no outgoing interval. Keep explicit curves editable.
+                curve.IsVisible = key is not { Curve.Length: 0 } ||
+                    !decimal.TryParse(key.Progress, NumberStyles.Float, CultureInfo.InvariantCulture, out var progress) || progress != 1;
             }
         }
 
-        void Draft(string? text)
+        void LockSiblings(Control? active)
         {
-            controls.IsEnabled = text == null;
-            var drafts = text == null ? Work.Drafts.Remove(node.Id) :
-                Work.Drafts.SetItem(node.Id, index.ToString(CultureInfo.InvariantCulture) + "\n" + text);
-            Session.Edit(Work with { Drafts = drafts }, field);
+            foreach (var control in locked)
+            {
+                control.IsEnabled = active == null || control == active;
+            }
         }
-    }
 
-    private static int DefaultSlot(ImmutableArray<EffectScriptFormulaSlot> slots)
-    {
-        var first = slots.FirstOrDefault(s => s.Role == "value" && s.Text != "0");
-        return first.Role == null ? 0 : slots.IndexOf(first);
+        void AddExpression(StackPanel panel, int index)
+        {
+            var expression = new InspectorExpression(Session, node, slots, index, changed =>
+            {
+                LockSiblings(null);
+                if (slots[index].Role == "progress")
+                {
+                    SetCurveVisibility(FormulaKeyframe.Read(changed.Text));
+                }
+                SyncDirective(changed);
+            });
+            var label = ExpressionLabel(slots, index, frame);
+            var formulaDraft = expression.Draft();
+            var expanded = formulaDraft != null || draft == null && currentFormula == (node.Id, index);
+            var toggle = FormulaToggle(expression.Key, label, expanded, () =>
+            {
+                Session.EndInput();
+                currentFormula = expanded ? default : (node.Id, index);
+                Refresh();
+            });
+            locked.Add(toggle);
+            if (!expanded)
+            {
+                AddValueInputs(panel, expression, label, toggle, parameters, locked, LockSiblings, input => pending = input);
+                return;
+            }
+
+            FormulaEditor? editor = null;
+            editor = new FormulaEditor(expression.Slot.Text, expression.Commit, expression.Validate, text =>
+            {
+                LockSiblings(text == null ? null : editor);
+                expression.SaveDraft(text);
+            }, formulaDraft, Variables(node));
+            editor.LostFocus += (_, _) => Session.EndInput();
+            var caption = expression.IsPercentage ? L("FormulaPercent") : L("Formula");
+            panel.Children.Add(ValueRow(label, new TextBlock { Text = caption, Classes = { "field" } }, toggle));
+            panel.Children.Add(editor);
+            locked.Add(editor);
+            if (formulaDraft != null)
+            {
+                pending = editor;
+            }
+        }
     }
 
     private EffectDesignNode ChooseFrame(EffectDesignNode group, StackPanel inspector)
@@ -179,11 +187,9 @@ internal sealed partial class EffectDesignerView
 
     private EffectDesignNode CurrentNode(Guid id) => Work.Nodes.Walk().First(n => n.Id == id);
 
-    private void ChangeDirective(EffectDesignNode changed, string? field = null)
+    private void SyncDirective(EffectDesignNode changed)
     {
-        Session.ChangeNode(changed, field);
-        if (Session.Selected?.Id == changed.Id &&
-            Part<StackPanel>("Inspector").Children.OfType<TextBox>().FirstOrDefault(b => b.Name == "BlockText") is { } line)
+        if (Session.Selected?.Id == changed.Id && directiveInput is { } line)
         {
             line.Text = changed.Text;
         }
@@ -265,8 +271,7 @@ internal sealed partial class EffectDesignerView
             SelectedIndex = index
         };
         AutomationProperties.SetName(input, label);
-        panel.Children.Add(Heading(label));
-        panel.Children.Add(input);
+        panel.Children.Add(ValueRow(label, input));
         input.SelectionChanged += (_, _) =>
         {
             if (input.SelectedIndex is var selected && selected >= 0 && selected != index)

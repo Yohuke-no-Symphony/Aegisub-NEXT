@@ -42,6 +42,8 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
     }
 
     internal event Action? InputChanged;
+    internal event Action? ParameterValuesChanged;
+    internal ImmutableDictionary<string, EffectScriptParameterValue>? ParameterValues { get; private set; }
     public NumericValueDraft Duration { get; } = new();
     public bool IsSample => Mode == 0;
     public bool CanOpenOptions => IsSample || HasParameters;
@@ -145,6 +147,7 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
         {
             parameters.Changed -= OnParameterChanged;
             parameters = null;
+            RefreshParameterValues();
             OnPropertyChanged(nameof(Parameters));
             OnPropertyChanged(nameof(HasParameters));
             OnPropertyChanged(nameof(CanOpenOptions));
@@ -170,12 +173,31 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
         }
         parameters = next;
         parameters.Changed += OnParameterChanged;
+        RefreshParameterValues();
         OnPropertyChanged(nameof(Parameters));
         OnPropertyChanged(nameof(HasParameters));
         OnPropertyChanged(nameof(CanOpenOptions));
     }
 
-    private void OnParameterChanged(object? sender, EventArgs e) => InputChanged?.Invoke();
+    private void OnParameterChanged(object? sender, EventArgs e)
+    {
+        RefreshParameterValues();
+        InputChanged?.Invoke();
+    }
+
+    private void RefreshParameterValues()
+    {
+        try
+        {
+            ParameterValues = parameters is not null && parameters.TryCapture(out var values) ? values : null;
+        }
+        catch (EffectScriptException)
+        {
+            // Binding can still reject a draft after the individual fields have parsed.
+            ParameterValues = null;
+        }
+        ParameterValuesChanged?.Invoke();
+    }
 
     internal bool TryGetSampleDuration(out MediaTime time)
     {

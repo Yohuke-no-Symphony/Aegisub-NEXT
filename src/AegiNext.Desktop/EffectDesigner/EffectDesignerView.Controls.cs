@@ -209,6 +209,8 @@ internal sealed partial class EffectDesignerView
     private void Inspector()
     {
         var panel = Part<StackPanel>("Inspector");
+        previewValuesChanged = null;
+        directiveInput = null;
         panel.Children.Clear();
         if (Session.Selected is not { } node)
         {
@@ -219,7 +221,7 @@ internal sealed partial class EffectDesignerView
         panel.Children.Add(row);
         row.Children.Add(new TextBlock
         {
-            Text = BlockPalette.Label(node.Kind), Classes = { "heading" },
+            Text = InspectorTitle(node), Classes = { "heading" },
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
         });
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -234,6 +236,10 @@ internal sealed partial class EffectDesignerView
             actions.Children.Add(InspectorAction("DeleteBlock", L("Delete"), "Delete", Delete));
         }
         var line = new TextBox { Name = "BlockText", Text = node.Text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false };
+        directiveInput = line;
+        line.IsEnabled = !Work.Drafts.ContainsKey(node.Id);
+        var original = node.Text;
+        line.GotFocus += (_, _) => original = line.Text ?? "";
         line.TextChanged += (_, _) =>
         {
             if (updating || !line.IsAttachedToVisualTree() || Session.Selected is not { } active || active.Id != node.Id ||
@@ -246,7 +252,7 @@ internal sealed partial class EffectDesignerView
         line.LostFocus += (_, _) =>
         {
             Session.EndInput();
-            if (line.Text != node.Text && !updating && !closed)
+            if (line.Text != original && !updating && !closed)
             {
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -263,7 +269,7 @@ internal sealed partial class EffectDesignerView
             {
                 if (e.Key == Key.Escape && Session.Selected is { } active)
                 {
-                    Session.ChangeNode(active with { Text = node.Text }, "line-" + node.Id);
+                    Session.ChangeNode(active with { Text = original }, "line-" + node.Id);
                 }
                 canvas.Focus();
                 Refresh();
@@ -272,8 +278,18 @@ internal sealed partial class EffectDesignerView
         };
         AddBlockInputs(node, panel);
         AddFormulaControls(node, panel);
-        panel.Children.Add(Heading(node.Kind == "group" ? L("BlockName") : L("Directive")));
-        panel.Children.Add(line);
+        if (node.Kind == "group")
+        {
+            panel.Children.Add(ValueRow(L("BlockName"), line));
+        }
+        else
+        {
+            panel.Children.Add(new PropertySection
+            {
+                Name = "ScriptDirective", Header = L("Directive"), Content = line,
+                IsExpanded = Session.Problem == node.Id && !Work.Drafts.ContainsKey(node.Id)
+            });
+        }
     }
 
     private Window Dialog(string title, Control content, int width = 460, int height = 540)

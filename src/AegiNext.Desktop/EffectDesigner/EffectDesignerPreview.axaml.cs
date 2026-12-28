@@ -143,6 +143,7 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         catch (Exception error) when (error is FormatException or ArgumentException or InvalidOperationException or OverflowException)
         {
             source = null;
+            model.ResetParameters();
             Invalidate(error.Message);
         }
     }
@@ -204,7 +205,7 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         }
         try
         {
-            if (model.Parameters is not { } parameters || !parameters.TryCapture(out var values))
+            if (model.ParameterValues is not { } values)
             {
                 Invalidate(Localization.Get("Workbench.EffectParameterInvalid"));
                 return;

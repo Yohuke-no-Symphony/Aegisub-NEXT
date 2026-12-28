@@ -20,6 +20,8 @@ namespace AegiNext.Desktop.EffectLibrary;
 /// <summary>Fixed search and actions around a virtualized, selectable resource list.</summary>
 public sealed partial class LibraryBrowser : Grid
 {
+    public static readonly StyledProperty<Control?> HeaderProperty =
+        AvaloniaProperty.Register<LibraryBrowser, Control?>(nameof(Header));
     public static readonly StyledProperty<string> SearchHintProperty =
         AvaloniaProperty.Register<LibraryBrowser, string>(nameof(SearchHint), string.Empty);
     public static readonly StyledProperty<string> SearchTextProperty =
@@ -38,6 +40,7 @@ public sealed partial class LibraryBrowser : Grid
     private bool displayedBuiltIns;
     private bool hiddenSelection;
 
+    public Control? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public string SearchHint { get => GetValue(SearchHintProperty); set => SetValue(SearchHintProperty, value); }
     public string SearchText { get => GetValue(SearchTextProperty); set => SetValue(SearchTextProperty, value); }
     public ICommand? DuplicateCommand { get => GetValue(DuplicateCommandProperty); set => SetValue(DuplicateCommandProperty, value); }

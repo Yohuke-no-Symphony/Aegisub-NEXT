@@ -4,6 +4,7 @@ using AegiNext.Desktop.EffectDesigner;
 using AegiNext.Desktop.Startup;
 using AegiNext.Desktop.Workspace;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 
 namespace AegiNext.Desktop.EffectLibrary.Effects;
@@ -19,9 +20,17 @@ public sealed partial class EffectScriptLibraryView
     internal void ConfigureDesigner(DesktopApplicationContext context, WorkbenchSession? session)
     {
         createDesigner = current => new(context, session, scriptEditor: current);
-        this.FindControl<Grid>("EditingModes")!.IsVisible = true;
-        SizeChanged += (_, _) => UpdateVisualLayout();
-        this.FindControl<Grid>("EditingModes")!.SizeChanged += (_, _) => UpdateVisualLayout();
+        this.FindControl<Panel>("ScriptHeading")!.IsVisible = true;
+        this.FindControl<Grid>("ScriptWorkspace")!.SizeChanged += (_, _) => UpdateVisualLayout();
+        this.FindControl<LibraryBrowser>("Browser")!.SizeChanged += (_, _) => UpdateVisualLayout();
+        KeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Escape && this.FindControl<Border>("ScriptListBackdrop")!.IsVisible)
+            {
+                CloseScriptList();
+                args.Handled = true;
+            }
+        };
     }
 
     private void ShowDesigner(object? sender, RoutedEventArgs args)
@@ -44,6 +53,10 @@ public sealed partial class EffectScriptLibraryView
     {
         if (model is { IsVisualMode: true, Draft: { } draft } current)
         {
+            if (draft.Id != visualDraftId && this.FindControl<Border>("ScriptListBackdrop")!.IsVisible)
+            {
+                CloseScriptList();
+            }
             OpenVisualDraft(current, draft);
         }
     }
@@ -55,6 +68,7 @@ public sealed partial class EffectScriptLibraryView
         {
             designer = createDesigner!(current);
             designer.Session.Validated += OnDesignerValidated;
+            designer.ScriptListButton.Click += OpenScriptList;
         }
         else
         {
@@ -103,12 +117,25 @@ public sealed partial class EffectScriptLibraryView
         current.Source = visualSource;
     }
 
-    private void RenameEffectClick(object? sender, RoutedEventArgs args)
+    private void OpenScriptList(object? sender, RoutedEventArgs args)
     {
-        if (model is { IsVisualMode: true, CanEdit: true } && designer != null)
-        {
-            designer.Rename();
-        }
+        var browser = this.FindControl<LibraryBrowser>("Browser")!;
+        this.FindControl<Border>("ScriptListBackdrop")!.IsVisible = true;
+        browser.IsVisible = true;
+        browser.FindControl<TextBox>("ResourceSearch")!.Focus();
+    }
+
+    private void DismissScriptList(object? sender, PointerPressedEventArgs args)
+    {
+        CloseScriptList();
+        args.Handled = true;
+    }
+
+    private void CloseScriptList()
+    {
+        this.FindControl<Border>("ScriptListBackdrop")!.IsVisible = false;
+        this.FindControl<LibraryBrowser>("Browser")!.IsVisible = false;
+        designer!.ScriptListButton.Focus();
     }
 
     private void UpdateVisualHost()
@@ -122,6 +149,13 @@ public sealed partial class EffectScriptLibraryView
         {
             visualDraftId = null;
         }
+        var modes = this.FindControl<Grid>("EditingModes")!;
+        var heading = active ? designer.PaletteHeading : this.FindControl<Panel>("ScriptHeading")!;
+        if (modes.Parent != heading)
+        {
+            ((Panel)modes.Parent!).Children.Remove(modes);
+            heading.Children.Add(modes);
+        }
         this.FindControl<ContentControl>("VisualHost")!.Content = active ? designer : null;
         UpdateVisualLayout();
     }
@@ -133,10 +167,19 @@ public sealed partial class EffectScriptLibraryView
             return;
         }
         var host = this.FindControl<ContentControl>("VisualHost")!;
-        var compact = model?.IsVisualMode == true && this.FindControl<Grid>("EditingModes")!.Bounds.Width < 700;
+        var workspace = this.FindControl<Grid>("ScriptWorkspace")!;
+        var columns = workspace.ColumnDefinitions;
+        var editorWidth = workspace.Bounds.Width - columns[0].ActualWidth - columns[1].ActualWidth;
+        var compact = host.Content is not null && editorWidth < 790;
+        designer.ScriptListButton.IsVisible = compact;
         Grid.SetColumn(host, compact ? 0 : 2);
         Grid.SetColumnSpan(host, compact ? 3 : 1);
-        this.FindControl<LibraryBrowser>("Browser")!.IsVisible = !compact;
+        var backdrop = this.FindControl<Border>("ScriptListBackdrop")!;
+        if (!compact)
+        {
+            backdrop.IsVisible = false;
+        }
+        this.FindControl<LibraryBrowser>("Browser")!.IsVisible = !compact || backdrop.IsVisible;
         this.FindControl<GridSplitter>("ScriptListSplitter")!.IsVisible = !compact;
     }
 
@@ -148,6 +191,7 @@ public sealed partial class EffectScriptLibraryView
         }
 
         designer.Session.Validated -= OnDesignerValidated;
+        designer.ScriptListButton.Click -= OpenScriptList;
         this.FindControl<ContentControl>("VisualHost")!.Content = null;
         designer.Dispose();
         return designer.DisposalCompletion;
