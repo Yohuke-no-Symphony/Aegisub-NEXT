@@ -1,0 +1,200 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:studio="using:AegiNext.Desktop.EffectDesigner"
+        xmlns:converters="using:Avalonia.Data.Converters"
+        xmlns:icons="using:Material.Icons.Avalonia"
+        xmlns:common="using:AegiNext.Desktop.Controls.Common"
+        x:Class="AegiNext.Desktop.EffectDesigner.EffectDesignerView"
+        x:DataType="studio:EffectDesignerSession"
+        Classes="business-surface" Background="{DynamicResource PreviewBackground}">
+  <UserControl.Styles>
+    <StyleInclude Source="/Styling/PreferencesWindowStyles.axaml" />
+    <Style Selector="ComboBox#InlineChoice /template/ Border#PopupBorder">
+      <Setter Property="MinWidth" Value="150"/>
+    </Style>
+    <Style Selector="Button.designer">
+      <Setter Property="Height" Value="{StaticResource WorkbenchControlHeight}"/>
+      <Setter Property="Padding" Value="9,4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="common|WindowTitleBar#DesignerBar TextBlock#TitleText">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="common|WindowTitleBar Button, Button.inspector-action">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="common|WindowTitleBar Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.toolbar-divider">
+      <Setter Property="Width" Value="1"/>
+      <Setter Property="Height" Value="18"/>
+      <Setter Property="Margin" Value="4,0"/>
+      <Setter Property="Background" Value="{DynamicResource PreviewBorder}"/>
+    </Style>
+    <Style Selector="Button.designer.icon-button">
+      <Setter Property="Width" Value="NaN"/>
+    </Style>
+    <ContainerQuery Name="CanvasWidth" Query="max-width: 460">
+      <Style Selector="Button#Fold, Button#WrapBlocks">
+        <Setter Property="Width" Value="{StaticResource WorkbenchControlHeight}"/>
+        <Setter Property="Padding" Value="0"/>
+      </Style>
+      <Style Selector="Button#Fold common|IconText, Button#WrapBlocks common|IconText">
+        <Setter Property="ShowText" Value="False"/>
+      </Style>
+    </ContainerQuery>
+    <Style Selector="TextBlock.issue">
+      <Setter Property="Foreground" Value="{DynamicResource PreviewError}"/>
+    </Style>
+    <Style Selector="Button.tile">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchSectionBackground}"/>
+      <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+    <Style Selector="Border.compact-palette Button.tile">
+      <Setter Property="Padding" Value="4,3"/>
+    </Style>
+    <Style Selector="Button.tile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchSectionHover}"/>
+    </Style>
+    <Style Selector="GridSplitter.divider">
+      <Setter Property="Background" Value="{DynamicResource PreviewBackground}"/>
+    </Style>
+    <Style Selector="GridSplitter.divider:pointerover">
+      <Setter Property="Background" Value="{DynamicResource WorkbenchDockActiveForeground}"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid Name="DesignerLayout" RowDefinitions="Auto,Auto,*">
+    <common:WindowTitleBar Name="DesignerBar" Title="{Loc Key=Settings.OPEN_EFFECT_DESIGNER}">
+      <common:WindowTitleBar.MenuContent>
+        <StackPanel Name="DocumentActions" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <Button Name="Works" Classes="designer icon-button" Click="OpenWorks"
+                  ToolTip.Tip="{Loc Key=EffectDesigner.Works}" AutomationProperties.Name="{Loc Key=EffectDesigner.Works}">
+            <common:IconText IconKey="Open" Text="{Loc Key=EffectDesigner.Works}"/>
+          </Button>
+          <Border Classes="toolbar-divider"/>
+          <Button Name="SaveWork" Classes="icon-button" Click="SaveClick"
+                  ToolTip.Tip="{Binding SaveHint}" AutomationProperties.Name="{Loc Key=Settings.Save}"
+                  AutomationProperties.HelpText="{Binding SaveStatus}">
+            <Grid>
+              <common:IconText IconKey="Save"/>
+              <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Top"
+                       Fill="{DynamicResource WorkbenchDockActiveForeground}" IsVisible="{Binding Dirty}"/>
+            </Grid>
+          </Button>
+          <StackPanel Name="HistoryActions" Orientation="Horizontal" Spacing="4">
+            <Button Name="Undo" Classes="icon-button" ToolTip.Tip="{Loc Key=EffectDesigner.Undo}"
+                    AutomationProperties.Name="{Loc Key=EffectDesigner.Undo}" IsEnabled="{Binding CanUndo}" Click="Undo">
+              <common:IconText IconKey="Undo"/>
+            </Button>
+            <Button Name="Redo" Classes="icon-button" ToolTip.Tip="{Loc Key=EffectDesigner.Redo}"
+                    AutomationProperties.Name="{Loc Key=EffectDesigner.Redo}" IsEnabled="{Binding CanRedo}" Click="Redo">
+              <common:IconText IconKey="Redo"/>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </common:WindowTitleBar.MenuContent>
+      <common:WindowTitleBar.CenterContent>
+        <Button Name="RenameWork" Classes="designer" Click="RenameClick" MaxWidth="400"
+                ToolTip.Tip="{Binding Document.Name}" AutomationProperties.Name="{Loc Key=EffectDesigner.Rename}"
+                AutomationProperties.HelpText="{Binding Document.Name}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
+            <TextBlock Name="WorkName" Text="{Binding Document.Name}" FontWeight="SemiBold"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+            <icons:MaterialIcon Grid.Column="1" Kind="PencilOutline" Width="14" Height="14"
+                                VerticalAlignment="Center" Foreground="{DynamicResource PreviewMuted}"/>
+          </Grid>
+        </Button>
+      </common:WindowTitleBar.CenterContent>
+    </common:WindowTitleBar>
+    <Border Name="DesignerDivider" Grid.Row="1" Height="1" Background="{DynamicResource PreviewBorder}"/>
+    <Grid Name="DesignerWorkspace" Grid.Row="2" Background="{DynamicResource PreviewBackground}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="184" MinWidth="135" MaxWidth="350"/>
+        <ColumnDefinition Width="5"/>
+        <ColumnDefinition Width="*" MinWidth="340"/>
+        <ColumnDefinition Width="5"/>
+        <ColumnDefinition Width="352" MinWidth="316" MaxWidth="580"/>
+      </Grid.ColumnDefinitions>
+      <Border Name="PaletteSurface" Background="{DynamicResource PreviewSurface}" Padding="10">
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="9">
+          <TextBlock Text="{Loc Key=EffectDesigner.Palette}" Classes="heading"/>
+          <TextBox Grid.Row="1" Name="Search" PlaceholderText="{Loc Key=EffectDesigner.Search}"/>
+          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Name="Palette" Spacing="5"/>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+      <GridSplitter Grid.Column="1" Classes="divider" ResizeDirection="Columns"/>
+      <Grid Grid.Column="2" RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource PreviewSurface}"
+            Container.Name="CanvasWidth" Container.Sizing="Width">
+        <Grid ColumnDefinitions="*,Auto" Margin="8,6" ColumnSpacing="4">
+          <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Name="CrumbScroll">
+            <StackPanel Orientation="Horizontal" Spacing="4" Name="Breadcrumbs"/>
+          </ScrollViewer>
+          <StackPanel Grid.Column="1" Name="CanvasActions" Orientation="Horizontal" Spacing="4">
+            <Button Name="Fold" Classes="designer icon-button" IsEnabled="{Binding CanFold}" Click="Fold"
+                    ToolTip.Tip="{Binding FoldLabel}" AutomationProperties.Name="{Binding FoldLabel}">
+              <common:IconText IconKey="{Binding FoldIcon}" Text="{Binding FoldLabel}"/>
+            </Button>
+            <Button Name="WrapBlocks" Classes="designer icon-button" Click="WrapClick"
+                    ToolTip.Tip="{Loc Key=EffectDesigner.Wrap}" AutomationProperties.Name="{Loc Key=EffectDesigner.Wrap}">
+              <common:IconText IconKey="WrapBlocks" Text="{Loc Key=EffectDesigner.Wrap}"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+        <Grid Grid.Row="1" Margin="10,0,10,6" ColumnDefinitions="*,Auto" ColumnSpacing="8"
+              IsVisible="{Binding Status, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Name="Status" Classes.issue="{Binding HasError}" Text="{Binding Status}" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="3"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"/>
+          <Button Grid.Column="1" Classes="designer" IsVisible="{Binding HasIssue}" Click="Locate"
+                  Content="{Loc Key=EffectDesigner.Locate}">
+            <Button.ContentTemplate>
+              <DataTemplate x:DataType="x:String">
+                <common:IconText IconKey="ResetPosition" Text="{Binding}"/>
+              </DataTemplate>
+            </Button.ContentTemplate>
+          </Button>
+        </Grid>
+        <Grid Grid.Row="2" ClipToBounds="True">
+          <studio:BlockCanvas Name="Blocks" AutomationProperties.Name="{Loc Key=EffectDesigner.Canvas}"/>
+          <Canvas Name="FieldLayer"/>
+        </Grid>
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" Margin="8,6">
+          <StackPanel Orientation="Horizontal" Spacing="4" Name="EditActions">
+            <Button Classes="icon-button" ToolTip.Tip="{Loc Key=EffectDesigner.Up}" AutomationProperties.Name="{Loc Key=EffectDesigner.Up}" Click="MoveUp">
+              <common:IconText IconKey="Up"/>
+            </Button>
+            <Button Classes="icon-button" ToolTip.Tip="{Loc Key=EffectDesigner.Down}" AutomationProperties.Name="{Loc Key=EffectDesigner.Down}" Click="MoveDown">
+              <common:IconText IconKey="Down"/>
+            </Button>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+            <Button Classes="icon-button" Click="ZoomOut" ToolTip.Tip="{Loc Key=EffectDesigner.ZoomOut}" AutomationProperties.Name="{Loc Key=EffectDesigner.ZoomOut}">
+              <common:IconText IconKey="ZoomOut"/>
+            </Button>
+            <Button Classes="designer" Name="Scale" Click="Fit" ToolTip.Tip="{Loc Key=EffectDesigner.Fit}"/>
+            <Button Classes="icon-button" Click="ZoomIn" ToolTip.Tip="{Loc Key=EffectDesigner.ZoomIn}" AutomationProperties.Name="{Loc Key=EffectDesigner.ZoomIn}">
+              <common:IconText IconKey="Add"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Grid>
+      <GridSplitter Grid.Column="3" Classes="divider" ResizeDirection="Columns"/>
+      <Grid Name="InspectorPane" Grid.Column="4" Background="{DynamicResource PreviewSurface}">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="330" MinHeight="220"/>
+          <RowDefinition Height="5"/>
+          <RowDefinition Height="*" MinHeight="140"/>
+        </Grid.RowDefinitions>
+        <ContentControl Name="LivePreview" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <GridSplitter Grid.Row="1" Classes="divider" ResizeDirection="Rows"/>
+        <ScrollViewer Grid.Row="2" Name="InspectorScroll" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="12" Spacing="8" Name="Inspector"/>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

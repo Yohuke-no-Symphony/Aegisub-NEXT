@@ -16,7 +16,7 @@ internal sealed class EffectDesignerWindowCoordinator(DesktopApplicationContext 
     private bool disposed;
     private bool allowClose;
 
-    internal async Task OpenAsync(Window owner, string? source = null, string? name = null)
+    internal async Task OpenAsync(Window owner)
     {
         if (disposed || closing is { IsCompleted: false })
         {
@@ -24,22 +24,15 @@ internal sealed class EffectDesignerWindowCoordinator(DesktopApplicationContext 
         }
         if (window is { } current)
         {
-            if (source is null)
+            if (current.WindowState == WindowState.Minimized)
             {
-                if (current.WindowState == WindowState.Minimized)
-                {
-                    current.WindowState = WindowState.Normal;
-                }
-                current.Activate();
-                return;
+                current.WindowState = WindowState.Normal;
             }
-            if (!await CloseAsync() || disposed || !owner.IsVisible || session?.IsClosing == true)
-            {
-                return;
-            }
+            current.Activate();
+            return;
         }
 
-        var next = new EffectDesignerWindow(context, session, source, name);
+        var next = new EffectDesignerWindow(context, session);
         window = next;
         next.Closing += OnClosing;
         next.Closed += OnClosed;
@@ -81,7 +74,7 @@ internal sealed class EffectDesignerWindowCoordinator(DesktopApplicationContext 
         await Task.Yield();
         try
         {
-            if (!await current.FlushAsync())
+            if (!await current.Editor.ConfirmLeaveAsync())
             {
                 current.Activate();
                 return false;

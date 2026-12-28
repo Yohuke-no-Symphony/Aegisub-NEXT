@@ -2,7 +2,7 @@
 
 [English](effect-dsl.md) · [简体中文](../zh-cn/effect-dsl.md) · [All guides](README.md)
 
-To edit a v3 script with blocks, select it under **Effect Scripts** in the Resource Library and click **Copy to Effect Designer**. In [Effect Designer](effect-designer.md), export a standalone `.aegifx` script or keep custom blocks and their versions in an `.aegidesign` file.
+In the Resource Library, choose **Effect Scripts → My scripts** and select a script. Click **Visual** to edit it with blocks or **Script** to return to the source. Export `.aegifx` source from the library, or include scripts and [reusable blocks](effect-designer.md) together in an `.aegilibrary` package.
 
 ## Add and edit an effect
 

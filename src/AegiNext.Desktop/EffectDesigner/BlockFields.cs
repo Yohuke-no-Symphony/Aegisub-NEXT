@@ -10,6 +10,7 @@ namespace AegiNext.Desktop.EffectDesigner;
 /// <summary>Editable parts of one v3 line shared by the canvas and the inspector.</summary>
 internal static class BlockFields
 {
+    private static readonly string[] segmentNames = ["enter", "stay", "exit"];
     private static readonly Regex identifier = new(@"^\S+\s+""?(?<id>[A-Za-z0-9._-]+)",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly Regex returns = new(@"\s+pingpong(?:\s|$)",
@@ -65,7 +66,8 @@ internal static class BlockFields
             {
                 return [];
             }
-            result.Add(Input("name", id.Value, value => text.Remove(id.Index, id.Length).Insert(id.Index, value)));
+            string Rename(string value) => text.Remove(id.Index, id.Length).Insert(id.Index, value);
+            result.Add(node.Kind == "segment" ? SegmentName(id.Value, Rename) : Input("name", id.Value, Rename));
             start = id.Index + id.Length;
         }
 
@@ -157,6 +159,17 @@ internal static class BlockFields
                 }
             }
         }
+    }
+
+    private static BlockField SegmentName(string name, Func<string, string> rename)
+    {
+        string[] options = segmentNames.Contains(name) ? [.. segmentNames, ""] : [.. segmentNames, name, ""];
+        return Choice("name", name, options, rename, value => value switch
+        {
+            "" => ChoiceLabel("custom"),
+            _ when segmentNames.Contains(value) => ChoiceLabel(value),
+            _ => value
+        });
     }
 
     private static void Segment(List<BlockField> result, string text, ImmutableArray<EffectScriptFormulaSlot> slots)
@@ -291,22 +304,43 @@ internal static class BlockFields
                 value == type || !defaults.TryGetValue(value, out var literal) ? text : slots[0].Replace(text, literal)));
         }
         var choice = 0;
+        var previousEnd = 0;
         foreach (var slot in slots)
         {
             if (slot.Role is "option" or "suggest")
             {
                 var ordinal = (++choice).ToString(CultureInfo.InvariantCulture);
-                result.Add(Expression(text, slot, slot.Role + ordinal, FieldLabel(slot.Role) + " " + ordinal));
+                var label = ChoiceName(text[previousEnd..slot.Start]) ?? FieldLabel(slot.Role) + " " + ordinal;
+                result.Add(Expression(text, slot, slot.Role + ordinal, label));
             }
             else
             {
                 result.Add(Expression(text, slot));
             }
+            previousEnd = slot.Start + slot.Length;
         }
         if (!slots.Any(s => s.Role == "label"))
         {
             result.Add(Optional("label", "", label => label.Length == 0 ? text :
                 text + " label " + EffectScriptParameterValue.FromString(label).ToSource()));
+        }
+    }
+
+    private static string? ChoiceName(string prefix)
+    {
+        var token = EffectScriptLanguage.Tokenize(prefix).LastOrDefault(t => t.Kind == EffectScriptSyntaxKind.STRING);
+        if (token.Length == 0)
+        {
+            return null;
+        }
+        try
+        {
+            var name = EffectScriptParameterValue.Parse(prefix.Substring(token.Start, token.Length)).Text;
+            return string.IsNullOrWhiteSpace(name) ? null : name;
+        }
+        catch (EffectScriptException)
+        {
+            return null;
         }
     }
 
@@ -319,7 +353,7 @@ internal static class BlockFields
     private static BlockField Optional(string key, string value, Func<string, string> replace)
     {
         var label = FieldLabel(key);
-        return new(key, label, value, [], raw => raw.Length == 0 ? "+ " + label : label + " " + raw,
+        return new(key, label, value, [], static raw => raw.Length == 0 ? "+" : raw,
             raw => replace(raw.Trim()));
     }
 

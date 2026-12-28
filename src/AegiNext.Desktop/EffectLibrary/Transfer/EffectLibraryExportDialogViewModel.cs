@@ -49,7 +49,10 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         var exportPresetRoot = new EffectLibraryExportNode("EffectLibrary.ExportPresets",
             [.. snapshot.ExportPresets.Presets.Select(preset => new EffectLibraryExportNode(preset))]);
         builtinRoot = new("EffectLibrary.BuiltIn", [.. BuiltinEffectScripts.Templates.Select(template => new EffectLibraryExportNode(template))]);
-        personalRoots = [StyleRoot, EffectRoot, voiceRoot, exportPresetRoot];
+        personalRoots = snapshot.Blocks.IsDefaultOrEmpty
+            ? [StyleRoot, EffectRoot, voiceRoot, exportPresetRoot]
+            : [StyleRoot, EffectRoot, voiceRoot, exportPresetRoot, new("EffectLibrary.BlockKind",
+                [.. snapshot.Blocks.Select(block => new EffectLibraryExportNode(block))])];
         sourceRoots = [EffectRoot, builtinRoot];
         leaves = [.. personalRoots.SelectMany(root => root.Leaves)];
         allNodes = [.. personalRoots.Append(builtinRoot).SelectMany(root => root.Subtree)];
@@ -452,6 +455,7 @@ internal sealed class EffectLibraryExportDialogViewModel : ObservableObject, IDi
         {
             Voices = [.. leaves.Where(node => node.Voice is not null && node.IsChecked == true).GroupBy(node => node.Voice!.Speaker.Id)
                 .Select(EffectLibraryExportNode.SelectedVoice)],
+            Blocks = [.. leaves.Where(node => node.Block is not null && node.IsChecked == true).Select(node => node.Block!)],
             ExportPresets = [.. leaves.Where(node => node.ExportPreset is not null && node.IsChecked == true).Select(node => node.ExportPreset!)]
         };
         var token = cancellation.Token;

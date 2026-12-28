@@ -67,10 +67,15 @@ public sealed partial class BlockCanvas : Control
         currentRoot = root;
         language = Localization.CurrentLanguageID;
         work = document;
+        LayoutRows();
+    }
+
+    private void LayoutRows()
+    {
         rows.Clear();
         PrepareFields();
         width = height = 0;
-        if (root is { } id && work.Nodes.Walk().FirstOrDefault(n => n.Id == id) is { } current)
+        if (currentRoot is { } id && work.Nodes.Walk().FirstOrDefault(n => n.Id == id) is { } current)
         {
             Contents(current, 0);
         }
@@ -148,6 +153,11 @@ public sealed partial class BlockCanvas : Control
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        if (e.WidthChanged && rows.Count > 0)
+        {
+            LayoutRows();
+            return;
+        }
         LayoutView();
     }
 
@@ -234,8 +244,8 @@ public sealed partial class BlockCanvas : Control
             {
                 continue;
             }
-            var version = node.VersionId == null ? null : work.Versions.FirstOrDefault(v => v.VersionId == node.VersionId);
-            var brush = new SolidColorBrush(Color.TryParse(version?.Color, out var color) ? color : Hue(node.Kind));
+            var brush = new SolidColorBrush(node.Kind == "group" && Color.TryParse(node.Color, out var color)
+                ? color : Hue(node.Kind));
             if (bottom > box.Bottom + 5)
             {
                 context.DrawRectangle(brush, null, new(box.X, box.Center.Y, 10, bottom - box.Center.Y - 3), 4, 4);
@@ -255,7 +265,7 @@ public sealed partial class BlockCanvas : Control
             Caption(context, glyph, new(box.X + 9, box.Y, 19, box.Height), Brushes.White, 15);
             var title = node.Kind == "group" ? node.Text : BlockPalette.Label(node.Kind);
             Caption(context, title, new(box.X + 30, box.Y, FIELD_LEFT - 34, box.Height), Brushes.White, 13);
-            DrawFields(context, node, box, version);
+            DrawFields(context, node, box);
         }
         if (insertion is { } marker)
         {

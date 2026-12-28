@@ -5,86 +5,86 @@ namespace AegiNext.Application.Tests.EffectDesigns;
 public sealed class EffectDesignBlockTests
 {
     [Fact]
-    public async Task LocalChangesStayAtOneInstanceAndCreatingAVersionRetainsOriginAndInputIdentity()
+    public void CopiesRemapNestedInputsAndAlternativesIndependently()
     {
-        using var directory = new TemporaryProjectDirectory();
-        var store = new EffectDesignStore(directory.Path);
-        var delay = new EffectDesignNode { Kind = "delay", Text = "delay 80ms" };
-        var port = new BlockPort { Name = "停顿", NodeId = delay.Id, DefaultValue = "80ms", Value = "80ms" };
-        var original = await store.AddVersionAsync(new() { Name = "果冻弹跳", Nodes = [delay], Ports = [port] });
-        var first = EffectDesignBlocks.Instantiate(original);
-        var second = EffectDesignBlocks.Instantiate(original);
-        Assert.NotEqual(first.Children[0].Id, second.Children[0].Id);
-        Assert.Equal(first.Children[0].Id, first.Ports[0].NodeId);
-        var local = first with
+        var inner = EffectDesignBlocks.Instantiate(EffectDesignPortsTests.Height() with { Color = "#18736D" });
+        var other = EffectDesignBlocks.Instantiate(EffectDesignPortsTests.Height());
+        var branch = new EffectDesignNode
         {
-            Children = [first.Children[0] with { Text = "delay 120ms" }],
-            Ports = [first.Ports[0] with { Value = "120ms" }]
+            Kind = "if",
+            Text = "if clip.hasKaraoke",
+            Children = [inner],
+            HasElse = true,
+            Alternative = [other]
         };
-        var work = await store.SaveAsync(new() { Name = "夜空", Nodes = [local, second], Versions = [original] });
-        var saved = await new EffectDesignStore(directory.Path).LoadAsync(work.WorkId);
-        var next = await store.AddVersionAsync(EffectDesignBlocks.CreateVersion(saved.Nodes[0], original, "1.1"));
-        Assert.Equal(original.BranchId, next.BranchId);
-        Assert.NotEqual(original.VersionId, next.VersionId);
-        Assert.Equal(delay.Id, next.Nodes[0].Id);
-        Assert.Equal(delay.Id, next.Ports[0].NodeId);
-        Assert.Equal(port.PortId, next.Ports[0].PortId);
-        Assert.Equal("delay 120ms", next.Nodes[0].Text);
-        Assert.Equal("delay 80ms", saved.Nodes[1].Children[0].Text);
-        Assert.Equal("delay 80ms", (await store.ListVersionsAsync())[0].Nodes[0].Text);
-        Assert.Equal("delay 80ms", EffectDesignBlocks.Restore(local, original).Children[0].Text);
+        var block = new EffectBlock
+        {
+            Name = "Lift",
+            Color = "#6051AB",
+            Nodes = [branch],
+            Ports = [new() { Name = "Fallback height", NodeId = other.Children[0].Id, Index = 2, DefaultValue = "20" }]
+        };
+
+        var first = EffectDesignBlocks.Instantiate(block);
+        var second = EffectDesignBlocks.Instantiate(block);
+        Assert.Equal(block.Color, first.Color);
+        Assert.Equal(inner.Color, first.Children[0].Children[0].Color);
+        var targets = first.Children.Walk().Select(n => n.Id).ToHashSet();
+        Assert.DoesNotContain(block.Nodes.Walk(), node => targets.Contains(node.Id));
+        Assert.DoesNotContain(second.Children.Walk(), node => targets.Contains(node.Id));
+        var fallback = Assert.Single(first.Children[0].Alternative);
+        Assert.Equal(fallback.Children[0].Id, Assert.Single(first.Ports).NodeId);
+        Assert.Equal(fallback.Children[0].Id, Assert.Single(fallback.Ports).NodeId);
+
+        var changed = EffectDesignPorts.Change(first, first.Ports[0], "45");
+        Assert.Equal("at 0 position offset(0, 45)", changed.Children[0].Alternative[0].Children[0].Text);
+        Assert.Equal("at 0 position offset(0, 20)", changed.Children[0].Children[0].Children[0].Text);
+        Assert.Equal("at 0 position offset(0, 20)", second.Children[0].Alternative[0].Children[0].Text);
+        Assert.Equal("at 0 position offset(0, 20)", other.Children[0].Text);
     }
 
     [Fact]
-    public async Task CollisionsInNestedDefinitionsAreRemappedBeforeComparingTheirParentsAndDeduplicatedOnRetry()
+    public void RejectsMissingDuplicateAndOutOfScopeInputBindings()
     {
-        using var directory = new TemporaryProjectDirectory();
-        var store = new EffectDesignStore(directory.Path);
-        var node = new EffectDesignNode { Kind = "delay", Text = "delay 80ms" };
-        var inner = new BlockVersion { Name = "Inner", Nodes = [node] };
-        var outer = new BlockVersion { Name = "Outer", Nodes = [EffectDesignBlocks.Instantiate(inner)] };
-        await store.AddVersionAsync(outer, [inner]);
-        var fork = inner with { Nodes = [node with { Text = "delay 120ms" }] };
-        var foreign = new EffectDesignDocument { Nodes = [EffectDesignBlocks.Instantiate(outer)], Versions = [outer, fork] };
-        var resolved = await store.ResolveVersionsAsync(foreign);
-        Assert.Equal(2, (await store.ListVersionsAsync()).Length);
-        Assert.NotEqual(outer.VersionId, resolved.Nodes[0].VersionId);
-        Assert.NotEqual(inner.VersionId, resolved.Nodes[0].Children[0].VersionId);
-        var saved = await store.AddVersionAsync(outer, [fork]);
-        var retry = await store.AddVersionAsync(outer, [fork]);
-        var catalog = await store.ListVersionsAsync();
-        Assert.Equal(4, catalog.Length);
-        Assert.NotEqual(outer.BranchId, saved.BranchId);
-        Assert.Equal(saved.VersionId, retry.VersionId);
-        var nested = Assert.Single(catalog, v => v.VersionId == saved.Nodes[0].VersionId);
-        Assert.Equal("delay 120ms", nested.Nodes[0].Text);
-        Assert.NotEqual(inner.BranchId, nested.BranchId);
-        Assert.Equal(saved.VersionId, (await store.ResolveVersionsAsync(foreign)).Nodes[0].VersionId);
+        var block = EffectDesignPortsTests.Height();
+        var port = Assert.Single(block.Ports);
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with { Ports = default }));
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with { Ports = [port with { Index = 99 }] }));
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with
+        {
+            Ports = [port, port with { Name = "Duplicate" }]
+        }));
+        var nested = EffectDesignBlocks.Instantiate(block) with { Ports = [port] };
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with
+        {
+            Nodes = [block.Nodes[0], nested]
+        }));
     }
 
     [Fact]
-    public async Task InvalidDefinitionsCannotAlterExistingLibraryAndDraftMayKeepUnboundReferences()
+    public void RejectsMalformedOrExcessiveTreesBeforeInsertingThem()
     {
-        using var directory = new TemporaryProjectDirectory();
-        var store = new EffectDesignStore(directory.Path);
-        var stable = await store.AddVersionAsync(new() { Name = "Existing" });
-        var a = new BlockVersion { Name = "A" };
-        var b = new BlockVersion { Name = "B", Nodes = [EffectDesignBlocks.Instantiate(a)] };
-        a = a with { Nodes = [EffectDesignBlocks.Instantiate(b)] };
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.AddVersionAsync(a));
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.AddVersionAsync(a, [b]));
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.AddVersionAsync(new()
+        var block = EffectDesignPortsTests.Height() with { Ports = [] };
+        var node = Assert.Single(block.Nodes);
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with { Id = Guid.Empty }));
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with { Nodes = [] }));
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with { Nodes = [node, node] }));
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with
         {
-            Name = "Missing input",
-            Ports = [new() { Name = "Height", NodeId = Guid.NewGuid() }]
+            Nodes = [node with { Text = "at 1 opacity 0\nend" }]
         }));
-        var broken = EffectDesignPortsTests.Height();
-        await Assert.ThrowsAsync<InvalidDataException>(() => store.AddVersionAsync(broken with
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with
         {
-            Ports = [broken.Ports[0] with { Index = 99 }]
+            Nodes = [node with { Children = [node with { Id = Guid.NewGuid() }] }]
         }));
-        Assert.Equal(stable.VersionId, Assert.Single(await store.ListVersionsAsync()).VersionId);
-        var draft = await store.SaveAsync(new() { Nodes = [EffectDesignBlocks.Instantiate(a)] });
-        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.RequiredVersions(draft));
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Validate(block with
+        {
+            Nodes = [new() { Kind = "scope", Text = "scope letters current", Children = [node] }]
+        }));
+        for (var i = 0; i < 64; i++)
+        {
+            node = new() { Kind = "group", Text = "Nested", Children = [node] };
+        }
+        Assert.Throws<InvalidDataException>(() => EffectDesignBlocks.Instantiate(block with { Nodes = [node] }));
     }
 }

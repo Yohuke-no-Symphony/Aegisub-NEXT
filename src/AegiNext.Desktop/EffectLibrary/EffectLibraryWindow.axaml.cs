@@ -6,7 +6,11 @@ using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.EffectLibrary.Styles;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Settings;
+using AegiNext.Desktop.Startup;
+using AegiNext.Desktop.Workspace;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -58,6 +62,28 @@ public sealed partial class EffectLibraryWindow : Window
         Closing += OnClosing;
         Localization.LanguageChanged += OnLanguageChanged;
         UpdatePreferences(preferences);
+    }
+
+    internal void ConfigureDesigner(DesktopApplicationContext context, WorkbenchSession? session)
+    {
+        effectsView.ConfigureDesigner(context, session);
+        AddHandler(KeyDownEvent, OnSaveScriptKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private void OnSaveScriptKeyDown(object? sender, KeyEventArgs args)
+    {
+        if (args.Handled || CurrentPage != EffectLibraryPage.EFFECTS || args.Key != Key.S ||
+            args.KeyModifiers != (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+        {
+            return;
+        }
+        args.Handled = true;
+        var effects = ViewModel.Effects;
+        effects.FinishVisualInput?.Invoke();
+        if (effects.SaveCommand.CanExecute(null))
+        {
+            effects.SaveCommand.Execute(null);
+        }
     }
 
     public event EventHandler<LibraryStyleEventArgs>? UpsertStyleRequested;

@@ -111,7 +111,7 @@ Use **Encoding Presets** to save video encoding, quality, bitrate and audio sett
 
 ### Export resources
 
-Choose **Export…** on **Import & Export**. The dialog lists your personal resources as saved when it opened, with nothing selected. To share draft edits, save them before opening the dialog. Choose a category on the left to browse styles, effect scripts, characters or encoding presets. The right pane shows only that category. Switching categories keeps your selections.
+Choose **Export…** on **Import & Export**. The dialog lists your personal resources as saved when it opened, with nothing selected. To share draft edits, save them before opening the dialog. Choose a category on the left to browse styles, effect scripts, effect blocks, characters or encoding presets. The right pane shows only that category. Switching categories keeps your selections.
 
 In **Voices**, expand a character to select individual samples and model versions. Characters without samples or models are marked **Profile only**. Selecting one exports the character profile as a single item. Use the start and end times to distinguish samples with the same filename. When the ranges are identical or missing, use the sample numbers. Exporting directly from a sample or model’s actions menu brings that item into view and selects it.
 
@@ -123,11 +123,11 @@ Choose **Selected items** on the left to temporarily clear the search and review
 
 Model-only exports contain the character profile and voiceprints used for recognition. They omit recordings, recording sources, extractor weights, caches and the local version selection. Share voiceprints only with people you trust.
 
-The default **Library package (.aegilibrary)** stores the selected resources in library order. Packages with models or partial character selections use v6, and the equivalent individual voice files use v3. Full sample-only exports with recording sources use v5 and v2 respectively. Other packages use v4 if they include encoding presets, v3 if they include characters, or v2 for styles and scripts alone.
+The default **Library package (.aegilibrary)** stores the selected resources in library order. Packages with reusable blocks use v7. Otherwise, packages with models or partial character selections use v6, and the equivalent individual voice files use v3. Full sample-only exports with recording sources use v5 and v2 respectively. Other packages use v4 if they include encoding presets, v3 if they include characters, or v2 for styles and scripts alone.
 
 When sharing samples, the export includes the original filename and any recorded time range. Local folders stay private. Recipients need a client that supports the package version.
 
-**Individual files** writes one file per resource. Each style uses `.aegistyles`, each script `.aegieffect`, each character with the selected samples and versions `.aegivoice`, and each preset `.aegiexports`. A character with no recordings or models exports as a profile alone. Choose **Export selected**. Select a file for a package or a single item, or a folder for several individual files.
+**Individual files** writes one file per resource. Each style uses `.aegistyles`, each script `.aegieffect`, each reusable block `.aegiblock`, each character with the selected samples and versions `.aegivoice`, and each preset `.aegiexports`. A character with no recordings or models exports as a profile alone. Choose **Export selected**. Select a file for a package or a single item, or a folder for several individual files.
 
 Style exports include the complete font family by default, including its weights and italics. Enable **Exclude fonts** to export only style parameters while retaining font names and variants; this also works when source fonts are unavailable. The option applies to individual style files and library packages, when you select a style. The destination computer must provide the required fonts; importing a package without fonts leaves its installed fonts unchanged.
 

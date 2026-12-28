@@ -1,5 +1,6 @@
-using System.Collections.Immutable;
 using AegiNext.Application.EffectDesigns;
+using AegiNext.Application.Presets;
+using AegiNext.Desktop.Editing;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.I18n;
 using Avalonia;
@@ -12,17 +13,26 @@ using Avalonia.Threading;
 using AegiNext.Desktop.EffectLibrary.Effects;
 using Avalonia.VisualTree;
 using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.Styling;
 using Avalonia.Controls.Templates;
 using Avalonia.Automation;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-internal sealed partial class EffectDesignerWindow
+internal sealed partial class EffectDesignerView
 {
-    private static Button ActionButton(string label, Action run)
+    private static Button ActionButton(string label, Action run, string? icon = null)
     {
-        var button = new Button { Content = label, Classes = { "designer" } };
+        var button = new Button
+        {
+            Classes = { "designer" },
+            Content = icon == null ? label : new IconText { IconKey = icon, Text = label }
+        };
+        if (icon != null)
+        {
+            AutomationProperties.SetName(button, label);
+        }
         button.Click += (_, _) => run();
         return button;
     }
@@ -68,7 +78,7 @@ internal sealed partial class EffectDesignerWindow
         var button = ActionButton(label, () => Place(factory()));
         button.Classes.Add("tile");
         button.ContentTemplate = new FuncDataTemplate<string>((text, _) =>
-            new IconText { Text = text ?? "", IconKey = "EffectBlock." + kind });
+            new IconText { Text = text, IconKey = "EffectBlock." + kind });
         AutomationProperties.SetName(button, label);
         button.HorizontalAlignment = HorizontalAlignment.Stretch;
         button.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -90,7 +100,7 @@ internal sealed partial class EffectDesignerWindow
         button.AddHandler(PointerMovedEvent, (_, e) =>
         {
             var point = e.GetPosition(canvas);
-            if (pressed == e.Pointer && e.Pointer.Captured == button &&
+            if (ReferenceEquals(pressed, e.Pointer) && ReferenceEquals(e.Pointer.Captured, button) &&
                 (held != null || ((Vector)(point - start)).Length > 5))
             {
                 held ??= factory();
@@ -151,29 +161,77 @@ internal sealed partial class EffectDesignerWindow
         return menu;
     }
 
+    private void RenameClick(object? sender, RoutedEventArgs e) => Rename();
+
+    internal void Rename() => _ = Guard(RenameWorkAsync);
+
+    private async Task RenameWorkAsync()
+    {
+        FinishInput();
+        var document = Work;
+        var result = await ShowMessageBox.InputString(new()
+        {
+            Owner = HostWindow,
+            TitleProvider = () => L("Rename"),
+            LabelProvider = () => L("WorkName"),
+            Value = document.Name,
+            MaxLength = LibraryEntryName.MAX_LENGTH,
+            RejectBlank = true,
+            RejectControlCharacters = true,
+            Trim = true,
+            OnValidation = value => LibraryEntryName.IsAvailable(value, scriptEditor != null
+                ? scriptEditor.Effects.Where(item => item.Id != document.WorkId).Select(item => item.Name)
+                : context.EffectLibrary.Snapshot.Effects.Presets.Where(item => item.Id != document.WorkId).Select(item => item.Name)),
+            ValidationErrorKey = "Settings.LibraryNameInvalid"
+        });
+        if (closed || Work.WorkId != document.WorkId || Work.Name != document.Name ||
+            result.Value is not { } name || name == document.Name)
+        {
+            return;
+        }
+        Session.Edit(Work with { Name = name });
+        Refresh();
+    }
+
+    private static Button InspectorAction(string name, string label, string icon, Action run)
+    {
+        var button = new Button
+        {
+            Name = name, Classes = { "icon-button", "inspector-action" },
+            Content = new IconText { IconKey = icon, Text = label, ShowText = false }
+        };
+        AutomationProperties.SetName(button, label);
+        ToolTip.SetTip(button, label);
+        button.Click += (_, _) => run();
+        return button;
+    }
+
     private void Inspector()
     {
         var panel = Part<StackPanel>("Inspector");
         panel.Children.Clear();
-        var row = new WrapPanel();
-        panel.Children.Add(row);
         if (Session.Selected is not { } node)
         {
             panel.Children.Add(Heading(L("Select")));
             return;
         }
+        var row = new Grid { ColumnDefinitions = new("*,Auto"), ColumnSpacing = 8 };
+        panel.Children.Add(row);
         row.Children.Add(new TextBlock
         {
             Text = BlockPalette.Label(node.Kind), Classes = { "heading" },
-            VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 10, 0)
+            TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
         });
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        Grid.SetColumn(actions, 1);
+        row.Children.Add(actions);
         if (node.IsContainer() && node.Id != Root)
         {
-            row.Children.Add(ActionButton(L("Child"), () => Enter(node.Id)));
+            actions.Children.Add(InspectorAction("ChildCanvas", L("Child"), "ChildCanvas", () => Enter(node.Id)));
         }
         if (node.Kind is not ("effect" or "short-clip"))
         {
-            row.Children.Add(ActionButton(L("Delete"), Delete));
+            actions.Children.Add(InspectorAction("DeleteBlock", L("Delete"), "Delete", Delete));
         }
         var line = new TextBox { Name = "BlockText", Text = node.Text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false };
         line.TextChanged += (_, _) =>
@@ -212,7 +270,7 @@ internal sealed partial class EffectDesignerWindow
                 e.Handled = true;
             }
         };
-        AddVersionControls(node, panel);
+        AddBlockInputs(node, panel);
         AddFormulaControls(node, panel);
         panel.Children.Add(Heading(node.Kind == "group" ? L("BlockName") : L("Directive")));
         panel.Children.Add(line);
@@ -238,48 +296,68 @@ internal sealed partial class EffectDesignerWindow
     {
         await Guard(async () =>
         {
-            if (!await Session.FlushAsync())
-            {
-                return;
-            }
+            FinishInput();
+            await Session.FlushAsync();
+            await context.RunEffectOperationAsync(() => context.EffectLibrary.RefreshAsync(), reportError: false);
             var list = new StackPanel { Spacing = 6 };
             var dialog = Dialog(L("Works"), list);
-            var choices = await Session.Store.ListAsync();
-            void Add(string label, Func<Task<EffectDesignDocument>> open)
+            void Add(string label, Func<EffectDesignDocument> open, string? icon = null)
             {
-                var button = ActionButton(label, () => dialog.Close(open));
+                var button = ActionButton(label, () => dialog.Close(open), icon);
                 button.HorizontalAlignment = HorizontalAlignment.Stretch;
                 button.HorizontalContentAlignment = HorizontalAlignment.Left;
                 list.Children.Add(button);
             }
-            Add("+  " + L("New"), () => Task.FromResult(EffectDesignerSession.NewWork()));
-            list.Children.Add(Heading(L("Works")));
-            foreach (var work in choices)
+            void Populate(object? _, EventArgs __)
             {
-                Add(work.Name, () => Session.Store.LoadAsync(work.WorkId));
+                list.Children.Clear();
+                Add(L("New"), () => Session.AsPersonalCopy(EffectDesignerSession.NewWork()), "Add");
+                var presets = context.EffectLibrary.Snapshot.Effects.Presets;
+                if (!presets.IsEmpty)
+                {
+                    list.Children.Add(Heading(Localization.Get("EffectLibrary.MyScripts")));
+                    foreach (var item in presets)
+                    {
+                        Add(item.Name, () =>
+                        {
+                            var latest = context.EffectLibrary.Snapshot.Effects.Presets.FirstOrDefault(p => p.Id == item.Id)
+                                ?? throw new InvalidOperationException(L("Deleted"));
+                            return EffectDesignerSession.FromPreset(latest);
+                        });
+                    }
+                }
+                list.Children.Add(Heading(Localization.Get("EffectLibrary.BuiltIn")));
+                foreach (var template in BuiltinEffectScripts.Templates)
+                {
+                    var label = Localization.Get(EffectScriptLibraryItem.BuiltinNameKey(template.Script.Id));
+                    Add(label, () => Session.AsPersonalCopy(EffectDesignerSession.NewWork(template.Source, label)));
+                }
             }
-            foreach (var damaged in await Session.Store.ListDamagedAsync())
+
+            Populate(null, EventArgs.Empty);
+            context.EffectsChanged += Populate;
+            try
             {
-                Add(L("RestoreCopy") + " · " + damaged.ToString("N")[..8], () => Session.Store.RecoverCopyAsync(damaged));
+                var load = await dialog.ShowDialog<Func<EffectDesignDocument>?>(HostWindow);
+                if (load == null || (Session.Dirty && !await ConfirmDiscardAsync()))
+                {
+                    return;
+                }
+                var work = load();
+                var preset = context.EffectLibrary.Snapshot.Effects.Presets.FirstOrDefault(item => item.Id == work.WorkId);
+                OpenDocument(work, preset);
             }
-            list.Children.Add(Heading(L("Examples")));
-            foreach (var template in BuiltinEffectScripts.Templates)
+            finally
             {
-                var label = Localization.Get(EffectScriptLibraryItem.BuiltinNameKey(template.Script.Id));
-                Add(label, () => Task.FromResult(EffectDesignerSession.NewWork(template.Source, label)));
-            }
-            var load = await dialog.ShowDialog<Func<Task<EffectDesignDocument>>?>(this);
-            if (load != null)
-            {
-                OpenDocument(await load());
+                context.EffectsChanged -= Populate;
             }
         });
     }
 
-    internal void OpenDocument(EffectDesignDocument work)
+    internal void OpenDocument(EffectDesignDocument work, EffectScriptPreset? preset = null)
     {
         path.Clear();
-        Session.Open(work);
+        Session.Open(work, preset);
         canvas.Center();
         Palette();
         Refresh();

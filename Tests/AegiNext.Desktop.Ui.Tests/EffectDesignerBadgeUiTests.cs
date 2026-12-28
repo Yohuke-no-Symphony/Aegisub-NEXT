@@ -37,7 +37,7 @@ public sealed class EffectDesignerBadgeUiTests
             Dispatcher.UIThread.RunJobs();
             UiTestActions.Click(window, "Add_rise");
             UiTestActions.Click(window, "Add_scale");
-            var canvas = window.FindControl<BlockCanvas>("Blocks")!;
+            var canvas = window.Editor.FindControl<BlockCanvas>("Blocks")!;
             var endpoints = window.Session.Document.Nodes.Walk().Where(n =>
                 n.Kind == "at" && n.Text.StartsWith("at 1 ", StringComparison.Ordinal)).ToArray();
             Assert.Equal(2, endpoints.Length);
@@ -78,7 +78,7 @@ public sealed class EffectDesignerBadgeUiTests
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
             Dispatcher.UIThread.RunJobs();
-            var input = Assert.IsType<TextBox>(Assert.Single(window.FindControl<Canvas>("FieldLayer")!.Children));
+            var input = Assert.IsType<TextBox>(Assert.Single(window.Editor.FindControl<Canvas>("FieldLayer")!.Children));
             Assert.True(input.IsFocused);
             var badge = Assert.IsType<Border>(input.InnerLeftContent);
             var origin = badge.TranslatePoint(default, canvas)!.Value;

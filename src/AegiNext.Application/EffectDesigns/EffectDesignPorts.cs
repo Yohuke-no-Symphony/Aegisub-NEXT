@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using AegiNext.Core.Effects;
 
 namespace AegiNext.Application.EffectDesigns;
@@ -7,8 +6,7 @@ public static class EffectDesignPorts
 {
     public static EffectDesignNode Change(EffectDesignNode group, BlockPort port, string value)
     {
-        var index = Array.FindIndex(group.Ports.ToArray(), p => p.PortId == port.PortId);
-        if (index < 0 || !group.Children.Walk().Any(n => n.Id == port.NodeId))
+        if (!group.Ports.Contains(port) || !group.Children.Walk().Any(n => n.Id == port.NodeId))
         {
             throw new InvalidOperationException("This block input is no longer connected.");
         }
@@ -27,7 +25,7 @@ public static class EffectDesignPorts
             }
             return n with { Text = text };
         });
-        return group with { Children = children, Ports = group.Ports.SetItem(index, port with { Value = value }) };
+        return group with { Children = children };
     }
 
     public static EffectDesignNode Defaults(EffectDesignNode group)
@@ -37,12 +35,5 @@ public static class EffectDesignPorts
             group = Change(group, port, port.DefaultValue);
         }
         return group;
-    }
-
-    public static bool IsModified(EffectDesignNode group, BlockVersion version)
-    {
-        return group.Text != version.Name ||
-            EffectDesignScript.ExportUnchecked(group.Children) != EffectDesignScript.ExportUnchecked(version.Nodes) ||
-            !group.Children.Walk().Select(n => n.VersionId).SequenceEqual(version.Nodes.Walk().Select(n => n.VersionId));
     }
 }

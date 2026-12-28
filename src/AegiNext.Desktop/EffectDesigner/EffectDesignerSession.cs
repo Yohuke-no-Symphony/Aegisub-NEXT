@@ -1,12 +1,14 @@
 using System.Collections.Immutable;
 using AegiNext.Application.EffectDesigns;
+using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Startup;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-internal sealed class EffectDesignerSession : ObservableObject
+internal sealed partial class EffectDesignerSession : ObservableObject
 {
     private EffectDesignHistory history;
     private readonly SemaphoreSlim writing = new(1, 1);
@@ -14,39 +16,56 @@ internal sealed class EffectDesignerSession : ObservableObject
     private long saved;
     private string? error;
     private string? commandStatus;
+    private string? saveError;
     private bool saving;
+    private readonly DesktopApplicationContext context;
+    private readonly bool embedded;
     private Guid? problem;
 
-    internal EffectDesignerSession(EffectDesignStore store, EffectDesignDocument document)
+    internal EffectDesignerSession(EffectDesignDocument document,
+        DesktopApplicationContext context, bool embedded)
     {
-        Store = store;
-        history = new(document);
+        this.context = context;
+        this.embedded = embedded;
+        history = new(embedded ? document : AsPersonalCopy(document));
         Validate();
     }
 
     internal static EffectDesignDocument NewWork(string? source = null, string? name = null)
     {
-        var nodes = source == null ? BlockPalette.Blank() : EffectDesignScript.Import(source);
+        var id = Guid.NewGuid();
+        var script = source != null && BuiltinEffectScripts.Templates.Any(template => template.Source == source)
+            ? EffectDesignScript.WithPersonalId(source, id)
+            : source;
+        var nodes = script == null ? BlockPalette.Blank() : EffectDesignScript.Import(script);
         return new()
         {
+            WorkId = id,
             Name = name ?? Localization.Get("EffectDesigner.Untitled"),
             Nodes = nodes,
             SelectedId = source == null ? nodes[2].Children[^1].Id : nodes.FirstOrDefault(x => x.Kind is "scope" or "if" or "for")?.Id
         };
     }
 
-    public EffectDesignStore Store { get; }
     public EffectDesignDocument Document => history.Current;
     public EffectDesignNode? Selected => Document.Nodes.Walk().FirstOrDefault(x => x.Id == Document.SelectedId);
     public bool CanUndo => history.CanUndo;
     public bool CanRedo => history.CanRedo;
-    public bool CanRun => error == null;
+    private bool HasValidationError => error != null || !Document.Drafts.IsEmpty;
+    internal bool NeedsAction => !HasValidationError && ValidSource == null;
+    public bool CanRun => !HasValidationError && ValidSource != null;
+    public bool CanFold => Document.Nodes.Walk().Any(node => node.IsContainer());
+    public string FoldLabel => Localization.Get(Document.Collapsed.IsEmpty ? "EffectDesigner.CollapseAll" : "EffectDesigner.ExpandAll");
+    public string FoldIcon => Document.Collapsed.IsEmpty ? "CollapseAll" : "ExpandAll";
     public bool HasIssue => problem.HasValue;
+    public bool HasError => saveError != null || HasValidationError;
     public Guid? Problem => problem;
     public bool Dirty => saved != revision;
     public string SaveStatus => Localization.Get(saving ? "EffectDesigner.Saving" : Dirty
-        ? "EffectDesigner.Modified" : Document.Revision == Guid.Empty ? "EffectDesigner.Unsaved" : "EffectDesigner.Saved");
-    public string Status => commandStatus ?? error ?? Localization.Get("EffectDesigner.Valid");
+        ? "EffectDesigner.Modified" : SavedPreset == null ? "EffectDesigner.Unsaved" : "EffectDesigner.Synchronized");
+    public string SaveHint => $"{Localization.Get("Settings.Save")} · {SaveStatus}";
+    public string? Status => saveError != null ? Localization.Format("EffectDesigner.SaveFailed", saveError)
+        : commandStatus ?? (Document.Drafts.IsEmpty ? error : Localization.Get("EffectDesigner.DraftIssue"));
     public string? ValidSource { get; private set; }
     public event Action? Changed;
     public event Action? Validated;
@@ -59,12 +78,21 @@ internal sealed class EffectDesignerSession : ObservableObject
         OnPropertyChanged(nameof(Status));
     }
 
-    public void Open(EffectDesignDocument document)
+    public void Open(EffectDesignDocument document, EffectScriptPreset? preset = null)
     {
+        SavedPreset = preset;
         history = new(document);
         saved = revision = 0;
+        saveError = null;
         ValidSource = null;
         Refresh(false);
+    }
+
+    internal void ToggleAll()
+    {
+        Select(Document.SelectedId, Document.Collapsed.IsEmpty
+            ? [.. Document.Nodes.Walk().Where(node => node.IsContainer()).Select(node => node.Id)]
+            : []);
     }
 
     public void Select(Guid? id, ImmutableArray<Guid>? collapsed = null)
@@ -73,11 +101,12 @@ internal sealed class EffectDesignerSession : ObservableObject
         history.SetView(id, collapsed ?? Document.Collapsed);
         commandStatus = null;
         OnPropertyChanged(nameof(Status));
-        if ((Document.Revision != Guid.Empty || Dirty) && collapsed.HasValue)
+        if (!collapsed.HasValue)
         {
-            revision++;
-            Changed?.Invoke();
+            return;
         }
+        OnPropertyChanged(nameof(FoldLabel));
+        OnPropertyChanged(nameof(FoldIcon));
     }
 
     public void Edit(EffectDesignDocument document, string? field = null)
@@ -193,6 +222,7 @@ internal sealed class EffectDesignerSession : ObservableObject
         commandStatus = null;
         if (changed)
         {
+            saveError = null;
             revision++;
         }
         OnPropertyChanged(string.Empty);
@@ -208,22 +238,14 @@ internal sealed class EffectDesignerSession : ObservableObject
             if (Document.Drafts.Count != 0)
             {
                 problem = Document.Drafts.Keys.First();
-                error = Localization.Get("EffectDesigner.DraftIssue");
+                error = null;
             }
             else
             {
-                _ = EffectDesignBlocks.RequiredVersions(Document);
                 var source = EffectDesignScript.Export(Document.Nodes, out sourceMap);
-                if (Document.Nodes.Walk().Any(n => n.Kind == "segment") && !Document.Nodes.Walk().Any(n => n.Kind == "at"))
-                {
-                    ValidSource = null;
-                    error = Localization.Get("EffectDesigner.AddAction");
-                }
-                else
-                {
-                    ValidSource = source;
-                    error = null;
-                }
+                ValidSource = Document.Nodes.Walk().Any(n => n.Kind == "segment") && Document.Nodes.Walk().All(n => n.Kind != "at")
+                    ? null : source;
+                error = null;
                 problem = null;
             }
         }
@@ -235,41 +257,56 @@ internal sealed class EffectDesignerSession : ObservableObject
         }
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(HasIssue));
+        OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(Status));
         Validated?.Invoke();
     }
 
-    internal void AcceptReceipt(EffectDesignDocument document)
-    {
-        history.Saved(document);
-        OnPropertyChanged(string.Empty);
-    }
-
     public async Task<bool> FlushAsync(bool force = false)
     {
+        if (embedded)
+        {
+            return true;
+        }
         await writing.WaitAsync();
         try
         {
-            while (Dirty || (force && Document.Revision == Guid.Empty))
+            while (Dirty || force)
             {
+                if (HasValidationError)
+                {
+                    return false;
+                }
+                force = false;
                 saving = true;
                 OnPropertyChanged(nameof(SaveStatus));
+                OnPropertyChanged(nameof(SaveHint));
                 var pending = revision;
-                var receipt = await Store.SaveAsync(Document);
-                history.Saved(receipt);
+                await SaveScriptAsync();
                 saved = pending;
+                if (saveError != null)
+                {
+                    saveError = null;
+                    OnPropertyChanged(nameof(HasError));
+                    OnPropertyChanged(nameof(Status));
+                }
             }
             return true;
         }
         catch (Exception ex)
         {
-            Notify(Localization.Format("EffectDesigner.SaveFailed", ex.Message));
+            saveError = ex.Message;
+            OnPropertyChanged(nameof(HasError));
+            OnPropertyChanged(nameof(Status));
             return false;
         }
         finally
         {
             saving = false;
             OnPropertyChanged(nameof(SaveStatus));
+            OnPropertyChanged(nameof(SaveHint));
+            OnPropertyChanged(nameof(Dirty));
+            OnPropertyChanged(nameof(Document));
             writing.Release();
         }
     }

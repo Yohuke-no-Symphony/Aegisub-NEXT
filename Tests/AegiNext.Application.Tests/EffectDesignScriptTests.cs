@@ -8,6 +8,25 @@ namespace AegiNext.Application.Tests;
 public sealed class EffectDesignScriptTests
 {
     [Fact]
+    public void VisualEditsPreserveCommentsWhenAddingAndRemovingDirectives()
+    {
+        const string ORIGINAL = "# intro\neffect \"notes\" version 3\nshort-clip compress # policy\n" +
+            "scope sample current\n    # timing\n    segment enter fixed 100ms\n        at 0 opacity base # initial\n    end\nend";
+        var clean = EffectDesignScript.Export(EffectDesignScript.Import(ORIGINAL));
+        var extended = clean.Replace("at 0 opacity base", "at 0 opacity base\n        at 1 opacity 0", StringComparison.Ordinal);
+        var source = EffectDesignScript.PreserveFormatting(ORIGINAL, extended);
+        Assert.StartsWith("# intro\n", source);
+        Assert.Contains("short-clip compress # policy", source);
+        Assert.Contains("# timing", source);
+        Assert.Contains("at 0 opacity base # initial", source);
+        Assert.Equal(extended, EffectDesignScript.Export(EffectDesignScript.Import(source)));
+        var removed = extended.Replace("        at 0 opacity base\n", "", StringComparison.Ordinal);
+        var updated = EffectDesignScript.PreserveFormatting(source, removed);
+        Assert.Contains("# initial", updated);
+        Assert.Equal(removed, EffectDesignScript.Export(EffectDesignScript.Import(updated)));
+    }
+
+    [Fact]
     public void EveryBuiltinRoundTripsWithAndWithoutTimingAndRetainsCompiledKeyframes()
     {
         foreach (var template in BuiltinEffectScripts.Templates)

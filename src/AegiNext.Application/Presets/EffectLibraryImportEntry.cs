@@ -1,3 +1,4 @@
+using AegiNext.Application.EffectDesigns;
 using AegiNext.Core.Presets;
 using System.Collections.Immutable;
 using AegiNext.Core.Fonts;
@@ -13,6 +14,7 @@ internal sealed record EffectLibraryImportEntry
     internal ImmutableArray<SubtitleFormatDiagnostic> Diagnostics { get; init; } = [];
     internal EffectLibraryItemKind Kind { get; init; }
     internal SubtitleStylePreset? Style { get; init; }
+    internal EffectBlock? Block { get; init; }
     internal EffectScriptPreset? Effect { get; init; }
     internal SpeakerVoiceProfile? Voice { get; init; }
     internal VideoExportPreset? ExportPreset { get; init; }
@@ -21,5 +23,5 @@ internal sealed record EffectLibraryImportEntry
     internal Guid? ExternalId { get; init; }
     internal string? DslId { get; init; }
     internal string SourceName { get; init; } = string.Empty;
-    internal string Name => Style?.Name ?? Effect?.Name ?? ExportPreset?.Name ?? Voice!.Speaker.Name;
+    internal string Name => Style?.Name ?? Effect?.Name ?? Block?.Name ?? ExportPreset?.Name ?? Voice!.Speaker.Name;
 }

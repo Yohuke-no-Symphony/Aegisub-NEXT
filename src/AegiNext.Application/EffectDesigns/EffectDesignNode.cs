@@ -16,9 +16,7 @@ public sealed record EffectDesignNode
 
     public ImmutableArray<EffectDesignNode> Alternative { get; init; } = [];
 
-    public Guid? VersionId { get; init; }
-
-    public Guid? OriginId { get; init; }
+    public string Color { get; init; } = "";
 
     public ImmutableArray<BlockPort> Ports { get; init; } = [];
 }

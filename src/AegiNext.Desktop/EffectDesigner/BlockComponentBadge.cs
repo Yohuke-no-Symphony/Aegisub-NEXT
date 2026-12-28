@@ -6,14 +6,18 @@ using Avalonia.Media.Immutable;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-internal static class BlockComponentBadge
+internal readonly record struct BlockComponentBadge(string Label, double Width, IBrush Background)
 {
-    internal const double WIDTH = 21;
-    private static readonly IBrush coral = new ImmutableSolidColorBrush(Color.Parse("#FFAD9D"));
-    private static readonly IBrush mint = new ImmutableSolidColorBrush(Color.Parse("#88DEBE"));
-    private static readonly IBrush blue = new ImmutableSolidColorBrush(Color.Parse("#9DCBFF"));
-    private static readonly IBrush neutral = new ImmutableSolidColorBrush(Color.Parse("#D9DEEB"));
-    internal static IBrush Ink { get; } = new ImmutableSolidColorBrush(Color.Parse("#172032"));
+    internal const double FONT_SIZE = 11;
+    internal const double AXIS_WIDTH = 21;
+    private static readonly IBrush coral = new ImmutableSolidColorBrush(Color.Parse("#804F4A"));
+    private static readonly IBrush mint = new ImmutableSolidColorBrush(Color.Parse("#296858"));
+    private static readonly IBrush blue = new ImmutableSolidColorBrush(Color.Parse("#345E90"));
+    private static readonly IBrush neutral = new ImmutableSolidColorBrush(Color.Parse("#505A72"));
+    internal static IBrush Ink { get; } = new ImmutableSolidColorBrush(Color.Parse("#DFE7F4"));
+
+    internal static IBrush ParameterFor(Color hue) => new ImmutableSolidColorBrush(Color.FromRgb(
+        (byte)(hue.R * .84), (byte)(hue.G * .84), (byte)(hue.B * .84)));
 
     internal static IBrush ColorFor(string component) => component switch
     {
@@ -23,16 +27,17 @@ internal static class BlockComponentBadge
         _ => neutral
     };
 
-    internal static Border Create(string component) => new()
+    internal Border Create() => new()
     {
-        Width = WIDTH,
+        Width = Width,
         Height = 24,
-        Background = ColorFor(component),
+        Background = Background,
         CornerRadius = new CornerRadius(4, 0, 0, 4),
         IsHitTestVisible = false,
         Child = new TextBlock
         {
-            Text = component, Foreground = Ink, FontSize = 11, FontWeight = FontWeight.SemiBold,
+            Text = Label, Foreground = Ink, FontSize = FONT_SIZE, TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(4, 0),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         }
     };

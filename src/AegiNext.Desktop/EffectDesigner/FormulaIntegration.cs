@@ -9,7 +9,7 @@ using static AegiNext.Desktop.EffectDesigner.BlockFields;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-internal sealed partial class EffectDesignerWindow
+internal sealed partial class EffectDesignerView
 {
     private Guid? inlineFrame;
     private (Guid Node, int Index) currentFormula;
@@ -18,7 +18,7 @@ internal sealed partial class EffectDesignerWindow
     {
         if (node.Kind == "group")
         {
-            if (node.VersionId != null || node.Children.IsEmpty || node.Children.Any(n => n.Kind != "at"))
+            if (!node.Ports.IsEmpty || node.Children.IsEmpty || node.Children.Any(n => n.Kind != "at"))
             {
                 return;
             }
@@ -271,6 +271,7 @@ internal sealed partial class EffectDesignerWindow
         {
             if (input.SelectedIndex is var selected && selected >= 0 && selected != index)
             {
+                index = selected;
                 change(keys[selected]);
             }
         };

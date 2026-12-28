@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using AegiNext.Application.EffectDesigns;
 using AegiNext.Application.Fonts;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Fonts;
@@ -141,6 +142,11 @@ public static class EffectLibraryPackageStore
         cancellationToken.ThrowIfCancellationRequested();
         _ = SubtitleStylePresetMetadataStore.Serialize(package.Styles);
         _ = EffectScriptPresetStore.Serialize(package.Effects);
+        EffectBlockStore.ValidateCollection(package.Blocks);
+        if (kind != EffectLibraryArchiveKind.LIBRARY && !package.Blocks.IsEmpty)
+        {
+            throw new InvalidDataException("Only a resource package may include reusable effect blocks.");
+        }
         VideoExportPresetValidator.Validate(package.ExportPresets);
         if (kind != EffectLibraryArchiveKind.LIBRARY && !package.ExportPresets.Presets.IsEmpty)
         {
@@ -174,6 +180,15 @@ public static class EffectLibraryPackageStore
             var bytes = EffectScriptPresetStore.SerializePreset(preset);
             files.Add(path, bytes);
             effects.Add(new() { Path = path, Sha256 = Digest(bytes) });
+        }
+        var blocks = ImmutableArray.CreateBuilder<EffectLibraryPackageFile>();
+        foreach (var block in package.Blocks)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var path = $"blocks/{block.Id:N}{EffectBlockStore.EXTENSION}";
+            var bytes = EffectBlockStore.Serialize(block);
+            files.Add(path, bytes);
+            blocks.Add(new() { Path = path, Sha256 = Digest(bytes) });
         }
         var exports = ImmutableArray.CreateBuilder<EffectLibraryPackageFile>();
         foreach (var preset in package.ExportPresets.Presets)
@@ -209,6 +224,7 @@ public static class EffectLibraryPackageStore
         {
             Version = kind switch
             {
+                EffectLibraryArchiveKind.LIBRARY when blocks.Count > 0 => 7,
                 EffectLibraryArchiveKind.VOICE when extended => 3,
                 EffectLibraryArchiveKind.LIBRARY when extended => 6,
                 EffectLibraryArchiveKind.VOICE when hasOrigins => 2,
@@ -219,6 +235,7 @@ public static class EffectLibraryPackageStore
             },
             Format = ArchiveFormat(kind),
             Styles = styles.ToImmutable(), Effects = effects.ToImmutable(),
+            Blocks = blocks.Count == 0 ? default : blocks.ToImmutable(),
             ExportPresets = exports.Count == 0 ? default : exports.ToImmutable(),
             IncludesFonts = package.IncludesFonts,
             FontFamilies = package.IncludesFonts ? PrivateFontFiles.References(package.FontFamilies) : [],
@@ -312,6 +329,15 @@ public static class EffectLibraryPackageStore
                 }
                 effects.Add(preset);
             }
+            var blocks = ImmutableArray.CreateBuilder<EffectBlock>();
+            if (!manifest.Blocks.IsDefault)
+            {
+                foreach (var file in manifest.Blocks)
+                {
+                    var content = ReadReferenced(entries, referenced, file, "blocks/", EffectBlockStore.EXTENSION, cancellationToken);
+                    blocks.Add(EffectBlockStore.Deserialize(content, PathIdentity(file.Path, "blocks/", EffectBlockStore.EXTENSION)));
+                }
+            }
             var exports = ImmutableArray.CreateBuilder<VideoExportPreset>();
             if (!manifest.ExportPresets.IsDefault)
             {
@@ -358,6 +384,12 @@ public static class EffectLibraryPackageStore
             }
             var expectOrigins = kind == EffectLibraryArchiveKind.VOICE ? manifest.Version == 2 : manifest.Version == 5;
             var extended = kind == EffectLibraryArchiveKind.VOICE ? manifest.Version == 3 : manifest.Version == 6;
+            if (manifest.Version == 7 && !manifest.Voices.IsDefaultOrEmpty)
+            {
+                extended = manifest.Voices[0] is { Models.IsDefault: false };
+                expectOrigins = manifest.Voices.Any(voice => voice is { Samples.IsDefault: false } &&
+                    voice.Samples.Any(sample => sample?.Origin is not null));
+            }
             var voices = ReadVoices(manifest.Voices, expectOrigins, extended, entries, referenced, cancellationToken);
             if (entries.Count != referenced.Count)
             {
@@ -367,6 +399,7 @@ public static class EffectLibraryPackageStore
             {
                 Styles = new() { Presets = styles.ToImmutable() },
                 Effects = new() { Presets = effects.ToImmutable() },
+                Blocks = blocks.ToImmutable(),
                 ExportPresets = new() { Presets = exports.ToImmutable() },
                 IncludesFonts = manifest.IncludesFonts,
                 FontFamilies = families.ToImmutable(),
@@ -387,6 +420,7 @@ public static class EffectLibraryPackageStore
     private static bool MatchesArchiveKind(EffectLibraryPackageManifest manifest, EffectLibraryArchiveKind kind) => kind switch
     {
         _ when manifest.Version < 4 && !manifest.ExportPresets.IsDefault => false,
+        _ when manifest.Version < 7 && !manifest.Blocks.IsDefault => false,
         EffectLibraryArchiveKind.STYLES => manifest.Version == 1 && manifest.Effects.IsEmpty && manifest.Voices.IsDefault,
         EffectLibraryArchiveKind.VOICE => manifest.Version is 1 or 2 or 3 && !manifest.Voices.IsDefault && manifest.Voices.Length == 1 &&
             manifest.Styles.IsEmpty && manifest.Effects.IsEmpty && !manifest.IncludesFonts,
@@ -396,6 +430,8 @@ public static class EffectLibraryPackageStore
             3 => !manifest.Voices.IsDefaultOrEmpty,
             4 => !manifest.ExportPresets.IsDefaultOrEmpty,
             5 or 6 => !manifest.Voices.IsDefaultOrEmpty && (manifest.ExportPresets.IsDefault || !manifest.ExportPresets.IsEmpty),
+            7 => !manifest.Blocks.IsDefaultOrEmpty && manifest.Blocks.Length <= EffectBlockStore.MAXIMUM_COUNT &&
+                (manifest.Voices.IsDefault || !manifest.Voices.IsEmpty) && (manifest.ExportPresets.IsDefault || !manifest.ExportPresets.IsEmpty),
             _ => false
         }
     };
@@ -508,6 +544,11 @@ public static class EffectLibraryPackageStore
         {
             _ = PathIdentity(name, "styles/", ".json");
             return SubtitleStylePresetMetadataStore.MAXIMUM_FILE_BYTES;
+        }
+        if (name.StartsWith("blocks/", StringComparison.Ordinal))
+        {
+            _ = PathIdentity(name, "blocks/", EffectBlockStore.EXTENSION);
+            return EffectBlockStore.MAXIMUM_FILE_BYTES;
         }
         if (name.StartsWith("exports/", StringComparison.Ordinal))
         {

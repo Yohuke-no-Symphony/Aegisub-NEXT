@@ -9,4 +9,5 @@ internal sealed record BlockField(
     Func<string, string> Replace)
 {
     public string? Component { get; init; }
+    public bool HasCustomOption => Options is [.., ""];
 }

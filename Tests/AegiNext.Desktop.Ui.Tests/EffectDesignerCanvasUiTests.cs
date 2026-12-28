@@ -26,7 +26,7 @@ public sealed class EffectDesignerCanvasUiTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             var session = window.Session;
-            var canvas = window.FindControl<BlockCanvas>("Blocks")!;
+            var canvas = window.Editor.FindControl<BlockCanvas>("Blocks")!;
             UiTestActions.Click(window, "Add_if");
             var branchId = session.Selected!.Id;
             EffectDesignNode Branch() => session.Document.Nodes.Walk().Single(n => n.Id == branchId);
@@ -73,7 +73,7 @@ public sealed class EffectDesignerCanvasUiTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             var session = window.Session;
-            var canvas = window.FindControl<BlockCanvas>("Blocks")!;
+            var canvas = window.Editor.FindControl<BlockCanvas>("Blocks")!;
             Assert.True(canvas.Bounds.Width > 300);
             Assert.True(canvas.Appearance.ShowGrid);
             var settings = canvas.Appearance with { BackgroundColor = "#182533", GridSpacing = 32, ShowGrid = false };
@@ -85,7 +85,7 @@ public sealed class EffectDesignerCanvasUiTests
                 UiTestActions.Click(window, window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Add_" + key));
             }
             Assert.False(session.CanRun);
-            Assert.False(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PublishDesign").IsEnabled);
+            Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(), b => b.Name is "PublishDesign" or "BlockVersions");
             Add("rise");
             Assert.True(session.CanRun, session.Status);
             Assert.Contains("offset(0, -20)", session.ValidSource);
@@ -93,7 +93,7 @@ public sealed class EffectDesignerCanvasUiTests
             Assert.True(session.CanRun, session.Status);
             Assert.Contains("factor(1.25, 1.25)", session.ValidSource);
             var segment = session.Document.Nodes.Walk().Single(n => n.Kind == "segment");
-            var menu = window.CreateInsertMenu(new(segment.Id, false, 0));
+            var menu = window.Editor.CreateInsertMenu(new(segment.Id, false, 0));
             menu.Open(canvas);
             Dispatcher.UIThread.RunJobs();
             Assert.True(menu.IsOpen);
@@ -126,8 +126,8 @@ public sealed class EffectDesignerCanvasUiTests
             window.MouseUp(start + new Point(35, 29), MouseButton.Left);
             Assert.Equal(before, session.Document.Nodes);
             Assert.True(await window.FlushAsync());
-            var saved = await session.Store.LoadAsync(session.Document.WorkId);
-            Assert.Equal(session.ValidSource, EffectDesignScript.Export(saved.Nodes));
+            var saved = Assert.Single(application.EffectLibrary.Snapshot.Effects.Presets);
+            Assert.Equal(session.ValidSource, saved.Source);
             Assert.False(session.Dirty);
         }
         finally

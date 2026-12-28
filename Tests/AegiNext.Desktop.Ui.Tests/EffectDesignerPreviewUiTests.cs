@@ -108,59 +108,6 @@ public sealed class EffectDesignerPreviewUiTests
         }
     }
 
-    [AvaloniaFact]
-    public async Task ComparisonViewsKeepTheSameNormalizedPositionWithoutStartingTheirOwnClock()
-    {
-        using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
-        await using var application = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
-        await application.Initialization;
-        using var left = new EffectDesignerPreview();
-        using var right = new EffectDesignerPreview();
-        var window = new Window
-        {
-            Width = 330, Height = 380,
-            Content = new StackPanel { Children = { left, right } }
-        };
-        try
-        {
-            foreach (var view in new[] { left, right })
-            {
-                view.UseComparisonMode();
-                view.Initialize(null, application);
-                view.SeekFraction(0.25);
-            }
-            left.UpdateSource(BuiltinEffectScripts.Get("fade-in").Source);
-            right.UpdateSource(BuiltinEffectScripts.Get("letter-bounce").Source);
-            window.Show();
-            foreach (var view in new[] { left, right })
-            {
-                await PresentAsync(view);
-                Assert.False(view.Snapshot.IsPlaying);
-                Assert.Equal(new MediaTime(1, 2), view.Snapshot.Position);
-                Assert.False(view.FindControl<Slider>("DesignerPreviewPosition")!.IsEffectivelyVisible);
-                Assert.False(view.FindControl<TextBox>("DesignerPreviewText")!.IsEffectivelyVisible);
-                view.SeekFraction(0.75);
-            }
-            right.UpdateSource(BuiltinEffectScripts.Get("fade-in").Source);
-            await PresentAsync(right);
-            await PresentAsync(left);
-            Assert.Equal(new MediaTime(3, 2), left.Snapshot.Position);
-            Assert.Equal(left.Snapshot.Position, right.Snapshot.Position);
-            left.SeekFraction(1);
-            Assert.Equal(new MediaTime(47, 24), left.Snapshot.Position);
-            right.UpdateSource("invalid");
-            Assert.NotNull(Assert.IsType<EffectDesignerPreviewViewModel>(right.DataContext).Error);
-            Assert.Null(right.Snapshot.Request);
-        }
-        finally
-        {
-            window.Close();
-            left.Dispose();
-            right.Dispose();
-            await Task.WhenAll(left.DisposalCompletion, right.DisposalCompletion);
-        }
-    }
-
     [AvaloniaTheory]
     [InlineData("zh-CN", 320, 1.0, false)]
     [InlineData("en-US", 352, 1.5, true)]

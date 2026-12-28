@@ -52,7 +52,7 @@ internal static class EffectLibraryManifestStore
                 throw new JsonException("The effect library manifest must be a JSON object.");
             }
             RejectDuplicateKeys(document.RootElement);
-            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is < 1 or > 6)
+            if (!document.RootElement.TryGetProperty("version", out var version) || !version.TryGetInt32(out var number) || number is < 1 or > 7)
             {
                 throw new InvalidDataException("The effect library manifest version is invalid.");
             }
@@ -86,9 +86,10 @@ internal static class EffectLibraryManifestStore
 
     private static void Validate(EffectLibraryManifest manifest)
     {
-        if (manifest.Version is < 2 or > 6 || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
+        if (manifest.Version is < 2 or > 7 || manifest.Revision == Guid.Empty || manifest.Styles.IsDefault || manifest.Effects.IsDefault || manifest.FontFamilies.IsDefault ||
             (manifest.Version == 2 ? !manifest.Voices.IsDefault || manifest.LegacyVoicesMigrated : manifest.Voices.IsDefault) ||
             (manifest.Version >= 4 ? manifest.ExportPresets.IsDefault : !manifest.ExportPresets.IsDefault) ||
+            (manifest.Version == 7 ? manifest.Blocks.IsDefaultOrEmpty || manifest.Blocks.Length > EffectBlockStore.MAXIMUM_COUNT : !manifest.Blocks.IsDefault) ||
             manifest.Styles.Length > 256 || manifest.Effects.Length > 512)
         {
             throw new InvalidDataException("The effect library manifest version, revision, or entry count is invalid.");
@@ -126,9 +127,20 @@ internal static class EffectLibraryManifestStore
                 throw new InvalidDataException("The effect library manifest contains duplicate effect IDs.");
             }
         }
+        if (!manifest.Blocks.IsDefault)
+        {
+            var blocks = new HashSet<Guid>();
+            foreach (var name in manifest.Blocks)
+            {
+                if (!blocks.Add(EntryIdentity(name, EffectBlockStore.EXTENSION)))
+                {
+                    throw new InvalidDataException("The resource manifest contains duplicate block IDs.");
+                }
+            }
+        }
         if (!manifest.Voices.IsDefault)
         {
-            SpeakerVoiceContent.ValidateReferences(manifest.Voices, expectOrigins: manifest.Version == 5, extended: manifest.Version == 6);
+            SpeakerVoiceContent.ValidateReferences(manifest.Voices, expectOrigins: manifest.Version == 5, extended: manifest.Version >= 6);
         }
         if (!manifest.ExportPresets.IsDefault)
         {

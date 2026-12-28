@@ -7,6 +7,91 @@ namespace AegiNext.Application.EffectDesigns;
 /// <summary>Converts v3 source to ordered, editable directives and expands designs to standalone v3 source.</summary>
 public static class EffectDesignScript
 {
+    /// <summary>Gives a copy of a template its own script identifier.</summary>
+    public static string WithPersonalId(string source, Guid id)
+    {
+        var script = EffectScriptParser.Parse(source);
+        var lines = source.Split('\n');
+        for (var index = 0; index < lines.Length; index++)
+        {
+            if (EffectScriptLanguage.GetDirective(lines[index].TrimStart('\uFEFF'), index + 1).Length == 0)
+            {
+                continue;
+            }
+            var line = lines[index];
+            var start = line.IndexOf('"') + 1;
+            var end = line.IndexOf('"', start);
+            lines[index] = string.Concat(line.AsSpan(0, start), $"design-{id:N}", line.AsSpan(end));
+            return string.Join('\n', lines);
+        }
+        throw new InvalidDataException($"Missing header for effect {script.Id}.");
+    }
+
+    /// <summary>Preserves original formatting around edits. Comments on removed directives become standalone notes.</summary>
+    public static string PreserveFormatting(string original, string edited)
+    {
+        if (original == edited)
+        {
+            return original;
+        }
+        var lines = original.Split('\n');
+        var incoming = edited.Split('\n');
+        var directives = new List<(int Index, string Text)>();
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var text = EffectScriptLanguage.GetDirective(lines[index].TrimStart('\uFEFF'), index + 1);
+            if (text.Length > 0)
+            {
+                directives.Add((index, text));
+            }
+        }
+
+        var start = 0;
+        while (start < directives.Count && start < incoming.Length && directives[start].Text == incoming[start].Trim())
+        {
+            start++;
+        }
+        if (start == directives.Count && start == incoming.Length)
+        {
+            return original;
+        }
+        var oldEnd = directives.Count;
+        var newEnd = incoming.Length;
+        while (oldEnd > start && newEnd > start && directives[oldEnd - 1].Text == incoming[newEnd - 1].Trim())
+        {
+            oldEnd--;
+            newEnd--;
+        }
+        var insertion = start < directives.Count ? directives[start].Index : lines.Length;
+        var end = oldEnd > start ? directives[oldEnd - 1].Index + 1 : insertion;
+        var output = new List<string>(lines.Length + incoming.Length);
+        output.AddRange(lines.AsSpan(0, insertion));
+        var cursor = insertion;
+        for (var i = start; i < oldEnd; i++)
+        {
+            var (index, text) = directives[i];
+            output.AddRange(lines.AsSpan(cursor, index - cursor));
+            var line = lines[index];
+            var offset = line.IndexOf(text, StringComparison.Ordinal);
+            var trailing = line.AsSpan(offset + text.Length);
+            if (i < newEnd)
+            {
+                output.Add(string.Concat(line.AsSpan(0, offset), incoming[i].Trim(), trailing));
+            }
+            else if (!trailing.IsWhiteSpace())
+            {
+                output.Add(string.Concat(line.AsSpan(0, offset), trailing.TrimStart()));
+            }
+            cursor = index + 1;
+        }
+        for (var i = oldEnd; i < newEnd; i++)
+        {
+            output.Add(incoming[i]);
+        }
+        output.AddRange(lines.AsSpan(end));
+        return string.Join('\n', output);
+    }
+
     public static ImmutableArray<EffectDesignNode> Import(string source)
     {
         var script = EffectScriptParser.Parse(source);

@@ -14,7 +14,7 @@ Start with [Quickstart](quick-start.md): create a project, time a subtitle, and 
 | [ASS interoperability](ass-compatibility.md) | Correspondence, gaps, conversion limits, and priorities |
 | [ASS tag audit](ass-tag-audit.md) | Native capabilities, conversion in each direction, implementation status, and conversion boundaries |
 | [Timing post-processor](timing-post-processor.md) | Associate timing options with styles and process selected timeline clips |
-| [Effect Designer](effect-designer.md) | Build an animation with blocks, preview selected clips, reuse blocks and publish presets |
+| [Effect Designer](effect-designer.md) | Edit library scripts with blocks, preview selected clips and reuse blocks |
 | [Effect scripts](effect-dsl.md) | Preview and share scripts; write whole-subtitle or grouped text animation |
 | [Video export](export.md) | CPU/GPU encoding, audio, and HDR |
 | [Command line](cli.md) | aegnc conversion, video export, and interactive wizards |

@@ -1,33 +1,35 @@
-using System.Collections.Immutable;
 using AegiNext.Application.EffectDesigns;
-using AegiNext.Core.Effects;
+using AegiNext.Desktop.Controls.Common;
+using AegiNext.Desktop.EffectLibrary.Effects;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Startup;
+using AegiNext.Desktop.Workspace;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Threading;
-using AegiNext.Desktop.Controls.Common;
-using AegiNext.Desktop.Startup;
-using AegiNext.Desktop.Workspace;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-internal sealed partial class EffectDesignerWindow : Window
+internal sealed partial class EffectDesignerView : UserControl, IDisposable
 {
     private readonly DesktopApplicationContext context;
+    private readonly WorkbenchSession? workbench;
     private readonly BlockCanvas canvas;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly Stack<(Guid Id, (double Zoom, Vector Pan, bool Fit) View)> path = new();
     private bool updating;
-    private bool closed;
+    private bool closed = true;
     private bool busy;
     private Task<bool>? currentAction;
     private Guid? Root => path.TryPeek(out var step) ? step.Id : null;
+    private readonly EffectScriptLibraryViewModel? scriptEditor;
+    private bool Embedded => scriptEditor != null;
+    internal Window HostWindow => TopLevel.GetTopLevel(this) as Window
+        ?? throw new InvalidOperationException("The effect designer must be attached to a window.");
     internal EffectDesignerSession Session { get; }
     internal WindowTitleBar TitleBar { get; }
     internal Task DisposalCompletion { get; private set; } = Task.CompletedTask;
@@ -35,16 +37,24 @@ internal sealed partial class EffectDesignerWindow : Window
     private T Part<T>(string name) where T : Control => this.FindControl<T>(name)!;
     private static string L(string key) => Localization.Get("EffectDesigner." + key);
 
-    public EffectDesignerWindow(DesktopApplicationContext context, WorkbenchSession? session, string? source = null, string? name = null)
+    public EffectDesignerView(DesktopApplicationContext context, WorkbenchSession? session, string? source = null,
+        string? name = null, EffectScriptLibraryViewModel? scriptEditor = null)
     {
         this.context = context;
-        Session = new(new(context.LibraryPaths.EffectDesignerDirectory), EffectDesignerSession.NewWork(source, name));
+        workbench = session;
+        this.scriptEditor = scriptEditor;
+        var document = scriptEditor?.Draft is { } draft
+            ? EffectDesignerSession.FromPreset(draft)
+            : EffectDesignerSession.NewWork(source, name);
+        Session = new(document, context, Embedded);
         DataContext = Session;
         AvaloniaXamlLoader.Load(this);
         TitleBar = Part<WindowTitleBar>("DesignerBar");
         canvas = Part<BlockCanvas>("Blocks");
-        context.PreferencesChanged += ApplyCanvasPreferences;
-        ApplyCanvasPreferences(null, EventArgs.Empty);
+        if (Embedded)
+        {
+            ConfigureEmbeddedLayout();
+        }
         canvas.Pick += Select;
         canvas.EditField += OpenField;
         canvas.Toggle += Toggle;
@@ -52,49 +62,94 @@ internal sealed partial class EffectDesignerWindow : Window
         canvas.DropBlock += (node, slot) => Place(node, slot);
         canvas.AddHere += AddHere;
         canvas.ViewChanged += () => Part<Button>("Scale").Content = canvas.Percent + "%";
-        var nameBox = Part<TextBox>("WorkName");
-        nameBox.TextChanged += (_, _) =>
-        {
-            if (!updating && nameBox.Text != Work.Name)
-            {
-                Session.Edit(Work with { Name = nameBox.Text ?? "" }, "name");
-            }
-        };
-        nameBox.LostFocus += (_, _) => Session.EndInput();
         Part<TextBox>("Search").TextChanged += (_, _) => Palette();
         timer.Tick += async (_, _) =>
         {
             timer.Stop();
             await Session.FlushAsync();
         };
+        AddHandler(KeyDownEvent, KeyPressed, RoutingStrategies.Tunnel);
+        Loaded += ActivateEditor;
+        DetachedFromVisualTree += DetachEditor;
+    }
+
+    private void ConfigureEmbeddedLayout()
+    {
+        TitleBar.IsVisible = false;
+        var history = Part<StackPanel>("HistoryActions");
+        Part<StackPanel>("DocumentActions").Children.Remove(history);
+        Part<StackPanel>("CanvasActions").Children.Insert(0, history);
+        var layout = Part<Grid>("DesignerLayout");
+        layout.Children.Remove(TitleBar);
+        layout.Children.Remove(Part<Border>("DesignerDivider"));
+
+        var columns = Part<Grid>("DesignerWorkspace").ColumnDefinitions;
+        columns[0].MinWidth = 110;
+        columns[0].Width = new GridLength(145);
+        columns[2].MinWidth = 350;
+        columns[2].Width = new GridLength(3, GridUnitType.Star);
+        columns[4].MinWidth = 230;
+        columns[4].Width = new GridLength(285);
+        var palette = Part<Border>("PaletteSurface");
+        palette.Padding = new Thickness(6);
+        palette.Classes.Add("compact-palette");
+        Part<StackPanel>("Inspector").Margin = new Thickness(6);
+        var previewRow = Part<Grid>("InspectorPane").RowDefinitions[0];
+        previewRow.MinHeight = 205;
+        previewRow.Height = new GridLength(285);
+    }
+
+    private void ActivateEditor(object? sender, RoutedEventArgs e)
+    {
+        if (!closed)
+        {
+            return;
+        }
+        closed = false;
         Session.Changed += Schedule;
         Session.Validated += Present;
         Localization.LanguageChanged += RefreshLanguage;
-        Closed += WindowClosed;
-        AddHandler(KeyDownEvent, KeyPressed, RoutingStrategies.Tunnel);
-        InitializePreview(session);
+        context.PreferencesChanged += ApplyCanvasPreferences;
+        ApplyCanvasPreferences(null, EventArgs.Empty);
+        InitializePreview(workbench);
         RefreshLanguage(null, EventArgs.Empty);
         Present();
-        Opened += (_, _) =>
+        LoadLibrary();
+        context.EffectsChanged += LibraryChanged;
+        if (Session.Dirty)
         {
-            LoadLibrary();
-            recover = RecoverPublicationsAsync();
-        };
+            Schedule();
+        }
     }
 
     private void ApplyCanvasPreferences(object? sender, EventArgs args) =>
         canvas.ApplyAppearance(context.Preferences.EffectCanvas);
 
-    private void WindowClosed(object? sender, EventArgs e)
+    private void DetachEditor(object? sender, VisualTreeAttachmentEventArgs e) => DeactivateEditor();
+
+    private void DeactivateEditor()
     {
+        if (closed)
+        {
+            return;
+        }
+        FinishInput();
         closed = true;
-        context.PreferencesChanged -= ApplyCanvasPreferences;
         timer.Stop();
         canvas.Cancel();
+        context.EffectsChanged -= LibraryChanged;
+        context.PreferencesChanged -= ApplyCanvasPreferences;
         Localization.LanguageChanged -= RefreshLanguage;
         Session.Changed -= Schedule;
         Session.Validated -= Present;
         ClosePreview();
+    }
+
+    public void Dispose()
+    {
+        Loaded -= ActivateEditor;
+        DetachedFromVisualTree -= DetachEditor;
+        DeactivateEditor();
     }
 
     partial void InitializePreview(WorkbenchSession? session);
@@ -102,27 +157,12 @@ internal sealed partial class EffectDesignerWindow : Window
     partial void RenderSource(string source);
     partial void AddFormulaControls(EffectDesignNode node, StackPanel inspector);
     partial void AddLibraryControls(StackPanel panel, string query);
-    partial void AddVersionControls(EffectDesignNode node, StackPanel inspector);
+    partial void AddBlockInputs(EffectDesignNode node, StackPanel inspector);
     partial void LoadLibrary();
-    partial void AddActions(StackPanel actions, StackPanel canvasActions);
-    partial void AddFileActions(StackPanel actions);
-    partial void AddPublishAction(StackPanel actions);
 
     private void RefreshLanguage(object? sender, EventArgs args)
     {
-        var actions = Part<StackPanel>("Actions");
-        var canvasActions = Part<StackPanel>("CanvasActions");
-        while (actions.Children.Count > 2)
-        {
-            actions.Children.RemoveAt(2);
-        }
-        while (canvasActions.Children.Count > 1)
-        {
-            canvasActions.Children.RemoveAt(1);
-        }
-        AddActions(actions, canvasActions);
-        AddFileActions(actions);
-        AddPublishAction(actions);
+        Session.RefreshLabels();
         Palette();
         Refresh();
     }
@@ -130,7 +170,7 @@ internal sealed partial class EffectDesignerWindow : Window
     private void Schedule()
     {
         timer.Stop();
-        if (Session.Dirty && !closed)
+        if (!Embedded && Session.Dirty && !closed)
         {
             timer.Start();
         }
@@ -139,7 +179,6 @@ internal sealed partial class EffectDesignerWindow : Window
 
     private void Present()
     {
-        PublicationStatus();
         canvas.Show(Work, Root, Session.Problem);
         if (Session.CanRun && Session.ValidSource is { } source)
         {
@@ -147,15 +186,16 @@ internal sealed partial class EffectDesignerWindow : Window
         }
         else if (Session.ValidSource == null)
         {
-            preview.ClearSource();
+            preview?.ClearSource(Session.NeedsAction);
         }
     }
 
+    internal void FinishInput() => finishInput?.Invoke(true);
+
     internal async Task<bool> FlushAsync()
     {
-        finishInput?.Invoke(true);
+        FinishInput();
         timer.Stop();
-        await recover;
         if (currentAction is { } running && !await running)
         {
             return false;
@@ -198,11 +238,6 @@ internal sealed partial class EffectDesignerWindow : Window
             {
                 path.Pop();
             }
-            var name = Part<TextBox>("WorkName");
-            if (name.Text != Work.Name)
-            {
-                name.Text = Work.Name;
-            }
             var crumbs = Part<StackPanel>("Breadcrumbs");
             crumbs.Children.Clear();
             crumbs.Children.Add(ActionButton(L("Canvas"), () => Back(0)));
@@ -235,7 +270,7 @@ internal sealed partial class EffectDesignerWindow : Window
             double.TryParse(key.Progress, System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var fraction) && fraction is >= 0 and <= 1)
         {
-            preview.SeekFraction(fraction);
+            preview?.SeekFraction(fraction);
         }
     }
 
@@ -270,12 +305,6 @@ internal sealed partial class EffectDesignerWindow : Window
 
     private void Place(EffectDesignNode node, DesignSlot? slot = null)
     {
-        if (node.VersionId is { } versionId && Work.Nodes.Locate(node.Id) == null &&
-            library.FirstOrDefault(v => v.VersionId == versionId) is { } version)
-        {
-            InsertVersion(version, slot);
-            return;
-        }
         if (Session.Drop(node, slot, Root))
         {
             Refresh(true);
@@ -296,9 +325,14 @@ internal sealed partial class EffectDesignerWindow : Window
         }
     }
 
+    private void WrapClick(object? sender, RoutedEventArgs e) => _ = Guard(WrapAsync);
     private void MoveUp(object? sender, RoutedEventArgs e) => Move(-1);
     private void MoveDown(object? sender, RoutedEventArgs e) => Move(1);
-    private void SaveClick(object? sender, RoutedEventArgs e) => _ = Session.FlushAsync(true);
+    private void SaveClick(object? sender, RoutedEventArgs e)
+    {
+        FinishInput();
+        _ = Session.FlushAsync(true);
+    }
     private void ZoomIn(object? sender, RoutedEventArgs e) => canvas.Zoom(1.15);
     private void ZoomOut(object? sender, RoutedEventArgs e) => canvas.Zoom(1 / 1.15);
     private void Fit(object? sender, RoutedEventArgs e) => canvas.Center();
@@ -315,8 +349,7 @@ internal sealed partial class EffectDesignerWindow : Window
 
     private void Fold(object? sender, RoutedEventArgs e)
     {
-        var all = Work.Nodes.Walk().Where(n => n.IsContainer()).Select(n => n.Id);
-        Session.Select(Work.SelectedId, Work.Collapsed.Length == 0 ? [.. all] : []);
+        Session.ToggleAll();
         Refresh();
     }
 
@@ -330,18 +363,20 @@ internal sealed partial class EffectDesignerWindow : Window
 
     private void KeyPressed(object? sender, KeyEventArgs e)
     {
+        var modifier = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        if (!Embedded && modifier && e.Key == Key.S)
+        {
+            SaveClick(sender, e);
+            e.Handled = true;
+            return;
+        }
         if (e.Source is Visual visual && visual.GetSelfAndVisualAncestors().Any(v => v is TextBox or ComboBox))
         {
             return;
         }
-        var modifier = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
         if (modifier && e.Key is Key.Z or Key.Y)
         {
             History(e.Key == Key.Y || e.KeyModifiers.HasFlag(KeyModifiers.Shift));
-        }
-        else if (modifier && e.Key == Key.S)
-        {
-            _ = Session.FlushAsync(true);
         }
         else if (e.Key == Key.Escape)
         {

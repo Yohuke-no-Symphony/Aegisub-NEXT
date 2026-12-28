@@ -1,5 +1,5 @@
-using AegiNext.Desktop.EffectLibrary;
 using System.Collections.Immutable;
+using AegiNext.Application.EffectDesigns;
 using AegiNext.Application.Presets;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.Editing;
@@ -22,7 +22,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     private ImmutableArray<EffectScriptPreset> presets = [];
     private ImmutableArray<EffectScriptLibraryItem> items = [];
     private ImmutableArray<Guid> selectedIds = [];
-    private readonly Dictionary<Guid, EffectScriptPreset> drafts = new();
+    private readonly Dictionary<Guid, (EffectScriptPreset Original, EffectScriptPreset Pending)> drafts = new();
     private EffectScriptPreset? newDraft;
     private EffectScriptLibraryItem? selectedEffect;
     private Guid? loadedDraftId;
@@ -36,6 +36,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     private bool busy;
     private bool changingSelection;
     private Task<bool>? pendingSave;
+    private bool unfinishedVisualDraft;
 
     /// <summary>The command for creating the page is handled by the compose. The actual reading and writing of the personal library is managed by the compose root.</summary>
     public EffectScriptLibraryViewModel()
@@ -48,8 +49,12 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             return operation;
         }, () => !IsBusy && !changingSelection);
         DeleteCommand = new(Delete, () => CanDelete);
-        CopyToDesignerCommand = new(() => CopyToDesignerAsync!(Source, Name),
-            () => CopyToDesignerAsync is not null && HasDraft && !IsBusy && !changingSelection);
+        CopyToPersonalCommand = new(() =>
+        {
+            var operation = AddAsync(SelectedEffect!.Preset);
+            SelectionCompletion = operation;
+            return operation;
+        }, () => SelectedEffect is { IsBuiltin: true } && HasDraft && !IsBusy && !changingSelection);
         SaveCommand = new(() =>
         {
             var operation = SaveAsync();
@@ -69,16 +74,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     public event EventHandler? ImportRequested;
     public AsyncRelayCommand AddCommand { get; }
     public RelayCommand DeleteCommand { get; }
-    public AsyncRelayCommand CopyToDesignerCommand { get; }
-    internal Func<string, string, Task>? CopyToDesignerAsync
-    {
-        get;
-        set
-        {
-            field = value;
-            CopyToDesignerCommand.NotifyCanExecuteChanged();
-        }
-    }
+    public AsyncRelayCommand CopyToPersonalCommand { get; }
     public AsyncRelayCommand SaveCommand { get; }
     public RelayCommand ExportCommand { get; }
     public RelayCommand ImportCommand { get; }
@@ -121,17 +117,25 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 
     public ImmutableArray<Guid> SelectedIds => selectedIds;
     public EffectScriptPreset? Draft => newDraft ?? (SelectedIds.Length == 1 && selectedEffect is { } selected
-        ? drafts.GetValueOrDefault(selected.Id) ?? selected.Preset : null);
+        ? drafts.GetValueOrDefault(selected.Id).Pending ?? selected.Preset : null);
     public bool HasDraft => Draft is not null;
     public bool HasSelection => !SelectedIds.IsEmpty;
     public bool IsReadOnly => !HasDraft || SelectedIds.Length > 1 || newDraft is null && selectedEffect?.IsBuiltin != false;
     public bool CanEdit => HasDraft && !IsReadOnly && !IsBusy && !changingSelection;
     public bool CanDelete => !IsBusy && !changingSelection && (newDraft is not null ||
         !SelectedIds.IsEmpty && SelectedIds.All(id => items.Any(item => item.Id == id && !item.IsBuiltin)));
-    public bool IsDirty => newDraft is not null || SelectedIds.Length == 1 && selectedEffect is { } selected && drafts.ContainsKey(selected.Id);
+    public bool IsVisualMode
+    {
+        get;
+        internal set => SetProperty(ref field, value);
+    }
+    public bool IsDirty => unfinishedVisualDraft || newDraft is not null || SelectedIds.Length == 1 && selectedEffect is { } selected && drafts.ContainsKey(selected.Id);
     internal Func<string, Func<string, bool>, Task<string?>>? PromptNameAsync { get; set; }
     internal Func<EffectScriptPreset, Task<bool>>? SaveDraftAsync { get; set; }
     internal Func<Task<int>>? ConfirmLeaveAsync { get; set; }
+    internal Action? FinishVisualInput { get; set; }
+    internal Action? ReloadVisualDraft { get; set; }
+    internal Func<Task<bool>>? FlushVisualAsync { get; set; }
     internal Task SelectionCompletion { get; private set; } = Task.CompletedTask;
 
     public EffectScriptLibraryItem? SelectedEffect
@@ -272,6 +276,10 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     /// <summary>Ask whether to save, not save at all, or cancel the operation. Only after the saving process is successful or the file is explicitly discarded can you proceed.</summary>
     public async Task<bool> PrepareToLeaveAsync()
     {
+        if (IsVisualMode && FlushVisualAsync is { } flush && !await flush())
+        {
+            return false;
+        }
         if (!IsDirty)
         {
             return true;
@@ -297,16 +305,28 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
     /// <summary>Restore the currently saved scripts, or discard any new drafts that have not yet been stored.</summary>
     public void DiscardDraft()
     {
-        if (newDraft is not null)
+        IsVisualMode = false;
+        unfinishedVisualDraft = false;
+        if (Draft is { } draft)
         {
-            newDraft = null;
+            drafts.Remove(draft.Id);
         }
-        else if (selectedEffect is { } selected)
-        {
-            drafts.Remove(selected.Id);
-        }
+        newDraft = null;
 
         LoadDraft();
+    }
+
+    internal EffectScriptPreset? SaveBaseline(Guid id) =>
+        drafts.TryGetValue(id, out var draft) ? draft.Original : presets.FirstOrDefault(value => value.Id == id);
+
+    internal void RefreshFromLibrary(ImmutableArray<EffectScriptPreset> updated)
+    {
+        FinishVisualInput?.Invoke();
+        if (IsDirty && newDraft is null && Draft is { } pending && updated.All(item => item.Id != pending.Id))
+        {
+            newDraft = pending;
+        }
+        UpdateEffects(updated);
     }
 
     /// <summary>The personal database that was successfully synchronized and committed. Other drafts, multiple selections, and current diagnostics are retained.</summary>
@@ -316,13 +336,17 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         var updated = values.ToImmutableArray();
         foreach (var id in presets.Select(item => item.Id).Except(updated.Select(item => item.Id)))
         {
-            drafts.Remove(id);
+            if (newDraft?.Id != id)
+            {
+                drafts.Remove(id);
+            }
         }
 
         presets = updated;
         foreach (var preset in presets)
         {
-            if (drafts.TryGetValue(preset.Id, out var pending) && Matches(pending, preset))
+            if (drafts.TryGetValue(preset.Id, out var draft) && Matches(draft.Pending, preset) &&
+                (!unfinishedVisualDraft || loadedDraftId != preset.Id))
             {
                 drafts.Remove(preset.Id);
             }
@@ -372,6 +396,10 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 
     private async Task<bool> SavePendingCoreAsync()
     {
+        if (IsVisualMode && FlushVisualAsync is { } flush && !await flush())
+        {
+            return false;
+        }
         if (!IsDirty || IsReadOnly)
         {
             return true;
@@ -382,7 +410,33 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             return false;
         }
 
+        if (drafts.TryGetValue(pending.Id, out var draft) && draft.Original != presets.FirstOrDefault(item => item.Id == pending.Id))
+        {
+            Error = Localization.Get("EffectDesigner.ChangedPreset");
+            return false;
+        }
+
         return await save(pending with { Name = Name.Trim(), Source = Source });
+    }
+
+    internal void SetVisualDraftIncomplete(bool incomplete)
+    {
+        if (unfinishedVisualDraft != incomplete)
+        {
+            unfinishedVisualDraft = incomplete;
+            RecordDraft(false);
+        }
+    }
+
+    internal bool CanShowScript()
+    {
+        if (!unfinishedVisualDraft)
+        {
+            return true;
+        }
+
+        Error = Localization.Get("EffectDesigner.FinishDraft");
+        return false;
     }
 
     private async Task SaveAsync()
@@ -460,6 +514,11 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         var value = Draft;
         var preserveDiagnostics = loadedDraftId == value?.Id && Source == (value?.Source ?? string.Empty) &&
             Name == (value?.Name ?? string.Empty);
+        if (!preserveDiagnostics)
+        {
+            IsVisualMode = IsVisualMode && !IsReadOnly;
+            unfinishedVisualDraft = false;
+        }
         Name = value?.Name ?? string.Empty;
         Source = value?.Source ?? string.Empty;
         loadedDraftId = value?.Id;
@@ -467,6 +526,10 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         if (!preserveDiagnostics)
         {
             ClearDiagnostics();
+            if (IsVisualMode)
+            {
+                ReloadVisualDraft?.Invoke();
+            }
         }
         RefreshActions();
         RefreshPreviewInput();
@@ -484,13 +547,13 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         {
             newDraft = value;
         }
-        else if (presets.FirstOrDefault(item => item.Id == value.Id) == value)
+        else if (!unfinishedVisualDraft && presets.FirstOrDefault(item => item.Id == value.Id) == value)
         {
             drafts.Remove(value.Id);
         }
         else
         {
-            drafts[value.Id] = value;
+            drafts[value.Id] = (SaveBaseline(value.Id)!, value);
         }
 
         if (sourceChanged || DiagnosticLine == 0)
@@ -500,16 +563,16 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         RefreshActions();
     }
 
-    private async Task AddAsync()
+    private async Task AddAsync(EffectScriptPreset? template = null)
     {
         changingSelection = true;
         RefreshActions();
         try
         {
-            var suggestedName = UniqueName(Localization.Get("Settings.NewEffect"));
+            var suggestedName = UniqueName(template?.Name ?? Localization.Get("Settings.NewEffect"));
             var save = SaveDraftAsync;
             var prompt = PromptNameAsync;
-            var name = suggestedName;
+            var effectName = suggestedName;
             if (prompt is not null && save is not null)
             {
                 var input = await prompt(suggestedName, candidate =>
@@ -518,7 +581,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
                 {
                     return;
                 }
-                name = normalized;
+                effectName = normalized;
             }
 
             if (!await PrepareToLeaveAsync())
@@ -528,8 +591,9 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 
             var id = Guid.NewGuid();
             var scriptId = "effect-" + id.ToString("N");
-            var preset = new EffectScriptPreset(id, name,
-                $"effect \"{scriptId}\" version 3\nshort-clip compress\nscope clip current\nsegment enter fixed 300ms\n    at 0 opacity 0 ease-out\n    at 1 opacity base\nend\nsegment stay flex 1\n    at 0 opacity base hold\n    at 1 opacity base\nend\nend\n");
+            var preset = new EffectScriptPreset(id, effectName, template is not null
+                ? EffectDesignScript.WithPersonalId(template.Source, id)
+                : $"effect \"{scriptId}\" version 3\nshort-clip compress\nscope clip current\nsegment enter fixed 300ms\n    at 0 opacity 0 ease-out\n    at 1 opacity base\nend\nsegment stay flex 1\n    at 0 opacity base hold\n    at 1 opacity base\nend\nend\n");
             if (prompt is not null && save is not null)
             {
                 await save(preset);
@@ -567,7 +631,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
 
     private string UniqueName(string proposed)
     {
-        var names = items.Select(item => drafts.GetValueOrDefault(item.Id)?.Name ?? item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = items.Select(item => drafts.GetValueOrDefault(item.Id).Pending?.Name ?? item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var result = proposed;
         var index = 2;
         while (names.Contains(result))
@@ -577,9 +641,10 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
         return result;
     }
 
-    private bool ValidateDraft(bool saving)
+    internal bool ValidateDraft(bool saving)
     {
-        if (Draft is not { } current)
+        FinishVisualInput?.Invoke();
+        if (!CanShowScript() || Draft is not { } current)
         {
             return false;
         }
@@ -640,7 +705,7 @@ public sealed partial class EffectScriptLibraryViewModel : ObservableObject
             OnPropertyChanged(property);
         }
 
-        foreach (var command in new IRelayCommand[] { AddCommand, DeleteCommand, CopyToDesignerCommand, SaveCommand, ExportCommand, ImportCommand, ValidateCommand })
+        foreach (var command in new IRelayCommand[] { AddCommand, DeleteCommand, CopyToPersonalCommand, SaveCommand, ExportCommand, ImportCommand, ValidateCommand })
         {
             command.NotifyCanExecuteChanged();
         }

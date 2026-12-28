@@ -25,19 +25,15 @@ public sealed class EffectDesignTreeTests
     }
 
     [Fact]
-    public void TypingIsOneEditAndUndoDoesNotRestoreAnOldPublicationReceipt()
+    public void TypingIsOneEditAndUndoPreservesTheCurrentView()
     {
         var history = new EffectDesignHistory(new() { Name = "A" });
         history.Edit(history.Current with { Name = "AB" }, "name");
         history.Edit(history.Current with { Name = "ABC" }, "name");
-        var receipt = history.Current with { Revision = Guid.NewGuid(), PresetId = Guid.NewGuid() };
-        history.Saved(receipt);
         history.SetView(null, [Guid.NewGuid()]);
         Assert.True(history.Undo());
         Assert.Equal("A", history.Current.Name);
         Assert.False(history.CanUndo);
-        Assert.Equal(receipt.Revision, history.Current.Revision);
-        Assert.Equal(receipt.PresetId, history.Current.PresetId);
         Assert.Single(history.Current.Collapsed);
         Assert.True(history.Redo());
         Assert.Equal("ABC", history.Current.Name);

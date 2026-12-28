@@ -1,3 +1,4 @@
+using AegiNext.Application.EffectDesigns;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.EffectLibrary.Transfer;
 using AegiNext.Export.Presets;
@@ -69,6 +70,36 @@ public sealed class EffectLibraryExportDialogViewModelTests
         model.StyleRoot.IsChecked = true;
         using var reopened = new EffectLibraryExportDialogViewModel(snapshot, (_, _) => Task.FromResult(false));
         Assert.Equal(0, reopened.SelectedCount);
+    }
+
+    [Fact]
+    public async Task EncapsulatedBlocksCanBeSelectedIndividuallyOrWithTheEntireLibrary()
+    {
+        var block = new EffectBlock { Name = "Opacity", Nodes = [new() { Kind = "at", Text = "at 0 opacity base" }] };
+        var snapshot = EffectLibraryExportDialogTestData.Snapshot() with { Blocks = [block] };
+        EffectLibraryExportRequest? exported = null;
+        await using var model = new EffectLibraryExportDialogViewModel(snapshot, (request, _) =>
+        {
+            exported = request;
+            return Task.FromResult(false);
+        });
+        model.SearchText = block.Name;
+        var node = Assert.Single(model.Roots.SelectMany(root => root.Children), item => item.Block is not null);
+        Assert.Equal(block.Name, node.Name);
+        node.IsChecked = true;
+        Assert.DoesNotContain(model.ExportFormats, choice => choice.Format == EffectLibraryExportFormat.SOURCE);
+        model.SelectedFormat = EffectLibraryExportFormat.INDEPENDENT;
+        await model.ExportSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(1, exported!.Count);
+        Assert.Equal(block, Assert.Single(exported.Blocks));
+
+        model.ClearSearchCommand.Execute(null);
+        model.SelectedFormat = EffectLibraryExportFormat.PACKAGE;
+        model.SelectAllCommand.Execute(null);
+        await model.ExportSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(model.TotalCount, exported.Count);
+        Assert.Equal(block, Assert.Single(exported.Blocks));
+        Assert.NotEmpty(exported.Effects);
     }
 
     [Fact]

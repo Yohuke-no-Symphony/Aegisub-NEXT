@@ -32,15 +32,6 @@ public sealed class EffectDesignHistory(EffectDesignDocument document)
         Current = Current with { SelectedId = selected, Collapsed = collapsed };
     }
 
-    public void Saved(EffectDesignDocument saved)
-    {
-        if (saved.WorkId != Current.WorkId)
-        {
-            throw new InvalidOperationException("Wrong document receipt.");
-        }
-        Current = WithReceipt(Current, saved);
-    }
-
     public bool Undo() => Restore(past, future);
     public bool Redo() => Restore(future, past);
 
@@ -52,16 +43,7 @@ public sealed class EffectDesignHistory(EffectDesignDocument document)
         }
         destination.Push(Current);
         typing = null;
-        Current = WithReceipt(snapshot, Current) with { Collapsed = Current.Collapsed };
+        Current = snapshot with { Collapsed = Current.Collapsed };
         return true;
     }
-
-    private static EffectDesignDocument WithReceipt(EffectDesignDocument doc, EffectDesignDocument saved) =>
-        doc with
-        {
-            Revision = saved.Revision,
-            PresetId = saved.PresetId,
-            PublishedSource = saved.PublishedSource,
-            PublishedName = saved.PublishedName
-        };
 }

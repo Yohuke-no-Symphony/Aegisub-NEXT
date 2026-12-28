@@ -57,9 +57,20 @@ public sealed class WindowTitleBarLayout : Panel
             return new(start + center.DesiredSize.Width + rightSpacing + rightWidth,
                 Math.Max(title.DesiredSize.Height, Math.Max(center.DesiredSize.Height, right.DesiredSize.Height)));
         }
+        var hasCenter = center is ContentControl { Content: not null };
+        if (hasCenter && !title.IsVisible)
+        {
+            title.Measure(default);
+            var availableMenu = Math.Max(0, contentWidth - CONTENT_SPACING);
+            SetAvailableMenuWidth(availableMenu);
+            menu.Measure(new(availableMenu, availableSize.Height));
+            var bounds = CenterBounds(availableSize, menu.DesiredSize.Width, contentWidth);
+            center.Measure(bounds.Size);
+            return new(menu.DesiredSize.Width + CONTENT_SPACING + center.DesiredSize.Width + rightSpacing + rightWidth,
+                Math.Max(menu.DesiredSize.Height, Math.Max(center.DesiredSize.Height, right.DesiredSize.Height)));
+        }
         center.Measure(new(contentWidth, availableSize.Height));
         title.Measure(new(double.PositiveInfinity, availableSize.Height));
-        var hasCenter = center is ContentControl { Content: not null };
         var menuWidth = hasCenter
             ? Math.Max(0, (contentWidth - center.DesiredSize.Width) / 2 - CONTENT_SPACING)
             : Math.Max(0, contentWidth - Math.Min(title.DesiredSize.Width, contentWidth / 2) - CONTENT_SPACING);
@@ -98,6 +109,17 @@ public sealed class WindowTitleBarLayout : Panel
             var left = navigation.IsCompact ? start : WindowMidpoint(finalSize.Width) - width / 2;
             center.Arrange(new(left, 0, width, finalSize.Height));
         }
+        else if (hasCenter && !title.IsVisible)
+        {
+            title.Arrange(default);
+            var availableMenu = Math.Max(0, contentWidth - CONTENT_SPACING);
+            SetAvailableMenuWidth(availableMenu);
+            var width = Math.Min(menu.DesiredSize.Width, availableMenu);
+            menu.Arrange(new(0, 0, width, finalSize.Height));
+            var bounds = CenterBounds(finalSize, width, contentWidth);
+            var desired = Math.Min(bounds.Width, center.DesiredSize.Width);
+            center.Arrange(new(bounds.Center.X - desired / 2, 0, desired, finalSize.Height));
+        }
         else if (hasCenter)
         {
             var centerWidth = Math.Min(center.DesiredSize.Width, contentWidth);
@@ -118,6 +140,18 @@ public sealed class WindowTitleBarLayout : Panel
         }
 
         return finalSize;
+    }
+
+    private Rect CenterBounds(Size size, double menuWidth, double right)
+    {
+        var start = Math.Min(right, menuWidth + CONTENT_SPACING);
+        var midpoint = WindowMidpoint(size.Width);
+        if (midpoint <= start || midpoint >= right)
+        {
+            return new(start, 0, right - start, size.Height);
+        }
+        var radius = Math.Min(midpoint - start, right - midpoint);
+        return new(midpoint - radius, 0, radius * 2, size.Height);
     }
 
     private double WindowMidpoint(double width) => (width + CaptionInsets.Right - CaptionInsets.Left) / 2;

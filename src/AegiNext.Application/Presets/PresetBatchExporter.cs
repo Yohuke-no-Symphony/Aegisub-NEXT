@@ -1,4 +1,5 @@
 using System.Text;
+using AegiNext.Application.EffectDesigns;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Effects;
 using AegiNext.Core.Presets;
@@ -132,6 +133,12 @@ public static class PresetBatchExporter
             return (preset.Id, SafeStem(preset.Name));
         }).ToArray();
         return GetDestinations(entries, directory, ".aegiexports");
+    }
+
+    internal static IReadOnlyList<string> GetBlockDestinations(IEnumerable<EffectBlock> blocks, string directory)
+    {
+        var entries = blocks.Select(block => (block.Id, SafeStem(block.Name))).ToArray();
+        return GetDestinations(entries, directory, ".aegiblock");
     }
 
     private static string[] GetDestinations((Guid Id, string Stem)[] entries, string directory, string extension)

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using AegiNext.Application.EffectDesigns;
 using AegiNext.Application.Presets;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Presets;
@@ -12,5 +13,6 @@ internal sealed record EffectLibraryExportRequest(ImmutableArray<SubtitleStylePr
 {
     internal ImmutableArray<SpeakerVoiceProfile> Voices { get; init; } = [];
     internal ImmutableArray<VideoExportPreset> ExportPresets { get; init; } = [];
-    internal int Count => Styles.Length + Effects.Length + Voices.Length + ExportPresets.Length;
+    internal ImmutableArray<EffectBlock> Blocks { get; init; } = [];
+    internal int Count => Styles.Length + Effects.Length + Voices.Length + ExportPresets.Length + Blocks.Length;
 }

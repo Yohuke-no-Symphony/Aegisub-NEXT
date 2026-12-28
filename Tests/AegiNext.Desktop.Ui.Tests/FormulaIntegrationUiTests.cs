@@ -12,7 +12,7 @@ namespace AegiNext.Desktop.Ui.Tests;
 public sealed class FormulaIntegrationUiTests
 {
     [AvaloniaFact]
-    public async Task InlineBounceKeepsBothEndsOfTheHoldInSyncAndPersistsAnUnfinishedExpression()
+    public async Task InlineBounceKeepsBothEndsOfTheHoldInSyncAndRetainsAnUnfinishedExpressionOnTheCanvas()
     {
         using var environment = new UiTestEnvironment(disableAutomaticUpdates: true);
         await using var context = StyleExchangeUiTestFonts.CreateContext(environment.DirectoryPath);
@@ -38,10 +38,9 @@ public sealed class FormulaIntegrationUiTests
             expr.Text = "group.index +";
             Assert.False(session.CanRun);
             Assert.Equal(previous, session.ValidSource);
-            Assert.True(await window.FlushAsync());
-            var reopened = await session.Store.LoadAsync(session.Document.WorkId);
-            var draft = Assert.Single(reopened.Drafts);
-            Assert.Equal(reopened.Nodes.Walk().Single(n => n.Text.Contains("0.4 position", StringComparison.Ordinal)).Id, draft.Key);
+            Assert.False(await window.FlushAsync());
+            var draft = Assert.Single(session.Document.Drafts);
+            Assert.Equal(session.Document.Nodes.Walk().Single(n => n.Text.Contains("0.4 position", StringComparison.Ordinal)).Id, draft.Key);
             Assert.EndsWith("group.index +", draft.Value);
             var locate = window.GetVisualDescendants().OfType<Button>()
                 .Single(button => Equals(button.Content, Localization.Get("EffectDesigner.Locate")));

@@ -129,7 +129,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             requestApplicationExit: RequestApplicationExit);
         designer = new(Session.ApplicationContext, Session, windowRegistry);
         Session.PrepareProjectReplacementAsync = designer.CloseAsync;
-        effectLibraryCoordinator = new(Session.ApplicationContext) { CopyToDesignerAsync = OpenDesignerAsync };
+        effectLibraryCoordinator = new(Session.ApplicationContext);
         effectLibraryCoordinator.EffectScriptErrorReported += RevealEffectScriptError;
         workspaceHost.Content = layouts.Host;
         layouts.Changed += OnLayoutChanged;
@@ -366,10 +366,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         window.Closed += (_, _) => floatingTitles.Remove(window);
     }
 
-    private Task OpenDesignerAsync(string? source = null, string? name = null)
+    private Task OpenDesignerAsync()
     {
         return closing || disposeTask is not null || Session.IsProjectBusy
-            ? Task.CompletedTask : designer.OpenAsync(this, source, name);
+            ? Task.CompletedTask : designer.OpenAsync(this);
     }
 
     private async Task HandleHostCommandAsync(WorkbenchHostCommandEventArgs request)

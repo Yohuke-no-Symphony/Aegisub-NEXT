@@ -396,6 +396,28 @@ public sealed class EffectScriptLibraryViewModelTests
         Assert.True(await model.SavePendingAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExternalUpdatesPreserveTheActiveDraftAndBlockOverwritingNewerData(bool deleted)
+    {
+        var saved = Preset("first");
+        var model = new EffectScriptLibraryViewModel();
+        model.UpdateEffects([saved], saved.Id);
+        model.Name = "My changes";
+        var pending = model.Draft;
+        var savedElsewhere = saved with { Name = "Other window" };
+        model.RefreshFromLibrary(deleted ? [] : [savedElsewhere]);
+        model.SaveDraftAsync = _ => throw new InvalidOperationException("A stale script must not reach persistence.");
+        Assert.Equal(pending, model.Draft);
+        Assert.False(await model.SavePendingAsync());
+        Assert.True(model.IsDirty);
+        Assert.NotNull(model.Error);
+        model.DiscardDraft();
+        Assert.False(model.IsDirty);
+        Assert.Equal(deleted ? null : savedElsewhere, model.Draft);
+    }
+
     [Fact]
     public async Task ConcurrentSaveRequestsShareOnePersistenceOperation()
     {

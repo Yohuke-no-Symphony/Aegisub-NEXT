@@ -72,12 +72,12 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         this.sessionFactory = sessionFactory ?? ((service, applicationContext) => new(service, applicationContext: applicationContext));
         settings = new(this.context, requestApplicationExit: RequestApplicationExit);
         designer = new(this.context);
-        effectLibrary = new(this.context) { CopyToDesignerAsync = OpenDesignerAsync };
+        effectLibrary = new(this.context);
         updates = new(this.context.Updates, () => this.context.Preferences);
         var viewModel = new WelcomeViewModel(this.context.RecentProjects,
             () => BeginOpen(true, null, interactive: true), path => BeginOpen(false, path, interactive: true),
             OpenSettingsAsync, OpenEffectLibraryAsync,
-            OpenAbout, updates.CheckManuallyAsync, () => OpenDesignerAsync())
+            OpenAbout, updates.CheckManuallyAsync, OpenDesignerAsync)
         {
             Phase = WelcomePhase.INITIALIZING
         };
@@ -410,12 +410,12 @@ internal sealed partial class DesktopStartupCoordinator : IAsyncDisposable
         await settings.OpenAsync(WelcomeWindow, modal: true);
     }
 
-    private async Task OpenDesignerAsync(string? source = null, string? name = null)
+    private async Task OpenDesignerAsync()
     {
         await context.Initialization;
         if (!closing && !WelcomeWindow.ViewModel.IsBusy && MainWindow is null)
         {
-            await designer.OpenAsync(WelcomeWindow, source, name);
+            await designer.OpenAsync(WelcomeWindow);
         }
     }
 

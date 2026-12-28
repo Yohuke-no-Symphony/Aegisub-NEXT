@@ -278,6 +278,11 @@ public sealed class EffectLibraryExportPresetTests
         {
             Styles = new() { Presets = [new(Guid.NewGuid(), "A", new()), new(Guid.NewGuid(), "B", new())] },
             Effects = new() { Presets = [Effect("first"), Effect("second")] },
+            Blocks =
+            [
+                new() { Name = "A", Nodes = [new() { Kind = "at", Text = "at 0 opacity base" }] },
+                new() { Name = "B", Nodes = [new() { Kind = "at", Text = "at 1 opacity base" }] }
+            ],
             Voices = [new(new() { Name = "One" }, []), new(new() { Name = "Two" }, [])],
             ExportPresets = new() { Presets = [Preset("First"), Preset("Last")] }
         };
@@ -305,6 +310,7 @@ public sealed class EffectLibraryExportPresetTests
         Assert.Equal(initial.ExportPresets.Presets.Reverse(), package.ExportPresets.Presets);
         Assert.Equal(initial.Styles.Presets.Reverse().Select(style => style.Id), package.Styles.Presets.Select(style => style.Id));
         Assert.Equal(initial.Effects.Presets.Reverse(), package.Effects.Presets);
+        Assert.Equal(initial.Blocks.Reverse().Select(item => item.Id), package.Blocks.Select(item => item.Id));
         Assert.Equal(initial.Voices.Reverse().Select(item => item.Speaker.Id), package.Voices.Select(item => item.Speaker.Id));
         var independent = Path.Combine(directory.Path, "independent");
         await service.ExportIndependentAsync([], [], independent, exportPresets: package.ExportPresets.Presets);
@@ -315,6 +321,7 @@ public sealed class EffectLibraryExportPresetTests
 
     private static Guid[] Ids(EffectLibrarySnapshot snapshot, EffectLibraryItemKind kind) => kind switch
     {
+        EffectLibraryItemKind.BLOCK => snapshot.Blocks.Select(item => item.Id).ToArray(),
         EffectLibraryItemKind.STYLE => snapshot.Styles.Presets.Select(item => item.Id).ToArray(),
         EffectLibraryItemKind.EFFECT => snapshot.Effects.Presets.Select(item => item.Id).ToArray(),
         EffectLibraryItemKind.VOICE => snapshot.Voices.Select(item => item.Speaker.Id).ToArray(),

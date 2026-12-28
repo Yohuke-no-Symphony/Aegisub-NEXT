@@ -7,16 +7,36 @@ using static AegiNext.Desktop.EffectDesigner.BlockFields;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-internal sealed partial class EffectDesignerWindow
+internal sealed partial class EffectDesignerView
 {
     private void AddDirectiveFields(EffectDesignNode node, StackPanel controls)
     {
+        var shadowed = node.Kind == "unit" && Variables(node).Contains("karaoke");
+        var fields = Read(node, shadowed);
         var id = Identifier(node);
         if (node.Kind is "effect" or "var" or "for" or "scope" or "segment" && id.Success)
         {
             var name = new TextBox { Name = "FormulaIdentifier", Text = id.Value };
             AutomationProperties.SetName(name, FieldLabel("name"));
-            controls.Children.Add(Heading(FieldLabel("name")));
+            if (node.Kind == "segment" && fields.FirstOrDefault() is { Key: "name" } segmentName)
+            {
+                name.IsVisible = false;
+                AddChoice(controls, "FormulaSegmentName", segmentName.Label, segmentName.Options, segmentName.Value, value =>
+                {
+                    if (value.Length > 0)
+                    {
+                        Change(segmentName.Key, value);
+                        return;
+                    }
+                    name.IsVisible = true;
+                    name.Focus();
+                    name.SelectAll();
+                }, segmentName.Display);
+            }
+            else
+            {
+                controls.Children.Add(Heading(FieldLabel("name")));
+            }
             controls.Children.Add(name);
             name.LostFocus += (_, _) => Session.EndInput();
             name.KeyDown += (_, args) =>
@@ -44,9 +64,7 @@ internal sealed partial class EffectDesignerWindow
             };
         }
 
-        var shadowed = node.Kind == "unit" && Variables(node).Contains("karaoke");
-        var fields = BlockFields.Read(node, shadowed);
-        var toggles = new WrapPanel();
+        var toggles = new WrapPanel { ItemSpacing = 16, LineSpacing = 4 };
         foreach (var field in fields)
         {
             if (field.Key == "pingpong")
@@ -64,7 +82,7 @@ internal sealed partial class EffectDesignerWindow
             {
                 controls.Children.Add(ActionButton("+ " + field.Label, () => Change(field.Key, Identifier(CurrentNode(node.Id)).Value)));
             }
-            else if (field.Options.Length > 0)
+            else if (field.Key != "name" && field.Options.Length > 0)
             {
                 var name = field.Key switch
                 {
@@ -87,7 +105,7 @@ internal sealed partial class EffectDesignerWindow
         void Change(string key, string value)
         {
             var active = CurrentNode(node.Id);
-            var live = BlockFields.Read(active, shadowed).FirstOrDefault(f => f.Key == key);
+            var live = Read(active, shadowed).FirstOrDefault(f => f.Key == key);
             if (live == null || Work.Drafts.ContainsKey(node.Id))
             {
                 Refresh();

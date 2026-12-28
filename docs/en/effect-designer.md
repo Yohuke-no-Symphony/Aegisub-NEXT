@@ -2,45 +2,38 @@
 
 [English](effect-designer.md) · [简体中文](../zh-cn/effect-designer.md) · [All guides](README.md)
 
-Click **Effect Designer** on the welcome screen or choose **Edit → Effect Designer** in the workbench. The block canvas opens in a separate window. You can work with a sample subtitle before opening a project.
+Open **Edit → Resource Library → Effect Scripts**, select an effect under **My scripts** and click **Visual** to edit it with blocks. Switch back to **Script** to work on the same source as text. Both views share the name and the Save action. To edit a built-in effect, choose **Copy to my scripts** first.
+
+You can also open a separate canvas from **Effect Designer** on the welcome screen or **Edit → Effect Designer** in the workbench. A sample subtitle lets you try effects without a project.
 
 ## Make letters rise one at a time
 
-1. Choose **My designs → New design** and name it “Rising letters”. The new design groups text by grapheme and uses ping-pong playback. Its **Segment** starts empty.
+1. In the separate window, choose **Effect Library → New effect**. Click the effect name or pencil in the middle of the title bar, enter “Rising letters” and confirm. The new effect groups text by grapheme and uses ping-pong playback. Its **Segment** starts empty.
 2. Select the **Segment** and click **Rise** under **Actions** on the left, or drag **Rise** into the segment. Each letter in the preview lifts and returns to its starting point.
 3. Click `60ms` in **Stagger** on the canvas, type `100ms` and press Enter. Each letter now starts 0.1 seconds after the previous one. Press Esc to cancel an entry. To move the entire line together, open the **Grouping** dropdown and select **Whole group**.
-4. Click **Save**. Edits also save automatically as a draft. Reopen it under **My designs**. To start from existing work, choose a built-in example there, or go to **Edit → Resource Library → Effect Scripts** and click **Copy to Effect Designer** under **Built-in** or **My scripts**. The original script stays intact.
+4. Click **Save** in the title bar. The separate window also saves automatically. Once your effect passes validation, it appears under **My scripts** in the Resource Library. You can continue editing it in either place. Hover over **Save** to check its status. Incomplete expressions stay in the open window while the library keeps the last valid script. You can cancel leaving to continue editing.
 
 ## Edit and preview
 
+- Each text input and dropdown on the canvas shows the parameter name on the left and the editable value on the right. In **Fade in and out**, the default value and the **Normal** suggestion both start at `300ms`. Click either value to edit it independently.
+- Click the name on a **Segment** or open **Identifier** in the inspector. Choose **Enter**, **Stay**, **Exit** or **Custom…**. Renaming a segment leaves its timing and playback order unchanged.
 - Pick the property, value mode or interpolation from the dropdowns in a **Keyframe**. To lift the text higher, click `Y -20` and enter `-38`. Tab and Shift+Tab move between fields on the same line. Clear an optional repeat count, cycle or loop step to remove it.
-- Click the arrow on a container block to expand or fold it in place. Double-click the container title to open its own canvas. Use the path above the canvas to return. Drag the empty canvas to pan or hold Cmd/Ctrl and scroll to zoom.
+- Click the arrow on a container block to expand or collapse it. Use **Collapse all** or **Expand all** above the canvas to change all containers at once. Double-click the container title to open its own canvas. Use the path above the canvas to return. Drag the empty canvas to pan or hold Cmd/Ctrl and scroll to zoom.
 - Select a block to edit expressions as **Blocks** or a **Formula** on the right. You can also edit the **Script directive** directly. An incomplete formula keeps the last valid preview. Click **Locate issue** to find the affected block.
 - In **Sample subtitle**, edit the text and duration or turn on **Karaoke**. Open **Preview parameters** to choose a style and try script parameters. Drag the slider to scrub or select a keyframe with a numeric progress value to jump to the same fraction of the whole preview. Stagger, repeats and ping-pong playback can put individual letters at different times.
 - When you open the designer from the workbench, select clips in the timeline and switch the preview to **Selected clips**. Enable **Video** when available to see the background. The preview uses the project's existing styles, timing and effects without editing the project or moving the workbench playhead.
 
-## Reuse and update blocks
+## Reuse blocks
 
-Select a complete action, branch or segment and click **Wrap**. To include consecutive blocks at the same level, choose the last one under **Include through**. Enter a name and version, select the inputs to expose, set their names and defaults, then click **Save to library**. To reuse the block, select an insertion point and click the version you want under **My blocks**.
+Select a complete action, branch or segment and click **Wrap**. To include consecutive blocks at the same level, choose the last one under **Include through**. Enter a name, select the inputs to expose, set their names and defaults, then click **Save to library**. Choose an insertion point and click a block under **My blocks**, or drag it to a slot. Editing the contents affects only that occurrence.
 
-Editing the contents affects only that occurrence. Choose **Restore original** to discard local changes, **Save new version** to make changes available to other designs, or **Save a copy** to maintain a separate block. Existing references keep their pinned versions.
+## Share and use effects
 
-- To **update one occurrence**, select the block and choose a target under **Compare versions**. Review **Original**, **Local changes** and **Incoming**. Compatible edits merge automatically. Choose a side for each conflict, scrub the synchronized previews to compare the current and merged results, then click **Confirm update**.
-- To **update several designs**, open **Versions**, choose a target on the same branch and check the designs. Click **Update ready references in selected designs**. Conflicting references stay under **Pending changes and history** for later review. Reverting a batch affects only designs that have not been edited since the update.
+Open **Resource Library → Import & Export → Export…** and select items under **Effect Scripts** and **Effect blocks**. Choose **Library package** to save them together in an `.aegilibrary` file. Packages with blocks use v7. After importing the package, the recipient can use the blocks under **My blocks** in the visual editor.
 
-## Share and publish
+Choose **Individual files** to export scripts as `.aegieffect` and blocks as `.aegiblock`. Each block includes nested content and exposed inputs. Saving the script expands blocks into standard v3 statements. Reopening the source preserves the effect and its parameter values. Include the reusable block to share its group name and input controls.
 
-Choose an export format under **Files**. To open a file, choose **Import a design, block or script**.
-
-| File | When to use it |
-|---|---|
-| `.aegidesign` | Continue editing a design with all required blocks and dependencies. On import, check the blocks you want in your library and click **Open a copy**. Unchecked blocks remain editable in the design. Different contents for the same block and version are kept on separate branches. |
-| `.aegiblock` | Share the selected block's pinned version and dependencies. To include local changes, save and select a new version first. The recipient can review it and click **Add to library**. |
-| `.aegifx` | Exchange standard v3 source with the [script editor](effect-dsl.md). Export expands custom blocks. Importing the script again does not restore version links. |
-
-Once the design passes validation, click **Publish preset**. In the workbench, select a clip, choose the new card in **Effect presets** and click **Add effect**.
-
-Saving updates the draft. Publish again to update the preset. If the preset was edited elsewhere or deleted, review the differences and choose **Publish as a new preset**. Each effect already added to a clip keeps its own source and parameters through later publications.
+Select a clip in the workbench, choose the saved card in **Effect presets** and click **Add effect**. Effects already on clips keep their own source and parameters when you edit the library script.
 
 ## Customize the canvas
 

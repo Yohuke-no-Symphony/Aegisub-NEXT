@@ -85,7 +85,7 @@ internal static class UserDataUsageScanner
     private static UserDataCategory ClassifyDirectory(string name) => name switch
     {
         "models" => UserDataCategory.SPEECH_MODELS,
-        "effect-library" or "effect-designs" or "speakers" => UserDataCategory.LIBRARY,
+        "effect-library" or "speakers" => UserDataCategory.LIBRARY,
         "fonts" => UserDataCategory.FONTS,
         "mcp" or "window-sizes" => UserDataCategory.SETTINGS,
         "logs" or ".settings-restore" => UserDataCategory.LOGS_AND_BACKUPS,

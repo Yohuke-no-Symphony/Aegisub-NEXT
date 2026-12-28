@@ -169,7 +169,10 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
             _ => ThemeVariant.Default
         };
         var prefersWindowMenu = !OperatingSystem.IsMacOS() || preferences.WindowMenuOnMac;
-        entry.TitleBar.MenuContent = prefersWindowMenu && entry.Role == WorkbenchWindowRole.MAIN ? entry.MenuBar : null;
+        if (entry.Role == WorkbenchWindowRole.MAIN)
+        {
+            entry.TitleBar.MenuContent = prefersWindowMenu ? entry.MenuBar : null;
+        }
         entry.NativeMenu.SetEnabled(!OperatingSystem.IsMacOS() || !prefersWindowMenu);
         entry.NativeMenu.Update(Localization.Get, catalog.GetDisplayLabel, catalog.GetGestureLabel);
         entry.NativeMenu.UpdateLayouts(catalog.LayoutChoices);

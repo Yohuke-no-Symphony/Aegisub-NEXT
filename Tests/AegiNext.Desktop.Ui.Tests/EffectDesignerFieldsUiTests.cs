@@ -24,8 +24,8 @@ public sealed class EffectDesignerFieldsUiTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             var session = window.Session;
-            var canvas = window.FindControl<BlockCanvas>("Blocks")!;
-            var layer = window.FindControl<Canvas>("FieldLayer")!;
+            var canvas = window.Editor.FindControl<BlockCanvas>("Blocks")!;
+            var layer = window.Editor.FindControl<Canvas>("FieldLayer")!;
             var segment = session.Selected!.Id;
             UiTestActions.Click(window, "Add_rise");
             var endpoint = session.Selected!.Children[1].Id;
@@ -99,10 +99,8 @@ public sealed class EffectDesignerFieldsUiTests
             Type("group.index +", Key.Enter);
             Assert.False(session.CanRun);
             Assert.Equal(previous, session.ValidSource);
-            Assert.True(await window.FlushAsync());
-            var saved = await session.Store.LoadAsync(session.Document.WorkId);
-            Assert.EndsWith("group.index +", saved.Drafts[endpoint]);
-            window.OpenDocument(saved);
+            Assert.False(await window.FlushAsync());
+            Assert.EndsWith("group.index +", session.Document.Drafts[endpoint]);
             ClickField(endpoint, "y");
             Component("Y", "group.index +");
             Type("-30", Key.Enter);

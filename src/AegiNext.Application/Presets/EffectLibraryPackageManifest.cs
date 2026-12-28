@@ -15,6 +15,8 @@ internal sealed record EffectLibraryPackageManifest
     public ImmutableArray<EffectLibraryPackageFile> Styles { get; init; } = [];
     [JsonRequired]
     public ImmutableArray<EffectLibraryPackageFile> Effects { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<EffectLibraryPackageFile> Blocks { get; init; }
     public bool IncludesFonts { get; init; } = true;
     [JsonRequired]
     public ImmutableArray<FontFamilyReference> FontFamilies { get; init; } = [];

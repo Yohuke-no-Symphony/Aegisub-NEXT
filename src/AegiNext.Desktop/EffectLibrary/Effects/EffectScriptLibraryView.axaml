@@ -7,57 +7,82 @@
              xmlns:presets="clr-namespace:AegiNext.Core.Presets;assembly=AegiNext.Core"
              xmlns:controls="using:AegiNext.Desktop.Controls"
              x:Class="AegiNext.Desktop.EffectLibrary.Effects.EffectScriptLibraryView" Classes="business-surface" x:DataType="effects:EffectScriptLibraryViewModel">
-  <Grid>
+  <Grid RowDefinitions="Auto,*" RowSpacing="8">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="220" MinWidth="164" MaxWidth="360" />
       <ColumnDefinition Width="12" />
       <ColumnDefinition Width="*" MinWidth="520" />
     </Grid.ColumnDefinitions>
-    <Grid RowDefinitions="Auto,*" RowSpacing="8">
-      <StackPanel Orientation="Horizontal" Spacing="4">
-        <Button Name="PersonalScripts" Click="SelectSource" Classes="script-source" Classes.chosen="{Binding IsPersonalPage}"
-                Content="{Loc Key=EffectLibrary.MyScripts}" />
-        <Button Name="BuiltInScripts" Click="SelectSource" Classes="script-source" Classes.chosen="{Binding IsBuiltInPage}"
-                Content="{Loc Key=EffectLibrary.BuiltIn}" />
-      </StackPanel>
-      <lib:LibraryBrowser Name="Browser" Grid.Row="1" SearchHint="{Loc Key=EffectLibrary.SearchEffects}"
-                          SearchText="{Binding SearchText, Mode=TwoWay}" DeleteCommand="{Binding DeleteCommand}" CanManage="{Binding IsPersonalPage}">
-        <ListBox Name="EffectScriptList" Grid.Row="1" Classes="library-list" Margin="4,4" AutoScrollToSelectedItem="True"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Multiple" SelectionChanged="SelectionChanged" IsEnabled="{Binding !IsBusy}">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="effects:EffectScriptLibraryItem">
-              <Grid ColumnDefinitions="Auto,Auto,*">
-                <Border Classes="drag-handle" Background="Transparent" Cursor="SizeNorthSouth" Padding="2,6,6,6"
-                        ToolTip.Tip="{Loc Key=EffectLibrary.Reorder}" AutomationProperties.Name="{Loc Key=EffectLibrary.Reorder}">
-                  <mi:MaterialIcon Kind="DragVertical" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
-                </Border>
-                <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <Button Name="AddEffectScriptButton" Grid.Row="2" Margin="8" HorizontalAlignment="Left" Command="{Binding AddCommand}" IsVisible="{Binding IsPersonalPage}">
-          <controlsCommon:IconText Text="{Loc Key=Settings.Add}" IconKey="Add" />
+    <StackPanel Orientation="Horizontal" Spacing="4">
+      <Button Name="PersonalScripts" Click="SelectSource" Classes="script-source" Classes.chosen="{Binding IsPersonalPage}"
+              Content="{Loc Key=EffectLibrary.MyScripts}" />
+      <Button Name="BuiltInScripts" Click="SelectSource" Classes="script-source" Classes.chosen="{Binding IsBuiltInPage}"
+              Content="{Loc Key=EffectLibrary.BuiltIn}" />
+    </StackPanel>
+    <lib:LibraryBrowser Name="Browser" Grid.Row="1" SearchHint="{Loc Key=EffectLibrary.SearchEffects}"
+                        SearchText="{Binding SearchText, Mode=TwoWay}" DeleteCommand="{Binding DeleteCommand}" CanManage="{Binding IsPersonalPage}">
+      <ListBox Name="EffectScriptList" Grid.Row="1" Classes="library-list" Margin="4,4" AutoScrollToSelectedItem="True"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Multiple" SelectionChanged="SelectionChanged" IsEnabled="{Binding !IsBusy}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="effects:EffectScriptLibraryItem">
+            <Grid ColumnDefinitions="Auto,Auto,*">
+              <Border Classes="drag-handle" Background="Transparent" Cursor="SizeNorthSouth" Padding="2,6,6,6"
+                      ToolTip.Tip="{Loc Key=EffectLibrary.Reorder}" AutomationProperties.Name="{Loc Key=EffectLibrary.Reorder}">
+                <mi:MaterialIcon Kind="DragVertical" Width="16" Height="16" Foreground="{DynamicResource PreviewMuted}" />
+              </Border>
+              <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Button Name="AddEffectScriptButton" Grid.Row="2" Margin="8" HorizontalAlignment="Left" Command="{Binding AddCommand}" IsVisible="{Binding IsPersonalPage}">
+        <controlsCommon:IconText Text="{Loc Key=EffectDesigner.New}" IconKey="Add" />
+      </Button>
+    </lib:LibraryBrowser>
+    <GridSplitter Name="ScriptListSplitter" Grid.Row="1" Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
+    <Grid Name="EditingModes" Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="12" IsVisible="False">
+      <StackPanel Spacing="4" Orientation="Horizontal" IsVisible="{Binding IsPersonalPage}" IsEnabled="{Binding CanEdit}">
+        <Button Name="ScriptMode" Click="ShowScript" Classes="script-source" Classes.chosen="{Binding !IsVisualMode}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <mi:MaterialIcon Kind="CodeTags" Width="16" Height="16" />
+            <TextBlock Text="{Loc Key=EffectDesigner.ScriptMode}" VerticalAlignment="Center" />
+          </StackPanel>
         </Button>
-      </lib:LibraryBrowser>
+        <Button Name="VisualMode" Click="ShowDesigner" Classes="script-source" Classes.chosen="{Binding IsVisualMode}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <mi:MaterialIcon Kind="PuzzleOutline" Width="16" Height="16" />
+            <TextBlock Text="{Loc Key=EffectDesigner.VisualMode}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <Button Name="RenameEffect" Grid.Column="1" Click="RenameEffectClick" Classes="script-source"
+              HorizontalAlignment="Left" IsVisible="{Binding IsVisualMode}" IsEnabled="{Binding CanEdit}"
+              ToolTip.Tip="{Loc Key=EffectDesigner.Rename}" AutomationProperties.Name="{Loc Key=EffectDesigner.Rename}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          <mi:MaterialIcon Grid.Column="1" Kind="PencilOutline" Width="15" Height="15" />
+        </Grid>
+      </Button>
+      <Button Name="CopyToPersonalButton" Command="{Binding CopyToPersonalCommand}" IsVisible="{Binding IsBuiltInPage}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <mi:MaterialIcon Kind="ContentCopy" Width="16" Height="16" />
+          <TextBlock Text="{Loc Key=EffectDesigner.CopyFromScript}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
     </Grid>
-    <GridSplitter Grid.Column="1" Classes="library-splitter" ResizeDirection="Columns" />
-    <Grid Grid.Column="2">
+    <ContentControl Name="VisualHost" Grid.Row="1" Grid.Column="2" IsVisible="{Binding IsVisualMode}" IsEnabled="{Binding !IsBusy}"
+                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+    <Grid Grid.Row="1" Grid.Column="2" IsVisible="{Binding !IsVisualMode}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" MinWidth="260" />
         <ColumnDefinition Width="12" />
         <ColumnDefinition Width="260" MinWidth="216" MaxWidth="480" />
       </Grid.ColumnDefinitions>
       <Grid RowDefinitions="Auto,*" RowSpacing="8">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
           <TextBlock Text="{Loc Key=Settings.Name}" VerticalAlignment="Center" />
           <TextBox Name="EffectScriptNameInput" Grid.Column="1" Text="{Binding Name, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}" IsEnabled="{Binding !IsBusy}" MaxLength="128" />
-          <Button Name="CopyToEffectDesignerButton" Grid.Column="2" Classes="icon-button"
-                  Command="{Binding CopyToDesignerCommand}" ToolTip.Tip="{Loc Key=EffectDesigner.CopyFromScript}"
-                  AutomationProperties.Name="{Loc Key=EffectDesigner.CopyFromScript}">
-            <mi:MaterialIcon Kind="PuzzleOutline" Width="16" Height="16" />
-          </Button>
         </Grid>
         <controls:EffectScriptEditor Name="EffectScriptEditor" Grid.Row="1" Source="{Binding Source, Mode=TwoWay}" IsReadOnly="{Binding IsReadOnly}"
              IsEnabled="{Binding !IsBusy}" DiagnosticLine="{Binding DiagnosticLine}" DiagnosticColumn="{Binding DiagnosticColumn}" />

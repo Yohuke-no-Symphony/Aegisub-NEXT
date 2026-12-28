@@ -81,14 +81,16 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         _ = LoadFontsAsync(application);
     }
 
-    internal void UseComparisonMode()
+    internal EffectDesignerPreviewViewModel Inputs => model;
+
+    internal bool Loop
     {
-        options.Hide();
-        model.ShowControls = false;
-        Padding = default;
-        Height = 166;
-        autoPlay = false;
-        preview.Pause();
+        get => preview.Loop;
+        set
+        {
+            preview.Loop = value;
+            this.FindControl<ToolbarToggleButton>("DesignerPreviewLoop")!.IsChecked = value;
+        }
     }
 
     internal void SeekFraction(double fraction)
@@ -114,7 +116,7 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         preview.Seek(fraction == 1 ? duration : frame * (long)Math.Floor(fraction * frames));
     }
 
-    internal void ClearSource()
+    internal void ClearSource(bool needsAction = false)
     {
         if (disposed)
         {
@@ -123,7 +125,7 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         source = null;
         requestedFraction = null;
         model.ResetParameters();
-        Invalidate(string.Empty);
+        Invalidate(string.Empty, needsAction);
     }
 
     internal void UpdateSource(string value)
@@ -267,11 +269,11 @@ public sealed partial class EffectDesignerPreview : UserControl, IDisposable
         }
     }
 
-    private void Invalidate(string message)
+    private void Invalidate(string message, bool needsAction = false)
     {
         preview.Invalidate();
         presenter.Clear();
-        model.Show(null, message);
+        model.Show(null, message, needsAction);
     }
 
     private void QueueUpdate(EffectScriptPreviewUpdate update)

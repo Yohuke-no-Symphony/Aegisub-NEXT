@@ -1,8 +1,10 @@
 using AegiNext.Application.EffectDesigns;
 using AegiNext.Desktop.EffectDesigner;
+using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.Shortcuts;
 using AegiNext.Desktop.Startup;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -30,6 +32,7 @@ public sealed class EffectDesignerLifecycleUiTests
         Assert.Null(coordinator.MainWindow);
         await welcome.ViewModel.EffectDesignerCommand.ExecuteAsync(null);
         Assert.Same(designer, Assert.Single(welcome.OwnedWindows.OfType<EffectDesignerWindow>()));
+        UiTestActions.Click(designer, "Add_rise");
         var draft = designer.Session.Document with { Name = "Draft before exit" };
         designer.Session.Edit(draft);
 
@@ -37,7 +40,7 @@ public sealed class EffectDesignerLifecycleUiTests
         await shutdown.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.False(designer.IsVisible);
         Assert.True(designer.DisposalCompletion.IsCompletedSuccessfully);
-        Assert.Equal(draft.Name, (await designer.Session.Store.LoadAsync(draft.WorkId)).Name);
+        Assert.Equal(draft.Name, Assert.Single(application.EffectLibrary.Snapshot.Effects.Presets).Name);
     }
 
     [AvaloniaFact]
@@ -55,26 +58,28 @@ public sealed class EffectDesignerLifecycleUiTests
             OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control);
         Assert.Same(snapshot, context.Session.Editor.Snapshot);
 
+        UiTestActions.Click(designer, "Add_rise");
         var draft = designer.Session.Document with { Name = "Keep this draft" };
-        var blocked = Directory.CreateDirectory(Path.Combine(designer.Session.Store.DirectoryPath,
-            $"work-{draft.WorkId:N}.json"));
         designer.Session.Edit(draft);
+        var frame = draft.Nodes.Walk().First(node => node.Kind == "at");
+        designer.Session.ChangeNode(frame with { Text = "at invalid" });
         var close = Assert.IsType<Func<Task<bool>>>(context.Session.PrepareProjectReplacementAsync);
-        Assert.False(await close());
+        var closing = close();
+        var confirm = await UiTestActions.WaitForMessageBoxAsync(designer, closing);
+        confirm.Close(new CommonMessageBoxResult(MessageBoxAction.CANCEL));
+        Assert.False(await closing);
         Assert.True(designer.IsVisible);
         Assert.True(designer.Session.Dirty);
         Assert.Equal(draft.Name, designer.Session.Document.Name);
-        blocked.Delete();
+        designer.Session.ChangeNode(frame);
         Assert.True(await close());
         Assert.DoesNotContain(designer, context.WindowRegistry.Windows);
-        Assert.Equal(draft.Name, (await designer.Session.Store.LoadAsync(draft.WorkId)).Name);
+        Assert.Equal(draft.Name, Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets).Name);
         Assert.Same(snapshot, context.Session.Editor.Snapshot);
     }
 
-    [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task CopyingAScriptKeepsItsPresetAndTheCurrentProjectIndependent(bool builtIn)
+    [AvaloniaFact]
+    public async Task EditingTheSameLibraryDraftInBothModesSavesOneScriptWithoutOpeningAnotherWindow()
     {
         await using var context = new MainWindowTestContext();
         var snapshot = context.Session.Editor.Snapshot;
@@ -83,29 +88,81 @@ public sealed class EffectDesignerLifecycleUiTests
         await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY);
         var library = Assert.Single(context.Window.OwnedWindows.OfType<EffectLibraryWindow>());
         var effects = library.ViewModel.Effects;
-        Assert.True(await effects.SelectBuiltInPageAsync(builtIn));
-        if (!builtIn)
-        {
-            await UiTestActions.AddLibraryEntryAsync(library, "AddEffectScriptButton", "My script");
-        }
+        await UiTestActions.AddLibraryEntryAsync(library, "AddEffectScriptButton", "My script");
+        var original = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        effects.PreviewText = "Two editors";
+        effects.PreviewDuration.Load(3);
+        effects.Source = "# test comment\n" + original.Source.Replace("300ms", "420ms", StringComparison.Ordinal);
+        UiTestActions.Click(library, "VisualMode");
         Dispatcher.UIThread.RunJobs();
-        Assert.True(effects.CopyToDesignerCommand.CanExecute(null),
-            $"HasDraft={effects.HasDraft}, Busy={effects.IsBusy}, Selection={effects.SelectedIds.Length}, Hook={effects.CopyToDesignerAsync is not null}");
-        var preset = effects.Draft!;
-        var source = effects.Source;
-        var name = effects.Name;
-        UiTestActions.Click(library, "CopyToEffectDesignerButton");
-        await effects.CopyToDesignerCommand.ExecutionTask!;
-        var designer = Assert.Single(context.Window.OwnedWindows.OfType<EffectDesignerWindow>());
-        Assert.Equal(name, designer.Session.Document.Name);
-        Assert.Equal(EffectDesignScript.Export(EffectDesignScript.Import(source)), designer.Session.ValidSource);
-        Assert.Null(designer.Session.Document.PresetId);
-        Assert.NotEqual(preset.Id, designer.Session.Document.WorkId);
-        designer.Session.Edit(designer.Session.Document with { Name = "Changed copy" });
-        Assert.True(await designer.FlushAsync());
-        Assert.Equal(preset, effects.Draft);
-        Assert.Equal(source, effects.Source);
-        Assert.Equal(name, effects.Name);
+        var host = UiTestActions.Find<ContentControl>(library, "VisualHost");
+        var designer = Assert.IsType<EffectDesignerView>(host.Content);
+        Assert.Empty(context.Window.OwnedWindows.OfType<EffectDesignerWindow>());
+        Assert.Equal(effects.Name, designer.Session.Document.Name);
+        Assert.Equal(original.Id, designer.Session.Document.WorkId);
+        var sample = UiTestActions.Find<TextBox>(library, "DesignerPreviewText");
+        Assert.Equal("Two editors", sample.Text);
+        sample.Text = "Same script";
+        var segment = designer.Session.Document.Nodes.Walk().First(node => node.Kind == "segment");
+        Assert.Contains("420ms", segment.Text);
+        designer.Session.ChangeNode(segment with { Text = "segment enter fixed 550ms" });
+        Assert.Contains("550ms", effects.Source);
+        designer.Session.ChangeNode(segment with { Text = "segment enter fixed" });
+        UiTestActions.Click(library, "ScriptMode");
+        Assert.True(effects.IsVisualMode);
+        Assert.False(await effects.SavePendingAsync());
+        Assert.Equal(original, Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets));
+
+        designer.Session.ChangeNode(segment with { Text = "segment enter fixed 600ms" });
+        UiTestActions.Click(library, "ScriptMode");
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(effects.IsVisualMode);
+        Assert.Equal("Same script", effects.PreviewText);
+        Assert.Equal(3m, effects.PreviewDuration.Value);
+        var input = UiTestActions.Find<TextBox>(library, "ScriptTextInput");
+        Assert.Contains("600ms", input.Text);
+        input.Text = effects.Source.Replace("600ms", "710ms", StringComparison.Ordinal);
+        UiTestActions.Click(library, "VisualMode");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains("710ms", Assert.IsType<EffectDesignerView>(host.Content).Session.ValidSource);
+        UiTestActions.Click(library, "SaveEffectScriptButton");
+        await effects.SelectionCompletion;
+        var saved = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal(original.Id, saved.Id);
+        Assert.Equal(effects.Source, saved.Source);
+        Assert.Contains("710ms", saved.Source);
+        Assert.StartsWith("# test comment", saved.Source);
+        var application = context.Session.ApplicationContext;
+        await application.SaveEffectScriptAsync(saved with { Name = "Changed elsewhere" }, saved);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(effects.IsVisualMode);
+        Assert.Equal("Changed elsewhere", designer.Session.Document.Name);
+        Assert.False(effects.IsDirty);
         Assert.Same(snapshot, context.Session.Editor.Snapshot);
+    }
+
+    [AvaloniaFact]
+    public async Task BuiltinRequiresExplicitCopyBeforeVisualEditing()
+    {
+        await using var context = new MainWindowTestContext();
+        await context.Session.ApplicationContext.Initialization;
+        await context.Session.EffectScripts.Completion;
+        await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.OPEN_EFFECT_SCRIPT_LIBRARY);
+        var library = Assert.Single(context.Window.OwnedWindows.OfType<EffectLibraryWindow>());
+        var effects = library.ViewModel.Effects;
+        Assert.True(await effects.SelectBuiltInPageAsync(true));
+        var template = effects.Draft!;
+        Assert.True(effects.IsReadOnly);
+        Assert.Empty(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        await UiTestActions.AddLibraryEntryAsync(library, "CopyToPersonalButton", "My copy");
+        var copy = Assert.Single(context.Session.EffectScriptLibrary.Snapshot.Presets);
+        Assert.Equal("My copy", copy.Name);
+        Assert.NotEqual(template.Id, copy.Id);
+        Assert.Equal(template, effects.Effects.Single(item => item.Id == template.Id).Preset);
+        Assert.Equal(copy.Id, effects.Draft!.Id);
+        Assert.True(effects.CanEdit);
+        UiTestActions.Click(library, "VisualMode");
+        Assert.True(effects.IsVisualMode);
+        Assert.False(effects.IsDirty);
     }
 }

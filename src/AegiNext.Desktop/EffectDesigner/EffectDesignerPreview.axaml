@@ -22,7 +22,7 @@
     </ControlTheme>
   </UserControl.Resources>
   <Grid RowDefinitions="Auto,*,Auto,Auto">
-    <Grid Name="DesignerPreviewToolbar" Margin="0,0,0,6" IsVisible="{Binding ShowControls}"
+    <Grid Name="DesignerPreviewToolbar" Margin="0,0,0,6"
           ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
       <Button Name="DesignerPreviewOptions" Classes="icon-button" IsEnabled="{Binding CanOpenOptions}"
               ToolTip.Tip="{Loc Key=EffectDesigner.PreviewControls}"
@@ -33,7 +33,7 @@
                   FlyoutPresenterTheme="{StaticResource DesignerPreviewFlyout}">
             <StackPanel Spacing="{StaticResource WorkbenchGapSmall}">
               <TextBlock Text="{Loc Key=EffectDesigner.PreviewControls}" FontWeight="SemiBold" />
-              <common:PropertyRowControl IsVisible="{Binding ShowSampleInputs}" IsStacked="True" SeparatorThickness="0"
+              <common:PropertyRowControl IsVisible="{Binding IsSample}" IsStacked="True" SeparatorThickness="0"
                                          Header="{Loc Key=EffectLibrary.EffectPreviewStyle}">
                 <ComboBox Name="DesignerPreviewStyle" HorizontalAlignment="Stretch" ItemsSource="{Binding Styles}"
                           SelectedItem="{Binding Style, Mode=TwoWay}" AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewStyle}">
@@ -67,6 +67,9 @@
       <Grid>
         <controls:VideoFramePresenter Name="DesignerPreviewFrame" Stretch="Uniform"
                                       AutomationProperties.Name="{Loc Key=EffectLibrary.EffectPreviewTitle}" />
+        <TextBlock Name="DesignerPreviewHint" IsVisible="{Binding ShowActionHint}" Text="{Loc Key=EffectDesigner.AddAction}"
+                   Margin="{StaticResource WorkbenchInset}" TextAlignment="Center" TextWrapping="Wrap"
+                   VerticalAlignment="Center" Foreground="{DynamicResource PreviewMuted}"/>
         <ScrollViewer IsVisible="{Binding HasError}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                       VerticalAlignment="Center" Padding="{StaticResource WorkbenchInset}">
           <TextBlock Name="DesignerPreviewError" Foreground="{DynamicResource PreviewError}" TextWrapping="Wrap"
@@ -74,7 +77,7 @@
         </ScrollViewer>
       </Grid>
     </Border>
-    <Grid Grid.Row="2" Name="DesignerPreviewTransport" Margin="0,6,0,0" IsVisible="{Binding ShowControls}"
+    <Grid Grid.Row="2" Name="DesignerPreviewTransport" Margin="0,6,0,0"
           ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="5" IsEnabled="{Binding CanPlay}">
       <Grid.Resources>
         <GridLength x:Key="SliderPreContentMargin">2</GridLength>
@@ -103,7 +106,7 @@
                  FontFeatures="tnum" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="136"
                  ToolTip.Tip="{Binding PositionLabel}" />
     </Grid>
-    <Grid Grid.Row="3" IsVisible="{Binding ShowSampleInputs}" Margin="0,6,0,0" ColumnDefinitions="*,Auto,88" ColumnSpacing="5">
+    <Grid Grid.Row="3" IsVisible="{Binding IsSample}" Margin="0,6,0,0" ColumnDefinitions="*,Auto,88" ColumnSpacing="5">
       <TextBox Name="DesignerPreviewText" Text="{Binding SampleText, Mode=TwoWay}" AcceptsReturn="True"
                TextWrapping="Wrap" MaxHeight="58" MinHeight="{StaticResource WorkbenchControlHeight}"
                PlaceholderText="{Loc Key=EffectLibrary.EffectPreviewText}"

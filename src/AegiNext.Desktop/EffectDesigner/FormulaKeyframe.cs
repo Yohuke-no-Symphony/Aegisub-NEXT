@@ -97,7 +97,7 @@ internal sealed record FormulaKeyframe(string Progress, string Property, string 
     public static decimal? HoldPercent(EffectDesignNode group)
     {
         var keys = group.Children;
-        if (group.VersionId != null || !group.Ports.IsEmpty || keys.Length is not (3 or 4) ||
+        if (!group.Ports.IsEmpty || keys.Length is not (3 or 4) ||
             keys.Any(n => n.Kind != "at") ||
             Read(keys[0].Text) is not { Progress: "0" } start ||
             Read(keys[^1].Text) is not { Progress: "1" } end ||

@@ -50,14 +50,21 @@ public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, 
         if (model is not null)
         {
             model.PropertyChanged -= ModelChanged;
+            model.FinishVisualInput = null;
+            model.ReloadVisualDraft = null;
+            model.FlushVisualAsync = null;
         }
 
         model = DataContext as EffectScriptLibraryViewModel;
         if (model is not null)
         {
             model.PropertyChanged += ModelChanged;
+            model.FinishVisualInput = FinishVisualInput;
+            model.ReloadVisualDraft = ReloadVisualDraft;
+            model.FlushVisualAsync = FlushVisualAsync;
         }
         SynchronizeSelection();
+        UpdateVisualHost();
         ChangePreviewModel();
     }
 
@@ -67,6 +74,11 @@ public sealed partial class EffectScriptLibraryView : UserControl, IDisposable, 
             nameof(EffectScriptLibraryViewModel.SelectedEffect) or nameof(EffectScriptLibraryViewModel.IsBuiltInPage))
         {
             SynchronizeSelection();
+        }
+        if (e.PropertyName == nameof(EffectScriptLibraryViewModel.IsVisualMode))
+        {
+            UpdateVisualHost();
+            RefreshPreviewVisibility();
         }
         PreviewModelChanged(e);
     }

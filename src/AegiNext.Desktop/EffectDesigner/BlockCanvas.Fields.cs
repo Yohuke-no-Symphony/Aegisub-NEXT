@@ -1,23 +1,31 @@
 using AegiNext.Application.EffectDesigns;
+using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Styling;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
 public sealed partial class BlockCanvas
 {
     private const double FIELD_LEFT = 114;
-    private readonly Dictionary<Guid, List<(Rect Box, BlockField Field, string Caption)>> inputs = [];
-    private readonly Dictionary<string, double> measurements = [];
+    private const double FIELD_ROW_WIDTH = 480;
+    private const double FIELD_GAP = 5;
+    private const double VALUE_PADDING = 7;
+    private const double CHEVRON_SPACE = 19;
+    private static readonly IBrush fieldFill = new ImmutableSolidColorBrush(Color.FromArgb(88, 5, 12, 29));
+    private static readonly IBrush hotFill = new ImmutableSolidColorBrush(Color.FromArgb(128, 5, 12, 29));
+    private readonly Dictionary<Guid, List<(Rect Box, BlockField Field, string Caption, BlockComponentBadge Badge)>> inputs = [];
+    private readonly Dictionary<(string Text, double Size), double> measurements = [];
     private (Guid Id, string Key)? hover;
     private bool karaokeVariable;
     private readonly Cursor editCursor = new(StandardCursorType.Ibeam);
     private readonly Cursor chooseCursor = new(StandardCursorType.Hand);
 
-    internal event Action<Guid, BlockField, Rect>? EditField;
+    internal event Action<Guid, BlockField, BlockComponentBadge>? EditField;
 
     private void PrepareFields()
     {
@@ -26,82 +34,130 @@ public sealed partial class BlockCanvas
         karaokeVariable = work.Nodes.Any(node => node.Kind == "var" && BlockFields.Identifier(node).Value == "karaoke");
     }
 
-    private double Measure(string text)
+    private double Measure(string text, double size = 12)
     {
-        if (!measurements.TryGetValue(text, out var result))
+        if (!measurements.TryGetValue((text, size), out var result))
         {
-            using var layout = WorkbenchTextFormatting.CreateLayout(this, text, 12, Brushes.White);
+            using var layout = WorkbenchTextFormatting.CreateLayout(this, text, size, Brushes.White);
             result = Math.Ceiling(layout.WidthIncludingTrailingWhitespace);
-            measurements[text] = result;
+            measurements[(text, size)] = result;
         }
         return result;
+    }
+
+    private BlockComponentBadge BadgeFor(BlockField field, IBrush background)
+    {
+        if (field.Component is { } axis)
+        {
+            return new(axis, BlockComponentBadge.AXIS_WIDTH, BlockComponentBadge.ColorFor(axis));
+        }
+
+        var label = field.Key switch
+        {
+            "name" when field.HasCustomOption => Localization.Get("Workbench.Name"),
+            "progress" => Localization.Get("EffectDesigner.Badge.Progress"),
+            "policy" => Localization.Get("EffectDesigner.Badge.Policy"),
+            "unit" => Localization.Get("EffectDesigner.Badge.Unit"),
+            "order" => Localization.Get("EffectDesigner.Badge.Order"),
+            "state" => Localization.Get("EffectDesigner.Badge.State"),
+            "time" => Localization.Get("EffectDesigner.Badge.Timing"),
+            "pingpong" => Localization.Get("EffectDesigner.Badge.Direction"),
+            "property" => Localization.Get("Workbench.Property"),
+            "mode" => Localization.Get("EffectDesigner.Badge.Mode"),
+            "target" => Localization.Get("EffectDesigner.Badge.Target"),
+            "type" => Localization.Get("EffectDesigner.Badge.Type"),
+            "delay" or "stagger" => BlockFields.FieldLabel("duration"),
+            _ => field.Label
+        };
+        var badgeWidth = Math.Min(Measure(label, BlockComponentBadge.FONT_SIZE) + 10, 110);
+        return new(label, badgeWidth, background);
     }
 
     private Rect LayoutFields(EffectDesignNode node, double left, double top)
     {
         var fields = BlockFields.Read(node, karaokeVariable);
         var boxes = inputs[node.Id] = [];
-        var x = left + FIELD_LEFT;
-        var y = top + 5;
-        var right = left + WIDTH;
+        if (fields.Length == 0)
+        {
+            return new Rect(left, top, WIDTH, 36);
+        }
+        var background = BlockComponentBadge.ParameterFor(Hue(node.Kind));
+        var available = Math.Clamp((Bounds.Width - 32) / .94 - left - FIELD_LEFT - 8, WIDTH - FIELD_LEFT - 8, FIELD_ROW_WIDTH);
+        var components = fields.Count(f => f.Component != null);
+        var componentWidth = 0d;
         foreach (var element in fields)
         {
             var field = element;
-            if (node.Kind == "effect" && field.Key == "name" && field.Value.StartsWith("design-", StringComparison.Ordinal) &&
+            if (node.Kind == "effect" && field.Key == "name" && (field.Value.StartsWith("design-", StringComparison.Ordinal) ||
+                field.Value.StartsWith("effect-", StringComparison.Ordinal)) &&
                 Guid.TryParseExact(field.Value.AsSpan(7), "N", out _))
             {
-                field = field with { Key = "workName", Value = work.Name, Label = BlockPalette.Label(node.Kind) };
+                field = field with { Key = "workName", Value = work.Name, Label = Localization.Get("Workbench.Name") };
             }
             var label = field.Display(field.Value);
             if (work.Drafts.TryGetValue(node.Id, out var draft) && draft.StartsWith("slot:" + field.Key + "\n", StringComparison.Ordinal))
             {
                 label = draft[(draft.IndexOf('\n') + 1)..];
             }
-            var inset = field.Options.Length > 0 ? 31 : 18;
-            var size = field.Component == null
-                ? Math.Clamp(Measure(label) + inset, 38, fields.Length == 1 ? 212 : 163)
-                : BlockComponentBadge.WIDTH + Math.Clamp(Measure(label) + 16, 32, 145);
-            if (x > left + FIELD_LEFT && x + size > left + 524)
+            var badge = BadgeFor(field, background);
+            var choice = field.Options.Length > 0;
+            var padding = VALUE_PADDING + (choice ? CHEVRON_SPACE : VALUE_PADDING);
+            var size = badge.Width + Math.Clamp(Measure(label) + padding, choice ? 38 : 30, fields.Length == 1 ? 212 : 163);
+            if (field.Component != null)
             {
-                x = left + FIELD_LEFT;
+                size = Math.Min(size, (available + FIELD_GAP) / components - FIELD_GAP);
+                componentWidth += size + FIELD_GAP;
+            }
+            boxes.Add((new(0, 0, size, 26), field, label, badge));
+        }
+
+        var rowStart = left + FIELD_LEFT;
+        var x = rowStart;
+        var y = top + 5;
+        var right = left + WIDTH;
+        for (var i = 0; i < boxes.Count; i++)
+        {
+            var (box, field, caption, badge) = boxes[i];
+            var required = box.Width;
+            if (field.Component != null && componentWidth > 0)
+            {
+                required = componentWidth - FIELD_GAP;
+                componentWidth = 0;
+            }
+            if (x > rowStart && (x + required > rowStart + available || field.Key is "suggest1" or "option1"))
+            {
+                x = rowStart;
                 y += 30;
             }
-            boxes.Add((new(x, y, size, 26), field, label));
-            x += size + 5;
+            boxes[i] = (new(new Point(x, y), box.Size), field, caption, badge);
+            x += box.Width + FIELD_GAP;
             right = Math.Max(right, x + 3);
         }
         return new Rect(left, top, right - left, y + 31 - top);
     }
 
-    private void DrawFields(DrawingContext context, EffectDesignNode node, Rect box, BlockVersion? version)
+    private void DrawFields(DrawingContext context, EffectDesignNode node, Rect box)
     {
         if (!inputs.TryGetValue(node.Id, out var fields) || fields.Count == 0)
         {
-            var value = node.Kind == "group"
-                ? version == null ? node.Children.Length.ToString() : "v" + version.Version
-                : node.Text;
+            var value = node.Kind == "group" ? node.Children.Length.ToString() : node.Text;
             Caption(context, value, new(box.X + FIELD_LEFT, box.Y, box.Width - FIELD_LEFT - 10, box.Height), Brushes.White, 12);
             return;
         }
-        foreach (var (slot, field, caption) in fields)
+        foreach (var (slot, field, caption, badge) in fields)
         {
             var choice = field.Options.Length > 0;
             var hot = hover == (node.Id, field.Key);
-            var fill = new SolidColorBrush(Color.FromArgb((byte)(hot ? 128 : 78), 5, 12, 29));
-            context.DrawRectangle(fill, null, slot, 5, 5);
-            var text = slot.Deflate(new Thickness(9, 0, choice ? 20 : 9, 0));
-            if (field.Component is { } axis)
-            {
-                var badge = new Rect(slot.X, slot.Y, BlockComponentBadge.WIDTH, slot.Height);
-                var shape = new RoundedRect(badge, new CornerRadius(5, 0, 0, 5));
-                context.DrawRectangle(BlockComponentBadge.ColorFor(axis), null, shape);
-                using var layout = WorkbenchTextFormatting.CreateLayout(this, axis, 11, BlockComponentBadge.Ink);
-                layout.Draw(context, new Point(badge.Center.X - layout.Width / 2, badge.Center.Y - layout.Height / 2));
-                text = slot.Deflate(new Thickness(BlockComponentBadge.WIDTH + 8, 0, 8, 0));
-            }
+            context.DrawRectangle(hot ? hotFill : fieldFill, null, slot, 5, 5);
+            var area = new Rect(slot.X, slot.Y, badge.Width, slot.Height);
+            context.DrawRectangle(badge.Background, null, new RoundedRect(area, new CornerRadius(5, 0, 0, 5)));
+            using var layout = WorkbenchTextFormatting.CreateLayout(this, badge.Label, BlockComponentBadge.FONT_SIZE,
+                BlockComponentBadge.Ink, maximumWidth: area.Width - 8);
+            layout.Draw(context, new Point(area.Center.X - layout.Width / 2, area.Center.Y - layout.Height / 2));
+            var text = slot.Deflate(new Thickness(badge.Width + VALUE_PADDING, 0, choice ? CHEVRON_SPACE : VALUE_PADDING, 0));
             if (hot)
             {
-                context.DrawRectangle(null, new Pen(Brushes.White, 1), slot, 5, 5);
+                context.DrawRectangle(null, new Pen(Brushes.White), slot, 5, 5);
             }
             Caption(context, caption.Length == 0 ? "…" : caption, text, Brushes.White, 12);
             if (choice)
@@ -143,8 +199,8 @@ public sealed partial class BlockCanvas
         var index = key == null ? 0 : items.FindIndex(item => item.Field.Key == key);
         if (index >= 0)
         {
-            var (box, field, _) = items[(index + step + items.Count) % items.Count];
-            EditField?.Invoke(id, field, box.TransformToAABB(transform));
+            var (_, field, _, badge) = items[(index + step + items.Count) % items.Count];
+            EditField?.Invoke(id, field, badge);
         }
     }
 
@@ -159,7 +215,7 @@ public sealed partial class BlockCanvas
             }
             if (row.Node is { } node && row.Box.Contains(world))
             {
-                foreach (var (box, field, _) in inputs[node.Id])
+                foreach (var (box, field, _, _) in inputs[node.Id])
                 {
                     if (box.Contains(world))
                     {

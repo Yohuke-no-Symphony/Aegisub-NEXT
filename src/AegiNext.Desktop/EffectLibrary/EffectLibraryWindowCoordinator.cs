@@ -40,7 +40,6 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         Window?.DisposalCompletion ?? Task.CompletedTask);
     internal Task DeletionCompletion { get; private set; } = Task.CompletedTask;
     internal event Action<WorkbenchLogEntry>? EffectScriptErrorReported;
-    internal Func<string, string, Task>? CopyToDesignerAsync { get; init; }
     internal EffectLibraryWindow? Window { get; private set; }
 
     internal async Task OpenAsync(Window owner, WorkbenchSession? session = null, EffectLibraryPage? page = null,
@@ -80,6 +79,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
             voiceLibrary = new(window, applicationContext, dialogs, session, registerAuxiliaryWindow,
                 (roleId, sampleHash, modelId) => transfer!.ExportDialogAsync(window.ViewModel.Voices.ShowError,
                     roleId, sampleHash, modelId));
+            window.ConfigureDesigner(applicationContext, session);
             Subscribe(window);
             window.ViewModel.SetLoadError(applicationContext.EffectLibraryLoadError?.Message);
             window.UpdateStyles(applicationContext.StyleLibrary.Snapshot.Presets);
@@ -144,12 +144,8 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         var token = windowLifetime!.Token;
         window.ViewModel.Styles.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
             "Settings.NewStyle", "Settings.Name", suggestion, validate, token);
-        if (CopyToDesignerAsync is { } copy)
-        {
-            window.ViewModel.Effects.CopyToDesignerAsync = (source, name) => RunAsync(() => copy(source, name), true);
-        }
         window.ViewModel.Effects.PromptNameAsync = (suggestion, validate) => dialogs!.PromptLibraryNameAsync(
-            "Settings.NewEffect", "Settings.Name", suggestion, validate, token);
+            "EffectDesigner.New", "Settings.Name", suggestion, validate, token);
         window.ViewModel.Styles.SaveDraftAsync = preset => RunAsync(async () =>
         {
             await SaveStylePresetAsync(preset);
@@ -161,7 +157,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         });
         window.ViewModel.Effects.SaveDraftAsync = preset => RunAsync(async () =>
         {
-            await applicationContext.RunEffectOperationAsync(() => applicationContext.EffectScriptLibrary.UpsertAsync(preset), reportError: false);
+            await applicationContext.SaveEffectScriptAsync(preset, window.ViewModel.Effects.SaveBaseline(preset.Id));
             if (!disposed && ReferenceEquals(Window, window))
             {
                 window.ViewModel.Effects.SearchText = string.Empty;
@@ -207,7 +203,6 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
         window.ViewModel.GetRevision = null;
         window.ViewModel.SaveOrderAsync = null;
         window.ViewModel.Styles.PromptNameAsync = null;
-        window.ViewModel.Effects.CopyToDesignerAsync = null;
         window.ViewModel.Effects.PromptNameAsync = null;
         window.ViewModel.Styles.SaveDraftAsync = null;
         window.ViewModel.Effects.SaveDraftAsync = null;
@@ -312,7 +307,7 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
     }
     private void OnEffectsChanged(object? sender, EventArgs e)
     {
-        Window?.UpdateEffects(applicationContext.EffectScriptLibrary.Snapshot.Presets);
+        Window?.ViewModel.Effects.RefreshFromLibrary(applicationContext.EffectScriptLibrary.Snapshot.Presets);
     }
     private void OnBusyChanged(object? sender, EventArgs e) => RefreshAvailability();
     private void OnLoadErrorChanged(object? sender, EventArgs e) =>
@@ -541,8 +536,10 @@ internal sealed class EffectLibraryWindowCoordinator(DesktopApplicationContext a
 
     private void OnUpsertEffectRequested(object? sender, LibraryEffectEventArgs e)
     {
-        _ = RunAsync(() => applicationContext.RunEffectOperationAsync(() =>
-            applicationContext.EffectScriptLibrary.UpsertAsync(e.Preset), reportError: false), true);
+        if (Window is { } window)
+        {
+            _ = RunAsync(() => applicationContext.SaveEffectScriptAsync(e.Preset, window.ViewModel.Effects.SaveBaseline(e.Preset.Id)), true);
+        }
     }
 
     private void OnDeleteEffectRequested(object? sender, LibraryEffectDeleteEventArgs e)

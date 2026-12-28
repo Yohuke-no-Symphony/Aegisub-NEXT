@@ -257,6 +257,27 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
         return EnqueueLibraryOperation(operation, PersonalLibraryKind.EFFECT, reportError);
     }
 
+    internal Task SaveEffectScriptAsync(EffectScriptPreset preset, EffectScriptPreset? expected)
+    {
+        return RunEffectOperationAsync(() => EffectLibrary.UpdateEffectsAsync(library =>
+        {
+            var current = library.Presets.FirstOrDefault(item => item.Id == preset.Id);
+            if (current != expected && current != preset)
+            {
+                throw new InvalidOperationException(Localization.Get("EffectDesigner.ChangedPreset"));
+            }
+            var others = library.Presets.Where(item => item.Id != preset.Id).Select(item => item.Name);
+            if (!LibraryEntryName.IsAvailable(preset.Name, others))
+            {
+                throw new InvalidOperationException(Localization.Get("Settings.LibraryNameInvalid"));
+            }
+            return library with
+            {
+                Presets = current == null ? library.Presets.Add(preset) : library.Presets.Replace(current, preset)
+            };
+        }), reportError: false);
+    }
+
     internal async Task<EffectLibraryImportPlan> AnalyzeEffectLibraryImportAsync(IEnumerable<string> paths,
         CancellationToken cancellationToken)
     {
@@ -495,7 +516,7 @@ internal sealed class DesktopApplicationContext : IAsyncDisposable
                     {
                         StylesChanged?.Invoke(this, EventArgs.Empty);
                     }
-                    if (!ReferenceEquals(previous.Effects, current.Effects))
+                    if (!ReferenceEquals(previous.Effects, current.Effects) || previous.Blocks != current.Blocks)
                     {
                         EffectsChanged?.Invoke(this, EventArgs.Empty);
                     }

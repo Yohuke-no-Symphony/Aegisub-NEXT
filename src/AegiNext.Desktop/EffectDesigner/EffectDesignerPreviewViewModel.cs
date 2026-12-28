@@ -12,7 +12,6 @@ namespace AegiNext.Desktop.EffectDesigner;
 internal sealed class EffectDesignerPreviewViewModel : ObservableObject
 {
     private int mode;
-    private bool showControls = true;
     private bool video;
     private bool canUseVideo;
     private bool hasProject;
@@ -20,6 +19,7 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
     private bool usesKaraoke;
     private bool playing;
     private bool ready;
+    private bool showActionHint;
     private double duration;
     private double position;
     private string text = Localization.Get("EffectDesigner.PreviewSampleText");
@@ -44,20 +44,7 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
     internal event Action? InputChanged;
     public NumericValueDraft Duration { get; } = new();
     public bool IsSample => Mode == 0;
-    public bool ShowSampleInputs => ShowControls && IsSample;
     public bool CanOpenOptions => IsSample || HasParameters;
-    public bool ShowControls
-    {
-        get => showControls;
-        internal set
-        {
-            if (SetProperty(ref showControls, value))
-            {
-                OnPropertyChanged(nameof(ShowSampleInputs));
-                OnPropertyChanged(nameof(HasParameters));
-            }
-        }
-    }
 
     public int Mode
     {
@@ -67,7 +54,6 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
             if (value is 0 or 1 && SetProperty(ref mode, value))
             {
                 OnPropertyChanged(nameof(IsSample));
-                OnPropertyChanged(nameof(ShowSampleInputs));
                 OnPropertyChanged(nameof(CanOpenOptions));
                 InputChanged?.Invoke();
             }
@@ -125,7 +111,7 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
     }
 
     public EffectScriptParameterDraftSet? Parameters => parameters;
-    public bool HasParameters => ShowControls && Parameters?.Rows.Count > 0;
+    public bool HasParameters => Parameters?.Rows.Count > 0;
     public ImmutableArray<SubtitleStylePreset> Styles => styles;
     public SubtitleStylePreset? Style
     {
@@ -220,9 +206,11 @@ internal sealed class EffectDesignerPreviewViewModel : ObservableObject
     public string PlayIcon => playing ? "Pause" : "Play";
     public string? Error => error;
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
+    public bool ShowActionHint => showActionHint;
 
-    internal void Show(EffectScriptPreviewSnapshot? state, string? message = null)
+    internal void Show(EffectScriptPreviewSnapshot? state, string? message = null, bool needsAction = false)
     {
+        SetProperty(ref showActionHint, needsAction, nameof(ShowActionHint));
         var length = state?.Request?.Input.Options.Duration ?? MediaTime.Zero;
         var time = state?.Position ?? MediaTime.Zero;
         SetProperty(ref duration, (double)length.Numerator / length.Denominator, nameof(Seconds));

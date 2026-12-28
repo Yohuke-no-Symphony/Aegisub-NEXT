@@ -47,7 +47,7 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
             model.SetOperationBusy(true);
             await context.Initialization.WaitAsync(token);
             var paths = await dialogs.OpenFilesAsync("ImportEffectLibrary", "EffectLibraryFiles",
-                ["*.aegistyles", "*.ass", "*.aegieffect", "*.aegifx", "*.aegivoice", "*.aegiexports", "*.aegilibrary"]).WaitAsync(token);
+                ["*.aegistyles", "*.ass", "*.aegieffect", "*.aegifx", "*.aegiblock", "*.aegivoice", "*.aegiexports", "*.aegilibrary"]).WaitAsync(token);
             token.ThrowIfCancellationRequested();
             if (paths.Count == 0)
             {
@@ -180,7 +180,7 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
             return false;
         }
         await SubmitAsync(new EffectLibraryExportTask(context, request.Styles, request.Effects, destination, mode, frozenFonts,
-            includeFonts: request.IncludeFonts, voices: request.Voices, exportPresets: request.ExportPresets), token);
+            includeFonts: request.IncludeFonts, voices: request.Voices, exportPresets: request.ExportPresets, blocks: request.Blocks), token);
         token.ThrowIfCancellationRequested();
         return true;
     }
@@ -210,6 +210,11 @@ internal sealed class EffectLibraryTransferCoordinator : IDisposable
         {
             return await service.SaveFileAsync("ExportExportPreset", "ExportPresetFiles", ["*.aegiexports"], ".aegiexports",
                 $"preset-{request.ExportPresets[0].Id:N}.aegiexports").WaitAsync(token);
+        }
+        if (request.Blocks.Length == 1)
+        {
+            return await service.SaveFileAsync("ExportEffectBlock", "EffectBlockFiles", ["*.aegiblock"], ".aegiblock",
+                $"block-{request.Blocks[0].Id:N}.aegiblock").WaitAsync(token);
         }
         var effect = request.Effects.Single();
         var script = EffectScriptParser.Parse(effect.Source);

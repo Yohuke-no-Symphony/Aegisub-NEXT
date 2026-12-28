@@ -2,7 +2,7 @@
 
 [English](../en/effect-dsl.md) · [简体中文](effect-dsl.md) · [全部指南](README.md)
 
-想用积木编辑 v3 脚本？在资源库的**特效脚本**页选择脚本，点击**复制到特效设计器**。通过[特效设计器](effect-designer.md)可把作品导出为独立的 `.aegifx` 脚本，或用 `.aegidesign` 保留自定义积木和版本。
+在资源库的**特效脚本 → 我的**中选择脚本，点击**可视化**用积木编辑，点击**脚本**切回源码。在资源库导出 `.aegifx` 源码，或将脚本和[封装积木](effect-designer.md)一起导出为 `.aegilibrary`。
 
 ## 添加与编辑特效
 

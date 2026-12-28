@@ -6,5 +6,6 @@ public enum EffectLibraryItemKind
     STYLE,
     EFFECT,
     VOICE,
-    EXPORT_PRESET
+    EXPORT_PRESET,
+    BLOCK
 }

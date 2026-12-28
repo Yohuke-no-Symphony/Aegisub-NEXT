@@ -54,7 +54,7 @@ public sealed partial class EffectScriptLibraryView
     /// <inheritdoc />
     public bool OwnsLocalKey(Key key, KeyModifiers modifiers, IInputElement focusedElement)
     {
-        return !previewDisposed && key == Key.Space && modifiers == KeyModifiers.None &&
+        return !previewDisposed && model?.IsVisualMode != true && key == Key.Space && modifiers == KeyModifiers.None &&
             focusedElement is Visual focused && focused.GetSelfAndVisualAncestors().Contains(this);
     }
 
@@ -144,7 +144,7 @@ public sealed partial class EffectScriptLibraryView
             return;
         }
 
-        if (!previewAttached || !IsEffectivelyVisible)
+        if (!previewAttached || !IsEffectivelyVisible || model.IsVisualMode)
         {
             return;
         }
@@ -188,7 +188,7 @@ public sealed partial class EffectScriptLibraryView
         {
             return;
         }
-        var visible = previewAttached && IsEffectivelyVisible;
+        var visible = previewAttached && IsEffectivelyVisible && model?.IsVisualMode != true;
         if (previewVisibilityInitialized && previewVisible == visible)
         {
             if (visible)
@@ -335,7 +335,7 @@ public sealed partial class EffectScriptLibraryView
 
     private void OnPreviewKeyDown(object? sender, KeyEventArgs args)
     {
-        if (args.Handled || previewDisposed || args.Key != Key.Space || args.KeyModifiers != KeyModifiers.None ||
+        if (args.Handled || previewDisposed || model?.IsVisualMode == true || args.Key != Key.Space || args.KeyModifiers != KeyModifiers.None ||
             !IsEffectivelyVisible)
         {
             return;
@@ -439,6 +439,7 @@ public sealed partial class EffectScriptLibraryView
         base.OnPropertyChanged(change);
         if (preview is not null && change.Property == IsVisibleProperty)
         {
+            UpdateVisualHost();
             RefreshPreviewVisibility();
         }
     }
@@ -477,6 +478,9 @@ public sealed partial class EffectScriptLibraryView
         if (model is not null)
         {
             model.PropertyChanged -= ModelChanged;
+            model.FinishVisualInput = null;
+            model.ReloadVisualDraft = null;
+            model.FlushVisualAsync = null;
             model = null;
         }
         RemoveHandler(KeyDownEvent, OnPreviewKeyDown);
@@ -489,7 +493,7 @@ public sealed partial class EffectScriptLibraryView
         previewViewport.CancelInteraction();
         previewPresenter.Dispose();
         preview.Dispose();
-        previewDisposal = CompletePreviewDisposalAsync();
+        previewDisposal = Task.WhenAll(CompletePreviewDisposalAsync(), DisposeDesigner());
         return previewDisposal;
     }
 

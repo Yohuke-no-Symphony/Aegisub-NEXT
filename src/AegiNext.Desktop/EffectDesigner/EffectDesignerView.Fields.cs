@@ -9,11 +9,11 @@ using Avalonia.Media;
 
 namespace AegiNext.Desktop.EffectDesigner;
 
-internal sealed partial class EffectDesignerWindow
+internal sealed partial class EffectDesignerView
 {
     private Action<bool>? finishInput;
 
-    private void OpenField(Guid id, BlockField field, Rect bounds)
+    private void OpenField(Guid id, BlockField field, BlockComponentBadge badge)
     {
         finishInput?.Invoke(true);
         var workId = Work.WorkId;
@@ -31,20 +31,24 @@ internal sealed partial class EffectDesignerWindow
 
         var layer = Part<Canvas>("FieldLayer");
         var options = field.Options;
+        Control editor;
+        var editorScale = new ScaleTransform();
         var active = true;
         var original = node.Text;
         var text = draft == null ? field.Value : draft[prefix.Length..];
-        if (options.Length != 0)
+        if (options.Length != 0 && draft == null)
         {
             var combo = new ComboBox
             {
                 Name = "InlineChoice",
                 ItemsSource = options.Select(field.Display).ToArray(),
                 SelectedIndex = Array.IndexOf(options, field.Value),
-                MaxDropDownHeight = 320
+                MaxDropDownHeight = 320,
+                Opacity = 0
             };
-            Mount(combo, Math.Max(bounds.Width, 150));
-            finishInput = _ => Close(combo);
+            editor = combo;
+            Mount();
+            finishInput = _ => Unmount();
             combo.DropDownClosed += (_, _) =>
             {
                 if (!active)
@@ -52,7 +56,12 @@ internal sealed partial class EffectDesignerWindow
                     return;
                 }
                 var index = combo.SelectedIndex;
-                Close(combo);
+                Unmount();
+                if (index >= 0 && field.HasCustomOption && options[index].Length == 0)
+                {
+                    OpenField(id, field with { Options = [] }, badge);
+                    return;
+                }
                 if (index >= 0)
                 {
                     Submit(options[index]);
@@ -65,19 +74,12 @@ internal sealed partial class EffectDesignerWindow
 
         var input = new TextBox
         {
-            Name = "InlineValue", Text = text, PlaceholderText = field.Label, AcceptsReturn = false,
-            Padding = new Thickness(7, 3), VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center
+            Name = "InlineValue", Text = text, AcceptsReturn = false, FontSize = 12,
+            InnerLeftContent = badge.Create(), Padding = new Thickness(5, 0, 4, 0),
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
-        if (field.Component is { } axis)
-        {
-            input.InnerLeftContent = BlockComponentBadge.Create(axis);
-            input.PlaceholderText = "";
-            input.Padding = new Thickness(5, 0, 4, 0);
-            input.FontSize = 12;
-            input.MinWidth = 0;
-            input.MinHeight = 0;
-        }
-        Mount(input, field.Component == null ? Math.Max(bounds.Width, text.Length > 9 ? 200 : 96) : bounds.Width);
+        editor = input;
+        Mount();
         input.SelectAll();
         finishInput = commit =>
         {
@@ -86,7 +88,7 @@ internal sealed partial class EffectDesignerWindow
                 return;
             }
             var raw = input.Text ?? "";
-            Close(input);
+            Unmount();
             if (commit)
             {
                 Submit(raw);
@@ -119,30 +121,40 @@ internal sealed partial class EffectDesignerWindow
             }
         }, RoutingStrategies.Tunnel);
 
-        void Mount(Control control, double width)
+        void Mount()
         {
-            width = Math.Min(width, canvas.Bounds.Width);
-            var height = field.Component == null ? 32 : bounds.Height;
-            var scale = field.Component == null ? 1 : canvas.View.Zoom;
-            if (scale != 1)
-            {
-                control.RenderTransformOrigin = RelativePoint.TopLeft;
-                control.RenderTransform = new ScaleTransform(scale, scale);
-            }
-            control.Width = width / scale;
-            control.Height = height / scale;
-            Canvas.SetLeft(control, Math.Clamp(bounds.X, 0, Math.Max(0, canvas.Bounds.Width - width)));
-            Canvas.SetTop(control, Math.Clamp(bounds.Center.Y - height / 2, 0, Math.Max(0, canvas.Bounds.Height - height)));
-            AutomationProperties.SetName(control, field.Label);
-            layer.Children.Add(control);
-            control.Focus();
+            editor.MinWidth = editor.MinHeight = 0;
+            editor.UseLayoutRounding = false;
+            editor.RenderTransformOrigin = RelativePoint.TopLeft;
+            editor.RenderTransform = editorScale;
+            AutomationProperties.SetName(editor, field.Label);
+            layer.Children.Add(editor);
+            canvas.ViewChanged += Align;
+            Align();
+            editor.Focus();
         }
 
-        void Close(Control control)
+        void Align()
+        {
+            if (canvas.FieldBounds(id, field.Key) is not { } bounds)
+            {
+                Unmount();
+                return;
+            }
+            var scale = editor is ComboBox ? 1 : canvas.View.Zoom;
+            editorScale.ScaleX = editorScale.ScaleY = scale;
+            editor.Width = bounds.Width / scale;
+            editor.Height = bounds.Height / scale;
+            Canvas.SetLeft(editor, bounds.Left);
+            Canvas.SetTop(editor, bounds.Top);
+        }
+
+        void Unmount()
         {
             active = false;
             finishInput = null;
-            layer.Children.Remove(control);
+            canvas.ViewChanged -= Align;
+            layer.Children.Remove(editor);
         }
 
         void Submit(string value)
@@ -158,7 +170,7 @@ internal sealed partial class EffectDesignerWindow
                 Refresh();
                 return;
             }
-            if (options.Length == 0 && value != field.Value)
+            if (editor is TextBox && value != field.Value)
             {
                 var next = node with { Text = field.Replace(value) };
                 if (value.Trim().Length == 0 && field.Key is not ("repeat" or "cycle" or "step" or "label") ||

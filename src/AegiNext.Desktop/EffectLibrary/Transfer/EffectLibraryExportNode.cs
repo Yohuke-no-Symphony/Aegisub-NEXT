@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using AegiNext.Application.EffectDesigns;
 using AegiNext.Application.Presets;
 using AegiNext.Application.Speakers;
 using AegiNext.Core.Effects;
@@ -133,6 +134,8 @@ internal sealed class EffectLibraryExportNode : ObservableObject
         };
     }
 
+    internal EffectLibraryExportNode(EffectBlock block) => Block = block;
+
     internal EffectLibraryExportNode(VideoExportPreset exportPreset) => ExportPreset = exportPreset;
 
     internal event Action<EffectLibraryExportNode, bool>? SelectionRequested;
@@ -142,6 +145,7 @@ internal sealed class EffectLibraryExportNode : ObservableObject
     public EffectScriptPreset? Effect { get; private set; }
     public SpeakerVoiceProfile? Voice { get; }
     public VideoExportPreset? ExportPreset { get; }
+    public EffectBlock? Block { get; }
     public string? DslId { get; }
     public bool IsGroup => titleKey is not null || !allChildren.IsEmpty;
     public bool IsVoiceSection => sectionOwner is not null;
@@ -163,6 +167,7 @@ internal sealed class EffectLibraryExportNode : ObservableObject
     {
         "EffectLibrary.StyleKind" => "Styles",
         "EffectLibrary.EffectKind" => "ManageEffectScripts",
+        "EffectLibrary.BlockKind" => "EffectBlock.group",
         "EffectLibrary.Voices" => "Waveform",
         "EffectLibrary.ExportPresets" => "Export",
         _ => "Settings"
@@ -172,7 +177,7 @@ internal sealed class EffectLibraryExportNode : ObservableObject
     public string Name => titleKey is not null ? Localization.Get(titleKey) :
         Clip is { } clip ? clip.Origin?.FileName ?? Localization.Get("EffectLibrary.VoiceUnknownSource") :
         Model is { } model ? $"v{model.Version} · {SpeakerModelCatalog.Packages.FirstOrDefault(package => package.Id == model.Compatibility.ModelId)?.Name ?? model.Compatibility.ModelId}" :
-        Style?.Name ?? Effect?.Name ?? Voice?.Speaker.Name ?? ExportPreset!.Name;
+        Style?.Name ?? Effect?.Name ?? Block?.Name ?? Voice?.Speaker.Name ?? ExportPreset!.Name;
     public IReadOnlyList<EffectLibraryExportNode> Children => children;
     public bool MatchesSearch => matchesSearch;
     public bool CanSelect => enabled && (!IsGroup || Children.Count > 0);
