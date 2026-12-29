@@ -8,6 +8,8 @@ internal sealed class SpeakerExecution(InferenceBackend backend)
 {
     internal const string SEGMENTATION = "speaker.segmentation";
     internal const string EMBEDDING = "speaker.embedding";
+    internal const string CONTEXT = "speaker.context";
+    internal const string SOND = "speaker.sond";
     internal const string EXTRACTION = "speaker.voxlock";
     private const string CORE_ML_PROVIDER = "CoreMLExecutionProvider";
     private readonly Dictionary<string, StageExecution> completed = new(StringComparer.Ordinal);
@@ -29,7 +31,7 @@ internal sealed class SpeakerExecution(InferenceBackend backend)
 
     internal void RecordNative(string stage)
     {
-        if (backend == InferenceBackend.CoreML && stage != EXTRACTION)
+        if (backend == InferenceBackend.CoreML && stage is EMBEDDING or CONTEXT)
         {
             completed[stage] = new(stage, backend, CORE_ML_PROVIDER, false);
         }

@@ -263,6 +263,33 @@ public sealed class SubtitleListAuditionUiTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task SpeakerMenuCanAssignAClipWithoutAnalysisAndUndoTheMove(bool timeline)
+    {
+        await using var context = new MainWindowTestContext();
+        var document = await PrepareAsync(context);
+        var cueId = document.Subtitles[0].Id;
+        var role = new ProjectSpeaker { Name = "Speaker menu role" };
+        var application = context.Session.ApplicationContext;
+        await application.RunEffectLibraryOperationAsync(() =>
+            application.EffectLibrary.CreateVoiceAsync(role, TestContext.Current.CancellationToken), false);
+        Flush(context.Window);
+        var menu = timeline ? OpenTimelineMenu(context, PrepareTimeline(context), cueId) : OpenRowMenu(context, cueId);
+        var change = menu.Items.OfType<MenuItem>().Single(item => item.Name == "ChangeSubtitleSpeaker");
+        var entry = change.Items.OfType<MenuItem>().Single(item => Equals(item.Header, role.Name));
+        menu.Close();
+        var command = Assert.IsAssignableFrom<CommunityToolkit.Mvvm.Input.IAsyncRelayCommand>(entry.Command);
+        await command.ExecuteAsync(null);
+        var updated = context.Session.DocumentSnapshot;
+        Assert.Equal(role.Id, updated.Subtitles.Single(s => s.Id == cueId).SpeakerId);
+        var trackId = context.Session.ClipIndex.GetSubtitleTrackId(cueId);
+        Assert.Equal(role.Id, updated.Tracks.Single(track => track.Id == trackId).SpeakerId);
+        Assert.True(context.Session.Editor.Undo());
+        Assert.Same(document, context.Session.DocumentSnapshot);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ContextMenuGroupsActionsAndShowsConfiguredAuditionShortcuts(bool timeline)
     {
         await using var context = new MainWindowTestContext();
@@ -274,10 +301,10 @@ public sealed class SubtitleListAuditionUiTests
         {
             var expectedNames = timeline
                 ? new[] { "CreateTimelineSubtitleMenuItem", null, "CopyTimelineClipsMenuItem", "PasteTimelineClipsMenuItem",
-                    "MoveTimelineClipsMenuItem", null, "TimelineClipActionsMenuItem", null, "TimelineColorTagMenuItem",
+                    "MoveTimelineClipsMenuItem", null, "TimelineClipActionsMenuItem", "ChangeSubtitleSpeaker", null, "TimelineColorTagMenuItem",
                     "ClearClipAnimationTracksMenuItem", null, "DeleteTimelineClipsMenuItem" }
                 : new[] { "OpenSubtitleDetailsMenuItem", "MoveSubtitleRowsMenuItem", null, "SubtitleRowsActionsMenuItem",
-                    null, "SubtitleRowsColorTagMenuItem", null, "DeleteSubtitleRowsMenuItem" };
+                    "ChangeSubtitleSpeaker", null, "SubtitleRowsColorTagMenuItem", null, "DeleteSubtitleRowsMenuItem" };
             Assert.Equal(expectedNames, menu.Items.Select(item => item is Separator ? null : Assert.IsType<MenuItem>(item).Name));
             Assert.All(menu.Items.OfType<MenuItem>(), item => Assert.IsType<MaterialIcon>(item.Icon));
             var actions = Actions(menu, timeline);

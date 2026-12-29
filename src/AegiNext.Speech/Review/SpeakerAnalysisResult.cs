@@ -1,3 +1,4 @@
+using AegiNext.Core.Timing;
 using AegiNext.Inference;
 using AegiNext.Koumori;
 
@@ -16,6 +17,8 @@ public sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, long 
     public string OriginalAudioPath { get; } = Path.Combine(directory, SpeakerInferencePipeline.INPUT);
     public IReadOnlyList<AnalyzedSpeaker> Speakers { get; } = speakers;
     public IReadOnlyList<SpeakerAnalysisTurn> Turns { get; } = turns;
+    public string? OverlapWarning { get; init; }
+    public KoumoriAnalysisResult? JointTiming { get; init; }
     public Guid? TimingResultId { get; init; }
     public bool TimingReused { get; init; }
     public IReadOnlyList<KoumoriAnalysisRange> TimingCandidates { get; init; } = [];
@@ -26,7 +29,11 @@ public sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, long 
     public IReadOnlyList<StageExecution> Executions { get; init; } = [];
     public string? ComputeFallbackReason { get; init; }
 
-    public async Task WriteExcerptAsync(int turnIndex, bool isolated, string destination, CancellationToken cancellationToken)
+    public Task WriteExcerptAsync(int turnIndex, bool isolated, string destination, CancellationToken cancellationToken) =>
+        WriteExcerptAsync(turnIndex, isolated, destination, cancellationToken, null);
+
+    public async Task WriteExcerptAsync(int turnIndex, bool isolated, string destination, CancellationToken cancellationToken,
+        MediaTimeRange? editedRange)
     {
         lock (gate)
         {
@@ -36,13 +43,24 @@ public sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, long 
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (editedRange is not null && !isolated)
+            {
+                var original = new SpeakerWaveFile(OriginalAudioPath);
+                var range = SpeakerTimingRanges.OnProjectGrid(editedRange);
+                var origin = SpeakerTimingRanges.Sample(new MediaTime(StartTimeUs, 1_000_000));
+                await original.CopyRangeAsync(Math.Max(0, range.StartSample - origin),
+                    Math.Min(original.SampleCount, range.EndSample - origin), destination, cancellationToken).ConfigureAwait(false);
+                return;
+            }
             var turn = Turns[turnIndex];
             var path = isolated
                 ? turn.IsolatedAudioPath ?? throw new InvalidOperationException("No isolated audio is available for this turn.")
                 : OriginalAudioPath;
             var source = new SpeakerWaveFile(path);
             var offset = isolated ? turn.StemStartSample : 0;
-            await source.CopyRangeAsync(turn.StartSample - offset, turn.EndSample - offset, destination, cancellationToken)
+            var start = isolated && turn.StemEndSample.HasValue ? turn.StemStartSample : turn.StartSample;
+            var end = isolated ? turn.StemEndSample ?? turn.EndSample : turn.EndSample;
+            await source.CopyRangeAsync(start - offset, end - offset, destination, cancellationToken)
                 .ConfigureAwait(false);
         }
         finally
@@ -51,7 +69,7 @@ public sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, long 
             {
                 if (--readers == 0 && disposed)
                 {
-                    Directory.Delete(directory, recursive: true);
+                    ScratchDirectoryCleanup.TryRemove(directory);
                 }
             }
         }
@@ -68,7 +86,7 @@ public sealed class SpeakerAnalysisResult(Guid resultId, long startTimeUs, long 
             disposed = true;
             if (readers == 0)
             {
-                Directory.Delete(directory, recursive: true);
+                ScratchDirectoryCleanup.TryRemove(directory);
             }
         }
     }

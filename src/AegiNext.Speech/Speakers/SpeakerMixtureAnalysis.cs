@@ -1,6 +1,6 @@
 namespace AegiNext.Speech;
 
-internal sealed class SpeakerMixtureAnalysis(ISpeakerAudioSource wave, SpeakerDiarizer diarizer, SpeakerVoiceIndex library,
+internal sealed class SpeakerMixtureAnalysis(ISpeakerAudioSource wave, SpeakerTurnEmbeddings audio, SpeakerDiarizer diarizer, SpeakerVoiceIndex library,
     IVoxLockRuntime? voxLock, string directory)
 {
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
@@ -38,9 +38,7 @@ internal sealed class SpeakerMixtureAnalysis(ISpeakerAudioSource wave, SpeakerDi
             return result;
         }
 
-        var length = (int)Math.Min(8 * RATE, turn.EndSample - turn.StartSample);
-        var excerpt = wave.Read(turn.StartSample + (turn.EndSample - turn.StartSample - length) / 2, length);
-        var ranked = library.Rank(diarizer.Embed(excerpt));
+        var ranked = library.Rank(audio.ForTurn(turn));
         result = result with { LocalCandidates = ranked };
         if (ranked.Length == 0 || ranked[0].Score < library.Policy.Suggestion)
         {

@@ -20,7 +20,7 @@ internal sealed class SpeakerTimelineSnapshot
         var groups = Saved.Values.Select(line => (Speaker: line.SpeakerId ?? Guid.Empty,
                 Turn: new TimelineSpeakerTurn(line.Id, line.Start, line.End, false)))
             .Concat(Turns.Values.Where(turn => !Saved.ContainsKey(turn.Id)).Select(turn => (Speaker: turn.SpeakerId,
-                Turn: new TimelineSpeakerTurn(turn.Id, turn.Start, turn.End, turn.NeedsReview))))
+                Turn: new TimelineSpeakerTurn(turn.Id, turn.Start, turn.End, turn.NeedsReview, true))))
             .ToLookup(item => item.Speaker, item => item.Turn);
         var rows = Speakers.Where(speaker => groups.Contains(speaker.Id))
             .Select(speaker => new TimelineSpeakerRow(speaker.Id, speaker.Name, speaker.Color, groups[speaker.Id])).ToList();

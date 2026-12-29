@@ -51,7 +51,7 @@ internal static class SpeakerNativeRuntime
         {
             throw new InferenceBackendException($"Failed to load the speaker runtime for {backend}.", error);
         }
-        NativeLibrary.SetDllImportResolver(typeof(OfflineSpeakerDiarization).Assembly, Resolve);
+        NativeLibrary.SetDllImportResolver(typeof(SpeakerEmbeddingExtractor).Assembly, Resolve);
         NativeLibrary.SetDllImportResolver(typeof(SpeakerNativeRuntime).Assembly, Resolve);
     }
 

@@ -99,9 +99,9 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 点击行左侧的播放按钮试听，波形上会显示已播放部分和当前位置。点击波形可从该位置开始试听，点击停止按钮结束试听。点击行尾的 **···** 查看完整出处和添加时间，或选择**删除声样**。删除最后一条声样仍会保留角色和已训练的模型。
 
-在**模型库**顶部查看当前声纹提取器及其安装状态。点击提取器名称可打开模型管理窗口。点击**下载必要资产**，也可从本机导入 ERes2Net 或 CAM++ 权重。训练只需要当前提取器。点击**训练模型…**，试听并勾选至少一条有效声样，再开始训练。关闭资源库后任务会继续，重新打开可查看进度。训练失败时按提示检查声样并重新选择。
+在**模型库**顶部查看当前声纹提取器及其安装状态。点击提取器名称可打开模型管理窗口。点击**下载必要资产**，也可从本机导入 CAM++ 权重。训练只需要当前提取器。点击**训练模型…**，试听并勾选至少一条有效声样，再开始训练。关闭资源库后任务会继续，重新打开可查看进度。训练失败时按提示检查声样并重新选择。
 
-点击版本号查看模型详情。**一致性**反映训练声样之间的相似程度，只有一条声样时显示“—”。遇到不兼容的版本，可点击**切换模型**打开模型管理窗口，选择匹配的提取器。提取器对所有角色生效。已应用的版本若与当前提取器不兼容，会标为**已停用**，识别时会跳过该角色。
+点击版本号查看模型详情。**一致性**反映训练声样之间的相似程度，只有一条声样时显示“—”。旧版声纹不兼容时，可用原声和 CAM++ 重新训练并应用新版本。提取器对所有角色生效。已应用的版本若与当前提取器不兼容，会标为**已停用**，识别时会跳过该角色。
 
 每次训练或导入都会保留已有版本。点击**应用**，该角色从下一次分析开始使用选中的版本。每个角色同时只能应用一版。可直接应用历史版本，也可取消应用，恢复使用当前声样。添加或删除声样后，重新训练并应用新版本才能更新模型。删除正在应用的版本会取消应用，删除整个角色会同时移除声样和模型。
 
@@ -121,7 +121,7 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 点击左侧的**已选素材**会暂时清空搜索词，方便核对所有勾选项。取消勾选即可将该项移出本次导出。再次点击**已选素材**或选择左侧分类，窗口会恢复原搜索词。
 
-仅导出模型时会保留角色资料和用于识别的声纹数据，不含原音、声样出处、基础权重、缓存或本机应用状态。请只向可信的人分享声纹。
+仅导出模型时会保留角色资料和用于识别的声纹数据，不含原音、声样出处、基础权重、缓存或本机应用状态。请只向可信的人分享声纹。 接收方需要安装匹配的声纹提取器，导入后在**角色声库 → 模型库**中选择对应版本并点击**应用**。
 
 默认格式是**资源库包（.aegilibrary）**，按库内顺序写入所选资源。含封装积木的包使用 v7。其余包中，含模型或部分角色资源的包使用 v6，对应的独立声库文件使用 v3。完整导出纯声样角色时，含声样出处的包使用 v5，对应独立文件使用 v2。其余包按所选内容使用 v4（含压制预设）、v3（含角色）或 v2（仅样式和脚本）。
 
@@ -189,7 +189,7 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 ### 本地推理设备
 
-在**设置 → 语音分析**中，可以分别为 **Koumori**、**Whisper** 和**说话人分析**选择计算设备。自动打轴、吸附和多人声精细打轴使用 Koumori 设置。说话人分段、声纹训练和人声提取使用说话人设置。转写统一使用 Whisper 设置。
+在**设置 → 语音分析**中分别选择 **Koumori**、**Whisper** 和**说话人分析**的计算设备。Koumori 设置用于自动打轴、吸附和人声识别中的打轴。说话人设置用于声纹训练。桌面与 MCP 人声识别都使用 CPU 运行 Nemotron 3、CAM++ 和 SOND + SV。转写使用 Whisper 设置。
 
 | 平台 | 默认选择顺序 |
 |---|---|
@@ -200,6 +200,18 @@ Anchor 决定画布位置，Pivot 决定局部旋转中心。修改 Pivot 会通
 
 Mac 上由 Core ML 分配 CPU、GPU 和神经网络引擎的工作。Windows 选择 NPU 时，编码器或声纹提取阶段必须有实际使用 NPU 的记录。其他步骤仍可使用 CPU。已缓存的打轴候选或声纹可以直接复用。
 
+在**设置 → 语音分析 → 管理模型…**中，先检查**已安装**列表。缺少 **Nemotron 3 Diarization** 时，在**说话人分段 → 可安装**中下载或导入 `nemotron3-diar-step-offline.onnx`。缺少 **SOND + SV** 时，在**重叠发言识别 → 可安装**中点击**导入**，同时选择配套的 `sond.onnx` 和 `sv.onnx`。这两组模型分别存放在程序目录下的 `models/nemotron3` 和 `models/sond`。导入需要目录写入权限。标有**自动加载**的模型无需手动启用。
+
+**人声识别**需要 Koumori 打轴、Nemotron 3 分轨、CAM++ 匹配声纹和 SOND + SV 复核重叠发言。点击**开始分析**时，程序先检查模型文件。缺少 Nemotron 3 或 SOND 任一文件时，分析会停止并提示需要安装的文件。
+
+有适合复核的重叠片段时，程序用 `sv.onnx` 从本场清晰的独讲片段提取参考声纹，再用 `sond.onnx` 对照混音判断各候选人是否正在说话。缺少合适的独讲片段时，可以使用声库中的原声。仅导入角色模型也能匹配声纹，但模型不提供这份备用原声。
+
+MCP 和桌面共用人声识别流程。模型文件缺失或 Koumori 未启用时，先按提示完成设置再重试。若 SOND 在复核时运行失败，可在 `overlapWarning` 中查看警告，并试听原混音确认归属。
+
+联合分析保留重叠候选。详情中的槽号表示 Koumori 的输出位置，同一槽在不同时间可能对应不同的人。CAM++ 检查候选内部的声纹变化，即使有人未登记，也可能在换人处拆分。程序先对稳定的独讲片段按声纹分组，再用组内声纹匹配声库。短句可以借助同场其他发言确认身份。详情中的**同场参考**显示用于比对的片段数和声纹相似度。临时分组和参考只在本次分析中有效，不会自动更新声库。
+
+请用**试听原混音**核对完全被覆盖的插话、身份冲突和补充候选。**人声识别**标签中的联合分析不生成分离音轨。
+
 Whisper 如需加速包，请打开**管理模型**，选用已安装的模型。出现**下载加速包**按钮时，核对来源和大小后确认。下载可以取消，文件通过校验后才会安装，之后可离线复用。没有配套编码器的自定义模型可以使用 CPU 或受支持的 GPU。设备探测和 MCP 调用都不会自动下载模型。
 
 MCP 响应和 `transcript.json` 会记录实际的 `computeBackend`，自动回退时记录 `computeFallbackReason`，使用独立加速编码器时还会提供 `encoderExecution`。不同设备和模型可能导致标点、时间位置略有差异。
@@ -208,7 +220,7 @@ MCP 响应和 `transcript.json` 会记录实际的 `computeBackend`，自动回�
 
 ### 让助手听取字幕原声
 
-当客户端能将 MCP 音频传给支持音频输入的模型时，可以让助手直接听一小段原声，核对人名、歌词或转写存疑的内容。这一步无需安装 Whisper 或先做多人声分析。
+当客户端能将 MCP 音频传给支持音频输入的模型时，可以让助手直接听一小段原声，核对人名、歌词或转写存疑的内容。这一步无需安装 Whisper 或先做人声识别。
 
 1. 调用 `extract_media`，传入 `projectId`、`format: "wav"` 和 `delivery: "inline"`。用 `subtitleId` 指定一行字幕，或用 `startTimeUs` 和 `endTimeUs` 指定工程时间范围。
 2. 需要前后文时，可把 `paddingBeforeUs` 和 `paddingAfterUs` 分别设为 `1500000`，前后各多听 1.5 秒。目标区间必须在媒体内。前后文会在媒体两端截短。
@@ -233,11 +245,15 @@ MCP 响应和 `transcript.json` 会记录实际的 `computeBackend`，自动回�
 
 ### 通过 MCP 分析多人对白
 
-1. 用 `get_timing_result` 读取 Koumori 短句，根据 `sampleRate`、`rangeStartSample` 和 `rangeEndSample` 核对覆盖范围。也可先用 `run_timing_analysis` 生成候选。将打轴结果 ID 作为 `timingResultId` 传给 `run_speaker_analysis`。指定的结果已过期、来源不匹配或覆盖不足时会返回 `timing_result_unavailable`。省略 ID 时，分析可自动复用有效结果或重新打轴。此步骤无需 Whisper，旧客户端仍可传入 `transcribe: false`。
-2. 轮询 `get_job`，用多人声分析的 `resultId` 分页读取 `get_speaker_result`。核对实际使用的 `timingResultId`、复用状态 `timingReused`、原始候选数 `candidateCount` 和最终发言数 `turnCount`。在 `koumori` 模式下，`candidateIndices` 对应从零开始的原始短句下标，`timingReason` 说明打轴依据。若回退至 `activity_only`，可查看 `timingFallbackReason`。可按原始分组 `groupId`、归并身份 `identityId`、角色 `speakerId`、重叠对象或时间筛选。全零的角色 UUID 可筛出未归属发言。
-3. 遇到角色存疑或抢话时，助手可用 `resultId` 和 `turnId`、`groupId`、`identityId` 三者之一调用 `get_speaker_evidence`。查询归并身份时，用 `groups` 逐组核对，顶层分数对应返回的 `turnId`。视频内证据标有 `canAudition: false` 时，没有可供试听的独讲片段。查看归属依据 `identitySource`，对照声库候选与视频内证据 `videoEvidence`，用 `get_speaker_audio` 试听相似独讲和相邻片段。`source: "original"` 返回混音，`hasTargetAudio` 为真时可用 `source: "target"` 取得分离人声。超过 30 秒或客户端需要本机 WAV 文件时选 `delivery: "path"`。
+先启用 Koumori，并安装 Nemotron 3、CAM++ 和 SOND + SV。识别不需要 Whisper。可用 `list_speaker_profiles` 查询当前声库，包含只有角色模型或尚未登记声样的角色。
+
+1. 用 `get_timing_result` 读取 Koumori 短句，根据 `sampleRate`、`rangeStartSample` 和 `rangeEndSample` 核对覆盖范围。也可先用 `run_timing_analysis` 生成候选。将打轴结果 ID 作为 `timingResultId` 传给 `run_speaker_analysis`。指定的结果已过期、来源不匹配或覆盖不足时会返回 `timing_result_unavailable`。省略 ID 时，分析可自动复用有效结果或重新打轴。可用 `expectedSpeakerCount` 给出预计总人数，含未登记的人。用 `rosterRoleIds` 指定本场候选的声库 UUID，省略或传空数组会使用整个声库。其他人仍可分成匿名组。
+2. 轮询 `get_job`，用人声识别的 `resultId` 分页读取 `get_speaker_result`。核对 `timingMode` 为 `koumori_joint`，检查 `timingResultId`、复用状态 `timingReused`、原始候选数 `candidateCount` 和最终发言数 `turnCount`。`candidateIndices` 对应从零开始的原始短句下标，`timingReason` 说明打轴依据。可按原始分组 `groupId`、归并身份 `identityId`、角色 `speakerId`、重叠对象或时间筛选。全零的角色 UUID 可筛出未归属发言。
+3. 遇到角色存疑或抢话时，助手可用 `resultId` 和 `turnId`、`groupId`、`identityId` 三者之一调用 `get_speaker_evidence`。查询归并身份时，用 `groups` 逐组核对，顶层分数对应返回的 `turnId`。视频内证据标有 `canAudition: false` 时，没有可供试听的独讲片段。查看归属依据 `identitySource`，对照声库候选与视频内证据 `videoEvidence`，用 `get_speaker_audio` 试听相似独讲和相邻片段。`source: "original"` 返回原混音。`overlapEvidence` 列出重叠窗口的起止时间和候选的 SOND、CAM++ 分数。超过 30 秒或客户端需要本机 WAV 文件时选 `delivery: "path"`。
 4. 用 `review_speaker_turn` 确认单条发言。核对相关分组后，可向 `review_speaker_group` 传入 `groupId` 或 `identityId` 之一，检查更新数 `updatedCount` 和跳过数 `skippedCount`。批量操作跳过单独纠正、已生成字幕、身份冲突、需单独复核的短片段和无需变更的发言。证据不足时保留待复核。是否采用背景人声由你决定。
 5. 需要台词时，向 `transcribe_clip` 传入 `resultId`、`turnId` 和 `source`，可另指定语言，如 `language: "ja"`。听写保留原分析结果和轴位置，需要时用 `review_speaker_turn` 补入校对后的文字。
 6. 要写入工程时，向 `apply_speaker_result` 传入选定且可生成的 `turnIds`。文字为空时会在角色轨上生成空白字幕。省略 `turnIds` 会应用全部可生成的发言，跳过待复核及已生成的字幕。一次撤销可回退整批操作。用 `list_project_speakers` 和 `list_subtitles` 回读结果。[多人对白打轴](subtitle-editing.md#多人对白打轴)
 
-针对指定声音，可用 `register_speaker_sample` 把清晰独讲的选区或本机录音登记到跨工程声库。用 `list_speaker_profiles` 获取有至少一条 3 秒或更长声样的 VoxLock 定向角色 ID，再将其放进 `run_speaker_analysis` 的 `targetRoleIds`。这次分析只返回所选角色。工程重新打开后仍可按 `speakerId` 筛选 `list_subtitles`，或用 `set_subtitle_speaker` 校正已有字幕的归属。 纯模型角色可以参加普通分析。查看 `sampleEvidence` 时，`source` 为 `model` 表示 `sampleIndex` 指向该版本内部的验证向量。用 `modelVersionId` 查看版本，用 `hasOriginalAudio` 检查是否还保留对应原音。`incompatibleModels` 列出本次跳过的角色版本和所需提取器。
+旧客户端请移除 `targetRoleIds` 和 `extractOverlaps: true`，这两种请求会返回 `invalid_arguments`。`extractOverlaps: false` 仍可省略或保留。SOND 自动复核重叠区间，程序不输出分离人声。只需查看指定人物时，用 `speakerId` 筛选识别结果。
+
+针对指定声音，可用 `register_speaker_sample` 把清晰独讲的选区或本机录音登记到跨工程声库。工程重新打开后仍可按 `speakerId` 筛选 `list_subtitles`，或用 `set_subtitle_speaker` 校正已有字幕的归属。纯模型角色可以参加普通分析。查看 `sampleEvidence` 时，`source` 为 `model` 表示 `sampleIndex` 指向该版本内部的验证向量。用 `modelVersionId` 查看版本，用 `hasOriginalAudio` 检查是否还保留对应原音。`incompatibleModels` 列出本次跳过的角色版本和所需提取器。

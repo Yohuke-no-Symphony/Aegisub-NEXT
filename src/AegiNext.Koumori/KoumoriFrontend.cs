@@ -7,10 +7,14 @@ internal sealed class KoumoriFrontend
     private readonly KoumoriFrontendDefinition definition;
     private readonly Complex[] roots;
     private readonly int[] reversed;
+    private readonly int[] filterStarts;
+    private readonly int[] filterEnds;
 
     public KoumoriFrontend(KoumoriFrontendDefinition definition)
     {
         this.definition = definition;
+        filterStarts = definition.MelFilters.Select(filter => Math.Max(0, Array.FindIndex(filter, x => x != 0))).ToArray();
+        filterEnds = definition.MelFilters.Select(filter => Array.FindLastIndex(filter, x => x != 0) + 1).ToArray();
         roots = new Complex[definition.FftSize / 2];
         reversed = new int[definition.FftSize];
         var bits = BitOperations.Log2((uint)definition.FftSize);
@@ -113,7 +117,7 @@ internal sealed class KoumoriFrontend
         {
             var energy = 0d;
             var filter = definition.MelFilters[band];
-            for (var index = 0; index < power.Length; index++)
+            for (var index = filterStarts[band]; index < filterEnds[band]; index++)
             {
                 energy += power[index] * filter[index];
             }

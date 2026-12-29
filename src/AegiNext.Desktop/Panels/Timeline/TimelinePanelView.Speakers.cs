@@ -27,7 +27,7 @@ internal sealed partial class TimelinePanelView
     }
 
     private void OnSpeakerTurnSelected(object? sender, TimelineSelectionEventArgs e) =>
-        viewModel.SpeakerReview.SelectTurn(e.Id);
+        viewModel.SpeakerReview.SelectPreview(e.Id, e.SelectedIds);
 
     private void OnSpeakerAvailabilityChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -40,9 +40,9 @@ internal sealed partial class TimelinePanelView
     private void OnSpeakerReviewChanged(object? sender, PropertyChangedEventArgs e)
     {
         var review = viewModel.SpeakerReview;
-        if (e.PropertyName is nameof(review.Rows) or nameof(review.SelectedTurnId) or nameof(review.AreSpeakerRowsVisible))
+        if (e.PropertyName is nameof(review.Rows) or nameof(review.SelectedTurnId) or nameof(review.AreSpeakerRowsVisible) or nameof(review.EditSelection))
         {
-            timeline.SetSpeakerRows(review.Rows, review.SelectedTurnId, review.AreSpeakerRowsVisible);
+            timeline.SetSpeakerRows(review.Rows, review.SelectedTurnId, review.AreSpeakerRowsVisible, review.EditSelection);
         }
     }
 }

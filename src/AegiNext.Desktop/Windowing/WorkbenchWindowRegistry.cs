@@ -335,7 +335,9 @@ internal sealed class WorkbenchWindowRegistry : IDisposable
             return TryExecuteFocusCommand(id, window) && ConsumeShortcutKey(entry, e);
         }
 
-        if (id is WorkbenchCommand.COPY_CLIPS or WorkbenchCommand.PASTE_CLIPS or WorkbenchCommand.DELETE_SUBTITLE or WorkbenchCommand.MERGE_SUBTITLE)
+        if (id is WorkbenchCommand.COPY_CLIPS or WorkbenchCommand.PASTE_CLIPS or WorkbenchCommand.DELETE_SUBTITLE or
+            WorkbenchCommand.MERGE_SUBTITLE or WorkbenchCommand.SPLIT_SUBTITLE or WorkbenchCommand.UNDO or
+            WorkbenchCommand.REDO or WorkbenchCommand.APPLY_TIMING_POST_PROCESSOR)
         {
             if (TryExecuteFocusCommand(id, window))
             {

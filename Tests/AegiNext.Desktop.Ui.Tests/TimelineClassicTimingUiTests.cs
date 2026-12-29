@@ -29,6 +29,9 @@ public sealed class TimelineClassicTimingUiTests
         var step = UiTestActions.Find<ToolbarToggleButton>(context.Window, "TimelineStepButton");
         var collapseAll = UiTestActions.Find<Button>(context.Window, "TimelineCollapseAllTracksButton");
         var scroller = UiTestActions.Find<ScrollViewer>(context.Window, "TimelineToolbarScroller");
+        // Exercise overflow independently of the host display height and the restored panel layout.
+        scroller.MaxHeight = 128;
+        Flush(context.Window);
         Assert.False(context.Session.Preferences.TimelineClassicTimingEnabled);
         Assert.False(context.ViewModel.Timeline.IsClassicTimingEnabled);
         Assert.False(timeline.IsClassicTimingEnabled);

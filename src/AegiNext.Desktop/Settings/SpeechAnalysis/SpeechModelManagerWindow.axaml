@@ -45,10 +45,13 @@
           <CheckBox Name="SpeechShowAllModels" Content="{Loc Key=Settings.McpSpeechShowAllModels}"
                     IsChecked="{Binding ShowAllModels, Mode=TwoWay}" IsVisible="{Binding CanShowAllModels}" IsEnabled="{Binding !IsBusy}"
                     VerticalAlignment="Center" />
+          <TextBlock Classes="field" Text="{Loc Key=Settings.SpeakerModelsImportSond}"
+                     IsVisible="{Binding ShowSondImportHint}" TextWrapping="Wrap" VerticalAlignment="Center" />
           <Button Name="SpeechImportModel" Grid.Column="1" IsEnabled="{Binding CanImport}" Click="OnImport" VerticalAlignment="Stretch">
             <controls:IconText IconKey="Import" Text="{Loc Key=Settings.McpSpeechImport}" />
           </Button>
-          <Button Name="SpeechDownloadModel" Grid.Column="2" IsEnabled="{Binding CanDownload}" Click="OnDownload" VerticalAlignment="Stretch">
+          <Button Name="SpeechDownloadModel" Grid.Column="2" IsVisible="{Binding !ShowSondImportHint}"
+                  IsEnabled="{Binding CanDownload}" Click="OnDownload" VerticalAlignment="Stretch">
             <controls:IconText IconKey="Download" Text="{Loc Key=Settings.McpSpeechDownload}" />
           </Button>
         </Grid>
@@ -97,7 +100,7 @@
                                   Height="{StaticResource WorkbenchControlHeight}"
                                   Click="OnInstallEncoder" CommandParameter="{Binding}" Content="{Loc Key=Settings.McpSpeechInstallEncoder}" />
                         </Grid>
-                        <Button Name="SpeechRemoveModel" Grid.Column="1" Classes="icon-button"
+                        <Button Name="SpeechRemoveModel" Grid.Column="1" Classes="icon-button" IsVisible="{Binding CanUninstall}"
                                 Width="{StaticResource WorkbenchControlHeight}" Height="{StaticResource WorkbenchControlHeight}"
                                 VerticalAlignment="Center" Padding="0" Click="OnUninstall" CommandParameter="{Binding}"
                                 ToolTip.Tip="{Loc Key=Settings.McpSpeechUninstall}" AutomationProperties.Name="{Loc Key=Settings.McpSpeechUninstall}">

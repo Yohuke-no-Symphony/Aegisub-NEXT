@@ -1,6 +1,7 @@
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.Controls.MessageBox;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Windowing;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -103,6 +104,7 @@ public sealed partial class SpeechModelManagerWindow : Window, IWindowTitleBarHo
             files = await storage.OpenFilePickerAsync(new()
             {
                 Title = Localization.Get(isWhisper ? "Settings.McpSpeechImport"
+                    : target?.Speaker?.Kind == SpeakerModelKind.OVERLAP ? "Settings.SpeakerModelsImportSond"
                     : multiple ? "Settings.SpeakerModelsImportPair" : "Settings.SpeakerModelsImportOne"),
                 AllowMultiple = multiple,
                 FileTypeFilter =

@@ -5,20 +5,18 @@ using System.Text;
 namespace AegiNext.Speech;
 
 public class SpeakerModelStore(string preferencesDirectory, HttpClient? client = null,
-    IReadOnlyList<SpeakerModelPackage>? catalog = null, Func<string, string>? localize = null)
+    IReadOnlyList<SpeakerModelPackage>? catalog = null, Func<string, string>? localize = null,
+    string? applicationModelsDirectory = null)
 {
     private static readonly HttpClient downloadClient = new() { Timeout = Timeout.InfiniteTimeSpan };
     private readonly SpeakerModelTransfer transfer = new(client ?? downloadClient);
     public IReadOnlyList<SpeakerModelPackage> Catalog { get; } = catalog ?? SpeakerModelCatalog.Packages;
     public string DirectoryPath { get; } = Path.GetFullPath(Path.Combine(preferencesDirectory, "models", "sherpa-onnx"));
+    public string ApplicationModelsDirectory { get; } = applicationModelsDirectory ?? SpeakerModelCatalog.ApplicationModelsDirectory;
 
     public bool IsInstalled(SpeakerModelPackage package)
     {
-        return package.Files.All(file =>
-        {
-            var info = new FileInfo(GetFilePath(package, file));
-            return info.Exists && info.Length == file.Length;
-        });
+        return package.Files.All(file => SpeakerModelCatalog.IsComplete(GetFilePath(package, file), file));
     }
 
     public bool HasFiles(SpeakerModelPackage package) => Directory.Exists(PackagePath(package));
@@ -26,16 +24,45 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
     public Task VerifyAsync(SpeakerModelPackage package, CancellationToken token = default) =>
         Task.Run(() =>
         {
-            using var lease = AcquireEmbedding(package, token);
+            using var lease = AcquireSingle(package, token);
         }, token);
 
     public SpeakerEmbeddingLease AcquireEmbedding(SpeakerModelPackage package, CancellationToken token)
     {
-        RequireKnown(package);
         if (package.Kind != SpeakerModelKind.EMBEDDING)
         {
             throw new ArgumentException(nameof(package));
         }
+        return AcquireSingle(package, token);
+    }
+
+    public sealed record ExtractionLease(SpeakerEmbeddingLease Enrollment, string ChunkPath) : IDisposable
+    {
+        public void Dispose() => Enrollment.Dispose();
+    }
+
+    public ExtractionLease? TryAcquireExtraction(CancellationToken token)
+    {
+        try
+        {
+            if (ReadActive(SpeakerModelKind.EXTRACTION) is not { } package)
+            {
+                return null;
+            }
+            // The usage lock and verification cover both files of the package.
+            var chunk = GetFilePath(package, package.Files[1]);
+            return new(AcquireSingle(package, token), chunk);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Trace.TraceWarning($"Optional VoxLock model unavailable: {error}");
+            return null;
+        }
+    }
+
+    private SpeakerEmbeddingLease AcquireSingle(SpeakerModelPackage package, CancellationToken token)
+    {
+        RequireKnown(package);
         FileStream lease;
         using (AcquireCatalogLock(token))
         {
@@ -58,6 +85,11 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
 
     public SpeakerModelPackage? ReadPreferred(SpeakerModelKind kind)
     {
+        // The application models are discovered by the workers, independently of sherpa's active-* files.
+        if (Catalog.FirstOrDefault(package => package.Kind == kind && package.InApplicationDirectory) is { } bundled)
+        {
+            return bundled;
+        }
         try
         {
             var path = SelectionPath(kind);
@@ -68,7 +100,9 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
             }
             using var reader = new StreamReader(input);
             var id = reader.ReadToEnd();
-            return Catalog.FirstOrDefault(package => package.Kind == kind && package.Id == id);
+            return Catalog.FirstOrDefault(package => package.Kind == kind && package.Id == id)
+                ?? (kind == SpeakerModelKind.EMBEDDING && id.Length > 0
+                    ? Catalog.FirstOrDefault(package => package.Kind == kind && IsInstalled(package)) : null);
         }
         catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -78,9 +112,10 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
 
     public SpeakerModelLease AcquireActive(bool requireExtraction = false, bool includeExtraction = true)
     {
+        SpeakerModelCatalog.RequireAnalysisWeights(ApplicationModelsDirectory, localize);
         if (!Directory.Exists(DirectoryPath))
         {
-            throw new FileNotFoundException(localize?.Invoke("Speaker.InstallModels") ?? "Install the speaker segmentation and embedding models.");
+            throw new FileNotFoundException(localize?.Invoke("SpeechAnalysis.JointNeedsCam") ?? "Install the CAM++ embedding model.");
         }
         var leases = new List<FileStream>();
         try
@@ -91,9 +126,10 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
             using (AcquireCatalogLock(CancellationToken.None))
             {
                 segmentation = ReadActive(SpeakerModelKind.SEGMENTATION)
-                    ?? throw new FileNotFoundException(localize?.Invoke("Speaker.InstallModels") ?? "Install the speaker segmentation and embedding models.");
-                embedding = ReadActive(SpeakerModelKind.EMBEDDING)
-                    ?? throw new FileNotFoundException(localize?.Invoke("Speaker.InstallModels") ?? "Install the speaker segmentation and embedding models.");
+                    ?? throw new FileNotFoundException("The Nemotron 3 segmentation model is unavailable.");
+                embedding = Catalog.FirstOrDefault(package => package.Id == SpeakerModelCatalog.CAM_PLUS_ID && IsInstalled(package))
+                    ?? ReadActive(SpeakerModelKind.EMBEDDING)
+                    ?? throw new FileNotFoundException(localize?.Invoke("SpeechAnalysis.JointNeedsCam") ?? "Install the CAM++ embedding model.");
                 extraction = includeExtraction || requireExtraction ? ReadActive(SpeakerModelKind.EXTRACTION) : null;
                 if (requireExtraction && extraction is null)
                 {
@@ -134,7 +170,7 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
 
     public async Task ActivateAsync(SpeakerModelPackage package, CancellationToken token)
     {
-        RequireKnown(package);
+        RequireSelectable(package);
         using var lease = AcquireUsage(package, false);
         await Task.Run(() => Verify(package, token), token).ConfigureAwait(false);
         using var registry = AcquireCatalogLock(token);
@@ -143,7 +179,7 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
 
     public async Task RemoveAsync(SpeakerModelPackage package, CancellationToken token)
     {
-        RequireKnown(package);
+        RequireSelectable(package);
         using var registry = AcquireCatalogLock(token);
         using var lease = AcquireUsage(package, true);
         var destination = PackagePath(package);
@@ -175,12 +211,23 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
     {
         RequireKnown(package);
         token.ThrowIfCancellationRequested();
-        var stage = NewTemporaryDirectory();
+        if (sources is null && !package.CanDownload)
+        {
+            throw new InvalidOperationException("This model requires local ONNX files.");
+        }
+        var stage = package.InApplicationDirectory
+            ? Path.Combine(ApplicationModelsDirectory, ".temporary-" + Guid.NewGuid().ToString("N"))
+            : NewTemporaryDirectory();
         Directory.CreateDirectory(stage);
         try
         {
             await transfer.StageAsync(package, stage, sources, progress, token).ConfigureAwait(false);
             using var registry = AcquireCatalogLock(token);
+            if (package.InApplicationDirectory)
+            {
+                InstallApplicationFiles(package, stage);
+                return;
+            }
             if (IsInstalled(package))
             {
                 try
@@ -236,6 +283,58 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
         }
     }
 
+    private void InstallApplicationFiles(SpeakerModelPackage package, string stage)
+    {
+        var destination = PackagePath(package);
+        if (!Directory.Exists(destination))
+        {
+            Directory.Move(stage, destination);
+            return;
+        }
+
+        // Repair only the named weights. Keep the distribution's licenses, notices and other files.
+        var installed = new Stack<(string Path, string? Backup)>();
+        try
+        {
+            foreach (var file in package.Files)
+            {
+                var target = Path.Combine(destination, file.Name);
+                var source = Path.Combine(stage, file.Name);
+                if (Directory.Exists(target))
+                {
+                    throw new IOException($"A directory occupies the model path: {target}");
+                }
+                if (File.Exists(target))
+                {
+                    var backup = source + ".previous";
+                    File.Move(target, backup);
+                    installed.Push((target, backup));
+                    File.Move(source, target);
+                }
+                else
+                {
+                    File.Move(source, target);
+                    installed.Push((target, null));
+                }
+            }
+        }
+        catch
+        {
+            while (installed.TryPop(out var entry))
+            {
+                if (entry.Backup is null)
+                {
+                    File.Delete(entry.Path);
+                }
+                else
+                {
+                    File.Move(entry.Backup, entry.Path, overwrite: true);
+                }
+            }
+            throw;
+        }
+    }
+
     private void Verify(SpeakerModelPackage package, CancellationToken token = default)
     {
         foreach (var file in package.Files)
@@ -287,11 +386,21 @@ public class SpeakerModelStore(string preferencesDirectory, HttpClient? client =
         }
     }
 
+    private void RequireSelectable(SpeakerModelPackage package)
+    {
+        RequireKnown(package);
+        if (package.InApplicationDirectory)
+        {
+            throw new InvalidOperationException("The model is loaded directly from the application directory.");
+        }
+    }
+
     private Task WriteSelectionAsync(SpeakerModelKind kind, string id, CancellationToken token) =>
         SpeechFile.WritePrivateFileAsync(SelectionPath(kind), Encoding.UTF8.GetBytes(id), token);
 
     private string SelectionPath(SpeakerModelKind kind) => Path.Combine(DirectoryPath, "active-" + kind.ToString().ToLowerInvariant());
-    private string PackagePath(SpeakerModelPackage package) => Path.Combine(DirectoryPath, package.Id);
+    private string PackagePath(SpeakerModelPackage package) =>
+        Path.Combine(package.InApplicationDirectory ? ApplicationModelsDirectory : DirectoryPath, package.Id);
     private string GetFilePath(SpeakerModelPackage package, SpeakerModelFile file) => Path.Combine(PackagePath(package), file.Name);
     private string NewTemporaryDirectory() => Path.Combine(DirectoryPath, ".temporary-" + Guid.NewGuid().ToString("N"));
 }

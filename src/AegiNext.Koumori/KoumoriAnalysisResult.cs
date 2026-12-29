@@ -12,4 +12,6 @@ public sealed record KoumoriAnalysisResult(
     IReadOnlyList<KoumoriBoundary> Boundaries)
 {
     public IReadOnlyList<StageExecution> Executions { get; init; } = [];
+    public KoumoriGeneration? Generation { get; init; }
+    public IReadOnlyList<KoumoriBoundary> GenerationPeaks { get; init; } = [];
 }

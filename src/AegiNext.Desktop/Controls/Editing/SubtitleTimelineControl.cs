@@ -669,6 +669,15 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
         clipPastePointer = point;
+        if (dragMode == TimelineDragMode.SPEAKER)
+        {
+            if (e.Pointer == capturedPointer)
+            {
+                UpdateSpeakerDrag(point, e.KeyModifiers);
+            }
+            e.Handled = true;
+            return;
+        }
         if (dragMode == TimelineDragMode.PLAYBACK_RANGE)
         {
             if (e.Pointer == capturedPointer)
@@ -793,6 +802,22 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         base.OnPointerReleased(e);
         clipPastePointer = e.GetPosition(this);
         var mode = dragMode;
+        if (mode == TimelineDragMode.SPEAKER)
+        {
+            if (e.Pointer == capturedPointer && e.InitialPressMouseButton == MouseButton.Left)
+            {
+                UpdateSpeakerDrag(e.GetPosition(this), e.KeyModifiers);
+                var edits = speakerDraft;
+                CancelDrag();
+                if (edits.Count > 0)
+                {
+                    SpeakerTimingRequested?.Invoke(edits);
+                }
+                UpdateCursor(e.GetPosition(this));
+            }
+            e.Handled = true;
+            return;
+        }
         if (mode == TimelineDragMode.PLAYBACK_RANGE)
         {
             if (e.Pointer == capturedPointer && e.InitialPressMouseButton == MouseButton.Left)
@@ -1088,6 +1113,13 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
             return;
         }
         var wasDragging = HasActiveDrag;
+        if (dragMode == TimelineDragMode.SPEAKER)
+        {
+            speakerDraft = [];
+            movingTurns = [];
+            speakerAnchor = null;
+            speakerPartner = null;
+        }
         clickPending = false;
         clipMovePressedAt = null;
         rollPartner = null;
@@ -1769,6 +1801,10 @@ public sealed partial class SubtitleTimelineControl : Control, IDisposable
         if (dragMode == TimelineDragMode.NONE && IsHeaderResizePoint(point))
         {
             Cursor = resizeCursor;
+            return;
+        }
+        if (UpdateSpeakerCursor(point))
+        {
             return;
         }
         if (dragMode == TimelineDragMode.EFFECT_REORDER)

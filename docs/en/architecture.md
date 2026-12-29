@@ -12,6 +12,7 @@
 | `src/AegiNext.Rendering` | UI-independent Skia/HarfBuzz shaping, scene geometry, and linear F16 composition |
 | `src/AegiNext.Inference` | Device capabilities, fixed priorities, manual preferences, execution evidence, DXCore and installed Windows ML providers |
 | `src/AegiNext.Koumori` | Validated ONNX packages, timing and snap inference, provider selection and kernel trace checks |
+| `src/AegiNext.Speech` | Speech model storage, transcription, speaker analysis, voice matching and review |
 | `src/AegiNext.Media` | Probing, frame ownership, native adapters, playback/analysis, and preview |
 | `src/AegiNext.Export` | Encoding and hardware integration, worker protocol, native burn-in sessions and independent subtitle muxing |
 | `src/AegiNext.Desktop` | Avalonia workspace, panels, controls, menus, preferences, and platform hosts |
@@ -77,17 +78,21 @@ Loading validates fields, references, overlaps, geometry, and budgets. Saving us
 
 Autosave captures committed content and view state through a serialized persistence coordinator. It does not commit drafts, steal focus, or change Undo. Saving a captured snapshot keeps newer edits dirty.
 
-## Multi-speaker analysis and character models
+## Speaker recognition and character models
 
-`SpeakerAnalysisTask` uses a snapshot of the character library and leases verified segmentation, embedding and optional VoxLock weights through `SpeakerModelStore`. `SpeakerVoiceSnapshot` prepares references for the selected extractor. A compatible applied version supplies the character centroid, individual embeddings and sample consistency scores. Characters without an applied model use their current recordings. Analysis skips characters with incompatible applied versions and records the reason.
+Both the desktop and MCP start `SpeakerAnalysisTask` through `WorkbenchSession.RunSpeakerAnalysisAsync`. Before preparing voice samples, the task checks `models/nemotron3` and `models/sond` in the application directory, the CAM++ weights and the enabled Koumori model directory. It leases verified CAM++ weights through `SpeakerModelStore`. `SpeakerVoiceSnapshot` prepares references from the selected roster or the full library if no roster was specified. A compatible applied version supplies the character centroid, individual embeddings and sample consistency scores. Characters without an applied model use their current recordings. Analysis skips characters with incompatible applied versions and records the reason.
 
-`SpeakerInferenceWorker` segments and clusters the input audio. For speaker identification, `SpeakerVectorSearch` compares the query with character centroids and keeps up to two leading candidates. `SpeakerVoiceMatcher` checks individual embeddings for those candidates to find the best sample similarity and count supporting samples. General identification can use a character model without the original audio. VoxLock extraction still requires a suitable recording. For a character with an applied version, the recording must also pass a similarity check against that model's centroid.
+The desktop worker runs native model sessions and reports the execution device for each stage. In `AegiNext.Speech`, `SpeakerInferencePipeline` handles voice enrollment and CAM++ window scoring. Each worker request specifies one task from enrollment, Nemotron activity detection, CAM++ window scoring and SOND review. `NemotronAnalysis` combines Koumori timing candidates with Nemotron 3 activity tracks and clusters the 192-dimensional CAM++ embeddings. When a speaker count is supplied, it guides a second clustering pass. One person can have multiple acoustic centers.
+
+For overlapping speech, the worker uses `sv.onnx` to extract 256-dimensional reference embeddings and `sond.onnx` to score the candidates in the mix. The shared module applies the scores and reviews the final assignments. Both clients retain the original mix. MCP exposes `overlapEvidence` through `get_speaker_evidence`.
+
+For speaker identification, `SpeakerVectorSearch` compares the query with character centroids and keeps up to two leading candidates. `SpeakerVoiceMatcher` checks individual embeddings for those candidates to find the best sample similarity and count supporting samples. General identification can use a character model without the original audio.
 
 `SpeakerVoiceTrainingTask` builds a separate character model version from selected recordings using the chosen extractor. The base weights stay unchanged. Training and analysis share the main process's `SpeakerEmbeddingCache`. The main process passes cached reference embeddings to the worker in the internal request. The worker extracts missing embeddings once per recording digest and returns the new vectors. The main process owns all persistent cache I/O.
 
 | Path under the user data folder | Ownership and lifecycle |
 |---|---|
-| `models/sherpa-onnx/` | Speech models. The model manager maintains the base weights. |
+| `models/sherpa-onnx/` | CAM++ and optional VoxLock weights managed per user. |
 | `effect-library/voices/{sha256}.wav` | Resource library. Multiple characters can share a normalized recording. |
 | `effect-library/voice-models/{sha256}.aevm` | Resource library. Each version retains its training results independently of recordings and rebuildable caches. |
 | `caches/speaker-embeddings/v1/{sha256}.aemb` | Speaker embedding cache. The key covers the normalized WAV digest, extractor ID, weights digest, vector dimension and processing algorithm versions. |

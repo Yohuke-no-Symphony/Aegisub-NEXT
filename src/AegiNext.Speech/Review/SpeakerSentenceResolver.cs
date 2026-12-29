@@ -53,7 +53,7 @@ internal sealed class SpeakerSentenceResolver(IReadOnlyList<AnalyzedSpeaker>? sp
             activity.RemoveAll(turn => turn.IsOverlap);
         }
 
-        if (activity.Any(turn => turn.IsOverlap || turn.StemFile is not null))
+        if (activity.Any(turn => turn.IsOverlap || turn.StemFile is not null || turn.PreserveReview))
         {
             var cursor = start;
             foreach (var turn in activity)
@@ -62,7 +62,7 @@ internal sealed class SpeakerSentenceResolver(IReadOnlyList<AnalyzedSpeaker>? sp
                 {
                     AddGap(cursor, turn.StartSample);
                 }
-                if (!turn.IsOverlap && turn.StemFile is null && voice?.RoleId is { } known &&
+                if (!turn.IsOverlap && turn.StemFile is null && !turn.PreserveReview && voice?.RoleId is { } known &&
                     turn.ReviewReason is null or "speaker_identity_uncertain" &&
                     Profile(turn.Speaker) is { RoleId: null } group &&
                     (turn.SuggestedSpeakerId ?? group.SuggestedSpeakerId) == known &&

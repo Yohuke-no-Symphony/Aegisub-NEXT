@@ -12,6 +12,7 @@
 | `src/AegiNext.Rendering` | 独立于 UI 的 Skia/HarfBuzz 排版、场景几何和线性 F16 合成 |
 | `src/AegiNext.Inference` | 设备能力、固定优先级、手动偏好、执行证据、DXCore 和已安装的 Windows ML 提供程序 |
 | `src/AegiNext.Koumori` | ONNX 模型包校验、打轴与吸附推理、执行提供程序选择和计算节点记录验证 |
+| `src/AegiNext.Speech` | 语音模型存储、转写、说话人分析、声纹匹配与复核 |
 | `src/AegiNext.Media` | 探测、帧所有权、原生适配、播放/分析与预览 |
 | `src/AegiNext.Export` | 编码与硬件调用、worker 协议、原生烧录会话和独立字幕封装 |
 | `src/AegiNext.Desktop` | Avalonia 工作区、面板、控件、菜单、偏好和平台宿主 |
@@ -77,17 +78,21 @@ MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节
 
 自动保存通过串行持久化协调器捕获已提交内容和视图状态，不提交草稿、不抢焦点、不改变 Undo。保存旧快照时，较新的修改仍保持未保存。
 
-## 多人声分析与角色模型
+## 人声识别与角色模型
 
-`SpeakerAnalysisTask` 使用资源库的角色快照，通过 `SpeakerModelStore` 租用已校验的分段、声纹提取及可选的 VoxLock 权重。`SpeakerVoiceSnapshot` 按本次提取器准备参考数据。已应用且兼容的版本直接提供角色中心、逐条声纹和样本间一致性分数。未应用模型的角色使用当前声样。已应用版本不兼容时，分析跳过该角色并记录原因。
+桌面和 MCP 都通过 `WorkbenchSession.RunSpeakerAnalysisAsync` 启动 `SpeakerAnalysisTask`。准备声样前先检查程序目录下的 `models/nemotron3` 和 `models/sond`、CAM++ 权重和已启用的 Koumori 模型目录。`SpeakerModelStore` 提供已校验的 CAM++ 权重。`SpeakerVoiceSnapshot` 按本场候选准备参考数据，未指定候选时使用整个声库。已应用且兼容的版本直接提供角色中心、逐条声纹和样本间一致性分数。未应用模型的角色使用当前声样。已应用版本不兼容时，分析跳过该角色并记录原因。
 
-`SpeakerInferenceWorker` 对输入音频分段、聚类，再用 `SpeakerVectorSearch` 比较查询声纹与各角色中心，最多保留得分最高的两个候选。`SpeakerVoiceMatcher` 仅对入围候选逐条比对声纹，统计支持数及最高相似度。角色模型可以在没有原音时参与普通识别。VoxLock 提取目标人声仍需要合格的原始声样，已应用模型的角色还要通过声样与角色中心的相似度检查。
+桌面工作进程运行原生模型，并记录各阶段实际使用的设备。`AegiNext.Speech` 中的 `SpeakerInferencePipeline` 负责声纹注册和 CAM++ 窗口评分。工作进程每次只接受声纹注册、Nemotron 活动检测、CAM++ 窗口评分或 SOND 复核中的一项任务。`NemotronAnalysis` 将 Koumori 的候选时间轴与 Nemotron 3 的活动轨道对齐，使用 CAM++ 的 192 维声纹聚类。指定说话人数后，程序会参考该人数进行二次聚类，同一人可以保留多个声学中心。
+
+复核重叠发言时，工作进程用 `sv.onnx` 提取 256 维参考声纹，再由 `sond.onnx` 对混音中的候选说话人评分。共享模块应用评分并复核最终归属。桌面和 MCP 均保留原混音，MCP 可通过 `get_speaker_evidence` 读取 `overlapEvidence`。
+
+程序用 `SpeakerVectorSearch` 比较查询声纹与各角色中心，最多保留得分最高的两个候选。`SpeakerVoiceMatcher` 仅对入围候选逐条比对声纹，统计支持数及最高相似度。角色模型可以在没有原音时参与普通识别。
 
 `SpeakerVoiceTrainingTask` 复用已选提取器，按选定声样构建独立的角色模型版本，基础权重保持不变。训练和分析共用主进程的 `SpeakerEmbeddingCache`。主进程将命中的参考声纹随内部请求发给 worker，worker 按声样摘要去重提取缺失项并返回新增向量。永久缓存由主进程读写。
 
 | 用户数据目录下的路径 | 归属与生命周期 |
 |---|---|
-| `models/sherpa-onnx/` | 语音模型。基础权重由模型管理器维护。 |
+| `models/sherpa-onnx/` | 按用户管理的 CAM++ 权重和可选的 VoxLock 权重。 |
 | `effect-library/voices/{sha256}.wav` | 资源库。角色可共用同一条标准化录音。 |
 | `effect-library/voice-models/{sha256}.aevm` | 资源库。版本保存训练结果，独立于原始录音和可重建缓存。 |
 | `caches/speaker-embeddings/v1/{sha256}.aemb` | 声纹缓存。键包含标准化 WAV 摘要、提取器 ID、权重摘要、向量维度及处理算法版本。 |
@@ -130,7 +135,7 @@ MP4/MOV 的章节可能由专用 `bin_data` 轨承载。仅当源中存在章节
 | `Workspace` 图片素材 | `AssetLibraryTask`；协调器先准备导入、放置、刷新、重新定位与收集，再提交工程修改 |
 | `Workspace` 个人资源交换 | `ImportStylePresetsTask`、`ExportStylePresetsTask`、`ImportEffectScriptsTask`、`ExportEffectScriptTask` |
 | `Workspace` 音频分析／设备 | `AudioAnalysisBatchTask`、`AudioCacheMigrationTask`、`ApplyAudioCalibrationTask`、`RebuildAudioOutputTask` |
-| `Workspace` 多人声分析、`Speech` 角色训练 | `SpeakerAnalysisTask` 运行分段与身份匹配。`SpeakerVoiceTrainingTask` 按角色串行训练，资源库提交时复核所选声样和版本标识。 |
+| `Workspace` 人声识别、`Speech` 角色训练 | `SpeakerAnalysisTask` 运行分段与身份匹配。`SpeakerVoiceTrainingTask` 按角色串行训练，资源库提交时复核所选声样和版本标识。 |
 | `Workspace` 自动持久化 | `AutomaticProjectPersistenceTask`；备份清理通过 `ProjectPersistenceTask` 或父任务阶段执行 |
 | `Startup`／`Editing` 应用服务 | `ApplicationInitializationTask`、`EnumerateSystemFontsTask`、`PreferencesWriteTask`、`RecentProjectsWriteTask`、`PersonalLibraryTask` |
 | `Layouts` 布局持久化 | `LayoutWriteTask`；保留协调器对布局交互的编排 |

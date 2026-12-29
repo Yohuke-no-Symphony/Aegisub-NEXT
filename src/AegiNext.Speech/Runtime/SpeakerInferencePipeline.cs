@@ -7,6 +7,7 @@ public static class SpeakerInferencePipeline
     public const string INPUT = "source.wav";
     public const string DIARIZE = "SpeechAnalysis.ProgressDiarize";
     public const string REFERENCES = "SpeechAnalysis.ProgressReferences";
+    public const string REVIEW = "SpeechAnalysis.ProgressTurnReview";
     public const string EXTRACT = "SpeechAnalysis.ProgressExtract";
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
 
@@ -20,43 +21,84 @@ public static class SpeakerInferencePipeline
             progress(stage, completed, total);
         }
 
-        var models = request.Models;
-        var computed = new Dictionary<string, float[]>(StringComparer.Ordinal);
-        if (request.Training)
+        request.ValidateStep();
+        if (request.Nemotron || request.Mixtures is not null)
         {
-            Enroll(request, runtime.Embed, computed, report);
-            return new([], []) { Computed = computed };
+            throw new NotSupportedException("Nemotron logits and SOND scores require a dedicated inference worker.");
         }
-        ArgumentNullException.ThrowIfNull(wave);
-        var diarizer = new SpeakerDiarizer(runtime);
-        var turns = diarizer.Analyze(wave, (completed, total) => report(DIARIZE, completed, total))
-            .SelectMany(SplitLongTurn).ToList();
-        var referenceCount = request.References.Count;
-        var library = Enroll(request, diarizer.Embed, computed, report);
-        var index = new SpeakerVoiceIndex(library, SpeakerRecognitionPolicy.ForModel(models.EmbeddingModelId), request.Templates);
-        library.Clear();
-        var targeted = request.TargetRoleIds is { Count: > 0 };
-        var extraction = targeted || turns.Any(turn => turn.IsOverlap) || index.Count > 1;
-        var voxLock = extraction ? runtime.VoxLock : null;
-        void ReportExtraction(long completed, long total) => report(EXTRACT, completed, total);
-        if (targeted)
+        if (request.CamWindows is not null)
         {
-            if (voxLock is null)
-            {
-                throw new InvalidOperationException("Target speaker analysis requires both VoxLock models.");
-            }
-            return TargetSpeakerExtraction.Analyze(request.TargetRoleIds!, index, turns, wave, diarizer, voxLock, directory, ReportExtraction)
-                with { Computed = computed };
+            ArgumentNullException.ThrowIfNull(wave);
+            return AnalyzeWindows(request, wave, runtime.EmbedReference, [runtime.Embed], report, token);
         }
 
-        var sentences = request.Sentences is { Count: > 0 } ranges
-            ? diarizer.AnalyzeSentences(wave, ranges, (completed, total) =>
-                report(REFERENCES, referenceCount + completed, referenceCount + total))
-            : null;
-        var speakers = SpeakerIdentityResolver.Resolve(diarizer.Profiles, turns, index).ToList();
-        var extractionPass = new SpeakerMixtureAnalysis(wave, diarizer, index, voxLock, directory);
-        extractionPass.Verify(turns, speakers, ReportExtraction);
-        return new(speakers, turns, sentences) { Computed = computed };
+        var computed = new Dictionary<string, float[]>(StringComparer.Ordinal);
+        Enroll(request, runtime.EmbedReference, computed, report);
+        return new([], []) { Computed = computed };
+    }
+
+    // Each encoder owns a separate session. Preserve the original probe order across parallel workers.
+    public static SpeakerInferenceOutput AnalyzeWindows(SpeakerInferenceRequest request, ISpeakerAudioSource source,
+        Func<float[], float[]?> encodeReference, IReadOnlyList<Func<float[], float[]?>> encoders,
+        Action<string, long, long> report, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var windows = request.CamWindows ?? throw new ArgumentException("Missing CAM++ windows.", nameof(request));
+        ArgumentOutOfRangeException.ThrowIfZero(encoders.Count);
+        var computed = new Dictionary<string, float[]>(StringComparer.Ordinal);
+        var enrolled = Enroll(request, encodeReference, computed, report);
+        var voices = new SpeakerVoiceIndex(enrolled, SpeakerRecognitionPolicy.CamPlus,
+            request.Templates, multiCenter: true);
+        var observations = new SpeakerCamObservation[windows.Count];
+        var workers = encoders.Count;
+        var completed = 0;
+        if (workers == 1)
+        {
+            // Preserve backend exceptions so an automatic device selection can retry on CPU.
+            ProcessWindows(0);
+        }
+        else
+        {
+            Parallel.For(0, workers, new ParallelOptions { CancellationToken = token }, ProcessWindows);
+        }
+
+        void ProcessWindows(int worker)
+        {
+            // Ordered overlapping probes share the same decoded samples. Keep
+            // a small per-worker buffer instead of reopening the WAV for each one.
+            long start = 0;
+            float[] buffer = [];
+            for (var i = worker; i < windows.Count; i += workers)
+            {
+                token.ThrowIfCancellationRequested();
+                var range = windows[i];
+                var length = checked((int)(range.EndSample - range.StartSample));
+                if (range.StartSample < start || range.EndSample > start + buffer.Length)
+                {
+                    start = range.StartSample;
+                    var ahead = (int)Math.Min(16 * RATE, source.SampleCount - start);
+                    buffer = source.Read(start, Math.Max(length, ahead));
+                }
+                var samples = buffer.AsSpan(checked((int)(range.StartSample - start)), length).ToArray();
+                var vector = encoders[worker](samples);
+                observations[i] = new(vector, voices.Rank(vector));
+                lock (observations)
+                {
+                    report(REVIEW, ++completed, windows.Count);
+                }
+            }
+        }
+
+        // SOND requires a suitable waveform as a
+        // usable permanent reference. Never return the source waveforms.
+        var trained = request.Templates?.Select(model => model.RoleId).ToHashSet();
+        return new([], [])
+        {
+            Computed = computed, Observations = observations,
+            CamReferences = enrolled.Where(item => trained?.Contains(item.Reference.RoleId) != true ||
+                item.CanUseVoxLock)
+                .Select(item => new SpeakerCamReference(item.Reference, item.Embedding)).ToArray()
+        };
     }
 
     public static List<SpeakerEnrollment> Enroll(SpeakerInferenceRequest request, Func<float[], float[]?> encode,
@@ -104,14 +146,6 @@ public static class SpeakerInferencePipeline
     }
 
     public static string SpeakerId(int cluster) => $"speaker-{cluster + 1}";
-
-    private static IEnumerable<SpeakerInferenceTurn> SplitLongTurn(SpeakerInferenceTurn turn)
-    {
-        for (var start = turn.StartSample; start < turn.EndSample; start += 60 * RATE)
-        {
-            yield return turn with { StartSample = start, EndSample = Math.Min(turn.EndSample, start + 60 * RATE) };
-        }
-    }
 
     public static async Task<SpeakerInferenceOutput> RunWithFallbackAsync(SpeakerInferenceRequest request,
         IReadOnlyList<BackendCapability> capabilities, Func<SpeakerInferenceRequest, Task<SpeakerInferenceOutput>> run,

@@ -43,11 +43,34 @@ public sealed class McpSpeakerToolTests
         var timingResultId = properties.GetProperty("timingResultId");
         Assert.False(properties.GetProperty("transcribe").GetProperty("default").GetBoolean());
         Assert.False(properties.TryGetProperty("language", out _));
+        Assert.False(properties.TryGetProperty("targetRoleIds", out _));
+        Assert.Equal(1, properties.GetProperty("expectedSpeakerCount").GetProperty("minimum").GetInt32());
+        Assert.Equal("uuid", properties.GetProperty("rosterRoleIds").GetProperty("items").GetProperty("format").GetString());
+        Assert.True(properties.GetProperty("extractOverlaps").GetProperty("deprecated").GetBoolean());
 
         Assert.Equal("string", timingResultId.GetProperty("type").GetString());
         Assert.Equal("uuid", timingResultId.GetProperty("format").GetString());
         Assert.False(schema.TryGetProperty("required", out var required) &&
             required.EnumerateArray().Any(field => field.GetString() == "timingResultId"));
+    }
+
+    [Theory]
+    [InlineData("""{"expectedSpeakerCount":0}""")]
+    [InlineData("""{"expectedSpeakerCount":2.5}""")]
+    [InlineData("""{"rosterRoleIds":"bad"}""")]
+    [InlineData("""{"rosterRoleIds":["00000000-0000-0000-0000-000000000000"]}""")]
+    [InlineData("""{"rosterRoleIds":["12345678-0000-0000-0000-000000000000","12345678-0000-0000-0000-000000000000"]}""")]
+    [InlineData("""{"targetRoleIds":[]}""")]
+    [InlineData("""{"extractOverlaps":true}""")]
+    public async Task InvalidOrLegacySpeakerOptionsCannotStartAnalysis(string json)
+    {
+        await using var context = new WorkspaceSessionTestContext();
+        await context.InitializeAsync();
+        var error = await Assert.ThrowsAsync<McpOperationException>(() =>
+            new McpMediaTools().ExecuteAsync(context.Session, "run_speaker_analysis", McpJson.Schema(json), CancellationToken.None));
+        Assert.Equal("invalid_arguments", error.Code);
+        Assert.False(context.Session.IsSpeakerAnalysisRunning);
+        Assert.Null(context.Session.SpeakerPreview);
     }
 
     [Fact]
@@ -92,6 +115,8 @@ public sealed class McpSpeakerToolTests
         var roles = await Call("list_project_speakers", new { });
         Assert.Equal(2, roles.Data.GetProperty("speakers").GetArrayLength());
         await Call("set_subtitle_speaker", new { subtitleId = line.Id, speakerId = b.Id });
+        var trackId = context.Session.ClipIndex.GetSubtitleTrackId(line.Id);
+        Assert.Equal(b.Id, context.Editor.Snapshot.Tracks.Single(track => track.Id == trackId).SpeakerId);
         var oldRole = await Call("list_subtitles", new { speakerId = a.Id });
         Assert.Equal(0, oldRole.Data.GetProperty("total").GetInt32());
         var newRole = await Call("list_subtitles", new { speakerId = b.Id });
@@ -104,7 +129,7 @@ public sealed class McpSpeakerToolTests
     }
 
     [Fact]
-    public async Task TargetListingsRequireSamplesButManualAttributionKeepsItsProjectCopy()
+    public async Task RosterIncludesAllLibraryRolesAndManualAttributionKeepsItsProjectCopy()
     {
         var line = new SubtitleLine { Start = new(2), End = new(3), Text = "台词" };
         var document = ProjectEditingOperations.CreateSubtitleClips(new(), [line], ProjectTrack.DEFAULT_TRACK_ID);
@@ -118,14 +143,16 @@ public sealed class McpSpeakerToolTests
         Task<McpToolResult> Call(string name, object args) => project.ExecuteAsync(context.Session, name,
             JsonSerializer.SerializeToElement(args, McpJson.Options), CancellationToken.None);
 
-        Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
+        Assert.Equal(role.Id, Assert.Single((await Call("list_speaker_profiles", new { })).Data
+            .GetProperty("profiles").EnumerateArray()).GetProperty("id").GetGuid());
         await Call("set_subtitle_speaker", new { subtitleId = line.Id, speakerId = role.Id });
         Assert.Equal(role, Assert.Single(context.Editor.Snapshot.Speakers));
         var shortPath = Path.Combine(context.DirectoryPath, "short-reference.wav");
         SpeakerWaveFile.Write(shortPath, new float[2 * SpeakerWaveFile.SAMPLE_RATE]);
         await library.RegisterVoiceSampleAsync(role, shortPath, requireExisting: true);
         Assert.Equal(new MediaTime(2), Assert.Single(Assert.Single(library.Snapshot.Voices).Samples).Duration);
-        Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
+        Assert.Equal(role.Id, Assert.Single((await Call("list_speaker_profiles", new { })).Data
+            .GetProperty("profiles").EnumerateArray()).GetProperty("id").GetGuid());
 
         var path = Path.Combine(context.DirectoryPath, "reference.wav");
         SpeakerWaveFile.Write(path, new float[3 * SpeakerWaveFile.SAMPLE_RATE]);
@@ -136,7 +163,8 @@ public sealed class McpSpeakerToolTests
         var sample = Assert.Single(Assert.Single(library.Snapshot.Voices).Samples, sample => sample.Duration == new MediaTime(3));
         await library.RenameVoiceAsync(role.Id, "Library name");
         await library.RemoveVoiceSampleAsync(role.Id, sample.Sha256);
-        Assert.Empty((await Call("list_speaker_profiles", new { })).Data.GetProperty("profiles").EnumerateArray());
+        Assert.Equal(role.Id, Assert.Single((await Call("list_speaker_profiles", new { })).Data
+            .GetProperty("profiles").EnumerateArray()).GetProperty("id").GetGuid());
         Assert.Equal("Library name", Assert.Single(context.Session.SpeakerProfiles).Name);
         Assert.Equal(role, Assert.Single(context.Editor.Snapshot.Speakers));
         Assert.Equal(role.Id, Assert.Single(context.Editor.Snapshot.Subtitles).SpeakerId);

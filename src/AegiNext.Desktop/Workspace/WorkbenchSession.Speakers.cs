@@ -4,11 +4,9 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
-using AegiNext.Desktop.Inference;
 using AegiNext.Desktop.Koumori;
 using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
-using AegiNext.Inference;
 using AegiNext.Koumori;
 using AegiNext.Mcp.Protocol;
 using Avalonia.Threading;
@@ -17,6 +15,7 @@ namespace AegiNext.Desktop.Workspace;
 
 internal sealed partial class WorkbenchSession
 {
+    private readonly SpeakerNemotronCache nemotronCache = new();
     private CancellationTokenSource? speakerAnalysisCancellation;
     private AegiTaskHandle? speakerAnalysisHandle;
     private AegiTaskSnapshot? lastPublishedSpeakerStatus;
@@ -28,7 +27,6 @@ internal sealed partial class WorkbenchSession
     internal event EventHandler? SpeakerPreviewChanged;
     internal event EventHandler? SpeakerAnalysisStatusChanged;
     internal IReadOnlyList<ProjectSpeaker> SpeakerProfiles { get; private set; } = [];
-    internal IReadOnlyList<ProjectSpeaker> SpeakerAnalysisProfiles { get; private set; } = [];
     internal SpeakerAnalysisPreview? SpeakerPreview { get; private set; }
     internal AegiTaskSnapshot? SpeakerAnalysisStatus => speakerAnalysisHandle?.Snapshot;
     internal bool IsSpeakerAnalysisRunning => speakerAnalysisCancellation is not null;
@@ -39,8 +37,8 @@ internal sealed partial class WorkbenchSession
         duration > MediaTime.Zero && DocumentSnapshot.Media?.AudioStreamIndex is not null;
 
     internal Task RunSpeakerAnalysisAsync(MediaTimeRange? range = null, CancellationToken cancellationToken = default,
-        bool extractOverlaps = true,
-        IReadOnlyList<Guid>? targetRoleIds = null, Guid? timingResultId = null)
+        Guid? timingResultId = null,
+        IReadOnlySet<Guid>? roster = null, int? expectedSpeakerCount = null)
     {
         if (IsSpeakerAnalysisRunning)
         {
@@ -56,10 +54,9 @@ internal sealed partial class WorkbenchSession
         {
             throw new ArgumentOutOfRangeException(nameof(range));
         }
-        var targets = targetRoleIds?.ToHashSet();
-        if (targets is not null && (targets.Count == 0 || targets.Contains(Guid.Empty)))
+        if (expectedSpeakerCount is < 1)
         {
-            throw new McpOperationException("speaker_reference_unavailable", Localization.Get("Speaker.ReferenceRequired"));
+            throw new McpOperationException("invalid_arguments", "expectedSpeakerCount must be positive.");
         }
         RefreshKoumoriAnalysisContext();
         var timing = GetSpeakerTimingPreview(source, range, timingResultId);
@@ -67,8 +64,8 @@ internal sealed partial class WorkbenchSession
         speakerAnalysisCancellation = lifetime;
         pendingSpeakerSource = source;
         SpeakerAnalysisStatusChanged?.Invoke(this, EventArgs.Empty);
-        speakerAnalysisCompletion = RunSpeakerAnalysisCoreAsync(source, range, extractOverlaps,
-            targets, timing, lifetime);
+        speakerAnalysisCompletion = RunSpeakerAnalysisCoreAsync(source, range, timing, lifetime,
+            roster?.ToHashSet(), expectedSpeakerCount);
         return speakerAnalysisCompletion;
     }
 
@@ -97,36 +94,22 @@ internal sealed partial class WorkbenchSession
             SpeakerTimingRanges.Covers(preview.Result.Range, requested) && IsKoumoriAnalysisSourceCurrent(preview);
     }
 
-    private async Task<(KoumoriPreview? Preview, SpeakerPrecisionTiming Timing)> PrepareSpeakerTimingAsync(
-        KoumoriPreview? cached, string? directory, KoumoriAnalysisRange requested,
+    private async Task<(KoumoriPreview Preview, SpeakerPrecisionTiming Timing)> PrepareSpeakerTimingAsync(
+        KoumoriPreview? cached, KoumoriAnalysisRange requested,
         AegiTaskExecutionContext context, CancellationToken token)
     {
         if (cached is not null)
         {
-            return (cached, SpeakerPrecisionTiming.FromResult(cached.Result, requested, cached.ResultId, true));
+            return (cached, SpeakerPrecisionTiming.FromResult(cached.Result, requested, cached.ResultId, true, cached.Coverage));
         }
-        if (directory is null)
-        {
-            return (null, new("activity_only", null, null));
-        }
-        if (string.IsNullOrWhiteSpace(directory) || !File.Exists(Path.Combine(directory, "manifest.json")))
-        {
-            return (null, new("activity_only", "koumori_unavailable", null));
-        }
-        try
-        {
-            var preview = await AnalyzeKoumoriCoreAsync(requested, null, token, context);
-            return (preview, SpeakerPrecisionTiming.FromResult(preview.Result, requested, preview.ResultId, false));
-        }
-        catch (Exception error) when (SpeakerPrecisionTiming.IsModelFailure(error))
-        {
-            System.Diagnostics.Trace.TraceWarning("Could not analyze speaker timing: {0}", error.Message);
-            return (null, new("activity_only", "koumori_failed", null));
-        }
+        var progress = new SpeakerTimingProgress(context.ReportProgress);
+        var preview = await AnalyzeKoumoriCoreAsync(requested, progress, token, context, joint: true,
+            retainSpeakerTiming: true);
+        return (preview, SpeakerPrecisionTiming.FromResult(preview.Result, requested, preview.ResultId, preview.ReusedTiming, preview.Coverage));
     }
 
-    private async Task<SpeakerPrecisionTiming> PrepareSpeakerInputAsync(string path, McpMediaSource source,
-        KoumoriAnalysisRange requested, SpeakerPrecisionTiming timing, AegiTaskExecutionContext context, CancellationToken token)
+    private async Task PrepareSpeakerInputAsync(string path, McpMediaSource source,
+        KoumoriAnalysisRange requested, AegiTaskExecutionContext context, CancellationToken token)
     {
         await koumoriGate.WaitAsync(token);
         try
@@ -135,7 +118,6 @@ internal sealed partial class WorkbenchSession
                 source.Binding.MediaOrigin, source.Duration, source.MediaEpoch, source.FileLength, source.FileModified, token, context);
             await SpeakerWaveFile.WriteAnalysisInputAsync(path, audio, requested,
                 (done, total) => context.ReportProgress(new("SpeechAnalysis.ProgressDecode", done, total)), token);
-            return timing;
         }
         finally
         {
@@ -144,56 +126,47 @@ internal sealed partial class WorkbenchSession
     }
 
     private async Task RunSpeakerAnalysisCoreAsync(McpMediaSource source, MediaTimeRange range,
-        bool extractOverlaps, IReadOnlySet<Guid>? targets, KoumoriPreview? timingPreview,
-        CancellationTokenSource lifetime)
+        KoumoriPreview? timingPreview, CancellationTokenSource lifetime, IReadOnlySet<Guid>? roster, int? expectedSpeakerCount)
     {
         SpeakerAnalysisResult? result = null;
         var publishedPreview = false;
         try
         {
             var koumori = preferences.Koumori.Enabled ? KoumoriModelDirectory : null;
-            var snapLimit = preferences.Koumori.MaximumSnapMilliseconds;
             var lifetimeToken = lifetime.Token;
             await applicationContext.Initialization.WaitAsync(lifetimeToken);
-            var voices = applicationContext.EffectLibrary.Snapshot.Voices;
+            var library = applicationContext.EffectLibrary.Snapshot.Voices;
+            if (roster is { Count: > 0 } && !roster.IsSubsetOf(library.Select(v => v.Speaker.Id)))
+            {
+                throw new McpOperationException("speaker_not_found", Localization.Get("Speaker.NotFound"));
+            }
+            var voices = library.Where(v => roster is not { Count: > 0 } || roster.Contains(v.Speaker.Id)).ToArray();
             var work = new SpeakerAnalysisTask(this, async context =>
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, context.CancellationToken);
                 var token = linked.Token;
                 context.ReportProgress(new("SpeechAnalysis.ProgressLoadModels"));
                 var store = new SpeakerModelStore(PreferencesStore.DirectoryPath);
-                var speakerBackend = InferencePreferences.Read(PreferencesStore.DirectoryPath, InferenceEngine.Speaker);
-                var koumoriBackend = InferencePreferences.Read(PreferencesStore.DirectoryPath, InferenceEngine.Koumori);
-                var useVoxLock = extractOverlaps || targets is not null;
-                using var models = await Task.Run(() => store.AcquireActive(requireExtraction: targets is not null, includeExtraction: useVoxLock), token);
-                var paths = new SpeakerAnalysisModels(models.SegmentationPath, models.EmbeddingPath, models.EnrollmentPath,
-                    models.ExtractionPath, models.EmbeddingModelId);
-                var package = store.Catalog.Single(item => item.Id == models.EmbeddingModelId);
+                SpeakerModelCatalog.RequireAnalysisWeights(store.ApplicationModelsDirectory, key => Localization.Get(key));
+                var package = store.Catalog.Single(item => item.Id == SpeakerModelCatalog.CAM_PLUS_ID);
+                if (!store.IsInstalled(package))
+                {
+                    throw new InvalidOperationException(Localization.Get("SpeechAnalysis.JointNeedsCam"));
+                }
+                SpeakerTimingResolver.RequireKoumori(koumori);
+                using var cam = await Task.Run(() => store.AcquireEmbedding(package, token), token);
+                var paths = new SpeakerAnalysisModels(SpeakerNemotron.Model, cam.Path, null, null, package.Id);
                 context.ReportProgress(new("SpeechAnalysis.ProgressReferences"));
                 using var references = new McpMediaArtifactBatch(ScratchDirectory);
-                var snapshot = await SpeakerVoiceSnapshot.PrepareAsync(voices, package, paths.VoxLockEnrollPath is not null,
-                    applicationContext.SpeakerEmbeddings, references.Stage("voices"), token, targets);
-                if (targets is not null && !targets.IsSubsetOf(snapshot.References
-                        .Where(sample => sample.CanUseVoxLock)
-                        .Select(sample => sample.RoleId)))
-                {
-                    throw new McpOperationException("speaker_reference_unavailable", Localization.Get("Speaker.ReferenceRequired"));
-                }
-                var request = new SpeakerAnalysisRequest(source.SourcePath, source.Binding.AudioStreamIndex!.Value,
-                    source.Binding.MediaOrigin, range, paths, snapshot.References, koumori, ScratchDirectory, context.ReportProgress)
-                {
-                    VoiceSnapshot = snapshot,
-                    SpeakerBackend = speakerBackend,
-                    KoumoriBackend = koumoriBackend,
-                    TargetRoleIds = targets?.ToArray(),
-                    MaximumSnapMilliseconds = snapLimit,
-                    MediaDuration = source.Duration
-                };
+                var snapshot = await SpeakerVoiceSnapshot.PrepareAsync(voices, package, includeAudio: true,
+                    applicationContext.SpeakerEmbeddings, references.Stage("voices"), token);
+                var request = new SpeakerAnalysisRequest(range, paths, snapshot, nemotronCache, expectedSpeakerCount,
+                    ScratchDirectory, context.ReportProgress);
                 var requested = SpeakerTimingRanges.OnProjectGrid(range);
-                var prepared = await PrepareSpeakerTimingAsync(timingPreview, koumori, requested, context, token);
+                var prepared = await PrepareSpeakerTimingAsync(timingPreview, requested, context, token);
                 timingPreview = prepared.Preview;
-                return await SpeakerAnalysisEngine.AnalyzeAsync(request, token, (path, cancellation) =>
-                    PrepareSpeakerInputAsync(path, source, requested, prepared.Timing, context, cancellation));
+                return await SpeakerAnalysisEngine.AnalyzeAsync(request, prepared.Timing,
+                    (path, cancellation) => PrepareSpeakerInputAsync(path, source, requested, context, cancellation), token);
             });
             var tasks = applicationContext.Tasks;
             var handle = tasks.Submit(work);
@@ -218,17 +191,23 @@ internal sealed partial class WorkbenchSession
                 {
                     throw new McpOperationException("timing_result_unavailable", "The Koumori timing context changed during analysis.");
                 }
-                if (!result.TimingReused)
+                if (!result.TimingReused || timingPreview.ReusedTiming)
                 {
                     speakerTimingPreview = timingPreview;
                 }
             }
             var profiles = DocumentSnapshot.Speakers.Concat(voices.Select(item => item.Speaker)).DistinctBy(speaker => speaker.Id).ToDictionary(speaker => speaker.Id);
-            var preview = SpeakerAnalysisPreview.Create(result, range, profiles, number => Localization.Format("Speaker.Number", number));
+            var preview = SpeakerAnalysisPreview.Create(result, range, profiles, number => Localization.Format("Speaker.Number", number))
+                with
+                {
+                    ExpectedSpeakerCount = expectedSpeakerCount,
+                    RosterRoleIds = roster is { Count: > 0 } ? voices.Select(v => v.Speaker.Id).ToArray() : []
+                };
             var previous = speakerAudio;
             speakerAudio = result;
             result = null;
             speakerSource = source;
+            ResetSpeakerEdits();
             SpeakerPreview = preview;
             publishedPreview = true;
             DisposeSpeakerAnalysisAudio(previous);
@@ -323,7 +302,37 @@ internal sealed partial class WorkbenchSession
     {
         var preview = GetSpeakerPreview(resultId);
         var turn = FindSpeakerTurn(preview, turnId);
-        var role = FindSpeaker(speakerId);
+        AssignSpeakerTurn(preview, turn, FindSpeaker(speakerId), text);
+    }
+
+    internal void CreateAnonymousSpeaker(Guid resultId, Guid turnId)
+    {
+        var preview = GetSpeakerPreview(resultId);
+        var turn = FindSpeakerTurn(preview, turnId);
+        if (preview.TimingMode != "koumori_joint" || turn.SpeakerId != Guid.Empty ||
+            DocumentSnapshot.Subtitles.Any(line => line.Id == turnId))
+        {
+            return;
+        }
+        var names = preview.Speakers.Concat(DocumentSnapshot.Speakers).Concat(SpeakerProfiles)
+            .Select(speaker => speaker.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var number = preview.Speakers.Count + 1;
+        var name = Localization.Format("Speaker.Number", number);
+        for (var i = 0; i < names.Count && names.Contains(name); i++)
+        {
+            name = Localization.Format("Speaker.Number", ++number);
+        }
+        // Keep this identity in the review preview until subtitles are applied.
+        var role = new ProjectSpeaker
+        {
+            Id = Guid.NewGuid(), Name = name, Color = SpeakerVoiceLibraryService.SpeakerColor((uint)(number - 1))
+        };
+        AssignSpeakerTurn(preview, turn, role, null);
+    }
+
+    private void AssignSpeakerTurn(SpeakerAnalysisPreview preview, SpeakerTurnPreview turn, ProjectSpeaker role, string? text)
+    {
+        var turnId = turn.Id;
         if (text is not null)
         {
             ProjectValidator.ValidateText(text);
@@ -333,6 +342,14 @@ internal sealed partial class WorkbenchSession
         {
             EnsureMcpProjectEditAllowed();
             editor.Apply("Review speaker subtitle", document => ProjectEditingOperations.ReviewSpeakerSubtitle(document, turnId, role, text));
+        }
+        if (saved is null)
+        {
+            RememberSpeakerEdit(preview);
+        }
+        else
+        {
+            ResetSpeakerEdits();
         }
         var changed = turn.Assign(role.Id, individual: true) with { Text = text ?? saved?.Text ?? turn.Text };
         SpeakerPreview = preview with
@@ -362,6 +379,7 @@ internal sealed partial class WorkbenchSession
         }
         if (count > 0)
         {
+            RememberSpeakerEdit(preview);
             SpeakerPreview = preview with
             {
                 Speakers = preview.Speakers.Append(role).DistinctBy(item => item.Id).ToArray(),
@@ -401,6 +419,7 @@ internal sealed partial class WorkbenchSession
         InvalidateTimingSession();
         editor.Apply("Apply speaker subtitles", document => ProjectEditingOperations.AddSpeakerSubtitles(document,
             preview.Speakers.Where(profile => speakerIds.Contains(profile.Id)), lines));
+        ResetSpeakerEdits();
         SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
         return Task.CompletedTask;
     }
@@ -431,6 +450,7 @@ internal sealed partial class WorkbenchSession
         speakerAuditionCancellation?.Cancel();
         var audio = speakerAudio;
         speakerAudio = null;
+        ResetSpeakerEdits();
         SpeakerPreview = null;
         speakerSource = null;
         DisposeSpeakerAnalysisAudio(audio);

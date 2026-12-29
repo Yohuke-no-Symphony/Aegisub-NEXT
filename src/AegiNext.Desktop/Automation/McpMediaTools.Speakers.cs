@@ -10,7 +10,7 @@ internal sealed partial class McpMediaTools
 {
     private static McpToolDefinition[] CreateSpeakerDefinitions() =>
     [
-        new("run_speaker_analysis", "Identify speakers and time turns in project microseconds. Use a covering timingResultId to reuse Koumori timing. Returns timingResultId, timingReused, candidateCount and turnCount. With targetRoleIds, extract only enrolled speakers using VoxLock (at least one 3-second solo sample each). Poll get_job for resultId, check get_speaker_result and get_speaker_evidence, then use transcribe_clip separately if text is requested.",
+        new("run_speaker_analysis", "Run the same speaker recognition as the desktop using Koumori, Nemotron 3, CAM++ and SOND + SV. Times are project microseconds. Optionally supply expectedSpeakerCount, rosterRoleIds and a covering timingResultId. Poll get_job for resultId, check get_speaker_result and get_speaker_evidence, then use transcribe_clip separately if text is requested.",
             McpJson.Schema("""
                 {
                   "type": "object",
@@ -18,15 +18,16 @@ internal sealed partial class McpMediaTools
                     "startTimeUs": {"type":"integer","minimum":0},
                     "endTimeUs": {"type":"integer","minimum":1},
                     "transcribe": {"type":"boolean","default":false,"deprecated":true,"description":"Only false is supported. Use transcribe_clip for text."},
-                    "extractOverlaps": {"type":"boolean","default":true},
-                    "targetRoleIds": {"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","format":"uuid"}},
+                    "expectedSpeakerCount": {"type":"integer","minimum":1,"maximum":2147483647,"description":"Estimated total including known and anonymous speakers. Omit to infer the count."},
+                    "rosterRoleIds": {"type":"array","uniqueItems":true,"items":{"type":"string","format":"uuid"},"description":"Voice library IDs from list_speaker_profiles. Missing or empty uses the full library. Other voices may still form anonymous groups."},
+                    "extractOverlaps": {"type":"boolean","deprecated":true,"const":false,"description":"Legacy false only. SOND reviews overlap automatically without separating voices."},
                     "timingResultId": {"type":"string","format":"uuid","description":"A current Koumori result covering the requested interval for this project, media, stream and model."}
                   }
                 }
                 """), true, LongRunning: true),
         new("get_speaker_result", "Page turns with zero-based Koumori candidateIndices, timingReason and identitySource. Filter by original groupId, merged identityId, speakerId, overlapping partner or project time range. Check needsReview and candidate evidence before assigning a suggested speaker.",
             McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"groupId":{"type":"string","format":"uuid"},"identityId":{"type":"string","format":"uuid"},"speakerId":{"type":"string","format":"uuid","description":"Filter by speaker ID. Use 00000000-0000-0000-0000-000000000000 to filter for unassigned turns."},"overlapWithSpeakerId":{"type":"string","format":"uuid"},"overlapOnly":{"type":"boolean"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":500}}}"""), true),
-        new("get_speaker_evidence", "Inspect library matches, videoEvidence, competing roles and turns to audition. Supply resultId and exactly one of groupId, identityId or turnId. An identity includes groups with their own candidates and representative turn IDs. Check canAudition on video matches. sampleEvidence.source=model indexes the model verification vectors, not current library rows. Check modelVersionId and hasOriginalAudio. This reads the existing analysis.",
+        new("get_speaker_evidence", "Inspect library matches, videoEvidence, overlapEvidence with SOND and CAM++ scores, competing roles and turns to audition. Supply resultId and exactly one of groupId, identityId or turnId. An identity includes groups with their own candidates and representative turn IDs. Check canAudition on video matches. sampleEvidence.source=model indexes the model verification vectors, not current library rows. Check modelVersionId and hasOriginalAudio. This reads the existing analysis.",
             McpJson.Schema("""
                 {
                   "type":"object",
@@ -39,7 +40,7 @@ internal sealed partial class McpMediaTools
                   "required":["resultId"]
                 }
                 """), true),
-        new("get_speaker_audio", "Audition one turn. Original returns the mix, target requires actual isolated audio. Inline WAV is limited to 30 seconds. Select path for a local WAV artifact.",
+        new("get_speaker_audio", "Audition one turn. Use original for the mix. Speaker recognition does not produce isolated target audio. Inline WAV is limited to 30 seconds. Select path for a local WAV artifact.",
             McpJson.Schema("""{"type":"object","properties":{"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"source":{"enum":["original","target"]},"delivery":{"enum":["inline","path"]}},"required":["resultId","turnId","source"]}"""), true, LongRunning: true),
         new("register_speaker_sample", "Enroll a clear solo sample in the local cross-project voice library. Provide a new name or an existing speakerId, and one source: a local audio file, a bounded project range, or a solo resultId/turnId. The sample must be longer than 3 seconds. Up to the first 30 seconds are used.",
             McpJson.Schema("""{"type":"object","properties":{"name":{"type":"string","minLength":1,"maxLength":128},"speakerId":{"type":"string","format":"uuid"},"audioPath":{"type":"string","minLength":1},"resultId":{"type":"string","format":"uuid"},"turnId":{"type":"string","format":"uuid"},"startTimeUs":{"type":"integer","minimum":0},"endTimeUs":{"type":"integer","minimum":1}}}"""), false, LongRunning: true),
@@ -57,24 +58,42 @@ internal sealed partial class McpMediaTools
         {
             throw InvalidArguments("run_speaker_analysis now only identifies speakers and timings. Use transcribe_clip with resultId, turnId, source and optional language.");
         }
+        if (args.TryGetProperty("targetRoleIds", out _))
+        {
+            throw InvalidArguments("targetRoleIds is no longer supported. Use rosterRoleIds for voice matching. Other speakers are retained and no isolated audio is produced.");
+        }
+        if (ReadFlag(args, "extractOverlaps", false))
+        {
+            throw InvalidArguments("Omit extractOverlaps. SOND reviews overlaps automatically without VoxLock extraction.");
+        }
+        int? expected = args.TryGetProperty("expectedSpeakerCount", out _)
+            ? ReadInt(args, "expectedSpeakerCount", 0, 1, int.MaxValue) : null;
+        HashSet<Guid>? roster = null;
+        if (args.TryGetProperty("rosterRoleIds", out var array))
+        {
+            if (array.ValueKind != JsonValueKind.Array)
+            {
+                throw InvalidArguments("rosterRoleIds must be an array of voice library IDs.");
+            }
+            roster = [];
+            foreach (var item in array.EnumerateArray())
+            {
+                if (!roster.Add(ReadId(item, "rosterRoleIds")))
+                {
+                    throw InvalidArguments("rosterRoleIds must contain unique voice library IDs.");
+                }
+            }
+        }
         var source = session.CaptureMcpMediaSource();
         var range = OptionalSpeakerRange(args, source.Duration);
-        Guid[]? targets = null;
-        if (args.TryGetProperty("targetRoleIds", out var array))
-        {
-            if (array.ValueKind != JsonValueKind.Array || array.GetArrayLength() == 0)
-            {
-                throw InvalidArguments("targetRoleIds must contain at least one enrolled speaker ID.");
-            }
-            targets = array.EnumerateArray().Select(item => ReadId(item, "targetRoleIds")).ToArray();
-        }
         var timingResultId = args.TryGetProperty("timingResultId", out var timingResult) ? ReadId(timingResult, "timingResultId") : (Guid?)null;
-        await session.RunSpeakerAnalysisAsync(range, token, ReadFlag(args, "extractOverlaps", true), targets, timingResultId);
+        await session.RunSpeakerAnalysisAsync(range, token, timingResultId, roster, expected);
         var preview = session.GetSpeakerPreview();
         return McpToolResult.From(new
         {
             preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason, preview.IncompatibleModels,
             preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
+            preview.ExpectedSpeakerCount, preview.RosterRoleIds, preview.OverlapWarning,
             preview.Executions, preview.ComputeFallbackReason,
             TurnCount = preview.Turns.Count, StartTimeUs = ToMicroseconds(preview.Start), EndTimeUs = ToMicroseconds(preview.End)
         });
@@ -118,6 +137,7 @@ internal sealed partial class McpMediaTools
         {
             preview.ResultId, preview.Speakers, preview.TimingMode, preview.TimingFallbackReason, preview.IncompatibleModels,
             preview.TimingResultId, preview.TimingReused, preview.CandidateCount,
+            preview.ExpectedSpeakerCount, preview.RosterRoleIds, preview.OverlapWarning,
             preview.Executions, preview.ComputeFallbackReason,
             TurnCount = preview.Turns.Count, Offset = offset, Total = turns.Length, NextOffset = offset + items.Length < turns.Length ? offset + items.Length : (int?)null,
             Items = items
@@ -156,6 +176,18 @@ internal sealed partial class McpMediaTools
         {
             preview.ResultId, preview.TimingResultId, groupId, anchor.IdentityId, TurnId = anchor.Id, MemberCount = members.Length,
             anchor.CandidateIndices, anchor.TimingReason, anchor.IdentitySource, anchor.RecognizedSpeakerId,
+            OverlapEvidence = anchor.OverlapEvidence.Select(window => new
+            {
+                StartTimeUs = ToMicroseconds(preview.Start + new MediaTime(window.Start, SpeakerWaveFile.SAMPLE_RATE)),
+                EndTimeUs = ToMicroseconds(preview.Start + new MediaTime(window.End, SpeakerWaveFile.SAMPLE_RATE)),
+                window.Activity, window.Known, window.UniqueTarget, window.Contextual,
+                Candidates = window.Candidates.Select(candidate => new
+                {
+                    SpeakerId = candidate.Role,
+                    GroupId = candidate.Group is { } index ? preview.FindGroup(index) : null,
+                    candidate.Sond, candidate.Cam
+                })
+            }),
             Groups = byIdentity ? members.GroupBy(item => item.GroupId).Select(DescribeGroup) : null,
             VideoEvidence = anchor.VideoEvidence.Select(match => DescribeMatch(match, includeAudio: true)),
             anchor.SpeakerId, anchor.SuggestedSpeakerId, anchor.NeedsReview, anchor.ReviewReason, anchor.HasTargetAudio,

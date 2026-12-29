@@ -134,6 +134,8 @@ Windows x64 包使用 `Microsoft.Windows.AI.MachineLearning` 提供的 ONNX Runt
 
 Windows 将模型放入 `AegiNext/models/koumori/`，macOS 放入 `AegiNext.app/Contents/MacOS/models/koumori/`。模型复制完成后再签名并生成安装包或 DMG。包含模型时，`package-manifest.json` 添加 `Koumori` 元数据，模型文件纳入完整文件哈希清单，编码器许可证随其他第三方许可收集。发布脚本不接受额外的模型来源参数。
 
+标准发布脚本只会自动收录符合要求的 Koumori 模型。人声识别还需单独安装 Nemotron 3、CAM++ 和 SOND + SV。标准发布包不含个人声库。导入 Nemotron 3 和 SOND + SV 需要程序目录写入权限。参见[人声识别设置](subtitle-editing.md#多人对白打轴)。
+
 构建和 clean 仍不处理模型。开发运行需手动将模型放到桌面程序输出目录下的 `models/koumori/`，也可以在自动打轴设置中选择“手动指定”，直接使用已有模型目录。未包含模型的发布包同样支持手动目录；若在发布完成后自行把模型加入 macOS `.app`，需重新签名并验证应用。
 
 Koumori 支持 `win-x64` 与 `osx-arm64`。schema 1/2/3 分别包含 4/7/8 个运行文件；schema 3 增加 `snap-model.onnx`，自动生成与吸附共用编码器并使用独立输出图。手动部署也需保留完整运行模型包；运行时加载仍会检查模型契约与 SHA-256 摘要。新版运行库兼容三种格式，旧运行库不能加载 schema 3；回滚旧程序时也需恢复兼容的模型包。自动打轴设置默认选择“内置”；未放入内置模型时，请先补齐模型或改用手动目录再分析。macOS 版固定使用 ONNX Runtime 1.31.0，其 Apple Silicon 原生库要求 macOS 14.0 及以上；随应用部署该库时，整个应用包的最低版本也随之提高。Windows 与 macOS 的原生运行验收仍须分别执行。

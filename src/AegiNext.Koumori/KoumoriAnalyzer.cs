@@ -132,8 +132,18 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
     /// <summary>
     /// Analyzes using a named package profile; unknown profile names use the package default.
     /// </summary>
-    public async Task<KoumoriAnalysisResult> AnalyzeProfileAsync(IKoumoriAudioSource source, string profile,
+    public Task<KoumoriAnalysisResult> AnalyzeProfileAsync(IKoumoriAudioSource source, string profile,
         KoumoriAnalysisRange? range = null, IProgress<KoumoriAnalysisProgress>? progress = null, CancellationToken cancellationToken = default)
+        => AnalyzeInternalAsync(source, profile, range, progress, cancellationToken, pipeline: false);
+
+    /// <summary>Overlaps feature extraction with ordered inference for long speaker analysis requests.</summary>
+    public Task<KoumoriAnalysisResult> AnalyzeSpeakerTimingAsync(IKoumoriAudioSource source, KoumoriAnalysisRange range,
+        IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken)
+        => AnalyzeInternalAsync(source, "default", range, progress, cancellationToken, pipeline: true);
+
+    private async Task<KoumoriAnalysisResult> AnalyzeInternalAsync(IKoumoriAudioSource source, string profile,
+        KoumoriAnalysisRange? range, IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken,
+        bool pipeline)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(profile);
@@ -151,7 +161,7 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
-            return await Task.Run(() => AnalyzeCoreAsync(source, requested, profile, progress, token), token).ConfigureAwait(false);
+            return await Task.Run(() => AnalyzeCoreAsync(source, requested, profile, progress, token, pipeline), token).ConfigureAwait(false);
         }
         finally
         {
@@ -200,7 +210,7 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
     }
 
     private async Task<KoumoriAnalysisResult> AnalyzeCoreAsync(IKoumoriAudioSource source, KoumoriAnalysisRange requested,
-        string profile, IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken)
+        string profile, IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken, bool pipeline)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (requested.StartSample == requested.EndSample)
@@ -217,59 +227,96 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         var decoder = new KoumoriDecoder(decoderDefinition, manifest.Slots, firstFrame, profile);
         var executions = new List<StageExecution>();
         progress?.Report(new(0, lastFrame - firstFrame));
-        for (var centerFrame = firstFrame; centerFrame < lastFrame; centerFrame += outputFrames)
+        pipeline &= encoderFrontendDefinition is not null && lastFrame - firstFrame > outputFrames;
+        var previousLogMel = pipeline ? new float[encoderFrontendDefinition!.MelBins * encoderFrontendDefinition.InputFrames] : null;
+        Task? inference = null;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var firstInputFrame = Math.Max(0, centerFrame - frontendDefinition.ContextFrames);
-            var lastInputFrame = Math.Min(totalFrames, centerFrame + outputFrames + frontendDefinition.RightContextFrames);
-            var readStart = Math.Max(0, checked((firstInputFrame - 1) * HOP_SAMPLES - frontendDefinition.WindowSamples / 2));
-            var readEnd = Math.Min(sampleCount, checked((lastInputFrame - 1) * HOP_SAMPLES + frontendDefinition.WindowSamples / 2));
-            var pcmStart = readStart;
-            var pcmLength = checked((int)Math.Max(0, readEnd - readStart));
-            if (encoderFrontendDefinition is { } encoderDefinition)
+            for (var centerFrame = firstFrame; centerFrame < lastFrame; centerFrame += outputFrames)
             {
-                pcmStart = checked(centerFrame * HOP_SAMPLES - encoderDefinition.LeftContextSamples);
-                pcmLength = encoderDefinition.InputSamples;
-                readStart = Math.Max(0, pcmStart);
-                readEnd = Math.Min(sampleCount, checked(pcmStart + pcmLength));
-            }
-
-            var pcm = new float[pcmLength];
-            var readOffset = checked((int)(readStart - pcmStart));
-            var readLength = checked((int)Math.Max(0, readEnd - readStart));
-            var read = 0;
-            while (read < readLength)
-            {
-                var count = await source.ReadAsync(readStart + read, pcm.AsMemory(readOffset + read, readLength - read), cancellationToken).ConfigureAwait(false);
-                if (count < 0 || count > readLength - read)
+                cancellationToken.ThrowIfCancellationRequested();
+                var firstInputFrame = Math.Max(0, centerFrame - frontendDefinition.ContextFrames);
+                var lastInputFrame = Math.Min(totalFrames, centerFrame + outputFrames + frontendDefinition.RightContextFrames);
+                var readStart = Math.Max(0, checked((firstInputFrame - 1) * HOP_SAMPLES - frontendDefinition.WindowSamples / 2));
+                var readEnd = Math.Min(sampleCount, checked((lastInputFrame - 1) * HOP_SAMPLES + frontendDefinition.WindowSamples / 2));
+                var pcmStart = readStart;
+                var pcmLength = checked((int)Math.Max(0, readEnd - readStart));
+                if (encoderFrontendDefinition is { } encoderDefinition)
                 {
-                    throw new InvalidDataException("The PCM source returned an invalid sample count.");
+                    pcmStart = checked(centerFrame * HOP_SAMPLES - encoderDefinition.LeftContextSamples);
+                    pcmLength = encoderDefinition.InputSamples;
+                    readStart = Math.Max(0, pcmStart);
+                    readEnd = Math.Min(sampleCount, checked(pcmStart + pcmLength));
                 }
 
-                if (count == 0)
+                var pcm = new float[pcmLength];
+                var readOffset = checked((int)(readStart - pcmStart));
+                var readLength = checked((int)Math.Max(0, readEnd - readStart));
+                var read = 0;
+                while (read < readLength)
                 {
-                    sampleCount = Math.Min(sampleCount, readStart + read);
-                    totalFrames = FrameCount(sampleCount);
-                    lastFrame = Math.Min(lastFrame, totalFrames);
+                    var count = await source.ReadAsync(readStart + read, pcm.AsMemory(readOffset + read, readLength - read), cancellationToken).ConfigureAwait(false);
+                    if (count < 0 || count > readLength - read)
+                    {
+                        throw new InvalidDataException("The PCM source returned an invalid sample count.");
+                    }
+
+                    if (count == 0)
+                    {
+                        sampleCount = Math.Min(sampleCount, readStart + read);
+                        totalFrames = FrameCount(sampleCount);
+                        lastFrame = Math.Min(lastFrame, totalFrames);
+                        break;
+                    }
+
+                    read += count;
+                }
+
+                if (centerFrame >= lastFrame)
+                {
                     break;
                 }
 
-                read += count;
-            }
+                var features = frontend.ExtractInput(pcm, pcmStart, centerFrame, totalFrames, cancellationToken);
+                var mel = encoderFrontend?.ExtractInput(pcm, cancellationToken, previousLogMel, centerFrame != firstFrame);
+                var countFrames = (int)Math.Min(outputFrames, lastFrame - centerFrame);
+                var completed = centerFrame + countFrames - firstFrame;
+                var total = lastFrame - firstFrame;
 
-            if (centerFrame >= lastFrame)
-            {
-                break;
-            }
+                // At most one in-flight native call and one prepared chunk.
+                // The decoder and backend fallback always run in media order.
+                if (inference is not null)
+                {
+                    await inference.ConfigureAwait(false);
+                    inference = null;
+                }
+                if (pipeline && Environment.ProcessorCount >= 4)
+                {
+                    inference = Task.Run(RunChunkAsync, cancellationToken);
+                }
+                else
+                {
+                    await RunChunkAsync().ConfigureAwait(false);
+                }
 
-            var features = frontend.ExtractInput(pcm, pcmStart, centerFrame, totalFrames, cancellationToken);
-            var countFrames = (int)Math.Min(outputFrames, lastFrame - centerFrame);
-            await AnalyzeChunkAsync(features, pcm, countFrames, decoder, cancellationToken).ConfigureAwait(false);
-            if (network.Execution is { } execution && !executions.Contains(execution))
-            {
-                executions.Add(execution);
+                async Task RunChunkAsync()
+                {
+                    await AnalyzeChunkAsync(features, mel, countFrames, decoder, cancellationToken).ConfigureAwait(false);
+                    if (network.Execution is { } execution && !executions.Contains(execution))
+                    {
+                        executions.Add(execution);
+                    }
+                    progress?.Report(new(completed, total));
+                }
             }
-            progress?.Report(new(centerFrame + countFrames - firstFrame, lastFrame - firstFrame));
+        }
+        finally
+        {
+            // Also drain on EOF, cancellation or a read error before releasing the session gate.
+            if (inference is not null)
+            {
+                await inference.ConfigureAwait(false);
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -290,7 +337,7 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         return sampleCount / HOP_SAMPLES + (sampleCount % HOP_SAMPLES == 0 ? 0 : 1);
     }
 
-    private async ValueTask AnalyzeChunkAsync(float[] features, float[] pcm, int frameCount, KoumoriDecoder decoder,
+    private async ValueTask AnalyzeChunkAsync(float[] features, float[]? mel, int frameCount, KoumoriDecoder decoder,
         CancellationToken cancellationToken)
     {
         using var input = OrtValue.CreateTensorValueFromMemory(features, [1, 82, 2048]);
@@ -305,7 +352,7 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
             }
             else
             {
-                var context = await ExtractContextAsync(pcm, run, cancellationToken).ConfigureAwait(false);
+                var context = await ExtractContextAsync(mel!, run, cancellationToken).ConfigureAwait(false);
                 using var contextInput = OrtValue.CreateTensorValueFromMemory(context, [1, 768, 512]);
                 using var outputs = generationSession.Run(run, [manifest.InputName, manifest.ContextInputName!],
                     [input, contextInput], [manifest.OutputName]);
@@ -330,10 +377,9 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
         }
     }
 
-    private async ValueTask<float[]> ExtractContextAsync(float[] pcm, RunOptions run, CancellationToken cancellationToken)
+    private async ValueTask<float[]> ExtractContextAsync(float[] mel, RunOptions run, CancellationToken cancellationToken)
     {
         var definition = encoderFrontendDefinition!;
-        var mel = encoderFrontend!.ExtractInput(pcm, cancellationToken);
         using var input = OrtValue.CreateTensorValueFromMemory(mel, [1, definition.MelBins, definition.InputFrames]);
         using var outputs = await network.RunAsync(run, input, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
@@ -379,18 +425,34 @@ public sealed class KoumoriAnalyzer : IDisposable, IAsyncDisposable
             throw new InvalidDataException("Koumori returned an invalid probability tensor.");
         }
 
+        return ValidateModelOutput(probabilities, cancellationToken);
+    }
+
+    internal static ReadOnlySpan<float> ValidateModelOutput(ReadOnlySpan<float> probabilities,
+        CancellationToken cancellationToken)
+    {
+        float[]? corrected = null;
         for (var index = 0; index < probabilities.Length; index++)
         {
             if ((index & 1023) == 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
             }
-            if (!float.IsFinite(probabilities[index]) || probabilities[index] is < 0 or > 1)
+            var value = probabilities[index];
+            if (value is >= 0 and <= 1)
+            {
+                continue;
+            }
+            // The CPU sigmoid kernel can overshoot 1 by one float step.
+            // Copy only on that exact rounding error. Do not mutate ORT memory.
+            if (value != MathF.BitIncrement(1f))
             {
                 throw new InvalidDataException("Koumori output must contain finite sigmoid probabilities.");
             }
+            corrected ??= probabilities.ToArray();
+            corrected[index] = 1f;
         }
-        return probabilities;
+        return corrected is null ? probabilities : corrected;
     }
 
     private void DisposeSessions()

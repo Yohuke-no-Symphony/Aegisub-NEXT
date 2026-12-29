@@ -56,6 +56,38 @@ public sealed class SpeakerVoiceMatcher
 
     public float[]? Centroid { get; }
 
+    // Keep the trained centroid intact. Only repeated, mutually similar samples
+    // can supply an additional voice mode, never a single outlying clip.
+    public float[][] AdditionalCenters() => AdditionalCenters(vectors, Centroid);
+
+    public static float[][] AdditionalCenters(float[][] samples, float[]? centroid)
+    {
+        const int limit = 192;
+        if (samples.Length < 4)
+        {
+            return [];
+        }
+        var pool = samples.Length <= limit ? samples : Enumerable.Range(0, limit)
+            .Select(i => samples[(int)((long)i * (samples.Length - 1) / (limit - 1))]).ToArray();
+        var centers = new List<float[]>();
+        foreach (var group in SpeakerSessionReferences.CompleteLink(pool, .60, SpeakerAcousticProfile.Similarity)
+                     .Where(group => group.Count >= (pool.Length < 10 ? 2 : 3)).OrderByDescending(group => group.Count))
+        {
+            if (SpeakerTurnWindows.Center(group) is not { } center ||
+                SpeakerAcousticProfile.Similarity(centroid, center) >= .97 ||
+                centers.Any(other => SpeakerAcousticProfile.Similarity(other, center) >= .95))
+            {
+                continue;
+            }
+            centers.Add(center);
+            if (centers.Count == 6)
+            {
+                break;
+            }
+        }
+        return centers.ToArray();
+    }
+
     public SpeakerMatchCandidate Verify(Guid id, double score, float[] vector, double threshold,
         List<SpeakerSampleEvidence>? evidence)
     {

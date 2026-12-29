@@ -4,13 +4,14 @@ using AegiNext.Desktop.Editing;
 using AegiNext.Desktop.EffectLibrary;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Shortcuts;
+using AegiNext.Desktop.Speech;
 using AegiNext.Desktop.Workspace;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AegiNext.Desktop.Panels.Timeline;
 
-internal sealed class SpeakerReviewViewModel : ObservableObject
+internal sealed partial class SpeakerReviewViewModel : ObservableObject
 {
     private readonly WorkbenchSession session;
     private readonly TimelinePanelViewModel timeline;
@@ -20,9 +21,9 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     private Guid? selectedTurnId;
     private SpeakerChoice? filter;
     private SpeakerChoice? assignment;
-    private SpeakerChoice? profile;
     private bool refreshing;
     private bool areSpeakerRowsVisible;
+    private string speakerCountText = string.Empty;
     private int generatableCount;
     private int selectedIndex = -1;
 
@@ -30,19 +31,28 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     {
         this.session = session;
         this.timeline = timeline;
-        AnalyzeCommand = new(AnalyzeAsync, () => session.CanAnalyzeSpeakers && !IsRunning);
+        AnalyzeCommand = new(AnalyzeAsync, () => session.CanAnalyzeSpeakers && !IsRunning && !InvalidSpeakerCount);
         CancelCommand = new(CancelAnalysis, () => IsRunning && !IsCancelling && session.SpeakerAnalysisStatus?.CanCancel != false);
         ClearCommand = new(session.ClearSpeakerAnalysis, () => session.SpeakerPreview is not null || IsRunning && !IsCancelling);
         OpenLibraryCommand = new(() => session.RequestEffectLibraryAsync(EffectLibraryPage.VOICES));
         PreviousCommand = new(() => MoveSelection(-1), () => selectedIndex > 0);
         NextCommand = new(() => MoveSelection(1), () => selectedIndex < Results.Count - 1);
         AssignCommand = new(() => RunAsync(AssignAsync), () => selectedTurnId.HasValue && Assignment?.Id is not null);
+        CreateAnonymousCommand = new(() => RunAsync(CreateAnonymousAsync), () => CanCreateAnonymous);
         AssignGroupCommand = new(() => RunAsync(AssignGroupAsync), () => CanReviewGroup &&
             Assignment?.Id is { } role && SelectedPreviewTurn?.CanAssignGroup(role) == true);
         PlayMixCommand = new(() => PlayAsync(false), () => SelectedSavedLine is not null
             ? session.SelectedCueId == selectedTurnId && session.CanAuditionSubtitle : SelectedPreviewTurn is not null);
         PlayTargetCommand = new(() => PlayAsync(true), () => OriginalAudioTurn?.HasTargetAudio == true);
         ApplyCommand = new(ApplyAsync, () => generatableCount > 0);
+        SavePreviewCommand = new(SavePreview);
+        SplitPreviewCommand = new(() => SplitPreview(session.ProjectPosition));
+        MergePreviewCommand = new(MergePreview);
+        DeletePreviewCommand = new(DeletePreview);
+        MovePreviewCommand = new(MovePreviewAsync);
+        ProcessPreviewCommand = new(ProcessPreviewAsync);
+        UndoPreviewCommand = new(() => session.RestoreSpeakerEdit(false), () => session.CanUndoSpeakerEdit);
+        RedoPreviewCommand = new(() => session.RestoreSpeakerEdit(true), () => session.CanRedoSpeakerEdit);
     }
 
     internal IReadOnlyList<TimelineSpeakerRow> Rows => snapshot.Rows;
@@ -51,10 +61,101 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
 
     public IReadOnlyList<SpeakerChoice> Filters { get; private set; } = [];
     public IReadOnlyList<SpeakerChoice> Assignments { get; private set; } = [];
-    public IReadOnlyList<SpeakerChoice> Profiles { get; private set; } = [];
     public IReadOnlyList<SpeakerResultRow> Results { get; private set; } = [];
     public bool IsRunning => session.IsSpeakerAnalysisRunning;
     public bool IsCancelling => session.IsSpeakerAnalysisCancelling;
+    public bool ShowRoster => Roster.Count > 0;
+    public string SpeakerCountText
+    {
+        get => speakerCountText;
+        set
+        {
+            if (SetProperty(ref speakerCountText, value))
+            {
+                RefreshSpeakerCount();
+            }
+        }
+    }
+
+    internal int? ExpectedSpeakerCount =>
+        int.TryParse(SpeakerCountText.Trim(), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var count) && count > 0 ? count : null;
+    public bool InvalidSpeakerCount => !string.IsNullOrWhiteSpace(SpeakerCountText) &&
+        !ExpectedSpeakerCount.HasValue;
+
+    private void RefreshSpeakerCount()
+    {
+        OnPropertyChanged(nameof(InvalidSpeakerCount));
+        AnalyzeCommand.NotifyCanExecuteChanged();
+    }
+
+    public IReadOnlyList<SpeakerRosterChoice> Roster { get; private set; } = [];
+    public string? JointDetails
+    {
+        get
+        {
+            if (snapshot.Analysis is not { TimingMode: "koumori_joint" } analysis || OriginalAudioTurn is not { TimingEdited: false } turn)
+            {
+                return null;
+            }
+            var lines = new List<string>();
+            foreach (var index in turn.CandidateIndices)
+            {
+                var source = analysis.JointCandidates[index];
+                lines.Add(Localization.Format("SpeechAnalysis.JointSource", index + 1, source.Slot + 1, source.Score));
+            }
+            var reason = turn.TimingReason switch
+            {
+                "nemotron_gap" => "SpeechAnalysis.NemotronGap",
+                "joint_extra" => "SpeechAnalysis.JointExtra",
+                "joint_split" => "SpeechAnalysis.JointSplit",
+                _ => null
+            };
+            if (reason is not null)
+            {
+                lines.Add(Localization.Get(reason));
+            }
+            lines.Add(Localization.Format("SpeechAnalysis.JointClean",
+                turn.EvidenceSamples / (double)SpeakerWaveFile.SAMPLE_RATE));
+            lines.AddRange(turn.LocalCandidates.Select(candidate => $"{candidate.Name}  {candidate.Score:F2}"));
+            foreach (var item in turn.OverlapEvidence)
+            {
+                var message = item.Activity < .5 ? "SpeechAnalysis.SondTimingOnly" :
+                    item.Contextual ? "SpeechAnalysis.SondContext" :
+                    item.UniqueTarget ? "SpeechAnalysis.SondTarget" : "SpeechAnalysis.SondMix";
+                lines.Add(Localization.Format(message, (item.End - item.Start) / (double)SpeakerWaveFile.SAMPLE_RATE,
+                    item.Known));
+                foreach (var candidate in item.Candidates)
+                {
+                    var id = candidate.Role;
+                    if (candidate.Group is { } group && analysis.FindGroup(group) is { } groupId)
+                    {
+                        id = analysis.Turns.FirstOrDefault(t => t.GroupId == groupId && !t.IsIndividuallyReviewed)?.SpeakerId;
+                    }
+                    var name = Assignments.FirstOrDefault(p => p.Id == id)?.Name ??
+                        analysis.Speakers.FirstOrDefault(p => p.Id == id)?.Name;
+                    if (name is not null)
+                    {
+                        lines.Add(Localization.Format("SpeechAnalysis.SondScores", name, candidate.Sond, candidate.Cam));
+                    }
+                }
+                if (item.Candidates.Length == 1 && item.Known == 0)
+                {
+                    lines.Add(Localization.Get("SpeechAnalysis.SondSingle"));
+                }
+            }
+            if (turn.VideoEvidence.FirstOrDefault() is { } reference)
+            {
+                lines.Add(Localization.Format("SpeechAnalysis.JointReference", reference.SupportingClips, reference.Score));
+            }
+            if (turn.IdentitySource == "unassigned" && turn.ReviewReason == "speaker_identity_conflict")
+            {
+                lines.Add(Localization.Get("SpeechAnalysis.JointConflict"));
+            }
+            return string.Join(Environment.NewLine, lines);
+        }
+    }
+    public string? OverlapWarning => snapshot.Analysis?.OverlapWarning is { } key ? Localization.Get(key) : null;
     public bool HasSpeakerRows => Rows.Count > 0;
     public bool AreSpeakerRowsVisible
     {
@@ -117,18 +218,6 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         }
     }
 
-    public SpeakerChoice? Profile
-    {
-        get => profile;
-        set
-        {
-            if (!refreshing && value is not null)
-            {
-                SetProperty(ref profile, value);
-            }
-        }
-    }
-
     public SpeakerResultRow? SelectedResult
     {
         get => selectedIndex >= 0 && selectedIndex < Results.Count ? Results[selectedIndex] : null;
@@ -144,6 +233,8 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     internal Func<string, CancellationToken, Task>? PresentError { get; set; }
 
     public bool HasSelection => selectedTurnId.HasValue;
+    public bool CanCreateAnonymous => snapshot.Analysis?.TimingMode == "koumori_joint" && SelectedSavedLine is null &&
+        SelectedPreviewTurn?.SpeakerId == Guid.Empty;
     public bool CanReviewGroup => SelectedSavedLine is null && SelectedPreviewTurn is { GroupId: not null, CanReviewTogether: true };
     public string? SuggestionText => SuggestedSpeaker is { } choice
         ? Localization.Format("SpeechAnalysis.SuggestedSpeaker", choice.Name) : null;
@@ -172,6 +263,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     public AsyncRelayCommand PlayMixCommand { get; }
     public AsyncRelayCommand PlayTargetCommand { get; }
     public AsyncRelayCommand AssignCommand { get; }
+    public AsyncRelayCommand CreateAnonymousCommand { get; }
     public AsyncRelayCommand AssignGroupCommand { get; }
     public AsyncRelayCommand ApplyCommand { get; }
 
@@ -191,6 +283,12 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         var preservedAssignment = !resultChanged && selectedTurnId is { } id &&
             snapshot.Saved.GetValueOrDefault(id) == next.Saved.GetValueOrDefault(id) &&
             snapshot.Turns.GetValueOrDefault(id) == next.Turns.GetValueOrDefault(id) ? assignment?.Id : null;
+        if (resultChanged)
+        {
+            copiedTurns = [];
+            editSelection.Clear();
+            PreviewError = null;
+        }
         snapshot = next;
         allResults = Rows.SelectMany(row => row.Turns.Where(turn => next.Turns.ContainsKey(turn.Id))
                 .Select(turn => new SpeakerResultRow(row, turn)))
@@ -207,14 +305,17 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
             Assignments = snapshot.Speakers.Where(speaker => !libraryIds.Contains(speaker.Id))
                 .Concat(library.Select(speaker => projectRoles.GetValueOrDefault(speaker.Id, speaker)))
                 .Where(speaker => speaker.Id != Guid.Empty).Select(ToChoice).ToArray();
-            Profiles = [all, .. session.SpeakerAnalysisProfiles.Select(ToChoice)];
+            if (!Roster.Select(x => (x.Id, x.Name)).SequenceEqual(library.Select(x => (x.Id, x.Name))))
+            {
+                var selected = Roster.Where(x => x.Selected).Select(x => x.Id).ToHashSet();
+                Roster = library.Select(x => new SpeakerRosterChoice(x.Id, x.Name, selected.Contains(x.Id))).ToArray();
+                OnPropertyChanged(nameof(Roster));
+                OnPropertyChanged(nameof(ShowRoster));
+            }
             filter = Filters.FirstOrDefault(item => item.Id == filter?.Id) ?? all;
-            profile = Profiles.FirstOrDefault(item => item.Id == profile?.Id) ?? all;
             OnPropertyChanged(nameof(Filters));
             OnPropertyChanged(nameof(Filter));
             OnPropertyChanged(nameof(Assignments));
-            OnPropertyChanged(nameof(Profiles));
-            OnPropertyChanged(nameof(Profile));
             RefreshResults(preservedAssignment);
         }
         finally
@@ -224,6 +325,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(HasSpeakerRows));
         OnPropertyChanged(nameof(TimingFallbackText));
+        OnPropertyChanged(nameof(OverlapWarning));
         if (resultChanged)
         {
             AreSpeakerRowsVisible = allResults.Count > 0;
@@ -241,6 +343,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
 
     internal void RefreshAnalysisStatus()
     {
+        RefreshEditAvailability();
         OnPropertyChanged(nameof(IsRunning));
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(IsCancelling));
@@ -321,6 +424,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
     {
         selectedIndex = index;
         selectedTurnId = SelectedResult?.Id;
+        RefreshPreviewFields();
         var speakerId = SelectedSavedLine is { } line ? line.SpeakerId : SelectedPreviewTurn?.SpeakerId;
         assignment = Assignments.FirstOrDefault(item => item.Id == preservedAssignment) ??
             SuggestedSpeaker ?? Assignments.FirstOrDefault(item => item.Id == speakerId);
@@ -331,24 +435,26 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectionLabel));
         OnPropertyChanged(nameof(CanReviewGroup));
+        OnPropertyChanged(nameof(CanCreateAnonymous));
         OnPropertyChanged(nameof(SuggestionText));
+        OnPropertyChanged(nameof(JointDetails));
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
         PlayMixCommand.NotifyCanExecuteChanged();
         PlayTargetCommand.NotifyCanExecuteChanged();
         AssignCommand.NotifyCanExecuteChanged();
+        CreateAnonymousCommand.NotifyCanExecuteChanged();
         AssignGroupCommand.NotifyCanExecuteChanged();
     }
 
-    private Task AnalyzeAsync()
-    {
-        var targetIds = Profile?.Id is { } id ? new[] { id } : null;
-        return RunAsync(() => session.RunSpeakerAnalysisAsync(timeline.PlaybackRange, targetRoleIds: targetIds));
-    }
+    private Task AnalyzeAsync() =>
+        RunAsync(() => session.RunSpeakerAnalysisAsync(timeline.PlaybackRange,
+            roster: ShowRoster ? Roster.Where(item => item.Selected).Select(item => item.Id).ToHashSet() : null,
+            expectedSpeakerCount: ExpectedSpeakerCount));
 
     private Task AssignAsync()
     {
-        if (selectedTurnId is { } id && assignment?.Id is { } speakerId)
+        if (selectedTurnId is { } id && assignment?.Id is { } speakerId && CommitPreviewDraft())
         {
             if (snapshot.Analysis is { } current && SelectedPreviewTurn is not null)
             {
@@ -358,6 +464,15 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
             {
                 session.AssignSubtitleSpeaker(id, speakerId);
             }
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task CreateAnonymousAsync()
+    {
+        if (CanCreateAnonymous && snapshot.Analysis is { } current && selectedTurnId is { } id)
+        {
+            session.CreateAnonymousSpeaker(current.ResultId, id);
         }
         return Task.CompletedTask;
     }
@@ -385,7 +500,7 @@ internal sealed class SpeakerReviewViewModel : ObservableObject
 
     private Task ApplyAsync()
     {
-        if (snapshot.Analysis is not { } current)
+        if (!CommitPreviewDraft() || snapshot.Analysis is not { } current)
         {
             return Task.CompletedTask;
         }

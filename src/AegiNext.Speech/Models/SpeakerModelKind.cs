@@ -4,5 +4,6 @@ public enum SpeakerModelKind
 {
     SEGMENTATION,
     EMBEDDING,
-    EXTRACTION
+    EXTRACTION,
+    OVERLAP
 }

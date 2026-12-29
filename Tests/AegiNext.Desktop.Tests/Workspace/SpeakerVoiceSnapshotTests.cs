@@ -10,7 +10,7 @@ namespace AegiNext.Desktop.Tests.Workspace;
 
 public sealed class SpeakerVoiceSnapshotTests
 {
-    private static readonly SpeakerModelPackage package = SpeakerModelCatalog.Packages.Single(item => item.Id == "eres2net-base");
+    private static readonly SpeakerModelPackage package = SpeakerModelCatalog.Packages.Single(item => item.Id == "campplus-zh-en");
 
     [Fact]
     public async Task DuplicateSubmissionAndCancellationBeforeTheExtractorLeaseCannotPublishAResult()
@@ -25,8 +25,9 @@ public sealed class SpeakerVoiceSnapshotTests
         var store = new SpeakerModelStore(root.Path);
         Directory.CreateDirectory(store.DirectoryPath);
         using var busy = File.Open(Path.Combine(store.DirectoryPath, ".catalog.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        training.Start(profile, profile.Samples, package);
-        Assert.Throws<InvalidOperationException>(() => training.Start(profile, profile.Samples, package));
+        var extractor = store.Catalog.Single(item => item.Kind == SpeakerModelKind.EMBEDDING);
+        training.Start(profile, profile.Samples, extractor);
+        Assert.Throws<InvalidOperationException>(() => training.Start(profile, profile.Samples, extractor));
         training.Cancel(speaker.Id);
         await application.Tasks.DrainAsync();
         Assert.Equal(AegiTaskState.Cancelled, training.Status(speaker.Id)?.State);
@@ -62,7 +63,7 @@ public sealed class SpeakerVoiceSnapshotTests
         Assert.Empty(Assert.Single(hot.References).AudioPath);
         var cached = SpeakerInferenceWorker.Enroll(new(new("", "", null, null), hot.References, Templates: hot.Templates,
             Cached: hot.Batch.Hits), _ => throw new InvalidOperationException(), [], (_, _, _) => { });
-        var index = new SpeakerVoiceIndex(cached, SpeakerRecognitionPolicy.ForModel(package.Id), hot.Templates);
+        var index = new SpeakerVoiceIndex(cached, SpeakerRecognitionPolicy.CamPlus, hot.Templates);
         var match = index.Rank(UnitVector(0), out var evidence);
         Assert.Equal(role.Speaker.Id, match[0].RoleId);
         Assert.False(evidence[0].HasOriginalAudio);
@@ -76,7 +77,8 @@ public sealed class SpeakerVoiceSnapshotTests
         using var root = new TemporaryWorkbenchDirectory();
         var role = CreateRole(root.Path);
         await using var cache = new SpeakerEmbeddingCache(root.Path);
-        var other = SpeakerModelCatalog.Packages.Single(item => item.Id == "campplus-zh-en");
+        var other = new SpeakerModelPackage(package.Kind, package.Id, package.Name,
+            package.Files[0] with { Sha256 = new string('a', 64) });
         var skipped = await SpeakerVoiceSnapshot.PrepareAsync([role], other, true, cache, root.Path, default);
         Assert.Empty(skipped.References);
         Assert.Empty(skipped.Templates);
@@ -86,7 +88,7 @@ public sealed class SpeakerVoiceSnapshotTests
         var audio = SpeakerInferenceWorker.Enroll(new(new("", "", "vox", "chunk"), applied.References, Templates: applied.Templates),
             _ => UnitVector(1), computed, (_, _, _) => { });
         Assert.Single(computed);
-        var index = new SpeakerVoiceIndex(audio, SpeakerRecognitionPolicy.ForModel(package.Id), applied.Templates);
+        var index = new SpeakerVoiceIndex(audio, SpeakerRecognitionPolicy.CamPlus, applied.Templates);
         Assert.Equal(role.Samples[0].Sha256, index.Reference(role.Speaker.Id)?.Reference.Sha256);
         Assert.Equal(0d, index.Rank(UnitVector(1)).Single().Score);
         Assert.Equal(1, index.Rank(UnitVector(0)).Single().SampleCount);
@@ -139,13 +141,13 @@ public sealed class SpeakerVoiceSnapshotTests
             SpeakerWaveFile.Write(path, Enumerable.Repeat(0.1f + index * 0.1f, 4 * SpeakerWaveFile.SAMPLE_RATE).ToArray());
             return new SpeakerVoiceClip([.. File.ReadAllBytes(path)], DateTimeOffset.UtcNow, new(SpeakerVoiceOriginKind.FILE, name));
         }).ToArray();
-        var model = SpeakerVoiceModel.Create(role.Id, 1, new(package.Id, package.Files[0].Sha256, 512), [clips[0]], [UnitVector(0)]);
+        var model = SpeakerVoiceModel.Create(role.Id, 1, new(package.Id, package.Files[0].Sha256, 192), [clips[0]], [UnitVector(0)]);
         return new(role, [.. clips]) { Models = [model], ActiveModelId = model.Id, LastModelVersion = 1 };
     }
 
     private static float[] UnitVector(int index)
     {
-        var vector = new float[512];
+        var vector = new float[192];
         vector[index] = 1;
         return vector;
     }

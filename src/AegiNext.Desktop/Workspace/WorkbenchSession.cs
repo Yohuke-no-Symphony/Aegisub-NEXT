@@ -731,7 +731,7 @@ internal sealed partial class WorkbenchSession : IAsyncDisposable
             PreviewUpdated = null;
             if (Directory.Exists(scratchDirectory))
             {
-                Directory.Delete(scratchDirectory, true);
+                await ScratchDirectoryCleanup.RemoveAsync(scratchDirectory);
             }
         }
     }

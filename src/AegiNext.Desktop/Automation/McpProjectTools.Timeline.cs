@@ -16,10 +16,10 @@ internal sealed partial class McpProjectTools
         Read("list_tracks", "Read tracks in display order, their default styles and clip counts.", ListTracks),
         Read("list_project_speakers", "Read the saved speaker IDs, names and colors used by this project.",
             (session, _) => Result(new { speakers = session.DocumentSnapshot.Speakers })),
-        Read("list_speaker_profiles", "Read the IDs and names of voice library profiles with a solo sample of at least 3 seconds for VoxLock targetRoleIds.", (session, _) =>
+        Read("list_speaker_profiles", "List the same library roles as the desktop roster, including model-only roles. Use their IDs in rosterRoleIds. Roles without compatible reference data cannot match.", (session, _) =>
         {
             session.RefreshSpeakerProfiles();
-            return Result(new { profiles = session.SpeakerAnalysisProfiles.Select(profile => new { profile.Id, profile.Name }) });
+            return Result(new { profiles = session.SpeakerProfiles.Select(profile => new { profile.Id, profile.Name }) });
         }),
         Write("add_track", "Create an empty project track.", AddTrack, false, Required("name", NONEMPTY_TEXT)),
         Write("update_track", "Rename, reorder or change automatic styling on one track in one edit.", UpdateTrack, false,
@@ -32,7 +32,7 @@ internal sealed partial class McpProjectTools
         Read("list_subtitles", "Read subtitles in start-time order, breaking ties by track display order. Filter by track or speaker. Set includeKaraoke for existing group text and project times in microseconds.", ListSubtitles,
             Optional("trackId", ID), Optional("speakerId", ID), Optional("includeKaraoke", FLAG),
             Optional("offset", INDEX), Optional("limit", Range(1, MAXIMUM_ITEMS))),
-        Write("set_subtitle_speaker", "Assign a speaker to an existing subtitle while preserving its track and timing.", (session, arguments) =>
+        Write("set_subtitle_speaker", "Assign a speaker and move the existing subtitle to a free track for that speaker, preserving timing. Create another speaker track if needed.", (session, arguments) =>
         {
             var subtitleId = GuidArgument(arguments, "subtitleId");
             var speakerId = GuidArgument(arguments, "speakerId");

@@ -650,7 +650,7 @@ public sealed class VoiceLibraryUiTests
         var token = TestContext.Current.CancellationToken;
         var bytes = new byte[] { 10, 20 };
         var first = TestExtractor("campplus-zh-en", bytes);
-        var other = TestExtractor("eres2net-base", bytes);
+        var other = TestExtractor("other-extractor", bytes);
         var path = Path.Combine(environment.DirectoryPath, "fixture.onnx");
         await File.WriteAllBytesAsync(path, bytes, token);
         var store = new SpeakerModelStore(environment.DirectoryPath, catalog: [first, other]);

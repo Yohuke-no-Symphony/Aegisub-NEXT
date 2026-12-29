@@ -15,5 +15,6 @@ internal enum TimelineDragMode
     KEYFRAME,
     EFFECT_MOVE,
     EFFECT_TRIM_START,
-    EFFECT_TRIM_END
+    EFFECT_TRIM_END,
+    SPEAKER
 }

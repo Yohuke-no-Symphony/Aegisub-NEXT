@@ -30,18 +30,38 @@ public sealed class SpeakerModelSettingsUiTests
             var categories = UiTestActions.Find<ListBox>(dialog, "SpeechModelCategories");
             var catalog = UiTestActions.Find<ListBox>(dialog, "SpeechModelList");
             var tabs = UiTestActions.Find<TabControl>(dialog, "SpeechModelTabs");
-            Assert.Equal(4, categories.Items.Count);
+            Assert.Equal(5, categories.Items.Count);
+            Assert.Equal(new[] { "campplus-zh-en", "nemotron3", "sond", "voxlock-v2", "voxlock-v2-int8" },
+                SpeakerModelCatalog.Packages.Select(package => package.Id).Order(StringComparer.Ordinal));
+            var store = new SpeakerModelStore(environment.DirectoryPath);
             foreach (var kind in Enum.GetValues<SpeakerModelKind>())
             {
                 categories.SelectedItem = Assert.Single(model.Categories, category => category.SpeakerKind == kind);
                 Dispatcher.UIThread.RunJobs();
-                Assert.Equal(1, tabs.SelectedIndex);
-                Assert.Equal(SpeakerModelCatalog.Packages.Count(package => package.Kind == kind), catalog.Items.Count);
+                var packages = SpeakerModelCatalog.Packages.Where(package => package.Kind == kind).ToArray();
+                var installed = packages.Where(store.IsInstalled).ToArray();
+                Assert.Equal(installed.Length == 0 ? 1 : 0, tabs.SelectedIndex);
+                Assert.Equal(installed.Length == 0 ? packages.Length : installed.Length, catalog.Items.Count);
                 Assert.All(catalog.Items.Cast<SpeechModelEntry>(), row => Assert.Equal(kind, row.Speaker!.Kind));
                 Assert.False(UiTestActions.Find<CheckBox>(dialog, "SpeechShowAllModels").IsVisible);
-                Assert.True(UiTestActions.Find<Button>(dialog, "SpeechDownloadModel").IsEnabled);
+                if (installed.Length > 0)
+                {
+                    var row = Assert.Single(model.VisibleModels);
+                    Assert.True(row.IsActive);
+                    Assert.False(row.CanActivate);
+                    Assert.False(model.CanRemove(row));
+                    Assert.Equal(row.Name, model.SelectedCategory.CurrentModelName);
+                    Assert.Equal(Localization.Get("Settings.SpeechModelAutoLoad"), row.Status);
+                }
+                else
+                {
+                    Assert.True(model.CanImport);
+                    Assert.Equal(kind != SpeakerModelKind.OVERLAP,
+                        UiTestActions.Find<Button>(dialog, "SpeechDownloadModel").IsEnabled);
+                    Assert.Equal(kind == SpeakerModelKind.OVERLAP, model.ShowSondImportHint);
+                }
                 tabs.SelectedIndex = 0;
-                Assert.Empty(catalog.Items);
+                Assert.Equal(installed.Length, catalog.Items.Count);
             }
 
             categories.SelectedIndex = 2;
@@ -57,6 +77,41 @@ public sealed class SpeakerModelSettingsUiTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task SondImportValidatesBothFilesAndPreservesTheLegacySelection()
+    {
+        using var environment = new UiTestEnvironment();
+        var root = Path.Combine(environment.DirectoryPath, "application-models");
+        var pair = new SpeakerModelPackage(SpeakerModelKind.OVERLAP, "sond", "SOND + SV",
+            FileSpec("sond.onnx", [1, 2]) with { Url = null }, FileSpec("sv.onnx", [3]) with { Url = null })
+            { InApplicationDirectory = true };
+        var store = new SpeakerModelStore(environment.DirectoryPath, catalog: [pair], applicationModelsDirectory: root);
+        using var manager = new SpeechModelManagerViewModel(new(environment.DirectoryPath), store);
+        Assert.True(manager.TryOpenDialog());
+        manager.SelectedCategory = manager.Categories.Single(c => c.SpeakerKind == SpeakerModelKind.OVERLAP);
+        var network = Path.Combine(environment.DirectoryPath, "a.onnx");
+        var encoder = Path.Combine(environment.DirectoryPath, "b.onnx");
+        await File.WriteAllBytesAsync(network, [1, 2]);
+        await File.WriteAllBytesAsync(encoder, [4]);
+        Assert.False(manager.CanDownload);
+        Assert.True(manager.CanImport);
+        Assert.False(await manager.ImportAsync(manager.SelectedModel, [network]));
+        Assert.False(await manager.ImportAsync(manager.SelectedModel, [network, encoder]));
+        Assert.False(Directory.Exists(Path.Combine(root, pair.Id)));
+        await File.WriteAllBytesAsync(encoder, [3]);
+        Assert.True(await manager.ImportAsync(manager.SelectedModel, [encoder, network]));
+        manager.SelectInstalledTab();
+        var row = Assert.Single(manager.VisibleModels);
+        Assert.True(row.IsActive);
+        Assert.False(manager.CanRemove(row));
+        Assert.False(await manager.ActivateAsync(row));
+        Assert.Equal(Path.Combine(root, "sond"), manager.DirectoryPath);
+        Assert.True(File.Exists(Path.Combine(root, "sond", "sond.onnx")));
+        Assert.True(File.Exists(Path.Combine(root, "sond", "sv.onnx")));
+        Assert.False(File.Exists(Path.Combine(store.DirectoryPath, "active-overlap")));
+        manager.CloseDialog();
     }
 
     [AvaloniaFact]

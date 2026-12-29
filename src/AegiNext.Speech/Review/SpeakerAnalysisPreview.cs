@@ -11,12 +11,16 @@ public sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Medi
 {
     public IReadOnlyList<StageExecution> Executions { get; init; } = [];
     public string? ComputeFallbackReason { get; init; }
+    public string? OverlapWarning { get; init; }
+    public IReadOnlyList<AegiNext.Koumori.KoumoriSegment> JointCandidates { get; init; } = [];
     public string TimingMode { get; init; } = "activity_only";
     public IReadOnlyList<SpeakerIncompatibleModel> IncompatibleModels { get; init; } = [];
     public string? TimingFallbackReason { get; init; }
     public Guid? TimingResultId { get; init; }
     public bool TimingReused { get; init; }
     public int CandidateCount { get; init; }
+    public int? ExpectedSpeakerCount { get; init; }
+    public IReadOnlyList<Guid> RosterRoleIds { get; init; } = [];
 
     public static SpeakerAnalysisPreview Create(SpeakerAnalysisResult result, MediaTimeRange range,
         IReadOnlyDictionary<Guid, ProjectSpeaker> profiles, Func<int, string>? anonymousName = null)
@@ -26,8 +30,24 @@ public sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Medi
             .Select(item => SpeakerInferencePipeline.SpeakerId(item.GroupIndex));
         var groupIds = groups.Keys.Union(references, StringComparer.Ordinal)
             .ToDictionary(key => key, key => AnalysisId("group", key), StringComparer.Ordinal);
+        if (result.TimingMode == "koumori_joint")
+        {
+            // Joint analysis keeps scores per turn. The group action should
+            // still address all turns assigned to the same anonymous seed.
+            foreach (var speaker in result.Speakers.Where(item => item.RoleId is null && item.IdentityIndex.HasValue))
+            {
+                var key = speaker.CenterIndex ?? speaker.IdentityIndex!.Value;
+                groupIds[speaker.SpeakerId] = AnalysisId("group", SpeakerInferencePipeline.SpeakerId(key));
+            }
+            foreach (var speaker in result.Speakers.Where(item => item.RoleId.HasValue && item.CenterIndex.HasValue))
+            {
+                groupIds[speaker.SpeakerId] = AnalysisId("center",
+                    SpeakerInferencePipeline.SpeakerId(speaker.CenterIndex!.Value));
+            }
+        }
         var identities = new Dictionary<string, (Guid Id, ProjectSpeaker Role)>(StringComparer.Ordinal);
-        foreach (var identity in result.Speakers.GroupBy(IdentityKey, StringComparer.Ordinal))
+        foreach (var identity in result.Speakers.Where(item => item.IdentitySource != "unassigned")
+                     .GroupBy(IdentityKey, StringComparer.Ordinal))
         {
             var speaker = identity.FirstOrDefault(item => item.RoleId.HasValue) ?? identity.First();
             var role = speaker.RoleId is { } id && profiles.TryGetValue(id, out var known) ? known : new ProjectSpeaker
@@ -41,8 +61,9 @@ public sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Medi
 
         var turns = result.Turns.Select(turn =>
         {
-            var found = groups.TryGetValue(turn.SpeakerId, out var evidence);
-            var identity = evidence is null ? default : identities[IdentityKey(evidence)];
+            groups.TryGetValue(turn.SpeakerId, out var evidence);
+            var found = evidence is not null && evidence.IdentitySource != "unassigned";
+            var identity = found ? identities[IdentityKey(evidence!)] : default;
             var suggested = turn.SuggestedSpeakerId ?? evidence?.SuggestedSpeakerId;
             var reason = turn.ReviewReason ?? (evidence?.RoleId is null ? "speaker_identity_uncertain" : null);
             if (evidence?.RoleId is { } recognized && suggested.HasValue && suggested != recognized &&
@@ -63,6 +84,7 @@ public sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Medi
                 IdentitySource = evidence?.IdentitySource ?? "unassigned",
                 RecognizedSpeakerId = evidence?.RoleId,
                 CandidateIndices = turn.CandidateIndices,
+                OverlapEvidence = turn.OverlapEvidence,
                 TimingReason = turn.TimingReason,
                 SuggestedSpeakerId = suggested,
                 LocalCandidates = turn.LocalCandidates,
@@ -77,6 +99,8 @@ public sealed record SpeakerAnalysisPreview(Guid ResultId, MediaTime Start, Medi
             identities.Values.Select(identity => identity.Role).DistinctBy(role => role.Id).ToArray(), turns)
         {
             IncompatibleModels = result.IncompatibleModels,
+            OverlapWarning = result.OverlapWarning,
+            JointCandidates = result.JointTiming?.Segments ?? [],
             Executions = result.Executions,
             ComputeFallbackReason = result.ComputeFallbackReason,
             TimingMode = result.TimingMode,

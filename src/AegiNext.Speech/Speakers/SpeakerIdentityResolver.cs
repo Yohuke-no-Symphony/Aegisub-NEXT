@@ -26,7 +26,8 @@ public static class SpeakerIdentityResolver
                 named.Add(role, identity);
                 identities.Add(identity, []);
             }
-            else if (Affinity(group, identities[identity], conflicts) < library.Policy.GroupSimilarity)
+            else if (Affinity(group, identities[identity], conflicts) < library.Policy.GroupSimilarity &&
+                !IndependentMode(group, speaker, role, identities[identity], library, conflicts))
             {
                 speakers[group.Index] = speaker with
                 {
@@ -129,6 +130,15 @@ public static class SpeakerIdentityResolver
         }
         return speakers;
     }
+
+    // Two modes of the same enrolled voice can be far apart. Both groups
+    // already passed direct recognition. Require repeated independent votes
+    // to retain this additional reference, and never bypass an overlap.
+    private static bool IndependentMode(SpeakerAcousticProfile group, AnalyzedSpeaker speaker, Guid role,
+        List<SpeakerAcousticProfile> members, SpeakerVoiceIndex library, HashSet<(int, int)> conflicts) =>
+        library.Search.HasAdditionalCenters(role) &&
+        speaker.Candidates.FirstOrDefault() is { SupportingClips: >= 2, SupportingSamples: >= 2 } &&
+        !members.Any(other => conflicts.Contains(Pair(group.Index, other.Index)));
 
     private static void ConfirmConsensus(List<SpeakerAcousticProfile> pending, AnalyzedSpeaker[] speakers,
         SpeakerVoiceIndex library, Dictionary<Guid, int> identities,
@@ -242,7 +252,7 @@ public static class SpeakerIdentityResolver
         return similarity;
     }
 
-    private static HashSet<(int, int)> Conflicts(IReadOnlyList<SpeakerInferenceTurn> turns)
+    public static HashSet<(int, int)> Conflicts(IReadOnlyList<SpeakerInferenceTurn> turns)
     {
         var overlaps = new Dictionary<(int, int), long>();
         var active = new List<SpeakerInferenceTurn>();

@@ -21,11 +21,11 @@
           <Setter Property="Margin" Value="0,0,40,8" />
         </Style>
       </TabControl.Styles>
-      <TabItem Header="{Loc Key=Koumori.Title}">
-        <speech:AutoTimingView DataContext="{Binding Timing}" />
-      </TabItem>
       <TabItem Header="{Loc Key=SpeechAnalysis.MultipleSpeakers}">
         <speech:SpeakerReviewView DataContext="{Binding Speakers}" />
+      </TabItem>
+      <TabItem Header="{Loc Key=Koumori.Title}">
+        <speech:AutoTimingView DataContext="{Binding Timing}" />
       </TabItem>
     </TabControl>
     <Button Name="SpeechAnalysisSettings" Classes="icon-button" HorizontalAlignment="Right" VerticalAlignment="Top"

@@ -1,4 +1,5 @@
 using AegiNext.Core.Projects;
+using AegiNext.Desktop.Speech;
 using AegiNext.Core.Timing;
 using AegiNext.Inference;
 using AegiNext.Koumori;
@@ -10,4 +11,6 @@ internal sealed record KoumoriPreview(ProjectDocument Document, long Generation,
 {
     internal Guid ResultId { get; } = Guid.NewGuid();
     internal InferenceBackend? BackendPreference { get; init; }
+    internal SpeakerFrameCoverage? Coverage { get; init; }
+    internal bool ReusedTiming { get; init; }
 }

@@ -60,9 +60,9 @@ public sealed class SpeakerEmbeddingCacheTests
     {
         using var root = new TemporaryWorkbenchDirectory();
         await using var cache = new SpeakerEmbeddingCache(root.Path);
-        Task<SpeakerEmbeddingCacheBatch> Read() => cache.ReadAsync("eres2net-base", weights, [sample], default);
+        Task<SpeakerEmbeddingCacheBatch> Read() => cache.ReadAsync("campplus-zh-en", weights, [sample], default);
         var batch = await Read();
-        Assert.Equal(512, batch.Dimension);
+        Assert.Equal(192, batch.Dimension);
         var valid = new float[batch.Dimension];
         valid[0] = 1;
         var path = Path.Combine(SpeakerEmbeddingCache.GetDirectoryPath(root.Path), batch.Keys[sample] + ".aemb");

@@ -44,6 +44,77 @@ public sealed class SpeakerInferenceBackendTests
     }
 
     [Fact]
+    public void OnlyAnAcceleratedCamCrashBeforeReviewSignalsBackendFailure()
+    {
+        const int violation = unchecked((int)0xC0000005);
+        const string run = "at Microsoft.ML.OnnxRuntime.InferenceSession.RunImpl(...)";
+        const string stack = run + "\r\nat AegiNext.Desktop.Speech.SpeakerOnnxEncoder.Run(...)";
+        Assert.Throws<InferenceBackendException>(() =>
+            SpeakerWorkerClient.RequireWorkerSuccess(violation, stack, InferenceBackend.Gpu));
+        Assert.Throws<InferenceBackendException>(() =>
+            SpeakerWorkerClient.RequireWorkerSuccess(violation, stack, InferenceBackend.Npu));
+        Assert.Throws<InvalidOperationException>(() =>
+            SpeakerWorkerClient.RequireWorkerSuccess(violation, stack, InferenceBackend.Cpu));
+        Assert.Throws<InvalidOperationException>(() =>
+            SpeakerWorkerClient.RequireWorkerSuccess(violation, run, InferenceBackend.Gpu));
+        Assert.Throws<InvalidOperationException>(() =>
+            SpeakerWorkerClient.RequireWorkerSuccess(1, stack, InferenceBackend.Gpu));
+    }
+
+    [Fact]
+    public void CamReviewNeverChangesPrimaryGpuShapeOrSwitchesBackAfterBatching()
+    {
+        var layout = new SpeakerGpuReviewLayout();
+        const int rate = SpeakerWaveFile.SAMPLE_RATE;
+        Assert.True(layout.AcceptsSingle(rate));
+        // Sub-frame changes in PCM length do not change the feature tensor.
+        Assert.True(layout.AcceptsSingle(rate + 1));
+        for (var i = 0; i < 640; i++)
+        {
+            var frames = 60 + i * 137 % 640;
+            Assert.Equal(frames == 100, layout.AcceptsSingle(frames * 160));
+        }
+        Assert.True(layout.AcceptsSingle(rate));
+        Assert.True(layout.AcceptsSingle(3 * rate, enrollment: true));
+        Assert.False(layout.AcceptsSingle(rate));
+        Assert.False(layout.AcceptsSingle(rate, enrollment: true));
+        Assert.True(layout.AcceptsSingle(3 * rate, enrollment: true));
+        layout.BeginWindows();
+        Assert.False(layout.AcceptsSingle(rate));
+        Assert.False(layout.AcceptsSingle(3 * rate, enrollment: true));
+        layout.BeginWindows();
+        Assert.False(layout.AcceptsSingle(SpeakerTurnWindows.WIDTH));
+        Assert.True(new SpeakerGpuReviewLayout().AcceptsSingle(2 * rate));
+    }
+
+    [Fact]
+    public void SlowGpuProgressCannotExtendTheReviewIndefinitely()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(45), SpeakerWorkerClient.ReviewBudget(0, TimeSpan.Zero));
+        Assert.Equal(TimeSpan.FromSeconds(45), SpeakerWorkerClient.ReviewBudget(1000, TimeSpan.FromSeconds(5)));
+        Assert.Equal(TimeSpan.FromSeconds(6), SpeakerWorkerClient.ReviewBudget(20, TimeSpan.FromSeconds(40)));
+        Assert.Equal(TimeSpan.Zero, SpeakerWorkerClient.ReviewBudget(100, TimeSpan.FromMinutes(1)));
+    }
+
+    [Fact]
+    public async Task BusyScratchFileCannotMaskSuccessOrTheOriginalFailure()
+    {
+        using var root = new TemporaryWorkbenchDirectory();
+        var attempt = Directory.CreateDirectory(Path.Combine(root.Path, "worker-test")).FullName;
+        using (File.Open(Path.Combine(attempt, "busy"), FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            await ScratchDirectoryCleanup.RemoveAsync(attempt);
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.True(Directory.Exists(attempt));
+            }
+        }
+        await ScratchDirectoryCleanup.RemoveAsync(attempt);
+        Assert.False(Directory.Exists(attempt));
+        await ScratchDirectoryCleanup.RemoveAsync(attempt);
+    }
+
+    [Fact]
     public async Task OnlyAutomaticModeRetriesAnUnverifiedStage()
     {
         var preferred = InferenceHardware.IsAppleSilicon ? InferenceBackend.CoreML : InferenceBackend.Npu;
@@ -93,7 +164,8 @@ public sealed class SpeakerInferenceBackendTests
     [Fact]
     public void WindowsRequiresVerifiedEmbeddingsAndReportsSeparateCpuSegmentation()
     {
-        var request = CreateRequest(InferenceBackend.Npu);
+        var request = CreateRequest(InferenceBackend.Npu) with { CamWindows = [] };
+        var activity = CreateRequest(InferenceBackend.Cpu) with { Nemotron = true };
         var segmentation = new StageExecution(SpeakerExecution.SEGMENTATION, InferenceBackend.Cpu, "CPUExecutionProvider", true);
         var embedding = new StageExecution(SpeakerExecution.EMBEDDING, InferenceBackend.Npu, "OpenVINOExecutionProvider", true);
         var output = new SpeakerInferenceOutput([], []) { Executions = [segmentation, embedding] };
@@ -101,12 +173,13 @@ public sealed class SpeakerInferenceBackendTests
         Assert.Throws<InferenceBackendException>(() =>
             SpeakerWorkerClient.RequireExecution(request, output with { Executions = [segmentation] }));
         Assert.Throws<InferenceBackendException>(() =>
-            SpeakerWorkerClient.RequireExecution(request, output with { Executions = [embedding] }));
+            SpeakerWorkerClient.RequireExecution(activity, output with { Executions = [embedding] }));
         Assert.Throws<InferenceBackendException>(() =>
             SpeakerWorkerClient.RequireExecution(request, output with { Executions = [segmentation, embedding with { Verified = false }] }));
         Assert.Throws<InferenceBackendException>(() =>
             SpeakerWorkerClient.RequireExecution(request, output with { Executions = [segmentation, embedding with { Backend = InferenceBackend.Cpu }] }));
-        SpeakerWorkerClient.RequireExecution(request with { Training = true }, output with { Executions = [embedding] });
+        SpeakerWorkerClient.RequireExecution(activity, output with { Executions = [segmentation] });
+        SpeakerWorkerClient.RequireExecution(request with { CamWindows = null, Training = true }, output with { Executions = [embedding] });
     }
 
     [Theory]

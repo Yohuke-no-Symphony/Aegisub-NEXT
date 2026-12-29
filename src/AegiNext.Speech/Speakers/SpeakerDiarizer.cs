@@ -69,7 +69,7 @@ internal sealed class SpeakerDiarizer(ISpeakerRuntime runtime)
         return local;
     }
 
-    internal int[] AnalyzeSentences(ISpeakerAudioSource wave, IReadOnlyList<KoumoriAnalysisRange> ranges,
+    internal int[] AnalyzeSentences(SpeakerTurnEmbeddings audio, long sampleCount, IReadOnlyList<KoumoriAnalysisRange> ranges,
         Action<long, long> progress)
     {
         var ids = new int[ranges.Count];
@@ -79,7 +79,7 @@ internal sealed class SpeakerDiarizer(ISpeakerRuntime runtime)
             progress(index, ranges.Count);
             var range = ranges[index];
             var start = Math.Max(0, range.StartSample);
-            var end = Math.Min(wave.SampleCount, range.EndSample);
+            var end = Math.Min(sampleCount, range.EndSample);
             if (end - start < RATE / 2)
             {
                 continue;
@@ -89,7 +89,7 @@ internal sealed class SpeakerDiarizer(ISpeakerRuntime runtime)
             for (var from = start; from < end; from += 8 * RATE)
             {
                 var length = (int)Math.Min(end - from, 8 * RATE);
-                if (Embed(wave.Read(from, length)) is { } vector)
+                if (audio.ForRange(from, length) is { } vector)
                 {
                     profile.Observe(vector, length, from);
                 }

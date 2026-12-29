@@ -6,7 +6,7 @@ namespace AegiNext.Desktop.Tests.Workspace;
 public sealed class SpeakerIdentityTests
 {
     private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
-    private static readonly SpeakerRecognitionPolicy policy = SpeakerRecognitionPolicy.ForModel("eres2net-base");
+    private static readonly SpeakerRecognitionPolicy policy = new(0.65, 0.50, 0.65);
 
     [Fact]
     public void RankingOnlyVerifiesTwoFinalistsAndKeepsTargetScoreAndStableTies()
@@ -129,7 +129,7 @@ public sealed class SpeakerIdentityTests
     [Fact]
     public void CampPlusRejectsLowMarginOfSafetyOnAnUnseenVoice()
     {
-        var index = new SpeakerVoiceIndex([Sample(Guid.NewGuid(), 1, 0)], SpeakerRecognitionPolicy.ForModel("campplus-zh-en"));
+        var index = new SpeakerVoiceIndex([Sample(Guid.NewGuid(), 1, 0)], SpeakerRecognitionPolicy.CamPlus);
         var result = Assert.Single(SpeakerIdentityResolver.Resolve([Profile(0, 0.657f, 0.754f)], [], index));
         Assert.Null(result.RoleId);
         Assert.NotNull(result.SuggestedSpeakerId);

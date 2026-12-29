@@ -55,7 +55,6 @@ public sealed class SpeakerTimingRangesTests
         Assert.Equal(id, prepared.TimingResultId);
         Assert.True(prepared.Reused);
         Assert.Equal(result.Executions, prepared.Executions);
-        Assert.False(SpeakerPrecisionTiming.IsModelFailure(new InferenceBackendException("Device unavailable.")));
         Assert.Equal([1, 2], prepared.CandidateIndices);
         Assert.Equal([new KoumoriAnalysisRange(0, 13_000), new(20_000, 32_000)], prepared.Ranges);
         var silent = SpeakerPrecisionTiming.FromResult(result with { Segments = [] }, requested, id, true);

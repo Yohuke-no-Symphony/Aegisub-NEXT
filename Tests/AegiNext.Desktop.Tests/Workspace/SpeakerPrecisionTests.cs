@@ -355,32 +355,13 @@ public sealed class SpeakerPrecisionTests
     }
 
     [Fact]
-    public async Task TimingSelectionUsesPrecomputedRangesBeforeAttemptingModelLoadAndFallsBackWithoutWhisper()
+    public void JointAnalysisRequiresEnabledKoumoriAndItsManifestEvenWithCachedTimings()
     {
-        var directory = Directory.CreateTempSubdirectory().FullName;
-        try
-        {
-            var path = Path.Combine(directory, "input.wav");
-            SpeakerWaveFile.Write(path, new float[RATE]);
-            var wave = new SpeakerWaveFile(path);
-            var request = new SpeakerAnalysisRequest(path, 0, MediaTime.Zero, new(new(0), new(1)), new("", "", null, null), [],
-                directory, directory, _ => { });
-            var missing = await SpeakerPrecisionTiming.ResolveAsync(request, wave, _ => { }, default);
-            Assert.Equal("activity_only", missing.Mode);
-            Assert.Equal("koumori_unavailable", missing.FallbackReason);
-            var disabled = await SpeakerPrecisionTiming.ResolveAsync(request with { KoumoriModelDirectory = null }, wave, _ => { }, default);
-            Assert.Equal("activity_only", disabled.Mode);
-            Assert.Null(disabled.FallbackReason);
-            KoumoriAnalysisRange[] external = [new(5, 6000)];
-            var precalculated = await SpeakerPrecisionTiming.ResolveAsync(request with { PrecomputedRanges = external },
-                wave, _ => Assert.Fail("Cached timing must not load a model."), default);
-            Assert.Equal("koumori", precalculated.Mode);
-            Assert.Same(external, precalculated.Ranges);
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
+        using var directory = new TemporaryWorkbenchDirectory();
+        Assert.Throws<InvalidOperationException>(() => SpeakerTimingResolver.RequireKoumori(null));
+        Assert.Throws<InvalidOperationException>(() => SpeakerTimingResolver.RequireKoumori(directory.Path));
+        File.WriteAllText(Path.Combine(directory.Path, "manifest.json"), "{}");
+        SpeakerTimingResolver.RequireKoumori(directory.Path);
     }
 
     private static IReadOnlyList<SpeakerAnalysisTurn> Align(IReadOnlyList<SpeakerInferenceTurn> turns,

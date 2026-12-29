@@ -112,6 +112,7 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         ClipMenu.Items.Add(CreateMenuItem("MoveTimelineClipsMenuItem", "Move", viewModel.MoveClipsCommand));
         ClipMenu.Items.Add(new Separator());
         ClipMenu.Items.Add(auditionMenu.Item);
+        ClipMenu.Items.Add(changeSpeaker);
         ClipMenu.Items.Add(new Separator());
         ClipMenu.Items.Add(colorTagMenu.Item);
         ClipMenu.Items.Add(CreateMenuItem("ClearClipAnimationTracksMenuItem", "ClearClipAnimationTracks", viewModel.ClearClipAnimationTracksCommand));
@@ -192,6 +193,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         session.SpeakerPreviewChanged += OnSpeakerPreviewChanged;
         session.SpeakerAnalysisStatusChanged += OnSpeakerAnalysisStatusChanged;
         timeline.SpeakerTurnSelected += OnSpeakerTurnSelected;
+        timeline.SpeakerTimingRequested += viewModel.SpeakerReview.RetimePreview;
+        timeline.SpeakerMenuRequested += ShowSpeakerMenu;
         session.PreferencesChanged += OnPreferencesChanged;
         session.ApplicationContext.AudioTrackHeights.Changed += OnAudioTrackHeightsChanged;
         timeline.AudioTrackHeightChanged += OnAudioTrackHeightChanged;
@@ -224,9 +227,13 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
     internal ContextMenu AnimationMenu { get; }
     public bool CanExecuteFocusCommand(WorkbenchCommand command, IInputElement focusedElement)
     {
-        if (!ReferenceEquals(focusedElement, timeline) || TrackMenu.IsOpen || ClipMenu.IsOpen || AnimationMenu.IsOpen)
+        if (!ReferenceEquals(focusedElement, timeline) || TrackMenu.IsOpen || ClipMenu.IsOpen || AnimationMenu.IsOpen || SpeakerMenu.IsOpen)
         {
             return false;
+        }
+        if (HandlesSpeakerShortcut(command))
+        {
+            return true;
         }
         return command switch
         {
@@ -249,6 +256,11 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         if (!CanExecuteFocusCommand(command, focusedElement))
         {
             return false;
+        }
+        if (HandlesSpeakerShortcut(command))
+        {
+            RunSpeakerShortcut(command);
+            return true;
         }
         switch (command)
         {
@@ -559,6 +571,8 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
         TrackMenu.Close();
         ClipMenu.Close();
         viewModel.SetClipContext(e);
+        var subtitle = session.DocumentSnapshot.Layers.FirstOrDefault(layer => layer.Id == e.LayerId)?.SubtitleId;
+        SubtitleSpeakerMenu.Populate(session, changeSpeaker, subtitle, false);
         auditionMenu.Refresh(e.LayerId);
         RefreshColorTagMenu();
         ClipMenu.Open(timeline);
@@ -725,6 +739,9 @@ internal sealed partial class TimelinePanelView : UserControl, IWorkbenchPanelVi
             session.SpeakerPreviewChanged -= OnSpeakerPreviewChanged;
             session.SpeakerAnalysisStatusChanged -= OnSpeakerAnalysisStatusChanged;
             timeline.SpeakerTurnSelected -= OnSpeakerTurnSelected;
+            timeline.SpeakerTimingRequested -= viewModel.SpeakerReview.RetimePreview;
+            timeline.SpeakerMenuRequested -= ShowSpeakerMenu;
+            SpeakerMenu.Close();
             session.PreferencesChanged -= OnPreferencesChanged;
             session.ApplicationContext.AudioTrackHeights.Changed -= OnAudioTrackHeightsChanged;
             timeline.AudioTrackHeightChanged -= OnAudioTrackHeightChanged;

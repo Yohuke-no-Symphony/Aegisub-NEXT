@@ -55,6 +55,11 @@ public sealed partial class SubtitleTimelineControl
         {
             Focus();
         }
+        if (TrySetSpeakerBoundary(point, e.KeyModifiers, properties.IsLeftButtonPressed))
+        {
+            e.Handled = true;
+            return true;
+        }
         if (selectedCue is { } cueId && cuesById.ContainsKey(cueId))
         {
             CacheSnapBoundaries(selectedLayer?.Id ?? cueId);

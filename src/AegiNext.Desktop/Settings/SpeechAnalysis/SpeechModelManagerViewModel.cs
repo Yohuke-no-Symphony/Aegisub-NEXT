@@ -55,7 +55,8 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             new("Settings.WhisperTranscription", MaterialIconKind.FormatText),
             new("Settings.SpeakerModelsSegmentation", MaterialIconKind.Waveform, SpeakerModelKind.SEGMENTATION),
             new("Settings.SpeakerModelsEmbedding", MaterialIconKind.AccountOutline, SpeakerModelKind.EMBEDDING),
-            new("Settings.SpeakerModelsExtraction", MaterialIconKind.Tune, SpeakerModelKind.EXTRACTION)
+            new("Settings.SpeakerModelsExtraction", MaterialIconKind.Tune, SpeakerModelKind.EXTRACTION),
+            new("Settings.SpeakerModelsOverlap", MaterialIconKind.AccountMultiple, SpeakerModelKind.OVERLAP)
         ];
         selectedCategory = Categories[0];
         RefreshCatalog();
@@ -70,7 +71,9 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
     public double Progress => progress.Percent;
     public bool IsAvailableTab => SelectedTab == AVAILABLE_TAB;
     public bool CanShowAllModels => IsAvailableTab && selectedCategory.IsWhisper;
-    public bool CanDownload => CanManage && IsAvailableTab && selectedModel is not null;
+    public bool CanDownload => CanManage && IsAvailableTab && selectedModel is not null &&
+        selectedModel.Speaker is not { CanDownload: false };
+    public bool ShowSondImportHint => IsAvailableTab && selectedCategory.SpeakerKind == SpeakerModelKind.OVERLAP && HasModels;
     public bool CanInstallEncoder => CanManage && !IsAvailableTab && selectedCategory.IsWhisper && encoder is not null;
     public bool CanImport => CanManage && IsAvailableTab && (selectedCategory.IsWhisper || selectedModel is not null);
     public string EmptyMessage => Localization.Get(IsAvailableTab ? "Settings.McpSpeechNoAvailableModels" : "Settings.SpeechModelsEmptyInstalled");
@@ -88,7 +91,25 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                 : Localization.Format("Settings.McpSpeechSpeedKb", progress.BytesPerSecond / 1_000d));
 
     internal Task Completion => Task.WhenAll(transfer, encoderProbe);
-    internal string DirectoryPath => selectedCategory.IsWhisper ? whisper.DirectoryPath : speakers.DirectoryPath;
+    internal string DirectoryPath
+    {
+        get
+        {
+            if (selectedCategory.IsWhisper)
+            {
+                return whisper.DirectoryPath;
+            }
+            var applicationModel = speakers.Catalog.FirstOrDefault(package =>
+                package.Kind == selectedCategory.SpeakerKind && package.InApplicationDirectory);
+            if (applicationModel is null)
+            {
+                return speakers.DirectoryPath;
+            }
+            // Revealing a missing model must not create a directory that the worker would detect.
+            var folder = Path.Combine(speakers.ApplicationModelsDirectory, applicationModel.Id);
+            return Directory.Exists(folder) ? folder : speakers.ApplicationModelsDirectory;
+        }
+    }
     private bool CanManage => !disposed && dialogOpen && !IsBusy;
 
     public SpeechModelCategory SelectedCategory
@@ -243,7 +264,8 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
             : Task.FromResult(false);
     }
 
-    internal bool CanRemove(SpeechModelEntry item) => CanManage && !IsAvailableTab && selectedCategory.Installed.Contains(item);
+    internal bool CanRemove(SpeechModelEntry item) => CanManage && !IsAvailableTab && item.CanUninstall &&
+        selectedCategory.Installed.Contains(item);
 
     internal Task<bool> RemoveAsync(SpeechModelEntry item)
     {
@@ -307,7 +329,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
                     }
                 });
                 await Task.Run(() => work(request.Token, report), request.Token);
-                if (selectedCategory.SpeakerKind == SpeakerModelKind.EMBEDDING)
+                if (selectedCategory.SpeakerKind is SpeakerModelKind.EMBEDDING or SpeakerModelKind.SEGMENTATION)
                 {
                     embeddingChanged?.Invoke();
                 }
@@ -480,6 +502,7 @@ public sealed class SpeechModelManagerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasModels));
         OnPropertyChanged(nameof(IsAvailableTab));
         OnPropertyChanged(nameof(CanShowAllModels));
+        OnPropertyChanged(nameof(ShowSondImportHint));
         OnPropertyChanged(nameof(EmptyMessage));
         RefreshActions();
     }

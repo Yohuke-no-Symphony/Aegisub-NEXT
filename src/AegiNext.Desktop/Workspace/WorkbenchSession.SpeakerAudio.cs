@@ -3,7 +3,6 @@ using AegiNext.Core.Projects;
 using AegiNext.Core.Timing;
 using AegiNext.Desktop.Automation;
 using AegiNext.Desktop.I18n;
-using AegiNext.Desktop.Settings.Speakers;
 using AegiNext.Desktop.Speech;
 using AegiNext.Mcp.Protocol;
 using AegiNext.Media.Probing;
@@ -24,7 +23,8 @@ internal sealed partial class WorkbenchSession
         {
             throw new McpOperationException("speaker_audio_unavailable", Localization.Get("Speaker.AudioUnavailable"));
         }
-        return speakerAudio!.WriteExcerptAsync(turn.SourceIndex, target, path, token);
+        return speakerAudio!.WriteExcerptAsync(turn.SourceIndex, target, path, token,
+            turn.TimingEdited ? new(turn.Start, turn.End) : null);
     }
 
     internal Task PlaySpeakerTurnAsync(Guid resultId, Guid turnId, bool target, CancellationToken cancellationToken = default)
@@ -153,6 +153,7 @@ internal sealed partial class WorkbenchSession
                 return item with { SpeakerId = saved.Id, SuggestedSpeakerId = null, VoiceMatchScore = null,
                     HasTargetAudio = (item.SuggestedSpeakerId ?? item.SpeakerId) == saved.Id && item.HasTargetAudio };
             }).ToArray();
+            ResetSpeakerEdits();
             SpeakerPreview = current with
             {
                 Speakers = current.Speakers.Where(role => role.Id != saved.Id &&
@@ -187,19 +188,13 @@ internal sealed partial class WorkbenchSession
         return (SpeakerVoiceLibraryService.CreateRole(name, id), requireExistingProfile);
     }
 
+
     internal void RefreshSpeakerProfiles()
     {
-        var roles = applicationContext.EffectLibrary.Snapshot.Voices.ToArray();
-        var current = roles.Select(voice => voice.Speaker).ToArray();
-        var package = roles.Any(role => role.ActiveModelId.HasValue)
-            ? new SpeakerModelStore(PreferencesStore.DirectoryPath).ReadActive(SpeakerModelKind.EMBEDDING) : null;
-        var available = roles.Where(voice => (voice.ActiveModel is not { } model || SpeakerModelCatalog.IsCompatible(model, package))
-                && voice.Samples.Any(sample => sample.Duration >= SpeakerVoxLock.MinimumReferenceDuration))
-            .Select(voice => voice.Speaker).ToArray();
-        if (!SpeakerProfiles.SequenceEqual(current) || !SpeakerAnalysisProfiles.SequenceEqual(available))
+        var current = applicationContext.EffectLibrary.Snapshot.Voices.Select(voice => voice.Speaker).ToArray();
+        if (!SpeakerProfiles.SequenceEqual(current))
         {
             SpeakerProfiles = current;
-            SpeakerAnalysisProfiles = available;
             SpeakerPreviewChanged?.Invoke(this, EventArgs.Empty);
         }
     }

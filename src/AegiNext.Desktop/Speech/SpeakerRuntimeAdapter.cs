@@ -1,12 +1,11 @@
-using System.Runtime.ExceptionServices;
-using SherpaOnnx;
+using Microsoft.ML.OnnxRuntime;
 
 namespace AegiNext.Desktop.Speech;
 
-internal sealed class SpeakerRuntimeAdapter(SpeakerAnalysisModels models, SpeakerExecution execution) : ISpeakerRuntime, IDisposable
+internal sealed class SpeakerRuntimeAdapter(SpeakerAnalysisModels models, SpeakerExecution execution,
+    bool limitGpuShapes) : ISpeakerRuntime, IDisposable
 {
-    private const int RATE = SpeakerWaveFile.SAMPLE_RATE;
-    private OfflineSpeakerDiarization? diarizer;
+    private InferenceSession? diarizer;
     private SpeakerVoiceEncoder? extractor;
     private SpeakerVoxLock? voxLock;
 
@@ -17,46 +16,20 @@ internal sealed class SpeakerRuntimeAdapter(SpeakerAnalysisModels models, Speake
     private string? embedding;
     private string Embedding => embedding ??= ModelPath(models.EmbeddingPath, "embedding.onnx");
 
-    public float[]? Embed(float[] samples) => (extractor ??= new(Embedding, execution)).Embed(samples);
+    private SpeakerVoiceEncoder Encoder => extractor ??= new(Embedding, execution, limitGpuShapes);
+
+    public float[]? Embed(float[] samples) => Encoder.Embed(samples);
+    public float[]? EmbedReference(float[] samples) => Encoder.EmbedReference(samples);
+    public float[]? EmbedContext(float[] samples) => Encoder.EmbedContext(samples);
+    public float[]?[] EmbedWindows(IReadOnlyList<float[]> windows) => Encoder.EmbedWindows(windows);
 
     public IReadOnlyList<SpeakerActivityInterval> Segment(float[] samples, Action<int, int>? progress)
     {
-        diarizer ??= Create(ModelPath(models.SegmentationPath, "segmentation.onnx"), Embedding, execution);
-        ExceptionDispatchInfo? progressError = null;
-        var result = progress is null ? diarizer.Process(samples) : diarizer.ProcessWithCallback(samples, ReportChunk, IntPtr.Zero);
+        diarizer ??= SpeakerNemotron.Open(models.SegmentationPath);
+        var scores = SpeakerNemotron.AnalyzeBlock(diarizer, samples,
+            (done, total) => progress?.Invoke(checked((int)done), checked((int)total)));
         execution.RecordNative(SpeakerExecution.SEGMENTATION);
-        progressError?.Throw();
-        return result.Select(segment => new SpeakerActivityInterval(segment.Speaker,
-            (long)Math.Round(segment.Start * RATE), (long)Math.Round(segment.End * RATE), segment.Confidence)).ToArray();
-
-        int ReportChunk(int completedChunks, int totalChunks, IntPtr _)
-        {
-            if (progressError is null)
-            {
-                try
-                {
-                    progress?.Invoke(completedChunks, totalChunks);
-                }
-                catch (Exception error)
-                {
-                    progressError = ExceptionDispatchInfo.Capture(error);
-                }
-            }
-            return 0;
-        }
-    }
-
-    private static OfflineSpeakerDiarization Create(string segmentation, string embedding, SpeakerExecution execution)
-    {
-        var config = new OfflineSpeakerDiarizationConfig();
-        config.Segmentation.Pyannote.Model = segmentation;
-        config.Segmentation.NumThreads = 2;
-        config.Segmentation.Provider = execution.Configure(SpeakerExecution.SEGMENTATION);
-        config.Embedding.Model = embedding;
-        config.Embedding.NumThreads = 2;
-        config.Embedding.Provider = "cpu";
-        config.Clustering.ComputeConfidence = 1;
-        return new(config);
+        return NemotronActivity.Intervals(scores, 0, 0, samples.Length);
     }
 
     public void Dispose()
@@ -66,7 +39,7 @@ internal sealed class SpeakerRuntimeAdapter(SpeakerAnalysisModels models, Speake
         diarizer?.Dispose();
     }
 
-    private static string ModelPath(string path, string alias)
+    internal static string ModelPath(string path, string alias)
     {
         if (!File.Exists(path))
         {

@@ -12,6 +12,8 @@ internal sealed class SpeakerOnnxEncoder : IDisposable
     private readonly bool subtractMean;
     private readonly int dimension;
     private bool calibrated;
+    private bool batchCalibrated;
+    private float[]? windowInput;
 
     internal SpeakerOnnxEncoder(string model, InferenceBackend backend)
     {
@@ -50,21 +52,77 @@ internal sealed class SpeakerOnnxEncoder : IDisposable
     internal float[] Embed(float[] audio, Func<float[], float[]?> reference, SpeakerExecution execution)
     {
         var input = features.Extract(audio, normalizeSamples, subtractMean);
-        using var tensor = OrtValue.CreateTensorValueFromMemory(input, [1, input.Length / SpeakerFeatureBank.BANDS, SpeakerFeatureBank.BANDS]);
-        using var options = new RunOptions();
-        using var outputs = network.Run(options, network.Session.InputNames, [tensor], network.Session.OutputNames, CancellationToken.None);
-        var value = outputs[0].GetTensorDataAsSpan<float>().ToArray();
-        if (value.Length != dimension || !SpeakerAcousticProfile.Normalize(value))
-        {
-            throw new InferenceBackendException("Invalid accelerated speaker embedding.");
-        }
+        var value = Run(input, 1, 1, execution)[0];
         if (!calibrated)
         {
             RequireAgreement(value, reference(audio));
             calibrated = true;
         }
-        execution.RecordEmbedding(network.Execution);
         return value;
+    }
+
+    internal float[][] EmbedWindows(IReadOnlyList<float[]> windows, Func<float[], float[]?> reference,
+        SpeakerExecution execution)
+    {
+        const int batch = SpeakerTurnWindows.BATCH_SIZE;
+        if (windows.Count is < 1 or > batch)
+        {
+            throw new ArgumentOutOfRangeException(nameof(windows));
+        }
+
+        // Mean normalization belongs to each individual window. Reuse a single tensor shape even
+        // at the tail so DirectML does not compile a different graph for every partial batch.
+        var frames = SpeakerFeatureBank.FrameCount(SpeakerTurnWindows.WIDTH);
+        var stride = frames * SpeakerFeatureBank.BANDS;
+        var input = windowInput ??= new float[batch * stride];
+        for (var i = 0; i < windows.Count; i++)
+        {
+            if (windows[i].Length != SpeakerTurnWindows.WIDTH)
+            {
+                throw new ArgumentException("Unexpected speaker review window length.", nameof(windows));
+            }
+            features.Extract(windows[i], normalizeSamples, subtractMean, input.AsSpan(i * stride, stride));
+        }
+        for (var i = windows.Count; i < batch; i++)
+        {
+            input.AsSpan(0, stride).CopyTo(input.AsSpan(i * stride, stride));
+        }
+
+        var vectors = Run(input, batch, windows.Count, execution);
+        if (!batchCalibrated)
+        {
+            RequireAgreement(vectors[0], reference(windows[0]));
+            if (windows.Count > 1)
+            {
+                RequireAgreement(vectors[^1], reference(windows[^1]));
+            }
+            batchCalibrated = true;
+        }
+        return vectors;
+    }
+
+    private float[][] Run(float[] input, int batch, int count, SpeakerExecution execution)
+    {
+        using var tensor = OrtValue.CreateTensorValueFromMemory(input,
+            [batch, input.Length / batch / SpeakerFeatureBank.BANDS, SpeakerFeatureBank.BANDS]);
+        using var options = new RunOptions();
+        using var outputs = network.Run(options, network.Session.InputNames, [tensor], network.Session.OutputNames, CancellationToken.None);
+        var data = outputs[0].GetTensorDataAsSpan<float>();
+        if (data.Length != batch * dimension)
+        {
+            throw new InferenceBackendException("Unexpected speaker embedding batch size.");
+        }
+        var vectors = new float[count][];
+        for (var i = 0; i < count; i++)
+        {
+            vectors[i] = data.Slice(i * dimension, dimension).ToArray();
+            if (!SpeakerAcousticProfile.Normalize(vectors[i]))
+            {
+                throw new InferenceBackendException("Invalid accelerated speaker embedding.");
+            }
+        }
+        execution.RecordEmbedding(network.Execution);
+        return vectors;
     }
 
     internal static void RequireAgreement(float[] result, float[]? reference)

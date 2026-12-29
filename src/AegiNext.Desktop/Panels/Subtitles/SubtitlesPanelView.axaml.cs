@@ -23,6 +23,7 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
     private readonly Avalonia.Data.BindingExpressionBase moveMenuBinding;
     private readonly Avalonia.Data.BindingExpressionBase deleteMenuBinding;
     private readonly ContextMenu contextMenu;
+    private readonly MenuItem changeSpeaker = new() { Name = "ChangeSubtitleSpeaker" };
     private readonly SubtitleAuditionMenu auditionMenu;
     private bool suppressFocusCommit;
     private bool synchronizingSelection;
@@ -75,7 +76,7 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
         {
             Items =
             {
-                detailItem, moveItem, new Separator(), auditionMenu.Item, new Separator(), colorTagMenu.Item,
+                detailItem, moveItem, new Separator(), auditionMenu.Item, changeSpeaker, new Separator(), colorTagMenu.Item,
                 new Separator(), deleteItem
             }
         };
@@ -131,6 +132,7 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
     private void OnContextMenuOpening(object? sender, EventArgs e)
     {
         viewModel.SetMoveContext();
+        SubtitleSpeakerMenu.Populate(session, changeSpeaker, viewModel.SelectedRow?.Id, false);
         auditionMenu.Refresh(viewModel.SelectedRow is { } row && row.Id == session.SelectedCueId
             ? session.SelectedLayerId : null);
         RefreshColorTagMenu();

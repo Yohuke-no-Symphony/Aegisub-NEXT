@@ -637,7 +637,11 @@ public sealed class KoumoriUiTests
         await context.ViewModel.ExecuteCommandAsync(WorkbenchCommand.AUTO_TIMING);
         var window = Assert.Single(context.Window.Layouts.FloatingWindows);
         Dispatcher.UIThread.RunJobs();
+        var tabs = UiTestActions.Find<TabControl>(window, "SpeechAnalysisTabs");
+        tabs.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
+        Assert.IsType<AutoTimingView>(tabs.SelectedContent);
         var panel = Assert.IsType<SpeechAnalysisPanelView>(context.Window.Panels[WorkbenchPanelIds.SPEECH_ANALYSIS]);
         Assert.Same(window, TopLevel.GetTopLevel(panel));
         return (window, Assert.IsType<SpeechAnalysisPanelViewModel>(panel.DataContext).Timing);

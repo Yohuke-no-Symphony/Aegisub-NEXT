@@ -4,6 +4,7 @@ using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 using AegiNext.Desktop.Inference;
 using AegiNext.Desktop.Koumori;
+using AegiNext.Desktop.Speech;
 using AegiNext.Inference;
 using AegiNext.Koumori;
 
@@ -123,7 +124,8 @@ internal sealed partial class WorkbenchSession
     }
 
     private async Task<KoumoriPreview> AnalyzeKoumoriCoreAsync(KoumoriAnalysisRange? range,
-        IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken, AegiTaskExecutionContext? stages = null)
+        IProgress<KoumoriAnalysisProgress>? progress, CancellationToken cancellationToken, AegiTaskExecutionContext? stages = null,
+        bool joint = false, bool retainSpeakerTiming = false)
     {
         RefreshKoumoriAnalysisContext();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, koumoriContextCancellation.Token);
@@ -176,7 +178,26 @@ internal sealed partial class WorkbenchSession
                 range = new(Math.Clamp(requested.StartSample, 0, audio.SampleCount), Math.Clamp(requested.EndSample, 0, audio.SampleCount));
             }
             stages?.ReportProgress(new("SpeechAnalysis.ProgressTiming"));
-            var result = await analyzer.AnalyzeAsync(audio, range, progress, cancellationToken);
+            SpeakerTimingCache? cache = null;
+            SpeakerFrameCoverage? coverage = null;
+            KoumoriAnalysisResult result;
+            var reused = false;
+            if (joint && range is { } selection)
+            {
+                if (retainSpeakerTiming)
+                {
+                    cache = new(PreferencesStore.DirectoryPath, path, streamIndex, length, modified, origin, duration,
+                        selection, identity, analyzer.ModelId, preference);
+                }
+                var hit = cache is null ? null : await cache.ReadAsync(cancellationToken);
+                reused = hit is not null;
+                coverage = hit?.Coverage;
+                result = hit?.Result ?? await analyzer.AnalyzeSpeakerTimingAsync(audio, selection, progress, cancellationToken);
+            }
+            else
+            {
+                result = await analyzer.AnalyzeAsync(audio, range, progress, cancellationToken);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             stamp.Refresh();
             if (!stamp.Exists || stamp.Length != length || stamp.LastWriteTimeUtc != modified || closing ||
@@ -185,9 +206,14 @@ internal sealed partial class WorkbenchSession
             {
                 throw new OperationCanceledException(Localization.Get("Koumori.ContextChanged"), cancellationToken);
             }
+            if (!reused && cache is not null && SpeakerFrameCoverage.Capture(result, cancellationToken) is { } frames)
+            {
+                coverage = frames;
+                await cache.WriteAsync(result, frames, cancellationToken);
+            }
             return new(source, generation, snapshot.Epoch, path, origin, duration, directory, identity, length, modified, result)
             {
-                BackendPreference = preference
+                BackendPreference = preference, ReusedTiming = reused, Coverage = coverage
             };
         }
         finally

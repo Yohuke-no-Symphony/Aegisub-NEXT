@@ -5,12 +5,14 @@ internal sealed class KoumoriDecoder
     private readonly KoumoriDecoderProfile profile;
     private readonly KoumoriSlotDecoder[] slots;
     private readonly long firstFrame;
+    private readonly KoumoriGeneration generationTrace;
 
     public KoumoriDecoder(KoumoriDecoderDefinition definition, int slotCount, long firstFrame, string profileName)
     {
         profile = definition.Profiles.GetValueOrDefault(profileName) ?? definition.Profiles["default"];
         slots = Enumerable.Range(0, slotCount).Select(_ => new KoumoriSlotDecoder(profile)).ToArray();
         this.firstFrame = firstFrame;
+        generationTrace = new(firstFrame, slotCount);
     }
 
     public void Append(ReadOnlySpan<float> probabilities, int frameCount, CancellationToken cancellationToken)
@@ -24,6 +26,7 @@ internal sealed class KoumoriDecoder
         var length = checked(frameCount * slots.Length * 3);
         ValidateProbabilities(generation, length, cancellationToken);
         ValidateProbabilities(snap, length, cancellationToken);
+        generationTrace.Append(generation[..length]);
         for (var frame = 0; frame < frameCount; frame++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -61,11 +64,14 @@ internal sealed class KoumoriDecoder
     {
         var candidates = new List<KoumoriSegment>();
         var boundaries = new List<KoumoriBoundary>();
+        var generationPeaks = new List<KoumoriBoundary>();
         for (var slot = 0; slot < slots.Length; slot++)
         {
             candidates.AddRange(slots[slot].Complete(slot, firstFrame, sampleCount, cancellationToken));
-            AddBoundaries(slots[slot].SnapStartPeaks.Peaks, slot, KoumoriBoundaryKind.Start);
-            AddBoundaries(slots[slot].SnapEndPeaks.Peaks, slot, KoumoriBoundaryKind.End);
+            AddBoundaries(slots[slot].SnapStartPeaks.Peaks, slot, KoumoriBoundaryKind.Start, boundaries);
+            AddBoundaries(slots[slot].SnapEndPeaks.Peaks, slot, KoumoriBoundaryKind.End, boundaries);
+            AddBoundaries(slots[slot].StartPeaks.Peaks, slot, KoumoriBoundaryKind.Start, generationPeaks);
+            AddBoundaries(slots[slot].EndPeaks.Peaks, slot, KoumoriBoundaryKind.End, generationPeaks);
         }
 
         var unique = new List<KoumoriSegment>();
@@ -115,16 +121,20 @@ internal sealed class KoumoriDecoder
         }
 
         return new(modelId, range, segments.AsReadOnly(), boundaries.OrderBy(value => value.Sample).ThenBy(value => value.Kind)
-            .ThenByDescending(value => value.Score).ToList().AsReadOnly());
+            .ThenByDescending(value => value.Score).ToList().AsReadOnly())
+        {
+            Generation = generationTrace,
+            GenerationPeaks = generationPeaks.OrderBy(value => value.Sample).ToList().AsReadOnly()
+        };
 
-        void AddBoundaries(List<KoumoriFramePeak> peaks, int slot, KoumoriBoundaryKind kind)
+        void AddBoundaries(List<KoumoriFramePeak> peaks, int slot, KoumoriBoundaryKind kind, List<KoumoriBoundary> target)
         {
             foreach (var peak in peaks)
             {
                 var sample = checked((firstFrame + peak.Frame) * KoumoriAnalyzer.HOP_SAMPLES);
                 if (sample >= range.StartSample && sample <= range.EndSample)
                 {
-                    boundaries.Add(new(sample, kind, peak.Score, slot));
+                    target.Add(new(sample, kind, peak.Score, slot));
                 }
             }
         }

@@ -18,7 +18,8 @@ internal sealed class KoumoriEncoderFrontend
         filterEnds = definition.MelFilters.Select(filter => Array.FindLastIndex(filter, value => value > 0) + 1).ToArray();
     }
 
-    public float[] ExtractInput(ReadOnlySpan<float> pcm, CancellationToken cancellationToken)
+    public float[] ExtractInput(ReadOnlySpan<float> pcm, CancellationToken cancellationToken,
+        float[]? previousLogMel = null, bool consecutive = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (pcm.Length != definition.InputSamples)
@@ -43,6 +44,20 @@ internal sealed class KoumoriEncoderFrontend
         {
             cancellationToken.ThrowIfCancellationRequested();
             var first = frame * definition.HopSamples - definition.WindowSamples / 2;
+            // Only reuse complete STFT windows with identical PCM. Reflected
+            // edges and normalization against this chunk's peak are always new.
+            if (consecutive && previousLogMel is not null && first >= 0 &&
+                first + window.Length + definition.CoreHopSamples <= pcm.Length)
+            {
+                for (var band = 0; band < definition.MelBins; band++)
+                {
+                    var index = band * definition.InputFrames + frame;
+                    var value = previousLogMel[index + definition.CoreFrames];
+                    output[index] = value;
+                    maximum = Math.Max(maximum, value);
+                }
+                continue;
+            }
             for (var index = 0; index < window.Length; index++)
             {
                 var sample = first + index;
@@ -76,6 +91,10 @@ internal sealed class KoumoriEncoderFrontend
             }
         }
 
+        if (previousLogMel is not null)
+        {
+            output.CopyTo(previousLogMel, 0);
+        }
         var floor = maximum - (float)definition.DynamicRange;
         for (var index = 0; index < output.Length; index++)
         {

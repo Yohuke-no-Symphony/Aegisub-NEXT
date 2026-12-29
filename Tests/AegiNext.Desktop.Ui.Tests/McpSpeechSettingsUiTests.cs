@@ -108,7 +108,8 @@ public sealed class McpSpeechSettingsUiTests
     {
         using var environment = new UiTestEnvironment();
         var store = new McpSpeechModelStore(environment.DirectoryPath);
-        var speakers = new SpeakerModelStore(environment.DirectoryPath);
+        var speakers = new SpeakerModelStore(environment.DirectoryPath,
+            applicationModelsDirectory: Path.Combine(environment.DirectoryPath, "application-models"));
         using var model = new SpeechModelManagerViewModel(store, speakers);
         var openedDirectories = new List<string>();
         var owner = new Window();
@@ -143,7 +144,8 @@ public sealed class McpSpeechSettingsUiTests
             Dispatcher.UIThread.RunJobs();
 
             UiTestActions.Click(dialog, reveal);
-            Assert.Equal(new[] { store.DirectoryPath, speakers.DirectoryPath }, openedDirectories);
+            Assert.Equal(new[] { store.DirectoryPath, speakers.ApplicationModelsDirectory }, openedDirectories);
+            Assert.False(Directory.Exists(Path.Combine(speakers.ApplicationModelsDirectory, "nemotron3")));
             Assert.Empty(dialog.OwnedWindows);
             dialog.Close();
             await showing.WaitAsync(timeout);

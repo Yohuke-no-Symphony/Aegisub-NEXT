@@ -22,15 +22,26 @@ public sealed partial class SubtitleTimelineControl
     private double SpeakerRowsHeight => areSpeakerRowsVisible ? speakerRows.Count * SPEAKER_ROW_HEIGHT : 0;
     private double SpeakerRowsTop => AudioTracksY + spectrumTrackHeight + waveformTrackHeight;
 
-    internal void SetSpeakerRows(IReadOnlyList<TimelineSpeakerRow> nextRows, Guid? selection, bool visible)
+    internal void SetSpeakerRows(IReadOnlyList<TimelineSpeakerRow> nextRows, Guid? selection, bool visible, IReadOnlySet<Guid>? selected = null)
     {
         var changedRows = !ReferenceEquals(speakerRows, nextRows);
         var changedVisibility = areSpeakerRowsVisible != visible;
-        if (!changedRows && !changedVisibility && selectedSpeakerTurn == selection)
+        var selectionChanged = selectedSpeakerTurn != selection ||
+            (selected is not null ? !speakerSelection.SetEquals(selected) : speakerSelection.Count > 0);
+        if (!changedRows && !changedVisibility && !selectionChanged)
         {
             return;
         }
 
+        if (dragMode == TimelineDragMode.SPEAKER && selectionChanged)
+        {
+            CancelDrag();
+        }
+        speakerSelection = selected?.ToHashSet() ?? [];
+        if (!visible || selection.HasValue && selected is { Count: 0 })
+        {
+            SpeakerEditFocus = false;
+        }
         speakerRows = nextRows;
         areSpeakerRowsVisible = visible;
         selectedSpeakerTurn = selection;
@@ -49,28 +60,6 @@ public sealed partial class SubtitleTimelineControl
 
     private bool IsSpeakerRowAt(double y) => y >= Math.Max(RulerHeight, SpeakerRowsTop) &&
         y < Math.Min(Bounds.Height, SpeakerRowsTop + SpeakerRowsHeight);
-
-    private bool TrySelectSpeakerTurn(PointerPressedEventArgs e)
-    {
-        var point = e.GetPosition(this);
-        if (!IsSpeakerRowAt(point.Y))
-        {
-            return false;
-        }
-        if (point.X >= HeaderWidth && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            var row = speakerRows[(int)((point.Y - SpeakerRowsTop) / SPEAKER_ROW_HEIGHT)];
-            var time = ViewStart + (point.X - HeaderWidth) / PixelsPerSecond;
-            var turn = row.InRange(time, Math.BitIncrement(time)).LastOrDefault();
-            if (turn is not null)
-            {
-                Focus();
-                SpeakerTurnSelected?.Invoke(this, new(turn.Id));
-            }
-        }
-        e.Handled = true;
-        return true;
-    }
 
     private void DrawSpeakerRows(DrawingContext context)
     {
@@ -92,20 +81,47 @@ public sealed partial class SubtitleTimelineControl
             DrawCenteredText(context, row.Name, header.Deflate(new Thickness(11, 0, 4, 0)), drawingPalette.Foreground, 11);
             context.DrawLine(gridPens.TrackSeparator, new(0, y + SPEAKER_ROW_HEIGHT), new(Bounds.Width, y + SPEAKER_ROW_HEIGHT));
             using var bodyClip = context.PushClip(new Rect(HeaderWidth, y, Bounds.Width - HeaderWidth, SPEAKER_ROW_HEIGHT));
-            foreach (var turn in row.InRange(ViewStart, lastTime))
+            var visible = speakerDraft.Count == 0 ? row.InRange(ViewStart, lastTime) : row.Turns;
+            foreach (var turn in visible)
             {
-                var left = Math.Max(HeaderWidth, X(Seconds(turn.Start)));
-                var right = Math.Min(Bounds.Width, X(Seconds(turn.End)));
+                var range = speakerDraft.GetValueOrDefault(turn.Id);
+                var startX = X(Seconds(range?.Start ?? turn.Start));
+                var endX = X(Seconds(range?.End ?? turn.End));
+                var left = Math.Max(HeaderWidth, startX);
+                var right = Math.Min(Bounds.Width, endX);
+                if (right < left)
+                {
+                    continue;
+                }
+                var selected = turn.Id == selectedSpeakerTurn || speakerSelection.Contains(turn.Id);
                 var block = new Rect(left, y + 2, Math.Max(1, right - left), SPEAKER_ROW_HEIGHT - 4);
                 using (context.PushOpacity(turn.NeedsReview ? 0.16 : 0.32))
                 {
                     context.DrawRectangle(row.Accent, null, block, 3, 3);
                 }
-                var border = new Pen(turn.Id == selectedSpeakerTurn ? drawingPalette.Foreground : row.Accent,
-                    turn.Id == selectedSpeakerTurn ? 2 : 1, turn.NeedsReview ? DashStyle.Dash : null);
+                var border = new Pen(selected ? drawingPalette.Foreground : row.Accent,
+                    selected ? 2 : 1, turn.NeedsReview ? DashStyle.Dash : null);
                 context.DrawRectangle(null, border, block, 3, 3);
+                if (selected && turn.Editable && block.Width >= 12)
+                {
+                    var inset = SpeakerGripWidth(endX - startX) / 2;
+                    if (startX >= HeaderWidth)
+                    {
+                        DrawSpeakerGrip(context, startX + inset, block.Center.Y);
+                    }
+                    if (endX <= Bounds.Width)
+                    {
+                        DrawSpeakerGrip(context, endX - inset, block.Center.Y);
+                    }
+                }
             }
         }
+    }
+
+    private void DrawSpeakerGrip(DrawingContext context, double x, double y)
+    {
+        context.DrawRectangle(drawingPalette.Surface, null, new Rect(x - 2.5, y - 7, 5, 14), 2, 2);
+        context.DrawRectangle(drawingPalette.Foreground, null, new Rect(x - 1.5, y - 6, 3, 12), 1.5, 1.5);
     }
 
     private TimelineSnapResult ResolveFrozenKoumori(MediaTime value, KoumoriBoundaryKind kind, TimelineSnapResult ordinary)

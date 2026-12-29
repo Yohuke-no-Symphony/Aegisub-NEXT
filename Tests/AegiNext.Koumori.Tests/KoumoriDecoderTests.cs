@@ -2,6 +2,44 @@ namespace AegiNext.Koumori.Tests;
 
 public sealed class KoumoriDecoderTests
 {
+    [Fact]
+    public void OnlyOneFloatStepAboveOneIsCorrectedAtTheModelBoundary()
+    {
+        var above = MathF.BitIncrement(1f);
+        float[] raw = [0, above, .5f, above, 1];
+        var values = KoumoriAnalyzer.ValidateModelOutput(raw, default);
+        Assert.Equal(new float[] { 0, 1, .5f, 1, 1 }, values.ToArray());
+        Assert.Equal(above, raw[1]);
+        foreach (var invalid in new[] { MathF.BitIncrement(above), float.NaN, float.PositiveInfinity, -.01f })
+        {
+            Assert.Throws<InvalidDataException>(() =>
+            {
+                KoumoriAnalyzer.ValidateModelOutput([invalid], default);
+            });
+        }
+    }
+
+    [Fact]
+    public void GenerationKeepsUnpairedPeaksAndFrameScoresAcrossBlocksApartFromSnap()
+    {
+        var decoder = new KoumoriDecoder(Definition(requirePairedInternalBoundary: true), 3, 1024, "default");
+        var generation = new float[1050 * 9];
+        var snap = new float[generation.Length];
+        generation[1024 * 9 + 3] = 0.32f;
+        generation[1024 * 9 + 4] = 0.86f;
+        generation[1024 * 9 + 5] = 0.17f;
+        snap[1018 * 9 + 2] = 0.95f;
+        decoder.Append(generation.AsSpan(0, 37 * 9), snap.AsSpan(0, 37 * 9), 37, default);
+        decoder.Append(generation.AsSpan(37 * 9), snap.AsSpan(37 * 9), 1013, default);
+        var result = decoder.Complete("test", new(1024 * 160, 2074 * 160), 2074 * 160, default);
+        Assert.Empty(result.Segments);
+        var trace = Assert.IsType<KoumoriGeneration>(result.Generation);
+        Assert.Equal(1050, trace.FrameCount);
+        Assert.Equal((0.32f, 0.86f, 0.17f), trace.At(2048 * 160 + 1, 1));
+        Assert.Equal(new KoumoriBoundary(2048 * 160, KoumoriBoundaryKind.Start, 0.86f, 1), Assert.Single(result.GenerationPeaks));
+        Assert.Equal(2042 * 160, Assert.Single(result.Boundaries).Sample);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

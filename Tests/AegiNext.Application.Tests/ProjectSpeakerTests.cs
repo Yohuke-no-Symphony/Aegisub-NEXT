@@ -53,7 +53,7 @@ public sealed class ProjectSpeakerTests
     }
 
     [Fact]
-    public void ExplicitReviewPreservesTimingTrackAndUnchangedStyledGraphemesAndSupportsUndo()
+    public void ExplicitReviewMovesTrackAndPreservesTimingAndStyledGraphemesAndSupportsUndo()
     {
         var original = new ProjectSpeaker { Name = "A" };
         var corrected = new ProjectSpeaker { Name = "B" };
@@ -69,10 +69,30 @@ public sealed class ProjectSpeakerTests
         Assert.Equal("🎵から", after.Text);
         Assert.Equal(line.Start, after.Start);
         Assert.Equal(line.End, after.End);
-        Assert.Equal(before.Layers[0].TrackId, editor.Snapshot.Layers[0].TrackId);
+        Assert.NotEqual(before.Layers[0].TrackId, editor.Snapshot.Layers[0].TrackId);
+        Assert.Equal(corrected.Id, editor.Snapshot.Tracks.Single(track => track.Id == editor.Snapshot.Layers[0].TrackId).SpeakerId);
         Assert.Equal(before.Subtitles[0].InlineSpans, after.InlineSpans);
         Assert.True(editor.Undo());
         Assert.Same(before, editor.Snapshot);
+    }
+
+    [Fact]
+    public void CorrectionAllocatesAnOverflowTrackThenReusesItAtAdjacentBoundaries()
+    {
+        var a = new ProjectSpeaker { Name = "A" };
+        var b = new ProjectSpeaker { Name = "B" };
+        var first = new SubtitleLine { Start = new(1), End = new(3), SpeakerId = a.Id };
+        var next = new SubtitleLine { Start = new(3), End = new(5), SpeakerId = a.Id };
+        var busy = new SubtitleLine { Start = new(0), End = new(6), SpeakerId = b.Id };
+        var project = ProjectEditingOperations.AddSpeakerSubtitles(new(), [a, b], [first, next, busy]);
+        project = ProjectEditingOperations.ReviewSpeakerSubtitle(project, first.Id, b);
+        project = ProjectEditingOperations.ReviewSpeakerSubtitle(project, next.Id, b);
+        var clips = project.Layers.ToDictionary(layer => layer.Id);
+        Assert.Equal(2, project.Tracks.Count(track => track.SpeakerId == b.Id));
+        Assert.NotEqual(clips[busy.Id].TrackId, clips[first.Id].TrackId);
+        Assert.Equal(clips[first.Id].TrackId, clips[next.Id].TrackId);
+        Assert.Same(project, ProjectEditingOperations.ReviewSpeakerSubtitle(project, next.Id, b));
+        ProjectValidator.Validate(project);
     }
 
     [Fact]

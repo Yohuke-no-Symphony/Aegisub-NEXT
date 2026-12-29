@@ -12,24 +12,42 @@ internal sealed class SpeakerFeatureBank
     private static readonly float[] window = Enumerable.Range(0, FRAME)
         .Select(index => (float)Math.Pow(0.5 - 0.5 * Math.Cos(2 * Math.PI * index / (FRAME - 1)), 0.85))
         .ToArray();
-    private static readonly (int Index, float Weight)[][] filters = CreateFilters();
+    private static readonly (int Index, float Weight)[][] filters = CreateFilters(-400);
+    private static readonly (int Index, float Weight)[][] sondFilters = CreateFilters(0);
     private readonly SpectrumTransform transform = new(FFT);
+
+    internal static int FrameCount(int sampleCount) => (sampleCount + STRIDE / 2) / STRIDE;
 
     internal float[] Extract(ReadOnlySpan<float> samples, bool normalizedSamples, bool subtractMean)
     {
-        if (samples.Length < FRAME)
+        var features = new float[FrameCount(samples.Length) * BANDS];
+        Extract(samples, normalizedSamples, subtractMean, features);
+        return features;
+    }
+
+    // SOND and its x-vector encoder use Kaldi's default snip_edges and Nyquist cutoff.
+    internal float[] ExtractSond(ReadOnlySpan<float> samples)
+    {
+        var features = new float[(1 + (samples.Length - FRAME) / STRIDE) * BANDS];
+        Extract(samples, false, false, features, snip: true);
+        return features;
+    }
+
+    internal void Extract(ReadOnlySpan<float> samples, bool normalizedSamples, bool subtractMean, Span<float> features,
+        bool snip = false)
+    {
+        var count = snip ? 1 + (samples.Length - FRAME) / STRIDE : FrameCount(samples.Length);
+        if (samples.Length < FRAME || features.Length != count * BANDS)
         {
             throw new ArgumentException("Speaker embedding requires at least one feature frame.", nameof(samples));
         }
-        var frames = (samples.Length + STRIDE / 2) / STRIDE;
-        var features = new float[frames * BANDS];
+        var frames = features.Length / BANDS;
         Span<float> signal = stackalloc float[FFT];
         signal[FRAME..].Clear();
         Span<double> power = stackalloc double[FFT / 2 + 1];
         for (var frame = 0; frame < frames; frame++)
         {
-            // The Kaldi front end centers the first window at half a hop and reflects both ends.
-            var start = frame * STRIDE + (STRIDE - FRAME) / 2;
+            var start = frame * STRIDE + (snip ? 0 : (STRIDE - FRAME) / 2);
             var mean = 0f;
             for (var index = 0; index < FRAME; index++)
             {
@@ -51,7 +69,7 @@ internal sealed class SpeakerFeatureBank
             for (var band = 0; band < BANDS; band++)
             {
                 var energy = 0d;
-                foreach (var (index, weight) in filters[band])
+                foreach (var (index, weight) in (snip ? sondFilters : filters)[band])
                 {
                     energy += power[index] * weight;
                 }
@@ -75,14 +93,13 @@ internal sealed class SpeakerFeatureBank
                 }
             }
         }
-        return features;
     }
 
-    private static (int Index, float Weight)[][] CreateFilters()
+    private static (int Index, float Weight)[][] CreateFilters(int offset)
     {
         static double Mel(double frequency) => 1127 * Math.Log(1 + frequency / 700);
         var low = Mel(20);
-        var step = (Mel(SpeakerWaveFile.SAMPLE_RATE / 2 - 400) - low) / (BANDS + 1);
+        var step = (Mel(SpeakerWaveFile.SAMPLE_RATE / 2 + offset) - low) / (BANDS + 1);
         var result = new (int, float)[BANDS][];
         for (var band = 0; band < BANDS; band++)
         {

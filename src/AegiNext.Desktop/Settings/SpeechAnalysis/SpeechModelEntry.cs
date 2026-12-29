@@ -36,10 +36,13 @@ public sealed class SpeechModelEntry : ObservableObject
     public string Name { get; }
     public bool IsInstalled { get; }
     public bool IsActive { get; }
-    public bool CanActivate => IsInstalled && !IsActive;
+    public bool CanUninstall => IsInstalled && Speaker?.InApplicationDirectory != true;
+    public bool CanActivate => CanUninstall && !IsActive;
     public string Size => FileSizeFormatter.Format(byteLength);
-    public string Status => Localization.Get(IsActive ? "Settings.SpeechModelInUse"
-        : IsInstalled ? "Settings.McpSpeechInstalledTab" : "Settings.McpSpeechAvailableTab");
+    public string Status => Localization.Get(IsInstalled && Speaker?.InApplicationDirectory == true
+        ? "Settings.SpeechModelAutoLoad" : IsActive ? "Settings.SpeechModelInUse"
+        : IsInstalled ? "Settings.McpSpeechInstalledTab"
+        : Speaker is { CanDownload: false } ? "Settings.SpeechModelLocalOnly" : "Settings.McpSpeechAvailableTab");
 
     internal void RefreshLanguage()
     {

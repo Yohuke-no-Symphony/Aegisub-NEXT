@@ -6,7 +6,7 @@ public sealed class SpeakerVoiceIndex
     private readonly Dictionary<Guid, SpeakerEnrollment> references = [];
 
     public SpeakerVoiceIndex(IEnumerable<SpeakerEnrollment> library, SpeakerRecognitionPolicy policy,
-        IReadOnlyList<SpeakerVoiceTemplate>? models = null)
+        IReadOnlyList<SpeakerVoiceTemplate>? models = null, bool multiCenter = false)
     {
         Policy = policy;
         foreach (var model in models ?? [])
@@ -36,7 +36,8 @@ public sealed class SpeakerVoiceIndex
                 }
             }
         }
-        Search = new(matchers.ToDictionary(pair => pair.Key, pair => pair.Value.Centroid));
+        Search = new(matchers.ToDictionary(pair => pair.Key, pair => pair.Value.Centroid),
+            multiCenter ? matchers.ToDictionary(pair => pair.Key, pair => pair.Value.AdditionalCenters()) : null);
     }
 
     public SpeakerRecognitionPolicy Policy { get; }

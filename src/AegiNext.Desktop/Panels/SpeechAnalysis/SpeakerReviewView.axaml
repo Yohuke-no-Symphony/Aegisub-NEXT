@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:converters="using:Avalonia.Data.Converters"
+             xmlns:controls="using:AegiNext.Desktop.Controls"
              xmlns:common="using:AegiNext.Desktop.Controls.Common"
              xmlns:icons="using:Material.Icons.Avalonia"
              xmlns:speech="using:AegiNext.Desktop.Panels.SpeechAnalysis"
@@ -33,18 +34,43 @@
                                         Stage="{Binding AnalysisStage}" Fraction="{Binding AnalysisFraction}"
                                         ToolTip.Tip="{Loc Key=Workbench.SpeakerAnalyzeRange}" />
       </Grid>
-      <Grid Name="SpeakerTarget" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
-        <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Target}" VerticalAlignment="Center" />
-        <ComboBox Name="SpeakerProfile" Grid.Column="1" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile, Mode=TwoWay}"
-                  IsEnabled="{Binding !IsRunning}" ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="204"
-                  Height="{StaticResource WorkbenchControlHeight}" HorizontalAlignment="Left"
-                  AutomationProperties.Name="{Loc Key=SpeechAnalysis.Target}" ToolTip.Tip="{Loc Key=Speaker.ReferenceRequired}" />
-        <TextBlock Grid.Row="1" Classes="field" Text="{Loc Key=SpeechAnalysis.Filter}" VerticalAlignment="Center" />
-        <ComboBox Name="SpeakerFilter" Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter, Mode=TwoWay}"
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+        <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.Filter}" VerticalAlignment="Center" />
+        <ComboBox Name="SpeakerFilter" Grid.Column="1" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter, Mode=TwoWay}"
                   ItemTemplate="{StaticResource SpeakerChoiceTemplate}" MinWidth="128" MaxWidth="204"
                   Height="{StaticResource WorkbenchControlHeight}" HorizontalAlignment="Left"
                   AutomationProperties.Name="{Loc Key=SpeechAnalysis.Filter}" />
       </Grid>
+      <Grid Name="SpeakerCountRow" ColumnDefinitions="Auto,64,*" ColumnSpacing="8"
+            IsEnabled="{Binding !IsRunning}">
+        <controls:NumericDragLabel Classes="field" Text="{Loc Key=SpeechAnalysis.ExpectedSpeakers}"
+                                   Input="{Binding #SpeakerCountInput}" VerticalAlignment="Center" />
+        <controls:NumericDraftInput Name="SpeakerCountInput" Grid.Column="1" Minimum="1" Maximum="2147483647"
+                                    RawText="{Binding SpeakerCountText, Mode=TwoWay}" Increment="1"
+                                    AutomationProperties.Name="{Loc Key=SpeechAnalysis.ExpectedSpeakers}"
+                                    ToolTip.Tip="{Loc Key=SpeechAnalysis.ExpectedSpeakersHint}" />
+        <TextBlock Classes="field" Grid.Column="2" Text="{Loc Key=SpeechAnalysis.ExpectedSpeakersHint}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding !InvalidSpeakerCount}" />
+        <TextBlock Grid.Column="2" Text="{Loc Key=SpeechAnalysis.ExpectedSpeakersError}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" IsVisible="{Binding InvalidSpeakerCount}" />
+      </Grid>
+      <ScrollViewer IsVisible="{Binding ShowRoster}" IsEnabled="{Binding !IsRunning}"
+                    HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Classes="field" Text="{Loc Key=SpeechAnalysis.NemotronRoster}" VerticalAlignment="Center"
+                     ToolTip.Tip="{Loc Key=SpeechAnalysis.NemotronTip}" />
+          <ItemsControl ItemsSource="{Binding Roster}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="timeline:SpeakerRosterChoice">
+                <CheckBox Content="{Binding Name}" IsChecked="{Binding Selected, Mode=TwoWay}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
     </StackPanel>
     <Grid Name="SpeakerReviewBody" Grid.Row="1" ColumnDefinitions="3*,2*" RowDefinitions="*,0" ColumnSpacing="12">
       <Border BorderBrush="{DynamicResource PreviewBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
@@ -126,14 +152,44 @@
                   <common:IconText Text="{Loc Key=Workbench.SpeakerPlayTarget}" IconKey="Play" />
                 </Button>
               </WrapPanel>
+              <StackPanel IsVisible="{Binding CanEditPreview}" Spacing="6">
+                <WrapPanel ItemSpacing="8" LineSpacing="4">
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="field" Text="{Loc Key=Koumori.Start}" />
+                    <TextBox Width="120" Name="SpeakerPreviewStart" Text="{Binding DraftStart, Mode=TwoWay}"
+                             AutomationProperties.Name="{Loc Key=Koumori.Start}" />
+                  </StackPanel>
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="field" Text="{Loc Key=Koumori.End}" />
+                    <TextBox Width="120" Name="SpeakerPreviewEnd" Text="{Binding DraftEnd, Mode=TwoWay}"
+                             AutomationProperties.Name="{Loc Key=Koumori.End}" />
+                  </StackPanel>
+                </WrapPanel>
+                <TextBox Name="SpeakerPreviewText" Text="{Binding DraftText, Mode=TwoWay}" AcceptsReturn="True"
+                         PlaceholderText="{Loc Key=Workbench.Text}" AutomationProperties.Name="{Loc Key=Workbench.Text}"
+                         TextWrapping="Wrap" MaxHeight="80" />
+                <WrapPanel ItemSpacing="6" LineSpacing="4">
+                <Button Name="SpeakerSavePreview" Command="{Binding SavePreviewCommand}" Content="{Loc Key=Settings.Apply}" Height="{StaticResource WorkbenchControlHeight}" />
+                <Button Name="SpeakerSplitPreview" Command="{Binding SplitPreviewCommand}" Content="{Loc Key=Workbench.Split}" Height="{StaticResource WorkbenchControlHeight}" />
+                <Button Name="SpeakerMergePreview" Command="{Binding MergePreviewCommand}" Content="{Loc Key=Workbench.Merge}" Height="{StaticResource WorkbenchControlHeight}" />
+                <Button Name="SpeakerMovePreview" Command="{Binding MovePreviewCommand}" Content="{Loc Key=Workbench.Move}" Height="{StaticResource WorkbenchControlHeight}" />
+                <Button Name="SpeakerDeletePreview" Command="{Binding DeletePreviewCommand}" Content="{Loc Key=Workbench.Delete}" Height="{StaticResource WorkbenchControlHeight}" />
+                <Button Name="SpeakerProcessPreview" Command="{Binding ProcessPreviewCommand}" Content="{Loc Key=Settings.TimingPostProcessor}" Height="{StaticResource WorkbenchControlHeight}" />
+                </WrapPanel>
+              </StackPanel>
               <TextBlock Name="SpeakerSuggestion" Text="{Binding SuggestionText}" TextWrapping="Wrap"
                          IsVisible="{Binding SuggestionText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Name="JointDetails" Text="{Binding JointDetails}" TextWrapping="Wrap"
+                         IsVisible="{Binding JointDetails, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Classes="field" Text="{Loc Key=Workbench.SpeakerAssignment}" />
               <ComboBox Name="SpeakerAssignment" ItemsSource="{Binding Assignments}" SelectedItem="{Binding Assignment, Mode=TwoWay}"
                         ItemTemplate="{StaticResource SpeakerChoiceTemplate}" HorizontalAlignment="Stretch"
                         AutomationProperties.Name="{Loc Key=Workbench.SpeakerAssignment}" />
               <WrapPanel ItemSpacing="8" LineSpacing="4">
                 <Button Name="SpeakerConfirm" Command="{Binding AssignCommand}" Content="{Loc Key=Workbench.SpeakerConfirm}"
+                        Height="{StaticResource WorkbenchControlHeight}" />
+                <Button Name="SpeakerCreateAnonymous" Command="{Binding CreateAnonymousCommand}"
+                        Content="{Loc Key=SpeechAnalysis.CreateAnonymous}" IsVisible="{Binding CanCreateAnonymous}"
                         Height="{StaticResource WorkbenchControlHeight}" />
                 <Button Name="SpeakerConfirmGroup" Command="{Binding AssignGroupCommand}" Content="{Loc Key=Workbench.SpeakerConfirmGroup}"
                         IsVisible="{Binding CanReviewGroup}" ToolTip.Tip="{Loc Key=Workbench.SpeakerConfirmGroupTip}"
@@ -146,8 +202,16 @@
     </Grid>
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
       <StackPanel VerticalAlignment="Center" Spacing="2">
+        <TextBlock Text="{Binding PreviewError}" TextWrapping="Wrap" Foreground="{DynamicResource WorkbenchAppearanceInactive}"
+                   IsVisible="{Binding PreviewError, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+        <WrapPanel ItemSpacing="6" IsVisible="{Binding HasPreviewHistory}">
+                <Button Name="SpeakerUndoPreview" Command="{Binding UndoPreviewCommand}" Content="{Loc Key=SpeechAnalysis.UndoEdit}" Height="{StaticResource WorkbenchControlHeight}" />
+                <Button Name="SpeakerRedoPreview" Command="{Binding RedoPreviewCommand}" Content="{Loc Key=SpeechAnalysis.RedoEdit}" Height="{StaticResource WorkbenchControlHeight}" />
+        </WrapPanel>
         <TextBlock Name="SpeakerTimingFallback" Classes="field" Text="{Binding TimingFallbackText}" TextWrapping="Wrap"
                    IsVisible="{Binding TimingFallbackText, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="field" Name="OverlapWarning" Text="{Binding OverlapWarning}" TextWrapping="Wrap"
+                   IsVisible="{Binding OverlapWarning, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock Classes="field" Text="{Binding GenerationSummary}" TextWrapping="Wrap" />
       </StackPanel>
       <Button Name="SpeakerClear" Grid.Column="1" Classes="icon-button" Command="{Binding ClearCommand}"
