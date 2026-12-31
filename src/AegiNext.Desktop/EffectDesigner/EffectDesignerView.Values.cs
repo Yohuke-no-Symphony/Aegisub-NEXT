@@ -3,9 +3,12 @@ using System.Globalization;
 using AegiNext.Core.Effects;
 using AegiNext.Desktop.Controls.Common;
 using AegiNext.Desktop.I18n;
+using AegiNext.Desktop.Styling;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -18,7 +21,7 @@ namespace AegiNext.Desktop.EffectDesigner;
 
 internal sealed partial class EffectDesignerView
 {
-    private static PropertyRowControl ValueRow(string label, Control editor, Control? action = null) => new()
+    private static PropertyRowControl ValueRow(string label, Control? editor, Control? action = null) => new()
     {
         Header = label, Content = editor, Actions = action, IsCompact = true, Padding = new(0), SeparatorThickness = new(0)
     };
@@ -86,7 +89,7 @@ internal sealed partial class EffectDesignerView
                 SelectedIndex = selected + 1
             };
             AutomationProperties.SetName(source, label);
-            panel.Children.Add(ValueRow(label, source, toggle));
+            var sourceRow = ValueRow(label, source, toggle);
             locked.Add(source);
             source.SelectionChanged += (_, _) =>
             {
@@ -110,10 +113,15 @@ internal sealed partial class EffectDesignerView
             };
             if (selected >= 0)
             {
-                AddParameterValues(panel, slot.Text, parameters[slot.Text], percent);
+                source.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                source.SelectionBoxItemTemplate = new FuncDataTemplate<string>((caption, _) =>
+                    ParameterCaption(caption ?? slot.Text, slot.Text));
+                ToolTip.SetTip(source, source.SelectedItem);
+                panel.Children.Add(ParameterGroup(expression.Key, sourceRow, slot.Text, parameters[slot.Text], percent));
                 panel.Children.Add(error);
                 return;
             }
+            panel.Children.Add(sourceRow);
         }
 
         var inputs = new Grid { ColumnSpacing = 5, RowSpacing = 4 };
@@ -221,39 +229,70 @@ internal sealed partial class EffectDesignerView
         }
     }
 
-    private void AddParameterValues(StackPanel panel, string name, EffectScriptParameterValue declared, bool percent)
+    private static TextBlock ParameterCaption(string caption, string name)
     {
-        var defaults = new TextBlock { Name = "ParameterDefault", Text = Format(declared), TextWrapping = TextWrapping.Wrap };
-        var current = new TextBlock { Name = "ParameterPreview", TextWrapping = TextWrapping.Wrap };
-        var row = ValueRow(L("PreviewValue"), current);
-        panel.Children.Add(ValueRow(FieldLabel("default"), defaults));
-        panel.Children.Add(row);
+        var label = new TextBlock { Text = caption, TextTrimming = TextTrimming.CharacterEllipsis };
+        label.SizeChanged += (_, args) =>
+        {
+            using var full = WorkbenchTextFormatting.CreateLayout(label, caption, label.FontSize, label.Foreground);
+            label.Text = full.Width <= args.NewSize.Width ? caption : name;
+        };
+        return label;
+    }
+
+    private Border ParameterGroup(string key, PropertyRowControl source, string name, EffectScriptParameterValue declared, bool percent)
+    {
+        source.Padding = new Thickness(0, 0, 0, 6);
+        source.SeparatorThickness = new Thickness(0, 0, 0, 1);
+        var defaults = ValueRow(FieldLabel("default"), ParameterReadout(declared, percent));
+        defaults.Name = "ParameterDefault";
+        var previewValue = ValueRow(L("PreviewValue"), null);
+        previewValue.Name = "ParameterPreview";
         previewValuesChanged += Update;
         Update();
+        return new Border
+        {
+            Name = "ParameterGroup_" + key, Classes = { "parameter-group" },
+            Child = new StackPanel { Spacing = 6, Children = { source, defaults, previewValue } }
+        };
 
         void Update()
         {
             var value = preview?.Inputs.ParameterValues?.GetValueOrDefault(name);
-            row.IsVisible = value != null && value != declared && value.Kind == declared.Kind;
-            current.Text = row.IsVisible ? Format(value!) : null;
+            previewValue.Content = value != null && value.Kind == declared.Kind && value != declared
+                ? ParameterReadout(value, percent) : null;
+            previewValue.IsVisible = previewValue.Content != null;
         }
+    }
 
-        string Format(EffectScriptParameterValue value)
+    private static Control ParameterReadout(EffectScriptParameterValue value, bool percent)
+    {
+        var source = value.ToSource();
+        var parts = Components(new("value", 0, source));
+        if (parts.Length == 1)
         {
-            var source = value.ToSource();
-            var parts = Components(new("value", 0, source));
-            if (parts.Length == 1)
-            {
-                return FormatNumber(source);
-            }
-            var axes = parts.Length == 4 ? "RGBA" : "XYZ";
-            return string.Join("    ", parts.Select((part, i) =>
-            {
-                var axis = percent && parts.Length == 2 ? L(i == 0 ? "Horizontal" : "Vertical") : axes[i].ToString();
-                return axis + " " + FormatNumber(part.Text);
-            }));
+            return Readout(source);
         }
 
-        string FormatNumber(string text) => percent && InspectorValue.TryFormatPercent(text, out var display) ? display + "%" : text;
+        var axes = parts.Length == 4 ? "RGBA" : "XYZ";
+        var columns = parts.Length == 4 ? 2 : parts.Length;
+        var values = new UniformGrid { Columns = columns };
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var label = percent && parts.Length == 2 ? L(i == 0 ? "Horizontal" : "Vertical") : axes[i].ToString();
+            var axis = new TextBlock { Text = label, Classes = { "field" }, VerticalAlignment = VerticalAlignment.Center };
+            var number = Readout(parts[i].Text);
+            number.Name = "Value_" + axes[i];
+            Grid.SetColumn(number, 1);
+            var cell = new Grid { ColumnDefinitions = new("Auto,*"), ColumnSpacing = 6, Children = { axis, number } };
+            values.Children.Add(i % columns == 0 ? cell : new Border { Classes = { "parameter-axis" }, Child = cell });
+        }
+        return values;
+
+        TextBlock Readout(string text) => new()
+        {
+            Text = percent && InspectorValue.TryFormatPercent(text, out var display) ? display + "%" : text,
+            FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
+        };
     }
 }
