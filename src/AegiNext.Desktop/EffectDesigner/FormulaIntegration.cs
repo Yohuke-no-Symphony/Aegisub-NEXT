@@ -1,7 +1,6 @@
 using System.Globalization;
 using AegiNext.Application.EffectDesigns;
 using AegiNext.Core.Effects;
-using AegiNext.Desktop.Controls.Common;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -49,47 +48,71 @@ internal sealed partial class EffectDesignerView
 
         var slots = EffectDesignScript.GetExpressions(node.Text);
         var draft = Work.Drafts.GetValueOrDefault(node.Id);
-        var controls = new StackPanel { Spacing = 6 };
-        var fields = new StackPanel { Spacing = 6 };
-        inspector.Children.Add(controls);
-        AddDirectiveFields(node, fields);
-        controls.Children.Add(fields);
+        var firstField = inspector.Children.Count;
+        var fields = new StackPanel { Spacing = inspector.Spacing };
+        var switches = new Dictionary<string, (string Label, CheckBox Check)>();
+        var curve = AddDirectiveFields(node, fields, switches);
+        if (fields.Children.Count > 0)
+        {
+            inspector.Children.Add(fields);
+        }
         if (slots.IsEmpty || node.Text == "unit karaoke" && !Variables(node).Contains("karaoke"))
         {
             return;
         }
         if (draft?.StartsWith("slot:", StringComparison.Ordinal) == true)
         {
-            controls.IsEnabled = false;
+            AddSwitchRows(fields);
+            fields.IsEnabled = false;
             inspector.Children.Add(ActionButton(L("Locate"), () => Locate(null, new())));
             return;
         }
 
         var parameters = InspectorValue.Parameters(Work);
         var frame = FormulaKeyframe.Read(node.Text, slots);
-        var curve = fields.Children.OfType<PropertyRowControl>().FirstOrDefault(row => row.Content is ComboBox { Name: "FormulaInterpolation" });
         SetCurveVisibility(frame);
         var locked = new List<Control> { fields };
+        locked.AddRange(switches.Values.Select(option => option.Check));
         if (Session.Selected?.Id == node.Id && directiveInput != null)
         {
             locked.Add(directiveInput);
         }
         // A node owns one unfinished expression. Keep its editor available and lock its siblings.
         Control? pending = null;
+        StackPanel? components = null;
         for (var index = 0; index < slots.Length; index++)
         {
             var value = new StackPanel { Spacing = 5 };
+            AddExpression(value, index);
             if (slots[index].Role == "progress")
             {
-                controls.Children.Insert(0, value);
+                inspector.Children.Insert(firstField, InspectorField(value));
+            }
+            else if (slots[index].Role == "value" && frame != null)
+            {
+                // A keyframe can spell out the axes of one value as separate arguments.
+                if (components == null)
+                {
+                    components = new StackPanel { Spacing = 5 };
+                    inspector.Children.Add(InspectorField(components));
+                }
+                components.Children.Add(value);
             }
             else
             {
-                controls.Children.Add(value);
+                inspector.Children.Add(InspectorField(value));
             }
-            AddExpression(value, index);
         }
+        AddSwitchRows(inspector);
         LockSiblings(pending);
+
+        void AddSwitchRows(StackPanel target)
+        {
+            foreach (var (label, check) in switches.Values)
+            {
+                target.Children.Add(InspectorField(ValueRow(label, null, check)));
+            }
+        }
 
         void SetCurveVisibility(FormulaKeyframe? key)
         {
@@ -130,9 +153,13 @@ internal sealed partial class EffectDesignerView
                 Refresh();
             });
             locked.Add(toggle);
+            // An enabled step, repeat or cycle belongs to its value, including in formula mode.
+            Control actions = switches.Remove(expression.Slot.Role, out var option)
+                ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { toggle, option.Check } }
+                : toggle;
             if (!expanded)
             {
-                AddValueInputs(panel, expression, label, toggle, parameters, locked, LockSiblings, input => pending = input);
+                AddValueInputs(panel, expression, label, actions, parameters, locked, LockSiblings, input => pending = input);
                 return;
             }
 
@@ -144,7 +171,7 @@ internal sealed partial class EffectDesignerView
             }, formulaDraft, Variables(node));
             editor.LostFocus += (_, _) => Session.EndInput();
             var caption = expression.IsPercentage ? L("FormulaPercent") : L("Formula");
-            panel.Children.Add(ValueRow(label, new TextBlock { Text = caption, Classes = { "field" } }, toggle));
+            panel.Children.Add(ValueRow(label, new TextBlock { Text = caption, Classes = { "field" } }, actions));
             panel.Children.Add(editor);
             locked.Add(editor);
             if (formulaDraft != null)
@@ -260,8 +287,8 @@ internal sealed partial class EffectDesignerView
         }
     }
 
-    private static void AddChoice(StackPanel panel, string name, string label, string[] keys, string current,
-        Action<string> change, Func<string, string>? format = null)
+    private static Border AddChoice(StackPanel panel, string name, string label, string[] keys, string current,
+        Action<string> change, Func<string, string>? format = null, Control? detail = null)
     {
         var index = Array.IndexOf(keys, current);
         var input = new ComboBox
@@ -271,7 +298,8 @@ internal sealed partial class EffectDesignerView
             SelectedIndex = index
         };
         AutomationProperties.SetName(input, label);
-        panel.Children.Add(ValueRow(label, input));
+        var field = InspectorField(ValueRow(label, input), detail);
+        panel.Children.Add(field);
         input.SelectionChanged += (_, _) =>
         {
             if (input.SelectedIndex is var selected && selected >= 0 && selected != index)
@@ -280,5 +308,6 @@ internal sealed partial class EffectDesignerView
                 change(keys[selected]);
             }
         };
+        return field;
     }
 }

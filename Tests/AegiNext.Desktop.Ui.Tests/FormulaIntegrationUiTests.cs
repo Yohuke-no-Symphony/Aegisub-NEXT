@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -79,13 +80,20 @@ public sealed class FormulaIntegrationUiTests
             var session = window.Session;
             UiTestActions.Find<ComboBox>(window, "FormulaTime").SelectedIndex = 1;
             Assert.Equal("segment motion flex 1 cycle 300ms pingpong", session.Selected!.Text);
+            var cycle = UiTestActions.Find<CheckBox>(window, "Formula_cycle");
+            Assert.Same(InspectorField(cycle), InspectorField(UiTestActions.Find<ToolbarToggleButton>(window, "FormulaToggle_1")));
+            Assert.NotSame(InspectorField(cycle), InspectorField(UiTestActions.Find<CheckBox>(window, "Formula_pingpong")));
             UiTestActions.Click(window, "Formula_cycle");
             Assert.Equal("segment motion flex 1", session.Selected!.Text);
             UiTestActions.Click(window, "Add_at");
             UiTestActions.Find<ComboBox>(window, "FormulaProperty").SelectedIndex = 0;
             UiTestActions.Find<ComboBox>(window, "FormulaMode").SelectedIndex = 1;
             UiTestActions.Find<ComboBox>(window, "FormulaInterpolation").SelectedIndex = 5;
-            UiTestActions.Find<TextBox>(window, "DirectValue_2").Text = "-17";
+            var x = UiTestActions.Find<TextBox>(window, "DirectValue_1");
+            var y = UiTestActions.Find<TextBox>(window, "DirectValue_2");
+            Assert.Same(InspectorField(x), InspectorField(y));
+            Assert.NotSame(InspectorField(x), InspectorField(UiTestActions.Find<ComboBox>(window, "FormulaInterpolation")));
+            y.Text = "-17";
             Assert.Equal("at 0 position offset(0, -17) power(2)", session.Selected!.Text);
             Assert.Equal(session.Selected.Text, UiTestActions.Find<TextBox>(window, "BlockText").Text);
             UiTestActions.Click(window, "Add_at");
@@ -106,6 +114,9 @@ public sealed class FormulaIntegrationUiTests
         }
     }
 
+    private static Border InspectorField(Control control) =>
+        Assert.Single(control.GetLogicalAncestors().OfType<Border>(), border => border.Classes.Contains("inspector-group"));
+
     [AvaloniaFact]
     public async Task ExitScaleSeparatesDefaultAndPreviewFromLocalValuesAndFormulaEdits()
     {
@@ -120,13 +131,24 @@ public sealed class FormulaIntegrationUiTests
             var work = session.Document;
             var last = work.Nodes.Walk().Last(n => n.Kind == "at");
             window.Editor.OpenDocument(work with { SelectedId = last.Id });
-            Assert.Equal("100", UiTestActions.Find<TextBox>(window, "DirectValue_0").Text);
-            Assert.False(Assert.IsType<PropertyRowControl>(UiTestActions.Find<ComboBox>(window, "FormulaInterpolation").Parent).IsVisible);
+            var progress = UiTestActions.Find<TextBox>(window, "DirectValue_0");
+            var property = UiTestActions.Find<ComboBox>(window, "FormulaProperty");
+            var mode = UiTestActions.Find<ComboBox>(window, "FormulaMode");
+            Assert.Equal("100", progress.Text);
             Assert.False(UiTestActions.Find<PropertySection>(window, "ScriptDirective").IsExpanded);
-            var group = UiTestActions.Find<Border>(window, "ParameterGroup_1");
-            Assert.Contains("scale", UiTestActions.Find<ComboBox>(group, "ValueSource_1").SelectedItem?.ToString());
+            var group = UiTestActions.Find<StackPanel>(window, "ParameterGroup_1");
+            var source = UiTestActions.Find<ComboBox>(group, "ValueSource_1");
+            Assert.Contains("scale", source.SelectedItem?.ToString());
+            var fields = new Control[] { progress, property, mode, source };
+            Assert.Distinct(fields.Select(InspectorField));
+            var left = progress.TranslatePoint(default, window)!.Value.X;
+            Assert.All(fields, field => Assert.Equal(left, field.TranslatePoint(default, window)!.Value.X));
+            Assert.False(InspectorField(UiTestActions.Find<ComboBox>(window, "FormulaInterpolation")).IsVisible);
+            var scaleField = InspectorField(source);
+            Assert.Same(scaleField, InspectorField(UiTestActions.Find<ToolbarToggleButton>(window, "FormulaToggle_1")));
             var defaults = UiTestActions.Find<PropertyRowControl>(group, "ParameterDefault");
             var current = UiTestActions.Find<PropertyRowControl>(group, "ParameterPreview");
+            Assert.Same(scaleField, InspectorField(defaults));
             var x = UiTestActions.Find<TextBlock>(defaults, "Value_X");
             var y = UiTestActions.Find<TextBlock>(defaults, "Value_Y");
             Assert.Equal("20%", x.Text);
@@ -141,6 +163,7 @@ public sealed class FormulaIntegrationUiTests
             scale.X.RawText = "1";
             window.UpdateLayout();
             Assert.True(current.IsVisible);
+            Assert.Same(scaleField, InspectorField(current));
             var previewX = UiTestActions.Find<TextBlock>(current, "Value_X");
             var previewY = UiTestActions.Find<TextBlock>(current, "Value_Y");
             Assert.Equal("100%", previewX.Text);
@@ -151,9 +174,15 @@ public sealed class FormulaIntegrationUiTests
             Assert.Equal("20%", y.Text);
             Assert.False(session.Dirty);
 
-            UiTestActions.Find<ComboBox>(window, "ValueSource_1").SelectedIndex = 0;
-            Assert.Equal("20", UiTestActions.Find<TextBox>(window, "DirectValue_1_X").Text);
-            Assert.Equal("20", UiTestActions.Find<TextBox>(window, "DirectValue_1_Y").Text);
+            source.SelectedIndex = 0;
+            var fixedSource = UiTestActions.Find<ComboBox>(window, "ValueSource_1");
+            Assert.Equal(left, fixedSource.TranslatePoint(default, window)!.Value.X);
+            foreach (var axis in new[] { "X", "Y" })
+            {
+                var input = UiTestActions.Find<TextBox>(window, "DirectValue_1_" + axis);
+                Assert.Same(InspectorField(fixedSource), InspectorField(input));
+                Assert.Equal("20", input.Text);
+            }
             UiTestActions.Find<TextBox>(window, "DirectValue_1_X").Text = "35";
             UiTestActions.Find<TextBox>(window, "DirectValue_1_Y").Text = "75";
             Assert.Equal("at 1 scale factor(vec2(0.35, 0.75))", session.Selected!.Text);
@@ -167,7 +196,9 @@ public sealed class FormulaIntegrationUiTests
 
             UiTestActions.Click(window, "FormulaToggle_1");
             UiTestActions.Click(window, "FormulaTextMode");
-            UiTestActions.Find<TextBox>(window, "FormulaInput").Text = "scale * 2";
+            var formula = UiTestActions.Find<TextBox>(window, "FormulaInput");
+            Assert.Same(InspectorField(formula), InspectorField(UiTestActions.Find<ToolbarToggleButton>(window, "FormulaToggle_1")));
+            formula.Text = "scale * 2";
             Assert.Equal("at 1 scale factor(scale * 2)", session.Selected.Text);
             UiTestActions.Click(window, "FormulaToggle_1");
             Assert.Equal(session.Selected.Text, UiTestActions.Find<TextBox>(window, "BlockText").Text);
@@ -197,7 +228,9 @@ public sealed class FormulaIntegrationUiTests
             window.Editor.OpenDocument(session.Document with { SelectedId = last.Id });
             var progress = UiTestActions.Find<TextBox>(window, "DirectValue_0");
             progress.Text = "75";
-            Assert.True(Assert.IsType<PropertyRowControl>(UiTestActions.Find<ComboBox>(window, "FormulaInterpolation").Parent).IsVisible);
+            var interpolation = InspectorField(UiTestActions.Find<ComboBox>(window, "FormulaInterpolation"));
+            Assert.True(interpolation.IsVisible);
+            Assert.NotSame(InspectorField(progress), interpolation);
             Assert.Equal("at 0.75 scale factor(scale)", session.Selected!.Text);
             var active = session.Selected;
             var precise = active with { Text = "at 0.750 scale factor(scale)" };

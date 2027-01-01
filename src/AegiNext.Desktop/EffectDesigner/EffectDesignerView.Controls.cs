@@ -276,13 +276,18 @@ internal sealed partial class EffectDesignerView
                 e.Handled = true;
             }
         };
-        AddBlockInputs(node, panel);
-        AddFormulaControls(node, panel);
+        var properties = new StackPanel { Spacing = 4 };
+        AddBlockInputs(node, properties);
+        AddFormulaControls(node, properties);
         if (node.Kind == "group")
         {
-            panel.Children.Add(ValueRow(L("BlockName"), line));
+            properties.Children.Add(InspectorField(ValueRow(L("BlockName"), line)));
         }
-        else
+        if (properties.Children.Count > 0)
+        {
+            panel.Children.Add(properties);
+        }
+        if (node.Kind != "group")
         {
             panel.Children.Add(new PropertySection
             {
@@ -291,6 +296,12 @@ internal sealed partial class EffectDesignerView
             });
         }
     }
+
+    private static Border InspectorField(Control content, Control? detail = null) => new()
+    {
+        Classes = { "inspector-group" },
+        Child = detail == null ? content : new StackPanel { Spacing = 4, Children = { content, detail } }
+    };
 
     private Window Dialog(string title, Control content, int width = 460, int height = 540)
     {

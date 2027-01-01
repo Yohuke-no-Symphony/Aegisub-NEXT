@@ -60,7 +60,7 @@ internal sealed partial class EffectDesignerView
         return label + " " + (role == "value" && count <= 3 ? "XYZ"[position].ToString() : (position + 1).ToString(CultureInfo.CurrentCulture));
     }
 
-    private void AddValueInputs(StackPanel panel, InspectorExpression expression, string label, Control toggle,
+    private void AddValueInputs(StackPanel panel, InspectorExpression expression, string label, Control actions,
         IReadOnlyDictionary<string, EffectScriptParameterValue> parameters, List<Control> locked,
         Action<Control?> lockSiblings, Action<Control> restore)
     {
@@ -74,7 +74,7 @@ internal sealed partial class EffectDesignerView
         {
             var summary = new TextBlock { Text = slot.Text, TextTrimming = TextTrimming.CharacterEllipsis };
             ToolTip.SetTip(summary, slot.Text);
-            panel.Children.Add(ValueRow(label, summary, toggle));
+            panel.Children.Add(ValueRow(label, summary, actions));
             return;
         }
 
@@ -89,7 +89,7 @@ internal sealed partial class EffectDesignerView
                 SelectedIndex = selected + 1
             };
             AutomationProperties.SetName(source, label);
-            var sourceRow = ValueRow(label, source, toggle);
+            var sourceRow = ValueRow(label, source, actions);
             locked.Add(source);
             source.SelectionChanged += (_, _) =>
             {
@@ -117,7 +117,8 @@ internal sealed partial class EffectDesignerView
                 source.SelectionBoxItemTemplate = new FuncDataTemplate<string>((caption, _) =>
                     ParameterCaption(caption ?? slot.Text, slot.Text));
                 ToolTip.SetTip(source, source.SelectedItem);
-                panel.Children.Add(ParameterGroup(expression.Key, sourceRow, slot.Text, parameters[slot.Text], percent));
+                panel.Name = "ParameterGroup_" + expression.Key;
+                AddParameterValues(panel, sourceRow, slot.Text, parameters[slot.Text], percent);
                 panel.Children.Add(error);
                 return;
             }
@@ -207,7 +208,7 @@ internal sealed partial class EffectDesignerView
                 }
             };
         }
-        panel.Children.Add(choices.Length == 0 ? ValueRow(label, inputs, toggle) : inputs);
+        panel.Children.Add(choices.Length == 0 ? ValueRow(label, inputs, actions) : inputs);
         panel.Children.Add(error);
     }
 
@@ -240,7 +241,7 @@ internal sealed partial class EffectDesignerView
         return label;
     }
 
-    private Border ParameterGroup(string key, PropertyRowControl source, string name, EffectScriptParameterValue declared, bool percent)
+    private void AddParameterValues(StackPanel panel, PropertyRowControl source, string name, EffectScriptParameterValue declared, bool percent)
     {
         source.Padding = new Thickness(0, 0, 0, 6);
         source.SeparatorThickness = new Thickness(0, 0, 0, 1);
@@ -248,13 +249,11 @@ internal sealed partial class EffectDesignerView
         defaults.Name = "ParameterDefault";
         var previewValue = ValueRow(L("PreviewValue"), null);
         previewValue.Name = "ParameterPreview";
+        panel.Children.Add(source);
+        panel.Children.Add(defaults);
+        panel.Children.Add(previewValue);
         previewValuesChanged += Update;
         Update();
-        return new Border
-        {
-            Name = "ParameterGroup_" + key, Classes = { "parameter-group" },
-            Child = new StackPanel { Spacing = 6, Children = { source, defaults, previewValue } }
-        };
 
         void Update()
         {

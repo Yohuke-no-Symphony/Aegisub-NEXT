@@ -66,10 +66,9 @@ internal sealed partial class EffectDesignerView
         {
             if (text == null)
             {
-                inspector.Children.Add(Heading(port.Name + " · " + L("MissingBlock")));
+                inspector.Children.Add(InspectorField(Heading(port.Name + " · " + L("MissingBlock"))));
                 continue;
             }
-            inspector.Children.Add(Heading(port.Name));
             var input = new TextBox { Text = text };
             AutomationProperties.SetName(input, port.Name);
             var apply = ActionButton(L("Apply"), () =>
@@ -89,7 +88,7 @@ internal sealed partial class EffectDesignerView
                     Session.Notify(ex.Message);
                 }
             });
-            inspector.Children.Add(Pair(input, apply));
+            inspector.Children.Add(InspectorField(Heading(port.Name), Pair(input, apply)));
         }
     }
 

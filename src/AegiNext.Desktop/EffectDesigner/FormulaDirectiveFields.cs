@@ -9,8 +9,10 @@ namespace AegiNext.Desktop.EffectDesigner;
 
 internal sealed partial class EffectDesignerView
 {
-    private void AddDirectiveFields(EffectDesignNode node, StackPanel controls)
+    private Border? AddDirectiveFields(EffectDesignNode node, StackPanel controls,
+        Dictionary<string, (string Label, CheckBox Check)> switches)
     {
+        Border? interpolation = null;
         var shadowed = node.Kind == "unit" && Variables(node).Contains("karaoke");
         var fields = Read(node, shadowed);
         var id = Identifier(node);
@@ -31,12 +33,11 @@ internal sealed partial class EffectDesignerView
                     name.IsVisible = true;
                     name.Focus();
                     name.SelectAll();
-                }, segmentName.Display);
-                controls.Children.Add(name);
+                }, segmentName.Display, name);
             }
             else
             {
-                controls.Children.Add(ValueRow(FieldLabel("name"), name));
+                controls.Children.Add(InspectorField(ValueRow(FieldLabel("name"), name)));
             }
             name.LostFocus += (_, _) => Session.EndInput();
             name.KeyDown += (_, args) =>
@@ -66,18 +67,17 @@ internal sealed partial class EffectDesignerView
             };
         }
 
-        var toggles = new WrapPanel { ItemSpacing = 16, LineSpacing = 4 };
         foreach (var field in fields)
         {
             if (field.Key == "pingpong")
             {
-                AddToggle(toggles, field.Key, ChoiceLabel("pingpong"), field.Value == "pingpong",
+                AddToggle(field.Key, ChoiceLabel("pingpong"), field.Value == "pingpong",
                     enabled => Change(field.Key, enabled ? "pingpong" : "once"));
             }
             else if (field.Key is "step" or "repeat" or "cycle")
             {
                 var initial = field.Key switch { "repeat" => "2", "cycle" => "300ms", _ => "1" };
-                AddToggle(toggles, field.Key, field.Label, field.Value.Length > 0,
+                AddToggle(field.Key, field.Label, field.Value.Length > 0,
                     enabled => Change(field.Key, enabled ? initial : ""));
             }
             else if (field.Key == "label" && field.Value.Length == 0)
@@ -96,13 +96,23 @@ internal sealed partial class EffectDesignerView
                     "time" => "FormulaTime",
                     _ => "FormulaField"
                 };
-                AddChoice(controls, name, field.Label, field.Options, field.Value, value => Change(field.Key, value),
+                var choice = AddChoice(controls, name, field.Label, field.Options, field.Value, value => Change(field.Key, value),
                     field.Key == "mode" ? mode => L("ValueMode." + mode) : field.Display);
+                if (field.Key == "curve")
+                {
+                    interpolation = choice;
+                }
             }
         }
-        if (toggles.Children.Count > 0)
+        return interpolation;
+
+        void AddToggle(string name, string label, bool selected, Action<bool> toggle)
         {
-            controls.Children.Add(toggles);
+            var check = new CheckBox { Name = "Formula_" + name, IsChecked = selected, HorizontalAlignment = HorizontalAlignment.Right };
+            AutomationProperties.SetName(check, label);
+            ToolTip.SetTip(check, label);
+            check.Click += (_, _) => toggle(check.IsChecked == true);
+            switches.Add(name, (label, check));
         }
 
         void Change(string key, string value)
@@ -116,12 +126,5 @@ internal sealed partial class EffectDesignerView
             }
             ApplyField(active, live, value);
         }
-    }
-
-    private static void AddToggle(Panel panel, string name, string label, bool selected, Action<bool> toggle)
-    {
-        var check = new CheckBox { Name = "Formula_" + name, Content = label, IsChecked = selected, HorizontalAlignment = HorizontalAlignment.Left };
-        check.Click += (_, _) => toggle(check.IsChecked == true);
-        panel.Children.Add(check);
     }
 }

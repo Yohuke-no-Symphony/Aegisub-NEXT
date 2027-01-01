@@ -12,12 +12,12 @@
     <Style Selector="ComboBox#InlineChoice /template/ Border#PopupBorder">
       <Setter Property="MinWidth" Value="150"/>
     </Style>
-    <Style Selector="Border.parameter-group">
+    <Style Selector="Border.inspector-group">
       <Setter Property="Background" Value="{DynamicResource WorkbenchSectionBackground}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Padding" Value="6"/>
+      <Setter Property="Padding" Value="6,2"/>
     </Style>
     <Style Selector="Border.parameter-axis">
       <Setter Property="BorderBrush" Value="{DynamicResource PreviewBorder}"/>
