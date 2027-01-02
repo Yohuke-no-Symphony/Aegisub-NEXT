@@ -464,6 +464,130 @@ public sealed class SubtitleListKeyboardUiTests
     }
 
     [AvaloniaTheory]
+    [InlineData(1, "1.999", true)]
+    [InlineData(2, "6.001", false)]
+    [InlineData(1, "5", false)]
+    [InlineData(2, "bad", true)]
+    [InlineData(1, "00:00:", false)]
+    public async Task TimeInputSilentlyRestoresInvalidEditsOnCommit(int column, string text, bool pressEnter)
+    {
+        await using var context = new MainWindowTestContext();
+        var document = CreateDocument(3);
+        var window = Prepare(context, document);
+        context.ViewModel.Subtitles.HideTimes = false;
+        var line = document.Subtitles[1];
+        var input = RowInput(window, line.Id, column);
+        var other = RowInput(window, line.Id, 3 - column);
+        Assert.True(input.Focus());
+        Flush(window);
+        var previous = input.Text;
+        input.SelectAll();
+        window.KeyTextInput(text);
+        Flush(window);
+        Assert.Equal(text, input.Text);
+        Assert.False(DataValidationErrors.GetHasErrors(input));
+        Assert.False(DataValidationErrors.GetHasErrors(other));
+        if (pressEnter)
+        {
+            UiTestActions.Press(window, Key.Enter);
+        }
+        else
+        {
+            Assert.True(other.Focus());
+        }
+        Flush(window);
+        Assert.Equal(previous, input.Text);
+        Assert.False(DataValidationErrors.GetHasErrors(input));
+        Assert.Null(context.ViewModel.Subtitles.ValidationError);
+        Assert.Null(context.ViewModel.Error);
+        Assert.Same(document, context.Session.DocumentSnapshot);
+        Assert.False(context.Session.Editor.CanUndo);
+        Assert.False(context.Session.HasProjectDrafts);
+
+        Assert.True(input.Focus());
+        input.SelectAll();
+        window.KeyTextInput(column == 1 ? "2" : "6");
+        Flush(window);
+        Assert.False(DataValidationErrors.GetHasErrors(input));
+        if (pressEnter)
+        {
+            UiTestActions.Press(window, Key.Enter);
+        }
+        else
+        {
+            Assert.True(other.Focus());
+        }
+        Flush(window);
+        var edited = context.Session.DocumentSnapshot.Subtitles[1];
+        Assert.Equal(new MediaTime(column == 1 ? 2 : 6), column == 1 ? edited.Start : edited.End);
+        Assert.True(input.Focus());
+        input.SelectAll();
+        window.KeyTextInput(text);
+        UiTestActions.Press(window, Key.Enter);
+        Flush(window);
+        Assert.Equal(TimelineTimeText.Format(column == 1 ? edited.Start : edited.End), input.Text);
+        Assert.Same(edited, context.Session.DocumentSnapshot.Subtitles[1]);
+        Assert.True(context.Session.Editor.Undo());
+        Assert.Same(document, context.Session.DocumentSnapshot);
+        Assert.False(context.Session.Editor.CanUndo);
+    }
+
+    [AvaloniaFact]
+    public async Task TimeInputEscapeRestoresOnlyFocusedField()
+    {
+        await using var context = new MainWindowTestContext();
+        var document = CreateDocument(2);
+        var window = Prepare(context, document);
+        context.ViewModel.Subtitles.HideTimes = false;
+        var row = context.ViewModel.Subtitles.Rows[0];
+        var input = RowInput(window, row.Id, 2);
+        Assert.True(input.Focus());
+        Flush(window);
+        row.Text = "pending";
+        row.StartText = "0.25";
+        input.SelectAll();
+        window.KeyTextInput("4");
+        Flush(window);
+        Assert.False(DataValidationErrors.GetHasErrors(input));
+        UiTestActions.Press(window, Key.Escape);
+        Flush(window);
+        Assert.Equal("00:00:02.000", input.Text);
+        Assert.False(DataValidationErrors.GetHasErrors(input));
+        Assert.Equal("pending", row.Text);
+        Assert.Equal("0.25", row.StartText);
+        Assert.Same(document, context.Session.DocumentSnapshot);
+        Assert.False(context.Session.Editor.CanUndo);
+        row.Accept(row.Original);
+    }
+
+    [AvaloniaFact]
+    public async Task TimeInputCollisionDoesNotTrapSelectionInTheEditedRow()
+    {
+        await using var context = new MainWindowTestContext();
+        var document = CreateDocument(2);
+        var window = Prepare(context, document);
+        context.ViewModel.Subtitles.HideTimes = false;
+        var row = context.ViewModel.Subtitles.Rows[0];
+        var input = RowInput(window, row.Id, 2);
+        var next = RowInput(window, document.Subtitles[1].Id);
+        Assert.True(input.Focus());
+        Flush(window);
+        input.SelectAll();
+        window.KeyTextInput("4");
+        Flush(window);
+        var point = next.TranslatePoint(new Point(next.Bounds.Width / 2, next.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Flush(window);
+        Assert.Equal("00:00:02.000", row.EndText);
+        AssertFocused(window, document.Subtitles[1].Id);
+        Assert.Equal(document.Subtitles[1].Id, context.Session.SelectedCueId);
+        Assert.Null(context.ViewModel.Error);
+        Assert.Same(document, context.Session.DocumentSnapshot);
+        Assert.False(context.Session.Editor.CanUndo);
+    }
+
+    [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
     public async Task InvalidTimeDraftBlocksNavigationAndFocusesItsEditableField(int column)

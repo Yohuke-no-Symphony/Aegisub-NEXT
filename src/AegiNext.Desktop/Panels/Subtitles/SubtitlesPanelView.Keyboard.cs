@@ -163,9 +163,29 @@ internal sealed partial class SubtitlesPanelView
 
     private void OnSubtitleKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && !disposed && !e.Handled &&
-            e.Source is TextBox { AcceptsReturn: true, DataContext: SubtitleRow } box &&
-            !box.GetVisualDescendants().OfType<TextPresenter>().Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText)))
+        if (disposed || e.Handled || e.Key is not (Key.Enter or Key.Escape) ||
+            e.Source is not TextBox { DataContext: SubtitleRow row } box ||
+            box.GetVisualDescendants().OfType<TextPresenter>().Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText)))
+        {
+            return;
+        }
+        var column = Grid.GetColumn(box);
+        if (column is 1 or 2 && e.KeyModifiers == KeyModifiers.None)
+        {
+            focusCommitRevision++;
+            if (e.Key == Key.Escape)
+            {
+                row.RestoreTime(column == 1);
+            }
+            else
+            {
+                viewModel.RestoreInvalidTime(row, column == 1);
+                viewModel.CommitRow(row);
+            }
+            timeTextOnFocus = box.Text;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && box.AcceptsReturn)
         {
             e.Handled = true;
         }

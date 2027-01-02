@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using AegiNext.Core.Projects;
+using AegiNext.Core.Timing;
 using AegiNext.Desktop.I18n;
 
 namespace AegiNext.Desktop.Editing;
@@ -105,6 +106,37 @@ internal sealed class SubtitleRow : INotifyPropertyChanged
         set => Set(ref text, value);
     }
 
+    internal void RestoreTime(bool start)
+    {
+        if (start)
+        {
+            StartText = originalStartText;
+        }
+        else
+        {
+            EndText = originalEndText;
+        }
+    }
+
+    private (MediaTime Start, MediaTime End) ReadTimes(SubtitleLine line) =>
+        (StartText == TimelineTimeText.Format(line.Start) ? line.Start : TimelineTimeText.Parse(StartText),
+         EndText == TimelineTimeText.Format(line.End) ? line.End : TimelineTimeText.Parse(EndText));
+
+    internal bool HasValidTimes(ProjectClipIndex index)
+    {
+        MediaTime start, end;
+        try
+        {
+            (start, end) = ReadTimes(original);
+        }
+        catch (Exception error) when (error is FormatException or ArgumentException)
+        {
+            return false;
+        }
+        return start < end && !index.GetTrackClips(index.GetSubtitleTrackId(Id)).Any(clip =>
+            clip.SubtitleId != Id && start < clip.End && clip.Start < end);
+    }
+
     internal SubtitleLine CreateEditedLine(SubtitleLine original, ProjectDocument? document = null)
     {
         ArgumentNullException.ThrowIfNull(original);
@@ -113,8 +145,7 @@ internal sealed class SubtitleRow : INotifyPropertyChanged
             throw new ArgumentException("The subtitle draft does not match the original line.", nameof(original));
         }
 
-        var start = StartText == TimelineTimeText.Format(original.Start) ? original.Start : TimelineTimeText.Parse(StartText);
-        var end = EndText == TimelineTimeText.Format(original.End) ? original.End : TimelineTimeText.Parse(EndText);
+        var (start, end) = ReadTimes(original);
         if (start >= end)
         {
             throw new InvalidDataException(Localization.Get("Workbench.SubtitleEndMustFollowStart"));

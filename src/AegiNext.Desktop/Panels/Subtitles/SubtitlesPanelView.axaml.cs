@@ -30,6 +30,7 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
     private bool disposed;
     private int focusCommitRevision;
     private int errorFocusRevision;
+    private string? timeTextOnFocus;
     internal SubtitlesPanelView(SubtitlesPanelViewModel viewModel, WorkbenchSession session)
     {
         this.session = session;
@@ -99,22 +100,36 @@ internal sealed partial class SubtitlesPanelView : UserControl, IWorkbenchPanelV
         AddHandler(KeyDownEvent, (_, _) => suppressFocusCommit = false, RoutingStrategies.Tunnel);
         list.AddHandler(GotFocusEvent, (_, e) =>
         {
-            if (e.Source is TextBox { DataContext: SubtitleRow row })
+            if (e.Source is TextBox { DataContext: SubtitleRow row } box)
             {
+                timeTextOnFocus = box.AcceptsReturn ? null : box.Text;
                 viewModel.FocusRow(row.Id);
             }
         }, RoutingStrategies.Bubble);
         list.AddHandler(LostFocusEvent, (_, e) =>
         {
-            if (e.Source is TextBox { DataContext: SubtitleRow row })
+            if (e.Source is TextBox { DataContext: SubtitleRow row } box && !disposed &&
+                !suppressFocusCommit && !session.IsUpdating && this.IsAttachedToVisualTree() &&
+                TopLevel.GetTopLevel(this) is { } root && row.IsDirty && viewModel.Rows.Contains(row))
             {
-                var root = TopLevel.GetTopLevel(this);
-                var suppressed = suppressFocusCommit;
                 var revision = focusCommitRevision;
+                var column = Grid.GetColumn(box);
+                if (column is 1 or 2)
+                {
+                    // Revealing an existing draft for correction can itself move focus.
+                    if (timeTextOnFocus == box.Text)
+                    {
+                        return;
+                    }
+                    // The next field's GotFocus can change selection before a queued commit runs.
+                    viewModel.RestoreInvalidTime(row, column == 1);
+                }
+                var text = box.Text;
                 Dispatcher.UIThread.Post(() =>
                 {
-                    if (!disposed && revision == focusCommitRevision && !suppressed && root is not null && ReferenceEquals(root, TopLevel.GetTopLevel(this)) &&
-                        this.IsAttachedToVisualTree())
+                    if (!disposed && revision == focusCommitRevision && ReferenceEquals(root, TopLevel.GetTopLevel(this)) &&
+                        this.IsAttachedToVisualTree() && row.IsDirty && viewModel.Rows.Contains(row) &&
+                        (column is not (1 or 2) || !box.IsFocused && text == (column == 1 ? row.StartText : row.EndText)))
                     {
                         viewModel.CommitRow(row);
                     }

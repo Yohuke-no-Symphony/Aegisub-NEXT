@@ -206,6 +206,15 @@ internal sealed class SubtitlesPanelViewModel : ObservableObject
     public void FocusRow(Guid id) => session.FocusSubtitleRow(id);
     /// <summary>The focus commit uses a unified atomic draft boundary.</summary>
     public void CommitRow(SubtitleRow row) => session.CommitRow(row);
+
+    internal void RestoreInvalidTime(SubtitleRow row, bool start)
+    {
+        if (!row.HasValidTimes(session.ClipIndex))
+        {
+            row.RestoreTime(start);
+        }
+    }
+
     /// <summary>Commit the draft to activate the next line, or create subtitles from the end of the current line until the playback progress.</summary>
     public Task<Guid?> AdvanceRowAsync(Guid id) => session.AdvanceSubtitleRowAsync(id);
 }

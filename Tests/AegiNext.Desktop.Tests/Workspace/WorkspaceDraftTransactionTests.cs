@@ -49,6 +49,52 @@ public sealed class WorkspaceDraftTransactionTests
     }
 
     [Fact]
+    public async Task SilentTimeRecoveryPreservesTheOtherEdgeAndText()
+    {
+        var original = CreateDocument();
+        await using var context = new WorkspaceSessionTestContext(original);
+        await context.InitializeAsync();
+        var subtitles = context.Session.ViewModel.Subtitles;
+        var row = subtitles.Rows[0];
+        row.StartText = "0.25";
+        row.EndText = "3.5";
+        row.Text = "Pending";
+        subtitles.RestoreInvalidTime(row, start: false);
+        Assert.Equal("00:00:02.000", row.EndText);
+        Assert.Equal("0.25", row.StartText);
+        Assert.Equal("Pending", row.Text);
+        Assert.Null(subtitles.ValidationError);
+        Assert.Same(original, context.Editor.Snapshot);
+        Assert.False(context.Editor.CanUndo);
+    }
+
+    [Fact]
+    public async Task TimeInputIgnoresOtherTracksAndRestoresExactFractionalBoundaries()
+    {
+        var source = CreateDocument();
+        var track = new ProjectTrack { Name = "Other" };
+        var original = source with
+        {
+            Tracks = [ProjectTrack.Default, track],
+            Subtitles = [source.Subtitles[0] with { Start = new(1, 3) }, source.Subtitles[1]],
+            Layers = [source.Layers[0] with { Start = new(1, 3) }, source.Layers[1] with { TrackId = track.Id }]
+        };
+        await using var context = new WorkspaceSessionTestContext(original);
+        await context.InitializeAsync();
+        var subtitles = context.Session.ViewModel.Subtitles;
+        var row = subtitles.Rows[0];
+        row.StartText = "";
+        subtitles.RestoreInvalidTime(row, true);
+        Assert.Equal("00:00:00.333", row.StartText);
+        Assert.Same(original, context.Editor.Snapshot);
+        row.EndText = "4";
+        subtitles.RestoreInvalidTime(row, false);
+        subtitles.CommitRow(row);
+        Assert.Equal(new MediaTime(1, 3), context.Editor.Snapshot.Subtitles[0].Start);
+        Assert.Equal(new MediaTime(4), context.Editor.Snapshot.Subtitles[0].End);
+    }
+
+    [Fact]
     public async Task ValidSubtitleDraftsCommitInOneTransactionAndOneUndoRestoresBothAndLayerTiming()
     {
         await using var context = new WorkspaceSessionTestContext(CreateDocument());
